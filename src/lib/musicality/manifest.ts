@@ -622,7 +622,7 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 	};
 	if (entry.id === 'P36') return {
 		...entry, status: 'partial',
-		assessment: 'Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
+		assessment: '0.37.1 follows the preceding register for a fresh keyboard entrance over held guide tones (P31). Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
 		remaining: 'Connections stay within each legal family and spacing. Guide and quartal shapes retain their native placement; unavailable melodic choices fall back. This is short causal contour development, not a through-composed melody, solo-register avoidance or completed human acceptance.',
 		scope: '0.7.0 Coordinated listening takes in all four styles. Native attack patterns remain intact. Original, fixed generation and omitted-policy histories retain their previous behavior.',
 		evidence: [...entry.evidence, ...causalVoicingEvidence,

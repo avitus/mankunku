@@ -35,6 +35,10 @@ test('plays and marks long–short Bossa chords in both heads of All the Things 
  await expectAudibleListeningOutput(page, take.generated);
  expect(take.provenance.dispatches.every((d: RollingBackingDispatch) => d.status === 'played')).toBe(true);
  const generated: GeneratedBacking = take.generated;
+ for (const beat of [52, 340]) {
+  expect(generated.compEvents.find(event => event.absBeat === beat)?.notes).toEqual([57]);
+  expect(generated.compEvents.find(event => event.absBeat === beat - 1.5 && event.barLineSustain)?.notes).toEqual([48, 55]);
+ }
  const pairs = generated.compEvents.filter(e => e.bossaLongShort);
  expect(pairs.filter(e => e.bossaLongShort === 'clip').map(e => Math.floor(e.absBeat / 4) + 1)).toEqual([3, 11, 25, 83]);
  for (const bar of [3, 11, 25, 83]) {
