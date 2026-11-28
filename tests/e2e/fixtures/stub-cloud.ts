@@ -120,7 +120,7 @@ function b64url(value: string): string {
  * the Bearer token (which our /auth/v1/user handler ignores — it returns the
  * seeded user directly).
  */
-function makeAccessToken(user: E2ETestUser, nowSec: number): string {
+function makeAccessToken(user: E2ETestUser, nowSec: number, expiresIn: number): string {
 	const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
 	const payload = b64url(
 		JSON.stringify({
@@ -129,7 +129,7 @@ function makeAccessToken(user: E2ETestUser, nowSec: number): string {
 			aud: 'authenticated',
 			role: 'authenticated',
 			iat: nowSec,
-			exp: nowSec + 3600,
+			exp: nowSec + expiresIn,
 			iss: `${SUPABASE_URL}/auth/v1`
 		})
 	);
@@ -157,28 +157,30 @@ function makeUserObject(user: E2ETestUser, nowIso: string): Row {
 }
 
 /** The full session the token endpoint returns / that the cookie encodes. */
-function makeSession(user: E2ETestUser): Row {
+function makeSession(user: E2ETestUser, expiresIn = 3600): Row {
 	const nowSec = Math.floor(Date.now() / 1000);
 	const nowIso = new Date().toISOString();
 	return {
-		access_token: makeAccessToken(user, nowSec),
+		access_token: makeAccessToken(user, nowSec, expiresIn),
 		refresh_token: 'stub-refresh-token',
 		token_type: 'bearer',
-		expires_in: 3600,
+		expires_in: expiresIn,
 		// Far future so supabase-js doesn't treat the session as expired and try
 		// to refresh before the app's own getUser() call runs.
-		expires_at: nowSec + 3600,
+		expires_at: nowSec + expiresIn,
 		user: makeUserObject(user, nowIso)
 	};
 }
 
 /** Deliver the same auth notification a second tab sends after renewing its session. */
 export async function broadcastTokenRefresh(page: Page, user: E2ETestUser): Promise<void> {
+	// The layout invalidates only when expiry changes. The initial session and
+	// this notification can be created in the same second in a fast browser.
 	await page.evaluate(({ key, session }) => {
 		const channel = new BroadcastChannel(key);
 		channel.postMessage({ event: 'TOKEN_REFRESHED', session });
 		channel.close();
-	}, { key: `sb-${PROJECT_REF}-auth-token`, session: makeSession(user) });
+	}, { key: `sb-${PROJECT_REF}-auth-token`, session: makeSession(user, 7200) });
 }
 
 /**

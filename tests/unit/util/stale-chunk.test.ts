@@ -67,6 +67,15 @@ describe('cached module export mismatch (MANKUNKU-25)', () => {
 });
 
 describe('isStaleChunkErrorMessage', () => {
+	it('recovers a missing Vite route stylesheet once (MANKUNKU-26)', () => {
+		const message = 'Unable to preload CSS for http://127.0.0.1:4387/_app/immutable/assets/27.DtXzA21z.css';
+		const store = makeStore();
+		expect(navRecoveryAction(message, store, '/musicality')).toEqual({ kind: 'navigate', href: '/musicality' });
+		expect(shouldDropStaleChunkReport(message, store)).toBe(false);
+		expect(navRecoveryAction(message, store, '/musicality')).toEqual({ kind: 'none' });
+		expect(isRecoverableNavErrorMessage('Unable to preload CSS for /theme.css')).toBe(false);
+	});
+
 	it('matches both SvelteKit stale-chunk phrasings', () => {
 		expect(isStaleChunkErrorMessage(URL_A)).toBe(true);
 		expect(isStaleChunkErrorMessage(FETCH_VARIANT)).toBe(true);

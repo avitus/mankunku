@@ -61,9 +61,8 @@ source before requesting credentials again.
 
 When changing the public Supabase settings, restart the dev server or rebuild
 the preview: these settings are compiled into the app, so changing only runtime
-environment variables cannot repair an existing build. Stop a preview before
-rebuilding its output directory. Automated checks use isolated sandbox snapshots,
-which keep another build from removing files underneath a running server.
+environment variables cannot repair an existing build. Each preview serves a private copy of the completed
+build. Restart the preview to pick up a newer build.
 
 ### Optional — the local Supabase stack
 
