@@ -70,9 +70,14 @@ class OnsetDetectorProcessor extends AudioWorkletProcessor {
 	constructor() {
 		super();
 		this.state = createOnsetState();
+		this.active = true;
+		this.port.onmessage = ({ data }) => {
+			if (data === 'dispose') this.active = false;
+		};
 	}
 
 	process(inputs) {
+		if (!this.active) return false;
 		const input = inputs[0] && inputs[0][0];
 		if (!input || input.length === 0) return true;
 

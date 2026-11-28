@@ -88,6 +88,8 @@ describe('audio-context', () => {
 		const native = { id: 'native' };
 		rawContext._nativeAudioContext = native;
 		expect(await mod.getNativeAudioContext()).toBe(native);
+		const captureContext = { _nativeAudioContext: { id: 'capture' } };
+		expect(await mod.getNativeAudioContext(captureContext as unknown as AudioContext)).toBe(captureContext._nativeAudioContext);
 		delete rawContext._nativeAudioContext;
 		expect(await mod.getNativeAudioContext()).toBe(rawContext);
 	});

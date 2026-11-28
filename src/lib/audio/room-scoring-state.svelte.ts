@@ -24,6 +24,12 @@ export function setRoomCorrection(enabled: boolean): void {
 
 /** Route only the scorers connected to this exact capture through the room graph. */
 export const roomInputs = new WeakMap<MediaStreamAudioSourceNode, AudioNode>();
+
+/** Native worklets need a native input even when Tone wraps the microphone node. */
+export function nativeMicrophoneInput(context: AudioContext, source: MediaStreamAudioSourceNode): AudioNode {
+	return roomInputs.get(source) ?? context.createMediaStreamSource(source.mediaStream);
+}
+
 export const roomChecks = new WeakMap<
 	MediaStreamAudioSourceNode,
 	{ measure: (start: number, seconds: number, phraseId?: string) => Promise<void>; cancel: () => void }

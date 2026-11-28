@@ -7,7 +7,7 @@
 
 import { getNativeAudioContext } from './audio-context';
 import { loadWorklet } from './load-worklet';
-import { roomInputs } from './room-scoring-state.svelte';
+import { nativeMicrophoneInput } from './room-scoring-state.svelte';
 
 export interface OnsetDetectorHandle {
 	/** Onset timestamps relative to recording start (seconds) */
@@ -40,12 +40,23 @@ export async function createOnsetDetector(
 	// Tone.js wraps AudioContext with standardized-audio-context (SAC).
 	// The native AudioWorkletNode constructor requires a real BaseAudioContext,
 	// so unwrap the SAC wrapper via the centralized helper.
-	const nativeCtx: AudioContext = await getNativeAudioContext();
+	const nativeCtx: AudioContext = await getNativeAudioContext(context);
 
 	await loadWorklet(nativeCtx, new URL('./onset-worklet.js', import.meta.url), signal);
 	signal?.throwIfAborted();
 
-	const node = new AudioWorkletNode(nativeCtx, 'onset-detector');
+	const input = nativeMicrophoneInput(nativeCtx, source);
+	const node = new AudioWorkletNode(nativeCtx, 'onset-detector', { numberOfOutputs: 0 });
+	function closeWorklet() {
+		node.port.postMessage('dispose');
+		node.port.close();
+	}
+	try {
+		input.connect(node);
+	} catch (error) {
+		closeWorklet();
+		throw error;
+	}
 	const onsets: number[] = [];
 	let startTime = 0;
 
@@ -56,10 +67,6 @@ export async function createOnsetDetector(
 			onOnset?.(relativeTime);
 		}
 	};
-
-	const input = roomInputs.get(source) ?? source;
-	input.connect(node);
-	// Worklet not connected to destination — processing only
 
 	return {
 		getOnsets: () => [...onsets],
@@ -76,8 +83,7 @@ export async function createOnsetDetector(
 			} catch {
 				// source may already be disconnected
 			}
-			node.disconnect();
-			node.port.close();
+			closeWorklet();
 		}
 	};
 }
