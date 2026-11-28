@@ -65,7 +65,7 @@ export interface RollingBackingOptions {
  /** 0.19.1: more sustained ordinary Swing/Straight piano support. */
  readonly pianoContinuity?: true | 'refit';
  /** 0.18: bounded same-harmony gate and a supported next-bar breath. */
- readonly keyboardSustain?: true | 'common-tones' | 'harmonic-support';
+ readonly keyboardSustain?: true | 'common-tones' | 'harmonic-support' | 'connected-entry';
 	/** Normal playback owns a finite timeline; lab capture limits do not apply. */
 	readonly preparedPlayback?: true;
 	/** Explicit finite repetitions of the source form; never an open-ended loop. */
@@ -147,6 +147,7 @@ export interface RollingBackingDefinition {
  readonly balladReturnVersion?: 1;
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
+ readonly connectedEntryVersion?: 1;
  readonly bossaLongShortVersion?: 1;
  readonly commonBassPedalVersion?: 1;
  readonly quarterPedalVersion?: 1;
@@ -330,7 +331,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
   ...(options.balladReturn && performanceEnergy && style.coordinatedStyle === 'ballad' ? { balladReturnVersion: 1 as const } : {}),
   ...(options.bossaPickup && performanceEnergy && style.coordinatedStyle === 'bossa-nova' ? { bossaPickupVersion: 1 as const } : {}),
   ...(options.performanceTouch && performanceEnergy && ['swing', 'straight'].includes(style.coordinatedStyle!) ? { performanceTouchVersion: 1 as const } : {}),
-  ...(options.keyboardSustain === 'harmonic-support' && keyboardPhrasing &&
+  ...(options.keyboardSustain === 'connected-entry' && keyboardPhrasing ? { connectedEntryVersion: 1 as const } : {}),
+  ...((options.keyboardSustain === 'harmonic-support' || options.keyboardSustain === 'connected-entry') && keyboardPhrasing &&
    (style.coordinatedStyle === 'ballad' || (keyboardPhrasing.instrument === 'organ' && style.compPlanning))
    ? { harmonicSupportVersion: 1 as const } : {}),
   ...(keyboardPhrasing?.instrument === 'piano' && options.pianoContinuity && ['swing','straight'].includes(style.coordinatedStyle!) ? { pianoContinuityVersion: options.pianoContinuity === 'refit' ? 2 as const : 1 as const } : {}),

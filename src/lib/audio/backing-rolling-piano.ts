@@ -1,3 +1,4 @@
+import { connectedEntryNote } from './backing-keyboard-sustain';
 import { musicalSentence, sentenceKeyboardTransform, sentenceOffset } from './backing-sentences';
 import { applyKeyboardDecorations } from './backing-keyboard-decorations';
 /** Stateful one-bar piano realization. Multi-bar source cells are proposals, not future budgets. */
@@ -462,8 +463,13 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
   if (!event.notes.length) {
    const chord=score.harmony.find(h=>fractionToFloat(h.startOffset)*4<=event.absBeat && (fractionToFloat(h.startOffset)+fractionToFloat(h.duration))*4>event.absBeat)!.chord;
    const root=pitchClassToNumber(chord.root);
-   event.notes=[60+root];
-   while(commonTones.includes(event.notes[0]))event.notes[0]-=12;
+   if (score.connectedEntryVersion) {
+    const previousTop = memory.lastVoicing.at(-1) ?? Math.max(...commonTones);
+    event.notes = [connectedEntryNote(root, CHORD_DEFINITIONS[chord.quality].intervals, commonTones, previousTop)];
+   } else {
+    event.notes = [60 + root];
+    while (commonTones.includes(event.notes[0])) event.notes[0] -= 12;
+   }
   }
   const index=voicingTrace.findIndex(v=>v.time===event.time);
   if (index >= 0) {
