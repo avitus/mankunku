@@ -444,7 +444,6 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await backing.click();
 		await expect(backing).toHaveAttribute('aria-checked', 'false');
 		await openTuneSettings(page);
-		await page.getByRole('switch', { name: 'Melody', exact: true }).click();
 		await expect(page.getByRole('switch', { name: 'Melody', exact: true })).toHaveAttribute('aria-checked', 'false');
 		await page.keyboard.press('Escape');
 		await page.getByRole('switch', { name: 'Metronome', exact: true }).click();

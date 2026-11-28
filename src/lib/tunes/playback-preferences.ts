@@ -1,5 +1,7 @@
 import { load, save } from '$lib/persistence/storage';
 
+export const DEFAULT_TUNE_MELODY_ENABLED = false;
+
 type TunePlaybackPreference = 'backing' | 'melody' | 'metronome';
 
 /** Shared by tune playback and lick practice, in the active user's local storage. */
