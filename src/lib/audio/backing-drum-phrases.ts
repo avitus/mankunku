@@ -78,6 +78,7 @@ export interface DrumPhraseInput {
 
 /** One committed bar; future instrument choices are deliberately absent. */
 export interface DrumPhraseBarInput {
+	readonly rimBackbeatSeed?: number;
 	readonly quarterPedalSeed?: number;
 	readonly rideTripletSeed?: number;
 	readonly displaced?: {readonly cell: import('./backing-rhythm-memory').RhythmCell; readonly shift: number};
@@ -289,6 +290,12 @@ function chooseMotif(input: DrumPhraseBarInput, state: PhraseState, bar: number,
 	};
 }
 
+// S20/D31–32: the rim supplies a backbeat while the other limbs keep time.
+const RIM_BACKBEAT: readonly DrumHitSpec[] = [
+ { drum: 'crossstick', beatOffset: 1, velocity: .48 },
+ { drum: 'crossstick', beatOffset: 3, velocity: .55 }
+];
+
 function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, previousCompOnsets: readonly number[]): DrumPhraseDecision {
 	const bar = input.barIndex;
 	const info = input.info;
@@ -332,7 +339,7 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 	let transform: DrumCommentaryTransform = 'space';
 	let shift = 0;
 	let reason: DrumPhraseReason | undefined;
-	let setupId: string | undefined;
+	let vocabularyId: string | undefined;
 	const allowance = ensemble.drums.maxCommentaryHits;
 	const proposal = !state.motif && !ensemble.drums.allowFill ? input.displaced : undefined;
 	const answerHits: DrumHitSpec[] = proposal ? proposal.cell.offsets.map((beat, index) => ({
@@ -347,7 +354,7 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 			createRng(seedFrom(input.phraseId, input.tempo, 'drum-fill', bar))).hits;
 		if (fill.length > 0 && fits(fill, allowance, extent, acceptsCommentary)) {
 			chosen = fill; transform = 'setup';
-			setupId = `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
+			vocabularyId = `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
 		} else reason = 'setup_does_not_fit';
 	} else if (proposal && fits(answerHits,allowance,extent,acceptsCommentary)) {
 		chosen = answerHits;
@@ -372,6 +379,17 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 			if (!fits(chosen, allowance, extent, acceptsCommentary)) {
 				chosen = []; transform = 'space'; shift = 0; reason = extent < 4 ? 'partial_harmony' : 'gesture_does_not_fit';
 			}
+		} else if (input.rimBackbeatSeed !== undefined && input.style === 'straight' && extent === 4 &&
+			allowance >= 2 && ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent &&
+			!ensemble.setupFor && !ensemble.terminalArrangement && !ensemble.drums.allowFill &&
+			!['leave_space', 'release'].includes(ensemble.phraseIntent) &&
+			!info.isSectionFinalBar && !info.isChorusFinalBar && state.rideVoice === 'ride' &&
+			input.bassOnsets?.includes(0) && input.bassOnsets.includes(2) &&
+			createRng(seedFrom(input.phraseId, input.rimBackbeatSeed, state.start, 'rim-backbeat')).chance(.55) &&
+			fits(RIM_BACKBEAT, allowance, extent, acceptsCommentary)) {
+			chosen = RIM_BACKBEAT;
+			vocabularyId = 'rim-backbeat';
+			transform = 'statement';
 		} else {
 			transform = 'fallback';
 			reason = extent < 4 ? 'partial_harmony' : length < 2 ? 'short_phrase' : 'not_selected';
@@ -396,10 +414,10 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 			onsets: [...new Set(hits.filter((hit) => cymbal(hit.drum)).map((hit) => hit.beatOffset))].sort((a, b) => a - b) },
 		commentary: {
 			motifId: transform === 'setup' ? null : motif?.id ?? null,
-			source: displaced ? (displaced.player === 'bass' ? 'bass' : 'piano') : transform === 'setup' ? 'vocabulary' : motif?.source ?? 'none',
-			sourceId: displaced ? 'displaced-rhythm' : setupId ?? motif?.sourceId ?? null,
-			sourceBar: displaced ? displaced.bar : transform === 'setup' ? bar : motif?.sourceBar ?? null,
-			sourceOffsets: displaced ? displaced.offsets : transform === 'setup' ? commentary.map((hit) => hit.beatOffset) : [...motif?.sourceOffsets ?? []],
+			source: displaced ? (displaced.player === 'bass' ? 'bass' : 'piano') : vocabularyId ? 'vocabulary' : motif?.source ?? 'none',
+			sourceId: displaced ? 'displaced-rhythm' : vocabularyId ?? motif?.sourceId ?? null,
+			sourceBar: displaced ? displaced.bar : vocabularyId ? bar : motif?.sourceBar ?? null,
+			sourceOffsets: displaced ? displaced.offsets : vocabularyId ? commentary.map((hit) => hit.beatOffset) : [...motif?.sourceOffsets ?? []],
 			transform, displacementBeats: shift, hits: commentary, ...(reason ? { reason } : {})
 		}, hits
 	};

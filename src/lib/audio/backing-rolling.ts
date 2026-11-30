@@ -47,6 +47,7 @@ export interface RollingBackingOptions {
  /** Let the kit displace a recently heard pitched rhythm during a solo. */
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
+ readonly rimBackbeat?: true;
  readonly bossaLongShort?: true;
  readonly commonBassPedal?: true;
  readonly quarterPedal?: true;
@@ -148,6 +149,7 @@ export interface RollingBackingDefinition {
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
  readonly connectedEntryVersion?: 1;
+ readonly rimBackbeatVersion?: 1;
  readonly bossaLongShortVersion?: 1;
  readonly commonBassPedalVersion?: 1;
  readonly quarterPedalVersion?: 1;
@@ -306,6 +308,7 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const nativeHandoff = options.nativeMelodicHandoff && options.rhythmMemory && options.melodicHandoff && options.keyboardMelodicHandoff &&
   performanceEnergy && ['bossa-nova', 'ballad'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo');
 	const versionedPolicies = {
+  ...(options.rimBackbeat && performanceEnergy && style.coordinatedStyle === 'straight' ? { rimBackbeatVersion: 1 as const } : {}),
   ...(options.bossaLongShort && keyboardPhrasing && style.coordinatedStyle === 'bossa-nova' && form.choruses.some(c => c.role === 'head')
    ? { bossaLongShortVersion: 1 as const } : {}),
   ...(options.commonBassPedal && performanceEnergy && style.coordinatedStyle === 'swing' && form.choruses.some(c => c.role === 'head')
@@ -641,6 +644,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
    const openSolo = definition.rideTripletVersion && solo && (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !pianoResult.answer && !bass.memory.pendingLaunch &&
     !['active','resting'].includes(window.plan.trace[0].soloEvidence);
 	 const planned = planDrumPhraseBar({
+    rimBackbeatSeed: definition.rimBackbeatVersion && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence)
+     ? current.pianoPresenceSeed ?? 0 : undefined,
     quarterPedalSeed: pedalWindow && openHarmony
      ? current.pianoPresenceSeed ?? 0 : undefined,
 		rideTripletSeed: openSolo ? current.pianoPresenceSeed ?? 0 : undefined,
