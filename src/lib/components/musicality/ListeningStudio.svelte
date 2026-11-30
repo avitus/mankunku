@@ -44,10 +44,11 @@
    tempo = 160; solos = 1; energySeed = 16; ending = 'continue';
    return;
   }
-  if (example === 'common-bass-pedal') {
+  if (example === 'rim-backbeat' || example === 'common-bass-pedal') {
    const tune = LISTENING_TUNES.find(tune => tune.title === 'Rhythm Changes')!;
-   tuneId = tune.id; key = tune.key; style = 'swing';
-   tempo = 160; solos = 1; energySeed = 0; ending = 'continue';
+   const rimBackbeat = example === 'rim-backbeat';
+   tuneId = tune.id; key = tune.key; style = rimBackbeat ? 'straight' : 'swing';
+   tempo = 160; solos = 1; energySeed = rimBackbeat ? 8 : 0; ending = 'continue';
    return;
   }
   if (example === 'quarter-pedal') {
@@ -297,7 +298,7 @@
  <label>Key<select data-testid="listening-key" bind:value={key} onchange={clearTake} disabled={busy}>{#each PITCH_CLASSES as pitch}<option value={pitch}>{pitch.replace('b','♭').replace('#','♯')}</option>{/each}</select></label>
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
-</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-bossa-long-short" onclick={() => loadReleaseExample('bossa-long-short')} disabled={busy}>Load 0.37.1 Bossa listening guide ↗</button></div>
+</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-rim-backbeat" onclick={() => loadReleaseExample('rim-backbeat')} disabled={busy}>Load 0.38 Straight listening guide ↗</button></div>
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
@@ -312,7 +313,8 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
-    <p>0.37.1 · S8/P31 and P36. Follow the top piano note from A♭3 to A3 in bars 13–14. In the returning head, hear B♭3 move down to A3 in performed bars 85–86.</p>
+    <p>0.38 · Rhythm Changes · S20/D31–32. Clap on two and four. In Solo 1 bars 10–12 the drummer puts a dry cross-stick under each clap. The ride keeps going when the pair drops out in bar 13. Listen for it again in solo bar 26.</p>
+    <p><button class="release-example" data-testid="listening-bossa-long-short" onclick={() => loadReleaseExample('bossa-long-short')} disabled={busy}>Load 0.37.1 Bossa listening guide ↗</button> · S8/P31 and P36. Follow the top piano note from A♭3 to A3 in bars 13–14. In the returning head, hear B♭3 move down to A3 in performed bars 85–86.</p>
     <p>0.37 · All the Things You Are · S6/P14. Hold the chord on two, clip the “and” of three. Hear the keyboard do this in head-in bars 3, 11 and 25, then again in head-out bar 11 (performed bar 83).</p>
     <p><button class="release-example" data-testid="listening-common-bass-pedal" onclick={() => loadReleaseExample('common-bass-pedal')} disabled={busy}>Load 0.36 Swing listening guide ↗</button> · Rhythm Changes · S12/B12 and S14/B45. Sing the first bass note through beat three. In head-in bar 5 the bass repeats F while the keyboard moves E♭ down to D for B♭7. In head-out bar 27 it repeats D under Dm7 and G7.</p>
     <p><button class="release-example" data-testid="listening-quarter-pedal" onclick={() => loadReleaseExample('quarter-pedal')} disabled={busy}>Load 0.35 Ballad listening guide ↗</button> · Mankunku Blues · S19/D18 and D20. Listen for the dry foot hi-hat on all four beats in head-in bars 6–7. The ride rings again in bar 8. Hear the same contrast in head-out bars 2–4.</p>

@@ -934,5 +934,11 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		pianoCard.detail = 'The first chord rings across beat three. The second is a short answer on the “and” of three.';
 		pianoCard.evidence.push('S6 · P14');
 	}
+	if (drumPhrase?.commentary.sourceId === 'rim-backbeat' && [1, 3].every(offset =>
+		drums.some(hit => hit.drum === 'crossstick' && hit.role === 'commentary' && hit.absBeat === barIndex * beatsPerBar + offset))) {
+		drumCard.action = 'Mark two and four on the rim';
+		drumCard.detail = 'Two dry cross-stick clicks sit under the ride. The second click has a little more weight.';
+		drumCard.evidence.push('S20 · D31–32');
+	}
 	return [bassCard, pianoCard, drumCard];
 }

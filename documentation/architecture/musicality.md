@@ -980,3 +980,7 @@ The rolling planner gives existing carries, replies, fills, harmonic support and
 ### 0.37.1 · Register at a common-tone entrance (S8/P31 and P36)
 
 If the entire new guide voicing is already held from the previous bar, the released keyboard places a fresh root near the preceding top voice within its usual MIDI 48–84 register. A root already sounding in the carry gives another written chord tone priority. The choice runs only for an otherwise empty attack under an active carry. The checkpoint supplies the preceding voicing, and the held notes keep their original gates. The versioned option leaves earlier score fingerprints and replays available.
+
+## 0.38.0 — A cross-stick backbeat in Straight time
+
+S20/D31–32 gives the drummer a complete two-hit commentary cell. A phrase-level seed can select it when the current upright has attacks on one and three and the ride is the timekeeper. Both cross-stick strokes must fit the commentary budget and pass the existing scheduling and limb checks. Beat four has slightly more weight. Each bar reassesses the ensemble’s actual reservations and current solo evidence. A fill, another musician’s answer or a developing drum motif (including its deliberate gaps) has priority. The pianist can hear the resulting commentary through the existing feedback path. The policy is fingerprinted for Straight 4/4 and shared by released prepared and rolling playback.

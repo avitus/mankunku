@@ -8,8 +8,8 @@ export interface MusicalityRelease {
 
 /** Current listening candidate. Automated checks are not human acceptance. */
 export const CURRENT_MUSICALITY_RELEASE: Readonly<MusicalityRelease> = Object.freeze({
- version: '0.37.1',
- engineRevision: '38c172b9f6387039de7df685809bb90c31a37513',
+ version: '0.38.0',
+ engineRevision: 'f9d7f81af0c213eb7420ef7b605c6ea98f04f5dc',
  status: 'listening-preview'
 });
 

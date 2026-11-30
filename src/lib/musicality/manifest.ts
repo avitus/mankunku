@@ -316,7 +316,7 @@ const foundationAssessments: Record<string, string> = {
 	S12: '0.36.0 lets a Swing bassist repeat the minor root as the following dominant’s fifth in a split two-feel bar. 0.33.0 uses a straight eighth-note pickup for selected Bossa resolutions (B7). 0.32.0 lets the Swing upright reach the next root on beat four of selected two-feel cadences (B6). Explicit coordinated Swing/Straight heads and returning heads now use bass two-feel, solos walk, selected head-to-solo transitions begin walking early, and quiet final phrases can return to two.',
 	S18: '0.31.0 adds a short quarter-note triplet against walking bass in a Swing solo. Selected complete solo-peak phrases sustain ride-bell color, with a return to ride and no consecutive bell phrases. Coordinated ride phrases retain a skip-note cell, then repeat, vary or release it with modest velocity shaping while preserving quarter-note pulse.',
 	S19: 'In 0.35.0 a Ballad drummer can move the pulse from ride to pedal hi-hat for one or two bars of a quiet head. Ordinary coordinated pedal time marks beats 2 and 4. Its decoded sample removes 40 ms of pedal-mechanism lead-in so the chick aligns with the cymbal pulse; the original mode retains its stick-hat pattern and existing offbeat accents.',
-	S20: 'Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
+	S20: '0.38.0 adds an occasional Straight cross-stick backbeat under D31–32. Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
 	S22: 'A remembered commentary rhythm can change between existing snare, cross-stick, kick and ride-bell voices; accepted gestures have explicit limb occupancy.',
 	S23: 'Coordinated bars resolve coincident strokes by a fixed hand/foot assignment. Commentary and agreed accents replace conflicting ostinato strokes before the complete bar is exported.',
 	S24: 'Musicality 0.5.0 gives declared chorus endings priority over an internal section split within the last two bars, so a ten-plus-two-bar Blues chart does not spend its fill cooldown before bar 11. Setups remain selective and use the existing compact drum vocabulary. Explicit form metadata and shared setup/arrival reservations supplement form punctuation. A separately declared terminal hold can coordinate the final bass root, piano chord and restrained drum catch without stopping intermediate repeat seams.',
@@ -382,6 +382,11 @@ const drumDeviceUpdates: Record<string, [ImplementationStatus, string, string]> 
 };
 
 export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => {
+ if (entry.id === 'D31') return { ...entry, status: 'partial',
+  assessment: '0.38.0 gives selected Straight phrases a cross-stick on two and four, with a slightly stronger four.',
+  scope: 'Coordinated 4/4 Straight. The upright supplies one and three, and both rim strokes must fit the drummer’s commentary budget.',
+  remaining: 'Other backbeat orchestrations and full-tune listening acceptance remain open.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-rim-backbeat')] };
  if (entry.id === 'S14' || entry.id === 'B12' || entry.id === 'B45') return { ...entry, status: 'partial',
   assessment: '0.36.0 repeats the sounding minor root on beat three as the fifth of the next dominant chord. Both half-note pulses keep their original timing and articulation.',
   scope: 'Selected unreserved 4/4 Swing head bars with one minor seventh and one dominant seventh, each lasting two beats.',
@@ -503,10 +508,10 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
    ? 'Musicality 0.14.0 can continue a Swing/Straight walking bar through root, third and fifth before its existing final approach. Actual accepted pitches update subsequent bass memory; four pulses and their envelopes remain.'
    :entry.id==='P24'
     ? 'Musicality 0.14.0 lowers the third voice from the top of a four-note keyboard chord by an octave, preserving its pitch classes and melody. The widened chord requires room above actually sounding bass and enters actual voice-leading memory.'
-    : 'Musicality 0.14.0 can replace an existing Swing/Straight snare comment with softer cross-stick beneath an actually held keyboard chord. Scheduled swing timing, gate overlap, limb and response reservations are checked before acceptance.',
+    : '0.38.0 uses the cross-stick for a Straight backbeat on two and four. Musicality 0.14.0 can replace an existing Swing/Straight snare comment with softer cross-stick beneath an actually held keyboard chord. Scheduled swing timing, gate overlap, limb and response reservations are checked before acceptance.',
   remaining:'Selections are occasional and protected responses, cadences and earlier colors take priority. Bass/drum additions are Swing/Straight; drop-3 also uses native Bossa/Ballad rhythm. Broader arpeggios, voicing families and human listening acceptance remain pending.',
-  scope:'Explicit independently fingerprinted ensemble-colors policy. Omission preserves complete 0.13 performances; Original is unchanged.',
-  evidence:[...entry.evidence,source('backing-ensemble-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-rolling'),test('backing-ensemble-colors'),test('backing-ensemble-colors-performance')]
+  scope:entry.id==='D32' ? 'Straight 4/4 backbeat and Swing/Straight cross-stick under held chords, each with an independent release option.' : 'Explicit independently fingerprinted ensemble-colors policy. Omission preserves complete 0.13 performances; Original is unchanged.',
+  evidence:[...entry.evidence,...(entry.id==='D32' ? [source('backing-drum-phrases'),test('backing-rim-backbeat')] : []),source('backing-ensemble-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-rolling'),test('backing-ensemble-colors'),test('backing-ensemble-colors-performance')]
  };
 
  if(['B26','P26','D20'].includes(entry.id))return {
