@@ -1058,7 +1058,8 @@ describe('Server Hook — Playwright escape hatch (PLAYWRIGHT=1 + e2e-test-user 
 	it('synthesises the session from the cookie on loopback and never builds a real Supabase client', async () => {
 		vi.stubEnv('PLAYWRIGHT', '1');
 		const { handle, createServerClient } = await freshHandle();
-		const event = eventFor('localhost', encodeURIComponent(JSON.stringify(testUser)));
+		const expiresAt = Math.floor(Date.now() / 1000) + 1200;
+		const event = eventFor('localhost', encodeURIComponent(JSON.stringify({ ...testUser, expiresAt })));
 		const resolve = vi.fn(async () => new Response('OK'));
 
 		await handle({ event, resolve } as any);
@@ -1067,6 +1068,7 @@ describe('Server Hook — Playwright escape hatch (PLAYWRIGHT=1 + e2e-test-user 
 		const { user, session, degraded } = await event.locals.safeGetSession();
 		expect(user).toEqual({ id: 'e2e-user-1', email: 'e2e@example.com' });
 		expect(session?.user).toEqual({ id: 'e2e-user-1', email: 'e2e@example.com' });
+		expect(session?.expires_at).toBe(expiresAt);
 		expect(degraded).toBe(false);
 		// The stub answers the admin-profile lookup from the cookie's isAdmin.
 		const profile = await event.locals.supabase.from('user_profiles').select('is_admin').eq('id', 'x').single();
@@ -1082,6 +1084,7 @@ describe('Server Hook — Playwright escape hatch (PLAYWRIGHT=1 + e2e-test-user 
 		await event.locals.supabase.auth.signOut();
 
 		expect(event.cookies.delete).toHaveBeenCalledWith('e2e-test-user', { path: '/' });
+		expect(event.cookies.delete).toHaveBeenCalledWith('sb-localhost-auth-token', { path: '/' });
 	});
 
 	it('REFUSES the cookie on a routable host even with PLAYWRIGHT=1 (defense-in-depth)', async () => {

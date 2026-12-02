@@ -104,6 +104,16 @@ describe('outbox drain — success path', () => {
 		expect(flushSettingsToCloud).not.toHaveBeenCalled();
 	});
 
+	it('keeps anonymous edits queued without fetching the newly signed-in account on pagehide', async () => {
+		setActiveUid(null);
+		enqueue('settings');
+		const getUser = vi.fn().mockResolvedValue({ data: { user: { id: 'user-b' } } });
+		await flushOnHide({ auth: { getUser } } as never);
+		expect(getUser).not.toHaveBeenCalled();
+		expect(outbox().settings.uid).toBe('anon');
+		expect(flushSettingsToCloud).not.toHaveBeenCalled();
+	});
+
 	it('invokes the kind handler and removes the entry on success', async () => {
 		enqueue('settings');
 		expect(Object.keys(outbox())).toEqual(['settings']);

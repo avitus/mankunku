@@ -7,7 +7,7 @@ import {
 	SETTINGS_ONBOARDED,
 	TOUR_DISMISSED
 } from './fixtures/storage';
-import { createStubCloud, installStubCloud } from './fixtures/stub-cloud';
+import { createStubCloud, installStubCloud, type StubCloud } from './fixtures/stub-cloud';
 import type { E2ETestUser } from './fixtures/auth';
 
 /**
@@ -78,12 +78,10 @@ function jsonRoute(body: unknown) {
 	};
 }
 
-/** Empty cloud for everything, then the two tables the browse page reads. */
-async function stubCommunityRows(page: Page, tunes: unknown[]): Promise<void> {
-	// Later-registered routes take precedence, so the catch-all goes first.
-	await page.route('**/rest/v1/**', jsonRoute([]));
-	await page.route('**/rest/v1/tunes?*', jsonRoute(tunes));
-	await page.route('**/rest/v1/public_tune_authors?*', jsonRoute([COMMUNITY_AUTHOR_ROW]));
+/** The community sheet belongs to another account, so it must stay out of the viewer's book. */
+function seedCommunitySheet(cloud: StubCloud): void {
+	cloud.seedRow('tunes', COMMUNITY_TUNE_ROW);
+	cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 }
 
 test.describe('tune community — anonymous gate', () => {
@@ -110,10 +108,10 @@ test.describe('tune community — authed browse', () => {
 	});
 
 	test('lists a shared sheet with its author, written key and adopt action', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
+		signedInPage, cloud, testUser
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
+		cloud.seedRow('tunes', { ...COMMUNITY_TUNE_ROW, id: 'my-sheet', user_id: testUser.id, title: 'My own tune' });
 		await signedInPage.goto('/tunes/community');
 
 		// The session-gated browse UI.
@@ -148,9 +146,9 @@ test.describe('tune community — authed browse', () => {
 	// (curated + own + adopted) and never looked a shared tune up.
 	test('opening a card shows the shared sheet, offering to add it', async ({
 		signedInPage,
-		consoleCollector: _consoleCollector
+		cloud
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
 		await signedInPage.goto('/tunes/community');
 
 		// The app's own click — a client-side navigation, not a reload.
@@ -170,9 +168,9 @@ test.describe('tune community — authed browse', () => {
 
 	test('a cold deep link to a shared tune opens it', async ({
 		signedInPage,
-		consoleCollector: _consoleCollector
+		cloud
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
 		await signedInPage.goto('/tunes/e2e-community-tune-1');
 
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
@@ -184,7 +182,6 @@ test.describe('tune community — authed browse', () => {
 		signedInPage,
 		consoleCollector: _consoleCollector
 	}) => {
-		await stubCommunityRows(signedInPage, []);
 		await signedInPage.goto('/tunes/sheet-0-nope');
 
 		await expect(signedInPage.getByText('Tune not found: sheet-0-nope')).toBeVisible();
@@ -194,7 +191,6 @@ test.describe('tune community — authed browse', () => {
 		signedInPage,
 		consoleCollector: _consoleCollector
 	}) => {
-		await stubCommunityRows(signedInPage, []);
 		await signedInPage.goto('/tunes/community');
 
 		await expect(signedInPage.getByText('No shared tunes yet.')).toBeVisible();

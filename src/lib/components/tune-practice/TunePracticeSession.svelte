@@ -868,7 +868,16 @@
 			</div>
 		{/if}
 		{#if micError}<p role="alert">Microphone unavailable — check permissions and try again.</p>{/if}
-		{#if loadError}<p role="alert">Audio setup failed — check your connection and try again.</p>{/if}
+		{#if loadError}
+			<p role="alert">
+				{#if audioModulesReady}
+					Audio setup failed — check your connection and try again.
+				{:else}
+					Practice audio couldn’t load.
+					<button type="button" class="text-[var(--color-brass)] underline" onclick={() => window.location.reload()}>Reload tune</button>
+				{/if}
+			</p>
+		{/if}
 		<TunePracticeSetup {previewSheet} {preview} markers={previewMarkers} {showKeyCenters} disabled={isLoading} />
 	{:else if tunePractice.phase === 'count-in' || tunePractice.phase === 'head' || tunePractice.phase === 'running' || tunePractice.phase === 'outro'}
 		{#if tunePractice.phase !== 'running' || tunePractice.config.mode === 'points'}

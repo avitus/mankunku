@@ -1,12 +1,6 @@
 /**
  * In-memory "stub-cloud" for the Playwright e2e harness.
  *
- * The default e2e harness stubs Supabase to return EMPTY (see
- * tests/e2e/fixtures/storage.ts + the empty `**\/rest/v1/**` routes in the
- * existing specs), which makes cross-device cloud CONVERGENCE impossible to
- * exercise: there is nowhere for "device A" to have written data that "device
- * B" then pulls, merges, and pushes back.
- *
  * This fixture builds a SHARED in-memory cloud that lives in the Node test
  * process. Because it lives in Node (not the browser), two browser CONTEXTS in
  * one test can point at the SAME `cloud` object — and that shared object is
@@ -157,7 +151,7 @@ function makeUserObject(user: E2ETestUser, nowIso: string): Row {
 }
 
 /** The full session the token endpoint returns / that the cookie encodes. */
-function makeSession(user: E2ETestUser, expiresIn = 3600): Row {
+function makeSession(user: E2ETestUser, expiresIn = 3600) {
 	const nowSec = Math.floor(Date.now() / 1000);
 	const nowIso = new Date().toISOString();
 	return {
@@ -190,34 +184,37 @@ export async function broadcastTokenRefresh(page: Page, user: E2ETestUser): Prom
  * Seeding this cookie is what makes `supabase.auth.getUser()` do a real network
  * call (which we route) instead of short-circuiting to a null user.
  */
-function sessionCookieValue(user: E2ETestUser): string {
-	return 'base64-' + b64url(JSON.stringify(makeSession(user)));
+function sessionCookieValue(session: ReturnType<typeof makeSession>): string {
+	return 'base64-' + b64url(JSON.stringify(session));
 }
 
 // ── REST dispatch ────────────────────────────────────────────────────────────
 
 const RESERVED_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'on_conflict']);
 
-interface EqFilter {
+interface RowFilter {
+	op: 'eq' | 'neq';
 	col: string;
 	val: string;
 }
 
-/** Extract `col=eq.<v>` filters from the query. `in`/`not`/etc. degrade to ignore. */
-function parseFilters(params: URLSearchParams): EqFilter[] {
-	const filters: EqFilter[] = [];
+/** Extract equality and inequality filters from the query. `in`/`not`/etc. degrade to ignore. */
+function parseFilters(params: URLSearchParams): RowFilter[] {
+	const filters: RowFilter[] = [];
 	for (const [key, value] of params.entries()) {
 		if (RESERVED_PARAMS.has(key)) continue;
-		if (value.startsWith('eq.')) filters.push({ col: key, val: value.slice(3) });
-		// `in.(...)`, `not.*`, `gt.` etc. are intentionally ignored — the
-		// convergence paths only need `eq`, and ignoring degrades to "no filter"
-		// (already scoped by the user_id=eq.<uid> filter the app always adds).
+		if (value.startsWith('eq.')) filters.push({ op: 'eq', col: key, val: value.slice(3) });
+		if (value.startsWith('neq.')) filters.push({ op: 'neq', col: key, val: value.slice(4) });
 	}
 	return filters;
 }
 
-function matchesFilters(row: Row, filters: EqFilter[]): boolean {
-	return filters.every((f) => String(row[f.col]) === f.val);
+function matchesFilters(row: Row, filters: RowFilter[]): boolean {
+	return filters.every(({ op, col, val }) => {
+		const value = row[col];
+		if (value == null) return false;
+		return op === 'eq' ? String(value) === val : String(value) !== val;
+	});
 }
 
 function applyOrder(rows: Row[], order: string | null): Row[] {
@@ -361,19 +358,20 @@ export async function installStubCloud(
 	user: E2ETestUser,
 	baseURL: string
 ): Promise<void> {
+	const session = makeSession(user);
 	await context.addCookies([
 		// Server-side hook (hooks.server.ts) reads this to synthesize a session,
 		// which makes `data.session` non-null and turns on client hydration.
 		{
 			name: 'e2e-test-user',
-			value: encodeURIComponent(JSON.stringify(user)),
+			value: encodeURIComponent(JSON.stringify({ ...user, expiresAt: session.expires_at })),
 			url: baseURL
 		},
 		// Browser Supabase client reads this from document.cookie so getUser()
 		// makes a real (routed) network call and returns the user.
 		{
 			name: `sb-${PROJECT_REF}-auth-token`,
-			value: sessionCookieValue(user),
+			value: sessionCookieValue(session),
 			url: baseURL
 		}
 	]);

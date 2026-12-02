@@ -163,20 +163,19 @@ for (const width of [1440, 768, 390]) {
 	test(`Signed-in Home fits ${width}px in both themes`, async ({
 		signedInPage: page
 	}, testInfo) => {
-		// The fake signed-in identity has no real profile; keep this layout test local.
-		await page.route('**/rest/v1/user_profiles?*', (route) =>
-			route.fulfill({ json: { display_name: 'Test Musician' } })
-		);
 		await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 		await seedUserLicks(page);
 		await page.setViewportSize({ width, height: 1000 });
+		await page.goto('/settings');
 		for (const theme of ['Light', 'Dark']) {
-			await page.goto('/settings');
+			if (theme === 'Dark') await page.goBack();
 			await page
 				.getByRole('radiogroup', { name: 'Theme' })
 				.getByRole('radio', { name: theme })
 				.click();
-			await page.goto('/');
+			await page.getByRole('link', { name: 'MANKUNKU', exact: true }).click();
+			await expect(page).toHaveURL('/');
+			await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('light'))).toBe(theme === 'Light');
 			await expect(page.getByRole('heading', { name: 'Lick Practice', exact: true })).toBeVisible();
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)

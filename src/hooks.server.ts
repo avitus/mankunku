@@ -49,6 +49,7 @@ interface E2ETestUser {
 	id: string;
 	email: string;
 	isAdmin?: boolean;
+	expiresAt?: number;
 }
 
 function readE2ETestUser(event: RequestEvent): E2ETestUser | null {
@@ -119,6 +120,8 @@ function makeE2EStubSupabase(testUser: E2ETestUser, event: RequestEvent): App.Lo
 				// session to '/') would bounce the just-signed-out browser home instead
 				// of leaving it on the login page.
 				event.cookies.delete('e2e-test-user', { path: '/' });
+				const projectRef = new URL(PUBLIC_SUPABASE_URL).hostname.split('.')[0];
+				event.cookies.delete(`sb-${projectRef}-auth-token`, { path: '/' });
 				return { error: null };
 			},
 			// /auth/reset-password's update action. Accepts any password: what
@@ -165,7 +168,8 @@ const supabaseHandle: Handle = async ({ event, resolve }) => {
             access_token: 'e2e-mock-token',
             refresh_token: 'e2e-mock-refresh',
             expires_in: 3600,
-            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            // The browser compares expiry to detect a refreshed session.
+            expires_at: testUser.expiresAt ?? Math.floor(Date.now() / 1000) + 3600,
             token_type: 'bearer',
             user: syntheticUser
         };

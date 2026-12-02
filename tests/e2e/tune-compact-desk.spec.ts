@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 import { openTuneSettings } from './fixtures/tune-setup';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedTunes, SAMPLE_USER_TUNES } from './fixtures/storage';
@@ -10,19 +12,39 @@ test.beforeEach(async ({ page }) => {
 	await seedTunes(page);
 });
 
+test('practice recovers a failed audio import on the selected tune', async ({ page, browserName }) => {
+	const manifest = JSON.parse(readFileSync('.svelte-kit/output/client/.vite/manifest.json', 'utf8'));
+	const chunk = manifest['src/lib/audio/onset-detector.ts'].file;
+	// Interrupt one request before the browser has a usable copy of the module.
+	await page.route(`**/${chunk}`, route => route.abort('aborted'), { times: 1 });
+	await installAudioMock(page);
+	await stubCdnInstrumentSamples(page);
+	const url = '/tunes/e2e-user-sheet-1?licks=1';
+	await page.goto(url);
+	const play = page.getByRole('button', { name: 'Play', exact: true });
+	await expect(play).toBeDisabled();
+	await page.getByRole('button', { name: 'Reload tune' }).click();
+	await expect(page).toHaveURL(url);
+	await expect(play).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Reload tune' })).toHaveCount(0);
+	// Linux Firefox can load the engine, but its sandbox lacks an audio sink.
+	if (browserName === 'firefox' && process.platform === 'linux' && process.env.CI) return;
+	await play.click();
+	await expect(page.getByText('Count-in…', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Stop', exact: true }).click();
+});
+
 test('recent tunes follow actual detail and practice visits, survive reload, and remain searchable', async ({ page }) => {
 	await page.goto('/tunes');
 	await expect(recent(page)).toHaveCount(0);
 	await page.getByRole('link', { name: 'Open Test Session Tune' }).click();
-	await expect(page.getByRole('heading', { name: 'Test Session Tune' })).toBeVisible();
-	await page.evaluate(() => document.fonts.ready);
-	await page.goto('/tunes/rhythm-changes');
-	await expect(page.getByRole('heading', { name: 'Rhythm Changes' })).toBeVisible();
-	await page.evaluate(() => document.fonts.ready);
-	await page.goto('/tunes/e2e-user-sheet-1?licks=1');
-	await expect(page.getByRole('button', { name: /^Play$/i })).toBeVisible();
-	await page.evaluate(() => document.fonts.ready);
-	await page.goto('/tunes');
+	await expect(page.getByRole('heading', { level: 1, name: 'Test Session Tune' })).toBeVisible();
+	await page.getByRole('navigation').getByRole('link', { name: 'Tunes', exact: true }).click();
+	await page.getByRole('link', { name: 'Open Rhythm Changes', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Rhythm Changes' })).toBeVisible();
+	await page.goto('/tunes/test-session-tune?licks=1');
+	await expect(page.getByRole('button', { name: /^Play$/i })).toBeEnabled();
+	await page.getByRole('navigation').getByRole('link', { name: 'Tunes', exact: true }).click();
 	await expect(recent(page).getByRole('link')).toHaveCount(2);
 	await expect(recent(page).locator('h3')).toHaveText(['Test Session Tune', 'Rhythm Changes']);
 	await expect(page.getByRole('link', { name: 'Open Test Session Tune' })).toHaveCount(1);

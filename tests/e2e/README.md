@@ -122,7 +122,7 @@ E2E tests do **not** cover:
 - Audio algorithm correctness (pitch detection, segmentation, scoring). Vitest owns this — `tests/unit/audio/`, `tests/unit/scoring/`, and the recorded-take corpus in `tests/integration/pitch-replay.test.ts`.
 - Tone.js scheduling precision.
 - Live microphone input. `getUserMedia` and `MediaRecorder` are mocked on every engine (see Fixtures).
-- Real Supabase. Signed-in state comes from the `e2e-test-user` cookie; cloud rows come from per-spec route stubs or the in-memory stub cloud.
+- Real Supabase. The signed-in fixture supplies matching server and browser sessions and routes cloud requests to an in-memory store.
 
 ## Fixtures
 
@@ -132,7 +132,7 @@ tests/e2e/
 ├── fixtures/
 │   ├── test.ts            ← canonical { test, expect } export (anonymous specs)
 │   ├── console-errors.ts  ← the automatic console guard + allowDocument404 option
-│   ├── auth.ts            ← signedInPage / testUser via the e2e-test-user cookie
+│   ├── auth.ts            ← signedInPage, testUser and per-test cloud
 │   ├── storage.ts         ← seed localStorage before load; pre-stamps the namespace pointer
 │   ├── audio.ts           ← getUserMedia + MediaRecorder mocks, stubCdnInstrumentSamples
 │   ├── stub-cloud.ts      ← shared in-memory Supabase, bridged by route interception
@@ -148,7 +148,7 @@ tests/e2e/
 - **`date.ts`** pins "now" for a spec that needs a fixed calendar. Use it instead of `page.clock.setFixedTime`, which fakes every timer as well: Sentry then takes `setTimeout` from a sandbox iframe with its own fake clock, Replay's debounce clears that timer through the page's clock, and the colliding ids made progress-trend-chart throw 1 run in 10.
 - **`circleci-coverage.ts`** is the base of the console guard's `test`, so it reaches every spec, and it does nothing unless `CIRCLECI_COVERAGE` is set. That happens only in the `e2e tests` suite's `analysis` command (the CI `e2e-analysis` job on main, or a local `circleci testsuite run "e2e tests" --analyze-tests=…`). Coverage is by chunk: a test covers every source file in the sourcemap of every app script its page loaded, so the build needs `E2E_SOURCEMAPS=1` (hidden maps). Server-only code never reaches the browser, so the suite lists those paths under `full-test-run-paths` instead.
 
-- **`auth.ts`** provides `signedInPage` and `testUser`. It sets the cookie only; it registers no Supabase mocks, so a signed-in spec stubs its own `**/rest/v1/**` routes (or uses `stub-cloud.ts`).
+- **`auth.ts`** provides a per-test in-memory cloud for `signedInPage`. The server hook reads `e2e-test-user`, and the browser client uses the matching stub session. Tests can seed or inspect rows via the `cloud` fixture. A missing-authentication warning or skipped tag backfill fails a signed-in test. `setE2EAuthCookie` sets only the server cookie for tests that need to control identity changes directly.
 - **`storage.ts`** seeds keys before the first script runs and pre-stamps the per-user namespace pointer. A signed-in spec must seed **after** the cookie is set, or the root layout re-homes the page with a reload — unless that reload is what the spec tests.
 - **`audio.ts`** patches `MediaDevices.prototype.getUserMedia` (WebKit re-creates the `navigator.mediaDevices` wrapper, so an instance patch gets lost — `audio-mock.spec.ts` pins this) and hands back a synthetic oscillator stream. It never calls the real `getUserMedia`, so the suite never waits on an OS microphone prompt. `stubCdnInstrumentSamples` serves instrument samples locally.
 - **`stub-cloud.ts`** runs one in-memory Supabase in the Node process and bridges every context to it, so two "devices" can converge (`cloud-convergence`, `stub-cloud-smoke`, `anon-lick-absorption`).

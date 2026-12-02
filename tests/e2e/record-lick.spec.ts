@@ -108,7 +108,7 @@ test.describe('record a lick: Studio Desk', () => {
 		});
 	}
 
-	test('shows every beat in both bars, then records and reviews a real synthetic take', async ({ page }) => {
+	test('shows every beat in both bars, then records and reviews a real synthetic take', async ({ page, consoleCollector }) => {
 		test.setTimeout(60_000);
 		await openRecorder(page);
 		// A full second per beat gives the real audio clock and rendered cues
@@ -130,6 +130,7 @@ test.describe('record a lick: Studio Desk', () => {
 		await expect(page.getByRole('button', { name: 'Cancel count-in' })).toBeEnabled();
 		await expect(page.getByRole('heading', { name: 'Get ready to play.' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Play now.' })).toBeVisible();
+		expect(consoleCollector.warnings.filter(warning => warning.startsWith('Onset detector unavailable:'))).toEqual([]);
 		const observed = await page.evaluate(() => (window as unknown as { observedBeats: string[] }).observedBeats);
 		expect(observed.slice(0, 9)).toEqual([
 			...[1, 2].flatMap(bar => [1, 2, 3, 4].map(beat => `Count-in, bar ${bar}, beat ${beat}`)),
