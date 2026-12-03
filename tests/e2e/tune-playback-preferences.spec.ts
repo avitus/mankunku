@@ -54,7 +54,11 @@ test('playback switches and tune preferences survive practice, ordinary playback
 	await expect(page.getByLabel('Chart cues')).toHaveValue('solo');
 	await openTuneSettings(page);
 	await expect(page.getByLabel('Written key')).toHaveValue('Eb');
-	await expect(page.getByLabel('Melody', { exact: true })).toBeChecked();
+	await expect(melody).toBeChecked();
+	await melody.uncheck();
+	await reloadTunePage(page);
+	await openTuneSettings(page);
+	await expect(melody).not.toBeChecked();
 });
 
 test('chart display choices persist while focus remains escapable', async ({ page }) => {

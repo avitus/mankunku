@@ -44,7 +44,7 @@ practice, tricks, record-a-lick, tune practice.
 |---|---|---|
 | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` | Browser + server Supabase clients (`$app/env/public`, inlined at build) | Build fails — set placeholders at minimum |
 | `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts` — account deletion (`/api/account`) and the owner-only `/admin` page. Server-only; bypasses RLS | Account deletion answers 500; `/admin` reports its client unavailable |
-| `OPENAI_ADS_CONVERSIONS_API_KEY` | Server-only OpenAI Ads registration measurement. Each eligible first sign-in queues one event. The server retries with the original event ID until accepted or seven days old. | Removing the key and reloading the app pauses new claims, browser pixel authorization and server delivery. Queued events remain available for retry. A first sign-in during a pause stays ineligible on subsequent sessions. |
+| `OPENAI_ADS_CONVERSIONS_API_KEY` | OpenAI Ads registration measurement. The server also needs `SUPABASE_SERVICE_ROLE_KEY` to claim a first sign-in and deliver the queued event. | Sign-in still succeeds. An empty ads key pauses measurement. A missing service-role key prevents claims and delivery. |
 | `ANTHROPIC_API_KEY` | `src/lib/server/anthropic.ts` — the docs assistant (`/api/chat`) and PDF tune import (`/api/tune-parse`). Server-only, read at runtime | Chat answers 503 "not configured"; PDF import offers manual entry or an OMR-only import |
 
 Build-time only, optional: `SENTRY_AUTH_TOKEN` (or a local
@@ -53,11 +53,22 @@ skips the upload. In production the runtime secrets come from
 `shared/runtime.env` on the server, loaded by `ecosystem.config.cjs` — never
 from `.env`.
 
+To pause registration measurement in production, set `OPENAI_ADS_CONVERSIONS_API_KEY=`
+in `shared/runtime.env`. An explicit empty value overrides any key inherited
+from the deployment shell. Use the release script’s PM2 delete-and-start
+sequence from the active release with `--env production`. Check that the new
+process is healthy and that its effective ads key is empty using a boolean
+check that prints no secret values. This pauses new claims, browser pixel
+authorization, and server delivery. First sign-ins during the pause stay
+ineligible in later sessions. Previously queued events can retry with the same
+ID until they reach the API’s seven-day age limit.
+
 The browser SDK runs on the signed-in page. To contain a compromised SDK,
-block its origin (`https://bzrcdn.openai.com`) in the production script policy
-and have users close or reload affected pages. A credential change prevents
-new authorizations after the app reloads. It cannot unload JavaScript that an
-open page has already received.
+deploy an **enforcing** Content-Security-Policy at the edge that permits
+Mankunku’s required scripts and blocks `https://bzrcdn.openai.com`. Verify the
+header on the public signed-in HTML response and check in a fresh browser
+document that the application starts and the SDK is blocked. Have users close
+or reload affected pages to remove code already loaded into those documents.
 
 For Sentry issue diagnosis, the owner-managed Doppler secret is `SENTRY_TOKEN`
 in project `mankunku`, configuration `dev`. Pass it to diagnostic tools as
