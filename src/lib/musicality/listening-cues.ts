@@ -3,6 +3,7 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ 'ballad-outline': [cue(10, 'G–B–D ↑'), cue(19, 'G–D–B ↓'), cue(94, 'G–B–D ↑')],
  'rim-backbeat': [cue(42, 'Rim 2 & 4', 44), cue(45, 'Pair ends'), cue(58, 'Rim 2 & 4')],
  'bossa-long-short': [cue(3, 'Long–short'), cue(11, 'Long–short'), cue(13, 'A♭ to A', 14), cue(25, 'Long–short'), cue(83, 'Long–short'), cue(85, 'B♭ to A', 86)],
  'common-bass-pedal': [cue(5, 'Bass F–F'), cue(91, 'Bass D–D')],

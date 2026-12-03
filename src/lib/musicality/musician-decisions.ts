@@ -940,5 +940,11 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		drumCard.detail = 'Two dry cross-stick clicks sit under the ride. The second click has a little more weight.';
 		drumCard.evidence.push('S20 · D31–32');
 	}
+	if (bass.length === 3 && bass[2].balladOutline &&
+		bass.every((note, i) => note.absBeat === barIndex * beatsPerBar + [0, 2, 3][i])) {
+		bassCard.action = bass[2].midi > bass[0].midi ? 'Climb through the chord' : 'Descend through the chord';
+		bassCard.detail = `The upright plays ${bass.map(note => noteName(note.midi)).join('–')} on one, three and four.`;
+		bassCard.evidence.push('S12 · B3 · S13 · B15 · B27');
+	}
 	return [bassCard, pianoCard, drumCard];
 }

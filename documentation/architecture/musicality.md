@@ -984,3 +984,9 @@ If the entire new guide voicing is already held from the previous bar, the relea
 ## 0.38.0 — A cross-stick backbeat in Straight time
 
 S20/D31–32 gives the drummer a complete two-hit commentary cell. A phrase-level seed can select it when the current upright has attacks on one and three and the ride is the timekeeper. Both cross-stick strokes must fit the commentary budget and pass the existing scheduling and limb checks. Beat four has slightly more weight. Each bar reassesses the ensemble’s actual reservations and current solo evidence. A fill, another musician’s answer or a developing drum motif (including its deliberate gaps) has priority. The pianist can hear the resulting commentary through the existing feedback path. The policy is fingerprinted for Straight 4/4 and shared by released prepared and rolling playback.
+
+### 0.39.0 · A Ballad bass chord outline (S12/B3 and S13/B15, B27)
+
+In an authored 4/4 Ballad head, the upright can break its two-feel with plucks on one, three and four. A seeded choice gives each full four-bar phrase at most one interior opportunity. The bassist needs a sounding root, two existing half-note pulses, a single root-position harmony and room in its register. On a rising line it plays root–third–fifth. If that fifth would leave too far a descent to the next planned bass pitch, it tries root–fifth–third going down. The beat-four note must lie within a fifth of the planned landing when one is available. The following bar still owns its entrance.
+
+Held-bass arrangements, delayed roots, fills, current soloist evidence, returning melody space and shared reservations take precedence. The quarter-note gates fit the actual scheduled attacks. The checkpoint records the two pitches actually played last. Prepared playback and the listening desk use the same versioned policy. The desk marks the saved performance, and the bass card reads the direction and pitches from its emitted notes.
