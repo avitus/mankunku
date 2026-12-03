@@ -305,6 +305,23 @@ describe('Auth Page Server Actions — /auth', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
+	it('retries a failed claim with the original session without delaying the sign-in redirect', async () => {
+		const { redirectAfterSignIn } = await import('$lib/server/ad-conversion');
+		const { deliverRegistrations } = await import('$lib/server/registration-delivery');
+		let finishRetry!: (value: unknown) => void;
+		mockSupabase.rpc
+			.mockReturnValueOnce({ abortSignal: vi.fn().mockRejectedValue(new Error('unavailable')) })
+			.mockReturnValueOnce({ abortSignal: vi.fn(() => new Promise(resolve => { finishRetry = resolve; })) });
+		const cookies = createMockCookies();
+		await expect(redirectAfterSignIn(firstSession as any, cookies as any, createMockUrl('/auth')))
+			.rejects.toMatchObject({ status: 303, location: '/' });
+		expect(mockSupabase.rpc.mock.calls).toHaveLength(2);
+		expect(mockSupabase.rpc.mock.calls[1]).toEqual(mockSupabase.rpc.mock.calls[0]);
+		expect(cookies.get('mankunku-sign-in-event')).toBeUndefined();
+		finishRetry({ data: 'durable-event', error: null });
+		await vi.waitFor(() => expect(deliverRegistrations).toHaveBeenCalledOnce());
+	});
+
 	it('login action — returns fail(400) for missing email', async () => {
 		const formData = createMockFormData({ password: 'password123' });
 

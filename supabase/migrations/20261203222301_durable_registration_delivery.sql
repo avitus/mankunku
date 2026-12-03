@@ -2,7 +2,8 @@ BEGIN;
 
 -- Only the server can turn an eligible account into an event. Recording the
 -- ID and consuming eligibility commit together, even across concurrent logins.
-DROP FUNCTION public.claim_registration_conversion();
+-- Also retire the earlier development version if this database ran it.
+DROP FUNCTION IF EXISTS public.claim_registration_conversion();
 REVOKE ALL ON public.pending_registration_conversions FROM authenticated;
 CREATE TABLE public.registration_conversion_outbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

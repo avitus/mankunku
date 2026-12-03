@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { OPENAI_ADS_CONVERSIONS_API_KEY } from '$app/env/private';
 import { SIGN_IN_COOKIE } from '$lib/ads/conversion';
+import type { Database } from '$lib/supabase/types';
 import { createAdminClient } from '$lib/supabase/admin';
 import { deliverRegistrations } from './registration-delivery';
 
@@ -33,6 +34,23 @@ export function verifiedRegistration(marker: string | undefined, userId: string)
 	return timingSafeEqual(Buffer.from(expected), Buffer.from(match[3])) ? match[1] : null;
 }
 
+type Claim = Database['public']['Functions']['record_registration_conversion']['Args'];
+
+async function recordRegistration(claim: Claim, timeout: number): Promise<string | null> {
+	const { data, error } = await createAdminClient().rpc('record_registration_conversion', claim)
+		.abortSignal(AbortSignal.timeout(timeout));
+	if (error) throw error;
+	return data;
+}
+
+async function retryFirstSession(claim: Claim): Promise<void> {
+	// Retry after the redirect using the original session and click. If the
+	// first call committed, SQL returns null and its existing event stays queued.
+	try {
+		if (await recordRegistration(claim, 5000)) await deliverRegistrations();
+	} catch { console.warn('[ads] Registration claim retry unavailable'); }
+}
+
 export async function redirectAfterSignIn(session: Session | null | undefined, cookies: Cookies, url: URL): Promise<never> {
 	const key = OPENAI_ADS_CONVERSIONS_API_KEY;
 	const userId = session?.user.id;
@@ -44,11 +62,14 @@ export async function redirectAfterSignIn(session: Session | null | undefined, c
 			// This token comes directly from the successful server-side GoTrue exchange.
 			const claims = JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64url').toString());
 			if (typeof claims.session_id !== 'string') throw new Error('Missing auth session ID');
-			const { data, error } = await createAdminClient().rpc('record_registration_conversion', {
+			const claim = {
 				p_user_id: userId, p_session_id: claims.session_id, p_source_url: url.origin + '/', p_oppref: click ?? cookies.get('__oppref')
-			}).abortSignal(AbortSignal.timeout(1500));
-			if (error) console.warn('[ads] Registration claim unavailable', error.code);
-			else id = data;
+			};
+			try {
+				id = await recordRegistration(claim, 1500);
+			} catch {
+				void retryFirstSession(claim);
+			}
 		} catch { console.warn('[ads] Registration claim unavailable'); }
 	}
 	if (id && key && userId) {
