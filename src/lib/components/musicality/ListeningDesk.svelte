@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningArc from './ListeningArc.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
@@ -41,7 +42,7 @@
 
 <header class="session-heading">
   <div class="tune-title">
-    <span class="eyebrow">Musicality</span>
+    <span class="eyebrow" data-testid="musicality-release">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span>
     <div class="tune-picker">
       <h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1>
       <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
