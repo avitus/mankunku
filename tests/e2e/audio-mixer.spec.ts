@@ -177,7 +177,7 @@ test('exported stereo keeps the ride closer to center and the pedal on the right
  const db = (ratio: number) => 10 * Math.log10(ratio);
  const total = ([l,r]: number[]) => l+r;
  for (const [ride,hat] of rows.slice(1)) {
-  expect(db(total(ride)/total(rows[0][0]))).toBeCloseTo(6, 1);
+  expect(db(total(ride)/total(rows[0][0]))).toBeCloseTo(3, 1);
   expect(db(total(hat)/total(rows[0][1]))).toBeCloseTo(-2, 1);
   expect(ride[1]).toBeGreaterThan(ride[0]);
   expect(db(hat[1]/hat[0])).toBeGreaterThan(db(ride[1]/ride[0]));

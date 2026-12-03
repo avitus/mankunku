@@ -40,7 +40,7 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
    if (voice === 'ride' || voice === 'hihat-pedal') {
     const trim = context.createGain();
     rideTimeGains.push(trim);
-    trim.gain.value = 10 ** ((voice === 'ride' ? 6 : -2) / 20);
+    trim.gain.value = 10 ** ((voice === 'ride' ? 3 : -2) / 20);
     trim.connect(gain);
     rideTimePlayers[voice] = new Instrument(context, { ...voiceOptions, destination: trim, scheduler: scheduler() });
    }
