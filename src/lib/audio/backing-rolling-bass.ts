@@ -172,6 +172,34 @@ export function realizeRollingBass(score: RollingBackingDefinition, bar: number,
 			memory: { ...result.memory, previousMidi: first.midi, previousPreviousMidi: priorMidi,
 				direction: priorMidi === null ? 0 : Math.sign(first.midi - priorMidi) } };
 	}
+	// After reserved Ballad holds: keep the half-note entrance, then outline the triad toward the following bass register.
+	if (info.balladOutlineAllowed && !result.delayedRootTrace && !previous?.pendingLaunch && !result.memory.pendingLaunch &&
+		result.events.length === 2 && result.memory.segmentIndex !== null) {
+		const segment = score.harmony[result.memory.segmentIndex];
+		const chord = segment.chord;
+		const [one, three] = result.events;
+		const { third, fifth } = chordToneIntervalsForBass(chord.quality);
+		const changesAtBarline = fractionToFloat(segment.startOffset) + fractionToFloat(segment.duration) === bar + 1;
+		const landing = changesAtBarline ? result.memory.nextTarget : one.midi;
+		const down = landing !== null && one.midi + fifth - landing > 7;
+		const middleMidi = one.midi + (down ? fifth - 12 : third);
+		const lastMidi = one.midi + (down ? third - 12 : fifth);
+		if (one.absBeat === bar * 4 && three.absBeat === bar * 4 + 2 && !chord.bass &&
+			pc(one.midi) === pitchClassToNumber(chord.root) && (third === 3 || third === 4) && fifth === 7 && lastMidi >= 28 && lastMidi <= 55 &&
+			(landing === null || Math.abs(lastMidi - landing) <= 7)) {
+			const tick = timing.place(bar * 4 + 3, 'bass');
+			const secondsPerTick = 60 / score.tempo / score.ppq;
+			const middleTicks = tick - parseInt(three.time);
+			const lastTicks = (bar + 1) * 4 * score.ppq - tick;
+			if (middleTicks > 0 && lastTicks > 0) {
+				const middle = { ...three, midi: middleMidi, duration: .88 * middleTicks * secondsPerTick };
+				const last = { ...three, midi: lastMidi, absBeat: bar * 4 + 3, time: `${tick}i`,
+					duration: .82 * lastTicks * secondsPerTick, velocity: three.velocity - 3, balladOutline: true as const };
+				return { ...result, events: [one, middle, last],
+					memory: { ...result.memory, previousPreviousMidi: middle.midi, previousMidi: lastMidi, direction: Math.sign(lastMidi - middleMidi) } };
+			}
+		}
+	}
  if(score.trioConversationVersion && allowsTrioConversation(info) && result.memory.feel==='four' &&
   !result.delayedRootTrace && !result.memory.pendingLaunch && !previous?.pendingLaunch &&
   !result.continuationTrace?.length && info.ensemble?.bass.role==='time' && info.ensemble.bass.keepPulse) {

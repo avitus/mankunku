@@ -96,6 +96,7 @@ import { resolveCoordinatedVoicing, type CoordinatedVoicingMemory, type Coordina
 import type { RhythmCell } from './backing-rhythm-memory';
 
 export interface BassEvent {
+ readonly balladOutline?: true;
  readonly commonBassPedal?: true;
  readonly eighthAnticipatedRoot?: HarmonicSegment['chord']['root'];
  readonly anticipatedRoot?: HarmonicSegment['chord']['root'];
@@ -415,6 +416,7 @@ export function resolveBackingSwing(
 export interface BarInfo {
 	/** Last onset of the preceding bar’s eligible dotted-quarter pair, in beats from its bar line. */
 	readonly dottedQuarterSource?: number;
+	readonly balladOutlineAllowed?: boolean;
 	readonly balladThirdAllowed?: boolean;
 	readonly eighthAnticipationAllowed?: boolean;
 	readonly anticipationAllowed?: boolean;

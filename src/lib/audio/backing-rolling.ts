@@ -47,6 +47,7 @@ export interface RollingBackingOptions {
  /** Let the kit displace a recently heard pitched rhythm during a solo. */
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
+ readonly balladOutline?: true;
  readonly rimBackbeat?: true;
  readonly bossaLongShort?: true;
  readonly commonBassPedal?: true;
@@ -149,6 +150,7 @@ export interface RollingBackingDefinition {
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
  readonly connectedEntryVersion?: 1;
+ readonly balladOutlineVersion?: 1;
  readonly rimBackbeatVersion?: 1;
  readonly bossaLongShortVersion?: 1;
  readonly commonBassPedalVersion?: 1;
@@ -308,6 +310,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const nativeHandoff = options.nativeMelodicHandoff && options.rhythmMemory && options.melodicHandoff && options.keyboardMelodicHandoff &&
   performanceEnergy && ['bossa-nova', 'ballad'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo');
 	const versionedPolicies = {
+  ...(options.balladOutline && performanceEnergy && style.coordinatedStyle === 'ballad' && form.choruses.some(c => c.role === 'head')
+   ? { balladOutlineVersion: 1 as const } : {}),
   ...(options.rimBackbeat && performanceEnergy && style.coordinatedStyle === 'straight' ? { rimBackbeatVersion: 1 as const } : {}),
   ...(options.bossaLongShort && keyboardPhrasing && style.coordinatedStyle === 'bossa-nova' && form.choruses.some(c => c.role === 'head')
    ? { bossaLongShortVersion: 1 as const } : {}),
@@ -556,6 +560,11 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
   !definition.bars[bar].returningMelodySpace && !ensemble.drums.allowFill && ensemble.bass.keepPulse &&
   !['leave_space', 'release'].includes(ensemble.phraseIntent) &&
   createRng(seedFrom(definition.phraseId, definition.bars[bar].pianoPresenceSeed ?? 0, bar, 'bossa-anticipation')).chance(.45);
+ const outlineWindow = definition.balladOutlineVersion && definition.bars[bar].role === 'head' &&
+  phrase?.lengthBars === 4 && (phrase.barIndex === 1 || phrase.barIndex === 2) && !definition.bars[bar].returningMelodySpace &&
+  !definition.bars[bar].isSectionFinalBar && !ensemble.drums.allowFill && ensemble.bass.keepPulse &&
+  ensemble.bass.role === 'time' && !['release', 'leave_space'].includes(ensemble.phraseIntent) &&
+  createRng(seedFrom(definition.phraseId, definition.bars[bar].pianoPresenceSeed ?? 0, ensemble.phraseStartBar, 'ballad-outline')).pick([1, 2, null]) === phrase.barIndex;
  const pedalWindow = definition.quarterPedalVersion && definition.bars[bar].role === 'head';
  const bassPedalWindow = definition.commonBassPedalVersion && definition.bars[bar].role === 'head' &&
   !definition.bars[bar].isSectionFirstBar && !definition.bars[bar].isSectionFinalBar && !definition.bars[bar].returningMelodySpace &&
@@ -566,12 +575,12 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
   !definition.bars[bar].isSectionFinalBar && !definition.bars[bar].returningMelodySpace && !ensemble.drums.allowFill &&
   !['leave_space', 'release'].includes(ensemble.phraseIntent) &&
   createRng(seedFrom(definition.phraseId, definition.bars[bar].pianoPresenceSeed ?? 0, ensemble.phraseStartBar, 'bossa-long-short')).chance(.6);
- const unreserved = (bossaChordWindow || bassPedalWindow || pedalWindow || eighthWindow || anticipationWindow || bossaWindow || balladWindow || riffWindow || headWindow || thirdWindow) &&
+ const unreserved = (outlineWindow || bossaChordWindow || bassPedalWindow || pedalWindow || eighthWindow || anticipationWindow || bossaWindow || balladWindow || riffWindow || headWindow || thirdWindow) &&
 		ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent && !ensemble.setupFor &&
 		!ensemble.terminalArrangement && !definition.bars[bar].isChorusFinalBar &&
 		!['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
 		!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
-	const openHarmony = (bossaChordWindow || pedalWindow || balladWindow || bossaWindow || headWindow || thirdWindow) && unreserved && definition.harmony.some(segment => fractionToFloat(segment.startOffset) <= bar &&
+	const openHarmony = (outlineWindow || bossaChordWindow || pedalWindow || balladWindow || bossaWindow || headWindow || thirdWindow) && unreserved && definition.harmony.some(segment => fractionToFloat(segment.startOffset) <= bar &&
 			fractionToFloat(segment.startOffset) + fractionToFloat(segment.duration) >= bar + 1);
 	const source = checkpoint?.drums.previousCompOnsets;
 	const dottedQuarterSource = definition.dottedQuarterCompVersion && source?.length === 2 && source[1] >= 2.5 && source[1] - source[0] === 1.5 &&
@@ -581,6 +590,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		createRng(seedFrom(definition.phraseId, definition.bars[bar].pianoPresenceSeed ?? 0, bar, 'dotted-quarter-comp')).chance(.65)
 		? source[1] : undefined;
 	const baseInfo = { ...definition.bars[bar], ensemble, intensity: ensemble.energy, dottedQuarterSource,
+		balladOutlineAllowed: outlineWindow && openHarmony,
 		commonBassPedalAllowed: bassPedalWindow && unreserved,
 		eighthAnticipationAllowed: eighthWindow && unreserved,
 		anticipationAllowed: anticipationWindow && unreserved,
