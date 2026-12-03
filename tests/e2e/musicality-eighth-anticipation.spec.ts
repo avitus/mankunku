@@ -13,7 +13,7 @@ const cueMarker = (page: Page, bar: number) => page.locator(`rect[data-marker-id
 
 test('marks the score below the notes and previews every listening cue', async ({ page }, info) => {
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-eighth-anticipation').click();
  const cue = visibleCue(page);
  const highlight = (bar: number) => cueMarker(page, bar);
@@ -45,7 +45,7 @@ test('gives advance listening cues for three Bossa cadences across All the Thing
  test.setTimeout(300_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const cue = visibleCue(page);
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-eighth-anticipation').click();

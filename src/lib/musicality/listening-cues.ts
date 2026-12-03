@@ -28,3 +28,6 @@ export const listeningGuides = {
  'bossa-nova': [cue(34, 'High bass pickup, then keys.'), cue(37, 'Listen for the second reply.')]
 };
 export type ListeningExample = keyof typeof listeningGuides;
+
+/** Guide recipes are listed newest first; secondary examples follow their release guide. */
+export const latestListeningGuide = (Object.keys(listeningGuides) as ListeningExample[])[0];

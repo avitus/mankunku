@@ -16,7 +16,7 @@ test('0.12 gestures retained in current full Blues sounds all three gestures and
    return random(array);
   }) as typeof crypto.getRandomValues;
  });
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-style').selectOption('swing');
  await page.getByTestId('listening-keyboard').selectOption('piano');

@@ -113,7 +113,7 @@ test('explains an unavailable terminal hold without blocking ordinary tune-book 
 	await seedTunes(page, [tune]);
 	await observeAudio(page);
 	await stubCdnInstrumentSamples(page);
-	await page.goto('/musicality');
+	await page.goto('/musicality?view=studio');
 	await page.getByTestId('listening-tune').selectOption(tune.id);
 	await expect(page.getByTestId('listening-play')).toBeEnabled();
 	await page.getByTestId('listening-ending').selectOption('hold-release');

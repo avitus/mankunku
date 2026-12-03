@@ -12,7 +12,7 @@ test('plays and marks long–short Bossa chords in both heads of All the Things 
  test.setTimeout(280_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-bossa-long-short').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('bossa-nova');

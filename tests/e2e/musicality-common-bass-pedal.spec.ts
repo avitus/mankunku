@@ -12,7 +12,7 @@ test('plays and marks the repeated bass note in both heads of Rhythm Changes', a
  test.setTimeout(280_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-common-bass-pedal').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('swing');

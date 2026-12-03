@@ -10,7 +10,7 @@ import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 for(const keyboard of ['piano','organ'] as const)test(`0.17 full Blues develops longer sentences with ${keyboard}`,async({page})=>{
  requireRealtimeAudio(page);test.setTimeout(240_000);
  await observeListeningOutput(page);
- await seedOnboardedAnonymous(page);await page.goto('/musicality');
+ await seedOnboardedAnonymous(page);await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  // Pin the 0.17 audition recipe independently of the current release example.

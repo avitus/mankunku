@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('explains why feedback cannot be saved before a take', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByText('Listening notes & take export', { exact: false }).click();
  await expect(page.getByTestId('listening-save-feedback')).toBeDisabled();
  await expect(page.getByTestId('listening-feedback-help')).toHaveText('Play a take to attach your notes to its release and settings.');
@@ -29,7 +29,7 @@ test('saves while the music keeps playing and recovers from a storage failure wi
    return original.call(this, key, value);
   };
  });
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByText('Listening notes & take export', { exact: false }).click();
  await page.getByTestId('listening-tempo').fill('240');
  await page.getByTestId('listening-play').click();

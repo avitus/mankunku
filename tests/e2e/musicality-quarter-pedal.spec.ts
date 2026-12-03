@@ -12,7 +12,7 @@ test('marks the pedal chorus passages and plays the ride returns through the lis
  test.setTimeout(220_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-quarter-pedal').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('ballad');

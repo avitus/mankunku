@@ -206,6 +206,8 @@
 		 * key stack). Ink styling of the variant is unchanged.
 		 */
 		frameless?: boolean;
+		/** Reduce space above the first system when the page supplies the title. */
+		compactHeading?: boolean;
 		/**
 		 * abcjs staff width in SVG units (default `CHART_STAFF_WIDTH`, 750). A
 		 * host that sizes the SVG by WIDTH makes this the zoom: the lick-practice
@@ -243,6 +245,7 @@
 		titleArea,
 		tuneOptions,
 		frameless = false,
+		compactHeading = false,
 		staffWidth,
 		compactStaff = false,
 		compactChordAccidentals = false,
@@ -369,12 +372,13 @@
 			// Keep the score named for assistive technology when the page owns its visual masthead.
 			...(tuneOptions?.omitMasthead && tune ? { ariaLabel: `Sheet Music for "${tune.title}"` } : {}),
 			staffwidth: staffWidth ?? CHART_STAFF_WIDTH,
-			paddingtop: compactStaff ? 0 : keyCenterRails ? 18 + keyCenterLaneCount * 11 : showEngravedMasthead ? 8 : 12,
+			paddingtop: (compactStaff || compactHeading) ? 0 : keyCenterRails ? 18 + keyCenterLaneCount * 11 : showEngravedMasthead ? 8 : 12,
 			paddingbottom: compactStaff ? 2 : 16,
 			paddingleft: 12,
 			paddingright: 12,
 			add_classes: true,
 			format: {
+				...(compactHeading ? { topspace: 0, musicspace: 0 } : {}),
 				// abcjs tokenizes font directives as text. Quote each family list as one face.
 				gchordfont: compactStaff ? 'Fraunces 17' : '"Fraunces, Edwin, Georgia, serif" 15',
 				// Bold boxed rehearsal letters (%%partsbox 1 draws the square).

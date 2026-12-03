@@ -9,7 +9,7 @@ for(const keyboard of ['piano','organ'] as const)test(`0.15 full Blues with ${ke
  requireRealtimeAudio(page);
  test.setTimeout(240_000);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  const seed = keyboard === 'piano' ? 15 : 111;

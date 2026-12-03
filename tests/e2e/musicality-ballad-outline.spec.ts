@@ -13,7 +13,7 @@ test('marks ascending and descending bass outlines in the full Ballad arrangemen
  test.setTimeout(280_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-ballad-outline').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('ballad');

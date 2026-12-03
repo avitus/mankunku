@@ -1,6 +1,7 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
- import { listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import ListeningDesk from './ListeningDesk.svelte';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
@@ -24,7 +25,7 @@
  import { settings } from '$lib/state/settings.svelte';
  import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
  import type { BackingStyle, BackingInstrument } from '$lib/types/instruments';
- let { buildVersion }: { buildVersion: string } = $props();
+ let { buildVersion, detailed = false }: { buildVersion: string; detailed?: boolean } = $props();
  const defaultTune = LISTENING_TUNES.find(tune=>tune.title==='Mankunku Blues') ?? LISTENING_TUNES[0];
  let tuneId = $state(defaultTune.id);
  let key = $state<PitchClass>(defaultTune.key);
@@ -301,6 +302,14 @@
    </ul></details>
   {/if}
 {/snippet}
+{#if !detailed}
+ <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
+  guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
+  {play} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable}
+  {snapshot} {displayBarIndex} {cues} {energySeed} {decisions} style={decisionStyle}
+  location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
+  {keyboardLabel} {monitorMix} {changeMix} />
+{:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
 {#if !admission.ok && !busy}<p data-testid="listening-unavailable" role="status" class="error">{admission.reason}</p>{/if}
@@ -394,6 +403,8 @@
  </section>
 </div>
 <footer><span>Musicality {CURRENT_MUSICALITY_RELEASE.version} · Listening review pending</span><a href="/docs/architecture/musicality">Architecture & roadmap ↗</a></footer>
+
+{/if}
 
 <style>
  .cue-list { margin: 0 0 .8rem; font-size: .77rem; color: #e5e5df; }

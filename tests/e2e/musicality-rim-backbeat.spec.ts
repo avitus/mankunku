@@ -12,7 +12,7 @@ test('marks and plays a three-bar rim backbeat and its return during Rhythm Chan
  test.setTimeout(280_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-rim-backbeat').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('straight');

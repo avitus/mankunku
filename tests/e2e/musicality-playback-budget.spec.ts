@@ -19,7 +19,7 @@ test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, brows
  await page.addInitScript((seed)=>{
   const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=((a:ArrayBufferView<ArrayBuffer>)=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seed;return a;}return random(a);}) as typeof crypto.getRandomValues;
  },seed);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-style').selectOption('swing');

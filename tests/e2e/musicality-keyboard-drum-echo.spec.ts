@@ -17,7 +17,7 @@ test('marks a played drum call and its keyboard echo within the complete Swing t
  const label = (bar: number) => page.locator(`text[data-marker-id="listening-cue-${bar}"]`);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(alternate ? 'organ' : 'piano');
  await page.getByTestId(alternate ? 'listening-drum-echo-standard' : 'listening-drum-echo').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('swing');

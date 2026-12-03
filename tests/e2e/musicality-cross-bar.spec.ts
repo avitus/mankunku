@@ -9,7 +9,7 @@ import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 for (const keyboard of ['piano','organ'] as const) test(`0.18 full Rhythm Changes carries ${keyboard} across bridge bar lines`, async ({page}, info) => {
  requireRealtimeAudio(page); test.setTimeout(340_000);
  await observeListeningOutput(page);
- await seedOnboardedAnonymous(page); await page.goto('/musicality');
+ await seedOnboardedAnonymous(page); await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-tune').selectOption('ls-rhythm-changes');
  await page.getByTestId('listening-key').selectOption('Bb');

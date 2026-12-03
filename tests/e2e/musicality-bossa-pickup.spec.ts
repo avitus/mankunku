@@ -12,7 +12,7 @@ for (const keyboard of ['piano', 'organ'] as const) {
   test.setTimeout(240_000);
   await observeListeningOutput(page);
   await seedOnboardedAnonymous(page);
-  await page.goto('/musicality');
+  await page.goto('/musicality?view=studio');
   await page.getByTestId('listening-keyboard').selectOption(keyboard);
   await page.getByTestId('listening-release-example').click();
   await page.getByTestId('listening-play').click();
