@@ -36,7 +36,7 @@ export interface DrumPhraseDecision {
 	readonly ride: {
 		/** Selected phrase timekeeping voice; actual substitutions remain in hits. */
 		readonly voice?: 'ride' | 'ride-bell' | 'hihat';
-		readonly mode: RideMode | 'none' | 'half-notes';
+		readonly mode: RideMode | 'none' | 'half-notes' | 'three-over-four';
 		readonly phase: 'statement' | 'repeat' | 'variation' | 'release' | 'single';
 		readonly skipOffsets: readonly number[];
 		readonly velocityScale: number;
@@ -78,6 +78,7 @@ export interface DrumPhraseInput {
 
 /** One committed bar; future instrument choices are deliberately absent. */
 export interface DrumPhraseBarInput {
+	readonly threeOverFour?: boolean;
 	readonly rimBackbeatSeed?: number;
 	readonly quarterPedalSeed?: number;
 	readonly rideTripletSeed?: number;
@@ -453,6 +454,29 @@ function playRideTriplet(input: DrumPhraseBarInput, bar: DrumPhraseDecision): Dr
  } }])[0];
 }
 
+/** S18/D10. One right hand plays three even strokes against four accepted walking pulses. */
+function playThreeOverFour(input: DrumPhraseBarInput, bar: DrumPhraseDecision): DrumPhraseDecision {
+	const { info, barIndex } = input;
+	const plan = info.ensemble!;
+	if (input.style !== 'straight' || !['solo_build', 'solo_peak'].includes(plan.performanceEnergy?.phase ?? '') ||
+		info.isSectionFirstBar || info.isSectionFinalBar || plan.coordinatedAccent || plan.setupFor || plan.terminalArrangement ||
+		plan.drums.allowFill || plan.drums.maxCommentaryHits >= 2 || plan.responseOwner !== 'nobody' || ['release', 'leave_space'].includes(plan.intent) ||
+		bar.ride.voice !== 'ride' || bar.cushioning || bar.commentary.source === 'piano' ||
+		bar.commentary.sourceId === 'displaced-rhythm' || bar.commentary.sourceId === 'rim-backbeat' ||
+		bar.hits.some(hit => hit.conversation || hit.dominantRiff)) return bar;
+	const walking = input.bassEvents ?? [];
+	if (![0, 1, 2, 3].every(offset => walking.some(note => note.absBeat === barIndex * 4 + offset))) return bar;
+
+	const rightHand = bar.hits.filter(hit => cymbal(hit.drum) || hit.drum === 'hihat');
+	const downbeat = rightHand.find(hit => hit.beatOffset === 0);
+	if (!downbeat || rightHand.some(hit => hit.drum !== 'ride' || hit.role !== 'timekeeping')) return bar;
+	const onsets = [0, 4 / 3, 8 / 3];
+	const ride = onsets.map((beatOffset, i) => ({ ...downbeat, beatOffset, velocity: downbeat.velocity * (i === 0 ? 1 : .96) }));
+	if (ride.some(hit => input.acceptsOnset && !input.acceptsOnset(barIndex * 4 + hit.beatOffset, hit))) return bar;
+	return freezeDrumPhraseTrace([{ ...bar, hits: [...bar.hits.filter(hit => hit.drum !== 'ride'), ...ride],
+		ride: { ...bar.ride, mode: 'three-over-four', skipOffsets: [], onsets } }])[0];
+}
+
 /** Restore deep immutability after a JSON checkpoint round trip. */
 export function freezeDrumPhraseMemory(memory: DrumPhraseMemory): DrumPhraseMemory {
 	Object.freeze(memory.previousCompOnsets);
@@ -637,6 +661,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
   freezeDrumPhraseTrace([bar]);
  }
 	bar = playRideTriplet(input, bar);
+	if (input.threeOverFour) bar = playThreeOverFour(input, bar);
 	const touch = input.info.walkingTouch;
 	if (touch !== undefined && !bar.cushioning && !input.compIsDrumReply && bar.ride.voice !== 'hihat') {
 		const lift = .035 + .11 * touch;

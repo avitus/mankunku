@@ -47,6 +47,7 @@ export interface RollingBackingOptions {
  /** Let the kit displace a recently heard pitched rhythm during a solo. */
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
+ readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
  readonly balladOutline?: true;
  readonly rimBackbeat?: true;
@@ -151,6 +152,7 @@ export interface RollingBackingDefinition {
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
  readonly connectedEntryVersion?: 1;
+ readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
  readonly balladOutlineVersion?: 1;
  readonly rimBackbeatVersion?: 1;
@@ -312,6 +314,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const nativeHandoff = options.nativeMelodicHandoff && options.rhythmMemory && options.melodicHandoff && options.keyboardMelodicHandoff &&
   performanceEnergy && ['bossa-nova', 'ballad'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo');
 	const versionedPolicies = {
+  ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
+   ? { threeOverFourVersion: 1 as const } : {}),
   ...(options.keyboardDrumEcho && keyboardPhrasing && style.coordinatedStyle === 'swing' && form.choruses.some(c => c.role === 'solo')
    ? { keyboardDrumEchoVersion: 1 as const } : {}),
   ...(options.balladOutline && performanceEnergy && style.coordinatedStyle === 'ballad' && form.choruses.some(c => c.role === 'head')
@@ -656,12 +660,17 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		ensemble.drums.maxCommentaryHits >= 2 && ['nobody','drums'].includes(ensemble.responseOwner);
  const answerSeed = seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0);
  const followsSolo = definition.performanceForm.choruses[current.chorusIndex - 1]?.role === 'solo';
+ const threeOverFour = !!definition.threeOverFourVersion && solo && phrase?.lengthBars === 4 &&
+  (phrase.barIndex === 1 || phrase.barIndex === 2) && !bass.memory.pendingLaunch &&
+  (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
+  createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar - phrase.barIndex, 'three-over-four')).chance(.45);
  const realizeDrums = (pianoResult: typeof piano) => {
 	 const compOnsets = pianoResult.events.map(event => event.absBeat - bar*4);
    const drumEcho = pianoResult.trace.reason === 'drum_echo';
    const openSolo = !drumEcho && definition.rideTripletVersion && solo && (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !pianoResult.answer && !bass.memory.pendingLaunch &&
     !['active','resting'].includes(window.plan.trace[0].soloEvidence);
 	 const planned = planDrumPhraseBar({
+    threeOverFour: threeOverFour && !pianoResult.answer,
     rimBackbeatSeed: definition.rimBackbeatVersion && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence)
      ? current.pianoPresenceSeed ?? 0 : undefined,
     quarterPedalSeed: pedalWindow && openHarmony
@@ -673,7 +682,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		...(definition.phraseColorsVersion ? { phraseColors: true as const, phraseColorSeed: definition.bars[bar].pianoPresenceSeed ?? 0 } : {}),
 		...(definition.phraseExpressionVersion ? { phraseExpression: true as const } : {}),
 		...(definition.trioConversationVersion ? { trioConversation: true as const } : {}),
-		...(definition.rideTripletVersion || definition.trioConversationVersion || definition.bossaPickupVersion || definition.balladReturnVersion || definition.dominantRiffVersion || definition.brokenTwoVersion || definition.balladThirdVersion ? { bassEvents: bass.events } : {}),
+		...(definition.threeOverFourVersion || definition.rideTripletVersion || definition.trioConversationVersion || definition.bossaPickupVersion || definition.balladReturnVersion || definition.dominantRiffVersion || definition.brokenTwoVersion || definition.balladThirdVersion ? { bassEvents: bass.events } : {}),
 		...(definition.drumPhraseCushioningVersion && !drumEcho ? { phraseCushioning: true as const, compAttacks: pianoResult.events.map(event => ({ beatOffset: event.absBeat - bar * 4, durationBeats: event.duration * definition.tempo / 60, time: event.time, durationSeconds: event.duration })) } : {}),
 		...((nativeBalladReplyEnabled(definition) && checkpoint?.nativeBalladReply?.lastReplyBar === bar - 1 || definition.keyboardDrumEchoVersion && checkpoint?.piano.recentFigures.at(-1) === 'drum-echo') ? { suppressPreviousPianoAnswer: true as const } : {}), style: definition.style, phraseId: definition.phraseId, tempo: definition.tempo, beatsPerBar: 4,
 		barIndex: bar, info: pianoResult.answer || drumEcho || pianoResult.trace.carriedReleaseTick !== undefined || (pianoResult.trace.commonToneEntry && ensemble.responseOwner === 'nobody') ? { ...info, ensemble: { ...ensemble, drums: { ...ensemble.drums, maxCommentaryHits: 0 as const } } } : info, ...(pianoResult.answer ? { compIsDrumReply: true as const } : {}), phraseStartBar: drumSentence?.startBar ?? ensemble.phraseStartBar, phraseEndBarExclusive: drumSentence?.endBarExclusive ?? phraseEnd, harmonyEndBeat: definition.totalBars * 4,
