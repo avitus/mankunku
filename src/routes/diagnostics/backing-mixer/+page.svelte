@@ -206,7 +206,7 @@
 			if (definition) {
 				setBackingTrackVolume(volume);
 				const playback = await createRollingBackingPlayback({
-					sessionId: definition.sessionId, tempo, ppq: definition.ppq, totalBars: definition.totalBars,
+					sessionId: definition.sessionId, style: definition.style, tempo, ppq: definition.ppq, totalBars: definition.totalBars,
 					isCurrent: () => id === playRequest,
 					onUnderrun: () => { if (id === playRequest) { stop(); playError = 'Audio scheduling fell behind. Start a new adaptive pass.'; } }
 				});

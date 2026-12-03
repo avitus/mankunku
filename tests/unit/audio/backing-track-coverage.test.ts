@@ -536,11 +536,11 @@ describe('playBackingHitsNow', () => {
 		await mod.loadBackingInstruments('piano');
 		/** The fake instruments of one smplr class, in construction order. */
 		const only = (kind: string) => instruments.filter((i) => i.kind === kind);
-		/** The drum sampler on a family pan — the kit's three are told apart by the pan they feed. */
-		const drumAt = (voice: string) => only('Sampler')[['kick','ride','hihat','hihat-pedal','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
+		/** Ordinary and timekeeping paths in voice construction order. */
+		const drumAt = (voice: string) => only('Sampler')[['kick','ride','ride-time','hihat','hihat-pedal','pedal-time','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
 		const [bass] = only('Smolken');
 		const [comp] = only('SplendidGrandPiano');
-		expect(only('Sampler')).toHaveLength(9);
+		expect(only('Sampler')).toHaveLength(11);
 
 		mod.playBackingHitsNow(
 			[
@@ -558,7 +558,7 @@ describe('playBackingHitsNow', () => {
 		expect(comp.inst.start.mock.calls.map(([arg]) => arg)).toEqual(
 			[59, 64, 69].map((note) => ({ note, velocity: 60, duration: 0.3, time: 12.5 }))
 		);
-		// Cymbals pan 0.25, kick 0, snare −0.1 (BACKING_PANS).
+		// An unmarked direct trigger uses the ordinary voice.
 		expect(drumAt('ride').start).toHaveBeenCalledWith(
 			expect.objectContaining({ note: drumBufferForVelocity('ride', 0.5), time: 12.5 })
 		);
@@ -566,6 +566,8 @@ describe('playBackingHitsNow', () => {
 			expect.objectContaining({ note: drumBufferForVelocity('kick', 0.3), time: 12.5 })
 		);
 		expect(drumAt('crossstick').start).not.toHaveBeenCalled();
+  mod.playBackingHitsNow([{ kind: 'drum', drum: 'ride', velocity: .5, rideTime: true }], 13);
+  expect(drumAt('ride-time').start).toHaveBeenCalledWith({ ...drumAt('ride').start.mock.calls[0][0], time: 13 });
 	});
 
 	it('owns unique note stop handles across sessions, including queued notes and partial trigger failure', async () => {

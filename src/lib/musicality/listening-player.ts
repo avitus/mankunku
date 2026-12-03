@@ -217,7 +217,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				...(terminalArrangement ? { terminalArrangement } : {}) }, releasedBackingOptions(params.instrument, params.performanceEnergySeed));
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
 			let playbackError: string | null = null;
-			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, tempo: params.tempo,
+			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
 				ppq: definition.ppq, totalBars: definition.totalBars, isCurrent: current,
 				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } });
 			if (!current()) { playback.stop(); return null; }

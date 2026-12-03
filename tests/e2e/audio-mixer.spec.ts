@@ -38,7 +38,7 @@ test('drum faders halve waveform amplitude without changing velocity layers or c
    const buffer=ctx.createBuffer(1,12000,48000);const pcm=buffer.getChannelData(0);
    for(let i=0;i<pcm.length;i++) pcm[i]=.05*Math.sin(i*2*Math.PI*440/48000);
    const drums=await lib.createDrumMixer(ctx,lib.sampler.Sampler,{snare_ghost:buffer,snare_med:buffer,snare_acc:buffer,crossstick:buffer},
-    {kick:band,snare:band,cymbals:band},()=>new lib.sampler.Scheduler(ctx,{lookaheadMs:1000}),click);
+    {kick:band,snare:band,ride:band,cymbals:band},()=>new lib.sampler.Scheduler(ctx,{lookaheadMs:1000}),click);
    drums.setMix({...lib.DEFAULT_BACKING_MIX,snare:level,crossstick:0},true);
    drums.samplers.snare.start({note:lib.drumBufferForVelocity('snare',.8),velocity:102,time:0});
    drums.countoff.start({note:'crossstick',velocity:76,time:0});
@@ -144,4 +144,42 @@ test('recording media obeys saved Master from first playback and never enters th
  expect(result.recording).toBe(0);
  expect(result.remuted).toBe(0);
  expect(result.reused/result.full).toBeCloseTo(1,2);
+});
+
+test('exported stereo keeps the ride closer to center and the pedal on the right at the ride-led levels', async ({page}) => {
+ const { stubCdnInstrumentSamples } = await import('./fixtures/audio');
+ await stubCdnInstrumentSamples(page);
+ await page.goto('/');
+ const source = await audioReferenceBundle();
+ const rows = await page.evaluate(async source => {
+  const lib = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+  const decoder = new OfflineAudioContext(2, 1, 44100);
+  const sample = decoder.createBuffer(1, 4410, 44100);
+  const data = sample.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = .06 * Math.sin(2*Math.PI*330*i/44100);
+  const hit = (drum: string, beat: number) => ({ drum, absBeat: beat, time: beat * 192 + 'i', velocity: .5, role: 'timekeeping' });
+  const generated = { bassEvents: [], compEvents: [], drumEvents: [hit('ride',0), hit('hihat-pedal',1)] };
+  const buffers = Object.fromEntries(generated.drumEvents.map(e => [lib.drumBufferForVelocity(e.drum,.5), sample]));
+  const levels = [];
+  for (const style of ['ballad','straight','swing']) {
+   const blob = await lib.renderEventsToWav(generated, buffers, { style, tempo:120, instrument:'piano', volume:.6,
+    mix:{...lib.DEFAULT_BACKING_MIX,room:0}, durationSeconds:1 });
+   const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+   if (audio.numberOfChannels !== 2) throw new Error('Expected stereo WAV');
+   const energy = (channel: number, start: number) => {
+    const frames = audio.getChannelData(channel).subarray(start, start + 7000);
+    return frames.reduce((sum,x) => sum+x*x, 0);
+   };
+   levels.push([0, 22050].map(start => [energy(0,start),energy(1,start)]));
+  }
+  return levels;
+ }, source);
+ const db = (ratio: number) => 10 * Math.log10(ratio);
+ const total = ([l,r]: number[]) => l+r;
+ for (const [ride,hat] of rows.slice(1)) {
+  expect(db(total(ride)/total(rows[0][0]))).toBeCloseTo(6, 1);
+  expect(db(total(hat)/total(rows[0][1]))).toBeCloseTo(-2, 1);
+  expect(ride[1]).toBeGreaterThan(ride[0]);
+  expect(db(hat[1]/hat[0])).toBeGreaterThan(db(ride[1]/ride[0]));
+ }
 });
