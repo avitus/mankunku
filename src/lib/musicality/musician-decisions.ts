@@ -946,5 +946,11 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		bassCard.detail = `The upright plays ${bass.map(note => noteName(note.midi)).join('–')} on one, three and four.`;
 		bassCard.evidence.push('S12 · B3 · S13 · B15 · B27');
 	}
+	if (motif?.reason === 'drum_echo' && sourceMatches && source?.hits.length === 2 && piano.length === 2 &&
+		source.hits.every(hit => piano.some(chord => chord.absBeat === hit.absBeat + beatsPerBar))) {
+		pianoCard.action = 'Echo the drummer’s rhythm';
+		pianoCard.detail = `Both chord attacks repeat the placement of the two drum strokes in performed bar ${source.barIndex + 1}.`;
+		pianoCard.evidence.push('S3 · S10 · P55');
+	}
 	return [bassCard, pianoCard, drumCard];
 }
