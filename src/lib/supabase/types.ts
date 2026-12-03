@@ -49,6 +49,14 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      pending_registration_conversions: {
+        Row: {
+          user_id: string
+        }
+        Insert: { user_id: string }
+        Update: { user_id?: string }
+        Relationships: []
+      }
       user_visit_days: {
         Row: {
           user_id: string
@@ -1241,6 +1249,10 @@ export type Database = {
       }
     }
     Functions: {
+      claim_registration_conversion: {
+        Args: never
+        Returns: boolean
+      }
       clear_daily_practice_summaries: {
         Args: { p_user_id: string }
         Returns: undefined

@@ -1,3 +1,4 @@
+import { SIGN_IN_COOKIE } from '$lib/ads/conversion';
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -12,7 +13,8 @@ import type { RequestHandler } from './$types';
  * cookie clearing automatically via the @supabase/ssr setAll cookie handler
  * when signOut() is called — no manual cookie manipulation is needed.
  */
-export const POST: RequestHandler = async ({ locals: { supabase } }) => {
+export const POST: RequestHandler = async ({ cookies, locals: { supabase } }) => {
 	await supabase.auth.signOut();
+	if (cookies.get(SIGN_IN_COOKIE)) cookies.delete(SIGN_IN_COOKIE, { path: '/' });
 	redirect(303, '/auth');
 };

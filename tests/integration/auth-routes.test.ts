@@ -10,11 +10,16 @@
  * Mock strategy: no live Supabase instance is required.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 
 // ─── Module-Level Mocks ──────────────────────────────────────────────
 // These are hoisted by vitest and execute before any imports.
 // They replace SvelteKit virtual modules and Supabase SSR with test doubles.
+
+const conversionConfig = vi.hoisted(() => ({ key: '' }));
+vi.mock('$app/env/private', () => ({
+	get OPENAI_ADS_CONVERSIONS_API_KEY() { return conversionConfig.key; }
+}));
 
 /**
  * Mock SvelteKit environment variables.
@@ -120,6 +125,7 @@ import { createServerClient } from '@supabase/ssr';
  */
 function createMockSupabaseClient(overrides: Record<string, unknown> = {}) {
 	return {
+		rpc: vi.fn(() => ({ abortSignal: vi.fn().mockResolvedValue({ data: true, error: null }) })),
 		auth: {
 			signInWithPassword: vi.fn(),
 			signUp: vi.fn(),
@@ -231,10 +237,65 @@ describe('Auth Page Server Actions — /auth', () => {
 			expect(e.location).toBe('/');
 		}
 
+		expect(mockEvent.cookies.get('mankunku-sign-in-event')).toMatch(/^[a-f0-9-]{36}$/);
 		expect(mockSupabase.auth.signInWithPassword).toHaveBeenCalledWith({
 			email: 'test@example.com',
 			password: 'password123'
 		});
+	});
+
+	it('sends the same conversion ID to the server and pixel and preserves the campaign click', async () => {
+		conversionConfig.key = 'test-conversions-key';
+		const send = vi.spyOn(globalThis, 'fetch')
+			.mockResolvedValueOnce(new Response(null, { status: 503 }))
+			.mockResolvedValueOnce(new Response(null, { status: 200 }));
+		onTestFinished(() => { send.mockRestore(); conversionConfig.key = ''; });
+		const cookies = createMockCookies();
+		cookies.set('mankunku-ad-click', 'click+with/slash');
+		mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+		const event = {
+			request: createMockRequest(createMockFormData({ email: 'player@example.com', password: 'password123' })),
+			locals: { supabase: mockSupabase }, cookies, url: createMockUrl('/auth')
+		};
+		await expect(actions.login(event as any)).rejects.toMatchObject({
+			status: 303, location: '/?oppref=click%2Bwith%2Fslash'
+		});
+		expect(cookies.get('mankunku-ad-click')).toBeUndefined();
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+		const [endpoint, init] = send.mock.calls[0];
+		expect(endpoint).toBe('https://bzr.openai.com/v1/events?pid=Td5PN1FMz8Lhxn6UamCgNb');
+		expect(init).toMatchObject({
+			method: 'POST', headers: { Authorization: 'Bearer test-conversions-key', 'Content-Type': 'application/json' }
+		});
+		expect(JSON.parse(String(init?.body))).toEqual({
+			validate_only: false,
+			events: [{
+				type: 'registration_completed', action_source: 'web', timestamp_ms: expect.any(Number),
+				id: cookies.get('mankunku-sign-in-event'), source_url: 'http://localhost:5173/',
+				oppref: 'click+with/slash', data: { type: 'customer_action' }
+			}]
+		});
+		expect(send.mock.calls[1][1]?.body).toBe(init?.body);
+	});
+
+	it.each([
+		{ data: false, error: null },
+		{ data: null, error: { code: 'unavailable' } }
+	])('signs in without either conversion when the new-account claim is absent or unavailable', async result => {
+		mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+		mockSupabase.rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue(result) });
+		conversionConfig.key = 'test-conversions-key';
+		const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+		onTestFinished(() => { send.mockRestore(); conversionConfig.key = ''; });
+		const cookies = createMockCookies();
+		const event = {
+			request: createMockRequest(createMockFormData({ email: 'player@example.com', password: 'password123' })),
+			locals: { supabase: mockSupabase }, cookies, url: createMockUrl('/auth')
+		};
+		await expect(actions.login(event as any)).rejects.toMatchObject({ status: 303, location: '/' });
+		expect(mockSupabase.rpc).toHaveBeenCalledWith('claim_registration_conversion');
+		expect(cookies.set).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 	});
 
 	it('login action — returns fail(400) for missing email', async () => {
@@ -342,6 +403,7 @@ describe('Auth Page Server Actions — /auth', () => {
 
 		const result = await actions.login(mockEvent as any);
 		expect(result?.status).toBe(400);
+		expect(mockEvent.cookies.set).not.toHaveBeenCalled();
 		expect((result as any)?.data?.error).toBe('Invalid login credentials');
 		expect((result as any)?.data?.email).toBe('test@example.com');
 	});
@@ -369,6 +431,7 @@ describe('Auth Page Server Actions — /auth', () => {
 		} catch (e: any) {
 			expect(e.status).toBe(303);
 			expect(e.location).toBe('/');
+			expect(mockEvent.cookies.get('mankunku-sign-in-event')).toBeTruthy();
 		}
 	});
 
@@ -602,6 +665,7 @@ describe('Auth Callback — /auth/callback', () => {
 			expect(e.location).toBe('/');
 		}
 
+		expect(mockEvent.cookies.get('mankunku-sign-in-event')).toBeTruthy();
 		expect(mockSupabase.auth.exchangeCodeForSession).toHaveBeenCalledWith('valid-auth-code');
 	});
 
@@ -749,6 +813,7 @@ describe('Auth Callback — password recovery links', () => {
 			await callbackGET(mockEvent as any);
 		} catch (e: any) {
 			expect(e.status).toBe(303);
+			expect(mockEvent.cookies.set).not.toHaveBeenCalled();
 			return e.location;
 		}
 		return expect.fail('Expected redirect to be thrown');

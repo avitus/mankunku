@@ -1,3 +1,4 @@
+import { redirectAfterSignIn } from '$lib/server/ad-conversion';
 import { redirect, isRedirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { RESET_PASSWORD_PATH, classifyRecoveryFailure } from '$lib/supabase/password-recovery';
@@ -45,7 +46,7 @@ import { RESET_PASSWORD_PATH, classifyRecoveryFailure } from '$lib/supabase/pass
  * report a `redirectType` at runtime, but its public return type doesn't
  * carry it.
  */
-export const GET: RequestHandler = async ({ url, locals: { supabase } }) => {
+export const GET: RequestHandler = async ({ url, cookies, locals: { supabase } }) => {
 	const code = url.searchParams.get('code');
 	const recovery = url.searchParams.get('type') === 'recovery';
 
@@ -71,7 +72,8 @@ export const GET: RequestHandler = async ({ url, locals: { supabase } }) => {
 	try {
 		const { error } = await supabase.auth.exchangeCodeForSession(code);
 		if (!error) {
-			redirect(303, recovery ? RESET_PASSWORD_PATH : '/');
+			if (recovery) redirect(303, RESET_PASSWORD_PATH);
+			return redirectAfterSignIn(supabase, cookies, url);
 		}
 		console.warn('Auth code exchange failed:', error.code ?? error.name, error.message);
 		failureCode = error.code ?? null;
