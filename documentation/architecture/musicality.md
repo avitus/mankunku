@@ -1006,3 +1006,9 @@ The device uses the existing ride voice, without allocating another limb. A drum
 ### 0.41.1 · Ride and foot hi-hat balance (S17.1, S18/D10)
 
 Normal playback, rolling playback, turnarounds and WAV rendering select the mix from the drum events they actually play. A regular timekeeping ride in a Swing or Straight bar receives +6 dB. In that bar, the foot hi-hat receives −2 dB on beats two and four. The mixer applies these gains after sample-layer selection and before the individual voice fader. That lets the tail of the last ride ring at its original level through a switch to hi-hat time. The ride and bell share a 10% right pan with their existing cymbal room send. Both hats and crash sit 25% right. The bell keeps its own gain. The sampler, onset and velocity evidence in a saved performance continues to describe what the musician played.
+
+### 0.41.2 · Regular ride listening level (S17.1, S18/D10)
+
+The Swing and Straight ride-time channel now adds 3 dB over the original reference, halfway in dB between 0.41.0 and 0.41.1. The pedal hi-hat on two and four retains the 0.41.1 trim of −2 dB. Performed ride velocities still select the samples before either adjustment. This is a playback calibration shared by live scheduling and WAV export.
+
+The two cymbal changes heard in the Straight guide come from separate decisions. During the head, a phrase can transfer its timekeeping to closed hi-hat. During an eligible solo, three evenly spaced ride notes can replace the ordinary ride pattern for either or both inside bars of a phrase. The bassist continues walking. Lowering the ride changes the balance of those cues. Their positions and durations still come from the arrangement.
