@@ -59,7 +59,8 @@ for (const count of [40, 100]) {
 			.getByRole('button', { name: /^Practice set/ })
 			.click();
 		await expect(titles).toHaveCount(10);
-		await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+		await page.locator('.library-entry summary').first().click();
+		await page.getByRole('button', { name: 'Remove from practice set', exact: true }).click();
 		await expect(titles).toHaveCount(9);
 		await page
 			.getByRole('group', { name: 'Collection filters' })
@@ -71,6 +72,65 @@ for (const count of [40, 100]) {
 		await expect(titles).toHaveCount(10);
 	});
 }
+
+test('Lick controls align across views and keep practice removal in More actions', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await seedUserLicks(page);
+	const adopted = { ...(SAMPLE_USER_LICKS[0] as object), id: 'adopted', name: 'Adopted line' };
+	await seedStorage(page, {
+		'community-adopted-payloads': [adopted],
+		'user-lick-tags': { adopted: ['practice', 'prog:ii-V-I-major'] },
+		'lick-practice-progress': {
+			adopted: { C: { currentTempo: 108, lastPracticedAt: 1, passCount: 1 } }
+		}
+	});
+	await page.goto('/licks');
+	const entry = page.locator('.library-entry').filter({ hasText: adopted.name });
+	const more = entry.getByLabel('More actions for Adopted line');
+	const remove = entry.getByRole('button', { name: 'Remove from practice set' });
+	const add = entry.getByRole('button', { name: '+ Practice', exact: true });
+	await expect(entry.getByText('108 BPM')).toBeVisible();
+
+	for (const width of [1200, 768, 390]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const view of ['Compact', 'Cards']) {
+			await page.getByRole('button', { name: view, exact: true }).click();
+			const playBox = await entry.getByRole('button', { name: 'Play', exact: true }).boundingBox();
+			const moreBox = await more.boundingBox();
+			expect(playBox).toBeTruthy();
+			expect(moreBox).toBeTruthy();
+			expect(Math.abs(playBox!.y - moreBox!.y)).toBeLessThanOrEqual(1);
+			expect(moreBox!.x).toBeGreaterThanOrEqual(playBox!.x + playBox!.width);
+			if (view === 'Compact') {
+				const edges = await page.locator('.library-entry .tempo').evaluateAll(elements =>
+					elements.map(el => el.getBoundingClientRect().right)
+				);
+				expect(edges).toHaveLength(3);
+				expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(1);
+			}
+			await expect(remove).toBeHidden();
+			const closedHeight = await entry.evaluate(el => el.getBoundingClientRect().height);
+			await more.focus();
+			await more.press('Enter');
+			await expect(remove).toBeVisible();
+			expect(await entry.evaluate(el => el.getBoundingClientRect().height)).toBe(closedHeight);
+			await expect(entry.getByRole('button', { name: 'Return lick' })).toBeVisible();
+			await remove.focus();
+			await remove.press('Escape');
+			await expect(remove).toBeHidden();
+			await expect(more).toBeFocused();
+		}
+	}
+	await more.click();
+	await page.getByRole('heading', { name: 'The collection' }).click();
+	await expect(remove).toBeHidden();
+	await more.click();
+	await remove.click();
+	await expect(add).toBeVisible();
+	await add.click();
+	await expect(page.locator('[data-tour="practice-set"]')).toContainText(adopted.name);
+	await expect(remove).toBeHidden();
+});
 
 test('Tunes keeps a large book searchable without catalog metadata and preserves detail links', async ({
 	page
