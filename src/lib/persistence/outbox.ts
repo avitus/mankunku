@@ -163,11 +163,13 @@ async function runKind(kind: OutboxKind, supabase: SupabaseClient<Database>): Pr
  * with exponential backoff.
  */
 export async function drainOutbox(supabase: SupabaseClient<Database>): Promise<void> {
-	if (_draining) return;
+	// An anonymous document may already see the next account’s session cookie
+	// while navigating away. Its local queue has no account to sync to.
+	if (_draining || !getActiveUidOrNull()) return;
 	// In particular, pagehide must not start an auth fetch for an empty queue:
 	// document teardown aborts it (WebKit reports an access-control page error).
 	const queued = loadOutbox();
-	if (!queued.lickReports && getActiveUidOrNull() && pendingReportResets().length) enqueue('lickReports');
+	if (!queued.lickReports && pendingReportResets().length) enqueue('lickReports');
 	if (Object.keys(loadOutbox()).length === 0) return;
 	_draining = true;
 	try {

@@ -12,7 +12,7 @@ test('plays the broken two on both sides of the walking solos in the full Straig
  test.setTimeout(200_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const organ = info.project.name === 'webkit';
  await page.getByTestId('listening-keyboard').selectOption(organ ? 'organ' : 'piano');
  await page.getByTestId('listening-broken-two').click();

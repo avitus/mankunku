@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   AudioContext.prototype.createGain = function () { const gain = create.call(this); gains.push(gain); return gain; };
   Object.assign(window, { __monitorGains: gains });
  });
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
 });
 
 test('shows compact accessible mixer controls and changes the planned arc without playing', async ({ page }) => {

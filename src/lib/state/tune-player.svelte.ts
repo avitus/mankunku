@@ -12,7 +12,7 @@ import { countInBarsForTempo } from '$lib/audio/drum-count-in';
 import { isInPickupLeadIn } from '$lib/music/pickup';
 import { jamChartAt } from '$lib/tunes/jam-sheets';
 import { buildJamForm } from '$lib/tunes/jam-form';
-import { savedTunePlayback, saveTunePlayback } from '$lib/tunes/playback-preferences';
+import { DEFAULT_TUNE_MELODY_ENABLED, savedTunePlayback, saveTunePlayback } from '$lib/tunes/playback-preferences';
 import { savedTunePracticePreferences, saveTunePracticePreferences } from '$lib/tunes/preferences';
 import { savedSoloChoruses, saveSoloChoruses } from '$lib/tunes/solo-choruses';
 
@@ -26,7 +26,7 @@ export interface TuneTempoStore {
 export class TunePlayer {
 	private previewTempo = $state<number | null>(null);
 	backing = $state(false);
-	melody = $state(true);
+	melody = $state(DEFAULT_TUNE_MELODY_ENABLED);
 	unaccompaniedSwing = $state<number | null>(null);
 	swingFor(style: BackingStyle): number {
 		return !this.backing && this.unaccompaniedSwing !== null
@@ -49,7 +49,7 @@ export class TunePlayer {
 	/** Restore this user’s shared tune audio and head/outro choices on desk entry. */
 	restorePlaybackPreferences(): void {
 		this.backing = savedTunePlayback('backing', settings.backingTrackEnabled);
-		this.melody = savedTunePlayback('melody', true);
+		this.melody = savedTunePlayback('melody', DEFAULT_TUNE_MELODY_ENABLED);
 		this.metronome = savedTunePlayback('metronome', false);
 		const form = savedTunePracticePreferences();
 		this.playHead = form.playHead;

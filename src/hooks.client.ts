@@ -12,6 +12,7 @@ import {
 import { isEmptyErrorEvent, isLocalHostname } from '$lib/util/sentry-filters';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
+import { withRouteDataRetry } from '$lib/util/route-data-fetch';
 import { serverReachable } from '$lib/util/server-reachable';
 import { documentSettled } from '$lib/util/document-settled';
 import { readAuthVerdict } from '$lib/persistence/auth-verdict';
@@ -266,4 +267,5 @@ export const init: ClientInit = async () => {
   // Pending until the reload replaces this realm; resolves only if it failed.
   if (reloading) await reloading;
   startSentry();
+  window.fetch = withRouteDataRetry(window.fetch.bind(window), location.origin);
 };

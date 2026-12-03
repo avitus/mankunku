@@ -282,6 +282,7 @@ describe('tune desk playback', () => {
 	it.each([['bossa-nova', 0.5], ['ballad', 0.53], ['straight', 0.5], ['swing', 0.62]] as const)(
 		'passes saved %s to the production engine with matching melody feel', async (style, swing) => {
 			player.backing = true;
+			player.melody = true;
 			await player.toggle(tune, style);
 			expect(audio.playPhrase).toHaveBeenCalledWith(
 				expect.objectContaining({ notes: expect.any(Array) }),
@@ -303,6 +304,7 @@ describe('tune desk playback', () => {
 	});
 	it.each([true, false])('keeps tune melody at normal demo level (backing %s)', async (backing) => {
 		player.backing = backing;
+		player.melody = true;
 		await player.toggle(tune, 'swing');
 		expect(audio.playPhrase.mock.calls[0][1]).not.toHaveProperty('backingOutputLevel');
  expect(audio.playPhrase.mock.calls[0][3]).not.toHaveProperty('melodyLevel');

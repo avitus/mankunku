@@ -1,7 +1,7 @@
 import { focusPracticePlan } from '$lib/tunes/practice-report';
 import { savedTunePracticePreferences, saveTunePracticePreferences, savedTuneKey, saveTuneKey, savedTunePracticeStyle, saveTunePracticeStyle, type TunePracticePreferences } from '$lib/tunes/preferences';
 import { tuneBackingStyle } from '$lib/tunes/backing-style';
-import { savedTunePlayback, saveTunePlayback } from '$lib/tunes/playback-preferences';
+import { DEFAULT_TUNE_MELODY_ENABLED, savedTunePlayback, saveTunePlayback } from '$lib/tunes/playback-preferences';
 import { jamSheets, type JamChart } from '$lib/tunes/jam-sheets';
 import { savedSoloChoruses, saveSoloChoruses } from '$lib/tunes/solo-choruses';
 import type { Fraction, Phrase, PitchClass } from '$lib/types/music';
@@ -193,7 +193,7 @@ export const tunePractice = $state<{
 		// Restored from the saved tune preference on setup entry; this initial
 		// value only matters before the first setup screen mounts.
 		backingTrackEnabled: settings.backingTrackEnabled,
-		melodyEnabled: true,
+		melodyEnabled: DEFAULT_TUNE_MELODY_ENABLED,
 		metronomeEnabled: false
 	},
 	phase: 'setup',
@@ -227,7 +227,7 @@ export function setTunePracticeChoruses(choruses: number): void {
 /** Restore once on setup entry; never overwrite the user's choice mid-session. */
 export function restoreTunePracticePlaybackPreferences(): void {
 	tunePractice.config.backingTrackEnabled = savedTunePlayback('backing', settings.backingTrackEnabled);
-	tunePractice.config.melodyEnabled = savedTunePlayback('melody', true);
+	tunePractice.config.melodyEnabled = savedTunePlayback('melody', DEFAULT_TUNE_MELODY_ENABLED);
 	tunePractice.config.metronomeEnabled = savedTunePlayback('metronome', false);
 }
 

@@ -81,11 +81,12 @@ async function seedSession(page: Page) {
 /**
  * Save the session's recording in the user's IndexedDB bucket: 1.5 s of
  * silence, a second of D3, a second of silence, with the metadata an
- * ear-training take carries. Runs on a loaded page (IndexedDB needs the
- * origin); the page is reloaded afterwards so /progress reads it on mount.
+ * ear-training take carries. Seed on the app origin before /progress mounts.
  */
 async function seedRecording(page: Page, uid: string) {
-	await page.evaluate(
+	const seedPage = await page.context().newPage();
+	await seedPage.goto('/robots.txt');
+	await seedPage.evaluate(
 		async ({ uid, sessionId, timestamp, blobSeconds }) => {
 			const rate = 44100;
 			const samples = Math.round(blobSeconds * rate);
@@ -152,9 +153,7 @@ async function seedRecording(page: Page, uid: string) {
 		},
 		{ uid, sessionId: SESSION_ID, timestamp: TIMESTAMP, blobSeconds: BLOB_SECONDS }
 	);
-	await page.reload();
-	// The shared goto fixture waits for hydration, but reload does not.
-	await page.locator('[data-hydrated="true"]').waitFor();
+	await seedPage.close();
 }
 
 async function expandSession(page: Page) {
@@ -166,8 +165,8 @@ async function expandSession(page: Page) {
 adminTest.describe('progress — Flag Scoring Error', () => {
 	adminTest.beforeEach(async ({ signedInPage }) => {
 		await seedSession(signedInPage);
-		await signedInPage.goto('/progress');
 		await seedRecording(signedInPage, ADMIN.id);
+		await signedInPage.goto('/progress');
 		await expandSession(signedInPage);
 	});
 
@@ -228,8 +227,8 @@ adminTest.describe('progress — Flag Scoring Error', () => {
 test.describe('progress — Flag Scoring Error is admin-only', () => {
 	test('a player sees the playback buttons and no flag', async ({ signedInPage: page, testUser }) => {
 		await seedSession(page);
-		await page.goto('/progress');
 		await seedRecording(page, testUser.id);
+		await page.goto('/progress');
 		await expandSession(page);
 		await expect(page.getByRole('button', { name: 'Play Lick' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Flag Scoring Error' })).toHaveCount(0);

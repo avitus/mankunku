@@ -86,7 +86,7 @@ test('tunes link by title slug, and the minted id keeps resolving', async ({ pag
 
 	await page.getByRole('switch', { name: 'Lick Practice' }).click();
 	await expect(page).toHaveURL(/\/tunes\/test-session-tune\?licks=1$/);
-	await expect(page.getByRole('button', { name: /^play$/i })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^play$/i })).toBeEnabled();
 
 	// A curated tune resolves by its title slug as well as its `ls-` id.
 	await page.goto('/tunes/rhythm-changes');
@@ -96,7 +96,7 @@ test('tunes link by title slug, and the minted id keeps resolving', async ({ pag
 	await page.goto('/tunes/e2e-user-sheet-1');
 	await expect(page.getByRole('heading', { name: 'Test Session Tune' })).toBeVisible();
 	await page.goto('/tunes/e2e-user-sheet-1?licks=1');
-	await expect(page.getByRole('button', { name: /^play$/i })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^play$/i })).toBeEnabled();
 });
 
 test('user sheet detail supports the two-stage delete', async ({ page, consoleCollector: _c }) => {

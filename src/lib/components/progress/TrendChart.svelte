@@ -4,7 +4,7 @@
 
 	type Period = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
 
-	let period: Period = $state('3m');
+	let period = $state<Period>('3m');
 
 	interface Props {
 		summaries: DailySummary[];
@@ -36,8 +36,20 @@
 	// measure how hard the generated material is, not how well the user plays —
 	// they move on their own schedule and read as progress when they aren't.
 	interface DataPoint {
-		label: string;
+		date: string;
 		mastery: number;
+	}
+
+	const groupByMonth = $derived(period === '1y' || period === 'all');
+	const axisDateFormat = $derived(new Intl.DateTimeFormat(undefined, {
+		month: 'short',
+		day: groupByMonth ? undefined : 'numeric',
+		year: groupByMonth ? 'numeric' : undefined,
+		timeZone: 'UTC'
+	}));
+
+	function axisLabel(point: DataPoint): string {
+		return axisDateFormat.format(new Date(point.date));
 	}
 
 	const dataPoints = $derived.by(() => {
@@ -48,7 +60,7 @@
 		// Lick-practice-only days don't refresh it, so they inherit the prior
 		// value rather than collapsing to zero.
 		let lastMastery: number | null = null;
-		const filled: { date: string; mastery: number }[] = [];
+		const filled: DataPoint[] = [];
 
 		for (const s of summaries) {
 			if (s.tonalMastery != null) lastMastery = s.tonalMastery;
@@ -61,11 +73,10 @@
 
 		// For short periods, use daily; for longer, group
 		if (period === '1w' || period === '1m') {
-			return filled.map(s => ({ label: s.date.slice(5), mastery: s.mastery }));
+			return filled;
 		}
 
 		// Group by week for 3m/6m, by month for 1y/all
-		const groupByMonth = period === '1y' || period === 'all';
 		const groups = new Map<string, typeof filled>();
 
 		for (const s of filled) {
@@ -91,7 +102,7 @@
 			// mastery is a point-in-time value, not an average.
 			const last = group[group.length - 1];
 			points.push({
-				label: groupByMonth ? key.slice(2) : key.slice(5),
+				date: groupByMonth ? last.date : key,
 				mastery: last.mastery
 			});
 		}
@@ -189,11 +200,11 @@
 
 		<!-- X-axis labels -->
 		<div class="mt-1 flex justify-between text-xs text-[var(--color-text-secondary)]" style="padding-left: {PAD_LEFT / W * 100}%">
-			<span>{dataPoints[0].label}</span>
+			<span>{axisLabel(dataPoints[0])}</span>
 			{#if dataPoints.length > 2}
-				<span>{dataPoints[Math.floor(dataPoints.length / 2)].label}</span>
+				<span>{axisLabel(dataPoints[Math.floor(dataPoints.length / 2)])}</span>
 			{/if}
-			<span>{dataPoints[dataPoints.length - 1].label}</span>
+			<span>{axisLabel(dataPoints[dataPoints.length - 1])}</span>
 		</div>
 	{:else if dataPoints.length === 1}
 		<div class="py-6 text-center text-sm text-[var(--color-text-secondary)]">

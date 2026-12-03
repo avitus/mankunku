@@ -1,6 +1,7 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
- import { listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import ListeningDesk from './ListeningDesk.svelte';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
@@ -24,7 +25,7 @@
  import { settings } from '$lib/state/settings.svelte';
  import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
  import type { BackingStyle, BackingInstrument } from '$lib/types/instruments';
- let { buildVersion }: { buildVersion: string } = $props();
+ let { buildVersion, detailed = false }: { buildVersion: string; detailed?: boolean } = $props();
  const defaultTune = LISTENING_TUNES.find(tune=>tune.title==='Mankunku Blues') ?? LISTENING_TUNES[0];
  let tuneId = $state(defaultTune.id);
  let key = $state<PitchClass>(defaultTune.key);
@@ -102,6 +103,7 @@
    sectionMap: session.phrase.sectionMap, performanceForm: session.phrase.performanceForm, ensemble: {},
    terminalArrangement: { ending: 'hold-release', melody: session.phrase.notes }
   }) : null);
+ const tempoUnavailable = $derived(!Number.isFinite(tempo) || tempo < 40 || tempo > 240 ? 'Set a tempo from 40 to 240 BPM in the detailed listening tools.' : null);
  const endingUnavailable = $derived(endingAssessment?.available === false ? endingAssessment.reason : null);
  // Player publications replace the whole snapshot; this component never edits
  // its children. Keep immutable generated evidence at its original identity
@@ -127,7 +129,7 @@
  const busy = $derived(snapshot.status === 'playing' || snapshot.status === 'loading');
  const shownSession = $derived(takeSession ?? session);
  const reviewExtent = $derived(takeSession ? getListeningReviewExtent(snapshot, takeSession.bars.length) : null);
- const selectedReviewBar = $derived(busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
+ const selectedReviewBar = $derived(!detailed ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived(selectedExample ? listeningGuides[selectedExample] : []);
  const performedBar = $derived((displayBarIndex ?? -1) + 1);
@@ -190,7 +192,7 @@
   untrack(()=>book.refresh(accountId));
  });
  async function play() {
-  if(!session || endingUnavailable || !Number.isFinite(tempo) || tempo < 40 || tempo > 240) return;
+  if(!session || endingUnavailable || tempoUnavailable) return;
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   await player.start({performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
@@ -262,6 +264,14 @@
    </ul></details>
   {/if}
 {/snippet}
+{#if !detailed}
+ <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
+  guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
+  {play} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
+  {snapshot} {displayBarIndex} {cues} {energySeed} {decisions} style={decisionStyle}
+  location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
+  {keyboardLabel} {monitorMix} {changeMix} />
+{:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
 {#if !admission.ok && !busy}<p data-testid="listening-unavailable" role="status" class="error">{admission.reason}</p>{/if}
@@ -280,7 +290,7 @@
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
-    {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={play} disabled={!admission.ok||!!endingUnavailable||!Number.isFinite(tempo)||tempo<40||tempo>240}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
+    {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={play} disabled={!admission.ok||!!endingUnavailable||!!tempoUnavailable}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
     <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · Rhythm section only</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
     <span class="tempo-readout">{tempo}<small>BPM</small></span>
    </section>
@@ -345,6 +355,8 @@
  </section>
 </div>
 <footer><span>Musicality {CURRENT_MUSICALITY_RELEASE.version} · Listening review pending</span><a href="/docs/architecture/musicality">Architecture & roadmap ↗</a></footer>
+
+{/if}
 
 <style>
  .cue-list { margin: 0 0 .8rem; font-size: .77rem; color: #e5e5df; }

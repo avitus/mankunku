@@ -12,7 +12,7 @@ test('passes the keyboard melody to the upright through a full Swing Blues (S3, 
  test.setTimeout(260_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const organ = info.project.name === 'webkit';
  await page.getByTestId('listening-keyboard').selectOption(organ ? 'organ' : 'piano');
  await page.getByTestId('listening-melodic-handoff').click();

@@ -14,18 +14,6 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 test.describe('community — authed browse', () => {
 	test.beforeEach(async ({ signedInPage }) => {
 		await seedOnboardedAnonymous(signedInPage);
-
-		// Intercept all Supabase REST calls from the browser. listCommunityLicks
-		// hits /rest/v1/user_licks; the empty array satisfies the page's
-		// defensive null/empty handling.
-		await signedInPage.route('**/rest/v1/**', async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				headers: { 'content-range': '0-0/0' },
-				body: '[]'
-			});
-		});
 	});
 
 	test('renders the search + filter UI when authed', async ({

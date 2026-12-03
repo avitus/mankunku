@@ -108,15 +108,17 @@ describe('remembered tune playback preferences', () => {
 	});
 
 	it.each([
-		['melody', 'melodyEnabled', true, setTunePracticeMelody],
+		['melody', 'melodyEnabled', false, setTunePracticeMelody],
 		['metronome', 'metronomeEnabled', false, setTunePracticeMetronome]
 	] as const)('shares and restores %s on both pages, across tunes and accounts', (name, field, fallback, setPractice) => {
 		initTunePractice(tune);
 		expect(tunePractice.config[field]).toBe(fallback);
+		const player = new TunePlayer();
+		player.restorePlaybackPreferences();
+		expect(player[name]).toBe(fallback);
 		setPractice(!fallback);
 		initTunePractice(other);
 		expect(tunePractice.config[field]).toBe(!fallback);
-		const player = new TunePlayer();
 		player.restorePlaybackPreferences();
 		expect(player[name]).toBe(!fallback);
 		if (name === 'melody') player.setMelody(fallback);

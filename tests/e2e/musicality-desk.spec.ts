@@ -10,9 +10,17 @@ test.beforeEach(async ({ page }) => {
  await stubCdnInstrumentSamples(page);
 });
 
+test('explains an invalid detailed tempo on the compact desk', async ({ page }) => {
+ await page.goto('/musicality?view=studio');
+ await page.getByTestId('listening-tempo').fill('241');
+ await page.getByRole('link', { name: 'Back to listening' }).click();
+ await expect(page.getByTestId('listening-play')).toBeDisabled();
+ await expect(page.getByRole('status').filter({ hasText: '40 to 240 BPM' })).toBeVisible();
+});
+
 test('shows a real score beside factual band insights with a release and compact assessment controls', async ({ page }, testInfo) => {
  await page.setViewportSize({width:1440,height:1000});
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await expect(page.getByTestId('listening-release-focus')).toContainText('Bossa pickup and answer');
  await expect(page.getByTestId('musicality-engine-revision')).toHaveText(/^[a-f0-9]{8}$/);
@@ -64,7 +72,7 @@ test('shows a real score beside factual band insights with a release and compact
 });
 
 test('pins actual sounding decisions, saves release-labelled feedback and preserves it after reload', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-tempo').fill('240');
  requireRealtimeAudio(page);
  await page.getByTestId('listening-play').click();
@@ -75,6 +83,9 @@ test('pins actual sounding decisions, saves release-labelled feedback and preser
  await expect(page.getByTestId('musician-piano')).toHaveAttribute('data-bar-index',pinned!);
  await expect(page.getByTestId('listening-arc')).toHaveAttribute('data-bar-index',pinned!);
  await expect(page.getByTestId('listening-arc-position')).toContainText('Review · Bar');
+ await page.getByRole('link',{name:'Back to listening'}).click();
+ await expect.poll(async()=>Number(await page.getByTestId('listening-arc').getAttribute('data-bar-index'))).toBeGreaterThan(Number(pinned));
+ await page.goBack();
  await page.getByTestId('listening-follow').click();
  await expect.poll(async()=>Number(await page.getByTestId('musician-piano').getAttribute('data-bar-index'))).toBeGreaterThan(Number(pinned));
  await page.getByRole('button',{name:'Mark moment',exact:true}).click();
@@ -106,7 +117,7 @@ test('pins actual sounding decisions, saves release-labelled feedback and preser
 });
 
 test('keeps the current curated catalog within the unchanged full-tune listening budget', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const picker = page.getByTestId('listening-tune');
  await expect(picker.locator('optgroup[label="Built-in"] option')).toHaveText(['Mankunku Blues', 'Rhythm Changes']);
  await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(['Fly Me to the Moon', 'All the Things You Are']);
@@ -134,7 +145,7 @@ test('waits for client readiness before opening saved feedback', async ({ page }
  });
  // The shared goto fixture waits for hydration; inspect SSR while its
  // navigation is pending, then release startup before awaiting it.
- const navigation = page.goto('/musicality', { waitUntil: 'commit' });
+ const navigation = page.goto('/musicality?view=studio', { waitUntil: 'commit' });
  try {
   await expect.poll(() => startupHeld).toBe(true);
   await expect(page.getByRole('button', { name: /Saved feedback/ })).toBeDisabled();
@@ -147,7 +158,7 @@ test('waits for client readiness before opening saved feedback', async ({ page }
 });
 
 test('loads the release example without autoplay and keeps the chosen keyboard', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption('organ');
  await page.getByTestId('listening-style').selectOption('ballad');
  await page.getByTestId('listening-tempo').fill('80');

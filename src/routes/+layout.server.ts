@@ -1,3 +1,4 @@
+import { rememberAdClick } from '$lib/server/ad-conversion';
 import type { LayoutServerLoad } from './$types';
 import { recordBrowserDevice } from '$lib/server/record-browser-device';
 
@@ -28,6 +29,8 @@ export const load: LayoutServerLoad = async (event) => {
 	depends('app:profile');
 
 	const { session, user, degraded } = await locals.safeGetSession();
+
+	if (!user) rememberAdClick(cookies, event.url);
 
 	const observation = recordBrowserDevice(event);
 	let isAdmin = false;

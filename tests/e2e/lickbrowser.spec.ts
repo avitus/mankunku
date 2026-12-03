@@ -26,12 +26,14 @@ test('Steal adds a persistent personal lick and prevents duplicate copies',async
  await page.goto('/lickbrowser');
  const first=page.locator('article').first();
  await expect(first).toBeVisible({timeout:30000});
+ await expect(first.locator('.abcjs-note').first()).toBeVisible();
  const name=await first.getByRole('heading').innerText();
  await first.getByRole('button',{name:'Steal',exact:true}).click();
  await expect(first.getByRole('button',{name:'Stolen',exact:true})).toBeDisabled();
  await expect(page.getByRole('link',{name:'View lick',exact:true})).toBeVisible();
  await page.reload();
  await expect(page.locator('article').first().getByRole('button',{name:'Stolen',exact:true})).toBeDisabled({timeout:30000});
+ await expect(first.locator('.abcjs-note').first()).toBeVisible();
  await page.goto('/licks');
  await expect(page.getByText(name,{exact:false}).first()).toBeVisible({timeout:30000});
 });

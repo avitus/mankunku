@@ -114,7 +114,7 @@ export async function setup(page: Page, seed: number = TAKE_SEED): Promise<void>
 	await seedOnboardedAnonymous(page);
 	await observeAudio(page, seed);
 	await stubCdnInstrumentSamples(page);
-	await page.goto('/musicality');
+	await page.goto('/musicality?view=studio');
 	await page.getByTestId('listening-tempo').fill('240');
 }
 

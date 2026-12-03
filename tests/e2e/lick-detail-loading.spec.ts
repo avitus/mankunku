@@ -14,24 +14,18 @@ const row = {
 };
 
 for (const entry of ['community', 'direct', 'missing'] as const) {
-	test(`${entry}: lick detail waits for resolution before showing not found`, async ({ signedInPage: page }) => {
+	test(`${entry}: lick detail waits for resolution before showing not found`, async ({ signedInPage: page, cloud }) => {
 		await seedOnboardedAnonymous(page);
 		let release!: () => void;
 		const held = new Promise<void>(resolve => { release = resolve; });
 		let requested = false;
-		await page.route('**/rest/v1/**', async route => {
-			const url = new URL(route.request().url());
-			let body: unknown = [];
-			if (url.pathname.endsWith('/user_licks')) {
-				if (url.searchParams.get('id') === `eq.${row.id}`) {
-					requested = true;
-					await held;
-					body = entry === 'missing' ? null : row;
-				} else if (url.searchParams.get('user_id')?.startsWith('neq.')) {
-					body = [row];
-				}
+		if (entry !== 'missing') cloud.seedRow('user_licks', row);
+		await page.route('**/rest/v1/user_licks?*', async route => {
+			if (new URL(route.request().url()).searchParams.get('id') === `eq.${row.id}`) {
+				requested = true;
+				await held;
 			}
-			await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+			await route.fallback();
 		});
 
 		try {

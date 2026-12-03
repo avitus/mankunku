@@ -99,8 +99,7 @@ export function isAudioInitialized(): boolean {
  * wrapper if present. Needed for APIs that check `instanceof BaseAudioContext`
  * (e.g. the native AudioWorkletNode constructor).
  */
-export async function getNativeAudioContext(): Promise<AudioContext> {
-	const ctx = await getAudioContext();
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	return (ctx as any)._nativeAudioContext ?? ctx;
+export async function getNativeAudioContext(context?: AudioContext): Promise<AudioContext> {
+	const ctx = context ?? await getAudioContext();
+	return (ctx as AudioContext & { _nativeAudioContext?: AudioContext })._nativeAudioContext ?? ctx;
 }

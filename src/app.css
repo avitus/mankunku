@@ -1167,49 +1167,6 @@ html {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 14px;
 }
-.library-entry {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 12px;
-	border: 1px solid var(--studio-border);
-	border-radius: 4px;
-	background: var(--studio-well);
-	min-width: 0;
-}
-.library-entry-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 10px;
-}
-.studio-desk .library-entry-actions button {
-	border: 1px solid var(--studio-border);
-	border-radius: 3px;
-	min-height: 36px;
-	font-size: 11px;
-}
-.studio-desk .library-lick-card > button:first-child {
-	background: transparent;
-}
-.studio-desk .library-lick-card > button:first-child:hover {
-	background: var(--studio-panel-highlight);
-}
-.library-compact h3 {
-	font-size: 17px;
-}
-.library-cards .library-entry {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 0;
-}
-.library-cards .library-entry-actions {
-	margin-top: auto;
-	border-top: 1px solid var(--studio-border);
-	justify-content: flex-end;
-}
 .studio-desk .library-tune-card {
 	border: 1px solid var(--studio-border);
 	border-radius: 4px;
@@ -1342,14 +1299,6 @@ html {
 	.library-sidebar,
 	.library-records.library-cards {
 		grid-template-columns: 1fr;
-	}
-	.library-entry {
-		grid-template-columns: 1fr;
-		gap: 0;
-	}
-	.library-entry-actions {
-		padding-top: 0;
-		justify-content: flex-end;
 	}
 	.library-pagination {
 		flex-wrap: wrap;

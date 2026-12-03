@@ -17,17 +17,6 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 test.describe('cross-flow — signed-in journey', () => {
 	test.beforeEach(async ({ signedInPage }) => {
 		await seedOnboardedAnonymous(signedInPage);
-
-		// All Supabase REST calls return empty data so cloud-hydration paths
-		// don't 401 and pollute the console.
-		await signedInPage.route('**/rest/v1/**', async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				headers: { 'content-range': '0-0/0' },
-				body: '[]'
-			});
-		});
 	});
 
 	test('home → licks → settings → progress all render authed', async ({

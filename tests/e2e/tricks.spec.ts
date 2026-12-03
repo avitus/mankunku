@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/auth';
+import { test, expect, expectCloudWritesSettled } from './fixtures/auth';
 import { seedOnboardedAnonymous, seedStorage } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 
@@ -35,17 +35,6 @@ test.describe('tricks', () => {
 	test.beforeEach(async ({ signedInPage, browserName }) => {
 		test.slow(browserName === 'webkit', 'WebKit clicks wait two animation frames each');
 		await seedOnboardedAnonymous(signedInPage);
-		// The signed-in layout hydrates trick state from the cloud; answer every
-		// REST call with an empty set so nothing reaches a real backend (same
-		// pattern as licks-authed.spec.ts).
-		await signedInPage.route('**/rest/v1/**', async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				headers: { 'content-range': '0-0/0' },
-				body: '[]'
-			});
-		});
 	});
 
 	test('catalog lists both devices with their day-one unlock counts and opens a detail page', async ({
@@ -190,15 +179,13 @@ test.describe('tricks', () => {
 		await expect(signedInPage.getByRole('img', { name: /Tempo over time/ })).toHaveCount(0);
 	});
 
-	test('all three Studio Desk pages fit phone, tablet and desktop in both themes', async ({ signedInPage }) => {
-		await signedInPage.goto('/tricks');
-		for (const theme of ['dark', 'light']) {
-			await signedInPage.evaluate(({key, theme}) => {
-				const settings = JSON.parse(localStorage.getItem(key) ?? '{}');
-				localStorage.setItem(key, JSON.stringify({ ...settings, theme }));
-			}, {key: `mankunku:u:${E2E_UID}:settings`, theme});
+	test('all three Studio Desk pages fit phone, tablet and desktop in both themes', async ({ signedInPage, cloud, testUser }) => {
+		for (const theme of ['light', 'dark']) {
+			await signedInPage.goto('/settings');
+			await signedInPage.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark', exact: true }).click();
+			await expect.poll(() => cloud.rows('user_settings').find(row => row.user_id === testUser.id)?.theme).toBe(theme);
 			for (const route of ['/tricks', '/tricks/triad-pairs', '/tricks/enclosures']) {
-				await signedInPage.goto(route);
+				await signedInPage.goto(route, { waitUntil: 'networkidle' });
 				await expect(signedInPage.locator('html')).toHaveClass(theme === 'light' ? /light/ : /^(?!.*light).*$/);
 				await expect(signedInPage.locator('h1')).toBeVisible();
 				for (const width of [360, 768, 1440]) {
@@ -215,8 +202,7 @@ test.describe('tricks', () => {
 	});
 
 	test('starring a variant for tune practice persists across a reload', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
+		signedInPage, cloud, testUser
 	}) => {
 		await signedInPage.goto('/tricks/enclosures');
 
@@ -224,6 +210,8 @@ test.describe('tricks', () => {
 		await expect(star).toHaveText('☆ Suggest in tunes');
 		await star.click();
 		await expect(star).toHaveText('★ Suggest in tunes');
+		await expect.poll(() => cloud.rows('user_settings').find(row => row.user_id === testUser.id)?.trick_state)
+			.toMatchObject({ selectedVariants: [ENCLOSURE_E1('major')] });
 
 		await signedInPage.reload();
 		await expect(signedInPage.getByRole('button', { name: /suggest in tunes/i })).toHaveText(
@@ -340,7 +328,7 @@ test.describe('tricks', () => {
 		await expectRestored();
 	});
 
-	test('an explicit enclosure selection takes priority over saved setup parameters', async ({ signedInPage }) => {
+	test('an explicit enclosure selection takes priority over saved setup parameters', async ({ signedInPage, testUser }) => {
 		await signedInPage.goto('/tricks/enclosures');
 		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
 		await signedInPage.getByRole('button', { name: '2 approach notes', exact: true }).click();
@@ -350,6 +338,7 @@ test.describe('tricks', () => {
 		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
 		await expect(signedInPage.getByRole('button', { name: '1 approach note', exact: true })).toHaveAttribute('aria-pressed', 'true');
 		await expect(signedInPage.getByRole('radio', { name: 'Bossa Nova', exact: true })).toHaveAttribute('aria-checked', 'true');
+		await expectCloudWritesSettled(signedInPage, testUser);
 		await signedInPage.reload();
 		await expect(signedInPage.getByRole('button', { name: '1 approach note', exact: true })).toHaveAttribute('aria-pressed', 'true');
 	});

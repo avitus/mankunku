@@ -191,8 +191,8 @@ test.describe('ear-training: practice-time counter', () => {
 });
 
 /**
- * A whole ear-training take, Play to saved recording. The mocked mic holds a
- * steady tone, so the listening window opens, the take starts on the tone and
+ * A whole ear-training take, Play to saved recording. The mocked mic plays a
+ * pulsed tone, so the listening window opens, the take starts on the tone and
  * ends on the phrase's time bound, and the mocked recorder hands back a
  * fixture WAV that is saved with the take's metadata.
  *
@@ -221,7 +221,7 @@ test.describe('ear-training: saved take', () => {
 			settings: { ...SETTINGS_ONBOARDED, backingTrackEnabled: true, tonalityOverride: { key: 'C', scaleType: 'major' } },
 			'tour-state': TOUR_DISMISSED
 		});
-		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav' });
+		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav', pulsedMicrophone: true });
 		await stubCdnInstrumentSamples(page);
 		const workerUrls: string[] = [];
 		page.on('worker', worker => workerUrls.push(worker.url()));
@@ -268,6 +268,7 @@ test.describe('ear-training: saved take', () => {
 			};
 			recorder: { startEvent: { contextTime: number } | null } | null;
 			liveReadings: Array<[number, number, number]>;
+			liveOnsets: number[];
 		};
 		expect(t).not.toBe('missing');
 		expect(t.version).toBe(1);
@@ -276,9 +277,10 @@ test.describe('ear-training: saved take', () => {
 		expect(t.arm.lookAhead).toBeGreaterThan(0);
 		expect(t.arm.liveWindowSeconds).toBeGreaterThan(0.05);
 		expect(t.recorder?.startEvent).not.toBeNull();
-		// The mocked mic's steady tone: the take started on it, so the live
+		// The mocked mic's tone: the take started on it, so the live
 		// detector read it.
 		expect(t.liveReadings.length).toBeGreaterThan(0);
+		expect(t.liveOnsets.length).toBeGreaterThan(1);
 
 		// A real take supplies the redesigned score and paused quote; no demo data.
 		const quote = page.getByTestId('practice-quote');

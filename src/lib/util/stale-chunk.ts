@@ -34,6 +34,10 @@ export const STALE_CHUNK_RELOAD_KEY = 'stale-chunk-reload-url';
 const STALE_CHUNK_ERROR_PATTERN =
 	/error loading dynamically imported module|Failed to fetch dynamically imported module|Importing a module script failed/i;
 
+// Vite reports a missing route stylesheet separately from a failed JS import.
+const STALE_CSS_ERROR_PATTERN =
+	/^Unable to preload CSS for (?:https?:\/\/[^/\s]+)?\/_app\/immutable\/assets\/[^?#\s]+\.css(?:[?#]\S*)?$/i;
+
 // A cached module can download successfully but expose the previous build's
 // exports (MANKUNKU-25). Restrict this to built app modules: an arbitrary missing
 // export is a programming error, not evidence that reloading can recover it.
@@ -59,7 +63,8 @@ const NAV_FETCH_ERROR_PATTERN =
  * from a built app module whose cached contents belong to a different build.
  */
 export function isStaleChunkErrorMessage(msg: string): boolean {
-	return STALE_CHUNK_ERROR_PATTERN.test(msg) || STALE_EXPORT_ERROR_PATTERN.test(msg);
+	return STALE_CHUNK_ERROR_PATTERN.test(msg) || STALE_EXPORT_ERROR_PATTERN.test(msg) ||
+		STALE_CSS_ERROR_PATTERN.test(msg);
 }
 
 /**

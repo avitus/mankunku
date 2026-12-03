@@ -33,7 +33,9 @@ test('playback switches and tune preferences survive practice, ordinary playback
 	await page.getByLabel('Backing track', { exact: true }).check();
 	await page.getByLabel('Metronome', { exact: true }).check();
 	await openTuneSettings(page);
-	await page.getByLabel('Melody', { exact: true }).uncheck();
+	const melody = page.getByLabel('Melody', { exact: true });
+	await expect(melody).not.toBeChecked();
+	await melody.check();
 	await page.getByLabel('Written key').selectOption('Eb');
 	await page.keyboard.press('Escape');
 	await page.getByRole('switch', { name: 'Lick Practice' }).click();
@@ -52,7 +54,11 @@ test('playback switches and tune preferences survive practice, ordinary playback
 	await expect(page.getByLabel('Chart cues')).toHaveValue('solo');
 	await openTuneSettings(page);
 	await expect(page.getByLabel('Written key')).toHaveValue('Eb');
-	await expect(page.getByLabel('Melody', { exact: true })).not.toBeChecked();
+	await expect(melody).toBeChecked();
+	await melody.uncheck();
+	await reloadTunePage(page);
+	await openTuneSettings(page);
+	await expect(melody).not.toBeChecked();
 });
 
 test('chart display choices persist while focus remains escapable', async ({ page }) => {
