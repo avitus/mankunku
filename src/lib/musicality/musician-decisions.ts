@@ -886,6 +886,13 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   drumCard.detail = 'The ride rests. Four short pedal chicks carry the beat, with a little more weight on two and four.';
   drumCard.evidence.push('S19 · D18 · D20');
  }
+ const rideInThree = drums.filter(hit => hit.drum === 'ride' && hit.role === 'timekeeping');
+ if (drumPhrase?.ride.mode === 'three-over-four' && rideInThree.length === 3 &&
+  [0, 4 / 3, 8 / 3].every(offset => rideInThree.some(hit => Math.abs(hit.absBeat - barIndex * beatsPerBar - offset) < 1e-8))) {
+  drumCard.action = 'Play three across four';
+  drumCard.detail = 'The upright walks four beats. Three evenly spaced ride strokes span the same bar and meet the bass again on one.';
+  drumCard.evidence.push('S18 · D10');
+ }
  if (drums.filter(event => event.rideTriplet && event.drum === 'ride').length === 3) {
   drumCard.action = 'Play three across two';
   drumCard.detail = 'Three evenly spaced ride strokes span beats one and two. The ride and upright meet again on three.';

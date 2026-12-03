@@ -39,6 +39,11 @@
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'three-over-four') {
+   tuneId = 'scenario-fly-me-to-the-moon'; key = 'C'; style = 'straight';
+   tempo = 144; solos = 1; energySeed = 9; ending = 'continue';
+   return;
+  }
   if (example === 'drum-echo' || example === 'drum-echo-standard') {
    const flyMe = example === 'drum-echo';
    tuneId = flyMe ? 'scenario-fly-me-to-the-moon' : 'scenario-all-the-things-you-are';
@@ -310,7 +315,7 @@
  <label>Key<select data-testid="listening-key" bind:value={key} onchange={clearTake} disabled={busy}>{#each PITCH_CLASSES as pitch}<option value={pitch}>{pitch.replace('b','♭').replace('#','♯')}</option>{/each}</select></label>
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
-</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-drum-echo" onclick={() => loadReleaseExample('drum-echo')} disabled={busy}>Load 0.40 Swing listening guide ↗</button></div>
+</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-three-over-four" onclick={() => loadReleaseExample('three-over-four')} disabled={busy}>Load 0.41 Straight listening guide ↗</button></div>
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
@@ -325,7 +330,8 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
-    <p>0.40 · Fly Me to the Moon · S3 and S10/P55. In solo bar 24, tap with the snare on the “and” of one and the kick on the “and” of three. Keep tapping in bar 25. The keyboard plays Dm7 on those same two offbeats.</p>
+    <p>0.41 · Fly Me to the Moon · S18/D10. Tap four with the walking bass. In solo bars 18–19, count three slow, even ride strokes per bar. The cymbal returns to four in bar 20. Hear the same change again in bars 26–28.</p>
+    <p><button class="release-example" data-testid="listening-drum-echo" onclick={() => loadReleaseExample('drum-echo')} disabled={busy}>Load 0.40 Swing listening guide ↗</button> · Fly Me to the Moon · S3 and S10/P55. In solo bar 24, tap with the snare on the “and” of one and the kick on the “and” of three. Keep tapping in bar 25. The keyboard plays Dm7 on those same two offbeats.</p>
     <p><button class="release-example" data-testid="listening-drum-echo-standard" onclick={() => loadReleaseExample('drum-echo-standard')} disabled={busy}>Hear the exchange in All the Things You Are ↗</button> · In solo bar 6 the snare plays on one and the “and” of two. In solo bar 7 the keyboard repeats the rhythm on Cmaj7.</p>
     <p><button class="release-example" data-testid="listening-ballad-outline" onclick={() => loadReleaseExample('ballad-outline')} disabled={busy}>Load 0.39 Ballad listening guide ↗</button> · Fly Me to the Moon · S12/B3 and S13/B15, B27. Count “one, three, four” with the bass. Over G7 the line rises in head-in bar 10 and falls in bar 19. The rising line returns in head-out bar 30.</p>
     <p><button class="release-example" data-testid="listening-rim-backbeat" onclick={() => loadReleaseExample('rim-backbeat')} disabled={busy}>Load 0.38 Straight listening guide ↗</button> · Rhythm Changes · S20/D31–32. Clap on two and four. In Solo 1 bars 10–12 the drummer puts a dry cross-stick under each clap. The ride keeps going when the pair drops out in bar 13. Listen for it again in solo bar 26.</p>

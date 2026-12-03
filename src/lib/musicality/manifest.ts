@@ -314,7 +314,7 @@ const foundationAssessments: Record<string, string> = {
 	S16: 'Bass ornament activity follows the ensemble plan while its pulse remains protected. Eligible two-bar walking passages now plan a directional path into the root of an actual following chorus.',
 	S17: 'The coordinated drummer develops ride cells across two to four bars and selected commentary motifs within shared budgets. It can answer the previous bar of emitted piano attacks while preserving timekeeping and agreed arrivals.',
 	S12: '0.39.0 can break Ballad two with a three-note chord outline leading toward the next bass register. 0.36.0 lets a Swing bassist repeat the minor root as the following dominant’s fifth in a split two-feel bar. 0.33.0 uses a straight eighth-note pickup for selected Bossa resolutions (B7). 0.32.0 lets the Swing upright reach the next root on beat four of selected two-feel cadences (B6). Explicit coordinated Swing/Straight heads and returning heads now use bass two-feel, solos walk, selected head-to-solo transitions begin walking early, and quiet final phrases can return to two.',
-	S18: '0.31.0 adds a short quarter-note triplet against walking bass in a Swing solo. Selected complete solo-peak phrases sustain ride-bell color, with a return to ride and no consecutive bell phrases. Coordinated ride phrases retain a skip-note cell, then repeat, vary or release it with modest velocity shaping while preserving quarter-note pulse.',
+	S18: '0.41.0 stretches three ride strokes across four walking beats in selected Straight solo phrases. 0.31.0 adds a short quarter-note triplet against walking bass in a Swing solo. Selected complete solo-peak phrases sustain ride-bell color, with a return to ride and no consecutive bell phrases. Coordinated ride phrases retain a skip-note cell, then repeat, vary or release it with modest velocity shaping while preserving quarter-note pulse.',
 	S19: 'In 0.35.0 a Ballad drummer can move the pulse from ride to pedal hi-hat for one or two bars of a quiet head. Ordinary coordinated pedal time marks beats 2 and 4. Its decoded sample removes 40 ms of pedal-mechanism lead-in so the chick aligns with the cymbal pulse; the original mode retains its stick-hat pattern and existing offbeat accents.',
 	S20: '0.38.0 adds an occasional Straight cross-stick backbeat under D31–32. Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
 	S22: 'A remembered commentary rhythm can change between existing snare, cross-stick, kick and ride-bell voices; accepted gestures have explicit limb occupancy.',
@@ -415,6 +415,11 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
   scope: '0.32.0, coordinated 4/4 Swing heads in two, with a root-position dominant resolving up a fourth at the barline.',
   remaining: 'Human listening acceptance is pending. Other feels and harmonic contexts remain open.',
   evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-quarter-anticipation')] };
+ if (entry.id === 'D10') return { ...entry, status: 'implemented',
+  assessment: 'The drummer can play three equally spaced ride strokes across a full bar, and repeat that pulse in the next bar while the bass walks four.',
+  scope: 'Coordinated Straight 4/4 solos, inside selected four-bar phrases with four sounding bass pulses.',
+  remaining: 'Other styles, longer developments and human listening acceptance remain open.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-three-over-four')] };
  if (entry.id === 'D9') return { ...entry, status: 'implemented',
   assessment: 'In a selected Swing solo bar the ride plays three evenly spaced strokes across the first two walking beats and rejoins the bass on beat three.',
   scope: '0.31.0, coordinated 4/4 Swing solos with a clear ride entrance and a walking bass pulse.',
@@ -792,6 +797,7 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S44', 'S46'].includes(entry.id) ? observationEvidence : []),
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S38', 'S40', 'S41', 'S44', 'S46'].includes(entry.id) ? [...rollingEvidence, ...crossLoopEvidence] : []),
 			...(['S3', 'S10', 'S39'].includes(entry.id) ? [source('backing-piano-answer'), test('backing-keyboard-drum-echo')] : []),
+			...(entry.id === 'S18' ? [source('backing-drum-phrases'), test('backing-three-over-four')] : []),
 			...(entry.id === 'S41' ? [source('backing-meter'), test('backing-meter')] : []),
 			...(entry.id === 'S40' ? [{ ...test('backing-ensemble-release'), revision: PIANO_BASS_DEVELOPMENT_REVISION }] : [])
 		]
