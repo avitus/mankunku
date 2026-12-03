@@ -17,6 +17,8 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 // They replace SvelteKit virtual modules and Supabase SSR with test doubles.
 
 const conversionConfig = vi.hoisted(() => ({ key: '' }));
+vi.mock('$lib/supabase/admin', () => ({ createAdminClient: () => mockSupabase }));
+vi.mock('$lib/server/registration-delivery', () => ({ deliverRegistrations: vi.fn() }));
 vi.mock('$app/env/private', () => ({
 	get OPENAI_ADS_CONVERSIONS_API_KEY() { return conversionConfig.key; }
 }));
@@ -125,7 +127,7 @@ import { createServerClient } from '@supabase/ssr';
  */
 function createMockSupabaseClient(overrides: Record<string, unknown> = {}) {
 	return {
-		rpc: vi.fn(() => ({ abortSignal: vi.fn().mockResolvedValue({ data: true, error: null }) })),
+		rpc: vi.fn(() => ({ abortSignal: vi.fn().mockResolvedValue({ data: '6419ad2b-0e34-48b1-92cc-0e1d48e30047', error: null }) })),
 		auth: {
 			signInWithPassword: vi.fn(),
 			signUp: vi.fn(),
@@ -203,6 +205,7 @@ beforeEach(() => {
 	vi.resetAllMocks();
 	vi.resetModules();
 	mockSupabase = createMockSupabaseClient();
+	conversionConfig.key = 'fixture-key';
 	// Configure createServerClient mock to return our mock client.
 	// This is used by hooks.server.ts handle function when creating the
 	// per-request Supabase server client.
@@ -220,7 +223,7 @@ describe('Auth Page Server Actions — /auth', () => {
 			email: 'test@example.com',
 			password: 'password123'
 		});
-		mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+		mockSupabase.auth.signInWithPassword.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
 
 		const mockEvent = {
 			request: createMockRequest(formData),
@@ -237,22 +240,18 @@ describe('Auth Page Server Actions — /auth', () => {
 			expect(e.location).toBe('/');
 		}
 
-		expect(mockEvent.cookies.get('mankunku-sign-in-event')).toMatch(/^[a-f0-9-]{36}$/);
+		expect(mockEvent.cookies.get('mankunku-sign-in-event')).toMatch(/^[a-f0-9-]{36}\./);
 		expect(mockSupabase.auth.signInWithPassword).toHaveBeenCalledWith({
 			email: 'test@example.com',
 			password: 'password123'
 		});
 	});
 
-	it('sends the same conversion ID to the server and pixel and preserves the campaign click', async () => {
-		conversionConfig.key = 'test-conversions-key';
-		const send = vi.spyOn(globalThis, 'fetch')
-			.mockResolvedValueOnce(new Response(null, { status: 503 }))
-			.mockResolvedValueOnce(new Response(null, { status: 200 }));
-		onTestFinished(() => { send.mockRestore(); conversionConfig.key = ''; });
+	it('binds the browser marker to the durable event, account, expiry, and enabled integration', async () => {
+		const { verifiedRegistration, rememberAdClick } = await import('$lib/server/ad-conversion');
 		const cookies = createMockCookies();
-		cookies.set('mankunku-ad-click', 'click+with/slash');
-		mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+		rememberAdClick(cookies as any, createMockUrl('/', { oppref: 'click+with/slash' }));
+		mockSupabase.auth.signInWithPassword.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
 		const event = {
 			request: createMockRequest(createMockFormData({ email: 'player@example.com', password: 'password123' })),
 			locals: { supabase: mockSupabase }, cookies, url: createMockUrl('/auth')
@@ -261,28 +260,30 @@ describe('Auth Page Server Actions — /auth', () => {
 			status: 303, location: '/?oppref=click%2Bwith%2Fslash'
 		});
 		expect(cookies.get('mankunku-ad-click')).toBeUndefined();
-		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-		const [endpoint, init] = send.mock.calls[0];
-		expect(endpoint).toBe('https://bzr.openai.com/v1/events?pid=Td5PN1FMz8Lhxn6UamCgNb');
-		expect(init).toMatchObject({
-			method: 'POST', headers: { Authorization: 'Bearer test-conversions-key', 'Content-Type': 'application/json' }
+		expect(mockSupabase.rpc).toHaveBeenCalledWith('record_registration_conversion', {
+			p_user_id: 'u1', p_source_url: 'http://localhost:5173/', p_oppref: 'click+with/slash'
 		});
-		expect(JSON.parse(String(init?.body))).toEqual({
-			validate_only: false,
-			events: [{
-				type: 'registration_completed', action_source: 'web', timestamp_ms: expect.any(Number),
-				id: cookies.get('mankunku-sign-in-event'), source_url: 'http://localhost:5173/',
-				oppref: 'click+with/slash', data: { type: 'customer_action' }
-			}]
-		});
-		expect(send.mock.calls[1][1]?.body).toBe(init?.body);
+		const marker = cookies.get('mankunku-sign-in-event')!;
+		const id = '6419ad2b-0e34-48b1-92cc-0e1d48e30047';
+		expect(verifiedRegistration(marker, 'u1')).toBe(id);
+		expect(verifiedRegistration(marker, 'u2')).toBeNull();
+		expect(verifiedRegistration(marker.replace(id, '0'.repeat(36)), 'u1')).toBeNull();
+		const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 301_000);
+		expect(verifiedRegistration(marker, 'u1')).toBeNull();
+		now.mockRestore();
+		conversionConfig.key = '';
+		expect(verifiedRegistration(marker, 'u1')).toBeNull();
+		mockSupabase.rpc.mockClear();
+		await expect(actions.login(event as any)).rejects.toMatchObject({ location: '/' });
+		expect(mockSupabase.rpc).not.toHaveBeenCalled();
+		expect(cookies.get('mankunku-sign-in-event')).toBeUndefined();
 	});
 
 	it.each([
-		{ data: false, error: null },
+		{ data: null, error: null },
 		{ data: null, error: { code: 'unavailable' } }
 	])('signs in without either conversion when the new-account claim is absent or unavailable', async result => {
-		mockSupabase.auth.signInWithPassword.mockResolvedValue({ error: null });
+		mockSupabase.auth.signInWithPassword.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
 		mockSupabase.rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue(result) });
 		conversionConfig.key = 'test-conversions-key';
 		const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
@@ -293,7 +294,7 @@ describe('Auth Page Server Actions — /auth', () => {
 			locals: { supabase: mockSupabase }, cookies, url: createMockUrl('/auth')
 		};
 		await expect(actions.login(event as any)).rejects.toMatchObject({ status: 303, location: '/' });
-		expect(mockSupabase.rpc).toHaveBeenCalledWith('claim_registration_conversion');
+		expect(mockSupabase.rpc).toHaveBeenCalledWith('record_registration_conversion', expect.objectContaining({ p_user_id: 'u1' }));
 		expect(cookies.set).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
 	});
@@ -649,7 +650,7 @@ describe('Auth Callback — /auth/callback', () => {
 	// Validates the email-confirmation code exchange and redirect behavior.
 
 	it('exchanges valid code for session and redirects to /', async () => {
-		mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({ error: null });
+		mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
 
 		const mockEvent = {
 			url: createMockUrl('/auth/callback', { code: 'valid-auth-code' }),

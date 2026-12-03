@@ -49,6 +49,18 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      registration_conversion_outbox: {
+        Row: {
+          id: string
+          occurred_at: string
+          source_url: string
+          oppref: string | null
+          next_attempt_at: string
+        }
+        Insert: { id?: string; occurred_at?: string; source_url: string; oppref?: string | null; next_attempt_at?: string }
+        Update: { id?: string; occurred_at?: string; source_url?: string; oppref?: string | null; next_attempt_at?: string }
+        Relationships: []
+      }
       pending_registration_conversions: {
         Row: {
           user_id: string
@@ -1249,9 +1261,9 @@ export type Database = {
       }
     }
     Functions: {
-      claim_registration_conversion: {
-        Args: never
-        Returns: boolean
+      record_registration_conversion: {
+        Args: { p_user_id: string; p_source_url: string; p_oppref?: string }
+        Returns: string
       }
       clear_daily_practice_summaries: {
         Args: { p_user_id: string }

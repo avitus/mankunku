@@ -11,11 +11,15 @@ import * as Sentry from '@sentry/sveltekit';
  *
  * Security notes:
  *   - Auth tokens are stored in httpOnly SameSite cookies (handled by @supabase/ssr)
- *   - Only PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_ANON_KEY are used (never service_role)
+ *   - Request authentication uses the public Supabase credentials
  *   - `getUser()` is always called to server-side validate JWTs before trusting sessions
  *
  * @see https://supabase.com/docs/guides/auth/server-side/sveltekit
  */
+
+import { building } from '$app/env';
+import { OPENAI_ADS_CONVERSIONS_API_KEY } from '$app/env/private';
+import { deliverRegistrations } from '$lib/server/registration-delivery';
 
 import { createServerClient } from '@supabase/ssr';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -26,6 +30,12 @@ import type { Database } from '$lib/supabase/types';
 import { isAuthVerificationUnavailable } from '$lib/supabase/auth-errors';
 import { createServerErrorHandler } from '$lib/server/error-handler';
 import { injectAuthVerdict } from '$lib/persistence/auth-verdict';
+
+export function init() {
+	if (building || !OPENAI_ADS_CONVERSIONS_API_KEY) return;
+	void deliverRegistrations();
+	setInterval(() => void deliverRegistrations(), 60_000).unref();
+}
 
 /**
  * Playwright test-only escape hatch.

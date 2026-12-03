@@ -75,6 +75,9 @@ test('pins actual sounding decisions, saves release-labelled feedback and preser
  await expect(page.getByTestId('musician-piano')).toHaveAttribute('data-bar-index',pinned!);
  await expect(page.getByTestId('listening-arc')).toHaveAttribute('data-bar-index',pinned!);
  await expect(page.getByTestId('listening-arc-position')).toContainText('Review · Bar');
+ await page.getByRole('link',{name:'Back to listening'}).click();
+ await expect.poll(async()=>Number(await page.getByTestId('listening-arc').getAttribute('data-bar-index'))).toBeGreaterThan(Number(pinned));
+ await page.goBack();
  await page.getByTestId('listening-follow').click();
  await expect.poll(async()=>Number(await page.getByTestId('musician-piano').getAttribute('data-bar-index'))).toBeGreaterThan(Number(pinned));
  await page.getByRole('button',{name:'Mark moment',exact:true}).click();

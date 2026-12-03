@@ -1,26 +1,25 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
-
-CREATE TEMP TABLE conversion_users AS SELECT gen_random_uuid() AS existing, gen_random_uuid() AS fresh, gen_random_uuid() AS other;
-GRANT SELECT ON conversion_users TO authenticated;
+SELECT plan(10);
+CREATE TEMP TABLE conversion_users AS SELECT gen_random_uuid() AS existing, gen_random_uuid() AS fresh;
+GRANT SELECT ON conversion_users TO service_role;
 INSERT INTO auth.users(id) SELECT existing FROM conversion_users;
--- A pre-migration account has no pending row.
 DELETE FROM public.pending_registration_conversions WHERE user_id = (SELECT existing FROM conversion_users);
-INSERT INTO auth.users(id) SELECT fresh FROM conversion_users UNION ALL SELECT other FROM conversion_users;
-
-SELECT ok(NOT has_function_privilege('anon', 'public.claim_registration_conversion()', 'EXECUTE'), 'anonymous visitors cannot claim');
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', (SELECT existing::text FROM conversion_users), true);
-SELECT is(public.claim_registration_conversion(), false, 'an existing account never qualifies');
-SELECT set_config('request.jwt.claim.sub', (SELECT fresh::text FROM conversion_users), true);
-SELECT is((SELECT count(*) FROM public.pending_registration_conversions), 1::bigint, 'only the current registration is visible');
-SELECT is(public.claim_registration_conversion(), true, 'first authenticated claim qualifies');
-SELECT is(public.claim_registration_conversion(), false, 'another sign-in cannot claim again');
-SELECT ok(NOT has_table_privilege('authenticated', 'public.pending_registration_conversions', 'INSERT'), 'a user cannot rearm the event');
-SELECT set_config('request.jwt.claim.sub', (SELECT other::text FROM conversion_users), true);
-SELECT is(public.claim_registration_conversion(), true, 'another new account has its own conversion');
-SELECT is(public.claim_registration_conversion(), false, 'the second account also converts once');
+INSERT INTO auth.users(id) SELECT fresh FROM conversion_users;
+SELECT ok(NOT has_function_privilege('authenticated','public.record_registration_conversion(uuid,text,text)','EXECUTE'), 'clients cannot manufacture a registration');
+SELECT ok(NOT has_function_privilege('anon','public.record_registration_conversion(uuid,text,text)','EXECUTE'), 'anonymous users cannot claim');
+SELECT ok(NOT has_table_privilege('authenticated','public.registration_conversion_outbox','SELECT'), 'click references are private');
+SELECT ok(NOT has_table_privilege('authenticated','public.pending_registration_conversions','INSERT'), 'users cannot rearm eligibility');
+SET LOCAL ROLE service_role;
+SELECT is(public.record_registration_conversion(existing, 'https://example.com/'), NULL::uuid, 'existing users never convert') FROM conversion_users;
+CREATE TEMP TABLE claimed AS SELECT public.record_registration_conversion(fresh, 'https://example.com/', 'my-click') AS id FROM conversion_users;
+SELECT isnt(id, NULL::uuid, 'first sign-in gets an event ID') FROM claimed;
+SELECT is(public.record_registration_conversion(fresh, 'https://example.com/'), NULL::uuid, 'repeat sign-in gets no ID') FROM conversion_users;
+SELECT is((SELECT oppref FROM public.registration_conversion_outbox JOIN claimed USING(id)), 'my-click', 'claim persists the same event and click');
+UPDATE public.registration_conversion_outbox SET next_attempt_at = now() + interval '5 minutes' WHERE id IN (SELECT id FROM claimed);
+SELECT ok(next_attempt_at > occurred_at, 'failed delivery can be rescheduled with the same event and timestamp') FROM public.registration_conversion_outbox JOIN claimed USING(id);
+DELETE FROM public.registration_conversion_outbox WHERE id IN (SELECT id FROM claimed);
+SELECT is(public.record_registration_conversion(fresh, 'https://example.com/'), NULL::uuid, 'acknowledgment never rearms eligibility') FROM conversion_users;
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

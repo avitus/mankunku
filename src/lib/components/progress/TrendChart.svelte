@@ -4,7 +4,7 @@
 
 	type Period = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
 
-	let period: Period = $state('3m');
+	let period = $state<Period>('3m');
 
 	interface Props {
 		summaries: DailySummary[];

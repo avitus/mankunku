@@ -32,11 +32,15 @@ function pendingEvent(): string | undefined {
 
 /** Called after the verified home page mounts, including any auth namespace reload. */
 export async function measureSignIn(): Promise<void> {
-	const eventId = pendingEvent();
-	if (!eventId) return;
+	const marker = pendingEvent();
+	if (!marker) return;
 	try {
+		const response = await fetch('/api/ads/registration', { cache: 'no-store' });
+		if (!response.ok) return;
+		const eventId: unknown = await response.json();
+		if (typeof eventId !== 'string' || pendingEvent() !== marker) return;
 		const pixel = await loadPixel();
-		if (pendingEvent() !== eventId) return;
+		if (pendingEvent() !== marker) return;
 		pixel('init', { pixelId: OPENAI_PIXEL_ID, debug: true });
 		pixel('measure', SIGN_IN_EVENT, { type: 'customer_action' }, { event_id: eventId });
 		document.cookie = SIGN_IN_COOKIE + '=; Max-Age=0; Path=/; SameSite=Lax';

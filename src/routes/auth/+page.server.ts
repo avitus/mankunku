@@ -103,7 +103,7 @@ export const actions: Actions = {
 
 		// Attempt to sign in with Supabase Auth using email/password credentials.
 		// The server client automatically manages session cookies on success.
-		const { error } = await supabase.auth.signInWithPassword({
+		const { data, error } = await supabase.auth.signInWithPassword({
 			email,
 			password
 		});
@@ -126,7 +126,7 @@ export const actions: Actions = {
 		}
 
 		// HTTP 303 See Other — SvelteKit convention for POST redirect (PRG pattern)
-		return redirectAfterSignIn(supabase, cookies, url);
+		return redirectAfterSignIn(data?.user?.id, cookies, url);
 	},
 
 	/**
@@ -203,7 +203,7 @@ export const actions: Actions = {
 			return { confirmationSent: true, email };
 		}
 
-		return redirectAfterSignIn(supabase, cookies, url);
+		return redirectAfterSignIn(data?.user?.id, cookies, url);
 	},
 
 	/**

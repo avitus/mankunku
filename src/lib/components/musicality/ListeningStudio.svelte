@@ -128,7 +128,7 @@
  const busy = $derived(snapshot.status === 'playing' || snapshot.status === 'loading');
  const shownSession = $derived(takeSession ?? session);
  const reviewExtent = $derived(takeSession ? getListeningReviewExtent(snapshot, takeSession.bars.length) : null);
- const selectedReviewBar = $derived(busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
+ const selectedReviewBar = $derived(!detailed ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived(selectedExample ? listeningGuides[selectedExample] : []);
  const performedBar = $derived((displayBarIndex ?? -1) + 1);
