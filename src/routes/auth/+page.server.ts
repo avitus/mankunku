@@ -126,7 +126,7 @@ export const actions: Actions = {
 		}
 
 		// HTTP 303 See Other — SvelteKit convention for POST redirect (PRG pattern)
-		return redirectAfterSignIn(data?.user?.id, cookies, url);
+		return redirectAfterSignIn(data?.session, cookies, url);
 	},
 
 	/**
@@ -203,7 +203,7 @@ export const actions: Actions = {
 			return { confirmationSent: true, email };
 		}
 
-		return redirectAfterSignIn(data?.user?.id, cookies, url);
+		return redirectAfterSignIn(data?.session, cookies, url);
 	},
 
 	/**

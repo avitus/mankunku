@@ -1,3 +1,4 @@
+import type { Session } from '@supabase/supabase-js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { OPENAI_ADS_CONVERSIONS_API_KEY } from '$app/env/private';
@@ -32,16 +33,20 @@ export function verifiedRegistration(marker: string | undefined, userId: string)
 	return timingSafeEqual(Buffer.from(expected), Buffer.from(match[3])) ? match[1] : null;
 }
 
-export async function redirectAfterSignIn(userId: string | undefined, cookies: Cookies, url: URL): Promise<never> {
+export async function redirectAfterSignIn(session: Session | null | undefined, cookies: Cookies, url: URL): Promise<never> {
 	const key = OPENAI_ADS_CONVERSIONS_API_KEY;
+	const userId = session?.user.id;
 	const click = cookies.get(CLICK_COOKIE);
 	if (click) cookies.delete(CLICK_COOKIE, { path: '/auth' });
 	let id: string | null = null;
-	if (key && userId) {
+	if (key && userId && session) {
 		try {
+			// This token comes directly from the successful server-side GoTrue exchange.
+			const claims = JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64url').toString());
+			if (typeof claims.session_id !== 'string') throw new Error('Missing auth session ID');
 			const { data, error } = await createAdminClient().rpc('record_registration_conversion', {
-				p_user_id: userId, p_source_url: url.origin + '/', p_oppref: click ?? cookies.get('__oppref')
-			}).abortSignal(AbortSignal.timeout(3000));
+				p_user_id: userId, p_session_id: claims.session_id, p_source_url: url.origin + '/', p_oppref: click ?? cookies.get('__oppref')
+			}).abortSignal(AbortSignal.timeout(1500));
 			if (error) console.warn('[ads] Registration claim unavailable', error.code);
 			else id = data;
 		} catch { console.warn('[ads] Registration claim unavailable'); }

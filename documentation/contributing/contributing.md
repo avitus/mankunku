@@ -44,7 +44,7 @@ practice, tricks, record-a-lick, tune practice.
 |---|---|---|
 | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` | Browser + server Supabase clients (`$app/env/public`, inlined at build) | Build fails — set placeholders at minimum |
 | `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts` — account deletion (`/api/account`) and the owner-only `/admin` page. Server-only; bypasses RLS | Account deletion answers 500; `/admin` reports its client unavailable |
-| `OPENAI_ADS_CONVERSIONS_API_KEY` | Server-only OpenAI Ads registration measurement. Each eligible first sign-in queues one event. The server retries with the original event ID until accepted or seven days old. | Removing the key and reloading the app pauses new claims, browser pixel authorization and server delivery. Queued events remain available for retry. |
+| `OPENAI_ADS_CONVERSIONS_API_KEY` | Server-only OpenAI Ads registration measurement. Each eligible first sign-in queues one event. The server retries with the original event ID until accepted or seven days old. | Removing the key and reloading the app pauses new claims, browser pixel authorization and server delivery. Queued events remain available for retry. A first sign-in during a pause stays ineligible on subsequent sessions. |
 | `ANTHROPIC_API_KEY` | `src/lib/server/anthropic.ts` — the docs assistant (`/api/chat`) and PDF tune import (`/api/tune-parse`). Server-only, read at runtime | Chat answers 503 "not configured"; PDF import offers manual entry or an OMR-only import |
 
 Build-time only, optional: `SENTRY_AUTH_TOKEN` (or a local
@@ -52,6 +52,12 @@ Build-time only, optional: `SENTRY_AUTH_TOKEN` (or a local
 skips the upload. In production the runtime secrets come from
 `shared/runtime.env` on the server, loaded by `ecosystem.config.cjs` — never
 from `.env`.
+
+The browser SDK runs on the signed-in page. To contain a compromised SDK,
+block its origin (`https://bzrcdn.openai.com`) in the production script policy
+and have users close or reload affected pages. A credential change prevents
+new authorizations after the app reloads. It cannot unload JavaScript that an
+open page has already received.
 
 For Sentry issue diagnosis, the owner-managed Doppler secret is `SENTRY_TOKEN`
 in project `mankunku`, configuration `dev`. Pass it to diagnostic tools as

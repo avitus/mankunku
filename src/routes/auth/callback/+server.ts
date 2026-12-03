@@ -73,7 +73,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals: { supabase } }
 		const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 		if (!error) {
 			if (recovery) redirect(303, RESET_PASSWORD_PATH);
-			return redirectAfterSignIn(data?.user?.id, cookies, url);
+			return redirectAfterSignIn(data?.session, cookies, url);
 		}
 		console.warn('Auth code exchange failed:', error.code ?? error.name, error.message);
 		failureCode = error.code ?? null;

@@ -10,6 +10,14 @@ test.beforeEach(async ({ page }) => {
  await stubCdnInstrumentSamples(page);
 });
 
+test('explains an invalid detailed tempo on the compact desk', async ({ page }) => {
+ await page.goto('/musicality?view=studio');
+ await page.getByTestId('listening-tempo').fill('241');
+ await page.getByRole('link', { name: 'Back to listening' }).click();
+ await expect(page.getByTestId('listening-play')).toBeDisabled();
+ await expect(page.getByRole('status').filter({ hasText: '40 to 240 BPM' })).toBeVisible();
+});
+
 test('shows a real score beside factual band insights with a release and compact assessment controls', async ({ page }, testInfo) => {
  await page.setViewportSize({width:1440,height:1000});
  await page.goto('/musicality?view=studio');

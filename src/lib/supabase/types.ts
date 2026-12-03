@@ -63,10 +63,11 @@ export type Database = {
       }
       pending_registration_conversions: {
         Row: {
+          first_session_id: string | null
           user_id: string
         }
-        Insert: { user_id: string }
-        Update: { user_id?: string }
+        Insert: { user_id: string; first_session_id?: string | null }
+        Update: { user_id?: string; first_session_id?: string | null }
         Relationships: []
       }
       user_visit_days: {
@@ -1262,7 +1263,7 @@ export type Database = {
     }
     Functions: {
       record_registration_conversion: {
-        Args: { p_user_id: string; p_source_url: string; p_oppref?: string }
+        Args: { p_user_id: string; p_session_id: string; p_source_url: string; p_oppref?: string }
         Returns: string
       }
       clear_daily_practice_summaries: {
