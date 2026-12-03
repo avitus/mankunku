@@ -16,7 +16,7 @@ test('0.13 full Blues sounds all three phrase colors and shows their actual live
    return random(array);
   }) as typeof crypto.getRandomValues;
  });
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-style').selectOption('swing');
  await page.getByTestId('listening-keyboard').selectOption('piano');

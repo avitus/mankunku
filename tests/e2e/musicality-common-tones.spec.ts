@@ -20,7 +20,7 @@ for (const [keyboard,choice] of [['piano',3],['organ',3],['piano',10],['piano','
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
  if(choice==='initial')await page.addInitScript(chooseNextArc,seed);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  if (choice !== 'initial') {
   await page.getByTestId('listening-release-example').click();

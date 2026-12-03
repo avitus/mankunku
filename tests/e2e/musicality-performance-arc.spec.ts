@@ -102,7 +102,7 @@ for (const example of cases) {
 		if (example.local) await seedTunes(page, [LOCAL_LISTENING_AABA]);
 		await observeAudio(page);
 		await stubCdnInstrumentSamples(page);
-		await page.goto('/musicality');
+		await page.goto('/musicality?view=studio');
 		if (example.local) await page.getByTestId('listening-tune').selectOption(LOCAL_LISTENING_AABA.id);
 		await page.getByTestId('listening-tempo').fill('240');
 		await page.getByTestId('listening-style').selectOption(example.style);

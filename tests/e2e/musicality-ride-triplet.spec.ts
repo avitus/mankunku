@@ -12,7 +12,7 @@ test('carries the ride triplet through two full Swing solos', async ({ page }, i
  test.setTimeout(240_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
  await page.getByTestId('listening-ride-triplet').click();
  await expect(page.getByTestId('listening-style')).toHaveValue('swing');

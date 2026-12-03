@@ -18,7 +18,7 @@ for (const example of examples) {
   test.setTimeout(320_000);
   await observeListeningOutput(page);
   await seedOnboardedAnonymous(page);
-  await page.goto('/musicality');
+  await page.goto('/musicality?view=studio');
   await page.getByTestId('listening-keyboard').selectOption(info.project.name === 'webkit' ? 'organ' : 'piano');
   await page.getByTestId(`listening-${example.preset}-handoff`).click();
   await expect(page.getByTestId('listening-style')).toHaveValue(example.style);

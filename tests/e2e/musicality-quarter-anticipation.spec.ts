@@ -12,7 +12,7 @@ test('plays the three early bass arrivals across Fly Me to the Moon', async ({ p
  test.setTimeout(300_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-tune').selectOption('scenario-all-the-things-you-are');
  await expect(page.getByTestId('listening-key')).toHaveValue('Ab');
  await expect(page.getByTestId('listening-position')).toContainText('108 bars');

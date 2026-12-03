@@ -12,7 +12,7 @@ test('hands beat three to the keyboard in the complete Ballad out-head', async (
  test.setTimeout(300_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const keyboard = info.project.name === 'webkit' ? 'organ' : 'piano';
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-ballad-example').click();

@@ -12,7 +12,7 @@ test('plays the Swing bridge Charleston through a full Rhythm Changes performanc
  test.setTimeout(300_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const keyboard = info.project.name === 'webkit' ? 'organ' : 'piano';
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-swing-bridge').click();

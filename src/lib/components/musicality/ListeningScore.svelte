@@ -3,12 +3,13 @@
 	import { listeningScoreBar, listeningScoreBars } from '$lib/musicality/listening-score';
 	import type { ListeningTuneSession } from '$lib/musicality/listening-tunes';
 
-	let { session, barIndex, follow = false, cues = [] }: {
+	let { session, barIndex, follow = false, compactHeading = false, cues = [] }: {
 		session: ListeningTuneSession;
 		barIndex: number | null;
 		cues?: readonly import('$lib/musicality/listening-cues').ListeningCue[];
 		/** Clip and follow the active staff instead of showing the complete chart. */
 		follow?: boolean;
+		compactHeading?: boolean;
 	} = $props();
 	function scrollWithArrow(event: KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement }) {
 		if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -50,7 +51,7 @@
 		role="region" aria-label="Scrollable score. Use arrow keys to move across the music.">
 		<div class="score-sheet" data-testid="listening-score-sheet">
 			<NotationDisplay tune={session.tune} tuneOptions={{ omitMasthead: true, staffSeparation: cues.length ? 100 : undefined }}
-				frameless variant="practice" rangeMarkers={markers} playheadStyle="box"
+				{compactHeading} frameless variant="practice" rangeMarkers={markers} playheadStyle="box"
 				autoScrollPlayhead={follow} />
 		</div>
 	</div>

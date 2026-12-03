@@ -58,7 +58,7 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
    return random(array);
   }) as typeof crypto.getRandomValues;
  });
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-style').selectOption('swing');
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-tempo').fill('140');

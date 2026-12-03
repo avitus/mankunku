@@ -2,8 +2,8 @@
  import { gainToFader, faderToGain, gainLabel } from '$lib/audio/mixer-policy';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import type { BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
- let { mix, onchange, disabled = false, dark = false, compact = false, signal, playing = false, keyboardLabel = 'Piano' }: {
-  mix: BackingMixLevels; onchange: (mix: BackingMixLevels) => void; disabled?: boolean; dark?: boolean; compact?: boolean;
+ let { mix, onchange, disabled = false, dark = false, compact = false, minimal = false, signal, playing = false, keyboardLabel = 'Piano' }: {
+  mix: BackingMixLevels; onchange: (mix: BackingMixLevels) => void; disabled?: boolean; dark?: boolean; compact?: boolean; minimal?: boolean;
   signal?: BackingSignalSnapshot | null; playing?: boolean; keyboardLabel?: 'Piano' | 'Organ';
  } = $props();
  const instruments = $derived([{ key: 'bass', label: 'Bass' }, { key: 'comp', label: keyboardLabel }, { key: 'drums', label: 'Drums' }, { key: 'room', label: 'Room' }] as const);
@@ -16,7 +16,7 @@
  }
 </script>
 <section class="mixer" class:dark aria-label="Listening mix" data-testid="listening-mixer">
- <div class="heading"><h3>Listening mix</h3><span>0 dB = reference balance</span></div>
+ <div class="heading"><h3>{minimal ? 'Mixer' : 'Listening mix'}</h3>{#if !minimal}<span>0 dB = reference balance</span>{/if}</div>
  <div class="band-signal" role="meter" aria-label="Backing audio signal" aria-valuemin={-60} aria-valuemax={Math.max(0,outputDb)} aria-valuenow={outputDb}
   aria-valuetext={playing && !signal?.master ? 'Signal unavailable' : `${Math.round(outputDb)} dBFS`} title="Combined band after Backing volume, before listening Master">
   <span>Backing output</span><span>{playing && !signal?.master ? 'Unavailable' : `${Math.round(outputDb)} dBFS`}</span>

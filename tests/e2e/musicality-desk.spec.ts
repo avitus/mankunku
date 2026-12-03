@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('shows a real score beside factual band insights with a release and compact assessment controls', async ({ page }, testInfo) => {
  await page.setViewportSize({width:1440,height:1000});
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await expect(page.getByTestId('listening-release-focus')).toContainText('Bossa pickup and answer');
  await expect(page.getByTestId('musicality-engine-revision')).toHaveText(/^[a-f0-9]{8}$/);
@@ -64,7 +64,7 @@ test('shows a real score beside factual band insights with a release and compact
 });
 
 test('pins actual sounding decisions, saves release-labelled feedback and preserves it after reload', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-tempo').fill('240');
  requireRealtimeAudio(page);
  await page.getByTestId('listening-play').click();
@@ -106,7 +106,7 @@ test('pins actual sounding decisions, saves release-labelled feedback and preser
 });
 
 test('keeps the current curated catalog within the unchanged full-tune listening budget', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const picker = page.getByTestId('listening-tune');
  await expect(picker.locator('optgroup[label="Built-in"] option')).toHaveText(['Mankunku Blues', 'Rhythm Changes']);
  await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(['Fly Me to the Moon', 'All the Things You Are']);
@@ -134,7 +134,7 @@ test('waits for client readiness before opening saved feedback', async ({ page }
  });
  // The shared goto fixture waits for hydration; inspect SSR while its
  // navigation is pending, then release startup before awaiting it.
- const navigation = page.goto('/musicality', { waitUntil: 'commit' });
+ const navigation = page.goto('/musicality?view=studio', { waitUntil: 'commit' });
  try {
   await expect.poll(() => startupHeld).toBe(true);
   await expect(page.getByRole('button', { name: /Saved feedback/ })).toBeDisabled();
@@ -147,7 +147,7 @@ test('waits for client readiness before opening saved feedback', async ({ page }
 });
 
 test('loads the release example without autoplay and keeps the chosen keyboard', async ({ page }) => {
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-keyboard').selectOption('organ');
  await page.getByTestId('listening-style').selectOption('ballad');
  await page.getByTestId('listening-tempo').fill('80');
