@@ -3,6 +3,7 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ 'extended-fill': [cue(51, 'Walk four'), cue(52, 'Fill in 3'), cue(53, 'Bridge'), cue(72, 'Fill in 3'), cue(73, 'Head back')],
  'ride-form': [cue(7, 'Hat at Cmaj7'), cue(17, 'Ride at bridge'), cue(25, 'Hat back')],
  'three-over-four': [cue(50, 'Ride in 3', 51), cue(52, 'Back to 4'), cue(58, 'Ride in 3', 59), cue(60, 'Back to 4')],
  'drum-echo': [cue(56, 'Snare–kick'), cue(57, 'Keys echo')],

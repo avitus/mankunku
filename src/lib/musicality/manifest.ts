@@ -415,11 +415,15 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
   scope: '0.32.0, coordinated 4/4 Swing heads in two, with a root-position dominant resolving up a fourth at the barline.',
   remaining: 'Human listening acceptance is pending. Other feels and harmonic contexts remain open.',
   evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-quarter-anticipation')] };
+ if (['D69', 'D70'].includes(entry.id)) return { ...entry,
+  scope: entry.scope + ' The cross-rhythmic fill applies to coordinated Straight 4/4 solos.',
+  assessment: entry.assessment + ' In 0.43.0 a reserved section or chorus arrival can draw a full bar of snare–kick–snare across four walking beats.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-extended-fill')] };
  if (entry.id === 'D10') return { ...entry, status: 'implemented',
-  assessment: 'The drummer can play three equally spaced ride strokes across a full bar, and repeat that pulse in the next bar while the bass walks four.',
-  scope: 'Coordinated Straight 4/4 solos, inside selected four-bar phrases with four sounding bass pulses.',
+  assessment: 'The drummer can play three equally spaced ride strokes across a full bar, and repeat that pulse in the next bar while the bass walks four. In 0.43.0 the same spacing can move across snare and kick as a section fill while the cymbal keeps time.',
+  scope: 'Coordinated Straight 4/4 solos, interior ride phrases and selected section-ending kit fills over four sounding bass pulses.',
   remaining: 'Other styles, longer developments and human listening acceptance remain open.',
-  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-three-over-four')] };
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-three-over-four'), test('backing-extended-fill')] };
  if (entry.id === 'D9') return { ...entry, status: 'implemented',
   assessment: 'In a selected Swing solo bar the ride plays three evenly spaced strokes across the first two walking beats and rejoins the bass on beat three.',
   scope: '0.31.0, coordinated 4/4 Swing solos with a clear ride entrance and a walking bass pulse.',
@@ -800,7 +804,7 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S44', 'S46'].includes(entry.id) ? observationEvidence : []),
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S38', 'S40', 'S41', 'S44', 'S46'].includes(entry.id) ? [...rollingEvidence, ...crossLoopEvidence] : []),
 			...(['S3', 'S10', 'S39'].includes(entry.id) ? [source('backing-piano-answer'), test('backing-keyboard-drum-echo')] : []),
-			...(entry.id === 'S18' ? [source('backing-drum-phrases'), test('backing-three-over-four')] : []),
+			...(entry.id === 'S18' ? [source('backing-drum-phrases'), test('backing-three-over-four'), test('backing-extended-fill')] : []),
 			...(entry.id === 'S41' ? [source('backing-meter'), test('backing-meter')] : []),
 			...(entry.id === 'S40' ? [{ ...test('backing-ensemble-release'), revision: PIANO_BASS_DEVELOPMENT_REVISION }] : [])
 		]

@@ -959,5 +959,17 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		pianoCard.detail = `Both chord attacks repeat the placement of the two drum strokes in performed bar ${source.barIndex + 1}.`;
 		pianoCard.evidence.push('S3 · S10 · P55');
 	}
+ if (drumPhrase?.commentary.sourceId === 'extended-three-fill' &&
+  [0, 1, 2, 3].every(beat => {
+   const position = barIndex * beatsPerBar + beat;
+   return bass.some(note => note.absBeat === position) && drums.some(hit => hit.absBeat === position &&
+    hit.role === 'timekeeping' && (hit.drum === 'ride' || hit.drum === 'hihat'));
+  }) && drumPhrase.commentary.hits.length === 3 && drumPhrase.commentary.hits.every(stroke =>
+   drums.some(hit => hit.role === 'commentary' && hit.drum === stroke.drum &&
+    Math.abs(hit.absBeat - barIndex * beatsPerBar - stroke.beatOffset) < 1e-8))) {
+  drumCard.action = 'Fill in three over walking four';
+  drumCard.detail = 'Snare, kick, then a stronger snare lead into the next downbeat. The cymbal keeps four.';
+  drumCard.evidence.push('S18 · D10 · D67–70');
+ }
 	return [bassCard, pianoCard, drumCard];
 }

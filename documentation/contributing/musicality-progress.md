@@ -2558,3 +2558,19 @@ The key cue uses a dominant-to-tonic arrival and requires two bars on the new to
 The first broad run exposed five historical compatibility tests that inherited the new opt-in through the current release factory. Their reconstructions now explicitly omit the new policy, preserving all archived hashes and assertions. The current backing report was regenerated and its six changed rows reviewed. Its changes are confined to drum statistics. All work stayed on the musicality branch and used the local Colima sandbox.
 
 The final full local unit and integration run passed 9,796 tests across 635 files with 40 existing expected failures. The earlier Swing phrase-colors full-performance browser test also passed on the new release.
+
+## 2026-12-03 — 0.43.0 · A full-bar setup into the bridge and out-head
+
+Andy accepted 0.42.0 and requested the extended-fill trial. Engine `20d38a1d` develops the three-over-four spacing from S18/D10 in a D67–70 formal setup. In a Straight 4/4 solo, an already reserved fill can use the entire bar. Snare, kick and a stronger snare carry three accents across four walking bass notes. The time cymbal and pedal continue underneath. The bass and drums catch the promised downbeat. The existing interior ride example remains available in the detailed studio.
+
+**Audition.** Load the 0.43.0 guide for All the Things You Are, concert A♭, Straight, 144 BPM, one solo chorus, seed 11. Tap four in performed bar 51. In bar 52 the middle kick falls just after beat two and the last snare falls just before beat four. Hear the bridge enter on one in bar 53. The same rhythm leads from bar 72 into the returning head in bar 73. Piano and organ use the same guide.
+
+**Limits and follow-up.** The three accents occupy one complete measure. A committed entrance, four sounding bass beats and room for the entire figure are prerequisites. The seeded choice varies among eligible setups. The initial listening question is whether the figure carries the band into the new section while four remains easy to feel.
+
+**Playback calibration.** The first Chromium master recording measured bar 52 at −13.7 dBFS RMS against −28.8 in bar 51. The middle kick masked much of the walking pulse. Engine `b4e032d6` plays the kick at the kit’s existing fill dynamic and shapes the two snares around it. The guide’s playback regression measures the mixed bar as well as checking all three scheduled strokes. No mixer settings changed.
+
+**Local validation.** The new musical contract failed on 0.42.0. With 0.43.0, piano and organ both retained all four bass and cymbal pulses, the foot hat on two and four, exact checkpoint replay and a shared bass/kick/crash downbeat after each fill. Active solo input withheld the figure. The presenter also withheld the fill description when a scored stroke or supporting pulse was removed. The compact guide opened in Chromium and WebKit. A local image packaging operation filled the VM disk during the first broad run and prevented 18 suites from loading. The rerun used separate temporary storage.
+
+The revised Chromium master recording measured bar 51 at −28.9 dBFS RMS, the fill at −22.5 and the bridge downbeat bar at −21.4. Chromium/piano and WebKit/organ each completed all 108 bars in the 3.4-minute real-time check. Both showed the drummer’s decision at bars 52 and 72, produced measurable output in every sounding bar and played every scheduled dispatch. The compact guide checks passed in both browsers. Type checking found zero errors or warnings and the production build succeeded. The final release-focused suite passed 560 tests.
+
+All 637 unit and integration files passed across the broad rerun and its five-test sandbox-lifecycle retry, with 40 existing expected failures. The retry used the normal writable temporary directory because the RAM-backed mount blocked the lifecycle fixture’s executable stub.
