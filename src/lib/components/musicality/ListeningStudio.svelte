@@ -40,6 +40,11 @@
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'ride-form') {
+   tuneId = 'scenario-all-the-things-you-are'; key = 'Ab'; style = 'straight';
+   tempo = 144; solos = 1; energySeed = 1; ending = 'continue';
+   return;
+  }
   if (example === 'three-over-four') {
    tuneId = 'scenario-fly-me-to-the-moon'; key = 'C'; style = 'straight';
    tempo = 144; solos = 1; energySeed = 9; ending = 'continue';
@@ -339,7 +344,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
-    <p>0.41.2 · Fly Me to the Moon · S17.1 and S18/D10. The ride is 3 dB quieter than in 0.41.1. In the opening head, listen for the switch to closed hi-hat at bar 5 and back to ride at bar 9. In performed bars 50–51 and 58–59, tap four with the walking bass while the ride plays three. The ride rejoins the walking beat in bars 52 and 60.</p>
+    <p><button class="release-example" data-testid="listening-ride-form" onclick={() => loadReleaseExample('ride-form')} disabled={busy}>Load 0.42 ride guide ↗</button> · All the Things You Are · S17.1 and S19/D20. Listen to the closed hat on Cmaj7 in head bar 7. It carries through bar 9. The ride opens up at the bridge in bar 17 and the hat returns in bar 25.</p>
     <p><button class="release-example" data-testid="listening-drum-echo" onclick={() => loadReleaseExample('drum-echo')} disabled={busy}>Load 0.40 Swing listening guide ↗</button> · Fly Me to the Moon · S3 and S10/P55. In solo bar 24, tap with the snare on the “and” of one and the kick on the “and” of three. Keep tapping in bar 25. The keyboard plays Dm7 on those same two offbeats.</p>
     <p><button class="release-example" data-testid="listening-drum-echo-standard" onclick={() => loadReleaseExample('drum-echo-standard')} disabled={busy}>Hear the exchange in All the Things You Are ↗</button> · In solo bar 6 the snare plays on one and the “and” of two. In solo bar 7 the keyboard repeats the rhythm on Cmaj7.</p>
     <p><button class="release-example" data-testid="listening-ballad-outline" onclick={() => loadReleaseExample('ballad-outline')} disabled={busy}>Load 0.39 Ballad listening guide ↗</button> · Fly Me to the Moon · S12/B3 and S13/B15, B27. Count “one, three, four” with the bass. Over G7 the line rises in head-in bar 10 and falls in bar 19. The rising line returns in head-out bar 30.</p>
