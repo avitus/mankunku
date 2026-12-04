@@ -303,9 +303,9 @@ const RIM_BACKBEAT: readonly DrumHitSpec[] = [
 // S18/D10 developed as a D67–70 setup. Keep the stick and pedal in four
 // while the free hand and bass drum move three accents through the whole bar.
 const EXTENDED_THREE_FILL: readonly DrumHitSpec[] = [
- { drum: 'snare', beatOffset: 0, velocity: .61 },
- { drum: 'kick', beatOffset: 4 / 3, velocity: .68 },
- { drum: 'snare', beatOffset: 8 / 3, velocity: .74 }
+ { drum: 'snare', beatOffset: 0, velocity: .48 },
+ { drum: 'kick', beatOffset: 4 / 3, velocity: .30 },
+ { drum: 'snare', beatOffset: 8 / 3, velocity: .56 }
 ];
 
 function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, previousCompOnsets: readonly number[]): DrumPhraseDecision {
