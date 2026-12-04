@@ -78,6 +78,7 @@ export interface DrumPhraseInput {
 
 /** One committed bar; future instrument choices are deliberately absent. */
 export interface DrumPhraseBarInput {
+	readonly extendedSectionFill?: boolean;
 	readonly threeOverFour?: boolean;
 	readonly rimBackbeatSeed?: number;
 	readonly quarterPedalSeed?: number;
@@ -299,6 +300,14 @@ const RIM_BACKBEAT: readonly DrumHitSpec[] = [
  { drum: 'crossstick', beatOffset: 3, velocity: .55 }
 ];
 
+// S18/D10 developed as a D67–70 setup. Keep the stick and pedal in four
+// while the free hand and bass drum move three accents through the whole bar.
+const EXTENDED_THREE_FILL: readonly DrumHitSpec[] = [
+ { drum: 'snare', beatOffset: 0, velocity: .61 },
+ { drum: 'kick', beatOffset: 4 / 3, velocity: .68 },
+ { drum: 'snare', beatOffset: 8 / 3, velocity: .74 }
+];
+
 function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, previousCompOnsets: readonly number[]): DrumPhraseDecision {
 	const bar = input.barIndex;
 	const info = input.info;
@@ -353,11 +362,15 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 	else if (allowance === 0) reason = 'ensemble_silence';
 	else if (ensemble.responseOwner === 'piano' || ensemble.responseOwner === 'bass') reason = 'response_reserved';
 	else if (ensemble.drums.allowFill && (!input.longerSentences || length <= 4 || position === length - 1 || info.isChorusFinalBar || info.isSectionFinalBar || ensemble.setupFor)) {
-		const fill = fillBar({ ...ctx, isSectionFirstBar: false, isSectionFinalBar: true, isChorusFinalBar: false },
+		const extended = input.extendedSectionFill && input.style === 'straight' && !ensemble.terminalArrangement &&
+			ensemble.setupFor?.targetBarIndex === bar + 1 &&
+			extent === 4 && [0, 1, 2, 3].every(beat => input.bassOnsets?.includes(beat)) &&
+			fits(EXTENDED_THREE_FILL, allowance, extent, acceptsCommentary);
+		const fill = extended ? EXTENDED_THREE_FILL : fillBar({ ...ctx, isSectionFirstBar: false, isSectionFinalBar: true, isChorusFinalBar: false },
 			createRng(seedFrom(input.phraseId, input.tempo, 'drum-fill', bar))).hits;
 		if (fill.length > 0 && fits(fill, allowance, extent, acceptsCommentary)) {
 			chosen = fill; transform = 'setup';
-			vocabularyId = `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
+			vocabularyId = extended ? 'extended-three-fill' : `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
 		} else reason = 'setup_does_not_fit';
 	} else if (proposal && fits(answerHits,allowance,extent,acceptsCommentary)) {
 		chosen = answerHits;
@@ -656,7 +669,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
   else delete state.hatTexture;
  }
  let bar = cushionPhrase(input, realizeDrumPhraseBar(input, state, input.suppressPreviousPianoAnswer || memory?.previousCompIsSharedArrival || memory?.previousCompIsDrumReply ? [] : memory?.previousCompOnsets ?? []));
- if (bar.commentary.sourceId !== 'displaced-rhythm' && input.phraseExpression && selectsPhraseExpression(input.info, input.phraseId, 'drums') && !bar.cushioning &&
+ if (bar.commentary.sourceId !== 'extended-three-fill' && bar.commentary.sourceId !== 'displaced-rhythm' && input.phraseExpression && selectsPhraseExpression(input.info, input.phraseId, 'drums') && !bar.cushioning &&
   bar.commentary.transform !== 'space') {
   const shaped = ghostSnareAnswer(bar.commentary.hits, bar.commentary.transform === 'setup');
   if (shaped.some(hit => hit.expression)) {

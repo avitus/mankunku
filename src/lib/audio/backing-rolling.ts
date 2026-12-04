@@ -48,6 +48,7 @@ export interface RollingBackingOptions {
  /** Let the kit displace a recently heard pitched rhythm during a solo. */
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
+ readonly extendedSectionFill?: true;
  readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
@@ -155,6 +156,7 @@ export interface RollingBackingDefinition {
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
  readonly connectedEntryVersion?: 1;
+ readonly extendedSectionFillVersion?: 1;
  readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
@@ -318,6 +320,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const nativeHandoff = options.nativeMelodicHandoff && options.rhythmMemory && options.melodicHandoff && options.keyboardMelodicHandoff &&
   performanceEnergy && ['bossa-nova', 'ballad'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo');
 	const versionedPolicies = {
+  ...(options.extendedSectionFill && params.performanceForm && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
+    ? { extendedSectionFillVersion: 1 as const } : {}),
   ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
     ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
@@ -677,6 +681,9 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
    const openSolo = !drumEcho && definition.rideTripletVersion && solo && (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !pianoResult.answer && !bass.memory.pendingLaunch &&
     !['active','resting'].includes(window.plan.trace[0].soloEvidence);
 	 const planned = planDrumPhraseBar({
+    extendedSectionFill: !!definition.extendedSectionFillVersion && solo && current.isSectionFinalBar &&
+     !!ensemble.setupFor && !bass.memory.pendingLaunch && !['active','resting'].includes(window.plan.trace[0].soloEvidence) &&
+     createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar, 'extended-section-fill')).chance(.45),
     threeOverFour: threeOverFour && !pianoResult.answer,
     rimBackbeatSeed: definition.rimBackbeatVersion && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence)
      ? current.pianoPresenceSeed ?? 0 : undefined,
@@ -699,7 +706,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		compOnsets, bassOnsets: bass.events.map((event) => event.absBeat - bar * 4),
 		acceptsOnset: (absBeat, hit) => (hit.role === 'accent' && absBeat === bar * 4 ? timing.arrivalTick(bar) : timing.place(absBeat, hit.drum)) < endTick
 	}, checkpoint?.drums);
-  if(planned.bar.commentary.sourceId === 'displaced-rhythm' || !['swing','straight'].includes(definition.style??'swing') || planned.bar.cushioning || pianoResult.answer || drumEcho || pianoResult.trace.reason==='native_drum_reply')return planned;
+  if(planned.bar.commentary.sourceId === 'extended-three-fill' || planned.bar.commentary.sourceId === 'displaced-rhythm' || !['swing','straight'].includes(definition.style??'swing') || planned.bar.cushioning || pianoResult.answer || drumEcho || pianoResult.trace.reason==='native_drum_reply')return planned;
   let hits=definition.ensembleColorsVersion&&allowsTrioConversation(info)?crossStickUnderChord(planned.bar.hits,pianoResult.events,bar,definition.tempo,definition.ppq,beat=>timing.place(beat,'snare')):[...planned.bar.hits];
   if(definition.phraseDialogueVersion && !info.isFinalBar && !ensemble.terminalArrangement && !ensemble.coordinatedAccent &&
    ['nobody','drums'].includes(ensemble.responseOwner) && ['solo_build','solo_peak'].includes(ensemble.performanceEnergy?.phase??'') &&
