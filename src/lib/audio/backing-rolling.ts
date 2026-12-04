@@ -1,3 +1,4 @@
+import { rideKeyChanges } from './backing-ride-form';
 import { finishNativeBassAnswer } from './backing-native-melodic-handoff';
 import { bassCall, finishKeyboardAnswer, validBassCalls } from './backing-keyboard-melodic-handoff';
 import { fitBassAnswer, rememberKeyboard, validMelodicMemory, type MelodicMemory } from './backing-melodic-handoff';
@@ -47,6 +48,7 @@ export interface RollingBackingOptions {
  /** Let the kit displace a recently heard pitched rhythm during a solo. */
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
+ readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
  readonly balladOutline?: true;
@@ -112,6 +114,7 @@ export interface RollingLoopSpan {
 
 /** Source provenance; generation and observation coordinates remain absolute. */
 export interface RollingBarIdentity {
+ readonly rideKeyChange?: true;
 	readonly loopIndex: number;
 	readonly sourceBarIndex: number;
 	readonly sourceChorusIndex: number;
@@ -152,6 +155,7 @@ export interface RollingBackingDefinition {
  readonly displacedRhythmVersion?: 1;
  readonly melodicHandoffVersion?: 1;
  readonly connectedEntryVersion?: 1;
+ readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
  readonly balladOutlineVersion?: 1;
@@ -314,6 +318,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const nativeHandoff = options.nativeMelodicHandoff && options.rhythmMemory && options.melodicHandoff && options.keyboardMelodicHandoff &&
   performanceEnergy && ['bossa-nova', 'ballad'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo');
 	const versionedPolicies = {
+  ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
+    ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
    ? { threeOverFourVersion: 1 as const } : {}),
   ...(options.keyboardDrumEcho && keyboardPhrasing && style.coordinatedStyle === 'swing' && form.choruses.some(c => c.role === 'solo')
@@ -367,10 +373,11 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const keyboardVarietyVersion = options.keyboardVariety === 'developed' ? 2 as const : 1 as const;
 	const chorusBoundaryPriority = options.chorusBoundaryPriority === true && !!params.performanceForm && ['swing', 'straight'].includes(style.coordinatedStyle!);
 	const steadyPiano = pianoPresence && (options.pianoPresence === 'steady' || accompanimentPiano);
+	const rideArrivals = versionedPolicies.formRideColorsVersion ? rideKeyChanges(harmony) : undefined;
 	const bars = buildBarInfos(totalBars, undefined, form).map((info, barIndex) => {
 		const sourceBarIndex = barIndex % sourceBars;
 		const sourceContext = performanceBarContext(sourceForm, sourceBarIndex)!;
-		return { ...info, ...(chorusBoundaryPriority ? { chorusBoundaryPriority: true as const } : {}), ...(pianoPresence ? { pianoPresencePolicy: accompanimentPiano ? 'accompaniment-v3' as const : steadyPiano ? 'steady-v2' as const : 'phrase-v1' as const, ...(steadyPiano ? { pianoPresenceSeed: options.performanceEnergySeed ?? 0 } : {}) } : {}), ...(returningMelodyBars.has(barIndex) ? { returningMelodySpace: returningMelodyBars.get(barIndex)! } : {}), ...(terminalArrangement?.barIndex === barIndex ? { terminalArrangement } : {}), ...(style.intensityCap !== undefined ? { intensity: Math.min(info.intensity, style.intensityCap), energyCeiling: style.intensityCap } : {}), ...performanceBarContext(form, barIndex)!, ...(performanceEnergy ? { performanceEnergy: performanceEnergy[barIndex], ...(['swing', 'straight'].includes(style.coordinatedStyle!) ? { pianoArrivalPolicy: 'shared-v1' as const } : {}) } : {}), barIndex, loopIndex: Math.floor(barIndex / sourceBars),
+		return { ...info, ...(rideArrivals?.has(sourceBarIndex) ? { rideKeyChange: true as const } : {}), ...(chorusBoundaryPriority ? { chorusBoundaryPriority: true as const } : {}), ...(pianoPresence ? { pianoPresencePolicy: accompanimentPiano ? 'accompaniment-v3' as const : steadyPiano ? 'steady-v2' as const : 'phrase-v1' as const, ...(steadyPiano ? { pianoPresenceSeed: options.performanceEnergySeed ?? 0 } : {}) } : {}), ...(returningMelodyBars.has(barIndex) ? { returningMelodySpace: returningMelodyBars.get(barIndex)! } : {}), ...(terminalArrangement?.barIndex === barIndex ? { terminalArrangement } : {}), ...(style.intensityCap !== undefined ? { intensity: Math.min(info.intensity, style.intensityCap), energyCeiling: style.intensityCap } : {}), ...performanceBarContext(form, barIndex)!, ...(performanceEnergy ? { performanceEnergy: performanceEnergy[barIndex], ...(['swing', 'straight'].includes(style.coordinatedStyle!) ? { pianoArrivalPolicy: 'shared-v1' as const } : {}) } : {}), barIndex, loopIndex: Math.floor(barIndex / sourceBars),
 			sourceBarIndex, sourceChorusIndex: sourceContext.chorusIndex, sourceSectionIndex: sourceContext.sectionIndex };
 	});
 	const timingProfiles = params.timing ?? style.timing;
@@ -679,7 +686,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		displaced: offerAnswer && !drumEcho && !pianoResult.answer && pianoResult.trace.carriedReleaseTick === undefined && !pianoResult.trace.commonToneEntry
 			? displacedRhythm(previous, bar, compOnsets, seedFrom(definition.phraseId,current.pianoPresenceSeed ?? 0)) : undefined,
   ...(definition.longerSentencesVersion ? { longerSentences: true as const } : {}),
-		...(definition.phraseColorsVersion ? { phraseColors: true as const, phraseColorSeed: definition.bars[bar].pianoPresenceSeed ?? 0 } : {}),
+		...(definition.formRideColorsVersion ? { formRideColors: true as const, rideKeyChange: current.rideKeyChange } : {}),
+  ...(definition.phraseColorsVersion ? { phraseColors: true as const, phraseColorSeed: definition.bars[bar].pianoPresenceSeed ?? 0 } : {}),
 		...(definition.phraseExpressionVersion ? { phraseExpression: true as const } : {}),
 		...(definition.trioConversationVersion ? { trioConversation: true as const } : {}),
 		...(definition.threeOverFourVersion || definition.rideTripletVersion || definition.trioConversationVersion || definition.bossaPickupVersion || definition.balladReturnVersion || definition.dominantRiffVersion || definition.brokenTwoVersion || definition.balladThirdVersion ? { bassEvents: bass.events } : {}),

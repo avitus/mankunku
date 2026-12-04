@@ -87,7 +87,9 @@ export interface DrumPhraseBarInput {
 	readonly phraseCushioning?: true;
 	readonly phraseExpression?: true;
 	readonly trioConversation?: true;
-	readonly phraseColors?: true;
+	readonly formRideColors?: true;
+ readonly rideKeyChange?: true;
+ readonly phraseColors?: true;
 	/** Captured arrangement seed; independent from existing drum rhythm choices. */
 	readonly phraseColorSeed?: number;
 	readonly bassEvents?: readonly BassEvent[];
@@ -254,7 +256,7 @@ function phraseState(input: DrumPhraseBarInput, start: number, end: number, prev
 		previous?.rideVoice !== 'ride-bell' && info.ensemble!.drums.silenceReason !== 'soloist_dense';
 	const rideVoice = bellEligible && createRng(seedFrom(input.phraseId, input.tempo, 'drum-phrase-texture', start)).chance(0.35)
 		? 'ride-bell' as const : 'ride' as const;
-	const hatTexture = input.phraseColors && structural && ['head_in','solo_release'].includes(structural.phase) && end-start>=2 &&
+	const hatTexture = !input.formRideColors && input.phraseColors && structural && ['head_in','solo_release'].includes(structural.phase) && end-start>=2 &&
   !previous?.hatTexture && !info.ensemble!.terminalArrangement &&
   createRng(seedFrom(input.phraseId,input.tempo,input.phraseColorSeed??0,start,'hat-texture')).chance(.55);
 	return { start, end, mode, skips, variedSkips, ...(hatTexture ? {hatTexture:true as const}:{}), commentarySelected: commentaryRng.chance(0.65),
@@ -608,6 +610,21 @@ function validateDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhraseMem
 	}
 }
 
+/** S17.1/D20. Carry the stick sound until the form gives the drummer a reason to move. */
+function chooseFormHat(input: DrumPhraseBarInput, state: PhraseState, wasHat: boolean): boolean {
+ const { barIndex, info } = input;
+ const ensemble = info.ensemble!;
+ if (barIndex === 0 || state.end - state.start < 2 || ensemble.terminalArrangement ||
+  !['head_in', 'solo_release'].includes(ensemble.performanceEnergy?.phase ?? '')) return false;
+ const section = info.isSectionFirstBar;
+ if (!section && !input.rideKeyChange && barIndex !== state.start) return wasHat;
+ const probability = section ? (wasHat ? .8 : .60)
+  : input.rideKeyChange ? (wasHat ? .48 : .30)
+  : wasHat ? .18 : .025;
+ const rng = createRng(seedFrom(input.phraseId, input.phraseColorSeed ?? 0, barIndex, 'form-ride-color'));
+ return rng.chance(probability) ? !wasHat : wasHat;
+}
+
 /** Commit one bar while carrying only already accepted phrase and piano evidence. */
 export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhraseMemory): {
 	readonly bar: DrumPhraseDecision; readonly memory: DrumPhraseMemory;
@@ -634,7 +651,11 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 			firstTransform: previous.motif.firstTransform, gapAfterStatement: previous.motif.gapAfterStatement
 		} } : {})
 	} : phraseState(input, input.phraseStartBar, input.phraseEndBarExclusive, previous);
-	let bar = cushionPhrase(input, realizeDrumPhraseBar(input, state, input.suppressPreviousPianoAnswer || memory?.previousCompIsSharedArrival || memory?.previousCompIsDrumReply ? [] : memory?.previousCompOnsets ?? []));
+	if (input.formRideColors) {
+  if (chooseFormHat(input, state, previous?.hatTexture === true)) state.hatTexture = true;
+  else delete state.hatTexture;
+ }
+ let bar = cushionPhrase(input, realizeDrumPhraseBar(input, state, input.suppressPreviousPianoAnswer || memory?.previousCompIsSharedArrival || memory?.previousCompIsDrumReply ? [] : memory?.previousCompOnsets ?? []));
  if (bar.commentary.sourceId !== 'displaced-rhythm' && input.phraseExpression && selectsPhraseExpression(input.info, input.phraseId, 'drums') && !bar.cushioning &&
   bar.commentary.transform !== 'space') {
   const shaped = ghostSnareAnswer(bar.commentary.hits, bar.commentary.transform === 'setup');
