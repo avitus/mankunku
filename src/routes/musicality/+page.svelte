@@ -4,12 +4,15 @@
  import MusicalityLedger from '$lib/components/musicality/MusicalityLedger.svelte';
  import ListeningStudio from '$lib/components/musicality/ListeningStudio.svelte';
  import BlindListeningReview from '$lib/components/musicality/BlindListeningReview.svelte';
+ import SoloistExample from '$lib/components/musicality/SoloistExample.svelte';
  import type { PageData } from './$types';
  let { data }: { data: PageData } = $props();
- let tab = $state<'listen' | 'specification'>('listen');
+ let tab = $state<'listen' | 'specification' | 'soloist'>('listen');
  let comparison = $state(false);
  function reveal(hash: string) {
-  if(hash === '#original-spec' || data.requirements.some(entry => `#${entry.id}` === hash.toUpperCase())) tab = 'specification';
+  if (hash === '#soloist-example') tab = 'soloist';
+  else if (hash === '#listen' || !hash) tab = 'listen';
+  else if(hash === '#specification' || hash === '#original-spec' || data.requirements.some(entry => `#${entry.id}` === hash.toUpperCase())) tab = 'specification';
  }
  afterNavigate(({ to }) => { if(to) reveal(to.url.hash); });
 </script>
@@ -19,10 +22,12 @@
  {#if tab==='specification'}<h1>Musicality</h1>{/if}
  {#if tab === 'listen'}
   {#if comparison}<BlindListeningReview buildVersion={data.buildVersion} onexit={() => comparison = false} />{:else}<ListeningStudio buildVersion={data.buildVersion} oncompare={() => comparison = true} />{/if}
+ {:else if tab === 'soloist'}{#key data.user?.id}<SoloistExample />{/key}
  {:else}<MusicalityLedger {data} />{/if}
  <nav class="tabs" aria-label="Musicality views">
-  <button class:active={tab === 'listen'} aria-pressed={tab === 'listen'} onclick={() => { tab = 'listen'; comparison = false; }}>Listen</button>
-  <button class:active={tab === 'specification'} aria-pressed={tab === 'specification'} onclick={() => tab = 'specification'}>Specification</button>
+  <button class:active={tab === 'listen'} aria-pressed={tab === 'listen'} onclick={() => { tab = 'listen'; comparison = false; if (location.hash) location.hash = 'listen'; }}>Listen</button>
+  <button class:active={tab === 'specification'} aria-pressed={tab === 'specification'} onclick={() => { tab = 'specification'; if (location.hash) location.hash = 'specification'; }}>Specification</button>
+  <a href="#soloist-example" aria-current={tab === 'soloist' ? 'page' : undefined} onclick={() => tab = 'soloist'}>Soloist example</a>
   <a href="/diagnostics/backing-mixer">Advanced listening lab ↗</a><span>In development · Listening review pending</span>
  </nav>
 </div>

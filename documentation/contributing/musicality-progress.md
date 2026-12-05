@@ -1893,3 +1893,9 @@ ownership cancellation and deterministic stem/rolling-output regressions run in
 normal E2E. See `docs/maintenance/2026-11-13-audit.md` for current validation and
 remaining platform exclusions. Source integration is on main at `ce1e86b5`;
 this audit does not verify production deployment or human musical acceptance.
+
+## 5 December 2026 — Sax solo interaction review
+
+The [soloist responsiveness specification](/docs/musicality/soloist-responsiveness) extends the original listening, response and human evaluation requirements. The local Freestyle recording checkpoint is `4632bd2c`. The synthetic score, audio listener and generated-event comparison are pinned at `94381cfc`. The [Musicality example](/musicality#soloist-example) lets a reviewer listen to the three recorded mixes, revisit a bar, annotate a moment and export it with the evidence. These are exploratory notes on a fixed example.
+
+Start with bars 2–5. The isolated listener admitted the busy run and the resulting two bars contain fewer comments. With the actual backing schedule enabled, the listener withheld those cues. Next, vary spill on the same solo and bring saved Freestyle takes into the studio’s existing bar review and feedback archive. Live Freestyle responses, matched blind solo review and human listening acceptance remain open.

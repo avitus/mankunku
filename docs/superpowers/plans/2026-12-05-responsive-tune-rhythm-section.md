@@ -4,6 +4,8 @@ Start with one chorus of Mankunku Blues. Play a busy line for two bars, hold a n
 
 The first engineering milestone is a synchronized recording with the band playing its usual arrangement. It answers two questions before the band makes any new musical decisions. Did the listener hear the sax correctly? Was that information available early enough to use? Start live trials in Freestyle, with piano, bass and drums, a finite 4/4 Swing form and headphones. These are proposed pilot choices. Other modes, meters and feels have their own musical and integration tests.
 
+This is the engineering plan for the [Musicality soloist responsiveness specification](../../../documentation/musicality/soloist-responsiveness.md). Its review surface is the Musicality studio. Record implementation and listening results in the [Musicality development log](../../../documentation/contributing/musicality-progress.md).
+
 ## Nine responses to rehearse
 
 The timings and limits below are starting values for listening trials. “Next” always means a musically relevant position that the scheduler can still change. The band keeps the tune's pulse throughout.

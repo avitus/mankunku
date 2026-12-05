@@ -66,3 +66,38 @@ test('native same-document hash changes reveal filtered requirements and the com
 	await expect(page.locator('#P3')).toHaveAttribute('open', '');
 	await expect(page.locator('#original-spec')).not.toHaveAttribute('open', '');
 });
+
+test('reviews the same solo bar across mixes and exports a marked response with its source', async ({ page, browserName }) => {
+	const width = browserName === 'webkit' ? 390 : browserName === 'firefox' ? 768 : 1280;
+	await page.setViewportSize({ width, height: 850 });
+	await page.goto('/musicality#soloist-example');
+	await expect(page.getByRole('heading', { name: 'Listening to the soloist' })).toBeVisible();
+	const band = page.getByLabel('Band input');
+	await page.getByLabel('Review bar').selectOption('3');
+	await expect(page.getByText(/received the cue from bar 2/)).toBeVisible();
+	await expect(page.getByText(/7 drum timekeeping strokes · 0 drum commentary strokes/)).toBeVisible();
+	await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeCloseTo(6);
+	await page.getByRole('button', { name: 'Go to sax cue · bar 2' }).click();
+	await page.getByRole('button', { name: 'Go to band decision · bar 4' }).click();
+	await page.getByLabel('Listening note').fill('The ride carries the phrase.');
+	await page.getByRole('button', { name: 'Mark moment' }).click();
+	await band.selectOption('neutral');
+	await expect(page.getByText(/7 drum timekeeping strokes · 3 drum commentary strokes/)).toBeVisible();
+	await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeCloseTo(6);
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export marks and example evidence' }).click();
+	const stream = await (await download).createReadStream();
+	const chunks = [];
+	for await (const chunk of stream!) chunks.push(chunk);
+	const result = JSON.parse(Buffer.concat(chunks).toString());
+	expect(result.marks).toEqual([{ version: 'responsive', barIndex: 3, elapsedBeats: 12, note: 'The ride carries the phrase.' }]);
+	expect(result.example.receipts).toContainEqual(expect.objectContaining({ source: 2, target: 4 }));
+	await band.selectOption('with-schedule');
+	await page.getByLabel('Review bar').selectOption('1');
+	await expect(page.getByText(/Sax observation · unknown/)).toBeVisible();
+	await expect(page.locator('#soloist-example').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
+	await page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.play());
+	await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(2.25);
+	await page.getByRole('link', { name: /Soloist responsiveness specification/ }).click();
+	await expect(page.getByRole('heading', { name: 'Nine starting responses' })).toBeVisible();
+});

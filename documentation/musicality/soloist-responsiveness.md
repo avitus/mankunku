@@ -1,0 +1,60 @@
+# Soloist responsiveness
+
+A reviewer should be able to mark a bar and answer three questions by ear. What did the saxophonist play? What did a particular band member do in response? Did that choice help the phrase? Choosing to keep time or leave a good opening empty can earn the strongest judgment.
+
+This companion specification extends the original Musicality requirements for [ensemble interaction](/musicality#S26), [soloist listening](/musicality#S27), [response logic](/musicality#S28) and [human evaluation](/musicality#S47). The first live target is a finite 4/4 Swing tune in Freestyle with headphones. Musicality owns the listening criteria, response vocabulary and review workflow. Tune Practice owns the player's recording controls and transport.
+
+## Hear the first exchange
+
+Open the [synthetic solo example on Musicality](/musicality#soloist-example). The same 12-bar sax performance plays over three passes of Dm7–G7–Cmaj7–A7♭9 at 120 BPM. Switch **Band input** to audition the same position in each recorded mix, use **Review bar** to seek, and mark a moment with a listening note. In the isolated version, select **Go to sax cue** or **Go to band decision** to move between linked bars. Export the notes and the example evidence before leaving. This is a labelled exploratory listen. The studio’s full-tune blind review currently compares Original and Coordinated rhythm sections.
+
+| Listen here | What to compare |
+| --- | --- |
+| Bars 2–5, from 0:02 | The sax plays eight attacks in each of bars 2 and 3. With isolated sax cues, bars 4 and 5 contain zero drum commentary strokes. With cues withheld they contain three and one. Both versions retain seven and thirteen timekeeping strokes. Piano plays one attack then lays out in the isolated-cue version. Does the run sound clearer while the pulse carries on? |
+| Bars 5–6, from 0:08 | A concert A is held across Dm7 and G7. The isolated listener counts one attack and then zero. Its harmonic function changes from fifth to ninth. That interpretation comes from the fixture score and chart. A piano response to the ninth is still a target. |
+| Bars 7–10, from 0:12 | Hear two bars of air, then a pair of offbeats in each of the next two bars. With the backing filter enabled, bar 7 is ambiguous and bar 8 is a confirmed rest. Listen for whether the band leaves an opening for the sax to return. |
+
+The third mix supplies the actual committed accompaniment schedule to the listener with the same dry sax signal. The filter marks both busy bars as unknown because their sound overlaps scheduled backing. This illustrates why an impressive result on isolated input still needs a trial with acoustic spill. The deterministic score is the answer key. The band derives its solo cues from the observed audio.
+
+## Nine starting responses
+
+Each row defines a musical opportunity, an audible result and a reason to pass. A single foreground reply gets priority over competing piano, drum or bass commentary. The rhythm section can also decline all three.
+
+| Player | Solo cue | Audible response | When to pass |
+| --- | --- | --- | --- |
+| Drums · Make room | A busy line persists | Thin optional snare and kick commentary while the ride and pedal hi-hat carry time. | A brief flurry, ambiguous input or a written ensemble figure. |
+| Drums · Catch an accent | The same distinctive offbeat occurs twice | Catch one later recurrence with a light snare or kick. | Uncertain subdivision, another player's reply or a beat already committed. |
+| Drums · Punctuate an ending | A line resolves into a confirmed breath | Play a one- or two-stroke pickup, then return to time. | A sustained note, a sax re-entry or an arranged fill. |
+| Bass · Simplify the walk | A dense line continues | Keep the quarter-note pulse and harmonic arrivals. Replace an optional skip or chromatic turn with a simpler path. | The existing line is already simple. |
+| Bass · Move in contrary motion | Several clear sax notes establish a rising or falling contour | Take one short path in the opposite direction and land on the charted bass target. | The path crosses the horn, forces a leap or obscures the change. |
+| Bass · Set up a change | A stable sax pitch holds into a charted change | Place an approach into the next root or written slash bass while the sax sustains. | The held pitch is doubtful or the form reserves the approach. |
+| Piano · Clear the register | The solo occupies the current comping range | Move or thin the next voicing, or lay out for one attack. | A move would crowd the bass or break the guide-tone line. |
+| Piano · Answer a rhythmic cell | A short, identifiable figure is followed by space | Answer its rhythm once on a chord that fits the chart. | The sax re-enters, the motif is uncertain or another player owns the reply. |
+| Piano · Voice around a held color | A stable pitch becomes a third, seventh or extension against the current change | Choose a compatible voicing that lets the horn carry the color. | Pitch, harmony or spelling is ambiguous, or the voicing introduces a clash. |
+
+## Evidence for a reviewable exchange
+
+1. **Locate the sound.** Record tune and take identity, source (synthetic, recorded sax or live mic), concert key, tempo, style, form pass, bar, beat and audio-clock offset. Anchor mic and band tracks to a common clock. Keep written sax transposition for display.
+2. **Describe what was heard.** Preserve the source interval, when its evidence became available, observed pitches and contour, attacks relative to the beat, density, register and rests. For a held note, show its concert pitch against each chart chord with the confidence of the pitch estimate. A new harmony can change the note's function without a new attack. Surface gaps, bleed and low confidence as unknown. A confirmed rest requires adequate coverage.
+3. **Trace the decision.** Record the cue, when the band received it, the first mutable beat or bar, the intended response, its owner and any reason for withholding it. Respect the scheduling horizon, a returning sax, protected pulse and charted arrivals. Late evidence can affect only a later, still-relevant opportunity.
+4. **Show the result.** Link the source bar to the destination bar and the actual bass notes, piano voicings or drum strokes. Preserve planned, committed, dispatched and captured-audio evidence separately where available. For a reduction, compare against a matched cues-withheld take. An ordinary comp or an empty beat alone cannot establish that the solo caused it.
+5. **Keep the listener’s judgment.** Attach marks and notes to the take, instrument, source and response positions, input provenance and Musicality revision. Preserve partial takes and monitor adjustments. An absent historical trace must remain unavailable on replay.
+
+## The Musicality desk
+
+The full review belongs on the same chart, transport and musician cards used for band-to-band listening. During playback, follow the sounding bar and offer **Mark moment**. During review, select a reached bar or saved mark and show the sax cue beside Bass, Piano and Drums. Jump in either direction between cue and response. Replay a little lead-in and the release in context. Offer sax alone, band alone and the mix. For diagnostic renders with instrument stems, allow the reviewer to isolate the responding player. A recorded stereo band track can only be auditioned as a band.
+
+In a blind soloist comparison, both takes use the identical sax audio at the same offset, with the same chart, seed, generator version, tempo, swing, instrument sounds and gains. Supply solo observations to one take and withhold them from the other. Hide cue labels, receipts and version identity until both complete listens and ratings are locked. Keep the existing Original/Coordinated comparison separately identifiable. Ask whether the response was timely, made room, kept the groove and served the change. Allow either version, a tie or uncertainty. After reveal, show the source and response bars next to the marks so a listener can explain a preference.
+
+Recording is opt-in. Keep personal takes, stems, marks and their evidence in the active local account scope. Let the player replay, export or delete a take. Capture and diagnostic export must make audio inclusion explicit. Published examples use synthetic material. A reviewer can use the desk with the mic off.
+
+## Delivery and acceptance
+
+| Milestone | Available evidence on this branch | Acceptance for the next increment |
+| --- | --- | --- |
+| Capture and replay | 4/4 Freestyle can record and replay aligned solo and stereo band tracks locally. The synthetic example supports bar review and exportable marks. | Open a saved Freestyle take from Musicality, preserve account and clock alignment, and revisit the same cue after reopening the take. |
+| Detect the solo | The lab distinguishes active, resting and unknown windows. The fixture exercises fast attacks, a held pitch, a rest and repeated offbeats. | Run the same solo with varying backing spill, backing alone and silence. Measure missed cues, false admissions and timing. Compare a real sax take at the same musical landmarks. |
+| Respond during the tune | The lab can restrain later accompaniment with admitted density and open selective replies after rest. The released tune arrangement is prepared ahead of playback. | Connect causal input to the Freestyle scheduler. Exercise the nine responses individually against matched controls, including abstention, late cues and an already-committed beat. Confirm pulse, chord arrivals and endings by listening. |
+| Review and decide | The ordinary studio already has musician cards, bar marks, a local verdict archive and a blind Original/Coordinated comparison. The synthetic example has labelled mixes and session-only marks. | Add the solo lane, source-to-result links, saved feedback and matched same-solo blind comparison to the studio. Retain the fixture, engine revision, exports and an actual human verdict for each accepted response. |
+
+Track subsequent dated results and remaining gaps in the [Musicality development log](/docs/contributing/musicality-progress). To reproduce the listener evidence, run `npm run test:sandbox -- unit tests/unit/audio/solo-listener.test.ts` at the example revision, then use the [advanced listening lab](/diagnostics/backing-mixer) to render its event files.

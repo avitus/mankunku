@@ -4,6 +4,10 @@ The `musicality` branch develops the accompaniment as an ensemble. The target is
 
 The [development log](https://github.com/avitus/mankunku/blob/main/documentation/contributing/musicality-progress.md) records milestone checkpoints, validation results, remaining work and audition guidance, including the overnight development run.
 
+## Listening to the soloist
+
+Soloist responsiveness is part of Musicality. The lab can already admit completed solo observations into a future uncommitted bar. Ordinary tune playback prepares its arrangement ahead of time. Bringing the two together requires a live scheduling path and a take that carries both the sax evidence and the events the band actually played. The review desk must follow that chain from a played phrase to an audible choice by bass, piano or drums. The [companion specification](/docs/musicality/soloist-responsiveness) defines the nine initial responses, the shared review workflow and the acceptance stages. The [synthetic listening example](/musicality#soloist-example) is available with the microphone off.
+
 ## App-wide integration — 0.16.1
 
 The integration is present in `main` as of the November 13 maintenance audit (merge `ce1e86b5`, PR #305). This source state does not verify a production deployment. `backing-release.ts` is the shared 0.16.1 policy factory used by the listening desk and `backing-arrangement.ts`. Normal tune, ear-training and lick-practice playback prepares that same causal generator's complete finite event sequence before scheduling it through the existing Tone Parts. Bass, keyboard and drums therefore share the developed vocabulary and accepted prior-bar history. The normal transport, count-in, capture/bleed schedule, retry handoff, loop ownership and coda boundary remain owned by their existing callers. Prepared events do not masquerade as live observations or dispatched-note receipts.
