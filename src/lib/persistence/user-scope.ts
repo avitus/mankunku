@@ -32,6 +32,7 @@ import {
 	anonBucketNonEmpty,
 	clearNamespace
 } from './namespace';
+import { clearFreestyleTakes } from './freestyle-takes';
 import { clearAllRecordings } from './audio-store';
 import { clearAllTunePdfs } from './tune-pdf-store';
 import type { AuthVerdict } from './auth-verdict';
@@ -350,6 +351,11 @@ export async function wipeUserData(uid: string): Promise<void> {
 	clearNamespace(uid);
 	try {
 		await clearAllRecordings(uid);
+	} catch {
+		/* IndexedDB errors must not block deletion */
+	}
+	try {
+		await clearFreestyleTakes(uid);
 	} catch {
 		/* IndexedDB errors must not block deletion */
 	}

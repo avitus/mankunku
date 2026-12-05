@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures/test';
 import { SAINTS_USER_TUNE, seedOnboardedAnonymous, seedStorage, seedTunes, seedUserLicks } from './fixtures/storage';
-import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
+import { audibleSample, installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 
 const autumnLeavesFixture = JSON.parse(
 	readFileSync(
@@ -482,6 +482,56 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({
 			timeout: 10_000
 		});
+	});
+
+	test('Freestyle records both stems, reopens a take and seeks to its bar', async ({ page, browserName }) => {
+		test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+			'Headless Linux Firefox lacks a full-duplex audio device.');
+		test.setTimeout(150_000);
+		await seedOnboardedAnonymous(page);
+		await seedTunes(page, [SAINTS_USER_TUNE]);
+		await installAudioMock(page, { countGetUserMediaCalls: true });
+		await stubCdnInstrumentSamples(page, audibleSample());
+		await page.goto('/tunes/e2e-when-the-saints/practice');
+		await openSessionOptions(page);
+		await page.getByRole('radio', { name: 'Play freely', exact: true }).click();
+		const band = page.getByRole('switch', { name: /backing track/i });
+		if (await band.getAttribute('aria-checked') === 'false') await band.click();
+		await setTempoMax(page);
+		await page.getByLabel('Record this take on this device').check();
+		await startPracticeSession(page);
+		await expect(page.getByText('Recording take', { exact: true })).toBeVisible();
+		await expect(page.getByText(/Solo 1 of/).first()).toBeVisible({ timeout: 60_000 });
+		await page.getByRole('button', { name: /^end$/i }).click();
+		await page.getByText('Saved Freestyle takes (1)').click();
+		const player = page.locator('audio[controls]');
+		await expect(player).toHaveAttribute('src', /^blob:/);
+		await expect(page.getByRole('combobox', { name: 'Take', exact: true })).toContainText('Ended early');
+		for (const stem of ['Sax', 'Band']) {
+			const previous = await player.getAttribute('src');
+			await page.getByRole('combobox', { name: 'Listen to' }).selectOption(stem);
+			await expect(player).toHaveAttribute('src', /^blob:/);
+			await expect(player).not.toHaveAttribute('src', previous!);
+			const peak = await player.evaluate(async (el: HTMLAudioElement) => {
+				const response = await fetch(el.src);
+				const pcm = new Int16Array(await response.arrayBuffer(), 44);
+				let maximum = 0;
+				for (const sample of pcm) maximum = Math.max(maximum, Math.abs(sample));
+				return maximum;
+			});
+			expect(peak, stem + ' WAV has audible samples').toBeGreaterThan(32);
+		}
+		await player.evaluate((el: HTMLAudioElement) => el.play());
+		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
+		await player.evaluate((el: HTMLAudioElement) => el.pause());
+		await page.getByRole('combobox', { name: 'Start at' }).selectOption({ index: 1 });
+		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(1);
+		expect(await page.evaluate(() => (window as Window & { __gumCount?: number }).__gumCount)).toBe(1);
+		await page.reload();
+		await page.getByText('Saved Freestyle takes (1)').click();
+		await expect(page.getByRole('link', { name: 'Download WAV' })).toBeVisible();
+		await page.getByRole('button', { name: 'Delete take' }).click();
+		await expect(page.getByText('Saved Freestyle takes (1)')).toHaveCount(0);
 	});
 
 	test('freestyle with the backing off does not claim the band was listening', async ({

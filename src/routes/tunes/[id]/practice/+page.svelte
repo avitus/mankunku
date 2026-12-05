@@ -12,6 +12,9 @@
 	import KeyCenterLegend from '$lib/components/tunes/KeyCenterLegend.svelte';
 	import TuneChordChart from '$lib/components/tunes/TuneChordChart.svelte';
 	import SuggestionPickCard, { type PickEntry } from '$lib/components/tune-practice/SuggestionPickCard.svelte';
+	import FreestyleTakes from '$lib/components/tune-practice/FreestyleTakes.svelte';
+	import { prepareFreestyleTake, type FreestyleRecorder } from '$lib/audio/freestyle-take';
+	import type { FreestyleTake } from '$lib/persistence/freestyle-takes';
 	import TunePracticeSetup from '$lib/components/tune-practice/TunePracticeSetup.svelte';
 	import { MissingPracticeSpotsError } from '$lib/tunes/practice-report';
 	import TunePracticeReport from '$lib/components/tune-practice/TunePracticeReport.svelte';
@@ -155,6 +158,14 @@
 		weakReadingsStartCount: number;
 		schedule: BackingTrackSchedule | null;
 	}
+	let recordTake = $state(false);
+	let recording = $state(false);
+	let takeNotice = $state('');
+	let takeRevision = $state(0);
+	let recorder: FreestyleRecorder | null = null;
+	const canRecord = $derived(tunePractice.config.mode === 'freestyle' && tunePractice.config.backingTrackEnabled &&
+		baseSheet?.timeSignature[0] === 4 && baseSheet.timeSignature[1] === 4);
+
 	let currentWindow: OpenWindow | null = null;
 
 	// Tick anchors (ticks, never seconds — the hard rule). barTicks is $state
@@ -419,6 +430,8 @@
 		if (baseSheet && tunePractice.tuneId !== baseSheet.id) {
 			// A new tune starts from its saved tempo, whatever moved the knob before.
 			tempoChosenFor = null;
+			recordTake = false;
+			takeNotice = '';
 			if (isLoading || isSessionRunning || micCapture) {
 				stopAll();
 				if (audioModulesReady) timerInterval = setInterval(() => updateElapsedTime(), 1000);
@@ -526,6 +539,7 @@
 	async function startSession() {
 		if (!mounted || !playback || !toneModule || !baseSheet || isLoading) return;
 		const generation = ++setupGeneration;
+		takeNotice = '';
 		showKeyCenters = savedTuneDisplay('key-centers', true);
 		isLoading = true;
 		micError = false;
@@ -605,6 +619,39 @@
 			freestyleRecognizer = null;
 		}
 
+		if (canRecord && recordTake && micCapture) {
+			try {
+				const band = backingTrack?.getBackingRecordingOutput();
+				if (!band) throw new Error('Band output unavailable.');
+				const form = plan.playedPhrase.performanceForm;
+				const bars = Array.from({ length: plan.countInBars }, (_, i) => 'Count-in ' + (i + 1));
+				for (let i = 0; i < plan.playedPhrase.difficulty.lengthBars; i++) {
+					const chorus = form?.choruses.find(c => i >= c.startBar && i < c.endBarExclusive);
+					const label = chorus?.role === 'head' ? 'Head' : 'Solo ' + (form?.choruses.filter(c => c.role === 'solo' && c.startBar <= i).length || 1);
+					bars.push(label + ' · Bar ' + freestyleDisplayBar(countInTicksNR + i * barTicksNR));
+				}
+				const handle = await prepareFreestyleTake(micCapture, band, {
+					tuneId: baseSheet.id, title: baseSheet.title, tempo: tunePractice.config.tempo,
+					concertKey: tunePractice.config.concertKey, instrument: settings.instrumentId,
+					style: tunePractice.config.backingStyle, swing: effectiveSwing,
+					backingInstrument: settings.backingInstrument, performanceSeed: getPlaybackOptions().backingPerformanceSeed ?? 0,
+					writtenKey, transpositionSemitones: getInstrument().transpositionSemitones,
+					phraseId: plan.playedPhrase.id, harmony: $state.snapshot(plan.playedPhrase.harmony ?? []),
+					countInBars: plan.countInBars, barSeconds: 240 / tunePractice.config.tempo, bars
+				}, () => {
+					if (mounted && setupGeneration === generation) {
+						recording = false;
+						takeNotice = 'Recording interrupted. Any saved portion is available after the take.';
+					}
+				});
+				if (!setupIsCurrent(generation)) { void handle.stop('partial'); return; }
+				recorder = handle;
+			} catch {
+				if (!setupIsCurrent(generation)) return;
+				takeNotice = 'Recording unavailable. You can still play this session.';
+			}
+		}
+
 		// Use the plan's EFFECTIVE head decision — config.playHead alone would try
 		// to play a head chorus on a melody-less chart. Muting keeps the form intact.
 		const skipMelody = !plan.playHead || !tunePractice.config.melodyEnabled;
@@ -618,15 +665,23 @@
 			});
 		} catch (err) {
 			console.warn('[tune-practice] playback failed:', err);
+			if (setupIsCurrent(generation) && isSessionRunning) finishSession('partial');
+			return;
 		}
+		// The transport announces the ending during lookahead. Include the last attack and a short release.
+		if (recorder && setupIsCurrent(generation)) await new Promise(resolve => setTimeout(resolve, 500));
 		// Natural end of the tune (or a stop that resolved the promise).
-		if (setupIsCurrent(generation) && isSessionRunning) finishSession();
+		if (setupIsCurrent(generation) && isSessionRunning) finishSession('complete');
 	}
 
 	/** Registered via onStarted so the events survive playPhrase's internal cancel. */
 	function scheduleInsertionWindows() {
 		if (!toneModule || !audioPlan) return;
 		const transport = toneModule.getTransport();
+		const capture = recorder;
+		if (capture) toneModule.getTransport().scheduleOnce(time => {
+			if (recorder === capture) recording = capture.start(time);
+		}, '0i');
 		const leadBars = audioPlan.leadBars;
 		const practiceStartTick = countInTicksNR + leadBars * barTicksNR;
 		if (leadBars > 0) {
@@ -849,8 +904,18 @@
 		}
 	}
 
-	function stopAll() {
-		setupGeneration++;
+	function stopAll(takeStatus: FreestyleTake['status'] = 'partial') {
+		const capture = recorder;
+		recorder = null;
+		recording = false;
+		const generation = ++setupGeneration;
+		if (capture) void capture.stop(takeStatus).then(saved => {
+			if (!mounted) return;
+			takeRevision++;
+			if (!saved && generation === setupGeneration && takeStatus !== 'partial') {
+				takeNotice = 'Recording ended before the take could be saved in full.';
+			}
+		});
 		isLoading = false;
 		const wasRunning = isSessionRunning;
 		isSessionRunning = false;
@@ -876,8 +941,8 @@
 		cursorIndex = null;
 	}
 
-	function finishSession() {
-		stopAll();
+	function finishSession(status: FreestyleTake['status'] = 'ended') {
+		stopAll(status);
 		completeTunePracticeSession();
 	}
 
@@ -948,6 +1013,8 @@
 			{audioModulesReady}
 			{micError}
 			{loadError}
+			{canRecord}
+			bind:recordTake
 			onstart={startSession}
 			ontempo={setPracticeTempo}
 			onkey={selectWrittenKey}
@@ -979,6 +1046,7 @@
 				</p>
 			</div>
 			<div class="flex items-center gap-3">
+				{#if recording}<span class="text-sm font-medium text-[var(--color-phase-play)]">Recording take</span>{/if}
 				{#if tunePractice.config.mode === 'points'}
 					<span class="rounded-full bg-[var(--color-bg-tertiary)] px-3 py-1 text-sm font-medium">
 						{tunePractice.totalPoints} pts
@@ -991,7 +1059,7 @@
 					{formatElapsed(tunePractice.elapsedSeconds)}
 				</span>
 				<button
-					onclick={finishSession}
+					onclick={() => finishSession()}
 					class="rounded-full bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-sm font-medium transition-colors hover:bg-[var(--color-bg-secondary)]"
 				>
 					End
@@ -1089,5 +1157,9 @@
 				Back to tune
 			</a>
 		</div>
+	{/if}
+	{#if takeNotice}<p role="status">{takeNotice}</p>{/if}
+	{#if baseSheet && tunePractice.config.mode === 'freestyle' && !isSessionRunning && !isLoading}
+		{#key baseSheet.id}<FreestyleTakes tuneId={baseSheet.id} revision={takeRevision} />{/key}
 	{/if}
 </div>

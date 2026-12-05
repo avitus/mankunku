@@ -164,6 +164,11 @@ let currentKeyboardStyle: BackingStyle = 'swing';
 // trim in `applyMixGains` because `drumBus` sits downstream of the taps.
 let backingGain: GainNode | null = null;
 let backingOutput: GainNode | null = null;
+/** Borrow the post-fader stereo band signal for a tune recording. */
+export function getBackingRecordingOutput(): AudioNode | null {
+	return backingOutput;
+}
+
 let currentOutputLevel = 1;
 let busCompressor: DynamicsCompressorNode | null = null;
 let bassGain: GainNode | null = null;
