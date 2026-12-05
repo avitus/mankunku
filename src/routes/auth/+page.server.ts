@@ -21,6 +21,7 @@
  *   - Returns email on failure so the form can pre-fill the input
  */
 
+import { redirectAfterSignIn } from '$lib/server/ad-conversion';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -77,7 +78,7 @@ export const actions: Actions = {
 	 * @param event.locals.supabase — The per-request Supabase server client
 	 * @returns fail(400) with error message on validation/auth failure, or redirect(303, '/') on success
 	 */
-	login: async ({ request, locals: { supabase } }) => {
+	login: async ({ request, locals: { supabase }, cookies, url }) => {
 		const formData = await request.formData();
 		const email = formData.get('email') as string;
 		const password = formData.get('password') as string;
@@ -102,7 +103,7 @@ export const actions: Actions = {
 
 		// Attempt to sign in with Supabase Auth using email/password credentials.
 		// The server client automatically manages session cookies on success.
-		const { error } = await supabase.auth.signInWithPassword({
+		const { data, error } = await supabase.auth.signInWithPassword({
 			email,
 			password
 		});
@@ -125,7 +126,7 @@ export const actions: Actions = {
 		}
 
 		// HTTP 303 See Other — SvelteKit convention for POST redirect (PRG pattern)
-		redirect(303, '/');
+		return redirectAfterSignIn(data?.session, cookies, url);
 	},
 
 	/**
@@ -149,7 +150,7 @@ export const actions: Actions = {
 	 *   `{ confirmationSent, email }` when the account awaits confirmation, or
 	 *   redirect(303, '/') when Supabase signed the user straight in
 	 */
-	register: async ({ request, locals: { supabase }, url }) => {
+	register: async ({ request, locals: { supabase }, cookies, url }) => {
 		const formData = await request.formData();
 		const email = formData.get('email') as string;
 		const password = formData.get('password') as string;
@@ -202,7 +203,7 @@ export const actions: Actions = {
 			return { confirmationSent: true, email };
 		}
 
-		redirect(303, '/');
+		return redirectAfterSignIn(data?.session, cookies, url);
 	},
 
 	/**

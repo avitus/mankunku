@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BACKING_OUTPUT_GAIN } from '$lib/audio/backing-output';
+ import { gainToFader, faderToGain, gainLabel } from '$lib/audio/mixer-policy';
 	// Backing listening lab + mixer. Loops a chosen progression preset,
 	// balances the rhythm section per instrument (levels persist on this
 	// device), bounces the current engine to WAV for blind A/B against a
@@ -38,12 +38,13 @@
 	} from '$lib/audio/backing-bounce';
 	import BlindAbPlayer from '$lib/components/diagnostics/BlindAbPlayer.svelte';
 	import ListeningChecklist from '$lib/components/diagnostics/ListeningChecklist.svelte';
-	import { settings } from '$lib/state/settings.svelte';
+	import { settings, saveSettings } from '$lib/state/settings.svelte';
 	import { LAB_SOLO_SCENARIOS, scriptedSoloFeatures, type LabSoloScenario } from '$lib/audio/backing-lab-scenarios';
 	import { version } from '$app/env';
 	import { createSoloListener, type SoloListener } from '$lib/audio/solo-listener';
 	import type { SoloObservationWindow } from '$lib/audio/solo-observer';
 
+	import { releasedBackingOptions } from '$lib/audio/backing-release';
 	import { createRollingBacking, advanceRollingBacking, type RollingBackingDefinition } from '$lib/audio/backing-rolling';
 	import { MAX_ADAPTIVE_BARS, MAX_ADAPTIVE_LOOPS } from '$lib/audio/backing-performance-limits';
 	import { createRollingSession, type RollingSession, type RollingSessionSnapshot } from '$lib/audio/backing-rolling-session';
@@ -82,7 +83,7 @@
 	const VOICE_SLIDERS: Array<{ key: keyof BackingMixLevels; label: string; hint: string }> = [
 		{ key: 'kick', label: 'Kick', hint: 'Feathered quarters — 100% is the ear-tuned baseline' },
 		{ key: 'ride', label: 'Ride', hint: 'Spang-a-lang voice (3 velocity layers)' },
-		{ key: 'hihat', label: 'Hi-hat', hint: 'Stick-hat voice and original-mode backbeat' },
+		{ key: 'hihat', label: 'Hi-hat', hint: 'Stick hi-hat voice' },
 		{ key: 'snare', label: 'Snare', hint: 'Commentary and section setups (3 layers)' },
 		{ key: 'crash', label: 'Crash', hint: 'Section-boundary punctuation (vocabulary increment)' },
 		{ key: 'crossstick', label: 'Cross-stick', hint: 'Bossa clave / sparse color (vocabulary increment)' },
@@ -94,7 +95,7 @@
 	let volume = $state(settings.backingTrackVolume);
 	let tempo = $state(140);
 	let style = $state<BackingStyle>(settings.backingStyle);
-	let orchestration = $state<'original' | 'coordinated'>('coordinated');
+	const orchestration = 'coordinated' as const;
 	let soloScenario = $state<LabSoloScenario>('unavailable');
 	let instrument = $state<BackingInstrument>(settings.backingInstrument);
 	let presetId = $state(BACKING_LAB_PRESETS[0].id);
@@ -152,6 +153,7 @@
 	// page's replayRequestId).
 	let playRequest = 0;
 
+	/** Start the selected loop with the same backing level used by practice. */
 	async function start(observe = false, adapt = false, loopCount = 1): Promise<void> {
 		if (!observe) { rollingTake = null; adapting = false; }
 		const id = ++playRequest;
@@ -163,11 +165,12 @@
 			toneModule = await import('tone');
 			if (id !== playRequest) return;
 			let startAudioTime = Infinity;
+			// Fixed playback uses performance seed zero. Both paths encode the lab variation in phrase.id.
 			const definition = adapt ? createRollingBacking(phrase.harmony, BACKING_STYLES[style], {
 				phraseId: phrase.id, tempo, ppq: toneModule.getTransport().PPQ, beatsPerBar: 4,
 				swing: resolveBackingSwing(settings.swing, BACKING_STYLES[style], tempo),
 				sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm, ensemble: {}
-			}, { loopCount }) : null;
+			}, { ...releasedBackingOptions(instrument, 0), loopCount }) : null;
 			if (adapt) recordedDefinition = definition;
 			if (observe) {
 				const totalBars = definition?.totalBars ?? preset.bars;
@@ -243,8 +246,7 @@
 					backingTrackEnabled: true,
 					backingInstrument: instrument,
 					backingTrackVolume: volume,
-					backingStyle: style, backingOutputLevel: BACKING_OUTPUT_GAIN,
-					backingOrchestration: orchestration,
+					backingStyle: style,
 					backingSoloFeatures: soloFeatures
 				},
 				0,
@@ -366,9 +368,12 @@
 		setBackingMix(mix);
 	}
 
+	/** Persist the shared Backing amplitude and invalidate any in-flight capture. */
 	function updateVolume(value: number): void {
 		cancelCaptureForMixChange();
 		volume = value;
+		settings.backingTrackVolume = value;
+		saveSettings();
 		setBackingTrackVolume(value);
 	}
 
@@ -491,7 +496,6 @@
 		);
 	}
 
-	const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 	onDestroy(() => {
 		stop(); // Also invalidate a start awaiting samples or microphone permission.
@@ -560,14 +564,7 @@
 				</select>
 			</label>
 
-			<label class="text-sm">
-				<span class="block text-[var(--color-text-secondary)] mb-1">Ensemble</span>
-				<select bind:value={orchestration} onchange={onRenderParamsChanged} data-testid="lab-orchestration"
-					class="rounded bg-[var(--color-bg-tertiary)] px-2 py-1.5">
-					<option value="coordinated">Coordinated · preview</option>
-					<option value="original">Original</option>
-				</select>
-			</label>
+
 
 			<label class="text-sm">
 				<span class="block text-[var(--color-text-secondary)] mb-1">Soloist scenario</span>
@@ -613,10 +610,8 @@
 				Recorded microphone observations drive this coordinated replay. It generates a new comparison from the captured evidence.
 			{:else if listening}
 				The band plays its fixed plan while the microphone measures completed bars. Replay becomes available after the take.
-			{:else if orchestration === 'coordinated'}
-				Coordinated 4/4 is a listening preview for all four styles. {LAB_SOLO_SCENARIOS.find((scenario) => scenario.id === soloScenario)?.hint}
 			{:else}
-				Original accompaniment. Choose Coordinated to preview shared musical decisions in this style.
+				Coordinated 4/4 is a listening preview for all four styles. {LAB_SOLO_SCENARIOS.find((scenario) => scenario.id === soloScenario)?.hint}
 			{/if}
 		</p>
 		<div class="flex flex-wrap items-end gap-4">
@@ -652,14 +647,15 @@
 			</div>
 
 			<label class="text-sm">
-				<span class="block text-[var(--color-text-secondary)] mb-1">Overall volume: {pct(volume)}</span>
+				<span class="block text-[var(--color-text-secondary)] mb-1">Backing volume: {gainLabel(volume)}</span>
 				<input
 					type="range"
 					min="0"
 					max="1"
-					step="0.05"
-					value={volume}
-					oninput={(e) => updateVolume(e.currentTarget.valueAsNumber)}
+					step="0.01"
+					value={gainToFader(volume)}
+					aria-valuetext={gainLabel(volume)}
+					oninput={(e) => updateVolume(faderToGain(e.currentTarget.valueAsNumber))}
 					class="w-40 accent-[var(--color-accent)]"
 				/>
 			</label>
@@ -791,15 +787,16 @@
 			<label class="block text-sm">
 				<span class="flex justify-between mb-1">
 					<span class="font-medium">{label} <span class="text-[var(--color-text-secondary)]">— {hint}</span></span>
-					<span class="tabular-nums">{pct(mix[key])}</span>
+					<span class="tabular-nums">{gainLabel(mix[key])}</span>
 				</span>
 				<input
 					type="range"
 					min="0"
-					max="3"
-					step="0.05"
-					value={mix[key]}
-					oninput={(e) => updateMix(key, e.currentTarget.valueAsNumber)}
+					max="1"
+					step="0.01"
+					value={gainToFader(mix[key],3)}
+					aria-valuetext={gainLabel(mix[key])}
+					oninput={(e) => updateMix(key, faderToGain(e.currentTarget.valueAsNumber,3))}
 					data-testid={`mix-${key}`}
 					class="w-full accent-[var(--color-accent)]"
 				/>
@@ -810,21 +807,22 @@
 	<!-- ── Drum voices ────────────────────────────────────── -->
 	<section class="rounded-lg bg-[var(--color-bg-secondary)] p-4 space-y-4">
 		<h2 class="text-sm font-semibold text-[var(--color-text-secondary)]">
-			Drum voices <span class="font-normal">(velocity trims — take effect from the next hit)</span>
+			Drum voices <span class="font-normal">(amplitude levels)</span>
 		</h2>
 		{#each VOICE_SLIDERS as { key, label, hint } (key)}
 			<label class="block text-sm">
 				<span class="flex justify-between mb-1">
 					<span class="font-medium">{label} <span class="text-[var(--color-text-secondary)]">— {hint}</span></span>
-					<span class="tabular-nums">{pct(mix[key])}</span>
+					<span class="tabular-nums">{gainLabel(mix[key])}</span>
 				</span>
 				<input
 					type="range"
 					min="0"
-					max="3"
-					step="0.05"
-					value={mix[key]}
-					oninput={(e) => updateMix(key, e.currentTarget.valueAsNumber)}
+					max="1"
+					step="0.01"
+					value={gainToFader(mix[key],3)}
+					aria-valuetext={gainLabel(mix[key])}
+					oninput={(e) => updateMix(key, faderToGain(e.currentTarget.valueAsNumber,3))}
 					data-testid={`mix-${key}`}
 					class="w-full accent-[var(--color-accent)]"
 				/>

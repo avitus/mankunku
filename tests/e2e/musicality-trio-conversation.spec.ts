@@ -12,12 +12,12 @@ test('0.12 gestures retained in current full Blues sounds all three gestures and
  await page.addInitScript(()=>{
   const random=crypto.getRandomValues.bind(crypto);
   crypto.getRandomValues=((array:ArrayBufferView<ArrayBuffer>)=>{
-   if(array instanceof Uint32Array&&array.length===1){array[0]=7;return array;}
+   if(array instanceof Uint32Array&&array.length===1){array[0]=43;return array;}
    return random(array);
   }) as typeof crypto.getRandomValues;
  });
- await page.goto('/musicality');
- await expect(page.getByTestId('listening-release-focus')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
+ await page.goto('/musicality?view=studio');
+ await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-style').selectOption('swing');
  await page.getByTestId('listening-keyboard').selectOption('piano');
  await page.getByTestId('listening-tempo').fill('140');
@@ -30,7 +30,7 @@ test('0.12 gestures retained in current full Blues sounds all three gestures and
     const label=document.querySelector(`[data-testid="musician-${instrument}"] h4`)?.textContent;
     if(label)labels.add(label);
    }
-   for(const [i,label] of ['Bass','Piano','Drums','Master'].entries()){
+   for(const [i,label] of ['Bass','Piano','Drums','Backing'].entries()){
     const db=Number(document.querySelector(`[role="meter"][aria-label="${label} audio signal"]`)?.getAttribute('aria-valuenow')??-60);
     if(Number.isFinite(db))peaks[i]=Math.max(peaks[i],db);
    }
@@ -40,7 +40,7 @@ test('0.12 gestures retained in current full Blues sounds all three gestures and
 
  expect(observed.labels).toEqual(expect.arrayContaining(['Repeat, then move','Catch the bass figure','Color the dominant']));
  for(const peak of observed.peaks)expect(peak).toBeGreaterThan(-46);
- expect(observed.peaks[3]).toBeLessThan(0);
+ // This tap is before the shared output limiter; audio-mixer.spec.ts pins its ceiling.
  await page.locator('details.take-notes > summary').click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByTestId('listening-export').click()]);
  const path=(await download.path())!;

@@ -108,15 +108,17 @@ describe('remembered tune playback preferences', () => {
 	});
 
 	it.each([
-		['melody', 'melodyEnabled', true, setTunePracticeMelody],
+		['melody', 'melodyEnabled', false, setTunePracticeMelody],
 		['metronome', 'metronomeEnabled', false, setTunePracticeMetronome]
 	] as const)('shares and restores %s on both pages, across tunes and accounts', (name, field, fallback, setPractice) => {
 		initTunePractice(tune);
 		expect(tunePractice.config[field]).toBe(fallback);
+		const player = new TunePlayer();
+		player.restorePlaybackPreferences();
+		expect(player[name]).toBe(fallback);
 		setPractice(!fallback);
 		initTunePractice(other);
 		expect(tunePractice.config[field]).toBe(!fallback);
-		const player = new TunePlayer();
 		player.restorePlaybackPreferences();
 		expect(player[name]).toBe(!fallback);
 		if (name === 'melody') player.setMelody(fallback);
@@ -142,7 +144,7 @@ describe('remembered tune playback preferences', () => {
  */
 describe('tune-practice route reads the captured session setting', () => {
 	const route = readFileSync(
-		join(__dirname, '../../../src/routes/tunes/[id]/practice/+page.svelte'),
+		join(__dirname, '../../../src/lib/components/tune-practice/TunePracticeSession.svelte'),
 		'utf8'
 	);
 
@@ -162,7 +164,7 @@ describe('tune-practice route reads the captured session setting', () => {
 
 
 it('uses the same raised band and unity melody for Tunes + Licks', () => {
-	const route = readFileSync(join(__dirname, '../../../src/routes/tunes/[id]/practice/+page.svelte'), 'utf8');
-	expect(route).toContain('backingOutputLevel: TUNE_BACKING_LEVEL');
+	const route = readFileSync(join(__dirname, '../../../src/lib/components/tune-practice/TunePracticeSession.svelte'), 'utf8');
+	expect(route).not.toContain('backingOutputLevel:');
 	expect(route).not.toContain('melodyLevel:');
 });

@@ -1,5 +1,5 @@
 import type { Tune } from '$lib/types/tune';
-import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
+import type { PitchClass } from '$lib/types/music';
 import type { InstrumentConfig } from '$lib/types/instruments';
 import type { RangeMarker } from '$lib/components/notation/NotationDisplay.svelte';
 import { fractionToFloat } from '$lib/music/intervals';
@@ -24,7 +24,7 @@ export interface KeyCenterReading {
 	repeated: boolean;
 	reason: string;
 	rangeLabel: string;
-	/** A short arrival explained inside this governing center, retained without a competing rail. */
+	/** Concert tonic of the stronger reading that supplies the chart rail. */
 	contextKey?: PitchClass;
 }
 
@@ -39,7 +39,7 @@ export interface KeyCenterDisplay {
 
 /** Stable written-tonic hues. Text labels carry the identity independently of color. */
 function centerColor(key: PitchClass): string {
-	return `hsl(${[42, 195, 115, 285, 15, 165, 330, 75, 235, 145, 310, 215][PITCH_CLASSES.indexOf(key)]} 25% var(--key-center-lightness, 58%))`;
+	return `var(--key-center-${key.toLowerCase().replace('#', '-sharp')})`;
 }
 
 /**
@@ -95,32 +95,80 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 			}
 		}
 	}
-	/** Only subordinate readings of this specific resolved event, not arbitrary overlaps. */
-	const contextFor = (key: PitchClass, indices: number[]) => analysis.contextualMajorRegions.find(region =>
-		region.secondaryDominant.targetKey === key &&
-		region.secondaryDominant.segmentIndices.every(index => indices.includes(index)) &&
-		indices.every(index => region.segmentIndices.includes(index)));
+	// Subordinate only the arrival belonging to the resolved event on this visit.
+	function appliedContext(key: PitchClass, indices: number[]) {
+		for (const region of analysis.contextualMajorRegions) {
+			const event = region.secondaryDominants.find(event => event.targetKey === key &&
+				event.segmentIndices.every(index => indices.includes(index)));
+			if (event && indices.every(index => region.segmentIndices.includes(index))) return { key: region.key, event };
+		}
+	}
 	for (const region of analysis.compatibleMajorRegions) {
-		const context = contextFor(region.key, region.segmentIndices);
-		add(region.key, 'major', region.segmentIndices, region.evidence.cadences.length
-			? 'Compatible major collection with a V–I arrival.'
-			: 'Compatible major collection with a tonic chord; other readings may also fit.', context?.key);
+		const applied = appliedContext(region.key, region.segmentIndices);
+		// A short collection can fit the same chords as a longer cadenced key.
+		// Preserve equally supported interpretations when no single parent wins.
+		const parents = region.evidence.cadences.length ? [] : analysis.compatibleMajorRegions.filter(parent =>
+			parent.key !== region.key && parent.evidence.cadences.length &&
+			fractionToFloat(parent.duration) >= fractionToFloat(region.duration) + barLength &&
+			region.segmentIndices.every(index => parent.segmentIndices.includes(index)));
+		const parentKey = applied?.key ?? (parents.length === 1 ? parents[0].key : undefined);
+		const reason = region.evidence.cadences.length ? 'Compatible major collection with a V–I arrival.'
+			: 'Compatible major collection with a tonic chord; other readings may also fit.';
+		add(region.key, 'major', region.segmentIndices, reason, parentKey);
 	}
 	for (const region of analysis.contextualMajorRegions) {
-		add(region.key, 'major', region.segmentIndices,
-			`Continuing major center: a brief V/${region.secondaryDominant.targetDegree} resolves to a diatonic chord and returns to the established harmony. This is not one compatible scale over every chord.`);
+		const functions = region.secondaryDominants.map(event => `V/${event.targetDegree}`).join(', ');
+		add(region.key, 'major', region.segmentIndices, `Continuing major center through ${functions} with a diatonic return after each resolution.`);
+	}
+	for (const passage of analysis.majorContinuations) {
+		const roles = [...new Set(passage.exceptions.map(e => e.role))].join(' and ');
+		add(passage.key, 'major', passage.segmentIndices, `Cadences on both sides support this center through the ${roles}.`);
+	}
+	for (const turnaround of analysis.majorTurnarounds) {
+		const resolution = turnaround.resolutionIndices.length ? 'resolves to vi before the home cadence' : 'implies vi at the end of the form';
+		add(turnaround.key, 'major', turnaround.segmentIndices, `The iiø–V/vi turnaround ${resolution}.`);
+	}
+	for (const approach of analysis.borrowedMajorApproaches) {
+		add(approach.key, 'major', approach.segmentIndices, 'Borrowed iiø–V resolves directly to the major tonic.');
+	}
+	// Bridge the dominant and any held target before the incoming collection starts.
+	for (const transition of analysis.majorKeyTransitions) {
+		add(transition.to, 'major', transition.leadInIndices,
+			`V/${transition.dominant.targetDegree} leads into the incoming major key.`);
 	}
 	for (const cornerstone of analysis.cornerstones) {
 		const key = cornerstone.kind === 'minor-arrival' ? cornerstone.localKey : cornerstone.detection.localKey;
-		const context = contextFor(key, cornerstone.segmentIndices);
-		const explanation = context ? ` Brief tonicization within ${keyLabelLong(concertKeyToWritten(context.key, instrument), 'major')} (V/${context.secondaryDominant.targetDegree}); cornerstone priority is retained for practice.` : '';
-		if (cornerstone.kind === 'minor-arrival') add(cornerstone.localKey, 'minor', cornerstone.segmentIndices,
-			'Minor arrival: ii–V–i. A local destination, not one minor scale over every chord.' + explanation, context?.key);
-		else {
+		const context = appliedContext(key, cornerstone.segmentIndices);
+		const explanation = context ? ` Brief tonicization within ${keyLabelLong(concertKeyToWritten(context.key, instrument), 'major')} (V/${context.event.targetDegree}).` : '';
+		if (cornerstone.kind === 'minor-arrival') {
+			const transition = analysis.majorKeyTransitions.find(t => t.arrival === cornerstone);
+			const reason = transition
+				? `Minor arrival across a key change. The approach belongs to ${keyLabelLong(concertKeyToWritten(transition.from, instrument), 'major')} and V/${transition.dominant.targetDegree} introduces ${keyLabelLong(concertKeyToWritten(transition.to, instrument), 'major')}.`
+				: 'Minor arrival: ii–V–i. A local destination, not one minor scale over every chord.' + explanation;
+			add(key, 'minor', cornerstone.segmentIndices, reason, transition?.to ?? context?.key);
+		} else {
 			const detection = cornerstone.detection;
 			const hasTonic = detection.segmentIndices.some(i => flat.harmony[i].chord.root === detection.localKey);
+			// A two-chord approach can imply major even when the very same
+			// ii and V lead directly to a sounded minor tonic on this visit.
+			const minorArrival = !hasTonic && progressionMode(detection.type) === 'major' ?
+				analysis.cornerstones.find(arrival => arrival.kind === 'minor-arrival' &&
+					arrival.localKey === key && detection.segmentIndices.every((index, i) => arrival.segmentIndices[i] === index) &&
+					arrival.segmentIndices.length > detection.segmentIndices.length &&
+					arrival.segmentIndices.every(index => chordEvidence(flat.harmony[index]))) : undefined;
+			const borrowedApproach = detection.type === 'ii-V-I-minor' && !hasTonic &&
+				analysis.borrowedMajorApproaches.some(a => a.key === key && detection.segmentIndices.every(i => a.segmentIndices.includes(i)));
+			const transition = minorArrival && analysis.majorKeyTransitions.find(t => t.arrival === minorArrival);
+			let resolution = '';
+			if (minorArrival) resolution = ' The following tonic confirms a minor arrival.';
+			if (borrowedApproach) resolution = ' The following tonic confirms a major arrival.';
+			const turnaround = detection.type === 'ii-V-I-minor' && analysis.majorTurnarounds.find(t =>
+				t.segmentIndices[0] === detection.segmentIndices[0] &&
+				detection.segmentIndices.every(i => t.segmentIndices.includes(i) || t.resolutionIndices.includes(i)));
+			if (turnaround) resolution = ' The minor approach functions as a turnaround to vi of the governing major key.';
+			const parentKey = context?.key ?? transition?.to ?? (turnaround ? turnaround.key : undefined) ?? (minorArrival || borrowedApproach ? key : undefined);
 			add(detection.localKey, detection.type === 'blues' ? 'blues' : progressionMode(detection.type), detection.segmentIndices,
-				`${PROGRESSION_TEMPLATES[detection.type].shortName}: ${hasTonic ? 'local progression center with a tonic chord' : 'implied progression center; the tonic is not present in this span'}. Cornerstone priority is retained for practice.` + explanation, context?.key);
+				`${PROGRESSION_TEMPLATES[detection.type].shortName}: ${hasTonic ? 'local progression center with a tonic chord' : 'implied progression center; the tonic is not present in this span'}. Cornerstone priority is retained for practice.` + explanation + resolution, parentKey);
 		}
 	}
 	const unique = new Map<string, KeyCenterReading>();
@@ -183,4 +231,26 @@ export function keyCenterBarSpan(marker: RangeMarker, bar: number, barLength: nu
 	const start = Math.max(bar * barLength, marker.timeRange?.start ?? marker.startBar * barLength);
 	const end = Math.min((bar + 1) * barLength, marker.timeRange?.end ?? marker.endBarExclusive * barLength);
 	return { left: (start / barLength - bar) * 100, width: Math.max(0, (end - start) / barLength * 100) };
+}
+
+/** Engraved short form; assistive labels retain the full written key name. */
+export function compactCenter(label: string): string {
+	return label.replace(/ major$/, '').replace(/ minor$/, '-').replace(/ blues$/, ' bl.').replace(/^[A-G]b/, s => s[0] + '♭').replace('#', '♯');
+}
+
+/** Prefer the center covering most of a solo bar, then the primary analysis lane. */
+export function soloBarCenters(markers: RangeMarker[], barLength: number): Map<number, RangeMarker> {
+	const centers = new Map<number, RangeMarker>();
+	for (const marker of markers) {
+		if (!marker.keyCenter) continue;
+		for (let bar = marker.startBar; bar < marker.endBarExclusive; bar++) {
+			const previous = centers.get(bar);
+			const width = keyCenterBarSpan(marker, bar, barLength).width;
+			const priorWidth = previous ? keyCenterBarSpan(previous, bar, barLength).width : 0;
+			if (width > priorWidth + 1e-7 || (previous && Math.abs(width - priorWidth) < 1e-7 && marker.keyCenter.lane < previous.keyCenter!.lane)) {
+				centers.set(bar, marker);
+			}
+		}
+	}
+	return centers;
 }

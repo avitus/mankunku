@@ -7,7 +7,7 @@ import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
  * /diagnostics/backing-mixer — the backing listening lab.
  *
  * The mixer contract: slider moves reach the engine's persisted mix
- * (localStorage `backing-mix-levels-v2`) and survive a reload, because that
+ * (localStorage `backing-mix-levels-v3`) and survive a reload, because that
  * is what makes a tuned mix apply to every later practice session. The lab
  * contract: preset/seed/checklist controls render and the checklist report
  * reflects verdicts. Audio output itself is not asserted here (bouncing
@@ -31,28 +31,28 @@ test('mixer sliders persist to the engine mix and survive reload', async ({ page
 		.poll(async () => {
 			await page.getByTestId('mix-bass').fill('0.6');
 			return page.evaluate(
-				() => JSON.parse(localStorage.getItem('backing-mix-levels-v2') ?? '{}').bass
+				() => JSON.parse(localStorage.getItem('backing-mix-levels-v3') ?? '{}').bass
 			);
 		})
-		.toBeCloseTo(0.6);
+		.toBeCloseTo(3 * 10 ** (-9.6 / 20));
 
 	// Hydration is proven now; a plain fill suffices for the kick.
-	await page.getByTestId('mix-kick').fill('2');
+	await page.getByTestId('mix-kick').fill('0.8');
 	const stored = await page.evaluate(() =>
-		JSON.parse(localStorage.getItem('backing-mix-levels-v2') ?? '{}')
+		JSON.parse(localStorage.getItem('backing-mix-levels-v3') ?? '{}')
 	);
-	expect(stored.kick).toBeCloseTo(2);
+	expect(stored.kick).toBeCloseTo(3 * 10 ** (-4.8 / 20));
 
 	// Reload: the tuned values come back on the sliders.
 	await page.reload();
 	await expect(page.getByTestId('mix-bass')).toHaveValue('0.6');
-	await expect(page.getByTestId('mix-kick')).toHaveValue('2');
+	await expect(page.getByTestId('mix-kick')).toHaveValue('0.8');
 
 	// Reset returns the sliders and the stored mix to defaults.
 	await page.getByRole('button', { name: 'Reset to defaults' }).click();
-	await expect(page.getByTestId('mix-bass')).toHaveValue('1');
+	await expect(page.getByTestId('mix-bass')).toHaveValue('0.6');
 	const reset = await page.evaluate(() =>
-		JSON.parse(localStorage.getItem('backing-mix-levels-v2') ?? '{}')
+		JSON.parse(localStorage.getItem('backing-mix-levels-v3') ?? '{}')
 	);
 	expect(reset.kick).toBe(1);
 });
@@ -94,12 +94,12 @@ test('listening-lab controls render and the checklist records verdicts', async (
 	await expect(page.getByRole('button', { name: 'Copy listening report' })).toBeVisible();
 });
 
-test('scripted scenarios export the actual coordinated plan and retain an original comparison', async ({ page }) => {
+test('scripted scenarios export the released plan and compare dense solo evidence with ordinary support', async ({ page }) => {
 	await seedOnboardedAnonymous(page);
 	await page.goto('/diagnostics/backing-mixer');
 	await page.getByTestId('lab-preset').selectOption('lab-aaba-c');
 	await page.getByRole('combobox', { name: 'Style', exact: true }).selectOption('swing');
-	await page.getByTestId('lab-orchestration').selectOption('coordinated');
+	await expect(page.getByTestId('lab-orchestration')).toHaveCount(0);
 	await page.getByTestId('lab-solo-scenario').selectOption('dense');
 	await expect(page.getByTestId('lab-ensemble-scope')).toContainText('No solo audio or microphone listening');
 	const exportEvents = async () => {
@@ -130,14 +130,13 @@ test('scripted scenarios export the actual coordinated plan and retain an origin
 	}
 	expect(dense.ensemblePlan?.trace.every((bar) => bar.soloEvidence === 'active')).toBe(true);
 	expect(dense.drumEvents.filter((event) => event.role === 'commentary')).toHaveLength(0);
-	await page.getByTestId('lab-orchestration').selectOption('original');
-	await expect(page.getByTestId('lab-solo-scenario')).toBeDisabled();
-	const original = await exportEvents();
-	expect(original.ensemblePlan).toBeUndefined();
-	expect(original.ensembleMemory).toBeUndefined();
-	expect(original.ensembleTiming).toBeUndefined();
-	expect(original.ensembleDevelopment).toBeUndefined();
-	expect(original.compEvents.length).toBeGreaterThan(dense.compEvents.length);
+	await page.getByTestId('lab-solo-scenario').selectOption('unavailable');
+	await expect(page.getByTestId('lab-solo-scenario')).toBeEnabled();
+	const ordinary = await exportEvents();
+	expect(ordinary.ensemblePlan?.bars).toHaveLength(96);
+	expect(ordinary.ensembleMemory?.nextBar).toBe(96);
+	expect(ordinary.ensemblePlan?.trace.every(bar=>bar.soloEvidence==='unavailable')).toBe(true);
+	expect(ordinary.compEvents.length).toBeGreaterThan(dense.compEvents.length);
 	await expect(page.getByRole('link', { name: 'Musicality specification & progress' })).toHaveAttribute('href', '/musicality');
 });
 
@@ -147,7 +146,7 @@ for (const style of ['bossa-nova', 'ballad', 'straight']) {
 		await page.goto('/diagnostics/backing-mixer');
 		await page.getByTestId('lab-preset').selectOption('lab-aaba-c');
 		await page.getByRole('combobox', { name: 'Style', exact: true }).selectOption(style);
-		await page.getByTestId('lab-orchestration').selectOption('coordinated');
+		await expect(page.getByTestId('lab-orchestration')).toHaveCount(0);
 		await page.getByTestId('lab-solo-scenario').selectOption('dense');
 		await expect(page.getByRole('button', { name: 'Adapt across loops', exact: true })).toBeEnabled();
 		const pending = page.waitForEvent('download');

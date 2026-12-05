@@ -1,4 +1,5 @@
-import { test, expect, setE2EAuthCookie } from './fixtures/auth';
+import { test, expect, expectCloudWritesSettled } from './fixtures/auth';
+import { installStubCloud } from './fixtures/stub-cloud';
 import { seedOnboardedAnonymous, seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import type { Page } from '@playwright/test';
 import type { ConsoleCollector } from './fixtures/test';
@@ -152,13 +153,14 @@ async function waitForAuthFormHydration(page: Page): Promise<void> {
 }
 
 test('account switching keeps sign-in feedback visible until the destination loads', async ({
-	signedInPage: page,
-	baseURL
+	signedInPage: page, cloud, testUser, baseURL
 }) => {
+	const nextUser = { id: '00000000-0000-0000-0000-000000000002', email: 'second-user@example.com' };
 	await seedOnboardedAnonymous(page);
-	await stubRest(page);
 	await page.goto('/settings');
 	await page.locator('nav details summary').click();
+	await expect.poll(() => cloud.rows('user_settings').map(row => row.user_id)).toContain(testUser.id);
+	await expectCloudWritesSettled(page, testUser);
 	await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
 	await expect(page).toHaveURL(/\/auth$/);
 	// Sign-out re-homes storage with a reload before hydrating the form.
@@ -181,10 +183,7 @@ test('account switching keeps sign-in feedback visible until the destination loa
 	});
 	await page.route('**/auth?/login', async (route) => {
 		await loginGate;
-		await setE2EAuthCookie(page, {
-			id: '00000000-0000-0000-0000-000000000002',
-			email: 'second-user@example.com'
-		}, baseURL);
+		await installStubCloud(page.context(), cloud, nextUser, baseURL!);
 		await route.fulfill({
 			contentType: 'application/json',
 			body: JSON.stringify({ type: 'redirect', status: 303, location: '/' })
@@ -239,6 +238,7 @@ test('account switching keeps sign-in feedback visible until the destination loa
 		releaseNavigation();
 	}
 	await expect(page).toHaveURL(new URL('/', baseURL!).href);
+	await expect.poll(() => cloud.rows('user_settings').map(row => row.user_id)).toContain(nextUser.id);
 });
 
 test('failed sign-in restores the form for retry', async ({ page }) => {
@@ -263,27 +263,9 @@ test('failed sign-in restores the form for retry', async ({ page }) => {
 	await expect(page.getByLabel('Email')).toBeEnabled();
 });
 
-/**
- * Answer every PostgREST call empty. Settings and the root layout's cloud
- * hydration query Supabase from the browser; with only the e2e cookie there
- * is no real session, and WebKit surfaces the resulting 406s as errors (see
- * account.spec.ts).
- */
-async function stubRest(page: Page): Promise<void> {
-	await page.route('**/rest/v1/**', async (route) => {
-		await route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			headers: { 'content-range': '0-0/0' },
-			body: '[]'
-		});
-	});
-}
-
 test.describe('password reset (authed)', () => {
 	test.beforeEach(async ({ signedInPage }) => {
 		await seedOnboardedAnonymous(signedInPage);
-		await stubRest(signedInPage);
 	});
 
 	test("Settings' Change asks Supabase to send the link back through the recovery callback", async ({

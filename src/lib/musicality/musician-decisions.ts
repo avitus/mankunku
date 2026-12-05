@@ -20,6 +20,7 @@ export interface MusicianDecisionContext {
 	ppq: number;
 	beatsPerBar: number;
 	style: BackingStyle;
+	/** Historical exported takes may predate Musicality. This does not select playback. */
 	orchestration: 'original' | 'coordinated';
 }
 const roles: Record<EnsembleRole, string> = {
@@ -135,7 +136,7 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	const plan = context.orchestration === 'coordinated' ? generated.ensemblePlan?.bars.find((b) => b.barIndex === barIndex) : undefined;
 	const development = context.orchestration === 'coordinated' ? generated.ensembleDevelopment : undefined;
 	const arc = describePerformanceArc(generated, context);
-	const role = (instrument: 'bass' | 'piano' | 'drums') => plan ? roles[plan[instrument].role] : 'Original pattern';
+	const role = (instrument: 'bass' | 'piano' | 'drums') => plan ? roles[plan[instrument].role] : 'Accompaniment';
 	const sharedEvidence = (instrument: 'bass' | 'piano' | 'drums'): string[] => {
 		if (!plan) return [];
 		const evidence = [`Phrase intent: ${plain(plan.phraseIntent)}`];
@@ -208,10 +209,10 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	const motif = development?.pianoMotifs.find((m) => m.barIndex === barIndex);
 	const keyboardTextures: string[] = [];
 	const pianoCard: MusicianDecisionCard = {
-		instrument: 'piano', title: 'Piano', role: role('piano'), eventCount: piano.length,
+		instrument: 'piano', title: 'Piano', role: role('piano'), eventCount: new Set(piano.map(e=>e.time)).size,
 		action: piano.length ? 'Support the harmony' : 'No new chord attack',
 		detail: piano.length ? 'Comping supports the changes in this bar.' : 'Earlier chords may still sustain through this bar.',
-		evidence: [countText(piano.length, 'chord attack'), ...sharedEvidence('piano')]
+		evidence: [countText(new Set(piano.map(e=>e.time)).size, 'chord attack'), ...sharedEvidence('piano')]
 	};
 	const plannedArrival = walking && plan?.performanceEnergy ? plan.piano.arrival : undefined;
 	if (plannedArrival && plannedArrival.accentId === plan?.coordinatedAccent?.id) {
@@ -280,8 +281,17 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		};
 		pianoCard.evidence.push(`Planned rootless texture: ${plannedTexture.request === 'two' ? 'two-note support' : plannedTexture.request === 'three' ? 'three-note support' : 'keep the selected chord shape'} · ${reasons[plannedTexture.reason]}`);
 	}
-	for (const [index, event] of piano.entries()) {
+	const attackTimes = [...new Set(piano.map(event => event.time))];
+	for (const event of piano) {
+		const index = attackTimes.indexOf(event.time);
+		const split = piano.filter(other => other.time === event.time);
+		if (split.some(other => other.barLineSustain?.version === 2)) {
+			if (event === split[0]) pianoCard.evidence.push(`Chord ${index + 1}: ${split.flatMap(other => other.notes).sort((a,b)=>a-b).map(noteName).join(' · ')} · separate held and released voices`);
+			// Original whole-voicing comparisons do not describe either partial group.
+			continue;
+		}
 		pianoCard.evidence.push(`Chord ${index + 1}: ${event.notes.map(noteName).join(' · ')}`);
+		if (motif?.commonToneEntry && parseInt(event.time, 10) < motif.commonToneEntry.releaseTick) continue;
 		const voiced = development?.pianoVoicings?.find((entry) => entry.time === event.time && entry.absBeat === event.absBeat &&
 			entry.notes.length === event.notes.length && entry.notes.every((note, i) => note === event.notes[i]));
 		if (!voiced) continue;
@@ -743,6 +753,156 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   }
  }
 
+ const sentence = development?.musicalSentences?.find(s => s.barIndex === barIndex);
+ if (sentence && sentence.endBarExclusive - sentence.startBar === 8 && sentence.startBar <= barIndex && barIndex < sentence.endBarExclusive) {
+  const position = barIndex - sentence.startBar + 1;
+  const context = `Eight-bar sentence · ${position}/8`;
+  if (sentence.bass && walking && JSON.stringify(bass.map(({time,midi})=>({time,midi}))) === JSON.stringify(sentence.bass.attacks)) {
+   bassCard.detail += ` A longer ${({ arch: 'arching', 'fall-return': 'falling and returning', 'rise-settle': 'rising then settling' })[sentence.shape]} line aims near ${noteName(Math.round(sentence.bass.registerTargetMidi))} in this bar; chord arrivals still lead.`;
+   bassCard.evidence.push(context);
+  }
+  if (sentence.keyboard && piano.length && JSON.stringify(piano.map(({time,notes})=>({time,notes}))) === JSON.stringify(sentence.keyboard.attacks) &&
+   development?.pianoMotifs.some(t => t.barIndex === barIndex && t.motifId === sentence.keyboard!.motifId && t.sourceFigureId === sentence.keyboard!.sourceFigureId)) {
+   pianoCard.detail += ` The same rhythmic idea develops through an eight-bar sentence, with current-harmony voicings and regular support.`;
+   pianoCard.evidence.push(context);
+  }
+  if (sentence.keyboardLine?.length && sentence.keyboardLine.every(line => piano.some(e => e.time === line.time && JSON.stringify(e.notes) === JSON.stringify(line.notes)) && development?.pianoVoicings?.some(v => v.time === line.time && JSON.stringify(v.notes) === JSON.stringify(line.notes) && v.decision.keyboardLine?.status === 'connected' && v.decision.keyboardLine.contour !== 'settle' && v.decision.keyboardLine.targetMidi === line.targetMidi))) {
+   pianoCard.detail += ' This connected top note follows the longer sentence direction within the native groove.';
+   pianoCard.evidence.push(context);
+  }
+  if (sentence.drums && drumPhrase?.phraseLength === 8 && JSON.stringify(drums.map(({time,drum,velocity})=>({time,drum,velocity}))) === JSON.stringify(sentence.drums.attacks)) {
+   drumCard.detail += position === 8 ? ' This is the end of the longer drum sentence.' : ' The ride phrase continues through the middle of the longer sentence.';
+   drumCard.evidence.push(context);
+  }
+ }
+
+ const shared=context.orchestration==='coordinated' && piano.find(e=>e.barLineSustain?.version===2 && e.barLineSustain.releaseTick>(barIndex+1)*beatsPerBar*ppq);
+ if(shared){
+  pianoCard.action='Carry common tones into the next chord';
+  pianoCard.detail='Only shared chord tones ring across this change. The other notes release, and the next bar voices the new harmony promptly.';
+  pianoCard.evidence.push(`Held: ${shared.notes.map(noteName).join(', ')}`);
+ }
+ const entry=development?.pianoMotifs.find(t=>t.barIndex===barIndex)?.commonToneEntry;
+ if(context.orchestration==='coordinated' && entry && piano.some(e=>e.time===entry.time && JSON.stringify(e.notes)===JSON.stringify(entry.notes)) &&
+  generated.compEvents.some(e=>e.barLineSustain?.version===2 && e.barLineSustain.releaseTick===entry.releaseTick && parseInt(e.time,10)<firstTick && JSON.stringify(e.notes)===JSON.stringify(entry.heldNotes))){
+  pianoCard.action='Voice the new chord around held tones';
+  pianoCard.detail='The new harmony enters over the shared notes already sounding. Those held pitches are not struck again before their committed release.';
+  pianoCard.evidence.push(`Carried voices: ${entry.heldNotes.map(noteName).join(', ')}`);
+ }
+ const held=context.orchestration==='coordinated' && piano.find(e=>e.barLineSustain?.version===1 && e.barLineSustain.releaseTick>(barIndex+1)*beatsPerBar*ppq && e.duration>e.barLineSustain.originalDuration);
+ if(held){
+  pianoCard.action='Carry harmony across the bar line';
+  pianoCard.detail='This existing chord sustains briefly into the same written harmony in the next bar. Its release is already committed; the next decision cannot extend it again.';
+  pianoCard.evidence.push(`Release: next bar, beat ${((held.barLineSustain!.releaseTick/ppq)%beatsPerBar+1).toFixed(2)}`);
+ }
+ const carried=context.orchestration==='coordinated' && generated.compEvents.find(e=>e.barLineSustain?.version===1 && parseInt(e.time,10)>=firstTick-beatsPerBar*ppq && parseInt(e.time,10)<firstTick && e.barLineSustain.releaseTick>firstTick);
+ if(carried && development?.pianoMotifs.some(t=>t.barIndex===barIndex&&t.carriedReleaseTick===carried.barLineSustain!.releaseTick) && piano.length && piano.every(e=>parseInt(e.time,10)>=carried.barLineSustain!.releaseTick)){
+  pianoCard.action='Breathe over the held harmony';
+  pianoCard.detail='The preceding chord covers the bar line, then the keyboard re-enters on its native rhythm. The band leaves commentary space around that supported breath.';
+  if(!drums.some(e=>e.role==='commentary')){drumCard.detail+=' Leave commentary space for the keyboard breath while keeping the pulse.';drumCard.evidence.push('Keyboard breath · timekeeping continues');}
+ }
 	if (keyboardTextures.length) pianoCard.detail += ` ${piano.some(e=>e.phraseColor?.kind==='upper-structure'||e.ensembleColor?.kind==='drop3'||e.phraseDialogue?.kind==='fourth-stack')?'Other attacks: ':''}${[...new Set(keyboardTextures)].join(', then ')}.`;
+	if (bass.some(event => event.balladThird)) {
+		bassCard.action = 'Rise to the third';
+		bassCard.detail = 'The upright starts on the root and steps up to the chord’s third on beat three.';
+	}
+	if (piano.some(event => event.balladThird)) {
+		pianoCard.action = 'Hold the chord, then answer on four';
+		pianoCard.detail = 'The downbeat harmony rings over the bass change before the short reply.';
+	}
+	if (drums.some(event => event.balladThird)) {
+		drumCard.action = 'Catch the bass with the rim';
+		drumCard.detail = 'One soft cross-stick marks beat three while the ride continues in quarters.';
+	}
+	const earlyEighth = bass.find(event => event.eighthAnticipatedRoot);
+ if (earlyEighth) {
+  bassCard.action = 'Anticipate on the and of four';
+  bassCard.detail = `The upright plays ${noteName(earlyEighth.midi)} a straight eighth before the change.`;
+ }
+ const anticipation = bass.find(event => event.anticipatedRoot);
+	if (anticipation) {
+		bassCard.action = 'Reach the next root on four';
+		bassCard.detail = `The upright plays ${noteName(anticipation.midi)} on beat four, one beat before the written change.`;
+	}
+	if (bass.some(event => event.brokenTwo)) {
+		bassCard.action = 'Give beat four a second pluck';
+		bassCard.detail = 'The upright holds one, then plays the same pitch on three and a lighter four.';
+	}
+	if (piano.some(event => event.brokenTwo)) {
+		pianoCard.action = 'Answer on two and four';
+		pianoCard.detail = 'Short chords answer the downbeat and meet the upright’s second pluck on four.';
+	}
+	if (drums.some(event => event.brokenTwo)) {
+		drumCard.action = 'Feather the two-beat pulse';
+		drumCard.detail = 'A light kick marks the bass foundation underneath the keyboard backbeats.';
+	}
+	if (bass.some(event => event.dominantRiff)) {
+		bassCard.action = 'Break the walk on the and of two';
+		bassCard.detail = 'The upright plays one, the swung and of two, then steps back into the walk on four.';
+	}
+	if (piano.some(event => event.dominantRiff)) {
+		pianoCard.action = 'Catch the bass with a Charleston';
+		pianoCard.detail = 'Two chords pick out the bassist’s downbeat and swung pickup.';
+	}
+	if (drums.some(event => event.dominantRiff)) drumCard.action = 'Catch the offbeat on the ride bell';
+	if (bass.some(event => event.balladHeldBass)) {
+		bassCard.action = 'Hold the downbeat through beat three';
+		bassCard.detail = 'One bass note carries the harmony through this bar of the returning head.';
+	}
+	if (piano.some(event => event.balladReturnAnswer)) {
+		pianoCard.action = 'Take beat three over the held bass';
+		pianoCard.detail = 'The downbeat chord supplies the harmony. The second chord brings the half-note pulse back into focus.';
+	}
+	if (bass.some(event => event.bossaOctavePickup)) bassCard.evidence.push('Octave pickup on the and of two, low fifth on three');
+	const bossaReply = piano.find(event => event.bossaReplyFrom !== undefined);
+	if (bossaReply) pianoCard.evidence.push(`Answer the bass on ${bossaReply.absBeat % 4 === 2.5 ? 'the and of three' : 'beat four'}`);
+	if (drums.some(event => event.bossaPickupKick)) drumCard.evidence.push('Kick accents the bass pickup under the rim-click clave');
+	const walkingQuarter = bass.find(e => e.walkingGateBefore !== undefined && e.duration < e.walkingGateBefore);
+	if (walkingQuarter) bassCard.evidence.push(`Walking quarter held for ${Math.round(walkingQuarter.duration * 1000)} ms`);
+	const offbeat = piano.find(e => e.walkingOffbeatLift && e.absBeat % 1 === .5);
+	if (offbeat) pianoCard.evidence.push('Offbeat chord accented between walking bass notes');
+	if (drums.some(e => e.walkingBackbeatLift && e.drum === 'ride' && e.absBeat % 2 === 1)) {
+		drumCard.evidence.push('Ride backbeat accented over the walking bass');
+	}
+	for (const [card, events] of [[bassCard, bass], [pianoCard, piano], [drumCard, drums]] as const) {
+		const marked = events.filter(e => e.rhythmAnswer).sort((a,b) => a.absBeat-b.absBeat);
+		const cell = marked[0]?.rhythmAnswer;
+		if (!cell || marked.length !== 2) continue;
+		const source = cell.player === 'piano' ? 'keyboard' : cell.player;
+		card.action = `Answer the ${source} rhythm`;
+		card.detail = `The ${source} played this spacing in bar ${cell.bar+1}. The ${cell.stressed === 0 ? 'first' : 'second'} note takes the accent.`;
+		card.evidence.push('S3 · S38 · S39');
+	}
+ if (drums.filter(event => event.rideTriplet && event.drum === 'ride').length === 3) {
+  drumCard.action = 'Play three across two';
+  drumCard.detail = 'Three evenly spaced ride strokes span beats one and two. The ride and upright meet again on three.';
+ }
+	const strokes = drums.filter(e => e.displacedAnswer);
+	const rhythmSource = strokes[0]?.displacedAnswer;
+	if (rhythmSource && strokes.length === 2) {
+		const player = rhythmSource.player === 'bass' ? 'bass' : 'keyboard';
+		const later = strokes[0].absBeat % 4 > rhythmSource.offsets[0];
+		drumCard.action = `Move the ${player} rhythm one beat ${later ? 'later' : 'earlier'}`;
+		drumCard.detail = `Two snare strokes answer the ${player} in performed bar ${rhythmSource.bar+1}. The ${rhythmSource.stressed===0?'first':'second'} stroke carries the accent.`;
+		drumCard.evidence.push('S3 · S38 · S39 · D27–29');
+	}
+	const handoff = bass.filter(event => event.melodicSource);
+	const melody = handoff[0]?.melodicSource;
+	if (melody) {
+		const start = Math.floor(melody[0].beat / 4) + 1;
+		const end = Math.floor(melody[melody.length - 1].beat / 4) + 1;
+		bassCard.action = 'Answer the keyboard melody';
+		bassCard.detail = `The keyboard played ${melody.map(note => noteName(note.midi)).join('–')} in performed bars ${start}–${end}. The upright answers ${(handoff[0].melodicReply ?? handoff).map(note => noteName(note.midi)).join('–')} over the written harmony.`;
+		bassCard.evidence.push('S3 · S38 · S39 · B31–32');
+	}
+	const keyboardAnswer = piano.find(event => event.keyboardAnswer)?.keyboardAnswer;
+	if (keyboardAnswer) {
+		const { source, reply } = keyboardAnswer;
+		const first = Math.floor(source[0].beat / 4) + 1;
+		const last = Math.floor(source.at(-1)!.beat / 4) + 1;
+		pianoCard.action = 'Answer the upright melody';
+		pianoCard.detail = `The upright played ${source.map(note => noteName(note.midi)).join('–')} in performed bars ${first}–${last}. The keyboard answers ${reply.map(note => noteName(note.midi)).join('–')} in the top voice.`;
+		pianoCard.evidence.push('S3 · S38 · S39 · B31–32');
+	}
 	return [bassCard, pianoCard, drumCard];
 }

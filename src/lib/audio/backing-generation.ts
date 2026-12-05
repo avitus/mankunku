@@ -1,3 +1,5 @@
+import type { KeyboardMelodicAnswer } from './backing-keyboard-melodic-handoff';
+import type { HeardNote } from './backing-melodic-handoff';
 import type { InnerMotion } from './backing-inner-motion';
 import type { PhraseDialogue } from './backing-phrase-dialogue';
 import type { EnsembleColor } from './backing-ensemble-colors';
@@ -91,7 +93,21 @@ import { resolveCoordinatedVoicing, type CoordinatedVoicingMemory, type Coordina
 
 // ── Event shapes ─────────────────────────────────────────────
 
+import type { RhythmCell } from './backing-rhythm-memory';
+
 export interface BassEvent {
+ readonly eighthAnticipatedRoot?: HarmonicSegment['chord']['root'];
+ readonly anticipatedRoot?: HarmonicSegment['chord']['root'];
+ readonly melodicReply?: readonly HeardNote[];
+ readonly melodicSource?: readonly HeardNote[];
+	readonly rhythmAnswer?: RhythmCell;
+	readonly balladThird?: true;
+	readonly brokenTwo?: true;
+	readonly dominantRiff?: true;
+	readonly balladHeldBass?: true;
+	readonly bossaOctavePickup?: true;
+ /** Previous gate in seconds, when a walking quarter was shortened. */
+ readonly walkingGateBefore?: number;
  readonly innerMotion?: InnerMotion;
  readonly phraseDialogue?: PhraseDialogue;
  readonly ensembleColor?: EnsembleColor;
@@ -110,6 +126,18 @@ export interface BassEvent {
 }
 
 export interface CompEvent {
+ readonly keyboardAnswer?: KeyboardMelodicAnswer;
+	readonly rhythmAnswer?: RhythmCell;
+	readonly balladThird?: true;
+	readonly brokenTwo?: true;
+	readonly dominantRiff?: true;
+	readonly balladReturnAnswer?: true;
+	/** Original beat offset of the displaced Bossa chord. */
+	readonly bossaReplyFrom?: number;
+ /** MIDI velocity added to an offbeat over four walking pulses. */
+ readonly walkingOffbeatLift?: number;
+ /** Committed cross-bar gate; omitted by every historical policy. */
+ readonly barLineSustain?: { readonly version: 1 | 2; readonly releaseTick: number; readonly instrument: 'piano' | 'organ'; readonly originalDuration: number };
  readonly innerMotion?: InnerMotion;
  readonly phraseDialogue?: PhraseDialogue;
  readonly ensembleColor?: EnsembleColor;
@@ -124,6 +152,15 @@ export interface CompEvent {
 }
 
 export interface DrumEvent {
+	readonly rideTriplet?: true;
+	readonly displacedAnswer?: RhythmCell;
+	readonly rhythmAnswer?: RhythmCell;
+	readonly balladThird?: true;
+	readonly brokenTwo?: true;
+	readonly dominantRiff?: true;
+	readonly bossaPickupKick?: true;
+ /** Velocity added to this ride backbeat over four walking pulses. */
+ readonly walkingBackbeatLift?: number;
  readonly innerMotion?: InnerMotion;
  readonly phraseDialogue?: PhraseDialogue;
  readonly ensembleColor?: EnsembleColor;
@@ -153,6 +190,7 @@ export interface GeneratedBacking {
 }
 
 export interface EnsembleDevelopment {
+ readonly musicalSentences?: readonly import('./backing-sentences').MusicalSentenceDecision[];
 	readonly version: 1;
 	readonly terminalArrangements?: readonly TerminalArrangementDecision[];
 	readonly pianoMotifs: readonly CompMotifDecision[];
@@ -373,6 +411,15 @@ export function resolveBackingSwing(
 // ── Bar contexts ─────────────────────────────────────────────
 
 export interface BarInfo {
+	readonly balladThirdAllowed?: boolean;
+	readonly eighthAnticipationAllowed?: boolean;
+	readonly anticipationAllowed?: boolean;
+	readonly brokenTwoAllowed?: boolean;
+	readonly dominantRiffAllowed?: boolean;
+	readonly balladHoldAllowed?: boolean;
+	readonly bossaPickupAllowed?: boolean;
+	/** Released walking bar, from relaxed (0) to driving (1), after bass realization. */
+	readonly walkingTouch?: number;
 	sectionIndex?: number;
 	chorusIndex?: number;
 	/** True on the first bar of a section (always true on bar 0 of a mapped phrase). */

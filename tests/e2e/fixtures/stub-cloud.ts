@@ -1,12 +1,6 @@
 /**
  * In-memory "stub-cloud" for the Playwright e2e harness.
  *
- * The default e2e harness stubs Supabase to return EMPTY (see
- * tests/e2e/fixtures/storage.ts + the empty `**\/rest/v1/**` routes in the
- * existing specs), which makes cross-device cloud CONVERGENCE impossible to
- * exercise: there is nowhere for "device A" to have written data that "device
- * B" then pulls, merges, and pushes back.
- *
  * This fixture builds a SHARED in-memory cloud that lives in the Node test
  * process. Because it lives in Node (not the browser), two browser CONTEXTS in
  * one test can point at the SAME `cloud` object — and that shared object is
@@ -23,7 +17,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
-import type { BrowserContext, Route } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import type { E2ETestUser } from './auth';
 
 /** Fallback when no PUBLIC_SUPABASE_URL is discoverable (the deployed project). */
@@ -120,7 +114,7 @@ function b64url(value: string): string {
  * the Bearer token (which our /auth/v1/user handler ignores — it returns the
  * seeded user directly).
  */
-function makeAccessToken(user: E2ETestUser, nowSec: number): string {
+function makeAccessToken(user: E2ETestUser, nowSec: number, expiresIn: number): string {
 	const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
 	const payload = b64url(
 		JSON.stringify({
@@ -129,7 +123,7 @@ function makeAccessToken(user: E2ETestUser, nowSec: number): string {
 			aud: 'authenticated',
 			role: 'authenticated',
 			iat: nowSec,
-			exp: nowSec + 3600,
+			exp: nowSec + expiresIn,
 			iss: `${SUPABASE_URL}/auth/v1`
 		})
 	);
@@ -157,19 +151,30 @@ function makeUserObject(user: E2ETestUser, nowIso: string): Row {
 }
 
 /** The full session the token endpoint returns / that the cookie encodes. */
-function makeSession(user: E2ETestUser): Row {
+function makeSession(user: E2ETestUser, expiresIn = 3600) {
 	const nowSec = Math.floor(Date.now() / 1000);
 	const nowIso = new Date().toISOString();
 	return {
-		access_token: makeAccessToken(user, nowSec),
+		access_token: makeAccessToken(user, nowSec, expiresIn),
 		refresh_token: 'stub-refresh-token',
 		token_type: 'bearer',
-		expires_in: 3600,
+		expires_in: expiresIn,
 		// Far future so supabase-js doesn't treat the session as expired and try
 		// to refresh before the app's own getUser() call runs.
-		expires_at: nowSec + 3600,
+		expires_at: nowSec + expiresIn,
 		user: makeUserObject(user, nowIso)
 	};
+}
+
+/** Deliver the same auth notification a second tab sends after renewing its session. */
+export async function broadcastTokenRefresh(page: Page, user: E2ETestUser): Promise<void> {
+	// The layout invalidates only when expiry changes. The initial session and
+	// this notification can be created in the same second in a fast browser.
+	await page.evaluate(({ key, session }) => {
+		const channel = new BroadcastChannel(key);
+		channel.postMessage({ event: 'TOKEN_REFRESHED', session });
+		channel.close();
+	}, { key: `sb-${PROJECT_REF}-auth-token`, session: makeSession(user, 7200) });
 }
 
 /**
@@ -179,34 +184,37 @@ function makeSession(user: E2ETestUser): Row {
  * Seeding this cookie is what makes `supabase.auth.getUser()` do a real network
  * call (which we route) instead of short-circuiting to a null user.
  */
-function sessionCookieValue(user: E2ETestUser): string {
-	return 'base64-' + b64url(JSON.stringify(makeSession(user)));
+function sessionCookieValue(session: ReturnType<typeof makeSession>): string {
+	return 'base64-' + b64url(JSON.stringify(session));
 }
 
 // ── REST dispatch ────────────────────────────────────────────────────────────
 
 const RESERVED_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'on_conflict']);
 
-interface EqFilter {
+interface RowFilter {
+	op: 'eq' | 'neq';
 	col: string;
 	val: string;
 }
 
-/** Extract `col=eq.<v>` filters from the query. `in`/`not`/etc. degrade to ignore. */
-function parseFilters(params: URLSearchParams): EqFilter[] {
-	const filters: EqFilter[] = [];
+/** Extract equality and inequality filters from the query. `in`/`not`/etc. degrade to ignore. */
+function parseFilters(params: URLSearchParams): RowFilter[] {
+	const filters: RowFilter[] = [];
 	for (const [key, value] of params.entries()) {
 		if (RESERVED_PARAMS.has(key)) continue;
-		if (value.startsWith('eq.')) filters.push({ col: key, val: value.slice(3) });
-		// `in.(...)`, `not.*`, `gt.` etc. are intentionally ignored — the
-		// convergence paths only need `eq`, and ignoring degrades to "no filter"
-		// (already scoped by the user_id=eq.<uid> filter the app always adds).
+		if (value.startsWith('eq.')) filters.push({ op: 'eq', col: key, val: value.slice(3) });
+		if (value.startsWith('neq.')) filters.push({ op: 'neq', col: key, val: value.slice(4) });
 	}
 	return filters;
 }
 
-function matchesFilters(row: Row, filters: EqFilter[]): boolean {
-	return filters.every((f) => String(row[f.col]) === f.val);
+function matchesFilters(row: Row, filters: RowFilter[]): boolean {
+	return filters.every(({ op, col, val }) => {
+		const value = row[col];
+		if (value == null) return false;
+		return op === 'eq' ? String(value) === val : String(value) !== val;
+	});
 }
 
 function applyOrder(rows: Row[], order: string | null): Row[] {
@@ -350,19 +358,20 @@ export async function installStubCloud(
 	user: E2ETestUser,
 	baseURL: string
 ): Promise<void> {
+	const session = makeSession(user);
 	await context.addCookies([
 		// Server-side hook (hooks.server.ts) reads this to synthesize a session,
 		// which makes `data.session` non-null and turns on client hydration.
 		{
 			name: 'e2e-test-user',
-			value: encodeURIComponent(JSON.stringify(user)),
+			value: encodeURIComponent(JSON.stringify({ ...user, expiresAt: session.expires_at })),
 			url: baseURL
 		},
 		// Browser Supabase client reads this from document.cookie so getUser()
 		// makes a real (routed) network call and returns the user.
 		{
 			name: `sb-${PROJECT_REF}-auth-token`,
-			value: sessionCookieValue(user),
+			value: sessionCookieValue(session),
 			url: baseURL
 		}
 	]);

@@ -210,6 +210,24 @@
 		return visible.filter((l) => !inPractice(l));
 	});
 
+	function openActions(): HTMLDetailsElement | null {
+		return document.querySelector('details[name="lick-library-actions"][open]');
+	}
+
+	function dismissOutside(event: Event): void {
+		const menu = openActions();
+		if (menu && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+	}
+
+	function dismissOnEscape(event: KeyboardEvent): void {
+		if (event.key !== 'Escape') return;
+		const menu = openActions();
+		if (menu) {
+			menu.open = false;
+			menu.querySelector('summary')?.focus();
+		}
+	}
+
 	function togglePractice(lick: Phrase) {
 		setPracticeTag(lick.id, !inPractice(lick));
 		practiceVersion++;
@@ -280,6 +298,8 @@
 	});
 </script>
 
+<svelte:document onpointerdown={dismissOutside} onfocusin={dismissOutside} onkeydown={dismissOnEscape} />
+
 <SeoHead
 	title="Your Licks — Mankunku"
 	description="Your personal jazz lick book: record licks, write them in the step editor, or adopt them from the community, then send them to multi-key practice."
@@ -295,42 +315,18 @@
 	<div class="library-records" class:library-cards={libraryView === 'cards'}>
 		{#each licks.filter((lick) => shownIds.has(lick.id)) as lick (lick.id)}
 			{@const isStolen = stolenIds.has(lick.id)}
-			<div class="library-entry">
-				<LickCard
-					compact={libraryView === 'compact'}
-					{lick}
-					onclick={() => handleLickClick(lick.id)}
-					onplay={() => handlePlay(lick)}
-					isPlaying={playingId === lick.id}
-					authorName={isStolen ? (stolenAuthors[lick.id]?.authorName ?? null) : null}
-					progress={lickPractice.progress}
-				/>
-				<div class="library-entry-actions">
-					{#if opts.toggleLabel}
-						<button
-							onclick={(e) => {
-								e.stopPropagation();
-								togglePractice(lick);
-							}}
-							class="rounded-full bg-[var(--color-bg-tertiary)] px-2 py-0.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg)]"
-						>
-							{opts.toggleLabel === 'add' ? '+ Practice' : 'Remove'}
-						</button>
-					{/if}
-					{#if isStolen}
-						<button
-							onclick={(e) => {
-								e.stopPropagation();
-								handleReturn(lick.id);
-							}}
-							class="rounded-full bg-[var(--color-bg-tertiary)] px-2 py-0.5 text-xs text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg)]"
-							aria-label="Return lick"
-						>
-							Return
-						</button>
-					{/if}
-				</div>
-			</div>
+			<LickCard
+				compact={libraryView === 'compact'}
+				{lick}
+				onclick={() => handleLickClick(lick.id)}
+				onplay={() => handlePlay(lick)}
+				isPlaying={playingId === lick.id}
+				authorName={isStolen ? (stolenAuthors[lick.id]?.authorName ?? null) : null}
+				progress={lickPractice.progress}
+				onadd={opts.toggleLabel === 'add' ? () => togglePractice(lick) : undefined}
+				onremove={opts.toggleLabel === 'remove' ? () => togglePractice(lick) : undefined}
+				onreturn={isStolen ? () => handleReturn(lick.id) : undefined}
+			/>
 		{/each}
 	</div>
 {/snippet}

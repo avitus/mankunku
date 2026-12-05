@@ -6,6 +6,8 @@
  */
 
 import { getNativeAudioContext } from './audio-context';
+import { loadWorklet } from './load-worklet';
+import { nativeMicrophoneInput } from './room-scoring-state.svelte';
 
 export interface OnsetDetectorHandle {
 	/** Onset timestamps relative to recording start (seconds) */
@@ -18,8 +20,6 @@ export interface OnsetDetectorHandle {
 	dispose: () => void;
 }
 
-let moduleRegistered = false;
-
 /**
  * Create and connect the onset detector worklet.
  *
@@ -29,27 +29,34 @@ let moduleRegistered = false;
  * @param context - AudioContext (must be running)
  * @param source - MediaStreamAudioSourceNode from mic
  * @param onOnset - Optional callback fired when an onset is detected
+ * @param signal - Cancels a pending processor load when practice stops
  */
 export async function createOnsetDetector(
 	context: AudioContext,
 	source: MediaStreamAudioSourceNode,
-	onOnset?: (time: number) => void
+	onOnset?: (time: number) => void,
+	signal?: AbortSignal
 ): Promise<OnsetDetectorHandle> {
 	// Tone.js wraps AudioContext with standardized-audio-context (SAC).
 	// The native AudioWorkletNode constructor requires a real BaseAudioContext,
 	// so unwrap the SAC wrapper via the centralized helper.
-	const nativeCtx: AudioContext = await getNativeAudioContext();
+	const nativeCtx: AudioContext = await getNativeAudioContext(context);
 
-	// Register the worklet processor (once per AudioContext lifetime)
-	if (!moduleRegistered) {
-		// Plain JS so Vite emits it as-is (no TS transpile on raw-asset URLs).
-		// Algorithm is kept in sync with onset-core.ts (used by the replay path).
-		const workletUrl = new URL('./onset-worklet.js', import.meta.url);
-		await nativeCtx.audioWorklet.addModule(workletUrl);
-		moduleRegistered = true;
+	await loadWorklet(nativeCtx, new URL('./onset-worklet.js', import.meta.url), signal);
+	signal?.throwIfAborted();
+
+	const input = nativeMicrophoneInput(nativeCtx, source);
+	const node = new AudioWorkletNode(nativeCtx, 'onset-detector', { numberOfOutputs: 0 });
+	function closeWorklet() {
+		node.port.postMessage('dispose');
+		node.port.close();
 	}
-
-	const node = new AudioWorkletNode(nativeCtx, 'onset-detector');
+	try {
+		input.connect(node);
+	} catch (error) {
+		closeWorklet();
+		throw error;
+	}
 	const onsets: number[] = [];
 	let startTime = 0;
 
@@ -60,9 +67,6 @@ export async function createOnsetDetector(
 			onOnset?.(relativeTime);
 		}
 	};
-
-	source.connect(node);
-	// Worklet not connected to destination — processing only
 
 	return {
 		getOnsets: () => [...onsets],
@@ -75,12 +79,11 @@ export async function createOnsetDetector(
 		},
 		dispose() {
 			try {
-				source.disconnect(node);
+				input.disconnect(node);
 			} catch {
 				// source may already be disconnected
 			}
-			node.disconnect();
-			node.port.close();
+			closeWorklet();
 		}
 	};
 }

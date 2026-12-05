@@ -293,7 +293,9 @@ export function segmentNotes(
 	}
 
 	const boundaryMerged = mergeSemitoneBoundaryFragments(
-		notes, readings, workletOnsets ?? [], bleedOnsets ?? [], articulationOnsets ?? []
+		notes, readings,
+		workletOnsets === undefined && articulationOnsets === undefined ? onsets : workletOnsets ?? [],
+		bleedOnsets ?? [], articulationOnsets ?? []
 	);
 
 	// Sandwich rule: a note that is ±12 from BOTH neighbors when those
@@ -802,7 +804,8 @@ function hasOnsetNear(
  * Used as bleed evidence by `mergeSamePitchWithoutAttack`. The metronome
  * schedules a click on every beat starting at Transport time 0 (see
  * `audio/metronome.ts`), so click times in Transport seconds are integer
- * multiples of `60 / tempo`; we convert to recording-time by subtracting
+ * multiples of `60 / tempo * 4 / denominator`; legacy captures default to
+ * quarter notes. We convert to recording-time by subtracting
  * `recordingTransportSeconds`.
  *
  * Includes a 250 ms pre-recording lookback so a click that fired just
@@ -812,15 +815,17 @@ function hasOnsetNear(
 export function getMetronomeBleedOnsets(
 	recordingTransportSeconds: number,
 	tempo: number,
-	recordingDuration: number
+	recordingDuration: number,
+	denominator = 4,
+	gridOriginSeconds = 0
 ): number[] {
-	if (tempo <= 0 || recordingDuration <= 0) return [];
-	const beatDuration = 60 / tempo;
+	if (!Number.isFinite(tempo) || tempo <= 0 || recordingDuration <= 0 || ![1,2,4,8,16,32,64].includes(denominator)) return [];
+	const beatDuration = 60 / tempo * 4 / denominator;
 	const PRE_RECORDING_LOOKBACK = 0.250;
 	const scanStartTransport = recordingTransportSeconds - PRE_RECORDING_LOOKBACK;
 	const scanEndTransport = recordingTransportSeconds + recordingDuration;
 	const out: number[] = [];
-	let beat = Math.ceil(scanStartTransport / beatDuration) * beatDuration;
+	let beat = gridOriginSeconds + Math.ceil((scanStartTransport - gridOriginSeconds) / beatDuration) * beatDuration;
 	while (beat <= scanEndTransport) {
 		out.push(beat - recordingTransportSeconds);
 		beat += beatDuration;
@@ -3284,6 +3289,8 @@ function findReArticulationsInSegment(
 		}
 	}
 
+	const envelopeRecovery = new Map<PitchReading, number>();
+
 	// Envelope dip-recover pass (see the ENV_DIP_RATIO block comment). Uses
 	// the per-reading rmsMin sub-window floor, so it only runs on readings
 	// that carry it (2026-07-25+); older diagnostic JSON skips this pass.
@@ -3380,6 +3387,14 @@ function findReArticulationsInSegment(
 			const onsetTime = stable[recoveryIdx].time - RE_ARTICULATION_ATTACK_LATENCY;
 			if (onsetTime > segStart + RE_ARTICULATION_ONSET_GUARD) {
 				onsets.push(onsetTime);
+				// Waiting for full RMS recovery can span another tongue stop.
+				// Only associate clarity minima with an uninterrupted recovery.
+				const crossesAnotherDip = stable.slice(j, recoveryIdx + 1).some(
+					r => (r.rmsMin ?? Infinity) < local * ENV_DIP_RATIO
+				);
+				if (!crossesAnotherDip) {
+					for (let k = e; k <= recoveryIdx; k++) envelopeRecovery.set(stable[k], onsetTime);
+				}
 				// The timestamp is the recovery of the dip. By then the tone
 				// may already be steady; retain the observed reed reset.
 				if (onReedReset && reedReset && bandFloorDips(stable, e, j) && bandFloorRecovers(stable, e, j)) onReedReset(onsetTime);
@@ -3540,6 +3555,15 @@ function findReArticulationsInSegment(
 		}
 
 		const onsetTime = stable[recoveryIdx].time - RE_ARTICULATION_ATTACK_LATENCY;
+		// Both measures can see one tongue at different stages of recovery.
+		// Use the confirmed envelope attack if the two timestamps would be
+		// counted separately and both troughs belong to that very dip.
+		const envelopeOnset = envelopeRecovery.get(stable[rmsMinIdx]);
+		if (envelopeOnset !== undefined && envelopeRecovery.get(stable[clarityMinIdx]) === envelopeOnset &&
+			Math.abs(onsetTime - envelopeOnset) > RE_ARTICULATION_MIN_INTERVAL) {
+			i = recoveryIdx + 1;
+			continue;
+		}
 		if (onsetTime > segStart + RE_ARTICULATION_ONSET_GUARD) {
 			onsets.push(onsetTime);
 		}

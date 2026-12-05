@@ -7,7 +7,9 @@
  */
 
 import type { MicPermissionState } from '$lib/types/audio';
+import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import { initAudio } from './audio-context';
+import { releaseRoomGraph, roomCorrectionEnabled, roomStatus } from './room-scoring-state.svelte';
 
 export interface MicCapture {
 	stream: MediaStream;
@@ -46,7 +48,14 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 export async function startMicCapture(): Promise<MicCapture> {
 	if (capture) return capture;
 
+	capture = await openMicrophone();
+	return capture;
+}
+
+/** Open an independent microphone graph, owned by its caller. */
+export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> {
 	const audioCtx = await initAudio();
+	signal?.throwIfAborted();
 
 	const stream = await navigator.mediaDevices.getUserMedia({
 		audio: {
@@ -56,33 +65,51 @@ export async function startMicCapture(): Promise<MicCapture> {
 		}
 	});
 
-	const source = audioCtx.createMediaStreamSource(stream);
-
-	// AnalyserNode for pitch detection (time-domain data)
-	// Use factory method — Tone.js v15 returns a standardized-audio-context
-	// wrapper, not a native AudioContext, so the AnalyserNode constructor rejects it.
-	const analyser = audioCtx.createAnalyser();
-	analyser.fftSize = 4096;
-	analyser.smoothingTimeConstant = 0;
-
-	source.connect(analyser);
-	// Deliberately NOT connecting to destination — no feedback loop
-
-	capture = { stream, source, analyser, context: audioCtx };
-	return capture;
+	try {
+		signal?.throwIfAborted();
+		const source = audioCtx.createMediaStreamSource(stream);
+		const analyser = audioCtx.createAnalyser();
+		analyser.fftSize = 4096;
+		analyser.smoothingTimeConstant = 0;
+		source.connect(analyser);
+		return { stream, source, analyser, context: audioCtx };
+	} catch (error) {
+		for (const track of stream.getTracks()) track.stop();
+		throw error;
+	}
 }
 
-/**
- * Stop microphone capture and release resources.
- */
+/** Release the exact microphone graph opened by its owner. */
+export function closeMicrophone(current: MicCapture): void {
+	for (const track of current.stream.getTracks()) track.stop();
+	releaseRoomGraph(current.source);
+	current.source.disconnect();
+}
+
+/** Stop the shared capture used by the current recording surface. */
 export function stopMicCapture(): void {
 	if (!capture) return;
-
-	capture.source.disconnect();
-	for (const track of capture.stream.getTracks()) {
-		track.stop();
-	}
+	const current = capture;
 	capture = null;
+	closeMicrophone(current);
+}
+
+/** Attach a matching saved profile for scored practice. */
+export async function preparePracticeRoom(current: MicCapture, backing = false): Promise<void> {
+	if (!roomCorrectionEnabled(backing)) {
+		void recordSpeakerCheck({ at: new Date().toISOString(), stage: 'practice', result: 'disabled', rate: current.context.sampleRate });
+		return;
+	}
+	try {
+		const { calibrateRoom } = await import('./room-calibration');
+		if (capture === current) await calibrateRoom(current, { mode: 'practice' });
+	} catch (error) {
+		console.warn('Speaker calibration unavailable', error);
+		if (capture === current) {
+			roomStatus.active = false;
+			void recordSpeakerCheck({ at: new Date().toISOString(), stage: 'practice', result: 'unavailable', rate: current.context.sampleRate });
+		}
+	}
 }
 
 /**

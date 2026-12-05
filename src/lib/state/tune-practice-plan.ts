@@ -2,7 +2,7 @@ import type { Fraction, HarmonicSegment, Mode, Note, PhraseCategory, PitchClass 
 import type { ChordProgressionType } from '$lib/types/lick-practice';
 import type { Grade, Score } from '$lib/types/scoring';
 import type { FlattenedTune } from '$lib/tunes/flatten';
-import { sessionWithSoloOmissions, soloPlaybackFlat } from '$lib/tunes/solo-form';
+import { sessionFromPasses, soloPlaybackFlat } from '$lib/tunes/solo-form';
 import type { Tune, TuneSection } from '$lib/types/tune';
 import { SHAPE_PRIORITY, type DetectedProgression } from '$lib/tunes/progression-detector';
 import type { LickSuggestion } from '$lib/tunes/lick-matcher';
@@ -346,7 +346,7 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
 		return buildSessionPlan({ ...deps, flat: solo.flat, pickupBars: 0 });
 	}
 	const { flat, notationFlat, timeSignature, ppq, detect, match, suggestionLimit } = deps;
-	const barTicks = timeSignature[0] * ppq;
+	const barTicks = timeSignature[0] * 4 / timeSignature[1] * ppq;
 	const barWholeNotes = timeSignature[0] / timeSignature[1];
 	const head = deps.head;
 	const pickupBars = deps.pickupBars ?? 0;
@@ -619,7 +619,7 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
  */
 export function headBarsForFlat(flat: FlattenedTune): { headBars: number; formRepeats: boolean } {
 	const noRepeat = { headBars: flat.totalBars, formRepeats: false };
-	if (flat.omittedSoloSections?.length) return noRepeat;
+	if (flat.omittedSoloSections?.some(i => !flat.omittedOutroSections?.includes(i))) return noRepeat;
 	const sm = flat.sectionMap;
 
 	const seen = new Set<number>();
@@ -632,6 +632,9 @@ export function headBarsForFlat(flat: FlattenedTune): { headBars: number; formRe
 		seen.add(sm[i].sourceSection);
 	}
 	if (revisitIdx === -1) return noRepeat;
+	// A repeated intro is internal to the opening head. An intro before the
+	// repeat is already outside the solo form and leaves its voltas intact.
+	if (sm.slice(revisitIdx).some(entry => flat.omittedOutroSections?.includes(entry.sourceSection))) return noRepeat;
 
 	// From the second pass onward, a NEW section (never seen in pass one)
 	// followed later by a replayed one means new form material is sandwiched
@@ -650,7 +653,8 @@ export function headBarsForFlat(flat: FlattenedTune): { headBars: number; formRe
 	// the rest of the form, and the repeat only enclosed a section of it.
 	const headBars = sm[revisitIdx].barOffset;
 	const tailBars = firstNewIdx === -1 ? 0 : flat.totalBars - sm[firstNewIdx].barOffset;
-	if (tailBars >= headBars) return noRepeat;
+	const repeatStart = sm.find(entry => entry.sourceSection === sm[revisitIdx].sourceSection)!;
+	if (tailBars >= headBars - repeatStart.barOffset) return noRepeat;
 	return { headBars, formRepeats: true };
 }
 
@@ -833,6 +837,8 @@ export function buildSessionPhrase(args: {
 	pickupBars?: number;
 	/** Append the melody on the way out. */
 	playOutro?: boolean;
+	/** A written opening repeat that leads into a solo break. */
+	openingFlat?: FlattenedTune;
 	/** The resolved way-out form. Without a head, the last solo takes this ending. */
 	closingFlat?: FlattenedTune;
 	closingPickupBars?: number;
@@ -842,24 +848,23 @@ export function buildSessionPhrase(args: {
 	noteSourceIndices: number[];
 	closingStartBar: number | null;
 	performanceForm: PerformanceForm;
+	soloBreaks: number[];
 	sessionBarMap?: number[];
 	soloBars?: number;
 } {
-	if (args.flat.omittedSoloSections?.length) {
+	// A resolved repeat can already remove the intro from both returning passes.
+	const hasOmissionsAfter = (flat: FlattenedTune, omitted: number[] | undefined, start: number) =>
+		omitted?.length && flat.sectionMap.some((entry, i) => omitted.includes(entry.sourceSection) &&
+			(flat.sectionMap[i + 1]?.barOffset ?? flat.totalBars) > start);
+	const { headBars, formRepeats } = headBarsForFlat(args.flat);
+	const passStart = formRepeats ? headBars : 0;
+	const closingFlat = args.closingFlat ?? args.flat;
+	const soloStart = passStart + (args.pickupBars ?? 0);
+	const outroSourceStartBar = args.closingFlat ? (args.closingPickupBars ?? 0) : soloStart;
+	if ((args.playHead && args.openingFlat) || hasOmissionsAfter(args.flat, args.flat.omittedSoloSections, soloStart) ||
+		hasOmissionsAfter(closingFlat, args.playOutro ? closingFlat.omittedOutroSections : closingFlat.omittedSoloSections, outroSourceStartBar)) {
 		const count = normalizeChoruses(args.choruses);
-		const built = sessionWithSoloOmissions({ ...args, choruses: count });
-		// The solo can select disjoint authored sections. Its emitted length and
-		// section map describe the performance; source-bar modulo does not.
-		const choruses: Omit<PerformanceChorus, 'index'>[] = [];
-		if (built.headBars > 0) choruses.push({ role: 'head', startBar: 0, endBarExclusive: built.headBars });
-		for (let chorus = 0; chorus < count && built.soloBars > 0; chorus++) {
-			const startBar = built.headBars + chorus * built.soloBars;
-			choruses.push({ role: 'solo', startBar, endBarExclusive: startBar + built.soloBars });
-		}
-		if (built.outroStartBar !== null && built.phraseBars > built.outroStartBar) {
-			choruses.push({ role: 'head', startBar: built.outroStartBar, endBarExclusive: built.phraseBars });
-		}
-		return { ...built, performanceForm: buildPerformanceForm({ totalBars: built.phraseBars, sectionMap: built.sectionMap, choruses }) };
+		return sessionFromPasses({ ...args, headBars, soloStart, closingStart: outroSourceStartBar, choruses: count });
 	}
 	const built = buildSingleChorusPhrase(args);
 	const chorusBars = built.phraseBars - built.headBars;
@@ -884,13 +889,8 @@ export function buildSessionPhrase(args: {
 		sectionMap.push(...sectionMapFrom(built.sectionMap, built.headBars, built.headBars + chorus * chorusBars));
 	}
 	const soloEnd = built.headBars + chorusBars * count;
-	const { headBars, formRepeats } = headBarsForFlat(args.flat);
-	const closingFlat = args.closingFlat ?? args.flat;
-	const outroSourceStartBar = args.closingFlat
-		? (args.closingPickupBars ?? 0)
-		: (formRepeats ? headBars : 0) + (args.pickupBars ?? 0);
 	const noteSourceIndices = args.flat.noteSourceIndices.slice(0, built.notes.length);
-	const outroStartBar = args.playOutro && args.playHead ? soloEnd : null;
+	const outroStartBar = args.playOutro ? soloEnd : null;
 	const closingStartBar = outroStartBar ?? (args.closingFlat ? built.headBars + chorusBars * (count - 1) : null);
 	if (closingStartBar !== null) {
 		// A melody-free session still resolves on its last solo. Replace that
@@ -930,7 +930,15 @@ export function buildSessionPhrase(args: {
 	if (outroStartBar !== null && phraseBars > outroStartBar) {
 		choruses.push({ role: 'head', startBar: outroStartBar, endBarExclusive: phraseBars });
 	}
-	return { ...built, sectionMap, noteSourceIndices, outroStartBar, outroSourceStartBar, closingStartBar, phraseBars,
+	const soloBreaks = choruses.flatMap(chorus => {
+		const closing = chorus.startBar === closingStartBar;
+		const source = closing ? closingFlat : args.flat;
+		const from = closing ? outroSourceStartBar : chorus.role === 'head' ? 0 : soloStart;
+		const length = chorus.endBarExclusive - chorus.startBar;
+		return (source.soloBreaks ?? []).filter(start => start >= from && start < from + length)
+			.map(start => chorus.startBar + start - from);
+	});
+	return { ...built, sectionMap, noteSourceIndices, soloBreaks, outroStartBar, outroSourceStartBar, closingStartBar, phraseBars,
 		performanceForm: buildPerformanceForm({ totalBars: phraseBars, sectionMap, choruses }) };
 }
 
@@ -1039,7 +1047,6 @@ export type CueLevel = 'lick' | 'progression' | 'none';
 
 export interface StrictnessKnobs {
 	octaveInsensitive: boolean;
-	bleedFilterEnabled: boolean;
 	/**
 	 * What the bands name: the lick (and, in points mode, the pick card), the
 	 * progression alone, or nothing.
@@ -1059,7 +1066,7 @@ export interface StrictnessKnobs {
  * nothing.
  */
 export function strictnessKnobs(strictness: TunePracticeStrictness): StrictnessKnobs {
-	const listening = { octaveInsensitive: true, bleedFilterEnabled: true };
+	const listening = { octaveInsensitive: true };
 	switch (strictness) {
 		case 'guided':
 			return { ...listening, cueLevel: 'lick' };

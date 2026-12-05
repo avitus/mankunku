@@ -12,6 +12,43 @@ The algorithm Mankunku uses is called the **McLeod Pitch Method**. It's an autoc
 
 Each frame, the app gets a frequency *and* a **clarity score** between 0 and 1. Clarity tells the app how confident it is — a clean, sustained note has clarity above 0.92; a noise burst, an attack transient, or two notes overlapping might score 0.5. Mankunku ignores any frame with clarity below 0.80, so room noise and embouchure adjustments don't trigger phantom notes. Frames between 0.50 and 0.80 are set aside rather than thrown away: they're how the app hears a ghosted note (see below).
 
+## Audio routing and reference levels
+
+The shared mixer gives generated melody, clicks and backing one consistent listening path across Ear Training, Lick Practice, tune playback, Tune Practice and the laboratory. Source calibration establishes the reference balance; musical velocity still controls expression and sample layers. User volume controls change amplitude independently of that velocity.
+
+```text
+Melody → Calibration → Melody fader ──────────────┐
+Clicks → Fixed trim → Click fader ────────────────┤
+Count-off → Calibration → Click fader ────────────┤
+Band → Instrument/voice faders + Room             │
+     → Fixed drive → Compressor → Backing fader ─┤
+                                                 Program
+                                                    ├→ Recording mix
+                                                    └→ Listening sum
+Recorded media → Native media volume ────────────────→ Listening sum
+Listening sum → Sample ceiling → Master → Speakers
+Microphone → Fixed 0.4 trim ──────────────────────────→ Recording mix
+Microphone → Separate untrimmed capture/detector ─────→ Scoring
+```
+
+**Program** is the sum of newly generated audio, before output protection and listening Master. Replay joins only at the listening sum, so it is not digitally fed back into a new recording. The microphone has no connection to speakers. The listening ceiling clamps samples at −1 dBFS before Master; it is a last-resort hard clamp, not automatic loudness matching or a true-peak limiter. Excessive advanced boosts can still distort.
+
+| Control or stage | Reference and scope |
+| --- | --- |
+| Master | Default amplitude 0.8 (−1.9 dB); listening only, including replay. |
+| Melody | Default 1 (0.0 dB); device-local example/head balance. |
+| Click | Default 0.5 (−6.0 dB); synthesized clicks have a fixed 0.6 source trim. The separately calibrated drummer’s count-off also uses Click. |
+| Backing | Default 0.6 (−4.4 dB); the band’s compressor input stays at 0.6 and its output gain is `4 × Backing / 0.6` on every page. |
+| Advanced mix | Instrument, drum-voice and Room gains default to 1; range 0–3. The old extra band Master is removed. The Backing output meter is read-only and sits before the listening ceiling. |
+| Recorded microphone | Fixed 0.4 (about −8 dB) in the listening recording; separate scoring capture bypasses this trim. |
+| Backing WAV export | The shared band graph and −1 dBFS sample ceiling, before listening Master, with no peak normalization. |
+
+The main controls store amplitudes from 0 to 1. Every volume dial uses a piecewise dB scale with −12 dB at halfway, −60 dB at the first step and exact mute at the bottom; 0 dB always means unity gain. Advanced instrument changes can alter how hard the band hits its compressor; the post-compressor Backing control cannot. Drum-voice faders leave musical velocity and layer selection intact. Count-off is independent of Backing, kit and cross-stick balance.
+
+Existing main volume settings retain their amplitudes. Advanced mixes migrate from `backing-mix-levels-v2` to `backing-mix-levels-v3`: old drum-voice values are squared, the retired band Master is folded into bass/comp/drums, values are capped at 3, and mutes remain zero. Historical clipping and compression cannot be reproduced exactly. The new reference intentionally brings previously quieter practice and lab paths up to the former tune level.
+
+For the calibration measurements and migration limits, see the [shared mixer reference](https://github.com/avitus/mankunku/blob/dev/docs/maintenance/audio-mixer/README.md). The [Audio API](https://github.com/avitus/mankunku/blob/dev/documentation/api-reference/audio.md#mixer-policyts-and-mixerts) documents ownership and entry points; the [Settings guide](../user-guide.md#setting-a-comfortable-listening-balance) explains the controls.
+
 ## Scoring audio and playback recordings
 
 Saved playback includes your instrument, metronome and backing track. Scoring uses microphone audio separately: ear training reprocesses a microphone-only recording for its final score; lick practice scores its live microphone readings. App output is never digitally added to either scoring input. Speakers can still bleed into the microphone, so the existing bleed checks remain useful.
@@ -45,6 +82,7 @@ After segmentation, the app runs cleanup passes that handle real-world failure m
 - **Octave-boundary collapse.** When the McLeod method temporarily locks to the wrong octave for a few frames, the app spots the artifact (three or more raw frames inside the segment match the lower fundamental) and merges the stray segment back into its neighbour.
 - **Octave respell of a re-attack.** A saxophone re-attack often speaks on its second harmonic for the first 50–100 ms before the fundamental fills in. When that transient gets cut into a note of its own — very short, exactly an octave above the note before it, with the lower fundamental still showing in the raw frequencies around it and the next note not continuing the upper octave — it keeps its attack and takes the neighbour's octave, rather than scoring as a wrong pitch.
 - **Cracked attacks.** A saxophone attack sometimes speaks in the wrong octave for its first tenth of a second before the octave vent takes over — no new attack, just a jump. The detector hears that as a short note an octave away, but the wrong octave never lasts long enough to be confirmed: once the detector's settling window after an attack ends, it wants three steady frames of an octave before it believes it. So the crack folds into the note it settles on, which starts where you tongued it. A real slur up or down an octave holds its first note long enough to be confirmed, so an octave leap you actually play stays two notes.
+- **Repeated octave-low attacks.** On the 2026-11-25 *Climb to Five* take, both concert C4s begin with a 132 Hz pitch estimate. The partials supporting C3 fade as each attack settles at 264 Hz. Live capture and WAV replay use those two decays to recover the register before segmentation. The amplitude dip between the notes supplies one tongue onset at 1.38 s.
 - **Second-harmonic locks.** A low tenor note can put almost all its energy into its second harmonic, an octave up, and the detector then reports the whole note an octave high. Under the reported pitch the real note's own series is still there — its fundamental, and usually its third and fifth partials — where a note genuinely at the reported pitch has nothing. When most of a note's frames show that series, the note drops an octave. The third and fifth partials can fade for long stretches while the fundamental holds: the 2026-10-24 Slow Climb to the Third take's E3 carried them on a sixth of its frames and was scored as E4. The fundamental counts as evidence too, as long as it stands well above the bins between the partials, so room noise and attack transients, which fill those bins as well, can't fake it. The lock can also hold only a note's edges: the 2026-11-02 Root–Flat Third take's Ab3 spoke on its second harmonic for its first fifth of a second and its whole decay, with the fundamental clear between, so the detector heard Ab4 · Ab3 · Ab4 and the sandwich rule — which takes two matching outer notes as the real pitch — kept Ab4. Each flagged stretch now folds down before the pieces rejoin, and the rule reaches up to 500 Hz, the second harmonic of the tenor's lower-register top; it used to stop at 370 Hz on the belief that notes from G3 up never mislock. Only the odd-partial test goes that high: an upper-register note leaks a trace of its fingering's first mode an octave down, which the fundamental-series test would mistake for a lock.
 - **Third-harmonic locks.** A low note's third harmonic — an octave and a fifth up — can carry ten times the energy of its fundamental while the note swells, and the detector reports that partial instead. The 2026-10-17 Third Walks Back to Root take's held D3 read as A4 for a third of a second, which cut the note in three and charged two extras. The spectrum settles it: under the reported pitch sits the fundamental's own harmonic series, with the bins between its partials empty — a real note at that pitch never shows the series, and a broadband attack cannot fake it because it lifts every bin alike. A stretch flagged on a strong majority of its frames folds a twelfth down and merges back into the note around it, keeping the note's own attack and release. The same fold runs wherever MIDI runs are read before the segmenter: the live onset extractor, and since 2026-10-24 the re-articulation scan — the Up to the Seventh take's tongued D3 pair read A4 on most frames, the lock chopped the note into fragments and the tongue's dip fell between them, so the tiers never saw it and the segmenter's fold then reunited the pieces into one note. Folded first, the tiers see one D3 run and the envelope tier takes the dip. Since 2026-11-04 a lock too short to vote folds on the stream as well, when it is flagged and the fundamental reads on both sides: the Through the Blue to the Root take's tongue fell 12 dB, but locks of one and two frames at the bottom of the dip ended the run there, so it never recovered inside a run.
 - **Breathy short notes.** Right after each attack the detector spends its first five steady readings deciding which octave the note is in, and a stretch made only of those readings is usually attack noise, so it is dropped — unless all five agree, which means the detector did settle there. A breathy note can dip below the clarity the detector trusts in the middle of those five readings, and the gap then cuts them into pieces that look too short to count on their own. The 2026-10-28 Little Cry take's second F did exactly that: its five readings split four and one, both pieces were dropped, and the Ebs on either side merged into one long note across it. The five are now counted together within the note's window, wherever the gap falls. A new attack in the middle still starts a new note, so the readings before it are judged on their own.
@@ -101,7 +139,7 @@ If yes to all three, the filter drops the note as bleed. If your clarity is high
 
 The filter is conservative on purpose. False positives (dropping notes you actually played) are worse than false negatives (keeping a few bleed notes), so the threshold is biased toward keeping ambiguous notes.
 
-The filter always *runs* — it's how the `/diagnostics` A/B comparison gets its two scores — but whether its result becomes your actual score is a separate internal flag, currently off by default. Tune Practice turns it on at every strictness level. If you're using headphones none of this matters: there's no bleed to filter, so the filter finds nothing either way.
+When a backing-track schedule is available, practice scores the filtered notes. Ear Training applies this to both the live score and the saved microphone replay. Exact-phrase scoring retains both scores for the diagnostics comparison. Tune Practice also filters backing notes before recognizing licks in Freestyle.
 
 ### Metronome and backing-track bleed
 

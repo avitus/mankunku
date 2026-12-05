@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { createStubCloud, installStubCloud, type StubCloud } from './stub-cloud';
 import { test as consoleTest, expect } from './console-errors';
 
 export interface E2ETestUser {
@@ -41,6 +42,12 @@ export async function setE2EAuthCookie(
 	]);
 }
 
+/** Wait for this account's queued writes before a test deliberately leaves its document. */
+export async function expectCloudWritesSettled(page: Page, user: E2ETestUser) {
+	await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'),
+		`mankunku:u:${user.id}:outbox`)).toEqual({});
+}
+
 /**
  * `test` from this module composes the console-error fixture with a
  * `signedInPage` fixture. Tests that need an authenticated user destructure
@@ -57,18 +64,24 @@ export async function setE2EAuthCookie(
  * });
  * ```
  */
-export const test = consoleTest.extend<{ signedInPage: Page; testUser: E2ETestUser }>({
+export const test = consoleTest.extend<{ signedInPage: Page; testUser: E2ETestUser; cloud: StubCloud }>({
 	// Fresh clone of DEFAULT_USER per test so per-test mutations of testUser
 	// can't leak into sibling tests via a shared object reference.
 	testUser: async ({}, use) => {
 		await use({ ...DEFAULT_USER });
 	},
-	signedInPage: async ({ page, testUser }, use, testInfo) => {
+	cloud: async ({}, use) => { await use(createStubCloud()); },
+	signedInPage: async ({ page, testUser, cloud, consoleCollector }, use, testInfo) => {
 		const baseURL =
 			(typeof testInfo.project.use.baseURL === 'string' && testInfo.project.use.baseURL) ||
 			'http://localhost:4173';
-		await setE2EAuthCookie(page, testUser, baseURL);
+		// Account creation also creates the profile read by Settings.
+		cloud.seedRow('user_profiles', { id: testUser.id, display_name: null, is_admin: !!testUser.isAdmin });
+		await installStubCloud(page.context(), cloud, testUser, baseURL);
 		await use(page);
+		expect(consoleCollector.warnings.filter(message =>
+			/not authenticated|cloud hydration failed — skipping tag backfill/i.test(message)
+		), 'Signed-in cloud operations must have an authenticated session').toEqual([]);
 	}
 });
 

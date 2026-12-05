@@ -5,15 +5,17 @@ import { createHeadlessTransport } from '../../helpers/headless-tone';
 import { guardTickRedelivery } from '$lib/audio/tick-redelivery';
 
 // Real Tone clock and real backing generation; only sample rendering is inert.
-const hits: { voice: string; note: unknown; time: number }[] = [];
+const melodyBus = {};
+const hits: { voice: string; note: unknown; time: number; destination: unknown; preset?: string; kit?: string }[] = [];
 beforeAll(() => vi.stubGlobal('cancelAnimationFrame', () => {}));
 afterAll(() => vi.unstubAllGlobals());
 vi.mock('smplr', () => {
 	class Instrument {
+		constructor(_context: unknown, private options: { destination: unknown; instrument?: string; kit?: string }) {}
 		load = Promise.resolve();
 		output = { addInsert() {} };
 		start(hit: { note: unknown; time: number }) {
-			hits.push({ voice: this.constructor.name, note: hit.note, time: hit.time });
+			hits.push({ destination: this.options.destination, preset: this.options.instrument, kit: this.options.kit, voice: this.constructor.name, note: hit.note, time: hit.time });
 		}
 		stop() {}
 		disconnect() {}
@@ -32,7 +34,7 @@ vi.mock('$lib/audio/metronome', () => ({
 }));
 vi.mock('$lib/audio/audio-context', async () => {
 	const { fakeAudioContext } = await import('../../helpers/fake-audio-context');
-	const param = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+	const param = () => ({ value: 0, setTargetAtTime(value: number) { this.value = value; }, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
 	const node = () => ({ connect() {}, disconnect() {} });
 	const ctx = {
 		...fakeAudioContext(),
@@ -41,7 +43,7 @@ vi.mock('$lib/audio/audio-context', async () => {
 		createDelay: () => ({ ...node(), delayTime: param() }),
 		createOscillator: () => ({ ...node(), frequency: param(), start() {}, stop() {} })
 	};
-	return { initAudio: async () => ctx, getAudioContext: () => ctx, getMasterGain: node, setMasterVolume() {} };
+	return { initAudio: async () => ctx, getAudioContext: () => ctx, getMasterGain: node, getProgramGain: node, getClickGain: node, getMelodyGain: () => melodyBus, setMasterVolume() {} };
 });
 
 const phrase: Phrase = {
@@ -57,8 +59,8 @@ const options: PlaybackOptions = {
 };
 
 /** Compare a retry's band against the same vamp left running without a handoff. */
-async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', arrangement: 'original' | 'coordinated' = 'coordinated') {
-	const sessionOptions = { ...options, backingOrchestration: arrangement };
+async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', arrangement: 'coordinated' = 'coordinated') {
+	const sessionOptions = { ...options };
 	const nextOptions = { ...sessionOptions, backingPerformanceSeed: undefined };
 	const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
 	h.Tone.setContext(h.context);
@@ -96,7 +98,7 @@ async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', 
 		await next;
 		const after = hits.slice(beforeStop).filter(hit => hit.voice !== 'Soundfont');
 		const band = hits.filter(hit => hit.voice !== 'Soundfont').map(hit => ({
-			...hit, time: Math.round(hit.time * 1e6) / 1e6
+			voice: hit.voice, note: hit.note, time: Math.round(hit.time * 1e6) / 1e6
 		}));
 		return { band, after };
 	} finally {
@@ -106,8 +108,41 @@ async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', 
 	}
 }
 
+describe('Concert Pitch calls with backing off', () => {
+	it.each([
+		['piano', 'SplendidGrandPiano', undefined], ['concert', 'SplendidGrandPiano', undefined],
+		['bass', 'Smolken', 'Pizzicato'], ['guitar', 'Soundfont', 'electric_guitar_jazz'],
+		['trombone', 'Soundfont', 'trombone'], ['flute', 'Soundfont', 'flute'],
+		['vibraphone', 'Soundfont', 'vibraphone'], ['violin', 'Soundfont', 'violin'],
+		['voice', 'Soundfont', 'voice_oohs']
+	] as const)('%s plays the call on Melody', async (id, voice, preset) => {
+		const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
+		h.Tone.setContext(h.context);
+		const playback = await import('$lib/audio/playback');
+		try {
+			await playback.loadInstrument(id, 1);
+			expect(playback.isInstrumentLoaded(id)).toBe(true);
+			expect(playback.isInstrumentLoaded('tenor-sax')).toBe(false);
+			const started = vi.fn();
+			hits.length = 0;
+			const call = playback.playPhrase(phrase, { ...options, backingTrackEnabled: false }, true,
+				{ resolveAtMelodyEnd: true, onStarted: started });
+			await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+			h.run(3.3);
+			await call;
+			expect(hits).toHaveLength(1);
+			expect(hits[0]).toMatchObject({ voice, preset, note: 60 });
+			expect(hits[0].destination).toBe(melodyBus);
+			if (voice === 'Soundfont') expect(hits[0].kit).toBe(id === 'violin' ? 'FluidR3_GM' : 'MusyngKite');
+		} finally {
+			await playback.stopPlayback();
+			h.context.dispose();
+		}
+	});
+});
+
 describe('ear-training backing continuity', () => {
-	it.each(['original', 'coordinated'] as const)('%s keeps every attack and the session seed through successive retry downbeats', async arrangement => {
+	it.each(['coordinated'] as const)('%s keeps every attack and the session seed through successive retry downbeats', async arrangement => {
 		const uninterrupted = await runSession('none', arrangement);
 		const retry = await runSession('retry', arrangement);
 		expect(uninterrupted.band.length).toBeGreaterThan(30);
@@ -121,4 +156,36 @@ describe('ear-training backing continuity', () => {
 	it('removes the previous band when the next phrase disables backing', async () => {
 		expect((await runSession('disabled')).after).toEqual([]);
 	});
+});
+
+it('plays the opening call exactly once on a joined Deep Practice downbeat', async () => {
+	const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
+	h.Tone.setContext(h.context);
+	guardTickRedelivery(h.transport);
+	const playback = await import('$lib/audio/playback');
+	try {
+		await playback.loadInstrument('trumpet', 1, 'piano');
+		hits.length = 0;
+		const startTick = h.transport.PPQ * 4;
+		const onDemonstration = vi.fn();
+		const started = vi.fn();
+		let next: Promise<void> | undefined;
+		let downbeat = 0;
+		h.transport.scheduleOnce(time => {
+			downbeat = time;
+			next = playback.scheduleNextPhrase(phrase, { ...options, backingTrackEnabled: false }, {
+				startTick, boundaryTime: time, loopBacking: false, performed: true, onStarted: started, onDemonstration
+			});
+		}, `${startTick}i`);
+		h.transport.start();
+		h.run(2.05);
+		await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+		h.run(3); // One bar plus the playback completion beat.
+		await next;
+		expect(hits).toMatchObject([{ voice: 'Soundfont', note: 60, time: downbeat }]);
+		expect(onDemonstration.mock.calls).toEqual([[downbeat, 2.5]]);
+	} finally {
+		await playback.stopPlayback();
+		h.context.dispose();
+	}
 });

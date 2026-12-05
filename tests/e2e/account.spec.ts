@@ -4,11 +4,6 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 /**
  * Authenticated account flows on the Settings page.
  *
- * The Supabase upsert path for display-name save would hit the real
- * Supabase project from the browser (page.data.supabase is a real
- * createBrowserClient). That's out of scope for this spec — covered
- * separately by integration tests in tests/integration/auth-routes.test.ts.
- *
  * What we DO cover:
  *   - The Account section renders for authed users.
  *   - The delete-confirmation dialog reveal/cancel state machine.
@@ -19,22 +14,6 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 test.describe('account section (authed)', () => {
 	test.beforeEach(async ({ signedInPage }) => {
 		await seedOnboardedAnonymous(signedInPage);
-
-		// Settings-while-authed mounts an effect that fetches display_name
-		// via `supabase.from('user_profiles')…single()` from the browser. With
-		// our fake cookie there's no real Supabase session, so PostgREST
-		// returns 406 on .single() over zero rows — surfaced as an unexpected
-		// browser error specifically on WebKit (Chromium/Firefox finish the
-		// 2s hydration race before the call lands). Intercept so we never
-		// hit real Supabase from this spec.
-		await signedInPage.route('**/rest/v1/**', async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				headers: { 'content-range': '0-0/0' },
-				body: '[]'
-			});
-		});
 	});
 
 	test('settings page renders the Account section for authed users', async ({

@@ -81,48 +81,7 @@ test('listens through a complete real tune and follows each chorus on the audio 
 
 });
 
-test('compares matched Original and Coordinated takes and stops all future dispatch', async ({ page }) => {
-	await setup(page);
-	await page.getByTestId('listening-mode').getByRole('button', {name:'Original',exact:true}).click();
-	await playToBar(page);
-	await page.getByTestId('listening-stop').click();
-	const original = await exportTake(page);
-	const stoppedBar = await soundingBar(page);
-	const stoppedStarts = await sourceStarts(page);
-	await page.waitForTimeout(1_200);
-	expect(await soundingBar(page)).toBe(stoppedBar);
-	expect(await sourceStarts(page)).toBe(stoppedStarts);
-	expect(original.playback.status).toBe('stopped');
-	expect(original.completion).toBe('partial');
-	expect(original.playback.provenance).toMatchObject({ engine: 'fixed', committedBars: 52, totalBars: 52 });
-	expect(original.playback.generated!.ensemblePlan).toBeUndefined();
-	const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
-	await expect(review).toHaveAttribute('max', String(original.playback.barIndex));
-	await review.press('Home');
-	await expect(page.getByTestId('musician-piano')).not.toContainText('Planned performance arc');
-	const revisited = await exportTake(page);
-	const { review: selected, ...unchanged } = revisited;
-	expect(selected?.barIndex).toBe(0);
-	expect(unchanged).toEqual(original);
-	expect(await sourceStarts(page)).toBe(stoppedStarts);
 
-	await expect(page.getByTestId('listening-performance-arc')).not.toBeVisible();
-	await page.getByTestId('listening-mode').getByRole('button', {name:'Coordinated',exact:true}).click();
-	await expect(review).toHaveCount(0);
-	await playToBar(page);
-	await assertDecisionClock(page);
-	await page.getByTestId('listening-stop').click();
-	const coordinated = await exportTake(page);
-	expect(coordinated.playback.generated!.ensemblePlan).toBeDefined();
-	expect(coordinated.playback.provenance?.engine).toBe('causal-rolling');
-	expect(coordinated.playback.provenance!.committedBars).toBeLessThan(52);
-	const coordinatedStarts = await sourceStarts(page);
-	await page.waitForTimeout(1_200);
-	expect(await sourceStarts(page)).toBe(coordinatedStarts);
-	await assertNoMicrophone(page);
-	expect(coordinated.playback.params).toEqual({ ...original.playback.params, orchestration: 'coordinated' });
-	expect(coordinated.playback.startAudioTime).toBeGreaterThan(original.playback.startAudioTime!);
-});
 
 test('cancels instrument loading without starting a late take, then allows replay', async ({ page }) => {
 	await setup(page);
@@ -180,12 +139,12 @@ test('navigation releases the current take and returning starts from a fresh ses
 test('shows a real previous drum statement and the pianist breathing in the current sounding bar', async ({ page }) => {
 	test.setTimeout(75_000);
 	await seedTunes(page, [WHEN_THE_SAINTS]);
-	// Saints in F at 160 under seed 4. Since the accompaniment policy (engine
+	// Saints in F at 160 under seed 70. Since the accompaniment policy (engine
 	// 0.3, 2026-11-08) a drum statement usually THINS the piano to one light
 	// chord (1,301 of the 1,349 yields in 12,960 scanned takes); this is one of
 	// the 48 where the bar had a single attack to give up and falls silent.
 	// No synthetic soloist or microphone.
-	await setup(page, 4);
+	await setup(page, 70);
 	await page.getByTestId('listening-tune').selectOption('ls-when-the-saints');
 	await page.getByTestId('listening-key').selectOption('F');
 	await page.getByTestId('listening-tempo').fill('160');

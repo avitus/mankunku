@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -69,14 +70,15 @@ const graph = vi.hoisted(() => {
 	};
 	const masterGain = context.createGain();
 	masterGain.connect(context.destination);
-	return { nodes, context, masterGain };
+	return { nodes, context, masterGain, soundfontOptions: vi.fn() };
 });
 
 vi.mock('smplr', async (importOriginal) => {
 	const smplr = await importOriginal<typeof import('smplr')>();
 	return {
 		...smplr,
-		Soundfont: smplr.Instrument((ctx, _options, instrument) => {
+		Soundfont: smplr.Instrument((ctx, options, instrument) => {
+			graph.soundfontOptions(options);
 			instrument.output.addInsert(ctx.createGain());
 		}),
 		Sampler: smplr.Instrument(() => {})
@@ -88,7 +90,9 @@ vi.mock('$lib/audio/sample-maps', async (importOriginal) => ({
 }));
 vi.mock('$lib/audio/audio-context', () => ({
 	initAudio: async () => graph.context,
-	getMasterGain: () => graph.masterGain,
+	getProgramGain: () => graph.masterGain,
+	getClickGain: () => graph.masterGain,
+	getMelodyGain: () => graph.masterGain,
 	setMasterVolume: vi.fn()
 }));
 vi.mock('$lib/audio/metronome', () => ({
@@ -125,11 +129,39 @@ describe('reloading an instrument (MANKUNKU-1T)', () => {
 });
 
 describe('the loaded voice shapes the expression chain', () => {
-	it.each(['tenor-sax', 'alto-sax', 'soprano-sax', 'trumpet'])(
+	it('loads a sustained section of each encoded trumpet note for looping', async () => {
+		const { loadInstrument } = await import('$lib/audio/playback');
+		await loadInstrument('trumpet');
+		const options = graph.soundfontOptions.mock.lastCall![0];
+		expect(options.loadLoopData).toBe(true);
+		expect(options.loopDataUrl).toMatch(/^\/samples\//);
+		const loops = JSON.parse(readFileSync('static' + options.loopDataUrl, 'utf8'));
+		const names = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+		for (let midi = 21; midi <= 108; midi++) {
+			const name = names[midi % 12] + (Math.floor(midi / 12) - 1);
+			const [start, end] = loops[name];
+			expect(start, name).toBeGreaterThan(0);
+			expect(end - start, name).toBeGreaterThan(44100);
+			expect(end, name).toBeLessThan(3.12 * 44100);
+		}
+	});
+
+	it('applies the calibrated trumpet level on the shared melody path', async () => {
+		const { loadInstrument, isInstrumentLoaded } = await import('$lib/audio/playback');
+		const { SOUNDFONT_REFERENCE } = await import('$lib/audio/mixer-policy');
+		const before = graph.nodes.length;
+		await loadInstrument('trumpet');
+		expect(isInstrumentLoaded('trumpet')).toBe(true);
+		const filter = graph.nodes.slice(before).find(node => 'Q' in node)!;
+		const [trim] = filter.outputs as Set<{ gain: { value: number } }>;
+		expect(trim.gain.value).toBeCloseTo(SOUNDFONT_REFERENCE * 10 ** (-4 / 20));
+	});
+
+	it.each(['tenor-sax', 'alto-sax', 'soprano-sax', 'trumpet'] as const)(
 		'%s gets its own warmth ceiling and a PITCH vibrato',
 		async (instrumentId) => {
 			const { loadInstrument } = await import('$lib/audio/playback');
-			const { instrumentVoice } = await import('$lib/audio/instrument-voices');
+			const { HORN_VOICES } = await import('$lib/audio/instrument-voices');
 			const before = graph.nodes.length;
 			await loadInstrument(instrumentId);
 			const loaded = graph.nodes.slice(before);
@@ -138,7 +170,7 @@ describe('the loaded voice shapes the expression chain', () => {
 				frequency: { value: number };
 				detune: unknown;
 			};
-			expect(filter.frequency.value).toBe(instrumentVoice(instrumentId).warmthCutoffHz);
+			expect(filter.frequency.value).toBe(HORN_VOICES[instrumentId].warmthCutoffHz);
 
 			// The LFO depth drives the delay line's time (pitch), never the
 			// filter's detune (the old wiring wobbled tone colour, not pitch).

@@ -191,8 +191,8 @@ test.describe('ear-training: practice-time counter', () => {
 });
 
 /**
- * A whole ear-training take, Play to saved recording. The mocked mic holds a
- * steady tone, so the listening window opens, the take starts on the tone and
+ * A whole ear-training take, Play to saved recording. The mocked mic plays a
+ * pulsed tone, so the listening window opens, the take starts on the tone and
  * ends on the phrase's time bound, and the mocked recorder hands back a
  * fixture WAV that is saved with the take's metadata.
  *
@@ -202,7 +202,7 @@ test.describe('ear-training: practice-time counter', () => {
  * detectors' readings on the audio clock.
  */
 test.describe('ear-training: saved take', () => {
-	test('is saved with its capture timing', async ({
+	test('is rescored in a worker with the band playing and saved with its capture timing', async ({
 		page,
 		browserName,
 		consoleCollector: _consoleCollector
@@ -217,9 +217,14 @@ test.describe('ear-training: saved take', () => {
 		);
 		test.setTimeout(60_000);
 
-		await seedOnboardedAnonymous(page);
-		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav' });
+		await seedStorage(page, {
+			settings: { ...SETTINGS_ONBOARDED, backingTrackEnabled: true, tonalityOverride: { key: 'C', scaleType: 'major' } },
+			'tour-state': TOUR_DISMISSED
+		});
+		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav', pulsedMicrophone: true });
 		await stubCdnInstrumentSamples(page);
+		const workerUrls: string[] = [];
+		page.on('worker', worker => workerUrls.push(worker.url()));
 		await page.goto('/ear-training', { waitUntil: 'networkidle' });
 		await page.locator('[data-tour="play-button"]').click();
 
@@ -238,13 +243,13 @@ test.describe('ear-training: saved take', () => {
 				});
 				try {
 					const rows = await new Promise<
-						Array<{ metadata: { source?: string; captureTiming?: unknown } | null }>
+						Array<{ metadata: { source?: string; scoreSource?: string; captureTiming?: unknown } | null }>
 					>((resolve, reject) => {
 						const req = db.transaction('recordings', 'readonly').objectStore('recordings').getAll();
 						req.onsuccess = () => resolve(req.result);
 						req.onerror = () => reject(req.error);
 					});
-					const take = rows.find((r) => r.metadata?.source === 'ear-training');
+					const take = rows.find((r) => r.metadata?.source === 'ear-training' && r.metadata.scoreSource === 'replay');
 					return take ? (take.metadata?.captureTiming ?? 'missing') : null;
 				} finally {
 					db.close();
@@ -252,6 +257,7 @@ test.describe('ear-training: saved take', () => {
 			});
 
 		await expect.poll(readTiming, { timeout: 45_000 }).not.toBeNull();
+		expect(workerUrls).toContainEqual(expect.stringContaining('/replay-take-worker'));
 		const t = (await readTiming()) as {
 			version: number;
 			arm: {
@@ -262,6 +268,7 @@ test.describe('ear-training: saved take', () => {
 			};
 			recorder: { startEvent: { contextTime: number } | null } | null;
 			liveReadings: Array<[number, number, number]>;
+			liveOnsets: number[];
 		};
 		expect(t).not.toBe('missing');
 		expect(t.version).toBe(1);
@@ -270,9 +277,10 @@ test.describe('ear-training: saved take', () => {
 		expect(t.arm.lookAhead).toBeGreaterThan(0);
 		expect(t.arm.liveWindowSeconds).toBeGreaterThan(0.05);
 		expect(t.recorder?.startEvent).not.toBeNull();
-		// The mocked mic's steady tone: the take started on it, so the live
+		// The mocked mic's tone: the take started on it, so the live
 		// detector read it.
 		expect(t.liveReadings.length).toBeGreaterThan(0);
+		expect(t.liveOnsets.length).toBeGreaterThan(1);
 
 		// A real take supplies the redesigned score and paused quote; no demo data.
 		const quote = page.getByTestId('practice-quote');
@@ -280,7 +288,7 @@ test.describe('ear-training: saved take', () => {
 		await expect(page.getByRole('button', { name: 'Pause practice', exact: true })).toBeEnabled();
 		await page.getByRole('button', { name: 'Pause practice', exact: true }).click();
 		await expect(quote).not.toHaveText('');
-		await expect(page.locator('[data-tour="score-display"]')).toContainText('Last take');
+		await expect(page.getByRole('region', { name: 'Last take score' })).toBeVisible();
 		const scoreBefore = await page.locator('[data-tour="score-display"]').textContent();
 		await page.getByRole('button', { name: 'Start practice', exact: true }).click();
 		await expect(quote).toHaveText('');

@@ -1,39 +1,61 @@
 <script lang="ts">
+ import { tick, untrack } from 'svelte';
  import { afterNavigate } from '$app/navigation';
  import SeoHead from '$lib/components/seo/SeoHead.svelte';
  import MusicalityLedger from '$lib/components/musicality/MusicalityLedger.svelte';
  import ListeningStudio from '$lib/components/musicality/ListeningStudio.svelte';
- import BlindListeningReview from '$lib/components/musicality/BlindListeningReview.svelte';
  import SoloistExample from '$lib/components/musicality/SoloistExample.svelte';
  import type { PageData } from './$types';
  let { data }: { data: PageData } = $props();
- let tab = $state<'listen' | 'specification' | 'soloist'>('listen');
- let comparison = $state(false);
- function reveal(hash: string) {
-  if (hash === '#soloist-example') tab = 'soloist';
-  else if (hash === '#listen' || !hash) tab = 'listen';
-  else if(hash === '#specification' || hash === '#original-spec' || data.requirements.some(entry => `#${entry.id}` === hash.toUpperCase())) tab = 'specification';
+ let view = $state<'listen' | 'specification' | 'studio' | 'soloist-example'>(untrack(() => data.detailedStudio) ? 'studio' : 'listen');
+
+ async function reveal(hash: string) {
+  const requirement = data.requirements.some(entry => '#' + entry.id === hash.toUpperCase());
+  const next = hash === '#specification' || hash === '#original-spec' || requirement
+   ? 'specification' : hash === '#soloist-example' ? 'soloist-example' : (hash === '#studio' || (!hash && data.detailedStudio)) ? 'studio' : 'listen';
+  if (next === view) return;
+  view = next;
+  if (hash === '#specification' || hash === '#listen' || hash === '#studio') {
+   await tick();
+   document.getElementById(next)?.focus();
+  }
  }
- afterNavigate(({ to }) => { if(to) reveal(to.url.hash); });
+ afterNavigate(({ to }) => { if (to) void reveal(to.url.hash); });
 </script>
 <svelte:window onhashchange={(event) => reveal(new URL(event.newURL).hash)} />
 <SeoHead title="Musicality — Mankunku" description="Listen to complete tunes and follow the bass, piano and drums. Explore the rhythm section’s living specification." />
-<div class="musicality">
- {#if tab==='specification'}<h1>Musicality</h1>{/if}
- {#if tab === 'listen'}
-  {#if comparison}<BlindListeningReview buildVersion={data.buildVersion} onexit={() => comparison = false} />{:else}<ListeningStudio buildVersion={data.buildVersion} oncompare={() => comparison = true} />{/if}
- {:else if tab === 'soloist'}{#key data.user?.id}<SoloistExample />{/key}
- {:else}<MusicalityLedger {data} />{/if}
- <nav class="tabs" aria-label="Musicality views">
-  <button class:active={tab === 'listen'} aria-pressed={tab === 'listen'} onclick={() => { tab = 'listen'; comparison = false; if (location.hash) location.hash = 'listen'; }}>Listen</button>
-  <button class:active={tab === 'specification'} aria-pressed={tab === 'specification'} onclick={() => { tab = 'specification'; if (location.hash) location.hash = 'specification'; }}>Specification</button>
-  <a href="#soloist-example" aria-current={tab === 'soloist' ? 'page' : undefined} onclick={() => tab = 'soloist'}>Soloist example</a>
-  <a href="/diagnostics/backing-mixer">Advanced listening lab ↗</a><span>In development · Listening review pending</span>
+<div class="musicality" class:compact={view === 'listen'}>
+ {#if view === 'specification'}
+  <h1 id="specification" tabindex="-1">Musicality</h1>
+  <MusicalityLedger {data} />
+ {:else if view === 'soloist-example'}
+  {#key data.user?.id}<SoloistExample />{/key}
+ {:else}
+  <div id={view} tabindex="-1">
+   <ListeningStudio buildVersion={data.buildVersion} detailed={view === 'studio'} />
+  </div>
+ {/if}
+ <nav class="view-links" aria-label="Musicality views">
+  {#if view !== 'soloist-example'}<a href="#soloist-example">Soloist example</a>{/if}
+  {#if view !== 'listen'}<a href="#listen">Back to listening</a>{/if}
+  {#if view !== 'specification'}<a href="#specification">Specification</a>{/if}
+  {#if view === 'specification'}<a href="?view=studio#studio">Detailed listening tools</a>{/if}
+  {#if view === 'studio'}<a href="/diagnostics/backing-mixer">Advanced listening lab ↗</a>{/if}
  </nav>
 </div>
+
 <style>
- .musicality{--color-bg:#111b2b;--color-bg-secondary:#1d293a;--color-bg-tertiary:#46566b;--color-text:#f3eee5;--color-text-secondary:#9aaabc;--color-brass:#d5ad6c;max-width:1500px;margin:0 auto;padding:1.5rem 2.5rem 3rem;color:#f3eee5;background:#111b2b;min-height:calc(100vh - 4rem)}
- h1{font:400 2rem var(--font-display);margin:1rem 0}
- .tabs{display:flex;flex-wrap:wrap;gap:1.4rem;align-items:center;border-bottom:1px solid #46566b;margin-top:1.5rem}.tabs button{padding:.8rem 0;border-bottom:1px solid transparent;color:#9aaabc;font-size:.7rem;cursor:pointer}.tabs button.active{color:#d5ad6c;border-color:#d5ad6c}.tabs a{font-size:.65rem;color:#9aaabc}.tabs span{margin-left:auto;font-size:.55rem;color:#91a1b4}.tabs button:focus-visible{outline:2px solid #d5ad6c;outline-offset:3px}
- @media(max-width:800px){.musicality{padding:1.25rem 1rem 2rem}.tabs span{text-align:right;max-width:9rem;line-height:1.7}}
+ .musicality {
+  --color-bg: #111b2b; --color-bg-secondary: #1d293a; --color-bg-tertiary: #46566b;
+  --color-text: #f3eee5; --color-text-secondary: #9aaabc; --color-brass: #d5ad6c;
+  max-width: 1500px; margin: 0 auto; padding: 1.5rem 2.5rem 3rem;
+  color: var(--color-text); background: var(--color-bg); min-height: calc(100vh - 4rem);
+ }
+ .compact { padding: 16px clamp(16px, 2.8vw, 40px) 20px; }
+ h1 { font: 400 2rem var(--font-display); margin: 1rem 0; }
+ .view-links { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+ .view-links a { display: inline-flex; align-items: center; min-height: 32px; color: #afbdcb; font-size: .75rem; text-decoration: underline; text-underline-offset: .2em; }
+ .view-links a:hover { color: #e2c18a; }
+ .view-links a:focus-visible { outline: 2px solid #d5ad6c; outline-offset: 3px; }
+ @media(max-width:760px) { .musicality { padding: 1.25rem 1rem 2rem; } .compact { padding: 10px 12px 18px; } }
 </style>

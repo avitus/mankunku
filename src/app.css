@@ -69,12 +69,6 @@
 	   halo) and the red stop/record BUTTONS keep the palette tokens. */
 	--color-phase-play: var(--color-brass);
 	--color-phase-listen: var(--color-onair);
-	/* Intonation poles for the per-note tuning panel: warm brass as a note
-	   goes sharp, cool blue as it goes flat, the text colour in tune. Blue and
-	   orange stay apart under the common colour-vision deficiencies. Mixed by
-	   tuningTone() (ui/tuning-tone.ts), never used raw. */
-	--color-tune-sharp: var(--color-brass-soft);
-	--color-tune-flat: #7aa7d9;
 	/* Tonal Mastery ramp — a Blue Note teal→brass sequential scale used for
 	   proficiency/mastery surfaces (mastery meter, per-scale bars). "From the
 	   ear-training teal to the brass you're earning." Distinct from the
@@ -113,6 +107,7 @@
 	   is instantly legible: podium medals (gold/silver/bronze) for good takes,
 	   two teal shades below "decent" for needs-work vs rough — encouraging,
 	   never an alarm-red. Breakpoints match the Grade thresholds (.95/.85/.70/.55).
+	   Tuning faders use the same metals and teal, graded by absolute cents.
 	   The :root.light block re-steps them to stay legible on paper. */
 	--accuracy-gold: var(--metal-gold);     /* ≥ 95%  excellence */
 	--accuracy-silver: var(--metal-silver); /* 85–94% very good  */
@@ -160,7 +155,18 @@
 	--medal-bronze-rim: color-mix(in srgb, var(--accuracy-bronze) 24%, transparent);
 
 	/* Key-center rails keep their tonic hue in both themes. */
-	--key-center-lightness: 58%;
+	--key-center-c: #83c5f2;
+	--key-center-db: #b6be77;
+	--key-center-d: #ffc49f;
+	--key-center-eb: #eb9570;
+	--key-center-e: #c5a1ed;
+	--key-center-f: #8aa2ec;
+	--key-center-f-sharp: #9fdcb5;
+	--key-center-g: #55c7be;
+	--key-center-ab: #e2b875;
+	--key-center-a: #ee91ae;
+	--key-center-bb: #dd97d7;
+	--key-center-b: #b5dae4;
 
 	/* Progression identity palette — one muted hue per chord progression, used
 	   on the library card (tinted category pill + dots) and carried through to
@@ -197,7 +203,18 @@
 }
 
 :root.light {
-	--key-center-lightness: 38%;
+	--key-center-c: #245e89;
+	--key-center-db: #596221;
+	--key-center-d: #845334;
+	--key-center-eb: #994424;
+	--key-center-e: #704c91;
+	--key-center-f: #435996;
+	--key-center-f-sharp: #34684d;
+	--key-center-g: #006960;
+	--key-center-ab: #745213;
+	--key-center-a: #933f5e;
+	--key-center-bb: #844781;
+	--key-center-b: #456373;
 	--color-bg: #f8fafc;
 	--color-bg-secondary: #e2e8f0;
 	--color-bg-tertiary: #cbd5e1;
@@ -221,9 +238,6 @@
 	/* On-air red — darkened for readability on light bg */
 	--color-onair: #8a3328;
 	--color-onair-hover: #6a2418;
-	/* Tuning poles darkened for paper: brass-soft washes out as text here. */
-	--color-tune-sharp: var(--color-brass);
-	--color-tune-flat: #365f9e;
 	/* Mastery ramp re-stepped for light backgrounds: teal→deep-brass, kept
 	   mid-dark so every band stays legible on paper (contrast ≥ 3.6:1). */
 	--mastery-1: #388589;
@@ -1153,49 +1167,6 @@ html {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 14px;
 }
-.library-entry {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 12px;
-	border: 1px solid var(--studio-border);
-	border-radius: 4px;
-	background: var(--studio-well);
-	min-width: 0;
-}
-.library-entry-actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	padding: 10px;
-}
-.studio-desk .library-entry-actions button {
-	border: 1px solid var(--studio-border);
-	border-radius: 3px;
-	min-height: 36px;
-	font-size: 11px;
-}
-.studio-desk .library-lick-card > button:first-child {
-	background: transparent;
-}
-.studio-desk .library-lick-card > button:first-child:hover {
-	background: var(--studio-panel-highlight);
-}
-.library-compact h3 {
-	font-size: 17px;
-}
-.library-cards .library-entry {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 0;
-}
-.library-cards .library-entry-actions {
-	margin-top: auto;
-	border-top: 1px solid var(--studio-border);
-	justify-content: flex-end;
-}
 .studio-desk .library-tune-card {
 	border: 1px solid var(--studio-border);
 	border-radius: 4px;
@@ -1328,14 +1299,6 @@ html {
 	.library-sidebar,
 	.library-records.library-cards {
 		grid-template-columns: 1fr;
-	}
-	.library-entry {
-		grid-template-columns: 1fr;
-		gap: 0;
-	}
-	.library-entry-actions {
-		padding-top: 0;
-		justify-content: flex-end;
 	}
 	.library-pagination {
 		flex-wrap: wrap;

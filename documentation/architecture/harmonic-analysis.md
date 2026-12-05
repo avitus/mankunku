@@ -3,10 +3,11 @@
 Living implementation plan. Started 2026-11-07 (Pacific). Update the milestone
 status, decisions, acceptance cases and remaining limitations as work lands.
 
-Current increment (2026-11-17): contextual major centers with brief secondary
-dominants. This work follows the released Show Key Centers feature and its
-reserved-gutter presentation. Validation and dev delivery are recorded below;
-dated phase statuses describe their original implementation checkpoints.
+The current increment compares every bar of the production arrangement of
+[All the Things You Are](./all-the-things-harmonic-audit.md) with the key-center
+display. G major now spans chorus bars 14–20, and A♭ major returns at bar 24 and carries
+through the descending line and the final turnaround in bar 36. Autumn remains a reference for distinguishing
+a tonicization from a change of governing key.
 
 ## Purpose
 
@@ -543,6 +544,156 @@ circleci testsuite run 'e2e tests' --local --run-tests=all --analyze-tests=none 
   -t '^(tune-key-centers|tune-harmonic-regions|tune-practice-setup)\.spec\.ts$'
 ```
 
+## Longer governing key centers — 2026-11-18
+
+Once a V–I cadence establishes a major key, the chart can carry it across
+successive secondary dominants. Each dominant must resolve immediately and the
+following chords must independently meet the November 17 return criteria using
+the harmony just before that excursion. A failed return ends the span at the
+last supported chord. The analysis records each successful V/degree with its
+own segment indices. Practice still allocates each cornerstone independently.
+
+For wholly diatonic passages, prefer a single cadenced parent key when it
+contains the entire competing collection and lasts at least one bar longer.
+The shorter reading stays inspectable. A cadence in the shorter reading, an
+equally long reading, or multiple qualifying parents preserves the alternatives.
+
+Regression examples (concert pitch):
+
+- In Autumn at bar 16 the local minor arrival overlaps a change between two
+  established major centers. The split at beat 3 is described below.
+- C6–F6–C6–G7–Cmaj7 gives one five-bar C rail. F major also fits the first
+  three bars, but the only cadence establishes C. This also holds with an F
+  key signature.
+- After C is established, A7–Dm7 and E7–Am7 can occur in the same C span when
+  each returns to familiar diatonic harmony. A subsequent A7–Dmaj7 with a
+  confirming cadence in D starts a separate reading.
+
+Altered dominants, successive dominants without intervening returns, and
+general minor-key continuity remain open. The one-bar margin is an initial
+display choice for comparing fully contained readings.
+
+The Linux sandbox passed 211 focused unit tests across six files, 39 chart and
+setup browser cases across Chromium, Firefox and WebKit, and the TypeScript/Svelte
+check. Both new display regressions reproduced the extra rail on the previous
+dev revision.
+
+## An applied dominant at a change of key
+
+In the tenor chart of *Autumn in New York*, Em7–A7–Dmaj7 establishes D.
+Bar 16 opens with Bm7, its vi7. E7 on beat 3 leads to Am7, the ii of the
+returning G major. The subsequent D7–Gmaj7 confirms G. The chart places
+the D-to-G boundary at the E7 entrance. The underlying Bm7–E7–Am7
+minor-arrival interpretation remains available for cornerstone practice.
+
+For any contiguous m7–V7–minor arrival, look for exactly one cadenced major
+collection ending on its approach and one beginning on its resolution.
+Require a different tonic on each side and a V–I arrival within four bars
+on each side. The written approach must have a minor third and perfect fifth.
+The dominant must supply a supported dominant seventh. Both the dominant
+and its minor target may last up to one bar each. Read the target as ii, iii
+or vi according to the incoming key. These timing bounds are conservative
+defaults for distinguishing a tonicization from a sustained destination.
+
+Use performed chord occurrences, including across the barline or into the
+next section. Existing evidence for continuation in a single key has priority.
+The strict collections still determine scale-based lick eligibility.
+
+The Linux sandbox reproduced the previous bar-16 reading on both chart
+timelines. The new rule passed transposition checks in all twelve keys,
+separate iii and vi targets, and counterexamples for a prolonged tonic,
+missing cadences, an altered dominant and a half-diminished approach. Across
+the focused suites, 282 unit tests and 39 browser checks passed, including
+the exact half-bar rail boundary in Chromium, Firefox and WebKit.
+
+## Tonic-free passages between cadences
+
+Analyze the passage between two major cadences in the same key. A brief
+borrowed iv or a chromatic passing diminished seventh may explain the gap,
+provided the neighboring diatonic harmony supports that function. Preserve a
+separate record of the chord indices and their roles for the chart. The
+four-bar passage limit and one-bar chromatic chord limit are initial calibration
+choices. The [chorus audit](./all-the-things-harmonic-audit.md) records the
+evidence, boundaries, ambiguous passages and remaining discrepancies.
+Validation reproduced the baseline gap, then passed 255 focused unit tests,
+39 browser cases across three engines, and the TypeScript/Svelte check.
+
+## Let the sounded resolution settle the center
+
+In *All the Things You Are*, chorus bars 14–20 now form one G-major span
+(A major on tenor). Two rules supply the additional evidence.
+
+- A contiguous iiø7 leading to a diatonic V7–I in major borrows its iiø
+  from minor. The written tonic establishes the arrival mode. A short minor
+  iiø–V cornerstone at that same occurrence remains available to practice
+  and retains its explanation. Gaps and section boundaries interrupt the inference.
+- Between two cadences in the same major key, a dominant seventh with a raised
+  fifth can tonicize ii, iii or vi. Require the augmented dominant to last at
+  most one bar and resolve directly down a fifth to a diatonic minor chord
+  with a minor third and perfect fifth. The existing four-bar maximum for
+  the intervening passage applies.
+
+Both rules describe chart context. Lick eligibility continues to use the
+written harmony and existing cornerstone reservations.
+
+The tune fixture and a separate progression in all twelve keys failed before the change.
+The Linux sandbox passed 1,148 unit tests across 85 files, all 39 key-center
+browser cases across Chromium, Firefox and WebKit, and the TypeScript/Svelte
+check. The browser tests cover the full width of each tenor chart bar and
+the key labels on practice setup.
+
+## An altered dominant introducing a different key
+
+In chorus bar 24 of *All the Things You Are*, E major has just cadenced.
+C7♯5 resolves to Fm7, and B♭m7–E♭7–A♭maj7 puts that Fm7 in context as vi.
+Start the returning A♭-major chart span on C7♯5. The same opening followed
+by Gø7–C7–Fm7 confirms F minor and earns no incoming A♭ span.
+
+The outgoing cadenced collection must end on its major tonic. The written
+7♯5 must resolve directly down a fifth to ii, iii or vi of a different major
+collection that confirms its key with V–I. Allow up to one bar for the
+dominant and one for the minor target. Require the two major tonic arrivals
+within four bars of the dominant entrance and minor resolution respectively.
+These initial limits apply in the tune's own meter. Adjacent segments of one
+sustained chord count together. A gap, a section break across the approach,
+or an unspecified alteration interrupts this reading.
+
+The existing transition model records the exact dominant and resolution
+occurrences and the target degree. Chart and setup use this evidence. The
+new reading adds no scale-compatible lick window. Regression checks cover
+all twelve transpositions, ii/iii/vi targets, split and prolonged chords,
+gaps, section boundaries, and the F-minor counterexample. The Linux sandbox
+passed 1,170 selected unit tests and all 39 key-center browser checks across
+Chromium, Firefox and WebKit. The TypeScript/Svelte check was clean.
+
+### The relative-minor turnaround at the form boundary
+
+In written B♭ tenor pitch, *All the Things You Are* stays in B♭ major
+through all of chorus bar 36. After Cm7–F7–B♭maj7, Aø7–D7♭9 points to
+Gm7 (vi). The governing center covers both chords. The F♯ in D7♭9 still
+matters when matching a lick.
+
+Apply this reading in any key after a V–I cadence. The major tonic can
+continue for up to four bars before iiø/vi–V/vi. Together the two approach
+chords can last up to one bar in the tune's meter. Check their written
+pitches and exact adjacency. The dominant may be a seventh or a seventh
+with a flat ninth. The approach stays within one performed section.
+
+- When the form ends on the dominant, record the target as implied.
+- When vi actually follows, including on a repeat, require a brief minor
+  target (up to one bar) in a compatible passage that cadences back in the
+  same major key within four bars. A subsequent cadence establishing minor
+  keeps its own reading.
+- Preserve every detected cornerstone and its practice reservation. Show its
+  local minor interpretation underneath the governing major reading. The
+  turnaround contributes no extra scale-based lick coverage.
+
+Validated in all twelve keys, with the quarter/three-quarter and half/half
+bar splits, explicit repeats, a finite ending, gaps, and a genuine minor
+cadence. The Linux sandbox passed 1,185 unit tests across 85 files and all
+39 key-center browser checks across Chromium, Firefox and WebKit. On the
+engraved tenor review chart, the B♭ rail ends inside the final double barline.
+
 ## Later milestones
 
 | Milestone | Status | Scope / evidence needed |
@@ -552,7 +703,7 @@ circleci testsuite run 'e2e tests' --local --run-tests=all --analyze-tests=none 
 | Phrase-aware ranking | Initial implementation validated | Actual-chord support at strong beats, held notes, immediate stepwise resolutions and endings; listening calibration and richer phrasing remain |
 | Ambiguity and tonic-free regions | Pending | Competing major/modal/relative-minor readings, contextual evidence across boundaries, user correction |
 | Minor regions | Pending | Natural/harmonic/melodic minor and their changing sixth/seventh; avoid treating minor as one fixed collection |
-| Controlled chromaticism | First conservative secondary-dominant rule implemented | Brief resolved tonicizations with an established parent center; altered/chained dominants, borrowed chords and passing diminished chords remain |
+| Controlled chromaticism | Implemented for brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
 | Broader cornerstone vocabulary | Pending | Backdoor cadences, substitutions and other evidenced forms; add explicit identities and timing rules |
 | Analysis explanations | Structured reasons implemented | Key-center evidence, implied destinations, subordinate tonicizations and chart visits remain in the model; compact user-facing inspection and optional overrides remain |
 

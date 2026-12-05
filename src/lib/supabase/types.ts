@@ -49,6 +49,27 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      registration_conversion_outbox: {
+        Row: {
+          id: string
+          occurred_at: string
+          source_url: string
+          oppref: string | null
+          next_attempt_at: string
+        }
+        Insert: { id?: string; occurred_at?: string; source_url: string; oppref?: string | null; next_attempt_at?: string }
+        Update: { id?: string; occurred_at?: string; source_url?: string; oppref?: string | null; next_attempt_at?: string }
+        Relationships: []
+      }
+      pending_registration_conversions: {
+        Row: {
+          first_session_id: string | null
+          user_id: string
+        }
+        Insert: { user_id: string; first_session_id?: string | null }
+        Update: { user_id?: string; first_session_id?: string | null }
+        Relationships: []
+      }
       user_visit_days: {
         Row: {
           user_id: string
@@ -207,7 +228,7 @@ export type Database = {
           tune_tempos: Json
           /** Backing-track feel: swing|bossa-nova|ballad|straight. NULL = 'swing'. */
           backing_style: string | null
-          /** A/B toggle: use bleed-filtered notes as primary score. NULL = false. */
+          /** Legacy A/B setting for older clients. Current scoring follows the backing schedule. */
           bleed_filter_enabled: boolean | null
           /** Trick practice state: { selectedVariants, selectedUpdatedAt, migrations, progress, unlockCounts, history } */
           trick_state: Json
@@ -353,6 +374,55 @@ export type Database = {
         ]
       }
 
+      /** Per-workout snapshots from the player’s lick-practice log. */
+      lick_report_resets: {
+        Row: {
+          applied_order: number
+          user_id: string
+          generation: string
+        }
+        Insert: {
+          applied_order?: number
+          user_id: string
+          generation: string
+        }
+        Update: {
+          applied_order?: number
+          user_id?: string
+          generation?: string
+        }
+        Relationships: []
+      }
+      lick_session_reports: {
+        Row: {
+          user_id: string
+          id: string
+          timestamp: number
+          attempts: number
+          minutes: number
+          generation: string | null
+          licks: Json
+        }
+        Insert: {
+          user_id: string
+          id: string
+          timestamp: number
+          attempts: number
+          minutes: number
+          generation?: string | null
+          licks: Json
+        }
+        Update: {
+          user_id?: string
+          id?: string
+          timestamp?: number
+          attempts?: number
+          minutes?: number
+          generation?: string | null
+          licks?: Json
+        }
+        Relationships: []
+      }
       /**
        * Individual practice session results.
        * Mirrors the SessionResult interface from progress.ts.
@@ -1192,6 +1262,22 @@ export type Database = {
       }
     }
     Functions: {
+      record_registration_conversion: {
+        Args: { p_user_id: string; p_session_id: string; p_source_url: string; p_oppref?: string }
+        Returns: string
+      }
+      clear_daily_practice_summaries: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      admin_review_recording_allowed: {
+        Args: { p_user_id: string; p_take: string }
+        Returns: boolean
+      }
+      admin_ear_scores: {
+        Args: { p_users: string[] }
+        Returns: { user_id: string; recent: number; prior: number | null; samples: number }[]
+      }
       admin_begin_user_deletion: {
         Args: { p_actor_id: string; p_user_id: string; p_confirm: string }
         Returns: string

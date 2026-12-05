@@ -4,6 +4,7 @@ import { sentrySvelteKit } from "@sentry/sveltekit/vite";
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-node';
 import tailwindcss from '@tailwindcss/vite';
+import { snapshotPreviewOutput } from './scripts/preview-output.ts';
 import { defineConfig } from 'vitest/config';
 
 // Release creation + source-map upload need a Sentry auth token (SENTRY_AUTH_TOKEN
@@ -42,7 +43,7 @@ const circleciCoverage = process.env.CIRCLECI_COVERAGE
 		}
 	: {};
 
-export default defineConfig({
+export default defineConfig(({ isPreview }) => ({
 	worker: { format: 'es' },
 	ssr: { noExternal: ['@anthropic-ai/sdk'] },
 	// No PWA/service-worker plugin — removed 2026-07-25. The generated worker
@@ -61,6 +62,7 @@ export default defineConfig({
         autoUploadSourceMaps: uploadSourceMaps
     }), tailwindcss(), sveltekit({
 		adapter: adapter(),
+		...(isPreview ? { outDir: snapshotPreviewOutput('.svelte-kit') } : {}),
 		// Preserve the app's established imports; Kit 3 no longer supplies $lib.
 		alias: { $lib: './src/lib' },
 		version: {
@@ -79,6 +81,8 @@ export default defineConfig({
 	test: {
 		include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts'],
 		environment: 'node',
+		// The font-token check inspects the app stylesheet after Tailwind resolves its imports.
+		css: { include: [/\/src\/app\.css(?:\?|$)/] },
 		setupFiles: ['./vitest.setup.ts'],
 		// The full-performance Musicality tests generate whole tunes per case:
 		// 2–3 s locally, 7–14 s on CI's shared vCPUs, where Vitest's 5 s default
@@ -87,4 +91,4 @@ export default defineConfig({
 		testTimeout: 30_000,
 		...circleciCoverage
 	}
-});
+}));

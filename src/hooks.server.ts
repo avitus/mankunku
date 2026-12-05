@@ -11,11 +11,15 @@ import * as Sentry from '@sentry/sveltekit';
  *
  * Security notes:
  *   - Auth tokens are stored in httpOnly SameSite cookies (handled by @supabase/ssr)
- *   - Only PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_ANON_KEY are used (never service_role)
+ *   - Request authentication uses the public Supabase credentials
  *   - `getUser()` is always called to server-side validate JWTs before trusting sessions
  *
  * @see https://supabase.com/docs/guides/auth/server-side/sveltekit
  */
+
+import { building } from '$app/env';
+import { OPENAI_ADS_CONVERSIONS_API_KEY } from '$app/env/private';
+import { deliverRegistrations } from '$lib/server/registration-delivery';
 
 import { createServerClient } from '@supabase/ssr';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -26,6 +30,12 @@ import type { Database } from '$lib/supabase/types';
 import { isAuthVerificationUnavailable } from '$lib/supabase/auth-errors';
 import { createServerErrorHandler } from '$lib/server/error-handler';
 import { injectAuthVerdict } from '$lib/persistence/auth-verdict';
+
+export function init() {
+	if (building || !OPENAI_ADS_CONVERSIONS_API_KEY) return;
+	void deliverRegistrations();
+	setInterval(() => void deliverRegistrations(), 60_000).unref();
+}
 
 /**
  * Playwright test-only escape hatch.
@@ -49,6 +59,7 @@ interface E2ETestUser {
 	id: string;
 	email: string;
 	isAdmin?: boolean;
+	expiresAt?: number;
 }
 
 function readE2ETestUser(event: RequestEvent): E2ETestUser | null {
@@ -119,6 +130,8 @@ function makeE2EStubSupabase(testUser: E2ETestUser, event: RequestEvent): App.Lo
 				// session to '/') would bounce the just-signed-out browser home instead
 				// of leaving it on the login page.
 				event.cookies.delete('e2e-test-user', { path: '/' });
+				const projectRef = new URL(PUBLIC_SUPABASE_URL).hostname.split('.')[0];
+				event.cookies.delete(`sb-${projectRef}-auth-token`, { path: '/' });
 				return { error: null };
 			},
 			// /auth/reset-password's update action. Accepts any password: what
@@ -165,7 +178,8 @@ const supabaseHandle: Handle = async ({ event, resolve }) => {
             access_token: 'e2e-mock-token',
             refresh_token: 'e2e-mock-refresh',
             expires_in: 3600,
-            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            // The browser compares expiry to detect a refreshed session.
+            expires_at: testUser.expiresAt ?? Math.floor(Date.now() / 1000) + 3600,
             token_type: 'bearer',
             user: syntheticUser
         };

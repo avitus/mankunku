@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planDrumPhrases, freezeDrumPhraseTrace, type DrumPhraseDecision } from '$lib/audio/backing-drum-phrases';
+import { planDrumPhrases, planDrumPhraseBar, freezeDrumPhraseTrace, type DrumPhraseMemory, type DrumPhraseDecision } from '$lib/audio/backing-drum-phrases';
 import { planEnsemble } from '$lib/audio/ensemble-plan';
 import { buildBarInfos, generateDrums, type BarInfo } from '$lib/audio/backing-generation';
 import { BACKING_STYLES, type DrumHitSpec } from '$lib/audio/backing-styles';
@@ -24,6 +24,46 @@ function sourceOf(trace: readonly DrumPhraseDecision[], entry: DrumPhraseDecisio
 }
 
 describe('coordinated drum phrase planning', () => {
+	it('snapshots a displaced source without freezing the caller’s offsets', () => {
+		const offsets: [number, number] = [0, 1.5];
+		const cell = { player: 'piano' as const, bar: 0, offsets, stressed: 1 as 0 | 1 };
+		const bars = fixture();
+		const phrase = { phraseId: 'displaced-snapshot', tempo: 140, beatsPerBar: 4 as const, harmonyEndBeat: 20 };
+		const previous = planDrumPhraseBar({ ...phrase, barIndex: 0, info: bars[0],
+			phraseStartBar: 0, phraseEndBarExclusive: 1 });
+		const { bar } = planDrumPhraseBar({ ...phrase, barIndex: 1, info: bars[1],
+			phraseStartBar: 1, phraseEndBarExclusive: 5, displaced: { cell, shift: 1 } }, previous.memory);
+		offsets[1] = 2;
+		cell.stressed = 0;
+		const source = bar.commentary.hits[0]?.displacedAnswer;
+		expect(source).toEqual({ player: 'piano', bar: 0, offsets: [0, 1.5], stressed: 1 });
+		expect(Object.isFrozen(source)).toBe(true);
+		expect(bar.commentary.sourceOffsets).toBe(source?.offsets);
+	});
+
+	it('closes a delayed eight-bar commentary statement instead of resting on its final bar', () => {
+		let witnesses = 0;
+		for (let seed = 0; seed < 24; seed++) {
+			let memory: DrumPhraseMemory | undefined;
+			const bars = fixture(8);
+			const trace: DrumPhraseDecision[] = [];
+			for (let barIndex = 0; barIndex < 8; barIndex++) {
+				const info: BarInfo = { ...bars[barIndex], ensemble: { ...bars[barIndex].ensemble!,
+					drums: { ...bars[barIndex].ensemble!.drums, maxCommentaryHits: barIndex < 2 ? 0 : 3 } } };
+				const next = planDrumPhraseBar({ phraseId: `delayed-sentence-${seed}`, tempo: 140,
+					beatsPerBar: 4, longerSentences: true, barIndex, info,
+					phraseStartBar: 0, phraseEndBarExclusive: 8, harmonyEndBeat: 32 }, memory);
+				trace.push(next.bar); memory = next.memory;
+			}
+			if (memory?.phrase.motif?.startBar !== 2 || !memory.phrase.motif.gapAfterStatement) continue;
+			witnesses++;
+			expect(trace[3].commentary.reason).toBe('motif_gap');
+			expect(trace[7].commentary.transform).toBe('orchestrate');
+			expect(trace[7].commentary.hits.map(hit => hit.beatOffset)).toEqual(trace[2].commentary.hits.map(hit => hit.beatOffset));
+		}
+		expect(witnesses).toBeGreaterThan(0);
+	});
+
 	it('keeps a recognizable ride cell through a phrase and preserves quarter time and the foot', () => {
 		const plan = planDrumPhrases({ phraseId: 'drum-phrases', tempo: 140, beatsPerBar: 4, bars: fixture() });
 		expect(plan.bars).toHaveLength(32);

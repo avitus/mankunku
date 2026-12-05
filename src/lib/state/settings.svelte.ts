@@ -1,3 +1,4 @@
+import { MIXER_DEFAULTS } from '$lib/audio/mixer-policy';
 import type { InstrumentConfig, BackingInstrument, BackingStyle } from '$lib/types/instruments';
 import type { Tonality } from '$lib/tonality/tonality';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
@@ -25,19 +26,25 @@ function loadSettings() {
 		result.backingStyle = 'swing';
 	}
 	result.tuneBackingStyles = cleanTuneBackingStyles(result.tuneBackingStyles);
+	result.leadSheetHighlight = result.leadSheetHighlight === 'staff-wash' ? 'staff-wash' : 'chord-stroke';
+	result.soloHighlight = result.soloHighlight === 'top-strip' ? 'top-strip' : 'full-bar';
 	result.tuneTempos = cleanTuneTempos(result.tuneTempos);
 	return result;
 }
 
 const defaultSettings = {
 	instrumentId: 'tenor-sax',
+	leadSheetHighlight: 'chord-stroke' as 'chord-stroke' | 'staff-wash',
+	soloHighlight: 'full-bar' as 'full-bar' | 'top-strip',
 	defaultTempo: 100,
-	masterVolume: 0.8,
+	masterVolume: MIXER_DEFAULTS.master,
+	/** Device-local melody balance; cloud volume columns retain their amplitude meaning. */
+	melodyVolume: MIXER_DEFAULTS.melody,
 	metronomeEnabled: true,
-	metronomeVolume: 0.5,
+	metronomeVolume: MIXER_DEFAULTS.click,
 	backingTrackEnabled: false,
 	backingInstrument: 'piano' as BackingInstrument,
-	backingTrackVolume: 0.6,
+	backingTrackVolume: MIXER_DEFAULTS.backing,
 	backingStyle: 'swing' as BackingStyle,
 	/** Personal accompaniment choices for curated and adopted tunes, keyed by stable tune id. */
 	tuneBackingStyles: {} as Record<string, BackingStyle>,
@@ -55,7 +62,7 @@ const defaultSettings = {
 	tonalityOverride: null as Tonality | null,
 	/** User-configured highest concert pitch MIDI. null = instrument default. */
 	highestNote: null as number | null,
-	/** When true, use bleed-filtered notes as the primary score (A/B testing toggle). */
+	/** Legacy field synced for older clients. Current practice uses the backing schedule. */
 	bleedFilterEnabled: false
 };
 
@@ -72,7 +79,8 @@ let settingsHydrationOk = false;
 type Settings = typeof defaultSettings;
 type SettingsKey = keyof Settings;
 type FieldRevisions = Partial<Record<SettingsKey, number>>;
-const settingsKeys = Object.keys(defaultSettings) as SettingsKey[];
+// Device-local audio and chart presentation choices do not enqueue cloud patches.
+const settingsKeys = (Object.keys(defaultSettings) as SettingsKey[]).filter(key => !['melodyVolume', 'leadSheetHighlight', 'soloHighlight'].includes(key));
 
 // Track edits per field: an unsent volume change must not keep a fresh browser's
 // default instrument or push it over the account's instrument on another device.
@@ -84,6 +92,11 @@ let localRev = load<number>(LOCAL_REV_KEY) ?? 0;
 let syncedRev = load<number>(SYNCED_REV_KEY) ?? 0;
 const pendingFields: FieldRevisions = load<FieldRevisions>(PENDING_FIELDS_KEY) ??
 	(localRev > syncedRev ? Object.fromEntries(settingsKeys.map((key) => [key, localRev])) : {});
+// An instrument and its range form one edit, including pending edits from older builds.
+if (pendingFields.instrumentId !== undefined || pendingFields.highestNote !== undefined) {
+	const revision = Math.max(pendingFields.instrumentId ?? 0, pendingFields.highestNote ?? 0);
+	pendingFields.instrumentId = pendingFields.highestNote = revision;
+}
 // Also remember already-sent edits for reads that began BEFORE those edits.
 const lastEdited: FieldRevisions = { ...pendingFields };
 let savedSnapshot: Settings = snapshotSettings();
@@ -92,12 +105,16 @@ function snapshotSettings(): Settings {
 	return JSON.parse(JSON.stringify(settings)) as Settings;
 }
 
-export function saveSettings(supabase?: SupabaseClient<Database>): void {
+/** Persist edits, with explicit fields for resets that must replace a stale cloud value. */
+export function saveSettings(supabase?: SupabaseClient<Database>, explicitFields: readonly SettingsKey[] = []): void {
 	const snapshot = snapshotSettings();
-	const changed = settingsKeys.filter((key) => JSON.stringify(snapshot[key]) !== JSON.stringify(savedSnapshot[key]));
+	const changed = settingsKeys.filter((key) => explicitFields.includes(key) || JSON.stringify(snapshot[key]) !== JSON.stringify(savedSnapshot[key]));
 	// A range reset belongs to the instrument choice, including null → null:
 	// another browser may have saved an explicit range for the previous instrument.
-	if (changed.includes('instrumentId') && !changed.includes('highestNote')) changed.push('highestNote');
+	if (changed.includes('instrumentId') || changed.includes('highestNote')) {
+		if (!changed.includes('instrumentId')) changed.push('instrumentId');
+		if (!changed.includes('highestNote')) changed.push('highestNote');
+	}
 	if (changed.length > 0) {
 		localRev++;
 		for (const key of changed) pendingFields[key] = lastEdited[key] = localRev;
@@ -169,7 +186,8 @@ export async function loadSettingsFromCloud(supabase: SupabaseClient<Database>):
 
 		// Apply cloud values except for fields with unsent edits, or edits made
 		// after this read started (even if a concurrent flush already sent them).
-		const merged = { ...defaultSettings, ...cloudSettings };
+		const merged = { ...defaultSettings, ...cloudSettings, melodyVolume: settings.melodyVolume,
+			leadSheetHighlight: settings.leadSheetHighlight, soloHighlight: settings.soloHighlight };
 		for (const key of settingsKeys) {
 			if (pendingFields[key] !== undefined || readPending[key] !== undefined || (lastEdited[key] ?? 0) > readLocalRev) {
 				Object.assign(merged, { [key]: settings[key] });

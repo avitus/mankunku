@@ -2,6 +2,8 @@
 	import { BACKING_STYLE_IDS, BACKING_STYLE_NAMES } from '$lib/audio/backing-styles';
 	import { tuneBackingStyle } from '$lib/tunes/backing-style';
 	import PdfSourceReview from '$lib/components/tunes/PdfSourceReview.svelte';
+	import SavedPdfSource from '$lib/components/tunes/SavedPdfSource.svelte';
+	import { getTunePdf } from '$lib/persistence/tune-pdf-store';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { tunePath } from '$lib/tunes/tune-slug';
@@ -23,6 +25,7 @@
 	import DurationSelector from '$lib/components/step-entry/DurationSelector.svelte';
 	import PitchEntryPanel from '$lib/components/step-entry/PitchEntryPanel.svelte';
 	import SectionLabelDialog from '$lib/components/tune-entry/SectionLabelDialog.svelte';
+	import { firstBarNumber } from '$lib/music/pickup';
 	import { sectionLabels, sectionGroups } from '$lib/tunes/section-labels';
 	import SectionConfigPanel from '$lib/components/tune-entry/SectionConfigPanel.svelte';
 	import SourceTranspositionSelect from '$lib/components/tunes/SourceTranspositionSelect.svelte';
@@ -147,7 +150,8 @@
 	const formGroups = $derived(sectionGroups(draft));
 	const currentGroup = $derived(formGroups.find(group => group.sectionIdx <= tuneEntry.currentSection && tuneEntry.currentSection < group.endSectionIdx));
 	const currentSectionLabel = $derived(currentGroup?.label ?? 'Music');
-	const currentSectionBar = $derived(currentAbsoluteBar - (currentGroup?.startBar ?? 0) + 1);
+	const groupFirstBar = $derived(currentGroup?.startBar ? 1 : firstBarNumber(draft));
+	const currentSectionBar = $derived(currentAbsoluteBar - (currentGroup?.startBar ?? 0) + groupFirstBar);
 
 	/** Map the buffer selection onto the full-sheet preview's flattened indices. */
 	const previewSelectedIndex = $derived(
@@ -541,6 +545,16 @@
 					currentBar={hasExplicitPosition ? currentAbsoluteBar : undefined}
 					onSelect={jumpToAbsoluteBar}
 				/>
+			{/if}
+			{#if tuneEntry.editingSource === 'imported-pdf' && tuneEntry.editingId}
+				{@const id = tuneEntry.editingId}
+				{@const owner = page.data.user?.id}
+				{#key `${owner ?? ''}/${id}`}
+					<SavedPdfSource
+						title={tuneEntry.title}
+						read={() => getTunePdf(id, tuneEntry.editingPdfUrl ? supabase ?? undefined : undefined, owner)}
+					/>
+				{/key}
 			{/if}
 </div>
 		</div><section class="te-entry-rail" aria-label="Note entry" data-testid="entry-rail" data-tour="tune-entry-rail">

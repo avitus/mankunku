@@ -1,4 +1,5 @@
-import type { SampleLoader, Smolken, SmolkenOptions, SmplrOptions } from 'smplr';
+import { SAMPLE_OPTIONS, SAMPLE_CHANNEL_REFERENCE } from './mixer-policy';
+import type { SampleLoader, Smolken, SmolkenOptions, SmplrOptions, SmplrPreset } from 'smplr';
 import { normalizeBackingBassPresetWithStatus } from './backing-bass-samples';
 
 /** Equal-dB best-fit measured compensation after correcting layered selection. */
@@ -12,25 +13,25 @@ export const BACKING_BASS_SELECTION_GAIN = 7.74;
  * insert, including disconnection when an outer caller cancels a stale load.
  */
 export async function loadBackingBass(context: BaseAudioContext, Bass: typeof Smolken,
-	options: SmolkenOptions & SmplrOptions & { loader: SampleLoader }): Promise<Smolken> {
+	options: SmolkenOptions & SmplrOptions & { loader: SampleLoader },
+	preparePreset?: (preset: SmplrPreset) => void): Promise<Smolken> {
 	let recognized = false;
 	const loader: SampleLoader = {
 		load(preset, loadOptions) {
 			recognized = normalizeBackingBassPresetWithStatus(preset).recognized;
+			preparePreset?.(preset);
 			return typeof loadOptions === 'function'
 				? options.loader.load(preset, loadOptions)
 				: options.loader.load(preset, loadOptions);
 		}
 	};
-	const bass = new Bass(context, { ...options, loader });
+	const bass = new Bass(context, { ...options, ...SAMPLE_OPTIONS, loader });
 	let gain: GainNode | undefined;
 	try {
 		await bass.load;
-		if (recognized) {
-			gain = context.createGain();
-			gain.gain.value = BACKING_BASS_SELECTION_GAIN;
-			bass.output.addInsert(gain);
-		}
+		gain = context.createGain();
+		gain.gain.value = (recognized ? BACKING_BASS_SELECTION_GAIN : 1) * SAMPLE_CHANNEL_REFERENCE;
+		bass.output.addInsert(gain);
 		return bass;
 	} catch (error) {
 		// The gain may exist before a failed addInsert connected it. Neither a

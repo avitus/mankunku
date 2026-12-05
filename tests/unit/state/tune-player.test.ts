@@ -58,6 +58,7 @@ describe('tune desk playback', () => {
 		audio.playPhrase.mockImplementation(() => new Promise<void>(resolve => finish = resolve));
 		player.setTempo(120);
 		player.playHead = false;
+		player.playOutro = false;
 		const started = player.toggle(tune, 'swing', 2);
 		await vi.waitFor(() => expect(audio.playPhrase).toHaveBeenCalled());
 		const callbacks = audio.playPhrase.mock.calls[0][3];
@@ -83,6 +84,7 @@ describe('tune desk playback', () => {
 		audio.playPhrase.mockImplementation(() => new Promise<void>(resolve => finish = resolve));
 		player.setTempo(120);
 		player.playHead = false;
+		player.playOutro = false;
 		const started = player.toggle(tune, 'swing', 2);
 		await vi.waitFor(() => expect(audio.playPhrase).toHaveBeenCalled());
 		expect(audio.playPhrase.mock.calls[0][0].notes).toEqual([]);
@@ -138,7 +140,10 @@ describe('tune desk playback', () => {
 			audio.getAudibleTransportSeconds.mockReturnValue(seconds);
 			callbacks.onStarted();
 		};
+		at(0.5);
+		expect(player.countingIn).toBe(true);
 		at(2.2);
+		expect(player.countingIn).toBe(false);
 		expect(player.phase).toBe('head');
 		at(4.98); // Just before the two-beat return.
 		expect(player.showSoloChart).toBe(false);
@@ -264,9 +269,20 @@ describe('tune desk playback', () => {
 		finish();
 		await started;
 	});
+	it('uses the selected melody feel without the band and restores the style grid with backing', () => {
+		const player = new TunePlayer();
+		player.toggleFeel('bossa-nova');
+		expect(player.swingFor('bossa-nova')).toBe(settings.swing);
+		player.setBacking(true);
+		expect(player.swingFor('bossa-nova')).toBe(0.5);
+		player.setBacking(false);
+		expect(player.swingFor('bossa-nova')).toBe(settings.swing);
+	});
+
 	it.each([['bossa-nova', 0.5], ['ballad', 0.53], ['straight', 0.5], ['swing', 0.62]] as const)(
 		'passes saved %s to the production engine with matching melody feel', async (style, swing) => {
 			player.backing = true;
+			player.melody = true;
 			await player.toggle(tune, style);
 			expect(audio.playPhrase).toHaveBeenCalledWith(
 				expect.objectContaining({ notes: expect.any(Array) }),
@@ -280,7 +296,7 @@ describe('tune desk playback', () => {
 	it.each([true, false])('uses melody and metronome switches without removing the jam head (%s)', async (enabled) => {
 		player.melody = enabled;
 		player.metronome = enabled;
-		await player.toggle(tune, 'swing', 1);
+		await expect(player.toggle(tune, 'swing', 1)).resolves.toBe(true);
 		expect(audio.playPhrase.mock.calls[0][1]).toMatchObject({ metronomeEnabled: enabled });
 		expect(audio.playPhrase.mock.calls[0][3]).toMatchObject({ skipMelody: !enabled });
 		// Notes for both heads remain in the plan even when their audio is muted.
@@ -288,9 +304,11 @@ describe('tune desk playback', () => {
 	});
 	it.each([true, false])('keeps tune melody at normal demo level (backing %s)', async (backing) => {
 		player.backing = backing;
+		player.melody = true;
 		await player.toggle(tune, 'swing');
-		expect(audio.playPhrase.mock.calls[0][3].melodyLevel ?? 1).toBe(1);
-		expect(audio.playPhrase.mock.calls[0][1]).toMatchObject({ backingOutputLevel: 4, backingTrackVolume: settings.backingTrackVolume });
+		expect(audio.playPhrase.mock.calls[0][1]).not.toHaveProperty('backingOutputLevel');
+ expect(audio.playPhrase.mock.calls[0][3]).not.toHaveProperty('melodyLevel');
+		expect(audio.playPhrase.mock.calls[0][1]).toMatchObject({ backingTrackVolume: settings.backingTrackVolume });
 	});
 	it('keeps the saved feel with backing off and supports a backing-only pass', async () => {
 		player.melody = false;
@@ -305,7 +323,7 @@ describe('tune desk playback', () => {
 		await vi.waitFor(() => expect(audio.loadInstrument).toHaveBeenCalled());
 		player.dispose();
 		loaded();
-		await started;
+		await expect(started).resolves.toBe(false);
 		expect(audio.playPhrase).not.toHaveBeenCalled();
 		expect(player.busy).toBe(false);
 	});
@@ -344,8 +362,7 @@ describe('tune desk playback', () => {
 		finish();
 		await started;
 	});
-	// playPhrase's lead-in is timeSignature[0] QUARTER notes: in 6/8 that is
-	// two printed bars, not one (CodeRabbit on #284).
+	// A count-in now follows the printed meter: six eighths, three quarters.
 	it('waits out the whole lead-in in compound meter', async () => {
 		const sixEight: Tune = {
 			...tune, timeSignature: [6, 8],
@@ -353,7 +370,7 @@ describe('tune desk playback', () => {
 		};
 		let finish!: () => void;
 		audio.playPhrase.mockImplementation(() => new Promise<void>(resolve => finish = resolve));
-		player.setTempo(120); // lead-in = 6 quarters = 3 s; a 6/8 bar = 1.5 s
+		player.setTempo(120); // lead-in = 3 quarters = 1.5 s; a 6/8 bar = 1.5 s
 		const started = player.toggle(sixEight, 'swing');
 		await vi.waitFor(() => expect(audio.playPhrase).toHaveBeenCalled());
 		const callbacks = audio.playPhrase.mock.calls[0][3];
@@ -363,9 +380,9 @@ describe('tune desk playback', () => {
 			callbacks.onStarted();
 			return player.chartBar;
 		};
-		expect(at(2.5)).toBeNull();
-		expect(at(3.3)).toBeCloseTo(0.2);
-		expect(at(4.6)).toBeCloseTo(1.0667, 3);
+		expect(at(1.4)).toBeNull();
+		expect(at(1.8)).toBeCloseTo(0.2);
+		expect(at(3.1)).toBeCloseTo(1.0667, 3);
 		finish();
 		await started;
 	});
@@ -392,12 +409,12 @@ describe('tune desk playback', () => {
 			callbacks.onStarted();
 			return player.chartBar;
 		};
-		expect(at(2.5)).toBeNull(); // still in the second count bar
+		expect(at(1.4)).toBeNull(); // still in the second count bar
 		expect(at(8 / 3 + 0.4)).toBeCloseTo(0.3); // the form's first bar
 		finish();
 		await started;
 	});
-	it('maps repeated notes to the printed chart and ignores callbacks after stop', async () => {
+	it('maps repeated notes and reports cancellation when changing Melody stops the pass', async () => {
 		let finish!: () => void;
 		audio.playPhrase.mockImplementation(() => new Promise<void>(resolve => finish = resolve));
 		const started = player.toggle(tune, 'swing');
@@ -405,10 +422,10 @@ describe('tune desk playback', () => {
 		const callbacks = audio.playPhrase.mock.calls[0][3];
 		callbacks.onNote({ sourceIndex: 1 });
 		expect(player.cursorIndex).toBe(0);
-		player.stop();
+		player.setMelody(false);
 		callbacks.onNote({ sourceIndex: 1 });
 		expect(player.cursorIndex).toBeNull();
 		finish();
-		await started;
+		await expect(started).resolves.toBe(false);
 	});
 });

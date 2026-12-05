@@ -1,3 +1,6 @@
+import { quarterBeatsPerBar } from '$lib/tunes/meter';
+import { setMixerLevels } from './mixer';
+import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS, SAMPLE_CHANNEL_REFERENCE, SOUNDFONT_REFERENCE } from './mixer-policy';
 /**
  * Phrase playback engine.
  *
@@ -17,10 +20,10 @@
 import type { Phrase } from '$lib/types/music';
 import type { PlaybackOptions } from '$lib/types/audio';
 import type { BackingInstrument } from '$lib/types/instruments';
-import { fractionToFloat } from '$lib/music/intervals';
+import { addFractions, compareFractions, fractionToFloat } from '$lib/music/intervals';
 import { applySwingToBeats } from '$lib/music/swing';
-import { initAudio, getMasterGain, setMasterVolume } from './audio-context';
-import { scheduleMetronome, disposeMetronome, warmUpMetronome, setMetronomeVolume } from './metronome';
+import { initAudio, getMelodyGain, setMasterVolume } from './audio-context';
+import { scheduleMetronome, continueMetronome, disposeMetronome, warmUpMetronome, setMetronomeVolume } from './metronome';
 import {
 	loadBackingInstruments,
 	startBackingTrack,
@@ -31,8 +34,10 @@ import {
 	canPlayDrum,
 	muteBackingParts,
 	playBackingHitsNow,
+	playCountOff,
 	prepareBackingSection
 } from './backing-track';
+import { scheduleBoundaryEvents } from './boundary-events';
 import { COUNT_IN_VOICE, drumCountInHits } from './drum-count-in';
 import {
 	codaPhrase,
@@ -42,13 +47,16 @@ import {
 	splitLoopEvents,
 	type LoopRegion
 } from './phrase-loop';
+import { loadConcertInstrument } from './concert-instruments';
 import { loadSampleLayer } from './sample-loader';
 import { layerToBuffers, getTuneCorrection, type SampleMap } from './sample-maps';
 import {
 	instrumentVoice,
+	melodyGainAdjustment,
 	chooseVibratoStyle,
 	vibratoDelaySwingSeconds,
 	vibratoEnvelope,
+	type InstrumentVoice,
 	type VibratoProfile,
 	type VibratoBreakpoint
 } from './instrument-voices';
@@ -91,6 +99,8 @@ export interface PlaybackNoteEvent {
 let tone: ToneModule | null = null;
 /** SoundFont instrument (used when no custom samples available) */
 let instrument: SmplrSoundfont | null = null;
+let concertPlayer: Awaited<ReturnType<typeof loadConcertInstrument>> | null = null;
+let loadedInstrumentId: string | undefined;
 /** Custom sample layers for velocity switching */
 let samplerPiano: SmplrSampler | null = null;
 let samplerForte: SmplrSampler | null = null;
@@ -148,16 +158,14 @@ async function getTone(): Promise<ToneModule> {
  * note by `shapeVibrato`) into the voice's warmth lowpass, which rolls off
  * the harsh top of the recordings.
  *
- * For custom samples: effects are inserted between the mix node and master gain.
+ * For custom samples: effects are inserted between the mix node and Melody input.
  * For SoundFont: effects are added as inserts on the instrument's output channel.
  */
-function setupJazzExpression(audioCtx: AudioContext, instrumentId: string): void {
+function setupJazzExpression(audioCtx: AudioContext, voice: InstrumentVoice): void {
 	cleanupJazzExpression();
 
 	const hasCustomSamples = mixNode !== null;
 	if (!hasCustomSamples && !instrument) return;
-
-	const voice = instrumentVoice(instrumentId);
 
 	warmthFilter = audioCtx.createBiquadFilter();
 	warmthFilter.type = 'lowpass';
@@ -165,6 +173,7 @@ function setupJazzExpression(audioCtx: AudioContext, instrumentId: string): void
 	warmthFilter.Q.value = 0.7; // Gentle slope, no resonance peak
 
 	melodyTrim = audioCtx.createGain();
+	melodyTrim.gain.value = hasCustomSamples ? SAMPLE_CHANNEL_REFERENCE : SOUNDFONT_REFERENCE;
 	warmthFilter.connect(melodyTrim);
 
 	vibratoDelay =audioCtx.createDelay(VIBRATO_BASE_DELAY_SECONDS * 2);
@@ -189,12 +198,12 @@ function setupJazzExpression(audioCtx: AudioContext, instrumentId: string): void
 	);
 
 	if (hasCustomSamples) {
-		// Custom samples: insert effects between mix node and master gain.
+		// Custom samples: insert effects between mix node and Melody input.
 		// Both velocity-layer samplers route to mixNode, so one effect
 		// chain covers all notes regardless of which layer triggered.
 		mixNode!.disconnect();
 		mixNode!.connect(vibratoDelay);
-		melodyTrim.connect(getMasterGain());
+		melodyTrim.connect(getMelodyGain());
 	} else {
 		// SoundFont: add as insert on the instrument's output channel.
 		instrument!.output.addInsert({
@@ -273,6 +282,9 @@ function cleanupJazzExpression(): void {
  * argument-less disconnects, which never throw.
  */
 function cleanupInstruments(): void {
+	concertPlayer?.disconnect();
+	concertPlayer = null;
+	loadedInstrumentId = undefined;
 	if (samplerPiano) {
 		samplerPiano.disconnect();
 		samplerPiano = null;
@@ -305,9 +317,9 @@ async function loadCustomSamples(
 	const { Sampler } = await import('smplr');
 	if (loadId !== currentLoadId) return false;
 
-	// Mix node: both velocity layers feed into this, then through effects to master gain
+	// Mix node: both velocity layers feed into this, then through effects to Melody input
 	const newMixNode = audioCtx.createGain();
-	newMixNode.connect(getMasterGain());
+	newMixNode.connect(getMelodyGain());
 
 	let newPiano: SmplrSampler | null = null;
 	let newForte: SmplrSampler | null = null;
@@ -316,7 +328,7 @@ async function loadCustomSamples(
 		// Explicit defaults required — smplr's samplerToSmplrJson puts
 		// options.detune/decayTime/lpfCutoffHz into json.defaults, and
 		// undefined values clobber PARAM_DEFAULTS via object spread.
-		const samplerDefaults = { detune: 0, decayTime: 0.3, lpfCutoffHz: 20000 };
+		const samplerDefaults = { ...SAMPLE_OPTIONS, detune: 0, decayTime: 0.3, lpfCutoffHz: 20000 };
 		newPiano = new Sampler(audioCtx, {
 			buffers: loadSampleLayer(layerToBuffers(sampleMap.piano)),
 			destination: newMixNode,
@@ -355,15 +367,17 @@ async function loadCustomSamples(
 /**
  * Load a SoundFont instrument (fallback when no custom samples available).
  */
-async function loadSoundfont(audioCtx: AudioContext, instrumentId: string, loadId: number): Promise<void> {
+async function loadSoundfont(audioCtx: AudioContext, voice: InstrumentVoice, loadId: number): Promise<void> {
 	const { Soundfont } = await import('smplr');
 	if (loadId !== currentLoadId) return;
 
 	const newInstrument = new Soundfont(audioCtx, {
-		instrument: instrumentVoice(instrumentId).soundfont,
+		...SOUNDFONT_OPTIONS,
+		instrument: voice.soundfont,
+		loopDataUrl: voice.soundfontLoopUrl,
 		kit: 'MusyngKite',
 		loadLoopData: true,
-		destination: getMasterGain()
+		destination: getMelodyGain()
 	});
 	await newInstrument.load;
 
@@ -376,10 +390,8 @@ async function loadSoundfont(audioCtx: AudioContext, instrumentId: string, loadI
 }
 
 /**
- * Load an instrument with jazz expression processing.
- *
- * Uses the voice's custom multi-sampled recordings when it has them (the
- * saxes), falling back to its MusyngKite SoundFont otherwise or on load error.
+ * Load the selected melody voice for practice, auditions and session replays.
+ * Horns use their expression chain, with a SoundFont fallback for sax samples.
  */
 export async function loadInstrument(
 	instrumentId: string = 'tenor-sax',
@@ -396,21 +408,30 @@ export async function loadInstrument(
 
 	cleanupInstruments();
 
-	// Try custom samples first, fall back to SoundFont
-	const sampleMap = instrumentVoice(instrumentId).samples;
-	if (sampleMap) {
-		const loaded = await loadCustomSamples(audioCtx, sampleMap, loadId);
+	const voice = instrumentVoice(instrumentId);
+	if (typeof voice === 'string') {
+		const player = await loadConcertInstrument(audioCtx, getMelodyGain(), voice);
+		if (loadId !== currentLoadId) {
+			player.disconnect();
+			return;
+		}
+		const trim = audioCtx.createGain();
+		trim.gain.value = melodyGainAdjustment(instrumentId, false);
+		player.output.addInsert(trim);
+		concertPlayer = player;
+	} else {
+		const sampled = voice.samples && await loadCustomSamples(audioCtx, voice.samples, loadId);
 		if (loadId !== currentLoadId) return;
-		if (!loaded) {
-			await loadSoundfont(audioCtx, instrumentId, loadId);
+		if (!sampled) {
+			await loadSoundfont(audioCtx, voice, loadId);
 			if (loadId !== currentLoadId) return;
 		}
-	} else {
-		await loadSoundfont(audioCtx, instrumentId, loadId);
-		if (loadId !== currentLoadId) return;
+		setupJazzExpression(audioCtx, voice);
+		if (melodyTrim) {
+			melodyTrim.gain.value *= melodyGainAdjustment(instrumentId, !!voice.samples && !sampled);
+		}
 	}
-
-	setupJazzExpression(audioCtx, instrumentId);
+	loadedInstrumentId = instrumentId;
 
 	// Load backing track instruments in parallel with metronome warmup
 	// Backing track load is best-effort — failures must not block playback
@@ -427,8 +448,9 @@ export async function loadInstrument(
 /**
  * Check if an instrument is loaded and ready.
  */
-export function isInstrumentLoaded(): boolean {
-	return instrument !== null || (samplerPiano !== null && samplerForte !== null);
+export function isInstrumentLoaded(instrumentId?: string): boolean {
+	if (instrumentId !== undefined && instrumentId !== loadedInstrumentId) return false;
+	return concertPlayer !== null || instrument !== null || (samplerPiano !== null && samplerForte !== null);
 }
 
 /**
@@ -437,6 +459,10 @@ export function isInstrumentLoaded(): boolean {
  * and applies per-note tuning corrections from the SFZ mapping.
  */
 function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void {
+	if (concertPlayer) {
+		concertPlayer.start({ note: event.midi, velocity: event.velocity, time: event.time, duration: event.duration });
+		return;
+	}
 	shapeVibrato(event.time, event.duration, event.release);
 	if (activeSampleMap && samplerPiano && samplerForte) {
 		// Layer + tuning are chosen from the intended (un-humanized) velocity so
@@ -467,6 +493,7 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 
 /** Stop all ringing notes on the active instrument. */
 function stopNotes(): void {
+	concertPlayer?.stop();
 	samplerPiano?.stop();
 	samplerForte?.stop();
 	instrument?.stop();
@@ -540,7 +567,7 @@ export function phraseToEvents(
 	tempo: number,
 	swing: number,
 	ppq: number,
-	{ performed = false }: { performed?: boolean } = {}
+	{ performed = false, tongueRepeats = false }: Pick<PhrasePlaybackOpts, 'performed' | 'tongueRepeats'> = {}
 ): PlaybackEvent[] {
 	// Rest-skip + tie-merge into sounding notes, then compute per-note musical
 	// expression (dynamics + articulation). The expression pass NEVER touches
@@ -559,6 +586,23 @@ export function phraseToEvents(
 		const gridTicks = Math.round(swungBeats * ppq);
 		const ticks = performed ? gridTicks : humanizeTiming(gridTicks, ppq, tempo);
 		const notatedSeconds = fractionToFloat(s.duration) * 4 * (60 / tempo);
+
+		const prev = sounding[k - 1];
+		if (tongueRepeats && !performed && prev?.pitch === s.pitch &&
+			compareFractions(addFractions(prev.offset, prev.duration), s.offset) === 0) {
+			// Fade the preceding sample into the new reed attack. Use the actual
+			// swung, humanized interval: a short upbeat can otherwise ring right
+			// across the downbeat. Tied continuations already form one event.
+			const prior = events[k - 1];
+			const interval = (ticks - prior.ticks) * 60 / (ppq * tempo);
+			if (interval > 0) {
+				const lead = Math.min(0.022, interval * 0.12);
+				prior.duration = Math.min(prior.duration, interval - lead);
+				// Let some tone carry through the attack, even on a fast upbeat.
+				const fadeBeforeAttack = interval - prior.duration;
+				prior.release = Math.min(prior.release, fadeBeforeAttack * 1.5 + lead / 2);
+			}
+		}
 
 		events.push({
 			time: `${ticks}i`,
@@ -625,7 +669,7 @@ export function getPhraseEndTicks(
 			return Math.round(melodyEndBeats * ppq) + ppq;
 		}
 	}
-	const barTicks = phrase.timeSignature[0] * ppq;
+	const barTicks = printedBarTicks(phrase.timeSignature, ppq);
 	return getPhraseBars(phrase) * barTicks + ppq;
 }
 
@@ -636,7 +680,7 @@ export function getPhraseEndTicks(
  * rely on note durations alone.
  */
 function getPhraseBars(phrase: Phrase): number {
-	const beatsPerBar = phrase.timeSignature[0];
+	const beatsPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	let maxEndBeat = 0;
 	for (const note of phrase.notes) {
 		const startBeat = fractionToFloat(note.offset) * 4;
@@ -672,6 +716,8 @@ function getPhraseBars(phrase: Phrase): number {
  * `onStarted` is added to the freshly-started transport and will fire.
  */
 export interface PhrasePlaybackOpts {
+	/** Give adjacent untied unisons a soft re-attack in a sax ear-training call. */
+	tongueRepeats?: boolean;
 	skipMelody?: boolean;
 	/** The phrase is a recorded performance: play its timing as written (see `phraseToEvents`). */
 	performed?: boolean;
@@ -683,10 +729,12 @@ export interface PhrasePlaybackOpts {
 	resolveAtMelodyEnd?: boolean;
 	/** After initial transport start, or after a continuation installs its backing schedule. */
 	onStarted?: () => void;
+	/** Audio-clock bounds of the demonstration, after its count-in and before the player enters. */
+	onDemonstration?: (start: number, duration: number) => void;
 	/** Override the computed start tick for scheduleNextPhrase (ensures
 	 *  caller and playback agree on the exact bar boundary). */
 	startTick?: number;
-	/** Audio time for a seamless, backing-only continuation at startTick. */
+	/** Audio time of a joined downbeat whose transport tick has already fired. */
 	boundaryTime?: number;
 	/**
 	 * Fired once per sounding melody note, on the UI thread at the audible
@@ -715,14 +763,6 @@ export interface PhrasePlaybackOpts {
 	 * through it as its last bar, and the band still enters after it.
 	 */
 	countIn?: { bars: number; drums: boolean; pickup?: boolean };
-	/**
-	 * Linear gain on the melody under the band for this take (playPhrase only).
-	 * Omitted, or with no band able to play, it returns to unity: a level set for
-	 * a tune never carries into the next caller's demo, and a band that failed to
-	 * load does not leave the melody quiet on its own. A continuation keeps the
-	 * take's level.
-	 */
-	melodyLevel?: number;
 }
 
 /**
@@ -731,13 +771,12 @@ export interface PhrasePlaybackOpts {
  * count in by tempo, drum-count-in.ts); silent when no click or drummer is
  * asked for. A chart cursor reading the transport clock subtracts the
  * lead-in, or it marks the bar after the music.
- * The engine's bar is `timeSignature[0]` QUARTER notes, so in 6/8 the
- * lead-in spans two printed bars.
+ * The lead-in follows printed bars: 6/8 lasts three quarter notes on the BPM clock.
  */
 export const PHRASE_LEAD_IN_BARS = 1;
 
 let backingPerformanceSeed = 0;
-function newBackingPerformanceSeed(): number {
+export function newBackingPerformanceSeed(): number {
  return globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ?? Math.floor(Math.random() * 0x100000000);
 }
 
@@ -788,11 +827,10 @@ export async function playPhrase(
 	stopPlaybackResources(Tone);
 
 	const backingWillPlay = (options.backingTrackEnabled ?? false) && isBackingLoaded();
-	if (melodyTrim) melodyTrim.gain.value = backingWillPlay ? opts.melodyLevel ?? 1 : 1;
 
 	// Configure transport
 	transport.bpm.value = options.tempo;
-	transport.timeSignature = phrase.timeSignature[0];
+	transport.timeSignature = quarterBeatsPerBar(phrase.timeSignature);
 
 	// Swing is applied per-note in `phraseToEvents` so triplets stay
 	// immune. Keep Transport.swing at 0 so Tone.js does not double-shift
@@ -800,7 +838,7 @@ export async function playPhrase(
 	transport.swing = 0;
 
 	const ppq = transport.PPQ;
-	const beatsPerBar = phrase.timeSignature[0];
+	const beatsPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	const barTicks = beatsPerBar * ppq;
 	const skipMelody = opts.skipMelody ?? false;
 	const loopBacking = opts.loopBacking ?? keepMetronome;
@@ -817,7 +855,7 @@ export async function playPhrase(
 	// Offset by 1 bar so the metronome plays a count-in first — this lets
 	// the Transport's audio scheduling stabilise before the melody starts,
 	// preventing the perceived tempo glitch on the first phrase.
-	const events = skipMelody ? [] : phraseToEvents(phrase, options.tempo, options.swing, ppq, { performed: opts.performed });
+	const events = skipMelody ? [] : phraseToEvents(phrase, options.tempo, options.swing, ppq, opts);
 	const onNote = opts.onNote;
 	/** Sound one melody note and, at its audible moment, report it to the cursor. */
 	const playMelodyEvent = (time: number, event: PlaybackEvent): void => {
@@ -881,20 +919,21 @@ export async function playPhrase(
 	// The count-off triggers the kit near-now, so a kit that failed to preload,
 	// or could not decode the count's voice, counts in silence; the click keeps
 	// the count then.
+	setMixerLevels({ click: options.metronomeVolume });
 	const drumsCountIn = (opts.countIn?.drums ?? false) && isBackingLoaded()
 		&& canPlayDrum(COUNT_IN_VOICE);
 	if (options.metronomeEnabled && !(backingWillPlay && drumsCountIn)) {
 		await setMetronomeVolume(options.metronomeVolume);
 		if (scheduleId !== currentScheduleId) return;
 		if (backingWillPlay) {
-			await scheduleMetronome(beatsPerBar, countBars, 0, isStillCurrent); // count-in bars only
+			await scheduleMetronome(phrase.timeSignature[0], countBars, 0, isStillCurrent, phrase.timeSignature[1]); // count-in bars only
 		} else if (keepMetronome || loop) {
 			// Loop indefinitely — will keep playing during recording, or until
 			// a looping form's last pass disposes it
-			await scheduleMetronome(beatsPerBar, null, 0, isStillCurrent);
+			await scheduleMetronome(phrase.timeSignature[0], null, 0, isStillCurrent, phrase.timeSignature[1]);
 		} else {
 			const bars = getPhraseBars(phrase) + leadInBars;
-			await scheduleMetronome(beatsPerBar, bars, 0, isStillCurrent);
+			await scheduleMetronome(phrase.timeSignature[0], bars, 0, isStillCurrent, phrase.timeSignature[1]);
 		}
 		if (scheduleId !== currentScheduleId) return;
 	}
@@ -903,10 +942,15 @@ export async function playPhrase(
 	if (options.backingTrackEnabled && isBackingLoaded()) {
 		// A looping form's band enters on bar 1 and loops on the form alone —
 		// the pickup is the melody's, played once over the count.
+		// Finite jams have the same entrance. Slice their silent pickup out of
+		// the band's score, including form metadata, and keep its transport delay.
+		const finitePickup = !loop && opts.countIn?.pickup;
+		const backingPhrase = finitePickup
+			? loopBodyPhrase(phrase, { startBar: 1, endBar: getPhraseBars(phrase) }) : phrase;
 		await (loop
 			? scheduleBackingTrack(loopBodyPhrase(phrase, loop), options, loopStartTicks, true, isStillCurrent, undefined,
 				(loop.endBar - loop.startBar) * printedBarTicks(phrase.timeSignature, ppq))
-			: scheduleBackingTrack(phrase, options, formStartTicks, loopBacking, isStillCurrent));
+			: scheduleBackingTrack(backingPhrase, options, formStartTicks + (finitePickup ? barTicks : 0), loopBacking, isStillCurrent));
 		if (scheduleId !== currentScheduleId) return;
 		// The way out is decided inside Tone's tick dispatch, where an await
 		// would miss its downbeat, so its band is generated now.
@@ -921,10 +965,10 @@ export async function playPhrase(
 	// kit near-now (playBackingHitsNow's contract), so a stop cancels the
 	// rest of the count with the transport.
 	if (drumsCountIn) {
-		for (const hit of drumCountInHits(countBars, beatsPerBar, ppq)) {
+		for (const hit of drumCountInHits(countBars, phrase.timeSignature[0], ppq, phrase.timeSignature[1])) {
 			transport.scheduleOnce((time) => {
 				if (scheduleId !== currentScheduleId) return;
-				playBackingHitsNow([{ kind: 'drum', drum: hit.drum, velocity: hit.velocity }], time);
+				playCountOff(hit.velocity, time);
 			}, `${hit.tick}i`);
 		}
 	}
@@ -933,6 +977,11 @@ export async function playPhrase(
 	// whole-bar vs melody-end semantics.
 	const resolveAtMelodyEnd = (opts.resolveAtMelodyEnd ?? false) && !skipMelody;
 	const endTick = formStartTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
+	if (opts.onDemonstration && !skipMelody) {
+		transport.scheduleOnce(time => {
+			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, (endTick - formStartTicks) * 60 / (ppq * options.tempo));
+		}, `${formStartTicks}i`);
+	}
 
 	return new Promise<void>((resolve) => {
 		if (scheduleId !== currentScheduleId) {
@@ -1081,7 +1130,7 @@ export async function scheduleNextPhrase(
 		onStopCallback = null;
 	}
 
-	// Dispose previous phrase part (metronome sequence is untouched)
+	// Dispose the previous phrase part. The click keeps playing through the handoff.
 	if (currentPart) {
 		currentPart.dispose();
 		currentPart = null;
@@ -1093,7 +1142,7 @@ export async function scheduleNextPhrase(
 	// When the caller supplies startTick, use it directly so the backing
 	// track lands on the exact same bar boundary the caller computed
 	// synchronously (before the await introduced by this async function).
-	const beatsPerBar = phrase.timeSignature[0];
+	const beatsPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	const ticksPerBar = beatsPerBar * ppq;
 	let nextBarTicks: number;
 	if (opts.startTick != null) {
@@ -1106,11 +1155,13 @@ export async function scheduleNextPhrase(
 		}
 	}
 
+	if (options.metronomeEnabled) continueMetronome(phrase.timeSignature, nextBarTicks);
+
 	// Swing is applied per-note inside phraseToEvents (triplet-safe).
 	if (!skipMelody) {
-		const events = phraseToEvents(phrase, options.tempo, options.swing, ppq, { performed: opts.performed });
+		const events = phraseToEvents(phrase, options.tempo, options.swing, ppq, opts);
 		const onNote = opts.onNote;
-		currentPart = new Tone.Part((time, event) => {
+		const playMelody = (time: number, event: PlaybackEvent) => {
 			startNote({ ...event, time });
 			if (onNote) {
 				const info: PlaybackNoteEvent = {
@@ -1123,7 +1174,12 @@ export async function scheduleNextPhrase(
 					if (scheduleId === currentScheduleId) onNote(info);
 				}, time);
 			}
-		}, events);
+		};
+		const boundary = opts.boundaryTime === undefined ? undefined : {
+			audioTime: opts.boundaryTime, startTick: nextBarTicks, throughTick: transport.ticks,
+			secondsPerTick: 60 / options.tempo / ppq
+		};
+		currentPart = new Tone.Part(playMelody, scheduleBoundaryEvents(events, playMelody, boundary));
 		currentPart.start(`${nextBarTicks}i`);
 	}
 
@@ -1152,6 +1208,17 @@ export async function scheduleNextPhrase(
 	// whole-bar vs melody-end semantics.
 	const resolveAtMelodyEnd = (opts.resolveAtMelodyEnd ?? false) && !skipMelody;
 	const endTicks = nextBarTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
+	if (opts.onDemonstration && !skipMelody) {
+		const duration = (endTicks - nextBarTicks) * 60 / (ppq * options.tempo);
+		const notify = (time: number) => {
+			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, duration);
+		};
+		if (opts.boundaryTime !== undefined && nextBarTicks <= transport.ticks) {
+			notify(opts.boundaryTime);
+		} else {
+			transport.scheduleOnce(notify, `${nextBarTicks}i`);
+		}
+	}
 
 	return new Promise<void>((resolve) => {
 		if (scheduleId !== currentScheduleId) {

@@ -49,12 +49,13 @@ User preferences. **Persisted** to localStorage under the logical key `settings`
 export const settings = $state({
   instrumentId: 'tenor-sax',                  // 'soprano-sax' | 'tenor-sax' | 'alto-sax' | 'trumpet'
   defaultTempo: 100,                          // BPM
-  masterVolume: 0.8,                          // 0-1
+  masterVolume: 0.8,                         // 0-1 listening amplitude, after output protection
+  melodyVolume: 1,                           // 0-1 amplitude; device-local, excluded from cloud sync
   metronomeEnabled: true,
-  metronomeVolume: 0.5,                       // 0-1 mix position; METRONOME_TRIM (0.6) applies underneath
+  metronomeVolume: 0.5,                       // 0-1 Click amplitude, including count-off; fixed source calibration underneath
   backingTrackEnabled: false,
   backingInstrument: 'piano' as BackingInstrument,
-  backingTrackVolume: 0.6,                    // 0-1
+  backingTrackVolume: 0.6,                    // 0-1 Backing amplitude, applied after compression
   backingStyle: 'swing' as BackingStyle,      // 'swing' | 'bossa-nova' | 'ballad' | 'straight'
   swing: 0.62,                                // Swing ratio (0.5 = straight, 0.8 = heavy). Default is a
                                               // moderate jazz swing, not straight; exactly 0.50 is also
@@ -63,9 +64,11 @@ export const settings = $state({
   onboardingComplete: false,
   tonalityOverride: null as Tonality | null,  // override for daily tonality
   highestNote: null as number | null,         // concert-pitch MIDI ceiling; null = instrument default
-  bleedFilterEnabled: false                   // A/B toggle for bleed-filtered scoring
+  bleedFilterEnabled: false                   // legacy field for older clients
 });
 ```
+
+Volume settings store linear amplitudes, not dial positions; the UI uses the shared 60 dB fader law from `mixer-policy.ts`. Account hydration preserves `melodyVolume` on the current device, and a Melody-only edit creates no cloud patch. See [Shared mixer API](./audio.md#mixer-policyts-and-mixerts).
 
 Swing is clamped to `STRAIGHT_SWING`–`MAX_SWING` (0.5–0.8) and an unknown `backingStyle` falls back to `'swing'` on every load, local or cloud.
 
@@ -844,7 +847,7 @@ export const tourState = $state({
 | `ear-training-flow.ts` · `decideNext({ scoreOverall, failCount, passThreshold }) → NextDecision` | `{ action: 'advance' \| 'retry', nextFailCount }`: a pass always advances; a miss retries the same phrase exactly once, and a second consecutive miss advances anyway so the user is never stuck. Pass the *authoritative* (post-replay-rescore) score, or the retry won't match the score on screen |
 | `ear-training-flow.ts` · `resolveBoundPhrase({ looping, current, licks, index }) → BoundPhraseResult` | Which phrase the session binds: frozen while `looping` (a practice loop, including the gap before a pending retry) so a reshuffle can't swap it mid-retry; otherwise `licks[index]`, an out-of-range index clamping to 0; an empty list leaves the current phrase |
 | `hydration.ts` · `setHydrationPromise(p)` / `whenHydrated()` / `awaitHydration(timeoutMs = 2000)` | The root layout's fire-and-forget cloud hydration, shared. Most routes read hydrated state reactively; the few that snapshot it once at mount (ear training pins the day's key, tempo and roster) await it, bounded at 2 s so a slow connection degrades to local state. Defaults to resolved and never rejects, so anonymous / offline / SSR loads never block |
-| `onboarding-routes.ts` · `ONBOARDING_ROUTE_PREFIXES`, `isOnboardingRoute(pathname)` | The onboarding overlay mounts only on mic-driven practice routes — `/ear-training`, `/lick-practice`, `/tricks`, `/licks/record` (whole-segment prefixes: `/licks/record` matches, the browsable `/licks` does not) plus `/tunes/<id>/practice`. Everywhere else renders clean for a fresh profile, because crawlers render with empty localStorage |
+| `onboarding-routes.ts` · `ONBOARDING_ROUTE_PREFIXES`, `isOnboardingRoute(pathname, lickPractice)` | The onboarding overlay mounts only on mic-driven practice routes — `/ear-training`, `/lick-practice`, `/tricks`, `/licks/record` (whole-segment prefixes: `/licks/record` matches, the browsable `/licks` does not) plus `/tunes/<id>?licks=1`. Everywhere else renders clean for a fresh profile, because crawlers render with empty localStorage |
 | `reset.ts` · `resetAllPracticeData(supabase?): Promise<void>` | The one "reset everything" flow, shared by Settings and Progress so they can't drift: `resetProgress`, then the lick session log (cleared BEFORE anything can re-derive summaries from it and re-push them into the emptied cloud), the tonality override, local recordings and cloud audio |
 | `scale-trend.ts` · `buildScaleLevelSeries({ scaleType, sessions, summaries, currentLevel, today }) → ScaleTrendPoint[]` | The per-scale proficiency series for the /progress trend panel: `DailySummary.scaleLevels` snapshots from the first snapshot date on; before that, the surviving ear-training sessions replayed through `processScaleAttempt` and **anchor-shifted** so the replay ends at the first known real level (sessions are pruned at 100, proficiency accumulates forever, so an unanchored replay from level 1 would understate everything). Always ends at `(today, currentLevel)` so the chart agrees with the "Lv" number beside it |
 

@@ -1,3 +1,4 @@
+import { faderToGain, gainLabel } from '../../src/lib/audio/mixer-policy';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
@@ -5,40 +6,13 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 // Exercise every selectable value so a coarser step cannot silently skip one.
 const numericDials = [
 	{
-		name: 'Master volume',
-		key: 'masterVolume',
-		min: 0,
-		max: 100,
-		step: 5,
-		divisor: 100,
-		unit: '%'
-	},
-	{
-		name: 'Metronome volume',
-		key: 'metronomeVolume',
-		min: 0,
-		max: 100,
-		step: 5,
-		divisor: 100,
-		unit: '%'
-	},
-	{
-		name: 'Backing track volume',
-		key: 'backingTrackVolume',
-		min: 0,
-		max: 100,
-		step: 5,
-		divisor: 100,
-		unit: '%'
-	},
-	{
 		name: 'Default tempo',
 		key: 'defaultTempo',
 		min: 60,
 		max: 200,
 		step: 5,
 		divisor: 1,
-		unit: ''
+		unit: ' BPM'
 	},
 	{
 		name: 'Swing feel',
@@ -83,9 +57,7 @@ for (const dial of numericDials) {
 				'aria-valuetext',
 				`${value}${dial.unit}`
 			);
-			await expect(slider.locator('svg text')).toHaveText(
-				`${value}${dial.unit}`
-			);
+			await expect(slider).toHaveText(dial.key === 'defaultTempo' ? String(value) : `${value}${dial.unit}`);
 		}
 		await slider.press('ArrowUp');
 		await expect(slider).toHaveAttribute(
@@ -128,9 +100,6 @@ test('swing can select and persist 62%, 63%, and 64% individually', async ({
 		await page.reload();
 		await expect(swing).toHaveAttribute('aria-valuenow', String(percent / 100));
 		await expect(swing).toHaveAttribute('aria-valuetext', `${percent}%`);
-		await expect(
-			page.getByRole('complementary', { name: 'Your setup' })
-		).toContainText(`${percent}%`);
 	}
 });
 
@@ -190,9 +159,6 @@ for (const instrument of highestNotes) {
 			await expect(highest).toHaveAttribute('aria-valuenow', String(index));
 			await expect(highest).toHaveAttribute('aria-valuetext', note);
 			await expect(highest.locator('svg text')).toHaveText(note);
-			await expect(
-				page.getByRole('complementary', { name: 'Your setup' })
-			).toContainText(`Up to ${note} written`);
 			expect(
 				await page.evaluate(
 					() =>
@@ -212,4 +178,23 @@ for (const instrument of highestNotes) {
 			instrument.notes.at(-1)!
 		);
 	});
+}
+
+for (const [name,key] of [['Master volume','masterVolume'],['Melody volume','melodyVolume'],['Click and count-in volume','metronomeVolume'],['Backing track volume','backingTrackVolume']]) {
+ test(`${name} uses the shared dB scale, exact mute and persistent amplitude`, async ({page}) => {
+  await seedOnboardedAnonymous(page);
+  await page.goto('/settings');
+  if (key === 'backingTrackVolume') await page.getByRole('switch',{name:'Backing track',exact:true}).click();
+  const dial=page.getByRole('slider',{name,exact:true});
+  await dial.press('Home');
+  await expect(dial).toHaveAttribute('aria-valuetext','Muted');
+  for (let step=1;step<=100;step++) {
+   await dial.press('ArrowUp');
+   await expect(dial).toHaveAttribute('aria-valuetext',gainLabel(faderToGain(step/100)));
+  }
+  await dial.press('ArrowDown');
+  await page.reload();
+  await expect(dial).toHaveAttribute('aria-valuetext',gainLabel(faderToGain(.99)));
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem('mankunku:settings')??'{}')[key],key)).toBeCloseTo(faderToGain(.99),8);
+ });
 }

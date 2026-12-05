@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { reportResetPending } from '$lib/persistence/lick-report-resets';
+ import { connectMediaPlayback, disconnectMediaPlayback } from '$lib/audio/media-playback';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import { extractSoundingNotes } from '$lib/music/expression';
+	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import { lickMode } from '$lib/music/mode';
 	import { keyLabel } from '$lib/music/notation';
 	import { onMount, onDestroy } from 'svelte';
@@ -71,6 +74,7 @@
 	let recordingIds = $state<Set<string>>(new Set());
 	let playingSessionId: string | null = $state(null);
 	let audioElement: HTMLAudioElement | null = null;
+	let replayGeneration = 0;
 	let audioUrl: string | null = null;
 	let playingLickSessionId: string | null = $state(null);
 	let playbackModule: typeof import('$lib/audio/playback') | null = null;
@@ -86,8 +90,9 @@
 	});
 
 	onDestroy(() => {
+		replayGeneration++;
 		if (audioElement) {
-			audioElement.pause();
+			disconnectMediaPlayback(audioElement);
 			audioElement = null;
 		}
 		if (audioUrl) {
@@ -99,9 +104,11 @@
 		}
 	});
 
+	/** Cancel a pending load and release the current recorded take. */
 	function stopRecordingPlayback(): void {
+		replayGeneration++;
 		if (audioElement) {
-			audioElement.pause();
+			disconnectMediaPlayback(audioElement);
 			audioElement = null;
 		}
 		if (audioUrl) {
@@ -112,24 +119,24 @@
 	}
 
 	async function stopLickPlayback(): Promise<void> {
-		if (playbackModule) {
-			await playbackModule.stopPlayback();
-		}
 		playingLickSessionId = null;
+		await playbackModule?.stopPlayback();
 	}
 
+	/** Toggle one recorded take through Master, ignoring superseded async loads. */
 	async function toggleAudio(sessionId: string) {
-		// If a lick is playing, stop it first so audio sources don't overlap.
-		if (playingLickSessionId) {
-			await stopLickPlayback();
-		}
-
 		// Capture before stopping — stopRecordingPlayback() nulls
 		// playingSessionId, so checking it afterwards would always miss.
 		const wasPlayingSameSession = playingSessionId === sessionId;
 		stopRecordingPlayback();
+		const generation = replayGeneration;
 		if (wasPlayingSameSession) {
 			return;
+		}
+		// Claim this request before any await, including stopping a synthesized lick.
+		if (playingLickSessionId) {
+			await stopLickPlayback();
+			if (generation !== replayGeneration) return;
 		}
 
 		try {
@@ -138,23 +145,28 @@
 			// another device) falls back to the cloud copy — previously this was
 			// called without them, making the cloud-restore path dead code.
 			const blob = await getRecording(sessionId, supabase ?? undefined, page.data?.user?.id);
-			if (!blob || blob.size === 0) return;
+			if (!blob || blob.size === 0 || generation !== replayGeneration) return;
 
 			audioUrl = URL.createObjectURL(blob);
-			audioElement = new Audio(audioUrl);
-			audioElement.volume = 0.25;
+			const element = new Audio(audioUrl);
+			audioElement = element;
+			await connectMediaPlayback(element);
+			if (generation !== replayGeneration) { disconnectMediaPlayback(element); return; }
 			audioElement.onended = () => {
+				disconnectMediaPlayback(element);
+				if (generation !== replayGeneration) return;
 				playingSessionId = null;
 				if (audioUrl) {
 					URL.revokeObjectURL(audioUrl);
 					audioUrl = null;
 				}
 			};
-			await audioElement.play();
+			await element.play();
+			if (generation !== replayGeneration) { disconnectMediaPlayback(element); return; }
 			playingSessionId = sessionId;
 		} catch (err) {
 			console.error('Failed to play recording:', err);
-			playingSessionId = null;
+			if (generation === replayGeneration) playingSessionId = null;
 		}
 	}
 
@@ -192,7 +204,7 @@
 			const replay = await exporter.replayRecording(full, ctx);
 			const payload = exporter.buildDiagnosticsPayload(full, replay, {
 				instrument: { id: settings.instrumentId, name: instrument.name, key: instrument.key },
-				phrase: phraseForScoringExport(s),
+				phrase: sessionReferencePhrase(s),
 				flag: { note: flagNote.trim(), flaggedAt: new Date().toISOString() }
 			});
 			const wav = await exporter.decodeToWav(exporter.scoringRecordingBlob(full));
@@ -232,7 +244,7 @@
 			: transposeLick(base, sessionKey, inst.concertRangeLow, rangeHigh, inst.transpositionSemitones);
 	}
 
-	function phraseForScoringExport(s: SessionResult): Phrase | null {
+	function sessionReferencePhrase(s: SessionResult, forPlayback = false): Phrase | null {
 		const phrase = findPhraseForSession(s);
 		if (!phrase) return null;
 
@@ -245,6 +257,12 @@
 		if (sounding.length !== targets.length) return phrase;
 		const shift = targets[0] - sounding[0].pitch;
 		if (shift === 0 || shift % 12 !== 0 || !sounding.every((note, i) => note.pitch + shift === targets[i])) return phrase;
+		// Play the saved register only while every pitched note still fits the
+		// current instrument. A scoring export always reconstructs the original.
+		if (forPlayback) {
+			const high = getEffectiveHighestNote();
+			if (phrase.notes.some(n => n.pitch !== null && (n.pitch + shift < instrument.concertRangeLow || n.pitch + shift > high))) return phrase;
+		}
 		return { ...phrase, notes: phrase.notes.map(note => note.pitch === null ? note : { ...note, pitch: note.pitch + shift }) };
 	}
 
@@ -260,12 +278,8 @@
 	}
 
 	async function togglePlayLick(s: SessionResult): Promise<void> {
-		if (!playbackModule) {
-			playbackModule = await import('$lib/audio/playback');
-		}
-
-		// Don't run lick audio over a recording playback.
 		stopRecordingPlayback();
+		const generation = replayGeneration;
 
 		if (playingLickSessionId === s.id) {
 			await stopLickPlayback();
@@ -273,29 +287,32 @@
 		}
 		if (playingLickSessionId) {
 			await stopLickPlayback();
+			if (generation !== replayGeneration) return;
 		}
 
-		const phrase = findPhraseForSession(s);
+		const phrase = sessionReferencePhrase(s, true);
 		if (!phrase) return;
 
-		if (!playbackModule.isInstrumentLoaded()) {
-			await playbackModule.loadInstrument(settings.instrumentId, settings.masterVolume);
-		}
-		setMasterVolume(settings.masterVolume);
-
-		playingLickSessionId = s.id;
 		try {
+			playbackModule ??= await import('$lib/audio/playback');
+			if (generation !== replayGeneration) return;
+			if (!playbackModule.isInstrumentLoaded(settings.instrumentId)) {
+				await playbackModule.loadInstrument(settings.instrumentId, settings.masterVolume);
+				if (generation !== replayGeneration) return;
+			}
+			setMasterVolume(settings.masterVolume);
+			playingLickSessionId = s.id;
 			await playbackModule.playPhrase(phrase, {
 				tempo: s.tempo,
-				swing: settings.swing,
+				swing: melodySwingForStyle(settings.swing, settings.backingStyle),
 				countInBeats: 0,
 				metronomeEnabled: false,
 				metronomeVolume: 0
-			});
+			}, false, { tongueRepeats: settings.instrumentId.endsWith('-sax') });
 		} catch (err) {
 			console.error('Failed to play lick:', err);
 		} finally {
-			if (playingLickSessionId === s.id) {
+			if (generation === replayGeneration && playingLickSessionId === s.id) {
 				playingLickSessionId = null;
 			}
 		}
@@ -361,6 +378,7 @@
 	}
 
 	let showResetConfirm = $state(false);
+	const cloudResetPending = $derived(reportResetPending());
 	let expandedSessionId: string | null = $state(null);
 	let expandedLickSessionId: string | null = $state(null);
 	let expandedKeySessionId: string | null = $state(null);
@@ -1008,9 +1026,11 @@
 
 		<!-- Reset -->
 		<div class="progress-footer">
+			{#if cloudResetPending}<p role="status" class="text-sm">Cloud workout deletion is pending. Keep this device online to finish syncing.</p>{/if}
 			{#if showResetConfirm}
 				<p class="mb-2 text-sm text-[var(--color-error-text)]">
 					This will erase all progress. Are you sure?
+					{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
 				</p>
 				<div class="flex justify-center gap-2">
 					<button
@@ -1024,6 +1044,8 @@
 								await resetAllPracticeData(supabase ?? undefined);
 							} catch (err) {
 								console.warn('Failed to fully reset progress:', err);
+								alert('Could not finish resetting practice history. Check the available browser storage and try again.');
+								return;
 							}
 							// Reset page-local view state.
 							recordingIds = new Set();

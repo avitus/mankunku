@@ -1,3 +1,4 @@
+import { openTuneSettings } from './fixtures/tune-setup';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import {
@@ -6,7 +7,7 @@ import {
 	SETTINGS_ONBOARDED,
 	TOUR_DISMISSED
 } from './fixtures/storage';
-import { createStubCloud, installStubCloud } from './fixtures/stub-cloud';
+import { createStubCloud, installStubCloud, type StubCloud } from './fixtures/stub-cloud';
 import type { E2ETestUser } from './fixtures/auth';
 
 /**
@@ -77,12 +78,10 @@ function jsonRoute(body: unknown) {
 	};
 }
 
-/** Empty cloud for everything, then the two tables the browse page reads. */
-async function stubCommunityRows(page: Page, tunes: unknown[]): Promise<void> {
-	// Later-registered routes take precedence, so the catch-all goes first.
-	await page.route('**/rest/v1/**', jsonRoute([]));
-	await page.route('**/rest/v1/tunes?*', jsonRoute(tunes));
-	await page.route('**/rest/v1/public_tune_authors?*', jsonRoute([COMMUNITY_AUTHOR_ROW]));
+/** The community sheet belongs to another account, so it must stay out of the viewer's book. */
+function seedCommunitySheet(cloud: StubCloud): void {
+	cloud.seedRow('tunes', COMMUNITY_TUNE_ROW);
+	cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 }
 
 test.describe('tune community — anonymous gate', () => {
@@ -109,10 +108,10 @@ test.describe('tune community — authed browse', () => {
 	});
 
 	test('lists a shared sheet with its author, written key and adopt action', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
+		signedInPage, cloud, testUser
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
+		cloud.seedRow('tunes', { ...COMMUNITY_TUNE_ROW, id: 'my-sheet', user_id: testUser.id, title: 'My own tune' });
 		await signedInPage.goto('/tunes/community');
 
 		// The session-gated browse UI.
@@ -147,9 +146,9 @@ test.describe('tune community — authed browse', () => {
 	// (curated + own + adopted) and never looked a shared tune up.
 	test('opening a card shows the shared sheet, offering to add it', async ({
 		signedInPage,
-		consoleCollector: _consoleCollector
+		cloud
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
 		await signedInPage.goto('/tunes/community');
 
 		// The app's own click — a client-side navigation, not a reload.
@@ -164,14 +163,14 @@ test.describe('tune community — authed browse', () => {
 		// Not in the book yet: the page offers to add it, and practice waits
 		// for that — practice resolves tunes from the book.
 		await expect(signedInPage.getByRole('button', { name: 'Add to my book' })).toBeVisible();
-		await expect(signedInPage.getByRole('button', { name: 'Practice licks' })).toHaveCount(0);
+		await expect(signedInPage.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 	});
 
 	test('a cold deep link to a shared tune opens it', async ({
 		signedInPage,
-		consoleCollector: _consoleCollector
+		cloud
 	}) => {
-		await stubCommunityRows(signedInPage, [COMMUNITY_TUNE_ROW]);
+		seedCommunitySheet(cloud);
 		await signedInPage.goto('/tunes/e2e-community-tune-1');
 
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
@@ -183,7 +182,6 @@ test.describe('tune community — authed browse', () => {
 		signedInPage,
 		consoleCollector: _consoleCollector
 	}) => {
-		await stubCommunityRows(signedInPage, []);
 		await signedInPage.goto('/tunes/sheet-0-nope');
 
 		await expect(signedInPage.getByText('Tune not found: sheet-0-nope')).toBeVisible();
@@ -193,7 +191,6 @@ test.describe('tune community — authed browse', () => {
 		signedInPage,
 		consoleCollector: _consoleCollector
 	}) => {
-		await stubCommunityRows(signedInPage, []);
 		await signedInPage.goto('/tunes/community');
 
 		await expect(signedInPage.getByText('No shared tunes yet.')).toBeVisible();
@@ -237,9 +234,10 @@ test.describe('tune community — add from the detail page', () => {
 		});
 		await page.goto('/tunes/e2e-community-tune-1');
 		await expect(page.getByText('shared by Test Author')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Practice licks' })).toHaveCount(0);
+		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 		await page.getByRole('button', { name: 'Add to my book' }).click();
-		await expect(page.getByRole('button', { name: 'Practice licks' })).toBeVisible();
+		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
+		await openTuneSettings(page);
 		await expect(page.getByRole('button', { name: 'Return to community' })).toBeVisible();
 		expect(cloud.rows('tune_adoptions')).toHaveLength(1);
 	});
@@ -270,16 +268,18 @@ test.describe('tune community — add from the detail page', () => {
 		});
 		await page.getByRole('button', { name: 'Add to my book' }).click();
 
-		await expect(page.getByRole('button', { name: 'Practice licks' })).toBeVisible();
+		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
+		await openTuneSettings(page);
 		await expect(page.getByRole('button', { name: 'Return to community' })).toBeVisible();
 		await expect(page.getByText('shared by Test Author')).toBeVisible();
 		expect(failedFetches).toBeGreaterThan(0);
 		expect(cloud.rows('tune_adoptions')).toEqual([
 			expect.objectContaining({ user_id: ADOPTER.id, tune_id: COMMUNITY_TUNE_ROW.id })
 		]);
-		await page.getByRole('button', { name: 'Practice licks' }).click();
-		await expect(page).toHaveURL(/\/tunes\/[^/]+\/practice$/);
-		await expect(page.getByRole('heading', { name: 'Practice licks' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await page.getByRole('switch', { name: 'Lick Practice' }).click();
+		await expect(page).toHaveURL(/\/tunes\/[^/]+\?licks=1$/);
+		await expect(page.getByRole('combobox', { name: 'Practice mode' })).toBeVisible();
 		await expect(page.getByRole('img', { name: 'Sheet Music for "Community Test Tune"' })).toBeVisible();
 	});
 
@@ -296,11 +296,12 @@ test.describe('tune community — add from the detail page', () => {
 
 		await page.goto('/tunes/e2e-community-tune-1');
 		await expect(page.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Practice licks' })).toHaveCount(0);
+		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 
 		await page.getByRole('button', { name: 'Add to my book' }).click();
 
-		await expect(page.getByRole('button', { name: 'Practice licks' })).toBeVisible();
+		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
+		await openTuneSettings(page);
 		await expect(page.getByRole('button', { name: 'Return to community' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Add to my book' })).toHaveCount(0);
 		expect(cloud.rows('tune_adoptions')).toEqual([

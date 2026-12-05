@@ -42,6 +42,8 @@ function summary(date: string, mastery: number | undefined) {
 // Calendar dates only: freezeDate leaves the timers native (see fixtures/date.ts).
 const NOW = new Date('2026-07-19T12:00:00Z');
 
+test.use({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
+
 test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) => {
 	await freezeDate(page, NOW);
 
@@ -58,6 +60,7 @@ test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) 
 		summary('2026-06-27', 21),
 		summary('2026-07-04', 24),
 		summary('2026-07-11', 29),
+		summary('2026-07-15', 31),
 		summary('2026-07-18', 33)
 	];
 
@@ -79,13 +82,23 @@ test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) 
 	// Exactly one data polyline.
 	await expect(chart.locator('svg polyline')).toHaveCount(1);
 
-	// Pre-feature days excluded: weeks bucket to their Monday, so the first
-	// label is 05-11 (week of the first mastery day, 05-16) — NOT 04-27/05-04,
-	// the weeks of the two complexity-only days that used to anchor the chart.
-	await expect(chart).toContainText('05-11');
-	await expect(chart).not.toContainText('04-27');
-
+	// The default 3M view starts on the Monday of the first mastery week.
+	await expect(chart.getByText('May 11', { exact: true })).toBeVisible();
+	await expect(chart).not.toContainText('Apr 27');
 	await chart.screenshot({ path: 'test-results/trend-chart.png' });
+
+	for (const [range, first, last] of [
+		['1W', 'Jul 15', 'Jul 18'],
+		['1M', 'Jun 20', 'Jul 18'],
+		['3M', 'May 11', 'Jul 13'],
+		['6M', 'May 11', 'Jul 13'],
+		['1Y', 'May 2026', 'Jul 2026'],
+		['All', 'May 2026', 'Jul 2026']
+	]) {
+		await chart.getByRole('button', { name: range, exact: true }).click();
+		await expect(chart.getByText(first, { exact: true })).toBeVisible();
+		await expect(chart.getByText(last, { exact: true })).toBeVisible();
+	}
 });
 
 function proficiency(level: number, attempts: number) {

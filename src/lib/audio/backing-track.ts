@@ -1,5 +1,10 @@
-import { prepareReleasedArrangement } from './backing-arrangement';
-import { BACKING_OUTPUT_GAIN, backingOutputGain, connectBackingOutput } from './backing-output';
+import { extendHarmonyTail } from '$lib/data/progressions';
+import { quarterBeatsPerBar } from '$lib/tunes/meter';
+import { createDrumMixer } from './drum-mixer';
+import { BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { getMixerLevels, setMixerLevels, subscribeMixer } from './mixer';
+import { preparePhraseArrangement } from './written-harmony';
+import { backingOutputGain, connectBackingOutput } from './backing-output';
 import { getBackingNativeArming } from './backing-native-arming';
 /**
  * Jazz backing track engine.
@@ -19,12 +24,11 @@ import type { PlaybackOptions } from '$lib/types/audio';
 import type { GeneratedBacking } from './backing-generation';
 import type { BackingInstrument, BackingStyle } from '$lib/types/instruments';
 import { fractionToFloat } from '$lib/music/intervals';
-import { initAudio, getMasterGain, getAudioContext } from './audio-context';
+import { initAudio, getProgramGain, getClickGain, getAudioContext } from './audio-context';
 import { chordSymbol } from '$lib/music/chords';
 import { buildSchedule, type BackingTrackSchedule } from './backing-track-schedule';
 import { BACKING_STYLES, type DrumVoice } from './backing-styles';
 import {
-	generateBackingCached,
 	resolveBackingSwing,
 	type BassEvent,
 	type CompEvent,
@@ -33,8 +37,6 @@ import {
 import {
 	DRUM_ARTICULATIONS,
 	DRUM_BUFFERS,
-	DRUM_BUFFER_FAMILY,
-	DRUM_FAMILY_BY_VOICE,
 	drumBufferForVelocity,
 	type DrumBufferName
 } from './sample-maps';
@@ -54,8 +56,7 @@ import {
 	type BackingMixLevels,
 	type DrumFamily
 } from './backing-mix';
-import { extendHarmonyTail } from '$lib/data/progressions';
-import { createBackingSampleLoader } from './backing-sample-loader';
+import { createBackingSampleLoader, createSampleStorage } from './backing-sample-loader';
 import { backingKeyboardTrim } from './backing-keyboard-level';
 import { loadBackingBass } from './backing-bass-instrument';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
@@ -148,15 +149,12 @@ let bassInstrument: BassInstrument | null = null;
 let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
 
-// The backing bus (increment 9). Everything backing — bass, panned comp,
-// the split drum kit and the room return — flows through `backingGain`
-// (the backing setting) into a gentle glue compressor, then the session reference
-// and band Master fader. Tunes/lab use +6 dB; ordinary practice retains unity.
-// The app master stays untouched (it also carries the melody):
+// One backing bus on every surface. The input calibration is fixed; the user
+// Backing fader follows compression and feeds the shared recording/listening program.
 //
-//   bassGain ──────────────────────► backingGain ─► busCompressor ─► backingOutput ─► app master
+//   bassGain ──────────────────────► backingGain ─► compressor ─► Backing ─► program
 //   compGain ─► compPan ───────────►      ▲
-//   drum samplers ─► pans ─► drumBus ─────┤
+//   drum voice gains ─► pans ─► drumBus ──┤
 //   sends ─► roomConvolver ─► roomReturn ─┘
 //
 // Room sends tap post-pan (post-trim for bass/comp) so the wet image and
@@ -169,12 +167,11 @@ export function getBackingRecordingOutput(): AudioNode | null {
 	return backingOutput;
 }
 
-let currentOutputLevel = 1;
 let busCompressor: DynamicsCompressorNode | null = null;
 let bassGain: GainNode | null = null;
 let compGain: GainNode | null = null;
 let compPan: StereoPannerNode | null = null;
-let currentBackingVolume = 0.5;
+let currentBackingVolume = getMixerLevels().backing;
 
 // Room ambience. The decoded IR is cached forever (AudioBuffers are
 // context-independent); the convolver graph is rebuilt with the rest of
@@ -192,7 +189,7 @@ const signalMonitors = new Set<BackingSignalMonitor>();
 /** Measure actual post-mix instrument PCM; scheduled notes alone are not audio evidence. */
 export function createBackingSignalMonitor(): BackingSignalMonitor | null {
 	const epoch = graphEpoch;
-	const monitor = createSignalMonitor({ bass: bassGain, comp: compGain, drums: drumBus, master: backingOutput }, () => graphEpoch === epoch);
+	const monitor = createSignalMonitor({ bass: bassGain, comp: compGain, drums: drumBus, master: backingOutput, room: roomReturn }, () => graphEpoch === epoch);
 	if (!monitor) return null;
 	const owned: BackingSignalMonitor = {
 		read: () => monitor.read(),
@@ -204,12 +201,13 @@ export function createBackingSignalMonitor(): BackingSignalMonitor | null {
 
 /** Push the current volume + base trims + mix levels onto every live gain node. */
 function applyMixGains(): void {
-	if (backingGain) backingGain.gain.value = currentBackingVolume;
-	if (backingOutput) backingOutput.gain.value = backingOutputGain(mixLevels.master, currentOutputLevel);
+	if (backingGain) backingGain.gain.value = BACKING_INPUT_REFERENCE;
+	if (backingOutput) backingOutput.gain.value = backingOutputGain(currentBackingVolume);
 	if (bassGain) bassGain.gain.value = BACKING_BASE_TRIMS.bass * mixLevels.bass;
 	if (compGain) compGain.gain.value = backingKeyboardTrim(currentInstrumentType, currentKeyboardStyle) * mixLevels.comp;
 	if (drumBus) drumBus.gain.value = BACKING_BASE_TRIMS.drums * mixLevels.drums;
 	if (roomReturn) roomReturn.gain.value = ROOM_RETURN_GAIN * mixLevels.room;
+	drumMixer?.setMix(mixLevels);
 	// Bass/comp taps sit post-trim, so their sends are the raw policy level;
 	// the drum taps sit pre-drumBus, so the kit trim applies here instead.
 	const kitSend = BACKING_BASE_TRIMS.drums * mixLevels.drums;
@@ -221,7 +219,7 @@ function applyMixGains(): void {
 }
 
 /**
- * Create the shared backing bus (backing volume → glue compressor → band output → app master)
+ * Create the shared backing bus (fixed drive → compressor → Backing fader → program)
  * and the bass/comp branches, idempotently. Both `loadBackingInstruments`
  * and `ensureDrums` call this, so whichever runs first builds the bus.
  */
@@ -233,9 +231,9 @@ function ensureBackingGraph(audioCtx: AudioContext): void {
 		compressor.ratio.value = BACKING_BUS_COMPRESSOR.ratio;
 		compressor.attack.value = BACKING_BUS_COMPRESSOR.attack;
 		compressor.release.value = BACKING_BUS_COMPRESSOR.release;
-		backingOutput = connectBackingOutput(compressor, getMasterGain(), mixLevels.master);
+		backingOutput = connectBackingOutput(compressor, getProgramGain(), currentBackingVolume);
 		const gain = audioCtx.createGain();
-		gain.gain.value = currentBackingVolume;
+		gain.gain.value = BACKING_INPUT_REFERENCE;
 		gain.connect(compressor);
 		busCompressor = compressor;
 		backingGain = gain;
@@ -252,6 +250,11 @@ function ensureBackingGraph(audioCtx: AudioContext): void {
 	if (!compGain) {
 		compGain = audioCtx.createGain();
 		compGain.connect(compPan);
+	}
+	// Keep the tap stable while the best-effort impulse response loads in the background.
+	if (!roomReturn) {
+		roomReturn = audioCtx.createGain();
+		roomReturn.connect(backingGain);
 	}
 	buildRoomGraph(audioCtx);
 }
@@ -291,9 +294,7 @@ function buildRoomGraph(audioCtx: AudioContext): void {
 	if (!roomConvolver) {
 		roomConvolver = audioCtx.createConvolver();
 		roomConvolver.buffer = roomIrBuffer;
-		roomReturn = audioCtx.createGain();
-		roomConvolver.connect(roomReturn);
-		roomReturn.connect(backingGain);
+		roomConvolver.connect(roomReturn!);
 	}
 	const tap = (source: AudioNode | null, key: 'bass' | 'comp' | DrumFamily): void => {
 		if (!source || roomSends[key]) return;
@@ -329,10 +330,10 @@ export function setBackingMix(partial: Partial<BackingMixLevels>, options: { per
 	applyMixGains();
 }
 
-// Drums: the CC0 Virtuosity kit split into three smplr Samplers — kick /
-// snare-family / cymbals — each behind its own StereoPanner into the
-// shared drum bus, so the kit spreads across the image like a kit.
-let drumSamplers: Record<DrumFamily, SmplrSampler> | null = null;
+// Eight drum voice samplers feed three family pans and a shared kit bus.
+// A separate cross-stick sampler feeds Click for the count-off.
+let drumSamplers: Record<DrumVoice, SmplrSampler> | null = null;
+let drumMixer: Awaited<ReturnType<typeof createDrumMixer>> | null = null;
 /** The buffers the loaded kit decoded; a sample the browser can't read is missing. */
 let drumBuffersDecoded: ReadonlySet<DrumBufferName> = new Set();
 let drumPans: Record<DrumFamily, StereoPannerNode> | null = null;
@@ -482,6 +483,7 @@ export async function getDecodedRoomIrForBounce(sampleRate: number): Promise<Aud
 	}
 }
 
+/** Decode the kit once and discard channels built for a superseded graph. */
 async function ensureDrums(): Promise<void> {
 	if (drumSamplers) return;
 	if (drumLoadPromise) return drumLoadPromise;
@@ -534,40 +536,14 @@ async function ensureDrums(): Promise<void> {
 		// encoding; the guard below is correct either way.
 		const decoded = await decodeDrumBuffers(audioCtx);
 
-		// Partition the decoded buffers into their sampler families. A family
-		// whose buffers all failed to decode still gets an (empty) sampler —
-		// its starts become silent no-ops, like the old single-sampler path.
-		const byFamily: Record<DrumFamily, Record<string, AudioBuffer>> = {
-			kick: {},
-			snare: {},
-			cymbals: {}
-		};
-		for (const [name, buffer] of Object.entries(decoded)) {
-			byFamily[DRUM_BUFFER_FAMILY[name as DrumBufferName]][name] = buffer;
-		}
-
-		// Explicit defaults required — smplr's samplerToSmplrJson puts
-		// options.detune/decayTime/lpfCutoffHz into json.defaults, and
-		// undefined values clobber PARAM_DEFAULTS via object spread,
-		// producing NaN detune at playback and throwing inside Voice.
-		const samplers = {} as Record<DrumFamily, SmplrSampler>;
-		for (const family of ['kick', 'snare', 'cymbals'] as const) {
-			samplers[family] = new Sampler(native.context, {
-				scheduler: native.createScheduler(),
-				buffers: byFamily[family],
-				destination: pans[family],
-				detune: 0,
-				decayTime: 0.3,
-				lpfCutoffHz: 20000
-			});
-		}
-
+		let voices: Awaited<ReturnType<typeof createDrumMixer>> | undefined;
 		try {
-			await Promise.all(Object.values(samplers).map((s) => s.load));
+			voices = await createDrumMixer(native.context, Sampler, decoded, pans, () => native.createScheduler(), getClickGain());
+			const samplers = voices.samplers;
 			if (epoch !== graphEpoch) {
 				// Disposed mid-load: tear down this flight's local nodes and let
 				// the next ensureDrums build against the live graph.
-				for (const s of Object.values(samplers)) s.disconnect();
+				voices.dispose();
 				for (const p of Object.values(pans)) p.disconnect();
 				bus.disconnect();
 				return;
@@ -575,13 +551,14 @@ async function ensureDrums(): Promise<void> {
 			drumBus = bus;
 			drumPans = pans;
 			drumSamplers = samplers;
+			drumMixer = voices;
 			drumBuffersDecoded = new Set(Object.keys(decoded) as DrumBufferName[]);
 			// The kit's pans now exist — give them their room sends if the IR
 			// beat the kit here (otherwise the IR's own decode completion will).
 			buildRoomGraph(audioCtx);
 			applyMixGains();
 		} catch (error) {
-			for (const s of Object.values(samplers)) s.disconnect();
+			voices?.dispose();
 			for (const p of Object.values(pans)) p.disconnect();
 			bus.disconnect();
 			throw error;
@@ -623,39 +600,7 @@ export async function loadBackingInstruments(
 	const native = getBackingNativeArming(audioCtx, Scheduler);
 	if (loadId !== currentLoadId) return;
 
-	// Cache the CDN sample libraries in CacheStorage so revisits (and full
-	// offline use after a first load) skip the network. Versioned name: bump
-	// it if a library swap ever needs to invalidate the cache. The Cache API
-	// needs a secure context; elsewhere smplr's default HttpStorage applies.
-	//
-	// Wrapped: smplr's CacheStorage caches whatever the network returns —
-	// the Cache API happily stores a 404/500 — so a single transient CDN
-	// error would otherwise serve that error forever. On a not-ok response
-	// (StorageResponse exposes status, not ok), retry the network and
-	// self-heal the cache: a good retry replaces the poisoned entry, a bad
-	// one deletes it so the next load takes a clean path.
-	const storage =
-		typeof caches !== 'undefined'
-			? (() => {
-					const CACHE_NAME = 'mankunku-samples-v1';
-					const cache = new CacheStorage(CACHE_NAME);
-					return {
-						fetch: async (url: string) => {
-							const response = await cache.fetch(url);
-							if (response.status >= 200 && response.status < 300) return response;
-							const retried = await fetch(url);
-							try {
-								const store = await caches.open(CACHE_NAME);
-								if (retried.ok) await store.put(url, retried.clone());
-								else await store.delete(url);
-							} catch {
-								// Cache maintenance is best-effort (quota, private mode).
-							}
-							return retried;
-						}
-					};
-				})()
-			: undefined;
+	const storage = createSampleStorage(CacheStorage);
 	const loader = createBackingSampleLoader(audioCtx, storage);
 
 	// Load bass if not already loaded — pizzicato upright bass samples
@@ -677,10 +622,11 @@ export async function loadBackingInstruments(
 	// Reload comp instrument only when type changes
 	if (!compInstrument || currentInstrumentType !== instrumentType) {
 		const newComp: CompInstrument = instrumentType === 'piano'
-			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: compGain as GainNode, storage, loader })
+			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: compGain as GainNode, ...SAMPLE_OPTIONS, storage, loader })
 			: new Soundfont(native.context, {
 				scheduler: native.createScheduler(),
 				instrument: 'drawbar_organ',
+				...SOUNDFONT_OPTIONS,
 				kit: 'MusyngKite',
 				destination: compGain as GainNode,
 				storage
@@ -811,10 +757,10 @@ function extendHarmonyToCoverMelody(
 	const melodyDuration = getMelodyDurationBeats(notes);
 	if (melodyDuration <= harmonyDuration) return harmony;
 
-	return extendHarmonyTail(
-		harmony,
-		Math.ceil((melodyDuration - harmonyDuration) / beatsPerBar)
-	);
+	if (beatsPerBar === 4) return extendHarmonyTail(harmony, Math.ceil((melodyDuration - harmonyDuration) / beatsPerBar));
+	const last = harmony[harmony.length - 1];
+	const extraBeats = Math.ceil((melodyDuration - harmonyDuration) / beatsPerBar) * beatsPerBar;
+	return [...harmony.slice(0, -1), { ...last, duration: [fractionToFloat(last.duration) * 4 + extraBeats, 4] }];
 }
 
 // ── Log capture ──────────────────────────────────────────────
@@ -942,6 +888,7 @@ export function disposeBackingParts(): void {
 	compInstrument?.stop();
 	if (drumSamplers) {
 		for (const sampler of Object.values(drumSamplers)) sampler.stop();
+		drumMixer?.countoff?.stop();
 	}
 	activeSchedule = null;
 }
@@ -1054,12 +1001,11 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 				break;
 			case 'drum':
 				// Mirrors the drum Part callback: buffer picked by generated
-				// velocity, level shaped through velocity, hit routed to its
-				// family's sampler (kick / snare / cymbals).
-				keep(drumSamplers?.[DRUM_FAMILY_BY_VOICE[hit.drum]].start({
+				// velocity; the user fader is a separate voice gain.
+				keep(drumSamplers?.[hit.drum].start({
 					note: drumBufferForVelocity(hit.drum, hit.velocity),
 					velocity: Math.round(
-						voiceVelocity(hit.velocity * BACKING_BASE_TRIMS[hit.drum], mixLevels[hit.drum]) * 127
+						voiceVelocity(hit.velocity, 1) * 127
 					),
 					time, ...ownership()
 				}));
@@ -1131,7 +1077,6 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 	if (startAudioTime <= renderer.horizon().renderSafeFrom) throw new Error('Rolling playback start is inside the scheduling horizon.');
 	disposeBackingParts();
 	activeRollingPlayback = renderer;
-	currentOutputLevel = BACKING_OUTPUT_GAIN;
 	applyMixGains();
 	const stop = renderer.stop;
 	return Object.assign(renderer, { ownsOutput, stop() {
@@ -1171,13 +1116,12 @@ function playDrum(time: number, event: DrumEvent): void {
 	// within a family sampler can only be shaped through velocity. The
 	// buffer is picked from the voice's velocity layers by the GENERATED
 	// velocity (musical intent), before trims touch the level, and the
-	// hit routes to its family's sampler (kick / snare / cymbals — each
-	// with its own pan). A buffer the browser failed to decode makes the
+	// hit routes to its voice gain and family pan. A buffer the browser failed to decode makes the
 	// start a silent no-op, exactly like the old single-buffer path.
-	drumSamplers?.[DRUM_FAMILY_BY_VOICE[event.drum]].start({
+	drumSamplers?.[event.drum].start({
 		note: drumBufferForVelocity(event.drum, event.velocity),
 		velocity: Math.round(
-			voiceVelocity(event.velocity * BACKING_BASE_TRIMS[event.drum], mixLevels[event.drum]) * 127
+			voiceVelocity(event.velocity, 1) * 127
 		),
 		time
 	});
@@ -1186,39 +1130,18 @@ function playDrum(time: number, event: DrumEvent): void {
 /** The harmony a phrase's backing follows and the bass, comp and drum events over it. */
 function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number) {
 	const beatsPerBar = phrase.timeSignature[0];
-	const baseHarmony = phrase.harmony.length > 0 ? phrase.harmony : inferTonicChord(phrase);
-	// Every backing length is derived from the harmony, so it has to reach the
-	// end of the melody or the phrase's last bar plays dry.
-	const harmony = extendHarmonyToCoverMelody(baseHarmony, phrase.notes, beatsPerBar);
+	const quartersPerBar = quarterBeatsPerBar(phrase.timeSignature);
+	const harmony = phrase.writtenHarmonyOnly ? phrase.harmony : extendHarmonyToCoverMelody(
+		phrase.harmony.length ? phrase.harmony : inferTonicChord(phrase), phrase.notes, quartersPerBar
+	);
 	const style = BACKING_STYLES[options.backingStyle ?? 'swing'];
 	const swing = resolveBackingSwing(options.swing, style, options.tempo);
-	const orchestration = options.backingOrchestration ?? 'coordinated';
-	if (orchestration === 'coordinated' && !options.backingSoloFeatures?.length) {
-		const generated = prepareReleasedArrangement(harmony, style, {
-			phraseId: phrase.id, tempo: options.tempo, ppq, beatsPerBar, swing,
-			sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm
-		}, options.backingInstrument ?? currentInstrumentType ?? 'piano', phrase.timeSignature[1], options.backingPerformanceSeed ?? 0);
-		if (generated) return { harmony, generated };
-	}
-	// Cached: lick-practice loops and per-key restarts reschedule the same
-	// (phrase, tempo, style) many times — the LRU returns the identical
-	// events without re-running the planners.
-	return {
-		harmony,
-		generated: generateBackingCached(harmony, style, {
-			phraseId: phrase.id,
-			tempo: options.tempo,
-			ppq,
-			beatsPerBar,
-			swing,
-			sectionMap: phrase.sectionMap,
-			// Form coordinates are bars; the legacy generator counts numerator beats.
-			// Do not misapply bar metadata in denominator-based meters until that path is migrated.
-			performanceForm: phrase.timeSignature[1] === 4 ? phrase.performanceForm : undefined,
-			ensemble: orchestration === 'coordinated' && !!options.backingSoloFeatures?.length && phrase.timeSignature[1] === 4
-				? { soloFeatures: options.backingSoloFeatures } : undefined
-		})
-	};
+	const generated = preparePhraseArrangement(phrase, harmony, style, {
+		phraseId: phrase.id, tempo: options.tempo, ppq, beatsPerBar, swing,
+		sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm,
+		ensemble: { soloFeatures: options.backingSoloFeatures }
+	}, options.backingInstrument ?? currentInstrumentType ?? 'piano', options.backingPerformanceSeed ?? 0, options.swing);
+	return { harmony, generated };
 }
 
 /**
@@ -1285,7 +1208,7 @@ export async function scheduleBackingTrack(
 	if (!isStillCurrent()) return;
 	const transport = Tone.getTransport();
 	const ppq = transport.PPQ;
-	const beatsPerBar = phrase.timeSignature[0];
+	const beatsPerBar = quarterBeatsPerBar(phrase.timeSignature);
 
 	// Load the kit BEFORE touching any state. This is the last await in the
 	// function, so every bailout happens while nothing has been disposed and
@@ -1309,7 +1232,11 @@ export async function scheduleBackingTrack(
 	}
 
 	const harmonyDurationBeats = getHarmonyDurationBeats(harmony);
-	const harmonyTicks = loopTicks ?? Math.ceil(harmonyDurationBeats / beatsPerBar) * beatsPerBar * ppq;
+	// A written solo break is part of the form even when no chord sounds in it.
+	const loopBeats = phrase.writtenHarmonyOnly
+		? Math.max(harmonyDurationBeats, phrase.difficulty.lengthBars * beatsPerBar)
+		: Math.ceil(harmonyDurationBeats / beatsPerBar) * beatsPerBar;
+	const harmonyTicks = loopTicks ?? Math.round(loopBeats * ppq);
 
 	// ── Capture diagnostics log ─────────────────────────────
 	captureLog(phrase, harmony, bassEvents, compEvents, drumEvents, options.tempo);
@@ -1365,8 +1292,7 @@ export async function scheduleBackingTrack(
 	// generated up front so the whole kit shares the swing grid.
 	currentKeyboardStyle = options.backingStyle ?? 'swing';
 	applyMixGains();
-	setBackingTrackVolume(options.backingTrackVolume ?? 0.5);
-	currentOutputLevel = options.backingOutputLevel ?? 1;
+	setBackingTrackVolume(options.backingTrackVolume ?? getMixerLevels().backing);
 	applyMixGains();
 
 	drumPart = new Tone.Part(playDrum, scheduleBoundaryEvents(drumEvents, playDrum, boundary));
@@ -1393,7 +1319,7 @@ export async function startBackingTrack(
 	const Tone = await getTone();
 	const transport = Tone.getTransport();
 	const ppq = transport.PPQ;
-	const beatsPerBar = phrase.timeSignature[0];
+	const beatsPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	const barTicks = beatsPerBar * ppq;
 
 	await loadBackingInstruments(options.backingInstrument, options.backingStyle);
@@ -1422,7 +1348,8 @@ export function disposeBackingTrack(): void {
 		currentKeyboardStyle = 'swing';
 	}
 	if (drumSamplers) {
-		for (const sampler of Object.values(drumSamplers)) sampler.disconnect();
+		drumMixer?.dispose();
+		drumMixer = null;
 		drumSamplers = null;
 		drumBuffersDecoded = new Set();
 	}
@@ -1471,6 +1398,13 @@ export function disposeBackingTrack(): void {
 
 /** Adjust backing track volume at runtime (per-instrument trims ride on top). */
 export function setBackingTrackVolume(volume: number): void {
-	currentBackingVolume = Math.max(0, Math.min(1, volume));
-	applyMixGains();
+	setMixerLevels({ backing: volume });
+}
+
+// Settings may arrive before or after the graph; a cold page uses the same level.
+subscribeMixer(levels => { currentBackingVolume=levels.backing; applyMixGains(); });
+
+/** Count-off is a click source, independent of backing mutes and balance. */
+export function playCountOff(velocity: number, time: number): void {
+ drumMixer?.countoff?.start({ note: 'crossstick', velocity: Math.round(voiceVelocity(velocity,1)*127), time });
 }

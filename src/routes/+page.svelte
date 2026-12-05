@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { measureSignIn } from '$lib/ads/sign-in';
 	import { onMount } from 'svelte';
 	import { dailySummaries, localDateStr } from '$lib/state/history.svelte';
 	import { countRecentPracticeDays } from '$lib/util/practice-days';
@@ -70,6 +71,7 @@
 	const practiceDays = $derived(countRecentPracticeDays(dailySummaries, today));
 	// A home tab left open overnight must drop the expired day, including after sleep.
 	onMount(() => {
+		if (session && user) void measureSignIn();
 		const refreshDate = () => { today = localDateStr(new Date()); };
 		refreshDate();
 		const timer = window.setInterval(refreshDate, 60_000);

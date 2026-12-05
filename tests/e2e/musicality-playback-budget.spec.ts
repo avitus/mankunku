@@ -1,3 +1,4 @@
+import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
@@ -18,8 +19,8 @@ test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, brows
  await page.addInitScript((seed)=>{
   const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=((a:ArrayBufferView<ArrayBuffer>)=>{if(a instanceof Uint32Array&&a.length===1){a[0]=seed;return a;}return random(a);}) as typeof crypto.getRandomValues;
  },seed);
- await page.goto('/musicality');
- await expect(page.getByTestId('listening-release-focus')).toContainText('0.16.1');
+ await page.goto('/musicality?view=studio');
+ await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-style').selectOption('swing');
  await expect(page.getByTestId('listening-keyboard')).toHaveValue(keyboard);
@@ -37,7 +38,7 @@ test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, brows
     const label=document.querySelector(`[data-testid="musician-${instrument}"] h4`)?.textContent;
     if(label)labels.add(label);
    }
-   for(const [i,label] of ['Bass',keyboard==='organ'?'Organ':'Piano','Drums','Master'].entries()){
+   for(const [i,label] of ['Bass',keyboard==='organ'?'Organ':'Piano','Drums','Backing'].entries()){
     const db=Number(document.querySelector(`[role="meter"][aria-label="${label} audio signal"]`)?.getAttribute('aria-valuenow')??-60);
     if(Number.isFinite(db))peaks[i]=Math.max(peaks[i],db);
    }
@@ -46,7 +47,7 @@ test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, brows
  }),keyboard);
 
  for(const peak of observed.peaks)expect(peak).toBeGreaterThan(-46);
- expect(observed.peaks[3]).toBeLessThan(0);
+ // This tap is before the shared output limiter; audio-mixer.spec.ts pins its ceiling.
  await page.locator('details.take-notes > summary').click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByTestId('listening-export').click()]);
  const path=(await download.path())!;

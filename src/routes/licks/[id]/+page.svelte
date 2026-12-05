@@ -86,7 +86,7 @@
 								.from('user_licks')
 								.select('*')
 								.eq('id', id)
-								.single();
+								.maybeSingle();
 							if (data && runId === effectRunId) {
 								userLick = {
 									id: data.id,
