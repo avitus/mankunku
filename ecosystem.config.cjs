@@ -81,6 +81,7 @@ module.exports = {
 				// login-shell env, so this stays backward-compatible.
 				...runtimeSecrets,
 				NODE_ENV: 'production',
+				SENTRY_ENVIRONMENT: 'production',
 				PORT: 3000,
 				ORIGIN: 'https://mankunkujazz.com',
 				PROTOCOL_HEADER: 'x-forwarded-proto',

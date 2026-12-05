@@ -16,6 +16,19 @@ describe('SvelteKit route-data fetch', () => {
 		expect(fetch.mock.calls).toEqual([[dataUrl, options], [dataUrl, options]]);
 	});
 
+	it.each([
+		'/admin/__data.json?x-sveltekit-invalidated=10',
+		'/__data.json?x-sveltekit-trailing-slash=1&x-sveltekit-invalidated=10'
+	])('recovers the Firefox route refresh on %s (MANKUNKU-10)', async path => {
+		const response = new Response('{}');
+		const fetch = vi.fn<typeof window.fetch>()
+			.mockRejectedValueOnce(new TypeError('NetworkError when attempting to fetch resource. (mankunkujazz.com)'))
+			.mockResolvedValueOnce(response);
+		const url = origin + path;
+		expect(await withRouteDataRetry(fetch, origin)(url)).toBe(response);
+		expect(fetch.mock.calls).toEqual([[url, undefined], [url, undefined]]);
+	});
+
 	it('propagates a persistent connection error after the second attempt', async () => {
 		const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
 		await expect(withRouteDataRetry(fetch, origin)(dataUrl)).rejects.toBe(failure);
