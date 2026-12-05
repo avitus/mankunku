@@ -957,3 +957,75 @@ The listening desk includes fixed production chart snapshots separate from accou
 On a selected head cadence the Bossa bassist gives an already scheduled straight and-of-four pickup the following root, slightly more weight and a longer gate. Both sides of the dominant resolution must be in root position. The normal seeded pickup decision still controls whether an attack exists. The rolling planner reserves space for responses, current player evidence, releases, fills and chorus boundaries. The ordinary Bossa memory records the actual final pitch. This can change the eligibility of a delayed root in the following bar. Previous engines omit the new versioned option.
 
 Each listening preset has short cues indexed by performed bar. The desk maps these onto written bars through the existing score projection and limits the highlights to the displayed pass. The next cue is readable ahead of playback, counts down the last four bars and remains through its marked passage. Review uses the selected bar. Changing the arrangement or drawing a fresh arc clears the guide.
+
+### 0.34.0 · A dotted-quarter keyboard rhythm across the bar line (S6/P8)
+
+In an authored Straight solo the pianist or organist can continue two sounding chord attacks spaced three eighths apart. The rolling planner reads the previous keyboard onsets already retained in the drummer’s checkpoint. A seeded opportunity inside a phrase offers the following pair at the same spacing. The keyboard selects a native two-hit cell that places both attacks exactly there. Its usual voicing and articulation engines play the written harmony at the new positions.
+
+This development requires an existing two-attack proposal and budget. A motif statement, recall, committed sustain, shared arrival, fill, response reservation, phrase seam or fresh soloist activity takes priority. The option is part of the score fingerprint. Both prepared tune playback and the rolling listener use it. The keyboard card checks the four performed onsets across the two bars before describing the grouping.
+
+## 0.35.0 — Ballad foot hi-hat in four
+
+S19/D18 and D20 give a Ballad drummer a quieter way to state quarter time. In an authored 4/4 head the rolling definition fingerprints the option. A separate seeded draw belongs to the phrase, so neighboring eligible bars share the color. Only its second and third bars can qualify, before the closing bar. Each bar requires one sustained harmony and checks current energy, player evidence, response ownership, accents, setups and fills. A half-note ride arrangement keeps priority.
+
+The native kit retains the strength and placement of its pedal backbeats, transfers the softer ride strokes on one and three to the foot, and rests the ride. Each resulting stroke uses pedal timing and the pedal sample. Bass, keyboard and optional kit commentary keep their parts. The decision card checks for all four emitted pedal strokes and a resting ride. Checkpoint replay recomputes the phrase choice from the same seed.
+
+## 0.36.0 — A shared bass note across a Swing ii–V
+
+S12/B12 gives a stable pitch a rhythmic role under changing harmony. S14/B45 describes its harmonic role as a pedal point. In a two-feel Swing head, the bassist can repeat a sounding minor-seventh root on beat three when it also supplies the perfect fifth of the following dominant seventh. The chart must have two root-position chords, each spanning exactly half the bar. The generator replaces an otherwise different pitch and chooses the following target from the actual pedal register. The option contributes to the rolling score identity. Bass articulation, pulse and harmonic rhythm still come from the ordinary performance.
+
+A separate seed selects opportunities across the head. A section boundary, a reserved setup, a fill, an active soloist or an existing bass launch takes precedence. Solo choruses retain their walking time. The listening desk checks the two emitted bass notes before describing the pedal.
+
+## 0.37.0 — Long–short Bossa keyboard chords
+
+S6/P14 shapes the two existing chord attacks on the two side of the clave. A seeded choice at the phrase level opens selected bars of an authored Bossa head. Both chords must have ordinary keyboard articulation and share a single written harmony spanning the bar. The beat-two chord can ring across three while the chord on the following eighth releases quickly. The pianist and organist use their respective Bossa articulation profiles. Selection requires a longer first gate and a shorter second gate than the ordinary performance.
+
+The rolling planner gives existing carries, replies, fills, harmonic support and shared arrivals priority. It writes both final durations to the played events and their voicing trace before computing the checkpoint’s sounding end. The new option participates in the score fingerprint. Prepared playback uses the same policy. The score guide marks the selected take, and the keyboard card reads the two emitted gates.
+
+### 0.37.1 · Register at a common-tone entrance (S8/P31 and P36)
+
+If the entire new guide voicing is already held from the previous bar, the released keyboard places a fresh root near the preceding top voice within its usual MIDI 48–84 register. A root already sounding in the carry gives another written chord tone priority. The choice runs only for an otherwise empty attack under an active carry. The checkpoint supplies the preceding voicing, and the held notes keep their original gates. The versioned option leaves earlier score fingerprints and replays available.
+
+## 0.38.0 — A cross-stick backbeat in Straight time
+
+S20/D31–32 gives the drummer a complete two-hit commentary cell. A phrase-level seed can select it when the current upright has attacks on one and three and the ride is the timekeeper. Both cross-stick strokes must fit the commentary budget and pass the existing scheduling and limb checks. Beat four has slightly more weight. Each bar reassesses the ensemble’s actual reservations and current solo evidence. A fill, another musician’s answer or a developing drum motif (including its deliberate gaps) has priority. The pianist can hear the resulting commentary through the existing feedback path. The policy is fingerprinted for Straight 4/4 and shared by released prepared and rolling playback.
+
+### 0.39.0 · A Ballad bass chord outline (S12/B3 and S13/B15, B27)
+
+In an authored 4/4 Ballad head, the upright can break its two-feel with plucks on one, three and four. A seeded choice gives each full four-bar phrase at most one interior opportunity. The bassist needs a sounding root, two existing half-note pulses, a single root-position harmony and room in its register. On a rising line it plays root–third–fifth. If that fifth would leave too far a descent to the next planned bass pitch, it tries root–fifth–third going down. The beat-four note must lie within a fifth of the planned landing when one is available. The following bar still owns its entrance.
+
+Held-bass arrangements, delayed roots, fills, current soloist evidence, returning melody space and shared reservations take precedence. The quarter-note gates fit the actual scheduled attacks. The checkpoint records the two pitches actually played last. Prepared playback and the listening desk use the same versioned policy. The desk marks the saved performance, and the bass card reads the direction and pitches from its emitted notes.
+
+### 0.40.0 · The keyboard echoes a drum call (S3 and S10/P55)
+
+During an authored Swing 4/4 solo, the piano or organ can take up a pair of independent drum strokes in the next bar. The previous checkpoint must carry two scheduled commentary hits matching the drummer’s accepted vocabulary gesture. The keyboard borrows their beat positions and voices its own chord over the current harmony. Its first chord is clipped and the second has room to ring. This uses the existing two-attack budget, ordinary Swing subdivision and instrument articulation.
+
+The reply needs one harmony spanning the bar, a free response slot and an ordinary comp figure. Written arrivals, fills, keyboard motifs, a chord already carrying across the line and qualified live soloist activity or rest take priority. During the answer the drummer leaves the commentary slot free. On the next bar the drummer excludes this answer from its source of keyboard calls. The three-bar keyboard history keeps echoes apart. Prepared playback and the rolling studio use the same fingerprinted option. The listening guides pin two takes, while the musician card checks the played call and answer before naming the exchange.
+
+### 0.41.0 · Three ride strokes over four walking beats (S18/D10)
+
+In a Straight 4/4 solo build or peak, the drummer can replace the right-hand timekeeping with three evenly spaced ride strokes over the full bar. The two interior bars of a selected four-bar phrase each qualify independently. A phrase-level draw allows repetition while actual walking bass attacks on all four beats anchor the meter. A qualification lost in the second bar returns the ride to its ordinary pattern immediately.
+
+The device uses the existing ride voice, without allocating another limb. A drum response, two-hit commentary budget, fill, occupied cymbal, shared arrival or current soloist activity takes precedence. Each replacement onset must pass the scheduler’s admission check. The drum decision records the new mode and all three onsets. Prepared and rolling playback share the option, which participates in the score fingerprint only for eligible Straight performances with an authored solo.
+
+### 0.41.1 · Ride and foot hi-hat balance (S17.1, S18/D10)
+
+Normal playback, rolling playback, turnarounds and WAV rendering select the mix from the drum events they actually play. A regular timekeeping ride in a Swing or Straight bar receives +6 dB. In that bar, the foot hi-hat receives −2 dB on beats two and four. The mixer applies these gains after sample-layer selection and before the individual voice fader. That lets the tail of the last ride ring at its original level through a switch to hi-hat time. The ride and bell share a 10% right pan with their existing cymbal room send. Both hats and crash sit 25% right. The bell keeps its own gain. The sampler, onset and velocity evidence in a saved performance continues to describe what the musician played.
+
+### 0.41.2 · Regular ride listening level (S17.1, S18/D10)
+
+The Swing and Straight ride-time channel now adds 3 dB over the original reference, halfway in dB between 0.41.0 and 0.41.1. The pedal hi-hat on two and four retains the 0.41.1 trim of −2 dB. Performed ride velocities still select the samples before either adjustment. This is a playback calibration shared by live scheduling and WAV export.
+
+The two cymbal changes heard in the Straight guide come from separate decisions. During the head, a phrase can transfer its timekeeping to closed hi-hat. During an eligible solo, three evenly spaced ride notes can replace the ordinary ride pattern for either or both inside bars of a phrase. The bassist continues walking. Lowering the ride changes the balance of those cues. Their positions and durations still come from the arrangement.
+
+### 0.42.0 · Cymbal continuity and form (S17.1, S19/D20, D67)
+
+In Swing and Straight, the drummer opens on ride and can carry the current stick sound across ordinary phrases in the opening head and solo release. At each eligible downbeat, a section entrance takes precedence over a change of local key. An ordinary phrase start has the lowest chance of a switch. A decision to stay on the current cymbal is valid at all three points. Solo peaks, native Bossa and Ballad textures, and the existing ending reservations retain their own policies.
+
+The score preparation identifies an actual dominant resolution to a major or minor tonic. After the first reference cadence, a different tonic must occupy at least two bars to suggest an established change of center. Only a downbeat arrival supplies a switch cue. This conservative signal can miss modulations. It uses written harmony known to the band. A single seeded decision per opportunity uses the accepted stick choice in drum memory, so checkpoint replay restores the same color. The opt-in policy participates in the rolling score fingerprint. Historical scores without it use the earlier phrase rule.
+
+### 0.43.0 · Full-bar drum setup over walking four (S18/D10, D67–70)
+
+The ensemble planner first reserves a fill and the following downbeat. In Straight 4/4, a seeded choice can develop that reservation into three evenly spaced accents over the final measure of a solo section. The left hand plays snare, the foot answers on kick, and a stronger snare leads to the entrance. The right hand and pedal hat carry the existing time pattern. This uses D10’s spacing in the section and turnaround roles described by D67–70.
+
+The choice requires all four current walking beats, a three-hit commentary allowance and a committed next-bar arrival. Incoming solo evidence and reserved keyboard answers take priority. The player accepts or rejects the gesture as a whole, records its strokes in the drum phrase trace and uses the existing ensemble arrival tick. The independent score policy binds checkpoint replay. Bossa, Ballad, Swing and practice phrases with a synthesized solo form retain their own fills.

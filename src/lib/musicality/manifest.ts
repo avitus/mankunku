@@ -307,16 +307,16 @@ const foundationAssessments: Record<string, string> = {
 	S1: 'Coordinated mode now plans phrase intention and player roles before generating notes.',
 	S2: "Explicit form and head/solo context feed ensemble roles, energy, density and tension. A rolling take retains instrument and ensemble checkpoints across declared playback loops while accepting completed microphone evidence.",
 	S4: 'Coordinated mode layers bounded shared phrase motion, stable player placement and small event residuals over the existing tempo-aware swing grid. Sample-attack calibration separately removes the pedal lead-in and restores ten documented piano sample start offsets; the bass recordings need no timing trim.',
-	S3: '0.30.0 preserves Bossa and Ballad attack budgets and yields to held notes and reserved gestures. 0.29.0 finishes a keyboard reply on existing chord attacks, subject to the response budget, competing gestures and soloist veto. 0.28.0 fits a complete melodic answer to a free walking bar and yields to reserved gestures, recent answers and soloist activity. 0.27.0 admits a displaced answer only when both snare strokes fit the commentary budget, clear the keyboard and leave reserved gestures free. In 0.26.0 a seeded choice among feasible rhythmic answers favors players who have had space, with reduced weights for a recent answer. One musician can answer at a time. Coordinated mode adds commentary budgets, turn-taking, reasoned silence and fill cooldowns. The 0.3.0 listening desk now uses regular, light piano support as its midpoint, with occasional seeded sparse phrases. Ordinary support admits native rhythmic cells and quiet harmony beneath bass/drum replies, while explicit sparse contrasts, melody breaths and terminal reservations remain protected. Explicit performed forms now supply restrained heads, solo build/peak/release and a returning-head energy contour before phrase choices.',
+	S3: '0.40.0 lets the keyboard spend two available chord attacks answering a drum call and leaves the drummer’s commentary slot free during the reply. 0.30.0 preserves Bossa and Ballad attack budgets and yields to held notes and reserved gestures. 0.29.0 finishes a keyboard reply on existing chord attacks, subject to the response budget, competing gestures and soloist veto. 0.28.0 fits a complete melodic answer to a free walking bar and yields to reserved gestures, recent answers and soloist activity. 0.27.0 admits a displaced answer only when both snare strokes fit the commentary budget, clear the keyboard and leave reserved gestures free. In 0.26.0 a seeded choice among feasible rhythmic answers favors players who have had space, with reduced weights for a recent answer. One musician can answer at a time. Coordinated mode adds commentary budgets, turn-taking, reasoned silence and fill cooldowns. The 0.3.0 listening desk now uses regular, light piano support as its midpoint, with occasional seeded sparse phrases. Ordinary support admits native rhythmic cells and quiet harmony beneath bass/drum replies, while explicit sparse contrasts, melody breaths and terminal reservations remain protected. Explicit performed forms now supply restrained heads, solo build/peak/release and a returning-head energy contour before phrase choices.',
 	S8: 'Explicit coordinated piano placement follows the previous emitted voicing, prioritizing legal guide-tone motion and exact common-note retention before register distance. Unplayed harmony does not update its memory. Fixed and rolling explicit-form playback share the same energy-aware family selection and native style biases. Swing/Straight/Bossa phrase top-note targets break ties only after the existing harmonic and movement priorities.',
-	S10: "Qualified microphone density and rests can change upcoming piano attack budgets and selective response ownership during a rolling lab take. Explicit-form rolling piano can choose a one-bar breath after independent drum commentary; selected Swing/Straight fallback chords can instead become short replies with drummer commentary space.",
+	S10: "0.40.0 lets a Swing keyboard echo two independent drum strokes as chords in the following solo bar. Qualified microphone density and rests can change upcoming piano attack budgets and selective response ownership during a rolling lab take. Explicit-form rolling piano can choose a one-bar breath after independent drum commentary; selected Swing/Straight fallback chords can instead become short replies with drummer commentary space.",
 	S15: 'Existing note duration and velocity shaping now reaches source-defined Smolken velocity layers and round robins: one recording per note in the supported register instead of unintended stacked layers.',
 	S16: 'Bass ornament activity follows the ensemble plan while its pulse remains protected. Eligible two-bar walking passages now plan a directional path into the root of an actual following chorus.',
 	S17: 'The coordinated drummer develops ride cells across two to four bars and selected commentary motifs within shared budgets. It can answer the previous bar of emitted piano attacks while preserving timekeeping and agreed arrivals.',
-	S12: '0.33.0 uses a straight eighth-note pickup for selected Bossa resolutions (B7). 0.32.0 lets the Swing upright reach the next root on beat four of selected two-feel cadences (B6). Explicit coordinated Swing/Straight heads and returning heads now use bass two-feel, solos walk, selected head-to-solo transitions begin walking early, and quiet final phrases can return to two.',
-	S18: '0.31.0 adds a short quarter-note triplet against walking bass in a Swing solo. Selected complete solo-peak phrases sustain ride-bell color, with a return to ride and no consecutive bell phrases. Coordinated ride phrases retain a skip-note cell, then repeat, vary or release it with modest velocity shaping while preserving quarter-note pulse.',
-	S19: 'Coordinated mode uses a foot hi-hat on beats 2 and 4. Its decoded sample removes 40 ms of pedal-mechanism lead-in so the chick aligns with the cymbal pulse; the original mode retains its stick-hat pattern and existing offbeat accents.',
-	S20: 'Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
+	S12: '0.39.0 can break Ballad two with a three-note chord outline leading toward the next bass register. 0.36.0 lets a Swing bassist repeat the minor root as the following dominant’s fifth in a split two-feel bar. 0.33.0 uses a straight eighth-note pickup for selected Bossa resolutions (B7). 0.32.0 lets the Swing upright reach the next root on beat four of selected two-feel cadences (B6). Explicit coordinated Swing/Straight heads and returning heads now use bass two-feel, solos walk, selected head-to-solo transitions begin walking early, and quiet final phrases can return to two.',
+	S18: '0.41.2 sets the Swing and Straight timekeeping ride 3 dB above its original level. Ride and bell sit slightly inside the hi-hat. 0.41.0 stretches three ride strokes across four walking beats in selected Straight solo phrases. 0.31.0 adds a short quarter-note triplet against walking bass in a Swing solo. Selected complete solo-peak phrases sustain ride-bell color, with a return to ride and no consecutive bell phrases. Coordinated ride phrases retain a skip-note cell, then repeat, vary or release it with modest velocity shaping while preserving quarter-note pulse.',
+	S19: 'In 0.35.0 a Ballad drummer can move the pulse from ride to pedal hi-hat for one or two bars of a quiet head. Ordinary coordinated pedal time marks beats 2 and 4. Its decoded sample removes 40 ms of pedal-mechanism lead-in so the chick aligns with the cymbal pulse; the original mode retains its stick-hat pattern and existing offbeat accents.',
+	S20: '0.38.0 adds an occasional Straight cross-stick backbeat under D31–32. Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
 	S22: 'A remembered commentary rhythm can change between existing snare, cross-stick, kick and ride-bell voices; accepted gestures have explicit limb occupancy.',
 	S23: 'Coordinated bars resolve coincident strokes by a fixed hand/foot assignment. Commentary and agreed accents replace conflicting ostinato strokes before the complete bar is exported.',
 	S24: 'Musicality 0.5.0 gives declared chorus endings priority over an internal section split within the last two bars, so a ten-plus-two-bar Blues chart does not spend its fill cooldown before bar 11. Setups remain selective and use the existing compact drum vocabulary. Explicit form metadata and shared setup/arrival reservations supplement form punctuation. A separately declared terminal hold can coordinate the final bass root, piano chord and restrained drum catch without stopping intermediate repeat seams.',
@@ -340,13 +340,13 @@ const foundationRemaining: Record<string, string> = {
 	S2: "Indefinite looping, changing form during a take, richer register and motif listening, and general arrangement negotiation remain incomplete.",
 	S4: 'Listening acceptance and explicit musical intent controls for timing remain incomplete; the original mode retains independent event jitter.',
 	S8: 'Phrase targets do not compose a melody or avoid a soloist’s register. Quartal shapes retain their distinct structure; broader melodic development and human listening acceptance remain pending.',
-	S10: "Solo phrase-end recognition, complete motif imitation and solo-register avoidance remain incomplete. Piano replies currently use one chord after an accepted independent drum phrase.",
+	S10: "Solo phrase-end recognition, complete motif imitation and solo-register avoidance remain incomplete. Swing can echo a pair on one harmony. Longer drum phrases and imitation across changing chords remain open.",
 	S15: 'Muted/dead notes, slides and other articulations still require distinct event/renderer support. Source velocity-curve opcodes remain unsupported; final bass balance and listening acceptance are pending.',
 	S16: "Rolling bass retains pitch history and accepted following-chorus launches while adapting ornament admission. Declared repeat seams can be launch targets; the final loop remains terminal. Broader trajectories and listening acceptance remain incomplete.",
 	S17: "Broader kit vocabulary, articulation lengths and musical acceptance remain incomplete. Rolling memory continues across declared loops; new motifs still follow phrase boundaries.",
 	S12: 'Further bass time devices, solo-density-led feel negotiation and human listening acceptance remain incomplete.',
 	S18: 'Bell color requires a complete eligible peak phrase; short peaks retain ride. Cymbal note-length control, other metric and displacement devices and broader modern ride textures remain incomplete.',
-	S19: 'Splash/barked hats, sustained hi-hat timekeeping textures and other vocabulary remain incomplete.',
+	S19: 'Dedicated splash and bark articulations and longer pedal-led passages remain open.',
 	S20: 'Live solo motif recognition, solo phrase-end detection, rolls and grace-note articulations remain incomplete.',
 	S22: 'Tom voices and a general orchestration/limb-transition model remain absent.',
 	S23: 'The fixed assignment checks simultaneous strokes only; stick travel, recovery times, rolls and more flexible limb allocation remain incomplete. Shared arrivals can include a single piano catch in explicit Swing/Straight; a general arrangement-hit contract remains incomplete.',
@@ -357,7 +357,7 @@ const foundationRemaining: Record<string, string> = {
 	S32: 'Live timing adaptation and richer context-aware placement remain incomplete. The modest build/release timing bias and other bounds still need listening acceptance.',
 	S33: 'Soloist-relative dynamics, remembered climax selection, broader piano texture development and general ensemble dropout/re-entry remain incomplete. The returning-head piano breath is limited to explicit rolling forms with at least eight head bars and a first section of at least four bars. Common rootless chords now thin to three notes for support and qualified active-solo evidence, retaining their existing fuller shapes in eligible solo development. Bass feel and selected sustained bell textures now follow explicit form. The bass adapter now restores source velocity/round-robin selection; measured bank-specific compensation preserves reference levels, while source velocity curves and human balance review remain pending. The new finite-form contour needs human acceptance.',
 	S38: "Checkpoints bind the same declared finite form, tempo and generation policy. One-use rolling Swing/Straight piano recall retains an accepted source across adjacent solo phrases. Whole-performance device-family frequencies, indefinite continuation and checkpoint migration across engines remain open.",
-	S39: 'Selected rolling Swing/Straight piano phrases can recall one actually emitted rhythmic cell at the adjacent phrase; other development stays within its selected phrase using the existing kit. Rolling drum-to-piano response creates space or places one short reply after a source offset; complete drum-motif imitation remains pending. Richer cross-phrase dialogue and live solo imitation remain incomplete. That earlier piano recall clears at section, chorus and loop boundaries. The 0.26 cross-instrument answers can span adjacent solo choruses. Longer cells and additional transformations remain open.',
+	S39: 'Selected rolling Swing/Straight piano phrases can recall one actually emitted rhythmic cell at the adjacent phrase; other development stays within its selected phrase using the existing kit. Rolling drum-to-piano response creates space or places one short reply after a source offset; Swing can also echo both strokes of a two-hit drum cell in the next solo bar (0.40.0). Longer drum shapes remain open. Richer cross-phrase dialogue and live solo imitation remain incomplete. That earlier piano recall clears at section, chorus and loop boundaries. The 0.26 cross-instrument answers can span adjacent solo choruses. Longer cells and additional transformations remain open.',
 	S40: "Rolling mode owns attacks within each bar. Version 0.19 also carries at most two shared chord tones into changed harmony, clearing the other voices and explicitly supporting the new chord entrance. Version 0.18 whole-chord carries remain available over unchanged harmony; other pitched releases remain bar-owned. Sample and room tails can remain audible after release. General full-ensemble silence and phrase recognition remain incomplete.",
 	S42: 'There is still no general post-generation register, harmonic-substitution or ensemble collision resolver.',
 	S44: 'The full ensemble/phrase metric suite and a fresh human listening acceptance pass remain to do.',
@@ -382,6 +382,29 @@ const drumDeviceUpdates: Record<string, [ImplementationStatus, string, string]> 
 };
 
 export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => {
+ if (entry.id === 'B15') return { ...entry,
+  assessment: entry.assessment + ' In 0.39.0 the upright can outline a full bar of Ballad harmony with its root, third and fifth.',
+  evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-ballad-outline')] };
+ if (entry.id === 'D31') return { ...entry, status: 'partial',
+  assessment: '0.38.0 gives selected Straight phrases a cross-stick on two and four, with a slightly stronger four.',
+  scope: 'Coordinated 4/4 Straight. The upright supplies one and three, and both rim strokes must fit the drummer’s commentary budget.',
+  remaining: 'Other backbeat orchestrations and full-tune listening acceptance remain open.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-rim-backbeat')] };
+ if (entry.id === 'S14' || entry.id === 'B12' || entry.id === 'B45') return { ...entry, status: 'partial',
+  assessment: '0.36.0 repeats the sounding minor root on beat three as the fifth of the next dominant chord. Both half-note pulses keep their original timing and articulation.',
+  scope: 'Selected unreserved 4/4 Swing head bars with one minor seventh and one dominant seventh, each lasting two beats.',
+  remaining: 'Longer pedals, vamps and human listening acceptance remain open. Harmonic substitutions still require shared bass and keyboard agreement.',
+  evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-common-bass-pedal')] };
+ if (entry.id === 'D18') return { ...entry, status: 'implemented',
+  assessment: 'In a quiet Ballad head, the drummer can switch from ringing ride quarters to a short foot hi-hat on every beat.',
+  scope: '0.35.0, interior bars of selected phrases in authored 4/4 Ballad heads.',
+  remaining: 'Human listening acceptance is pending.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-quarter-pedal')] };
+ if (entry.id === 'P8') return { ...entry, status: 'implemented',
+  assessment: 'In Straight solos the keyboard can continue a heard dotted-quarter pair over the bar line. Four chord attacks keep the same three-eighth spacing.',
+  scope: '0.34.0, two existing keyboard attacks per bar in an unreserved 4/4 solo passage.',
+  remaining: 'Other styles, longer groupings and full-tune listening acceptance remain open.',
+  evidence: [...entry.evidence, source('backing-rolling-piano'), test('backing-dotted-quarter')] };
  if (entry.id === 'B7') return { ...entry, status: 'implemented',
   assessment: 'In a Bossa head the upright can play the destination root on the and of four before a written dominant resolution.',
   scope: '0.33.0, existing straight-eighth pickups in unreserved coordinated 4/4 Bossa heads.',
@@ -392,6 +415,15 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
   scope: '0.32.0, coordinated 4/4 Swing heads in two, with a root-position dominant resolving up a fourth at the barline.',
   remaining: 'Human listening acceptance is pending. Other feels and harmonic contexts remain open.',
   evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-quarter-anticipation')] };
+ if (['D69', 'D70'].includes(entry.id)) return { ...entry,
+  scope: entry.scope + ' The cross-rhythmic fill applies to coordinated Straight 4/4 solos.',
+  assessment: entry.assessment + ' In 0.43.0 a reserved section or chorus arrival can draw a full bar of snare–kick–snare across four walking beats.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-extended-fill')] };
+ if (entry.id === 'D10') return { ...entry, status: 'implemented',
+  assessment: 'The drummer can play three equally spaced ride strokes across a full bar, and repeat that pulse in the next bar while the bass walks four. In 0.43.0 the same spacing can move across snare and kick as a section fill while the cymbal keeps time.',
+  scope: 'Coordinated Straight 4/4 solos, interior ride phrases and selected section-ending kit fills over four sounding bass pulses.',
+  remaining: 'Other styles, longer developments and human listening acceptance remain open.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-three-over-four'), test('backing-extended-fill')] };
  if (entry.id === 'D9') return { ...entry, status: 'implemented',
   assessment: 'In a selected Swing solo bar the ride plays three evenly spaced strokes across the first two walking beats and rejoins the bass on beat three.',
   scope: '0.31.0, coordinated 4/4 Swing solos with a clear ride entrance and a walking bass pulse.',
@@ -403,15 +435,15 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
   remaining: 'Further root–third figures and listening feedback are open.',
   evidence: [...entry.evidence, source('backing-rolling-bass'), test('backing-ballad-third')] };
  const brokenTwo = {
-  B3: 'On selected Straight head bars the bassist shortens beat three and rearticulates its pitch more softly on four.',
+  B3: '0.39.0 adds a third pluck in selected Ballad heads, outlining the current chord on one, three and four. On selected Straight head bars the bassist shortens beat three and rearticulates its pitch more softly on four.',
   P2: 'Piano or organ can answer a broken two with short chords on two and four when both attacks are available.',
   D39: 'The kick can feather one and three under the broken two while the hands and pedal hat retain their own parts.'
  };
  if (entry.id === 'B3' || entry.id === 'P2' || entry.id === 'D39') return { ...entry,
   status: entry.id === 'P2' ? 'implemented' : 'partial', assessment: brokenTwo[entry.id],
-  scope: '0.24.0, declared Straight 4/4 heads with a two-beat bass foundation over a full bar of one harmony.',
+  scope: entry.id === 'B3' ? 'Straight and Ballad 4/4 heads with a two-beat foundation over one harmony.' : '0.24.0, declared Straight 4/4 heads with a two-beat bass foundation over a full bar of one harmony.',
   remaining: 'Further broken-two variations and full-performance listening feedback remain open.',
-  evidence: [...entry.evidence, source('backing-rolling-bass'), source('backing-rolling-piano'), source('backing-drum-phrases'), test('backing-broken-two')] };
+  evidence: [...entry.evidence, source('backing-rolling-bass'), source('backing-rolling-piano'), source('backing-drum-phrases'), test('backing-broken-two'), ...(entry.id === 'B3' ? [test('backing-ballad-outline')] : [])] };
  if (entry.id === 'B13' || entry.id === 'P3') return { ...entry, status: entry.id === 'B13' ? 'partial' : 'implemented',
   assessment: entry.id === 'B13' ? 'The Swing bass can open the first bar of a long dominant by dropping beat two, anticipating the third pulse and keeping beat four.'
    : 'Alongside its existing Charleston figure, the Swing keyboard can play one and the swung and of two to catch an actual bass riff.',
@@ -485,25 +517,28 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
  if(['B27','P24','D32'].includes(entry.id))return {
   ...entry,status:'partial',
   assessment:entry.id==='B27'
-   ? 'Musicality 0.14.0 can continue a Swing/Straight walking bar through root, third and fifth before its existing final approach. Actual accepted pitches update subsequent bass memory; four pulses and their envelopes remain.'
+   ? '0.39.0 outlines a Ballad harmony through root, third and fifth in either direction from the root. Musicality 0.14.0 can continue a Swing/Straight walking bar through root, third and fifth before its existing final approach. Actual accepted pitches update subsequent bass memory; four pulses and their envelopes remain.'
    :entry.id==='P24'
     ? 'Musicality 0.14.0 lowers the third voice from the top of a four-note keyboard chord by an octave, preserving its pitch classes and melody. The widened chord requires room above actually sounding bass and enters actual voice-leading memory.'
-    : 'Musicality 0.14.0 can replace an existing Swing/Straight snare comment with softer cross-stick beneath an actually held keyboard chord. Scheduled swing timing, gate overlap, limb and response reservations are checked before acceptance.',
-  remaining:'Selections are occasional and protected responses, cadences and earlier colors take priority. Bass/drum additions are Swing/Straight; drop-3 also uses native Bossa/Ballad rhythm. Broader arpeggios, voicing families and human listening acceptance remain pending.',
-  scope:'Explicit independently fingerprinted ensemble-colors policy. Omission preserves complete 0.13 performances; Original is unchanged.',
-  evidence:[...entry.evidence,source('backing-ensemble-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-rolling'),test('backing-ensemble-colors'),test('backing-ensemble-colors-performance')]
+    : '0.38.0 uses the cross-stick for a Straight backbeat on two and four. Musicality 0.14.0 can replace an existing Swing/Straight snare comment with softer cross-stick beneath an actually held keyboard chord. Scheduled swing timing, gate overlap, limb and response reservations are checked before acceptance.',
+  remaining:'Selections are occasional and protected responses, cadences and earlier colors take priority. Bass arpeggios cover Swing/Straight walking and Ballad two-feel. Drop-3 also uses native Bossa/Ballad rhythm. Broader arpeggios, voicing families and human listening acceptance remain pending.',
+  scope:entry.id==='B27' ? 'Swing/Straight walking arpeggios and 4/4 Ballad head outlines, each with its own versioned policy.' : entry.id==='D32' ? 'Straight 4/4 backbeat and Swing/Straight cross-stick under held chords, each with an independent release option.' : 'Explicit independently fingerprinted ensemble-colors policy. Omission preserves complete 0.13 performances; Original is unchanged.',
+  evidence:[...entry.evidence,...(entry.id==='B27' ? [test('backing-ballad-outline')] : []),...(entry.id==='D32' ? [source('backing-drum-phrases'),test('backing-rim-backbeat')] : []),source('backing-ensemble-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-rolling'),test('backing-ensemble-colors'),test('backing-ensemble-colors-performance')]
  };
 
+ if (entry.id === 'D67') return { ...entry,
+  assessment: entry.assessment + ' In 0.42.0 an eligible section entrance is the strongest cue to change the right-hand cymbal.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-form-ride')] };
  if(['B26','P26','D20'].includes(entry.id))return {
   ...entry,status:'partial',
   assessment:entry.id==='B26'
    ? 'Musicality 0.13.0 occasionally dips from the root to the seventh below on beat two of a walking bar. Four pulses, the final two approach notes and gates remain intact; reserved bass figures take priority.'
    :entry.id==='P26'
     ? 'Musicality 0.13.0 can voice a plain dominant as a 3/7 shell under a major upper triad (9, sharp 11, 13) on an existing attack. The top may rise by up to seven semitones; actual notes enter voice-leading memory. Close bass clashes veto the color.'
-    : 'Musicality 0.13.0 occasionally moves right-hand timekeeping from ride to quieter closed stick hi-hat for a two-to-four-bar head or solo-release phrase, preserving attack timing, pedal time, commentary and fills. Consecutive selected hat phrases are excluded.',
-  remaining:'Bass and drum additions are Swing/Straight only. Keyboard color also uses native Bossa/Ballad rhythm. Other upper structures, broader bass motifs and human listening acceptance remain pending.',
+    : 'Musicality 0.13.0 occasionally moves right-hand timekeeping from ride to quieter closed stick hi-hat for a two-to-four-bar head or solo-release phrase, preserving attack timing, pedal time, commentary and fills. 0.42.0 carries the sound across ordinary phrases. Authored section changes carry the most weight, followed by cadences that establish a different, sustained tonic. In 0.35.0 a quiet Ballad head can instead move the pulse to the pedal hat.',
+  remaining:'The 0.13.0 bass and drum additions are Swing/Straight only. Keyboard color also uses native Bossa/Ballad rhythm. Other upper structures, broader bass motifs and human listening acceptance remain pending.',
   scope:'Explicit Coordinated phrase-colors policy, independently fingerprinted. Omission preserves complete 0.12 performances; Original is unchanged.',
-  evidence:[...entry.evidence,source('backing-phrase-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-drum-phrases'),test('backing-phrase-colors'),test('backing-phrase-colors-performance')]
+  evidence:[...entry.evidence,...(entry.id === 'D20' ? [source('backing-ride-form'),test('backing-form-ride')] : []),source('backing-phrase-colors'),source('backing-rolling-bass'),source('backing-rolling-piano'),source('backing-keyboard-decorations'),source('backing-drum-phrases'),test('backing-phrase-colors'),test('backing-phrase-colors-performance'), ...(entry.id === 'D20' ? [test('backing-quarter-pedal')] : [])]
  };
 
  if(['B9','P48','D77'].includes(entry.id))return {
@@ -591,10 +626,10 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 	};
 	if (entry.id === 'P14') return {
 		...entry, status: 'partial',
-		assessment: 'In 0.25.0 the Ballad keyboard holds through the bass third and answers briefly on four. In 0.22.0, a Ballad keyboard can divide a sustained pad into two chords and take beat three when the bass holds. In 0.20.0, Swing and Straight organ simplify figures in quiet bars, and Ballad piano and organ can voice a new chord on beat three. Version 0.19.2 restored Swing and Straight piano support in quiet phrases. The preceding releases added longer piano gates and one-beat carries (0.19.1), shared chord tones through harmony changes (0.19), and sustain over unchanged bar-line harmony (0.18). Version 0.11.0 brought short-chord and held-answer contrast to Swing and Straight solo phrases. Version 0.7.0 established distinct piano and organ articulation, compact Bossa gates and slower Ballad pads.',
+		assessment: '0.37.0 contrasts a held beat-two chord with a clipped and-of-three chord on the two side of selected Bossa head phrases. In 0.25.0 the Ballad keyboard holds through the bass third and answers briefly on four. In 0.22.0, a Ballad keyboard can divide a sustained pad into two chords and take beat three when the bass holds. In 0.20.0, Swing and Straight organ simplify figures in quiet bars, and Ballad piano and organ can voice a new chord on beat three. Version 0.19.2 restored Swing and Straight piano support in quiet phrases. The preceding releases added longer piano gates and one-beat carries (0.19.1), shared chord tones through harmony changes (0.19), and sustain over unchanged bar-line harmony (0.18). Version 0.11.0 brought short-chord and held-answer contrast to Swing and Straight solo phrases. Version 0.7.0 established distinct piano and organ articulation, compact Bossa gates and slower Ballad pads.',
 		remaining: 'Broader pedal technique, sample release envelopes and organ registration remain open. Full-tune listening feedback on articulation and balance is pending.',
 		scope: 'Released 4/4 accompaniment in all four styles. Protected support, replies, arrivals and endings retain priority. Historical policies omit the new flag. Other meters currently use basic accompaniment.',
-		evidence: [...entry.evidence, test('backing-ballad-third'), test('backing-ballad-return'), source('backing-keyboard-sustain'), test('backing-piano-continuity'), test('backing-piano-blues-support'), test('backing-ensemble-continuity'), test('backing-0191-compatibility'), test('backing-019-compatibility'), test('backing-common-tones'), test('backing-018-compatibility'), test('backing-cross-bar'), test('backing-meter'), { ...source('backing-keyboard-articulation'), revision: 'musicality' }, { ...test('backing-keyboard-articulation'), revision: 'musicality' }, { ...test('backing-keyboard-phrasing-contracts'), revision: 'musicality' }, source('backing-phrase-expression'), test('backing-phrase-expression-performance')]
+		evidence: [...entry.evidence, test('backing-bossa-long-short'), test('backing-ballad-third'), test('backing-ballad-return'), source('backing-keyboard-sustain'), test('backing-piano-continuity'), test('backing-piano-blues-support'), test('backing-ensemble-continuity'), test('backing-0191-compatibility'), test('backing-019-compatibility'), test('backing-common-tones'), test('backing-018-compatibility'), test('backing-cross-bar'), test('backing-meter'), { ...source('backing-keyboard-articulation'), revision: 'musicality' }, { ...test('backing-keyboard-articulation'), revision: 'musicality' }, { ...test('backing-keyboard-phrasing-contracts'), revision: 'musicality' }, source('backing-phrase-expression'), test('backing-phrase-expression-performance')]
 	};
 	if (entry.id === 'P31' || entry.id === 'P35') return {
 		...entry, status: 'partial',
@@ -607,7 +642,7 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 	};
 	if (entry.id === 'P36') return {
 		...entry, status: 'partial',
-		assessment: 'Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
+		assessment: '0.37.1 follows the preceding register for a fresh keyboard entrance over held guide tones (P31). Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
 		remaining: 'Connections stay within each legal family and spacing. Guide and quartal shapes retain their native placement; unavailable melodic choices fall back. This is short causal contour development, not a through-composed melody, solo-register avoidance or completed human acceptance.',
 		scope: '0.7.0 Coordinated listening takes in all four styles. Native attack patterns remain intact. Original, fixed generation and omitted-policy histories retain their previous behavior.',
 		evidence: [...entry.evidence, ...causalVoicingEvidence,
@@ -644,10 +679,10 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 	};
 	if (['S11', 'S13', 'B16', 'B17'].includes(entry.id)) return {
 		...entry,
-		assessment: `${entry.assessment} Explicit rolling Swing/Straight can smooth the two free interior quarters into an existing one-note chromatic approach when the ordinary entry would leap more than five semitones. The downbeat, approach, next target and complete rhythmic footprint stay fixed.`,
-		remaining: 'Only complete bar-aligned four-beat walking segments qualify. Safe ordinary lines, protected ensemble roles, accepted launches and two-note approaches retain their policies. General multi-bar contour, broader vocabulary and human listening acceptance remain pending.',
-		scope: 'Existing bass devices plus a narrow explicit Coordinated rolling Swing/Straight repair. Original, fixed, metadata-free, Bossa and Ballad paths remain unchanged.',
-		evidence: [...entry.evidence,
+		assessment: `${entry.assessment}${entry.id === 'S13' ? ' Ballad two-feel can outline a triad toward the next bass register (0.39.0).' : ''} Explicit rolling Swing/Straight can smooth the two free interior quarters into an existing one-note chromatic approach when the ordinary entry would leap more than five semitones. The downbeat, approach, next target and complete rhythmic footprint stay fixed.`,
+		remaining: 'The walking connection requires complete bar-aligned four-beat segments. Safe ordinary lines, protected ensemble roles, accepted launches and two-note approaches retain their policies. General multi-bar contour, broader vocabulary and human listening acceptance remain pending.',
+		scope: entry.id === 'S13' ? 'Coordinated Swing/Straight walking and selected 4/4 Ballad head phrases.' : 'Existing bass devices plus a narrow explicit Coordinated rolling Swing/Straight repair. Original, fixed, metadata-free, Bossa and Ballad paths remain unchanged.',
+		evidence: [...entry.evidence, ...(entry.id === 'S13' ? [test('backing-ballad-outline')] : []),
 			{ ...source('backing-bass-handoff'), revision: 'musicality' },
 			{ ...source('backing-rolling-bass'), revision: 'musicality' },
 			{ ...test('backing-bass-handoff'), revision: 'musicality' },
@@ -681,12 +716,13 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 			{ ...test('backing-piano-arrivals'), revision: 'musicality' }, { ...test('backing-piano-arrival-integration'), revision: 'musicality' }]
 	};
 	if (entry.id === 'P55') return { ...entry, status: 'partial',
-		assessment: 'A qualifying independent drum phrase can prompt a piano breath. Selected rolling Swing/Straight fallback chords in developing solo passages can instead become short replies with drummer commentary space. If that same drum motif returns in the following bar, the piano can leave one recovery bar. A separate native Ballad policy can move an existing whole pad to a late pad after one accepted late drum color, with unchanged current bass and drums.',
-		remaining: 'Replies are limited to solo development and use a single rhythmic cue; peak phrases and complete motif imitation are outside this scope. Fixed offline parity and human listening acceptance remain incomplete. Ballad replies require a late independent snare/crossstick, stable full-bar harmony, an existing whole pad and actual drummer space; slower-tempo benefit is unaccepted. Bossa currently has no qualifying optional commentary.',
+		assessment: 'In 0.40.0 a Swing pianist or organist can echo the placement of two independent drum strokes on the next written chord, while the drummer returns to timekeeping. A qualifying independent drum phrase can prompt a piano breath. Selected rolling Swing/Straight fallback chords in developing solo passages can instead become short replies with drummer commentary space. If that same drum motif returns in the following bar, the piano can leave one recovery bar. A separate native Ballad policy can move an existing whole pad to a late pad after one accepted late drum color, with unchanged current bass and drums.',
+		remaining: 'The two-stroke echo needs a single harmony and room for both chord attacks during a Swing solo. Longer phrases and soloist imitation remain open. Fixed offline parity and human listening acceptance remain incomplete. Ballad replies require a late independent snare/crossstick, stable full-bar harmony, an existing whole pad and actual drummer space; slower-tempo benefit is unaccepted. Bossa currently has no qualifying optional commentary.',
 		scope: 'Explicit-form Coordinated full-tune studio, blind comparison and rolling adaptive lab takes. Source hits must match accepted optional snare/cross-stick/kick events; timekeeping, setups and piano-derived drum answers do not trigger the response.',
 		evidence: [...entry.evidence, ...reciprocalFeedbackEvidence,
 			{ ...source('backing-piano-answer'), revision: 'musicality' },
 			{ ...test('backing-piano-answer-integration'), revision: 'musicality' },
+			{ ...test('backing-keyboard-drum-echo'), revision: 'musicality' },
 			{ ...source('backing-piano-recovery'), revision: 'musicality' },
 			{ ...test('backing-piano-recovery'), revision: 'musicality' },
 			{ ...test('backing-piano-recovery-integration'), revision: 'musicality' },
@@ -723,6 +759,8 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 		scope: 'Shared planning, timing and rolling adaptation: swing, straight, bossa nova and ballad in 4/4. Motif transformations and walking launches: swing/straight only. The released engine supplies normal playback: developed 4/4 orchestration and basic style-sensitive accompaniment in other valid meters. There is no legacy playback fallback. Human listening acceptance remains pending.',
 		evidence: [
 			...entry.evidence, ...foundationEvidence,
+			...(entry.id === 'S12' ? [source('backing-rolling-bass'), test('backing-common-bass-pedal'), test('backing-ballad-outline')] : []),
+			...(entry.id === 'S19' ? [source('backing-drum-phrases'), test('backing-quarter-pedal')] : []),
 			...(['S3', 'S38', 'S39'].includes(entry.id) ? [source('backing-rhythm-memory'), test('backing-rhythm-memory'), test('backing-displaced-answer'), source('backing-melodic-handoff'), test('backing-melodic-handoff'),source('backing-keyboard-melodic-handoff'),test('backing-keyboard-melodic-handoff'),source('backing-native-melodic-handoff'),test('backing-native-melodic-handoff')] : []),
 			...(['S25', 'S33', 'S38', 'S40', 'S41', 'S44', 'S46'].includes(entry.id) ? returningMelodyEvidence : []),
 			...(['S15', 'S33', 'S44', 'S46'].includes(entry.id) ? bassSampleEvidence : []),
@@ -765,6 +803,8 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 			...(['S17', 'S18', 'S20', 'S22', 'S23', 'S25', 'S38', 'S39', 'S42', 'S44', 'S46'].includes(entry.id) ? drumDevelopmentEvidence : []),
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S44', 'S46'].includes(entry.id) ? observationEvidence : []),
 			...(['S2', 'S10', 'S16', 'S17', 'S25', 'S27', 'S28', 'S38', 'S40', 'S41', 'S44', 'S46'].includes(entry.id) ? [...rollingEvidence, ...crossLoopEvidence] : []),
+			...(['S3', 'S10', 'S39'].includes(entry.id) ? [source('backing-piano-answer'), test('backing-keyboard-drum-echo')] : []),
+			...(entry.id === 'S18' ? [source('backing-drum-phrases'), test('backing-three-over-four'), test('backing-extended-fill')] : []),
 			...(entry.id === 'S41' ? [source('backing-meter'), test('backing-meter')] : []),
 			...(entry.id === 'S40' ? [{ ...test('backing-ensemble-release'), revision: PIANO_BASS_DEVELOPMENT_REVISION }] : [])
 		]

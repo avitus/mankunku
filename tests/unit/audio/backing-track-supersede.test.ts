@@ -69,8 +69,7 @@ vi.mock('tone', () => ({
 	getTransport: () => ({ PPQ: 480, ticks: 490 })
 }));
 
-/** How many Sampler (drum-family) instances were constructed — one kit
- *  load builds three (kick / snare / cymbals). */
+/** Count constructed samplers to detect duplicate kit loads. */
 let drumKitLoads = 0;
 /** When true the kit load rejects, so the kit stays unloaded after preload. */
 let failDrumLoad = false;
@@ -261,13 +260,13 @@ describe('scheduleBackingTrack supersession', () => {
 	it('preloads the drum kit with the pitched instruments', async () => {
 		// The kit await now precedes the first audible commit, so it must not be
 		// a cold sample fetch on a running transport. One kit load constructs
-		// eight voice samplers plus the independent count-off.
+		// eight voices, two timekeeping paths, and the independent count-off.
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');
-		expect(drumKitLoads).toBe(9);
+		expect(drumKitLoads).toBe(11);
 
 		await mod.scheduleBackingTrack(PHRASE, OPTIONS, 480, false, () => true);
-		expect(drumKitLoads).toBe(9); // scheduling reused the kit, no second load
+		expect(drumKitLoads).toBe(11); // scheduling reused the kit, no second load
 	});
 
 	it('reports a voice playable only once its samples decoded, until disposal', async () => {
@@ -289,7 +288,7 @@ describe('scheduleBackingTrack supersession', () => {
 	it('reports no voice playable from a kit that decoded nothing', async () => {
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');
-		expect(drumKitLoads).toBe(9);
+		expect(drumKitLoads).toBe(11);
 		expect(mod.canPlayDrum('crossstick')).toBe(false);
 	});
 

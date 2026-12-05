@@ -814,6 +814,12 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		drumCard.action = 'Catch the bass with the rim';
 		drumCard.detail = 'One soft cross-stick marks beat three while the ride continues in quarters.';
 	}
+	const pedal = bass.find(event => event.commonBassPedal && event.absBeat === barIndex * beatsPerBar + 2);
+	if (pedal && bass.some(event => event.absBeat === barIndex * beatsPerBar && event.midi === pedal.midi)) {
+		bassCard.action = 'Repeat the bass under the change';
+		bassCard.detail = `On beat three, ${noteName(pedal.midi)} shifts from the minor chord’s root to the dominant chord’s fifth.`;
+		bassCard.evidence.push('S12/B12 · S14/B45');
+	}
 	const earlyEighth = bass.find(event => event.eighthAnticipatedRoot);
  if (earlyEighth) {
   bassCard.action = 'Anticipate on the and of four';
@@ -873,6 +879,20 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		card.detail = `The ${source} played this spacing in bar ${cell.bar+1}. The ${cell.stressed === 0 ? 'first' : 'second'} note takes the accent.`;
 		card.evidence.push('S3 · S38 · S39');
 	}
+ if (style === 'ballad' && drumPhrase?.ride.mode === 'none' && beatsPerBar === 4 &&
+  [0, 1, 2, 3].every(beat => drums.some(hit => hit.drum === 'hihat-pedal' && hit.role === 'timekeeping' && hit.absBeat === barIndex * 4 + beat)) &&
+  !drums.some(hit => hit.drum === 'ride')) {
+  drumCard.action = 'Keep four with the foot hat';
+  drumCard.detail = 'The ride rests. Four short pedal chicks carry the beat, with a little more weight on two and four.';
+  drumCard.evidence.push('S19 · D18 · D20');
+ }
+ const rideInThree = drums.filter(hit => hit.drum === 'ride' && hit.role === 'timekeeping');
+ if (drumPhrase?.ride.mode === 'three-over-four' && rideInThree.length === 3 &&
+  [0, 4 / 3, 8 / 3].every(offset => rideInThree.some(hit => Math.abs(hit.absBeat - barIndex * beatsPerBar - offset) < 1e-8))) {
+  drumCard.action = 'Play three across four';
+  drumCard.detail = 'The upright walks four beats. Three evenly spaced ride strokes span the same bar and meet the bass again on one.';
+  drumCard.evidence.push('S18 · D10');
+ }
  if (drums.filter(event => event.rideTriplet && event.drum === 'ride').length === 3) {
   drumCard.action = 'Play three across two';
   drumCard.detail = 'Three evenly spaced ride strokes span beats one and two. The ride and upright meet again on three.';
@@ -904,5 +924,52 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		pianoCard.detail = `The upright played ${source.map(note => noteName(note.midi)).join('–')} in performed bars ${first}–${last}. The keyboard answers ${reply.map(note => noteName(note.midi)).join('–')} in the top voice.`;
 		pianoCard.evidence.push('S3 · S38 · S39 · B31–32');
 	}
+	if (motif?.reason === 'dotted_quarter') {
+		const pair = generated.compEvents.filter(event => {
+			const bar = Math.floor(event.absBeat / beatsPerBar);
+			return bar === barIndex - 1 || bar === barIndex;
+		});
+		if (pair.length === 4 && pair.every((event, i) => !i || event.absBeat - pair[i - 1].absBeat === 1.5)) {
+			pianoCard.action = 'Carry the rhythm across the bar line';
+			pianoCard.detail = 'Four chord attacks, each three eighth notes apart. Tap four underneath them.';
+			pianoCard.evidence.push('S6 · P8');
+		}
+	}
+	if (piano.length === 2 && piano[0].bossaLongShort === 'hold' && piano[1].bossaLongShort === 'clip' &&
+  piano[0].duration >= 3 * piano[1].duration) {
+		pianoCard.action = 'Hold on two, clip the upbeat';
+		pianoCard.detail = 'The first chord rings across beat three. The second is a short answer on the “and” of three.';
+		pianoCard.evidence.push('S6 · P14');
+	}
+	if (drumPhrase?.commentary.sourceId === 'rim-backbeat' && [1, 3].every(offset =>
+		drums.some(hit => hit.drum === 'crossstick' && hit.role === 'commentary' && hit.absBeat === barIndex * beatsPerBar + offset))) {
+		drumCard.action = 'Mark two and four on the rim';
+		drumCard.detail = 'Two dry cross-stick clicks sit under the ride. The second click has a little more weight.';
+		drumCard.evidence.push('S20 · D31–32');
+	}
+	if (bass.length === 3 && bass[2].balladOutline &&
+		bass.every((note, i) => note.absBeat === barIndex * beatsPerBar + [0, 2, 3][i])) {
+		bassCard.action = bass[2].midi > bass[0].midi ? 'Climb through the chord' : 'Descend through the chord';
+		bassCard.detail = `The upright plays ${bass.map(note => noteName(note.midi)).join('–')} on one, three and four.`;
+		bassCard.evidence.push('S12 · B3 · S13 · B15 · B27');
+	}
+	if (motif?.reason === 'drum_echo' && sourceMatches && source?.hits.length === 2 && piano.length === 2 &&
+		source.hits.every(hit => piano.some(chord => chord.absBeat === hit.absBeat + beatsPerBar))) {
+		pianoCard.action = 'Echo the drummer’s rhythm';
+		pianoCard.detail = `Both chord attacks repeat the placement of the two drum strokes in performed bar ${source.barIndex + 1}.`;
+		pianoCard.evidence.push('S3 · S10 · P55');
+	}
+ if (drumPhrase?.commentary.sourceId === 'extended-three-fill' &&
+  [0, 1, 2, 3].every(beat => {
+   const position = barIndex * beatsPerBar + beat;
+   return bass.some(note => note.absBeat === position) && drums.some(hit => hit.absBeat === position &&
+    hit.role === 'timekeeping' && (hit.drum === 'ride' || hit.drum === 'hihat'));
+  }) && drumPhrase.commentary.hits.length === 3 && drumPhrase.commentary.hits.every(stroke =>
+   drums.some(hit => hit.role === 'commentary' && hit.drum === stroke.drum &&
+    Math.abs(hit.absBeat - barIndex * beatsPerBar - stroke.beatOffset) < 1e-8))) {
+  drumCard.action = 'Fill in three over walking four';
+  drumCard.detail = 'Snare, kick, then a stronger snare lead into the next downbeat. The cymbal keeps four.';
+  drumCard.evidence.push('S18 · D10 · D67–70');
+ }
 	return [bassCard, pianoCard, drumCard];
 }

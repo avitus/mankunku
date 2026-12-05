@@ -1,3 +1,4 @@
+import { rideTimeFor } from './ride-time-mix';
 import { extendHarmonyTail } from '$lib/data/progressions';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createDrumMixer } from './drum-mixer';
@@ -49,6 +50,7 @@ import {
 	voiceVelocity,
 	BACKING_BASE_TRIMS,
 	BACKING_PANS,
+	DRUM_FAMILIES,
 	BACKING_BUS_COMPRESSOR,
 	ROOM_SENDS,
 	ROOM_RETURN_GAIN,
@@ -130,7 +132,6 @@ type ToneModule = typeof import('tone');
 type SmplrSoundfont = import('smplr').Soundfont;
 type SmplrSplendidPiano = import('smplr').SplendidGrandPiano;
 type SmplrSmolken = import('smplr').Smolken;
-type SmplrSampler = import('smplr').Sampler;
 
 /** Comping instrument: SplendidGrandPiano (piano) or Soundfont (organ). */
 type CompInstrument = SmplrSplendidPiano | SmplrSoundfont;
@@ -211,7 +212,7 @@ function applyMixGains(): void {
 	// Bass/comp taps sit post-trim, so their sends are the raw policy level;
 	// the drum taps sit pre-drumBus, so the kit trim applies here instead.
 	const kitSend = BACKING_BASE_TRIMS.drums * mixLevels.drums;
-	for (const key of ['bass', 'comp', 'kick', 'snare', 'cymbals'] as const) {
+	for (const key of ['bass', 'comp', ...DRUM_FAMILIES] as const) {
 		const send = roomSends[key];
 		if (!send) continue;
 		send.gain.value = ROOM_SENDS[key] * (key === 'bass' || key === 'comp' ? 1 : kitSend);
@@ -306,9 +307,7 @@ function buildRoomGraph(audioCtx: AudioContext): void {
 	tap(bassGain, 'bass');
 	tap(compPan, 'comp');
 	if (drumPans) {
-		tap(drumPans.kick, 'kick');
-		tap(drumPans.snare, 'snare');
-		tap(drumPans.cymbals, 'cymbals');
+		for (const family of DRUM_FAMILIES) tap(drumPans[family], family);
 	}
 	applyMixGains();
 }
@@ -332,7 +331,6 @@ export function setBackingMix(partial: Partial<BackingMixLevels>, options: { per
 
 // Eight drum voice samplers feed three family pans and a shared kit bus.
 // A separate cross-stick sampler feeds Click for the count-off.
-let drumSamplers: Record<DrumVoice, SmplrSampler> | null = null;
 let drumMixer: Awaited<ReturnType<typeof createDrumMixer>> | null = null;
 /** The buffers the loaded kit decoded; a sample the browser can't read is missing. */
 let drumBuffersDecoded: ReadonlySet<DrumBufferName> = new Set();
@@ -485,7 +483,7 @@ export async function getDecodedRoomIrForBounce(sampleRate: number): Promise<Aud
 
 /** Decode the kit once and discard channels built for a superseded graph. */
 async function ensureDrums(): Promise<void> {
-	if (drumSamplers) return;
+	if (drumMixer) return;
 	if (drumLoadPromise) return drumLoadPromise;
 
 	// Epoch capture: if `disposeBackingTrack` runs while the samples load,
@@ -510,7 +508,7 @@ async function ensureDrums(): Promise<void> {
 		bus.gain.value = BACKING_BASE_TRIMS.drums * mixLevels.drums;
 		bus.connect(backingGain as GainNode);
 		const pans = {} as Record<DrumFamily, StereoPannerNode>;
-		for (const family of ['kick', 'snare', 'cymbals'] as const) {
+		for (const family of DRUM_FAMILIES) {
 			const pan = audioCtx.createStereoPanner();
 			pan.pan.value = BACKING_PANS[family];
 			pan.connect(bus);
@@ -539,7 +537,6 @@ async function ensureDrums(): Promise<void> {
 		let voices: Awaited<ReturnType<typeof createDrumMixer>> | undefined;
 		try {
 			voices = await createDrumMixer(native.context, Sampler, decoded, pans, () => native.createScheduler(), getClickGain());
-			const samplers = voices.samplers;
 			if (epoch !== graphEpoch) {
 				// Disposed mid-load: tear down this flight's local nodes and let
 				// the next ensureDrums build against the live graph.
@@ -550,7 +547,6 @@ async function ensureDrums(): Promise<void> {
 			}
 			drumBus = bus;
 			drumPans = pans;
-			drumSamplers = samplers;
 			drumMixer = voices;
 			drumBuffersDecoded = new Set(Object.keys(decoded) as DrumBufferName[]);
 			// The kit's pans now exist — give them their room sends if the IR
@@ -682,7 +678,7 @@ export function isBackingLoaded(): boolean {
  * voice alone, from a kit already here.
  */
 export function canPlayDrum(voice: DrumVoice): boolean {
-	return drumSamplers !== null
+	return drumMixer !== null
 		&& DRUM_ARTICULATIONS[voice].every((layer) => drumBuffersDecoded.has(layer.buffer));
 }
 
@@ -886,10 +882,7 @@ export function disposeBackingParts(): void {
 	sectionParts = [];
 	bassInstrument?.stop();
 	compInstrument?.stop();
-	if (drumSamplers) {
-		for (const sampler of Object.values(drumSamplers)) sampler.stop();
-		drumMixer?.countoff?.stop();
-	}
+	drumMixer?.stop();
 	activeSchedule = null;
 }
 
@@ -1002,7 +995,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 			case 'drum':
 				// Mirrors the drum Part callback: buffer picked by generated
 				// velocity; the user fader is a separate voice gain.
-				keep(drumSamplers?.[hit.drum].start({
+				keep(drumMixer?.samplerFor(hit.drum, hit.rideTime).start({
 					note: drumBufferForVelocity(hit.drum, hit.velocity),
 					velocity: Math.round(
 						voiceVelocity(hit.velocity, 1) * 127
@@ -1110,15 +1103,9 @@ function playComp(time: number, event: CompEvent): void {
 }
 
 /** Play the selected drum sample with the current voice and mix trims. */
-function playDrum(time: number, event: DrumEvent): void {
-	// Style velocities are 0-1; smplr Sampler takes MIDI 0-127. The
-	// per-voice base trim and mix trim apply here because voice balance
-	// within a family sampler can only be shaped through velocity. The
-	// buffer is picked from the voice's velocity layers by the GENERATED
-	// velocity (musical intent), before trims touch the level, and the
-	// hit routes to its voice gain and family pan. A buffer the browser failed to decode makes the
-	// start a silent no-op, exactly like the old single-buffer path.
-	drumSamplers?.[event.drum].start({
+function playDrum(time: number, event: DrumEvent, rideTime: boolean): void {
+	// The generated velocity still selects the sample layer and attack strength.
+	drumMixer?.samplerFor(event.drum, rideTime).start({
 		note: drumBufferForVelocity(event.drum, event.velocity),
 		velocity: Math.round(
 			voiceVelocity(event.velocity, 1) * 127
@@ -1163,11 +1150,12 @@ export async function prepareBackingSection(
 	await ensureDrums();
 	if (!isStillCurrent()) return null;
 	const { generated: { bassEvents, compEvents, drumEvents } } = generateFor(phrase, options, Tone.getTransport().PPQ);
+	const usesRideTime = rideTimeFor(drumEvents, options.backingStyle ?? 'swing', quarterBeatsPerBar(phrase.timeSignature));
 	return (tickOffset) => {
 		const parts = [
 			new Tone.Part(playBass, bassEvents),
 			new Tone.Part(playComp, compEvents),
-			new Tone.Part(playDrum, drumEvents)
+			new Tone.Part((time, event: DrumEvent) => playDrum(time, event, usesRideTime(event)), drumEvents)
 		];
 		for (const part of parts) {
 			part.start(`${tickOffset}i`);
@@ -1295,7 +1283,9 @@ export async function scheduleBackingTrack(
 	setBackingTrackVolume(options.backingTrackVolume ?? getMixerLevels().backing);
 	applyMixGains();
 
-	drumPart = new Tone.Part(playDrum, scheduleBoundaryEvents(drumEvents, playDrum, boundary));
+	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
+	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event));
+	drumPart = new Tone.Part(playMixedDrum, scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
 	drumPart.start(`${tickOffset}i`);
 	drumPart.loop = loop;
 	if (loop) {
@@ -1347,10 +1337,9 @@ export function disposeBackingTrack(): void {
 		currentInstrumentType = null;
 		currentKeyboardStyle = 'swing';
 	}
-	if (drumSamplers) {
-		drumMixer?.dispose();
+	if (drumMixer) {
+		drumMixer.dispose();
 		drumMixer = null;
-		drumSamplers = null;
 		drumBuffersDecoded = new Set();
 	}
 	if (drumPans) {

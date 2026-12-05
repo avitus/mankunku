@@ -81,3 +81,16 @@ export function commonToneAtBoundary(score: RollingBackingDefinition, bar: numbe
  const sides=[boundary-1e-7,boundary].map(beat=>score.harmony.find(h=>fractionToFloat(h.startOffset)*4<=beat && (fractionToFloat(h.startOffset)+fractionToFloat(h.duration))*4>beat));
  return sides.every(h=>h && CHORD_DEFINITIONS[h.chord.quality].intervals.some(i=>(pitchClassToNumber(h.chord.root)+i)%12===midi%12));
 }
+
+/** S8/P31, P36. State the new harmony beside the preceding top voice while shared notes ring. */
+export function connectedEntryNote(root: number, intervals: readonly number[], held: readonly number[], previousTop: number): number {
+ const heldClasses = new Set(held.map(note => note % 12));
+ const freshClasses = heldClasses.has(root)
+  ? intervals.map(interval => (root + interval) % 12).filter(pc => !heldClasses.has(pc))
+  : [root];
+ // When every chord tone already sounds, double the root in a free octave.
+ const allowed = freshClasses.length ? freshClasses : [root];
+ const candidates = Array.from({ length: 37 }, (_, index) => 48 + index)
+  .filter(note => allowed.includes(note % 12) && !held.includes(note));
+ return candidates.reduce((best, note) => Math.abs(note - previousTop) < Math.abs(best - previousTop) ? note : best);
+}

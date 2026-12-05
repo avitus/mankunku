@@ -63,6 +63,8 @@ export { placeEndingSection } from './ending-layout';
  */
 
 export interface TuneAbcOptions {
+	/** Whole octaves added to printed melody pitches only. A single octave uses an octave clef. */
+	melodyOctaves?: number;
 	/** Keep adjacent source rests separately selectable in an editor. */
 	preserveRestBoundaries?: boolean;
 	/** Page UI owns the title, composer and style; omit their engraving space. */
@@ -257,6 +259,8 @@ export function tuneToAbcWithMap(
 		? emptyMelodyBars(sheet)
 		: new Set<number>();
 
+	const melodyOctaves = options.melodyOctaves ?? 0;
+	const octaveClef = melodyOctaves === 1 ? ' clef=treble-8' : melodyOctaves === -1 ? ' clef=treble+8' : '';
 	const headerLines: string[] = [
 		`X:1`,
 		...(options.omitMasthead ? [] : [`T:${sheet.title}`]),
@@ -281,7 +285,7 @@ export function tuneToAbcWithMap(
 		// voice that only positions chord symbols — never draws rests — so
 		// mid-bar chords never force a melody note to split or stack.
 		`%%score (M H)`,
-		`K:${abcKeyField(displayKey, mode)}`,
+		`K:${abcKeyField(displayKey, mode)}${octaveClef}`,
 		`V:M`,
 		// The explicit stem= on H keeps abcjs's createVoice from splicing a
 		// forced stem-up into the MELODY (its two-real-voices convention,
@@ -363,7 +367,7 @@ export function tuneToAbcWithMap(
 			// any meter; shorter rests retain their ordinary duration glyph.
 			return `z${durationToAbc(duration, defaultLength)}`;
 		}
-		const midi = instrument ? concertToWritten(note.pitch, instrument) : note.pitch;
+		const midi = (instrument ? concertToWritten(note.pitch, instrument) : note.pitch) + 12 * melodyOctaves;
 		// The ONE enharmonic policy `phraseToAbc` and every note-name display
 		// use: explicit > key signature > the segment's declared scale >
 		// governing chord (judged at WRITTEN pitch, root read in the display

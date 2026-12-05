@@ -1,3 +1,4 @@
+import { connectedEntryNote } from './backing-keyboard-sustain';
 import { musicalSentence, sentenceKeyboardTransform, sentenceOffset } from './backing-sentences';
 import { applyKeyboardDecorations } from './backing-keyboard-decorations';
 /** Stateful one-bar piano realization. Multi-bar source cells are proposals, not future budgets. */
@@ -202,6 +203,21 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 			figure = figureById(score, 'pad-whole'); hits = figure.hits[0].map(hit => ({ ...hit }));
 			transform = 'fallback'; shift = 0; reason = 'harmonic_support';
 		}
+		// Continue two heard attacks at the same spacing, using a complete native
+		// two-chord figure. The last onset may fall too early to cross the line.
+		if (info.dottedQuarterSource !== undefined && hits.length === 2 && budget >= 2 && !motifOverride && transform !== 'statement' &&
+			!backgroundHarmony && !memory.crossBarReleaseTick && !arrival && !ensemble.piano.silenceReason &&
+			answerContext?.feedback.action !== 'yield') {
+			const first = info.dottedQuarterSource + 1.5 - 4;
+			const continuation = keyboardFigures(score).find(candidate => fits(candidate) && candidate.hits[0].length === 2 &&
+				candidate.hits[0][0].b === first && candidate.hits[0][1].b === first + 1.5);
+			if (continuation && (hits[0].b !== first || hits[1].b !== first + 1.5)) {
+				figure = continuation;
+				hits = figure.hits[0].map(hit => ({ ...hit }));
+				transform = 'fallback'; shift = 0; development = undefined; answerFigureId = undefined;
+				reason = 'dotted_quarter';
+			}
+		}
 		const bassFigure = bassEvents?.find(e => e.dominantRiff || e.brokenTwo);
 		if (bassFigure && budget >= 2 && hits.length && (!bassFigure.brokenTwo || hits.length === 2) && !backgroundHarmony &&
 			!arrival && !memory.crossBarReleaseTick && !ensemble.piano.silenceReason && answerContext?.feedback.action !== 'yield') {
@@ -218,6 +234,15 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 		guideTones = !backgroundHarmony && !arrival && hits.length > 0 && rng.chance(0.06);
 		realized = style.compPattern({ ...info, barIndex: bar, beatsPerBar: 4, swing: score.swing,
 			rng: createRng(seedFrom(score.phraseId, score.tempo, 'comp', bar)), plannedComp: { hits, tags, guideTones, ...(development || score.keyboardVarietyVersion && hasWrittenKeyboardArticulation(figure.id) ? { articulation: 'written' as const } : {}) } });
+		const echo = info.drumEchoOffsets;
+		if (echo && (reason === 'not_selected' || reason === 'short_phrase') && !motifOverride && realized.length &&
+			(realized.length !== echo.length || realized.some((hit, i) => hit.beatOffset !== echo[i]))) {
+			const ordinaryHits = realized;
+			realized = echo.map((beatOffset, i) => ({ ...(ordinaryHits[i] ?? ordinaryHits[0]), beatOffset,
+				durationBeats: i === 0 ? Math.min(.6, echo[1] - beatOffset) : 1.15 }));
+			hits = realized.map(hit => ({ b: hit.beatOffset, d: hit.durationBeats }));
+			reason = 'drum_echo';
+		}
 	} else {
 		motif = { startBar: phraseStart, sourceId: null, shift: 0, repeat: false };
 		realized = style.compPattern({ ...info, barIndex: bar, beatsPerBar: 4, swing: score.swing,
@@ -304,6 +329,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
   if(motif.sourceBar===bar)motif={startBar:phraseStart,sourceId:null,shift:0,repeat:false};
  }
 	const bassCatch = reason === 'bass_charleston' || reason === 'bass_broken_two';
+	const independentCell = bassCatch || reason === 'dotted_quarter' || reason === 'drum_echo';
 	let proposal = !commonTones && !bassCatch && reason !== 'cross_bar_breath' && !backgroundHarmony && answerContext && coordinatedVoicing && (!score.style || score.style === 'swing' || score.style === 'straight')
 		? proposePianoAnswer({ barIndex: bar, info, feedback: answerContext.feedback, previous: answerContext.previous, retainedMotif: !!motif?.sourceId, realized }) : undefined;
 	const events: CompEvent[] = [];
@@ -343,7 +369,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 		// Supporting chords need time to sound, with a longer final answer.
 		// Protected jabs/replies retain their articulation; actual attack and
 		// harmony bounds still own every release.
-		const supportedDuration = score.pianoContinuityVersion && harmonicSupport && !protectedGesture && !bassCatch
+		const supportedDuration = score.pianoContinuityVersion && harmonicSupport && !protectedGesture && !bassCatch && reason !== 'drum_echo'
 			? Math.max(hit.durationBeats, realized.length === 1 ? 3 : hit === realized.at(-1) ? 2.25 : .9) : hit.durationBeats;
 		const articulation = phrasing && availableBeats > 0 ? articulateKeyboardHit({ style: score.style ?? 'swing', instrument: phrasing.instrument,
 			durationBeats: supportedDuration, velocity: hit.velocity, availableBeats }) : undefined;
@@ -446,8 +472,13 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
   if (!event.notes.length) {
    const chord=score.harmony.find(h=>fractionToFloat(h.startOffset)*4<=event.absBeat && (fractionToFloat(h.startOffset)+fractionToFloat(h.duration))*4>event.absBeat)!.chord;
    const root=pitchClassToNumber(chord.root);
-   event.notes=[60+root];
-   while(commonTones.includes(event.notes[0]))event.notes[0]-=12;
+   if (score.connectedEntryVersion) {
+    const previousTop = memory.lastVoicing.at(-1) ?? Math.max(...commonTones);
+    event.notes = [connectedEntryNote(root, CHORD_DEFINITIONS[chord.quality].intervals, commonTones, previousTop)];
+   } else {
+    event.notes = [60 + root];
+    while (commonTones.includes(event.notes[0])) event.notes[0] -= 12;
+   }
   }
   const index=voicingTrace.findIndex(v=>v.time===event.time);
   if (index >= 0) {
@@ -462,10 +493,10 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
  const answer: PianoAnswerDecision | undefined = proposal && events.length === 1 ? { version: 1, barIndex: bar, source: proposal.source, attack: events[0], replyOffset: proposal.hit.beatOffset, drumCommentary: 'space' } : undefined;
 	if (answer) { hits = [{ b: proposal!.hit.beatOffset, d: events[0].duration * score.tempo / 60 }]; transform = 'fallback'; shift = 0; reason = 'drum_reply'; development = undefined; answerFigureId = undefined; }
 	return { events, ...(answer ? { answer } : {}), ...(coordinatedVoicing ? { voicingTrace: Object.freeze(voicingTrace) } : {}),
-		memory: { recentFigures: [...memory.recentFigures, reason === 'native_drum_reply' ? 'ballad-drum-reply' : answer ? 'drum-reply' : arrival ? 'shared-arrival' : style.compPlanning ? figure.repeatKey ?? figure.id : `${score.style}:${hits.map((hit) => hit.b).join(',')}`].slice(-3), motif, segmentIndex, segmentVoicing, lastVoicing,
+		memory: { recentFigures: [...memory.recentFigures, reason === 'drum_echo' ? 'drum-echo' : reason === 'native_drum_reply' ? 'ballad-drum-reply' : answer ? 'drum-reply' : arrival ? 'shared-arrival' : style.compPlanning ? figure.repeatKey ?? figure.id : `${score.style}:${hits.map((hit) => hit.b).join(',')}`].slice(-3), motif, segmentIndex, segmentVoicing, lastVoicing,
 			...(coordinatedVoicing && voicingMemory ? { voicing: voicingMemory } : {}),
 			...(score.keyboardSuspensionsVersion && lastSuspensionBar !== undefined ? { lastSuspensionBar } : {}),
 			...(contourEnabled && contourMemory ? { contour: contourMemory } : {}) },
-		trace: { version: 1, barIndex: bar, phraseStartBar: phraseStart, ...(commonTones && carry && events.length ? {commonToneEntry:{releaseTick:carry,heldNotes:[...commonTones],time:events[0].time,notes:[...events[0].notes]}} : {}), ...(canBreathe && carry && !answer && events.length && events.every(e=>parseInt(e.time,10)>=carry) ? {carriedReleaseTick:carry} : {}), ...(rhythmicSentence && !bassCatch && motif.sourceId && motif.sourceBar !== undefined ? { sentenceSourceBar: motif.sourceBar } : {}), motifId: !commonTones && !bassCatch && reason !== 'cross_bar_breath' && reason !== 'harmonic_support' && reason !== 'phrase_reentry' && reason !== 'gesture_refit' && !answer && !arrival && motif.sourceId ? `motif:${phraseStart}:${motif.sourceId}` : null,
-			sourceFigureId: commonTones || answer || arrival || reason === 'cross_bar_breath' ? null : bassCatch || reason === 'harmonic_support' || reason === 'phrase_reentry' || reason === 'gesture_refit' || score.keyboardVarietyVersion && !motif.sourceId ? figure.id : motif.sourceId, transform, displacementBeats: shift, ...(development && events.length ? { development } : {}), ...(answerFigureId && events.length ? { answerFigureId } : {}), hits: hits.filter((hit) => events.some((event) => event.absBeat === bar * 4 + hit.b)), ...(reason ? { reason } : {}) } };
+		trace: { version: 1, barIndex: bar, phraseStartBar: phraseStart, ...(commonTones && carry && events.length ? {commonToneEntry:{releaseTick:carry,heldNotes:[...commonTones],time:events[0].time,notes:[...events[0].notes]}} : {}), ...(canBreathe && carry && !answer && events.length && events.every(e=>parseInt(e.time,10)>=carry) ? {carriedReleaseTick:carry} : {}), ...(rhythmicSentence && !independentCell && motif.sourceId && motif.sourceBar !== undefined ? { sentenceSourceBar: motif.sourceBar } : {}), motifId: !commonTones && !independentCell && reason !== 'cross_bar_breath' && reason !== 'harmonic_support' && reason !== 'phrase_reentry' && reason !== 'gesture_refit' && !answer && !arrival && motif.sourceId ? `motif:${phraseStart}:${motif.sourceId}` : null,
+			sourceFigureId: reason === 'drum_echo' || commonTones || answer || arrival || reason === 'cross_bar_breath' ? null : independentCell || reason === 'harmonic_support' || reason === 'phrase_reentry' || reason === 'gesture_refit' || score.keyboardVarietyVersion && !motif.sourceId ? figure.id : motif.sourceId, transform, displacementBeats: shift, ...(development && events.length ? { development } : {}), ...(answerFigureId && events.length ? { answerFigureId } : {}), hits: hits.filter((hit) => events.some((event) => event.absBeat === bar * 4 + hit.b)), ...(reason ? { reason } : {}) } };
 }

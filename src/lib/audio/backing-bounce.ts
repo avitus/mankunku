@@ -1,3 +1,4 @@
+import { rideTimeFor } from './ride-time-mix';
 import { createOutputProtection } from './output-protection';
 import { createDrumMixer } from './drum-mixer';
 import { BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
@@ -33,6 +34,7 @@ import {
 import {
 	BACKING_BASE_TRIMS,
 	BACKING_PANS,
+	DRUM_FAMILIES,
 	BACKING_BUS_COMPRESSOR,
 	ROOM_SENDS,
 	ROOM_RETURN_GAIN,
@@ -152,6 +154,7 @@ export function generateForBounce(params: BounceParams): GeneratedBacking {
 }
 
 export interface RenderOpts {
+	quartersPerBar?: number;
 	style?: BackingStyle;
 	tempo: number;
 	instrument: BackingInstrument;
@@ -180,6 +183,7 @@ export async function bounceBacking(
 		tempo: params.tempo,
 		instrument: params.instrument,
 		style: params.style,
+		quartersPerBar: quarterBeatsPerBar(params.phrase.timeSignature),
 		volume: params.volume,
 		mix: params.mix,
 		durationSeconds,
@@ -245,7 +249,7 @@ export async function renderEventsToWav(
 			drumBus.gain.value = BACKING_BASE_TRIMS.drums * mix.drums;
 			drumBus.connect(backingGain);
 			const drumPans = {} as Record<DrumFamily, StereoPannerNode>;
-			for (const family of ['kick', 'snare', 'cymbals'] as const) {
+			for (const family of DRUM_FAMILIES) {
 				const pan = context.createStereoPanner();
 				pan.pan.value = BACKING_PANS[family];
 				pan.connect(drumBus);
@@ -271,9 +275,7 @@ export async function renderEventsToWav(
 				};
 				tap(bassGain, 'bass', 1);
 				tap(compPan, 'comp', 1);
-				tap(drumPans.kick, 'kick', kitSend);
-				tap(drumPans.snare, 'snare', kitSend);
-				tap(drumPans.cymbals, 'cymbals', kitSend);
+				for (const family of DRUM_FAMILIES) tap(drumPans[family], family, kitSend);
 			}
 
 			// smplr dispatches a note synchronously only when its time is within
@@ -296,7 +298,6 @@ export async function renderEventsToWav(
 				createDrumMixer(context, Sampler, drumBuffers, drumPans, () => scheduler)
 			]);
 			drums.setMix(mix, true);
-			const drumSamplers = drums.samplers;
 
 			for (const e of generated.bassEvents) {
 				bass.start({
@@ -312,12 +313,13 @@ export async function renderEventsToWav(
 					comp.start({ note: midi, velocity: e.velocity, duration: e.duration, time });
 				}
 			}
+			const usesRideTime = rideTimeFor(generated.drumEvents, opts.style, opts.quartersPerBar ?? 4);
 			for (const e of generated.drumEvents) {
 				// Same velocity-layer selection and family routing as the live
 				// trigger path.
 				const buffer = drumBufferForVelocity(e.drum, e.velocity);
 				if (!(buffer in drumBuffers)) continue;
-				drumSamplers[e.drum].start({
+				drums.samplerFor(e.drum, usesRideTime(e)).start({
 					note: buffer,
 					velocity: Math.round(
 						voiceVelocity(e.velocity, 1) * 127

@@ -1,3 +1,5 @@
+import { latestListeningGuide, listeningGuides } from '../../src/lib/musicality/listening-cues';
+import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
@@ -69,6 +71,7 @@ test('native same-document hash changes reveal filtered requirements and the com
 
 test('compact listening opens the latest marked guide and links to the specification', async ({ page }) => {
  await page.goto('/musicality');
+ await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
  const load = page.getByRole('button', { name: 'Load latest guide' });
  await expect(load).toBeVisible();
  await expect(page.getByTestId('listening-style')).toHaveCount(0);
@@ -78,7 +81,8 @@ test('compact listening opens the latest marked guide and links to the specifica
  await expect(bass).toContainText('quarter notes');
  await load.click();
  await expect(page.getByRole('button', { name: 'Guide loaded' })).toBeDisabled();
- await expect(page.locator('[data-marker-id^="listening-cue-"]').first()).toBeAttached();
+ const firstCue = listeningGuides[latestListeningGuide][0];
+ await expect(page.locator(`text[data-marker-id="listening-cue-${firstCue.first}"]`)).toHaveText(firstCue.note);
  await expect(page.getByRole('slider', { name: 'Bass volume' })).toBeVisible();
  await page.getByRole('link', { name: 'Specification', exact: true }).click();
  await expect(page.getByLabel('Search the specification')).toBeVisible();

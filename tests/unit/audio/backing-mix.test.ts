@@ -220,3 +220,21 @@ it('retains migrated mute and balance when saving the migration fails', () => {
  expect(loadBackingMix()).toMatchObject({ bass: 0, ride: .25 });
  expect(store).not.toHaveProperty('backing-mix-levels-v3');
 });
+
+it('balances timekeeping ride and pedal backbeats only in ride-led Swing and Straight bars', async () => {
+ const { rideTimeFor } = await import('$lib/audio/ride-time-mix');
+ const { BACKING_PANS } = await import('$lib/audio/backing-mix');
+ const { DRUM_FAMILY_BY_VOICE } = await import('$lib/audio/sample-maps');
+ type Event = import('$lib/audio/backing-generation').DrumEvent;
+ const hit = (absBeat: number, drum: Event['drum'], role: Event['role'] = 'timekeeping'): Event =>
+  ({ absBeat, time: `${absBeat * 192}i`, velocity: .4, drum, role });
+ const hits = [hit(0,'ride'), hit(1,'hihat-pedal'), hit(2,'hihat-pedal'), hit(3,'hihat-pedal'),
+  hit(3.5,'ride','accent'), hit(4,'hihat'), hit(5,'hihat-pedal'), hit(8,'ride-bell'), hit(9,'hihat-pedal')];
+ for (const style of ['swing','straight'] as const) {
+  expect(hits.filter(rideTimeFor(hits, style, 4)).map(hit => hit.absBeat)).toEqual([0,1,3]);
+ }
+ for (const style of ['ballad','bossa-nova'] as const) expect(hits.filter(rideTimeFor(hits, style, 4))).toEqual([]);
+ expect([DRUM_FAMILY_BY_VOICE.ride, DRUM_FAMILY_BY_VOICE['ride-bell']]).toEqual(['ride','ride']);
+ expect(BACKING_PANS.ride).toBe(.10);
+ expect(BACKING_PANS[DRUM_FAMILY_BY_VOICE['hihat-pedal']]).toBe(.25);
+});

@@ -40,6 +40,50 @@
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'ride-form' || example === 'extended-fill') {
+   tuneId = 'scenario-all-the-things-you-are'; key = 'Ab'; style = 'straight';
+   tempo = 144; solos = 1; energySeed = example === 'extended-fill' ? 11 : 1; ending = 'continue';
+   return;
+  }
+  if (example === 'three-over-four') {
+   tuneId = 'scenario-fly-me-to-the-moon'; key = 'C'; style = 'straight';
+   tempo = 144; solos = 1; energySeed = 9; ending = 'continue';
+   return;
+  }
+  if (example === 'drum-echo' || example === 'drum-echo-standard') {
+   const flyMe = example === 'drum-echo';
+   tuneId = flyMe ? 'scenario-fly-me-to-the-moon' : 'scenario-all-the-things-you-are';
+   key = flyMe ? 'C' : 'Ab'; style = 'swing'; tempo = 152; solos = 1;
+   energySeed = flyMe ? 14 : 6; ending = 'continue';
+   return;
+  }
+  if (example === 'ballad-outline') {
+   tuneId = 'scenario-fly-me-to-the-moon'; key = 'C'; style = 'ballad';
+   tempo = 112; solos = 1; energySeed = 10; ending = 'continue';
+   return;
+  }
+  if (example === 'bossa-long-short') {
+   tuneId = 'scenario-all-the-things-you-are'; key = 'Ab'; style = 'bossa-nova';
+   tempo = 160; solos = 1; energySeed = 16; ending = 'continue';
+   return;
+  }
+  if (example === 'rim-backbeat' || example === 'common-bass-pedal') {
+   const tune = LISTENING_TUNES.find(tune => tune.title === 'Rhythm Changes')!;
+   const rimBackbeat = example === 'rim-backbeat';
+   tuneId = tune.id; key = tune.key; style = rimBackbeat ? 'straight' : 'swing';
+   tempo = 160; solos = 1; energySeed = rimBackbeat ? 8 : 0; ending = 'continue';
+   return;
+  }
+  if (example === 'quarter-pedal') {
+   tuneId = defaultTune.id; key = defaultTune.key; style = 'ballad';
+   tempo = 92; solos = 1; energySeed = 9; ending = 'continue';
+   return;
+  }
+  if (example === 'dotted-quarter') {
+   tuneId = 'scenario-fly-me-to-the-moon'; key = 'C'; style = 'straight';
+   tempo = 144; solos = 1; energySeed = 11; ending = 'continue';
+   return;
+  }
   if (example === 'quarter-anticipation' || example === 'eighth-anticipation') {
    const bossa = example === 'eighth-anticipation';
    tuneId = bossa ? 'scenario-all-the-things-you-are' : 'scenario-fly-me-to-the-moon';
@@ -286,7 +330,7 @@
  <label>Key<select data-testid="listening-key" bind:value={key} onchange={clearTake} disabled={busy}>{#each PITCH_CLASSES as pitch}<option value={pitch}>{pitch.replace('b','♭').replace('#','♯')}</option>{/each}</select></label>
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
-</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-eighth-anticipation" onclick={() => loadReleaseExample('eighth-anticipation')} disabled={busy}>Load 0.33 Bossa listening guide ↗</button></div>
+</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-three-over-four" onclick={() => loadReleaseExample('three-over-four')} disabled={busy}>Load 0.41 Straight listening guide ↗</button></div>
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
@@ -301,7 +345,18 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
-    <p>0.33 · All the Things You Are · S12/B7. The bass often plays on the “and” of four. Listen for it to reach the next chord early and repeat its root on one. Try head-in bar 22 first (E–E), then bar 18 (G–G).</p>
+    <p><button class="release-example" data-testid="listening-extended-fill" onclick={() => loadReleaseExample('extended-fill')} disabled={busy}>Load 0.43 drum fill ↗</button> · All the Things You Are · Straight. Tap four with the bass in bar 51. Hear snare–kick–snare spread evenly across bar 52, then catch the bridge on one in bar 53. The fill returns in bar 72 to bring back the head in bar 73.</p>
+    <p><button class="release-example" data-testid="listening-ride-form" onclick={() => loadReleaseExample('ride-form')} disabled={busy}>Load 0.42 ride guide ↗</button> · All the Things You Are · S17.1 and S19/D20. Listen to the closed hat on Cmaj7 in head bar 7. It carries through bar 9. The ride opens up at the bridge in bar 17 and the hat returns in bar 25.</p>
+    <p><button class="release-example" data-testid="listening-drum-echo" onclick={() => loadReleaseExample('drum-echo')} disabled={busy}>Load 0.40 Swing listening guide ↗</button> · Fly Me to the Moon · S3 and S10/P55. In solo bar 24, tap with the snare on the “and” of one and the kick on the “and” of three. Keep tapping in bar 25. The keyboard plays Dm7 on those same two offbeats.</p>
+    <p><button class="release-example" data-testid="listening-drum-echo-standard" onclick={() => loadReleaseExample('drum-echo-standard')} disabled={busy}>Hear the exchange in All the Things You Are ↗</button> · In solo bar 6 the snare plays on one and the “and” of two. In solo bar 7 the keyboard repeats the rhythm on Cmaj7.</p>
+    <p><button class="release-example" data-testid="listening-ballad-outline" onclick={() => loadReleaseExample('ballad-outline')} disabled={busy}>Load 0.39 Ballad listening guide ↗</button> · Fly Me to the Moon · S12/B3 and S13/B15, B27. Count “one, three, four” with the bass. Over G7 the line rises in head-in bar 10 and falls in bar 19. The rising line returns in head-out bar 30.</p>
+    <p><button class="release-example" data-testid="listening-rim-backbeat" onclick={() => loadReleaseExample('rim-backbeat')} disabled={busy}>Load 0.38 Straight listening guide ↗</button> · Rhythm Changes · S20/D31–32. Clap on two and four. In Solo 1 bars 10–12 the drummer puts a dry cross-stick under each clap. The ride keeps going when the pair drops out in bar 13. Listen for it again in solo bar 26.</p>
+    <p><button class="release-example" data-testid="listening-bossa-long-short" onclick={() => loadReleaseExample('bossa-long-short')} disabled={busy}>Load 0.37.1 Bossa listening guide ↗</button> · S8/P31 and P36. Follow the top piano note from A♭3 to A3 in bars 13–14. In the returning head, hear B♭3 move down to A3 in performed bars 85–86.</p>
+    <p>0.37 · All the Things You Are · S6/P14. Hold the chord on two, clip the “and” of three. Hear the keyboard do this in head-in bars 3, 11 and 25, then again in head-out bar 11 (performed bar 83).</p>
+    <p><button class="release-example" data-testid="listening-common-bass-pedal" onclick={() => loadReleaseExample('common-bass-pedal')} disabled={busy}>Load 0.36 Swing listening guide ↗</button> · Rhythm Changes · S12/B12 and S14/B45. Sing the first bass note through beat three. In head-in bar 5 the bass repeats F while the keyboard moves E♭ down to D for B♭7. In head-out bar 27 it repeats D under Dm7 and G7.</p>
+    <p><button class="release-example" data-testid="listening-quarter-pedal" onclick={() => loadReleaseExample('quarter-pedal')} disabled={busy}>Load 0.35 Ballad listening guide ↗</button> · Mankunku Blues · S19/D18 and D20. Listen for the dry foot hi-hat on all four beats in head-in bars 6–7. The ride rings again in bar 8. Hear the same contrast in head-out bars 2–4.</p>
+    <p><button class="release-example" data-testid="listening-dotted-quarter" onclick={() => loadReleaseExample('dotted-quarter')} disabled={busy}>Load 0.34 Straight listening guide ↗</button> · Fly Me to the Moon · S6/P8. Tap four with the band. In Solo 1 bars 19–20 and 22–23 the keyboard plays four chords three eighth notes apart. Listen for the rhythm to cross the bar line.</p>
+    <p><button class="release-example" data-testid="listening-eighth-anticipation" onclick={() => loadReleaseExample('eighth-anticipation')} disabled={busy}>Load 0.33 Bossa listening guide ↗</button> · All the Things You Are · S12/B7. The bass often plays on the “and” of four. Listen for it to reach the next chord early and repeat its root on one. Try head-in bar 22 first (E–E), then bar 18 (G–G).</p>
     <p><button class="release-example" data-testid="listening-quarter-anticipation" onclick={() => loadReleaseExample('quarter-anticipation')} disabled={busy}>Load 0.32 Fly Me to the Moon ↗</button>
      · Count one and three with the upright. In head-in bar 3 it adds a low C on four, then plays C again when the chart reaches Cmaj7. Listen for A in head-in bar 23 and D in head-out bar 28 (performed bar 92). S12/B6.</p>
     <p><button class="release-example" data-testid="listening-ride-triplet" onclick={() => loadReleaseExample('ride-triplet')} disabled={busy}>Load 0.31 Swing ride triplets ↗</button>

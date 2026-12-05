@@ -3,6 +3,17 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ 'extended-fill': [cue(51, 'Walk four'), cue(52, 'Fill in 3'), cue(53, 'Bridge'), cue(72, 'Fill in 3'), cue(73, 'Head back')],
+ 'ride-form': [cue(7, 'Hat at Cmaj7'), cue(17, 'Ride at bridge'), cue(25, 'Hat back')],
+ 'three-over-four': [cue(50, 'Ride in 3', 51), cue(52, 'Back to 4'), cue(58, 'Ride in 3', 59), cue(60, 'Back to 4')],
+ 'drum-echo': [cue(56, 'Snare–kick'), cue(57, 'Keys echo')],
+ 'drum-echo-standard': [cue(42, 'Snare pair'), cue(43, 'Keys echo')],
+ 'ballad-outline': [cue(10, 'G–B–D ↑'), cue(19, 'G–D–B ↓'), cue(94, 'G–B–D ↑')],
+ 'rim-backbeat': [cue(42, 'Rim 2 & 4', 44), cue(45, 'Pair ends'), cue(58, 'Rim 2 & 4')],
+ 'bossa-long-short': [cue(3, 'Long–short'), cue(11, 'Long–short'), cue(13, 'A♭ to A', 14), cue(25, 'Long–short'), cue(83, 'Long–short'), cue(85, 'B♭ to A', 86)],
+ 'common-bass-pedal': [cue(5, 'Bass F–F'), cue(91, 'Bass D–D')],
+ 'quarter-pedal': [cue(6, 'Foot hat in 4', 7), cue(8, 'Ride returns'), cue(30, 'Foot hat in 4', 31), cue(32, 'Ride returns')],
+ 'dotted-quarter': [cue(51, 'Keys: 2, 3-and'), cue(52, '1, 2-and'), cue(54, 'Keys: 2-and, 4'), cue(55, '1-and, 3')],
  'eighth-anticipation': [cue(18, 'Bass G, then G on one.'), cue(22, 'Bass E, then E on one.'), cue(78, 'Bass C before one.')],
  'quarter-anticipation': [cue(3, 'Bass C on four.'), cue(23, 'Bass A on four.'), cue(92, 'Bass D before D minor.')],
  'ride-triplet': [cue(18, 'Three ride strokes over two beats.'), cue(31, 'The ride triplet returns.')],
