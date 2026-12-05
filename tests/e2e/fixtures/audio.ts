@@ -47,6 +47,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 
 interface AudioMockOptions {
+	/** Serve these WAV bytes as the actual microphone signal, looped during capture. */
+	microphoneWav?: ArrayBuffer;
 	/** Keep the native recorder to verify the real playback graph in Linux. */
 	recordLiveGraph?: boolean;
 	/** Path relative to tests/fixtures/recordings/ */
@@ -83,6 +85,11 @@ export async function installAudioMock(
 	page: Page,
 	options: AudioMockOptions = {}
 ): Promise<void> {
+	const micPath = '/__test_microphone.wav';
+	if (options.microphoneWav) {
+		const wav = Buffer.from(options.microphoneWav);
+		await page.route('**' + micPath, route => route.fulfill({ contentType: 'audio/wav', body: wav }));
+	}
 	let fixtureBytes: number[] = [];
 	let fixtureMime = 'audio/webm';
 	if (options.fixturePath) {
@@ -93,7 +100,7 @@ export async function installAudioMock(
 	}
 
 	await page.addInitScript(
-		([fixtureArr, mime, countCalls, recordLiveGraph, trackStreams, delayPermission]) => {
+		([fixtureArr, mime, countCalls, recordLiveGraph, trackStreams, delayPermission, micUrl]) => {
 			const fixtureUint8 = new Uint8Array(fixtureArr as number[]);
 			if (countCalls) (window as unknown as { __gumCount: number }).__gumCount = 0;
 
@@ -117,10 +124,19 @@ export async function installAudioMock(
 				const ctx = new (window.AudioContext ||
 					(window as unknown as { webkitAudioContext: typeof AudioContext })
 						.webkitAudioContext)();
-				const osc = ctx.createOscillator();
+				let source: AudioBufferSourceNode | OscillatorNode;
+				if (micUrl) {
+					const sourceBuffer = ctx.createBufferSource();
+					const response = await fetch(micUrl);
+					sourceBuffer.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+					sourceBuffer.loop = true;
+					source = sourceBuffer;
+				} else {
+					source = ctx.createOscillator();
+				}
 				const dest = ctx.createMediaStreamDestination();
-				osc.connect(dest);
-				osc.start();
+				source.connect(dest);
+				source.start();
 				if (trackStreams) probe.__mockMicTracks.push(...dest.stream.getTracks());
 				if (delayPermission) await new Promise<void>(resolve => {
 					probe.__mockMicPending = true;
@@ -198,13 +214,14 @@ export async function installAudioMock(
 			(window as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder =
 				MockMediaRecorder as unknown as typeof MediaRecorder;
 		},
-		[fixtureBytes, fixtureMime, options.countGetUserMediaCalls === true, options.recordLiveGraph === true, options.trackMicrophoneStreams === true, options.delayMicrophonePermission === true] as [
+		[fixtureBytes, fixtureMime, options.countGetUserMediaCalls === true, options.recordLiveGraph === true, options.trackMicrophoneStreams === true, options.delayMicrophonePermission === true, options.microphoneWav ? micPath : null] as [
 			number[],
 			string,
 			boolean,
 			boolean,
 			boolean,
-			boolean
+			boolean,
+			string | null
 		]
 	);
 }

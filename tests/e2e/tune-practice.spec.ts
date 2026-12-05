@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { renderSyntheticSax, syntheticSoloScore } from '../helpers/synthetic-sax-solo';
+import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { threeLaneSheet } from '../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -490,7 +492,9 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		test.setTimeout(150_000);
 		await seedOnboardedAnonymous(page);
 		await seedTunes(page, [SAINTS_USER_TUNE]);
-		await installAudioMock(page, { countGetUserMediaCalls: true });
+		const micRate = 24000;
+		const mic = renderSyntheticSax(syntheticSoloScore, micRate);
+		await installAudioMock(page, { countGetUserMediaCalls: true, microphoneWav: encodeWavMono16(mic, micRate) });
 		await stubCdnInstrumentSamples(page, audibleSample());
 		await page.goto('/tunes/e2e-when-the-saints/practice');
 		await openSessionOptions(page);
@@ -512,14 +516,32 @@ test.describe.serial('tune practice session follow-scroll', () => {
 			await page.getByRole('combobox', { name: 'Listen to' }).selectOption(stem);
 			await expect(player).toHaveAttribute('src', /^blob:/);
 			await expect(player).not.toHaveAttribute('src', previous!);
-			const peak = await player.evaluate(async (el: HTMLAudioElement) => {
+			const signal = await player.evaluate(async (el: HTMLAudioElement) => {
 				const response = await fetch(el.src);
-				const pcm = new Int16Array(await response.arrayBuffer(), 44);
+				const bytes = await response.arrayBuffer();
+				const pcm = new Int16Array(bytes, 44);
+				const sampleRate = new DataView(bytes).getUint32(24, true);
 				let maximum = 0;
 				for (const sample of pcm) maximum = Math.max(maximum, Math.abs(sample));
-				return maximum;
+				// Inspect the left channel of stable 100 ms windows. The mic stem
+				// must contain the changing solo even when the input starts before the count-in.
+				const pitches: number[] = [];
+				const block = 2 * Math.floor(sampleRate / 10);
+				for (let start = 0; start + block <= pcm.length; start += block) {
+					let crossings = 0;
+					for (let i = start + 2; i < start + block; i += 2) {
+						if (pcm[i - 2] <= 0 && pcm[i] > 0) crossings++;
+					}
+					if (crossings) pitches.push(Math.round(69 + 12 * Math.log2(crossings * 10 / 440)));
+				}
+				return { maximum, pitches };
 			});
-			expect(peak, stem + ' WAV has audible samples').toBeGreaterThan(32);
+			expect(signal.maximum, stem + ' WAV has audible samples').toBeGreaterThan(32);
+			if (stem === 'Sax') {
+				const present = new Set(signal.pitches);
+				const expected = new Set(syntheticSoloScore.map(note => note.midi));
+				expect([...expected].filter(midi => present.has(midi)).length).toBeGreaterThanOrEqual(4);
+			}
 		}
 		await player.evaluate((el: HTMLAudioElement) => el.play());
 		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
