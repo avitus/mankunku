@@ -1,5 +1,6 @@
 <script lang="ts">
 	import NotationDisplay, { type RangeMarker } from '$lib/components/notation/NotationDisplay.svelte';
+	import { trebleStaffOctaveShift } from '$lib/phrases/library-loader';
 	import { listeningScoreBar, listeningScoreBars } from '$lib/musicality/listening-score';
 	import type { ListeningTuneSession } from '$lib/musicality/listening-tunes';
 
@@ -17,6 +18,9 @@
 		event.preventDefault();
 		event.currentTarget.scrollLeft += event.key === 'ArrowRight' ? 48 : -48;
 	}
+	const melodyOctaves = $derived(trebleStaffOctaveShift(
+		session.tune.sections.flatMap(section => section.notes.flatMap(note => note.pitch === null ? [] : [note.pitch]))
+	));
 	const scoreMap = $derived(listeningScoreBars(session));
 	const notationBar = $derived(listeningScoreBar(scoreMap, barIndex));
 	// The same written bar can occur in multiple passes (or twice within a repeat).
@@ -46,11 +50,14 @@
 
 <div class="listening-score" data-testid="listening-score" data-key={session.tune.key} data-notation-bar={notationBar ?? ''}
 	role="region" aria-label="Tune lead sheet, concert pitch">
+	{#if Math.abs(melodyOctaves) > 1}
+		<small>Melody shown {Math.abs(melodyOctaves)} octaves {melodyOctaves > 0 ? 'higher' : 'lower'}.</small>
+	{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Arrow-key scrolling needs a focusable, named overflow region.) -->
 	<div class="score-scroll" data-testid="listening-score-scroll" tabindex="0" onkeydown={scrollWithArrow}
 		role="region" aria-label="Scrollable score. Use arrow keys to move across the music.">
 		<div class="score-sheet" data-testid="listening-score-sheet">
-			<NotationDisplay tune={session.tune} tuneOptions={{ omitMasthead: true, staffSeparation: cues.length ? 100 : undefined }}
+			<NotationDisplay tune={session.tune} tuneOptions={{ melodyOctaves, omitMasthead: true, staffSeparation: cues.length ? 68 : undefined }}
 				{compactHeading} frameless variant="practice" rangeMarkers={markers} playheadStyle="box"
 				autoScrollPlayhead={follow} />
 		</div>

@@ -2574,3 +2574,9 @@ Andy accepted 0.42.0 and requested the extended-fill trial. Engine `20d38a1d` de
 The revised Chromium master recording measured bar 51 at −28.9 dBFS RMS, the fill at −22.5 and the bridge downbeat bar at −21.4. Chromium/piano and WebKit/organ each completed all 108 bars in the 3.4-minute real-time check. Both showed the drummer’s decision at bars 52 and 72, produced measurable output in every sounding bar and played every scheduled dispatch. The compact guide checks passed in both browsers. Type checking found zero errors or warnings and the production build succeeded. The final release-focused suite passed 560 tests.
 
 All 637 unit and integration files passed across the broad rerun and its five-test sandbox-lifecycle retry, with 40 existing expected failures. The retry used the normal writable temporary directory because the RAM-backed mount blocked the lifecycle fixture’s executable stub.
+
+### Listening score register · 0.43.0
+
+The listening desk and detailed studio now select one written octave for the full melody in the chosen concert key. The engraving favors the register with the most notes between E4 and F5. A small 8 on the treble clef indicates a single-octave displacement. Larger displacements have a score caption. The source notes, playback and chord symbols retain their pitches. Listening cues use a smaller gap between systems.
+
+On the All the Things You Are guide, 69 of 91 printed noteheads now fall inside the staff, up from 2. The compact score was about 19% shorter at the same desktop width. Local Chromium and WebKit checks covered both listening views and verified cue clearance on a narrow screen. The notation and listening model checks passed, as did type checking and the production build.
