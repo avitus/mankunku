@@ -18,8 +18,8 @@ export const syntheticSoloScore: SaxCue[] = [
 ];
 
 /** A deterministic monophonic reed-like waveform with a shaped attack and light vibrato. */
-export function renderSyntheticSax(score: readonly SaxCue[], sampleRate: number): Float32Array<ArrayBuffer> {
-	const secondsPerBeat = 60 / syntheticSoloTempo;
+export function renderSyntheticSax(score: readonly SaxCue[], sampleRate: number, tempo = syntheticSoloTempo): Float32Array<ArrayBuffer> {
+	const secondsPerBeat = 60 / tempo;
 	const samples = new Float32Array(syntheticSoloBars * 4 * secondsPerBeat * sampleRate);
 	for (const note of score) {
 		const start = Math.round(note.beat * secondsPerBeat * sampleRate);

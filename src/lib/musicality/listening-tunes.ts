@@ -1,3 +1,4 @@
+import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
 import { ALL_CURATED_TUNES } from '$lib/data/tunes';
 import { transposeTune } from '$lib/tunes/book-loader';
@@ -6,7 +7,7 @@ import { flattenTune } from '$lib/tunes/flatten';
 import { buildSessionPhrase, headBarsForFlat } from '$lib/state/tune-practice-plan';
 import { PITCH_CLASSES, type Phrase, type PitchClass } from '$lib/types/music';
 import { performanceBarContext, type PerformanceBarContext, type PerformanceForm } from '$lib/audio/performance-form';
-import { fractionToFloat } from '$lib/music/intervals';
+import { addFractions, fractionToFloat } from '$lib/music/intervals';
 import { chordSymbol, CHORD_DEFINITIONS } from '$lib/music/chords';
 import type { Tune } from '$lib/types/tune';
 import { validateAdoptedTune } from '$lib/tunes/adopted-tune-validator';
@@ -39,6 +40,8 @@ export interface ListeningTuneSession {
 	tune: Tune;
 	phrase: Phrase & { performanceForm: PerformanceForm };
 	bars: ListeningTuneBar[];
+	/** Expanded notation when a solo has its own written part. */
+	performedScore?: Tune;
 	headBars: number;
 	chorusBars: number;
 	sessionBarMap?: number[];
@@ -116,7 +119,17 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 			sectionLabel: context.sourceSection === null ? 'Unlabelled' : tune.sections[context.sourceSection].label,
 			chordSymbols: changes.map((change) => change.symbol), changes };
 	});
-	return { tune, phrase, bars, headBars: built.headBars, chorusBars, soloChoruses, ...(built.sessionBarMap && { sessionBarMap: built.sessionBarMap }) };
+	let performedScore: Tune | undefined;
+	if (original === SYNTHETIC_SAX_TUNE) {
+		const chorus = tune.sections[0];
+		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => ({
+			...chorus, label: pass.role === 'solo' ? 'Solo' : pass.index === 0 ? 'Head in' : 'Head out',
+			notes: pass.role === 'solo' ? chorus.notes : []
+		})) };
+		phrase.notes = performanceForm.choruses.filter(pass => pass.role === 'solo').flatMap(pass =>
+			chorus.notes.map(note => ({ ...note, offset: addFractions([pass.startBar, 1], note.offset) })));
+	}
+	return { tune, phrase, bars, ...(performedScore && { performedScore }), headBars: built.headBars, chorusBars, soloChoruses, ...(built.sessionBarMap && { sessionBarMap: built.sessionBarMap }) };
 }
 
 export type ListeningTuneBuildOptions = Omit<ListeningTuneOptions, 'tuneId'>;

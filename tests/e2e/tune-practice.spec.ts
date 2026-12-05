@@ -1,6 +1,6 @@
 import { openTuneSettings, setTuneTempo } from './fixtures/tune-setup';
 import type { Page } from '@playwright/test';
-import { renderSyntheticSax, syntheticSoloScore } from '../helpers/synthetic-sax-solo';
+import { renderSyntheticSax, syntheticSoloScore } from '../../src/lib/musicality/synthetic-sax';
 import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { threeLaneSheet } from '../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';

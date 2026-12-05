@@ -18,8 +18,9 @@
 		event.preventDefault();
 		event.currentTarget.scrollLeft += event.key === 'ArrowRight' ? 48 : -48;
 	}
+	const writtenScore = $derived(session.performedScore ?? session.tune);
 	const melodyOctaves = $derived(trebleStaffOctaveShift(
-		session.tune.sections.flatMap(section => section.notes.flatMap(note => note.pitch === null ? [] : [note.pitch]))
+		writtenScore.sections.flatMap(section => section.notes.flatMap(note => note.pitch === null ? [] : [note.pitch]))
 	));
 	const scoreMap = $derived(listeningScoreBars(session));
 	const notationBar = $derived(listeningScoreBar(scoreMap, barIndex));
@@ -33,7 +34,7 @@
    for (let number = cue.first; number <= cue.last; number++) {
     const index = number - 1;
     const written = listeningScoreBar(scoreMap, index);
-    if (written === null || session.bars[index]?.context.chorusIndex !== pass) continue;
+    if (written === null || (!session.performedScore && session.bars[index]?.context.chorusIndex !== pass)) continue;
     if (barIndex !== null && scoreMap[barIndex] === written && index !== barIndex) continue;
     byWrittenBar.set(written, {
      id: `listening-cue-${number}`, startBar: written, endBarExclusive: written + 1,
@@ -56,8 +57,8 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Arrow-key scrolling needs a focusable, named overflow region.) -->
 	<div class="score-scroll" data-testid="listening-score-scroll" tabindex="0" onkeydown={scrollWithArrow}
 		role="region" aria-label="Scrollable score. Use arrow keys to move across the music.">
-		<div class="score-sheet" data-testid="listening-score-sheet">
-			<NotationDisplay tune={session.tune} tuneOptions={{ melodyOctaves, omitMasthead: true, staffSeparation: cues.length ? 68 : undefined }}
+		<div class="score-sheet" class:written-solo={!!session.performedScore} data-testid="listening-score-sheet">
+			<NotationDisplay tune={writtenScore} tuneOptions={{ melodyOctaves, omitMasthead: true, staffSeparation: cues.length ? 68 : undefined }}
 				{compactHeading} frameless variant="practice" rangeMarkers={markers} playheadStyle="box"
 				autoScrollPlayhead={follow} />
 		</div>
@@ -93,6 +94,9 @@
 		scrollbar-width: thin;
 	}
 	.score-scroll:focus-visible { outline: 2px solid #d5ad6c; outline-offset: -2px; }
+	/* Full performance labels share a margin with chord symbols and the preceding staff's cues. */
+	.written-solo :global(g.abcjs-part),
+	.written-solo :global(text.abcjs-part:not(g.abcjs-part *)) { translate: 0 -26px; }
 	.score-sheet { min-width: 0; }
 	.score-scroll-hint { display: none; }
 	@media (max-width: 640px) {

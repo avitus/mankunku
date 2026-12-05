@@ -61,7 +61,7 @@
 	}
 </script>
 
-<section id="soloist-example" aria-labelledby="soloist-title">
+<section id="soloist-comparison" aria-labelledby="soloist-title">
 	<h1 id="soloist-title">Listening to the soloist</h1>
 	<p>One 12-bar synthetic sax solo, three recorded mixes. Listen through the run in bars 2–3, then hear how much space the band gives it in bars 4–5.</p>
 	<div class="settings">

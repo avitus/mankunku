@@ -9,7 +9,7 @@ import { createRollingBacking, advanceRollingBacking, type RollingBackingBar } f
 import { createRollingSession } from '$lib/audio/backing-rolling-session';
 import { BACKING_LAB_PRESETS } from '$lib/audio/backing-lab-presets';
 import { BACKING_STYLES } from '$lib/audio/backing-styles';
-import { renderSyntheticSax, syntheticSoloBars, syntheticSoloScore, syntheticSoloTempo } from '../../helpers/synthetic-sax-solo';
+import { renderSyntheticSax, syntheticSoloBars, syntheticSoloScore, syntheticSoloTempo } from '$lib/musicality/synthetic-sax';
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;

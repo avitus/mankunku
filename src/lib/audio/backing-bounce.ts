@@ -80,6 +80,8 @@ export function harmonyDurationBeats(phrase: Phrase): number {
 }
 
 export interface BounceParams {
+	/** Listening guide with a written and audible sax chorus. */
+	syntheticSax?: true;
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */
 	performanceEnergySeed?: number;
 	phrase: Phrase;

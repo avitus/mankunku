@@ -2587,6 +2587,10 @@ On the All the Things You Are guide, 69 of 91 printed noteheads now fall inside 
 
 ## 5 December 2026 — Sax solo interaction review
 
-The [soloist responsiveness specification](/docs/musicality/soloist-responsiveness) extends the original listening, response and human evaluation requirements. The local Freestyle recording checkpoint is `4632bd2c`. The synthetic score, audio listener and generated-event comparison are pinned at `94381cfc`. The [Musicality example](/musicality#soloist-example) lets a reviewer listen to the three recorded mixes, revisit a bar, annotate a moment and export it with the evidence. These are exploratory notes on a fixed example.
+The [soloist responsiveness specification](/docs/musicality/soloist-responsiveness) extends the original listening, response and human evaluation requirements. The local Freestyle recording checkpoint is `4632bd2c`. The synthetic score, audio listener and generated-event comparison are pinned at `94381cfc`. The [Musicality example](/musicality#soloist-comparison) lets a reviewer listen to the three recorded mixes, revisit a bar, annotate a moment and export it with the evidence. These are exploratory notes on a fixed example.
 
 Start with bars 2–5. The isolated listener admitted the busy run and the resulting two bars contain fewer comments. With the actual backing schedule enabled, the listener withheld those cues. Next, vary spill on the same solo and bring saved Freestyle takes into the studio’s existing bar review and feedback archive. Live Freestyle responses, matched blind solo review and human listening acceptance remain open.
+
+## 5 December 2026 — 0.44.0 written synthetic solo
+
+The [0.44 guide](/musicality#soloist-example) follows the 0.43 drum-fill release. Load it on the normal listening desk. The opening and returning heads show the changes, and only the middle chorus has the synthetic sax part. The chart and sax use the same source notes, including the held A across Dm7–G7. The band uses the merged rolling engine. The [matched recorded mixes](/musicality#soloist-comparison) retain the earlier solo-response experiment and its receipts. Real-sax calibration and human listening acceptance remain open.

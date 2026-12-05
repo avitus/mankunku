@@ -95,7 +95,7 @@ test('compact listening opens the latest marked guide and links to the specifica
 test('reviews the same solo bar across mixes and exports a marked response with its source', async ({ page, browserName }) => {
 	const width = browserName === 'webkit' ? 390 : browserName === 'firefox' ? 768 : 1280;
 	await page.setViewportSize({ width, height: 850 });
-	await page.goto('/musicality#soloist-example');
+	await page.goto('/musicality#soloist-comparison');
 	await expect(page.getByRole('heading', { name: 'Listening to the soloist' })).toBeVisible();
 	const band = page.getByLabel('Band input');
 	await page.getByLabel('Review bar').selectOption('3');
@@ -120,7 +120,7 @@ test('reviews the same solo bar across mixes and exports a marked response with 
 	await band.selectOption('with-schedule');
 	await page.getByLabel('Review bar').selectOption('1');
 	await expect(page.getByText(/Sax observation · unknown/)).toBeVisible();
-	await expect(page.locator('#soloist-example').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
+	await expect(page.locator('#soloist-comparison').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
 	await page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.play());
 	await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(2.25);
 	await page.getByRole('link', { name: /Soloist responsiveness specification/ }).click();

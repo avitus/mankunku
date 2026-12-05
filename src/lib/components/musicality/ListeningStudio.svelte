@@ -25,7 +25,7 @@
  import { settings } from '$lib/state/settings.svelte';
  import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
  import type { BackingStyle, BackingInstrument } from '$lib/types/instruments';
- let { buildVersion, detailed = false }: { buildVersion: string; detailed?: boolean } = $props();
+ let { buildVersion, detailed = false, initialGuide }: { buildVersion: string; detailed?: boolean; initialGuide?: ListeningExample } = $props();
  const defaultTune = LISTENING_TUNES.find(tune=>tune.title==='Mankunku Blues') ?? LISTENING_TUNES[0];
  let tuneId = $state(defaultTune.id);
  let key = $state<PitchClass>(defaultTune.key);
@@ -40,6 +40,10 @@
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'synthetic-sax') {
+   tuneId = 'scenario-synthetic-sax'; key = 'C'; style = 'swing'; tempo = 120; solos = 1; energySeed = 0; ending = 'continue';
+   return;
+  }
   if (example === 'ride-form' || example === 'extended-fill') {
    tuneId = 'scenario-all-the-things-you-are'; key = 'Ab'; style = 'straight';
    tempo = 144; solos = 1; energySeed = example === 'extended-fill' ? 11 : 1; ending = 'continue';
@@ -239,7 +243,7 @@
   if(!session || endingUnavailable || tempoUnavailable) return;
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
-  await player.start({performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+  await player.start({...(captured.performedScore && { syntheticSax: true }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
  }
  function mark() { if(selectedReviewBar === null && snapshot.barIndex !== null) {marks=[...marks.slice(-49),{barIndex:snapshot.barIndex,elapsedBeats:snapshot.elapsedBeats,note:note.trim()}];note='';} }
  function markMoment() { mark();if(notesPanel) notesPanel.open=true; }
@@ -258,7 +262,7 @@
  function follow() { pinnedBarIndex=null;reviewBarIndex=null; }
  function refreshFeedback() { try { if((page.data.user?.id??null)!==getLastUserId()) throw new Error('Account changed'); feedback=readListeningFeedback(localStorage); } catch { feedback=[];feedbackError='Saved feedback is unavailable in this browser. You can still export a take.'; } }
  let feedbackReady = $state(false);
- onMount(() => { energySeed = crypto.getRandomValues(new Uint32Array(1))[0]; refreshFeedback(); feedbackReady = true; });
+ onMount(() => { energySeed = crypto.getRandomValues(new Uint32Array(1))[0]; refreshFeedback(); feedbackReady = true; if (initialGuide) loadReleaseExample(initialGuide); });
  const feedbackBlockedReason = $derived(!feedbackReady ? 'Preparing listening notes…'
   : snapshot.status === 'loading' ? 'Preparing audio. You can save once playback begins.'
   : !takeSession || !snapshot.generated ? 'Play a take to attach your notes to its release and settings.'
@@ -345,6 +349,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p><button class="release-example" onclick={() => loadReleaseExample('synthetic-sax')} disabled={busy}>Load 0.44 synthetic sax solo ↗</button> · Follow the written line in the solo chorus.</p>
     <p><button class="release-example" data-testid="listening-extended-fill" onclick={() => loadReleaseExample('extended-fill')} disabled={busy}>Load 0.43 drum fill ↗</button> · All the Things You Are · Straight. Tap four with the bass in bar 51. Hear snare–kick–snare spread evenly across bar 52, then catch the bridge on one in bar 53. The fill returns in bar 72 to bring back the head in bar 73.</p>
     <p><button class="release-example" data-testid="listening-ride-form" onclick={() => loadReleaseExample('ride-form')} disabled={busy}>Load 0.42 ride guide ↗</button> · All the Things You Are · S17.1 and S19/D20. Listen to the closed hat on Cmaj7 in head bar 7. It carries through bar 9. The ride opens up at the bridge in bar 17 and the hat returns in bar 25.</p>
     <p><button class="release-example" data-testid="listening-drum-echo" onclick={() => loadReleaseExample('drum-echo')} disabled={busy}>Load 0.40 Swing listening guide ↗</button> · Fly Me to the Moon · S3 and S10/P55. In solo bar 24, tap with the snare on the “and” of one and the kick on the “and” of three. Keep tapping in bar 25. The keyboard plays Dm7 on those same two offbeats.</p>

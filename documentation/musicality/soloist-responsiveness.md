@@ -4,9 +4,15 @@ A reviewer should be able to mark a bar and answer three questions by ear. What 
 
 This companion specification extends the original Musicality requirements for [ensemble interaction](/musicality#S26), [soloist listening](/musicality#S27), [response logic](/musicality#S28) and [human evaluation](/musicality#S47). The first live target is a finite 4/4 Swing tune in Freestyle with headphones. Musicality owns the listening criteria, response vocabulary and review workflow. Tune Practice owns the player's recording controls and transport.
 
+## Play the written solo on Musicality
+
+On the normal [Musicality desk](/musicality#soloist-example), choose **Load latest guide** for 0.44.0, or choose **Synthetic sax solo** from the tune list. The direct link loads the guide. The score shows a 12-bar opening, a 12-bar sax solo and a 12-bar return. Press **Listen**. The sax enters in performed bar 13 and finishes before bar 25. Follow the concert A from solo bar 5 into bar 6 as the chord changes beneath it. Bars 7–8 of the solo are rests. The moving highlight, band cards, faders and detailed bar review use the normal performance clock. Key and tempo changes in the detailed studio apply to the line and its notation.
+
+This guide plays the current rhythm section alongside the written sax line. To assess a causal change from the solo, use the matched recordings below.
+
 ## Hear the first exchange
 
-Open the [synthetic solo example on Musicality](/musicality#soloist-example). The same 12-bar sax performance plays over three passes of Dm7–G7–Cmaj7–A7♭9 at 120 BPM. Switch **Band input** to audition the same position in each recorded mix, use **Review bar** to seek, and mark a moment with a listening note. In the isolated version, select **Go to sax cue** or **Go to band decision** to move between linked bars. Export the notes and the example evidence before leaving. This is a labelled exploratory listen. Matched blind soloist review is planned.
+Open the [synthetic solo example on Musicality](/musicality#soloist-comparison). The same 12-bar sax performance plays over three passes of Dm7–G7–Cmaj7–A7♭9 at 120 BPM. Switch **Band input** to audition the same position in each recorded mix, use **Review bar** to seek, and mark a moment with a listening note. In the isolated version, select **Go to sax cue** or **Go to band decision** to move between linked bars. Export the notes and the example evidence before leaving. This is a labelled exploratory listen. Matched blind soloist review is planned.
 
 | Listen here | What to compare |
 | --- | --- |

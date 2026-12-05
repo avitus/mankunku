@@ -4,8 +4,8 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 test('places the All the Things melody on the treble staff in both listening views', async ({ page }, info) => {
  await seedOnboardedAnonymous(page);
  for (const studio of [false, true]) {
-  await page.goto(studio ? '/musicality?view=studio' : '/musicality');
-  await page.getByTestId(studio ? 'listening-extended-fill' : 'listening-latest-guide').click();
+  await page.goto(studio ? '/musicality?view=studio' : '/musicality#guide-extended-fill');
+  if (studio) await page.getByTestId('listening-extended-fill').click();
   const sheet = page.getByTestId('listening-score');
   await expect(sheet.locator('text[data-marker-id="listening-cue-52"]')).toHaveText('Fill in 3');
   const stats = await sheet.evaluate(el => {

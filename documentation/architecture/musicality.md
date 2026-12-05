@@ -6,7 +6,7 @@ The [development log](https://github.com/avitus/mankunku/blob/musicality/documen
 
 ## Listening to the soloist
 
-Soloist responsiveness is part of Musicality. The lab can already admit completed solo observations into a future uncommitted bar. Ordinary tune playback prepares its arrangement ahead of time. Bringing the two together requires a live scheduling path and a take that carries both the sax evidence and the events the band actually played. The review desk must follow that chain from a played phrase to an audible choice by bass, piano or drums. The [companion specification](/docs/musicality/soloist-responsiveness) defines the nine initial responses, the shared review workflow and the acceptance stages. The [synthetic listening example](/musicality#soloist-example) is available with the microphone off.
+Soloist responsiveness is part of Musicality. The lab can already admit completed solo observations into a future uncommitted bar. Ordinary tune playback prepares its arrangement ahead of time. Bringing the two together requires a live scheduling path and a take that carries both the sax evidence and the events the band actually played. The review desk must follow that chain from a played phrase to an audible choice by bass, piano or drums. The [companion specification](/docs/musicality/soloist-responsiveness) defines the nine initial responses, the shared review workflow and the acceptance stages. The [0.44.0 synthetic sax guide](/musicality#soloist-example) puts the solo on the regular desk’s lead sheet and plays it on the same clock as the band. The [recorded comparison](/musicality#soloist-comparison) retains the matched cue and control mixes.
 
 ## App-wide integration — 0.16.1
 ## Ballad solo exchange — 0.25.0
