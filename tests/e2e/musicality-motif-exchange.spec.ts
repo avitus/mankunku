@@ -21,7 +21,7 @@ test('loads the four marked exchange bars on the familiar listening desk', async
 		expect(withinBars).toBe(true);
 		await expect(page.getByTestId('listening-play')).toBeEnabled();
 	}
-	await expect(page.getByRole('button', { name: 'Change the ending' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Compare exact echo' })).toBeHidden();
 	await page.getByText('Listening notes & take export').click();
 	await expect(page.getByRole('button', { name: 'Change the rhythm' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Record with microphone' })).toBeVisible();

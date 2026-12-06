@@ -81,6 +81,7 @@ export function harmonyDurationBeats(phrase: Phrase): number {
 
 export interface BounceParams {
 	motifInput?: 'tenor' | 'microphone';
+	exactMotifEcho?: boolean;
 	snareVariation?: number;
 	snareReplyTrial?: import('$lib/musicality/snare-reply-trial').ReplyTiming;
 	/** Fixed, matched Blues listening trial. */

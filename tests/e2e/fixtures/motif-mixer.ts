@@ -121,8 +121,8 @@ export async function monitorExchange(page: Page) {
 					tones: pitches.map((p, i) => tone(stem, at + offsets[i] * beat + .034, p)),
 					thirdBefore: tone(stem, at + beat + .04, pitches[2]),
 					thirdAfter: tone(stem, at + 1.62 * beat + .04, pitches[2]),
-					fourthUp: tone(stem, at + 2 * beat + .04, 74 - (player === 'bass' ? 24 : 0)),
-					fourthDown: tone(stem, at + 2 * beat + .04, 65 - (player === 'bass' ? 24 : 0)),
+					exactEnding: tone(stem, at + 2 * beat + .04, 74 - (player === 'bass' ? 24 : 0)),
+					variedEnding: tone(stem, at + 2 * beat + .04, player === 'bass' ? 41 : 69),
 					comp: level(2, at + .25, 1.45),
 					bass: [0,1,2,3].map(b => level(1, at + b * beat + .05, .15)),
 					drums: level(3, at, 4 * beat)

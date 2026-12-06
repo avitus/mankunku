@@ -313,7 +313,7 @@
   takeSession=captured;
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  const solo = exchangeGuide ? { motifInput: microphone ? 'microphone' as const : 'tenor' as const, ...(microphone ? {} : { syntheticSax: 'tenor-sax' as const }) }
+  const solo = exchangeGuide ? { exactMotifEcho: version === 'echo', motifInput: microphone ? 'microphone' as const : 'tenor' as const, ...(microphone ? {} : { syntheticSax: 'tenor-sax' as const }) }
    : variedGuide ? { snareVariation: variation }
    : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
    : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
@@ -401,7 +401,7 @@
    {#if exchangeGuide}
     <p>Follow the fourth sax note into the piano’s answer, then listen for the bass to catch it when the sax repeats.</p>
     <div class="note-controls">
-     <button disabled={busy} onclick={() => play(undefined, 'ending')}>Change the ending</button>
+     <button disabled={busy} onclick={() => play(undefined, exchangeVersion === 'echo' ? 'opening' : 'echo')}>{exchangeVersion === 'echo' ? 'Hear varied endings' : 'Compare exact echo'}</button>
      <button disabled={busy} onclick={() => play(undefined, 'rhythm')}>Change the rhythm</button>
      <button disabled={busy} onclick={() => play(undefined, 'opening', true)}>Record with microphone</button>
     </div>

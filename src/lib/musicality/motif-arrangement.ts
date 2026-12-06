@@ -16,10 +16,10 @@ function chordAt(score: RollingBackingDefinition, beat: number) {
 	return CHORD_DEFINITIONS[segment.chord.quality].intervals.map(i => (root + i) % 12);
 }
 
+const registers = { bass: { low: 28, middle: 44, high: 55 }, piano: { low: 55, middle: 69, high: 83 } };
+
 function register(pitches: number[], player: MotifPlayer) {
-	const low = player === 'bass' ? 28 : 55;
-	const high = player === 'bass' ? 55 : 83;
-	const middle = player === 'bass' ? 44 : 69;
+	const { low, middle, high } = registers[player];
 	const min = Math.min(...pitches), max = Math.max(...pitches);
 	const shift = Math.round((middle - (min + max) / 2) / 12);
 	const octaves = Math.max(Math.ceil((low - min) / 12), Math.min(shift, Math.floor((high - max) / 12)));
@@ -37,9 +37,23 @@ function voiceBelow(top: number, chord: number[]) {
 	return [...lower.sort((a, b) => a - b), top];
 }
 
-/** A restrained walk and quiet comp underpin both comparisons. All reply material is heard. */
+/** Voice-lead the last attack from the third heard note. Keys favour the third,
+ * bass the fifth, leaving beat four free for the approach to the next root. */
+function resolveEnding(pitches: number[], chord: number[], player: MotifPlayer) {
+	const third = pitches[2];
+	const { low, high } = registers[player];
+	const target = chord[player === 'piano' ? 1 : 2];
+	const candidates = [];
+	for (let n = Math.max(low, third - 6); n <= Math.min(high, third + 6); n++) {
+		if (n !== third && n % 12 !== pitches[3] % 12 && chord.includes(n % 12)) candidates.push(n);
+	}
+	candidates.sort((a, b) => Math.abs(a - third) - Math.abs(b - third));
+	return candidates.find(n => n % 12 === target) ?? candidates[0] ?? pitches[3];
+}
+
+/** Keep the walk and comp steady beneath the heard phrase. */
 export function arrangeExchangeBar(score: RollingBackingDefinition, bar: RollingBackingBar,
-	call?: { motif: HeardMotif; player: MotifPlayer }) {
+	call?: { motif: HeardMotif; player: MotifPlayer }, exactEcho = false) {
 	const start = bar.fromBar * 4;
 	const beat = 60 / score.tempo;
 	const event = (offset: number, beats: number, velocity: number) => ({
@@ -59,6 +73,7 @@ export function arrangeExchangeBar(score: RollingBackingDefinition, bar: Rolling
 	if (call) {
 		const { motif, player } = call;
 		const pitches = register(motif.pitches, player);
+		if (!exactEcho) pitches[3] = resolveEnding(pitches, chordAt(score, start + motif.offsets[3]), player);
 		answer = { ...call, responseBar: bar.fromBar, pitches };
 		compEvents.length = 0;
 		if (player === 'bass') bassEvents.splice(0, 3); // Beat four approaches the next downbeat.

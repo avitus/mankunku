@@ -248,7 +248,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					params.motifInput ? createRng(83).float : undefined);
 			}
 			let playbackError: string | null = null;
-			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current);
+			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current, params.exactMotifEcho);
 			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
 				ppq: definition.ppq, totalBars: definition.totalBars, isCurrent: current,
 				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } }).catch(error => { exchange?.stop(); throw error; });

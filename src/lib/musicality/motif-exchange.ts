@@ -14,7 +14,7 @@ export interface PassedOpening {
 
 /** No sax score enters the exchange. Both inputs feed the same analyser and frame observer. */
 export async function prepareMotifExchange(context: AudioContext, source: 'tenor' | 'microphone',
-	score: RollingBackingDefinition, current: () => boolean) {
+	score: RollingBackingDefinition, current: () => boolean, exactEcho = false) {
 	if (!current()) throw new DOMException('Cancelled', 'AbortError');
 	if (typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record the exchange.');
 	const beat = 60 / score.tempo;
@@ -64,7 +64,7 @@ export async function prepareMotifExchange(context: AudioContext, source: 'tenor
 			const call = ear.claim(now);
 			if (heard && !call) passes.push({ bar: bar.fromBar, pitches: heard.pitches,
 				reason: heard.breath < .17 ? 'The line continued' : 'No clear four-note cell' });
-			const arranged = arrangeExchangeBar(score, bar, call);
+			const arranged = arrangeExchangeBar(score, bar, call, exactEcho);
 			if (arranged.answer) { pending = arranged.answer; observed.clear(); }
 			return arranged.bar;
 		},
