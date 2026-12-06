@@ -7,16 +7,17 @@ test('measure both replies and microphone handoffs at the mixer', async ({ page 
 	await seedOnboardedAnonymous(page);
 	await page.goto('/musicality#four-note-exchange');
 	const mixer = await monitorExchange(page);
-	const desk = page.getByRole('region', { name: 'The four-note exchange' });
-	const clock = desk.getByRole('status');
+	const desk = page.locator('#listen');
+	await desk.getByText('Listening notes & take export').click();
+	const clock = desk.locator('[data-playback-status]');
 	const replay = desk.getByText('Download recording');
 	const reveal = desk.getByText('Reveal what the band heard');
-	const details = desk.locator('details').first();
+	const details = reveal.locator('..');
 	const beat = 60 / 104;
 	const evidence = [];
 	for (const [index, label] of ['Listen', 'Change the ending', 'Change the rhythm'].entries()) {
 		await mixer.evaluate(m => m.reset());
-		await desk.getByRole('button', { name: label, exact: true }).click();
+		await (index === 0 ? desk.getByTestId('listening-play') : desk.getByRole('button', { name: label, exact: true })).click();
 		await expect(reveal).toHaveCount(0);
 		await expect(replay).toBeVisible({ timeout: 105_000 });
 		const download = page.waitForEvent('download');
@@ -48,7 +49,6 @@ test('measure both replies and microphone handoffs at the mixer', async ({ page 
 	await desk.locator('audio').evaluate(async element => { await (element as HTMLAudioElement).play(); });
 	await expect.poll(() => desk.locator('audio').evaluate(element => (element as HTMLAudioElement).currentTime)).toBeGreaterThan(.15);
 	await desk.locator('audio').evaluate(element => (element as HTMLAudioElement).pause());
-	await desk.getByText('Try it with your horn').click();
 	let recordedHorn = 0;
 	for (const { bars, sustain, mute, expected } of [
 		{ bars: [1, 4], sustain: false, expected: ['Bar 3 · Piano', 'Bar 6 · Bass'] },
@@ -59,7 +59,7 @@ test('measure both replies and microphone handoffs at the mixer', async ({ page 
 	]) {
 		await mixer.evaluate(m => m.reset());
 		await desk.getByRole('button', { name: 'Record with microphone' }).click();
-		await expect(clock).toContainText('Recording your horn');
+		await expect(clock).toHaveAttribute('data-playback-status', 'playing');
 		const start = Number(await clock.getAttribute('data-start-audio-time'));
 		if (mute) await mixer.evaluate((m, t) => m.muteFirstAnswer(t), start);
 		await mixer.evaluate((m, args) => m.playCalls(args), { start, bars, sustain });

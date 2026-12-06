@@ -2,6 +2,7 @@
 	import NotationDisplay, { type RangeMarker } from '$lib/components/notation/NotationDisplay.svelte';
 	import { trebleStaffOctaveShift } from '$lib/phrases/library-loader';
 	import { listeningScoreBar, listeningScoreBars } from '$lib/musicality/listening-score';
+	import { FOUR_NOTE_EXCHANGE } from '$lib/musicality/blues-call';
 	import type { ListeningTuneSession } from '$lib/musicality/listening-tunes';
 
 	let { session, barIndex, follow = false, compactHeading = false, cues = [] }: {
@@ -58,7 +59,7 @@
 	<div class="score-scroll" data-testid="listening-score-scroll" tabindex="0" onkeydown={scrollWithArrow}
 		role="region" aria-label="Scrollable score. Use arrow keys to move across the music.">
 		<div class="score-sheet" class:written-solo={!!session.performedScore} data-testid="listening-score-sheet">
-			<NotationDisplay tune={writtenScore} tuneOptions={{ melodyOctaves, omitMasthead: true, staffSeparation: cues.length ? 68 : undefined }}
+			<NotationDisplay tune={writtenScore} tuneOptions={{ melodyOctaves, omitMasthead: true, stretchLast: session.tune.id === FOUR_NOTE_EXCHANGE.id, staffSeparation: cues.length ? 68 : undefined }}
 				{compactHeading} frameless variant="practice" rangeMarkers={markers} playheadStyle="box"
 				autoScrollPlayhead={follow} />
 		</div>

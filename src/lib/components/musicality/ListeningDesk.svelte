@@ -72,7 +72,7 @@
 {#if unavailable}<p class="alert" role="status">{unavailable}</p>{/if}
 {#if guidePanel}{@render guidePanel()}{/if}
 {#if trialPanel}{@render trialPanel()}{/if}
-<div class="workspace">
+<div class="workspace" data-start-audio-time={snapshot.startAudioTime} data-playback-status={snapshot.status}>
   <div class="score">
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}
   </div>

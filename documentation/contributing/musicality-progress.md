@@ -2627,7 +2627,7 @@ The [variation guide](/musicality#guide-fly-snare-variation) gives four sax phra
 
 ## 5 December 2026 — Four-note exchange on Mankunku Blues
 
-The [exchange desk](/musicality#four-note-exchange) plays seven bars of the F blues at 104 BPM and 62% swing. The tenor calls in bars 2 and 4. Follow the fourth note into the piano’s top voice in bar 3 and the bass line in bar 5. The [opening recording](/musicality/four-note-exchange/opening.mp3) captures the sampler and rhythm section together.
+The [marked guide on the listening desk](/musicality#guide-four-note-exchange) plays seven bars of the F blues at 104 BPM and 62% swing. The tenor calls in bars 2 and 4. Follow the fourth note into the piano’s top voice in bar 3 and the bass line in bar 5. The [opening recording](/musicality/four-note-exchange/opening.mp3) captures the sampler and rhythm section together.
 
 The sampled tenor and microphone use the same live pitch measurements. The listener groups a sustained pitch before rounding it to a note. This matters on the delayed-repeat trial, where a slightly flat scoop crossed the B/C boundary during one attack. The rolling scheduler admits a four-note cell during a measured breath. Its memory advances after all four reply positions produce signal on the responding instrument’s post-fader channel.
 

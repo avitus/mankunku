@@ -1,6 +1,9 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { FOUR_NOTE_EXCHANGE, bluesCallNotes, EXCHANGE_TEMPO, EXCHANGE_SWING, type CallVersion } from '$lib/musicality/blues-call';
+ import { mixAudio } from '$lib/audio/media-playback';
+ import { midiToNoteName } from '$lib/music/intervals';
  import { FLY_SNARE_VARIATION } from '$lib/musicality/scenarios/fly-snare-variation';
  import { RHYTHM_REPLY } from '$lib/musicality/scenarios/rhythm-reply';
  import { REPLY_SWING, SNARE_VARIATIONS, type ReplyTiming } from '$lib/musicality/snare-reply-trial';
@@ -45,11 +48,34 @@
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
  let variation = $state(0);
+ const exchangeGuide = $derived(selectedExample === 'four-note-exchange');
+ let exchangeVersion = $state<CallVersion>('opening');
+ let micTake = $state(false);
+ let recordingUrl = $state('');
+ let recordingExtension = $state('');
+ let recordingRequest = 0;
+ function clearRecording() {
+  recordingRequest++;
+  if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+  recordingUrl = '';
+ }
+ async function captureRecording() {
+  const request = recordingRequest;
+  const blob = await player.recording();
+  if (request !== recordingRequest) return;
+  if (!blob?.size) { feedbackError = 'The browser returned an empty recording.'; return; }
+  recordingExtension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+  recordingUrl = URL.createObjectURL(blob);
+ }
  const variedGuide = $derived(selectedExample === 'fly-snare-variation');
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'four-note-exchange') {
+   tuneId = FOUR_NOTE_EXCHANGE.id; key = FOUR_NOTE_EXCHANGE.key; style = 'swing'; tempo = EXCHANGE_TEMPO;
+   solos = 1; energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
+  }
   if (example === 'fly-snare-variation' || example === 'rhythm-reply') {
    const chart = example === 'fly-snare-variation' ? FLY_SNARE_VARIATION : RHYTHM_REPLY;
    variation = 0;
@@ -183,7 +209,10 @@
  // its children. Keep immutable generated evidence at its original identity
  // instead of wrapping it in a new nested proxy on every clock/meter poll.
  let snapshot = $state.raw<ListeningSnapshot>({status:'idle',generated:null,params:null,ppq:192,startAudioTime:null,audioTime:null,elapsedBeats:0,durationBeats:0,barIndex:null,ending:false,error:null});
- const player = createListeningPlayer({onChange: next => snapshot = next});
+ const player = createListeningPlayer({onChange: next => {
+  snapshot = next;
+  if (exchangeGuide && next.status === 'completed') void captureRecording();
+ }});
  let takeScope = '';
  let takeSession = $state<ListeningTuneSession | null>(null);
  let takeSource = $state<Pick<Tune,'id'|'title'|'composer'|'source'> | null>(null);
@@ -205,7 +234,7 @@
  const reviewExtent = $derived(takeSession ? getListeningReviewExtent(snapshot, takeSession.bars.length) : null);
  const selectedReviewBar = $derived(!detailed ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
- const cues = $derived(selectedExample ? listeningGuides[selectedExample] : []);
+ const cues = $derived(exchangeGuide && micTake ? [] : selectedExample ? listeningGuides[selectedExample] : []);
  const performedBar = $derived((displayBarIndex ?? -1) + 1);
  const upcomingCue = $derived(cues.find(cue => cue.last >= performedBar));
  const previousCue = $derived(cues.find(cue => cue.last === performedBar - 1));
@@ -236,9 +265,10 @@
  const performanceArc = $derived(decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
  function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
- function clearTake() { selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
+ function clearTake() { clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  function changeTune() {
+  if (tuneId === FOUR_NOTE_EXCHANGE.id) { loadReleaseExample('four-note-exchange'); return; }
   if (!detailed && tuneId === FLY_SNARE_VARIATION.id) { loadReleaseExample('fly-snare-variation'); return; }
   if (!detailed && tuneId === RHYTHM_REPLY.id) { loadReleaseExample('rhythm-reply'); return; }
   if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
@@ -268,15 +298,26 @@
   void page.data.session?.expires_at;
   untrack(()=>book.refresh(accountId));
  });
- async function play(trial?: DrumSpaceCondition | ReplyTiming) {
+ async function play(trial?: DrumSpaceCondition | ReplyTiming, version: CallVersion = exchangeVersion, microphone = false) {
   if(!session || endingUnavailable || tempoUnavailable) return;
-  takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
+  takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;marks=[];note='';
+  if (exchangeGuide) {
+   clearRecording();
+   exchangeVersion = version;
+   micTake = microphone;
+   const notes = microphone ? [] : bluesCallNotes(version);
+   captured.phrase.notes = notes;
+   captured.performedScore!.sections[0].notes = notes;
+   captured.phrase.id = FOUR_NOTE_EXCHANGE.id;
+  }
+  takeSession=captured;
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  const solo = variedGuide ? { snareVariation: variation }
+  const solo = exchangeGuide ? { motifInput: microphone ? 'microphone' as const : 'tenor' as const, ...(microphone ? {} : { syntheticSax: 'tenor-sax' as const }) }
+   : variedGuide ? { snareVariation: variation }
    : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
    : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
-  const swing = variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
+  const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
@@ -336,7 +377,7 @@
   const url=URL.createObjectURL(new Blob([serializeListeningFeedback(record)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download=`musicality-feedback-${record.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- onDestroy(()=>{book.dispose();player.dispose();});
+ onDestroy(()=>{clearRecording();book.dispose();player.dispose();});
 </script>
 
 {#snippet cueCard()}
@@ -356,7 +397,33 @@
   {/if}
 {/snippet}
 {#snippet takeNotes()}
-  <details class="take-notes" bind:this={notesPanel}><summary>Listening notes & take export <span>+</span></summary><div class="notes-body"><p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if detailed && !variedGuide && selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
+  <details class="take-notes" bind:this={notesPanel}><summary>Listening notes & take export <span>+</span></summary><div class="notes-body">
+   {#if exchangeGuide}
+    <p>Follow the fourth sax note into the piano’s answer, then listen for the bass to catch it when the sax repeats.</p>
+    <div class="note-controls">
+     <button disabled={busy} onclick={() => play(undefined, 'ending')}>Change the ending</button>
+     <button disabled={busy} onclick={() => play(undefined, 'rhythm')}>Change the rhythm</button>
+     <button disabled={busy} onclick={() => play(undefined, 'opening', true)}>Record with microphone</button>
+    </div>
+    <p>For a microphone take, use headphones. Play after the first bar and leave a breath for the band.</p>
+    {#if recordingUrl}
+     <audio controls use:mixAudio src={recordingUrl} aria-label="Recorded exchange"></audio>
+     <a href={recordingUrl} download={'mankunku-blues.' + recordingExtension}>Download recording</a>
+    {/if}
+    {#if snapshot.status === 'completed' && snapshot.provenance?.engine === 'causal-rolling'}
+     <details><summary>Reveal what the band heard</summary>
+      {#each snapshot.provenance.motifAnswers ?? [] as answer}
+       <p>Bar {answer.motif.sourceBar + 1} · {answer.motif.pitches.map(midiToNoteName).join(' – ')}<br/>
+       Bar {answer.responseBar + 1} · {answer.player === 'piano' ? 'Piano' : 'Bass'} · {answer.pitches.map(midiToNoteName).join(' – ')}<br/>
+       Attacks on {answer.motif.offsets.map(beat => Math.floor(beat) + 1 + (Number.isInteger(beat) ? '' : ' and')).join(', ')}</p>
+      {:else}<p>No four-note answer sounded.</p>{/each}
+      {#each snapshot.provenance.passedOpenings ?? [] as pass}
+       <p>Bar {pass.bar + 1} · Kept time. {pass.reason}.</p>
+      {/each}
+     </details>
+    {/if}
+   {/if}
+   <p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if detailed && !variedGuide && selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
   {#if feedbackMessage}<p class="feedback-message" role="status">{feedbackMessage}</p>{/if}{#if feedbackError}<p class="error" role="alert">{feedbackError}</p>{/if}
 {/snippet}
 {#snippet variationPanel()}
@@ -369,7 +436,7 @@
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
-{#if !detailed || blindTrial || variedGuide}
+{#if !detailed || blindTrial || variedGuide || exchangeGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
   guidePanel={variedGuide ? variationPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
@@ -377,7 +444,7 @@
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
   {keyboardLabel} {monitorMix} {changeMix} />
- {#if variedGuide && takeSession}{@render takeNotes()}{/if}
+ {#if exchangeGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 

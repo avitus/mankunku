@@ -9,8 +9,7 @@ test('plays four snare answers, repeats the take and changes only the reply orde
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
 	await page.setViewportSize({ width: browserName === 'webkit' ? 390 : 1280, height: 850 });
-	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	await page.goto('/musicality#guide-fly-snare-variation');
 	await expect(page.getByRole('heading', { name: 'Fly Me to the Moon · Varied snare replies' })).toBeVisible();
 	await expect(page.getByTestId('listening-score').locator('.abcjs-notehead').first()).toBeVisible();
 

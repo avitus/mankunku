@@ -1,3 +1,4 @@
+import { FOUR_NOTE_EXCHANGE } from './blues-call';
 import { FLY_SNARE_VARIATION } from './scenarios/fly-snare-variation';
 import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
@@ -82,9 +83,9 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
 		throw new Error('Full-tune listening currently supports 4/4 charts');
 	}
-	const soloStudy = original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY || original === FLY_SNARE_VARIATION;
+	const soloStudy = original === FOUR_NOTE_EXCHANGE || original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY || original === FLY_SNARE_VARIATION;
 	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
-	if (soloStudy && soloChoruses !== 1) throw new Error('The drum trial uses one solo chorus.');
+	if (soloStudy && soloChoruses !== 1) throw new Error('This listening guide uses one solo chorus.');
 	if (!Number.isInteger(soloChoruses) || soloChoruses < 1 || soloChoruses > 4) {
 		throw new Error('Choose between 1 and 4 solo choruses');
 	}

@@ -8,6 +8,8 @@ This companion specification extends the original Musicality requirements for [e
 
 ## Test repertoire and listening prompts
 
+The existing listening desk is the primary desktop review surface. Highlight the bars to follow on the lead sheet and give each cue enough space to name the player and the musical action in full.
+
 Rotate new Musicality listening trials through **Mankunku Blues**, **Rhythm Changes** and **Fly Me to the Moon** as the musical question permits. Keep both passes of a comparison on the same tune. Start each guide with a short listening instruction that names the solo cue, the responding player, the bar and the sound to follow. Keep pass identity hidden until the listener has heard both versions and chosen a preference.
 
 ## 0.45.1 · Does the drummer give the sax room?
@@ -40,11 +42,11 @@ Open the [varied snare guide](/musicality#guide-fly-snare-variation) or select *
 
 ## Four-note exchange on Mankunku Blues
 
-Open the [four-note exchange](/musicality#four-note-exchange) and press **Listen**. Follow the fourth sax note into the piano’s answer, then listen for the bass to catch it when the sax repeats.
+On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-four-note-exchange) directly. The score highlights bar 2 for the call, bar 3 for the piano, bar 4 for the repeat and bar 5 for the bass. Follow the fourth sax note into the piano’s answer, then listen for the bass to catch it when the sax repeats.
 
 The trio opens with a bar of time at 104 BPM. The tenor calls in bars 2 and 4. Listen for four piano attacks in bar 3, with the line on top of a quieter chord, then four bass plucks in bar 5. The bassist uses beat four to approach the next downbeat. **Change the ending** plays the descending ending twice. **Change the rhythm** moves the third attack from beat two to its swung offbeat. Each take has its own replay, download and reveal.
 
-Under **Try it with your horn**, use headphones and select **Record with microphone**. Play a short four-note phrase, breathe, then repeat it. The listener follows the pitches and attack spacing from the input signal. The rolling scheduler checks for a breath when it prepares the next bar. The handoff remembers a reply after measuring signal from the responding instrument on all four attacks. A continued line leaves the band keeping time. The microphone enters the take recorder alongside the band. The replay stays in this view until the next take or navigation. Download it to keep it.
+Under **Listening notes & take export**, use headphones and select **Record with microphone**. Play a short four-note phrase, breathe, then repeat it. The listener follows the pitches and attack spacing from the input signal. The rolling scheduler checks for a breath when it prepares the next bar. The handoff remembers a reply after measuring signal from the responding instrument on all four attacks. A continued line leaves the band keeping time. The microphone enters the take recorder alongside the band. The replay stays in this view until the next take or navigation. Download it to keep it.
 
 The [19-second opening recording](/musicality/four-note-exchange/opening.mp3) comes from the desk’s stereo recorder. The tenor uses [MTG Solo Sax samples](/samples/tenor-sax/ATTRIBUTION.md).
 
