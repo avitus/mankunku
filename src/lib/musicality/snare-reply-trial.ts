@@ -12,6 +12,33 @@ const figure: readonly DrumHitSpec[] = [
 export function placeSnareReply(bar: RollingBackingBar, timing: ReplyTiming, ppq: number): RollingBackingBar {
 	if (bar.fromBar !== 2 && bar.fromBar !== 3) return bar;
 	const reply = bar.fromBar === (timing === 'first-breath' ? 2 : 3) ? figure : [];
+	return replaceSnarePart(bar, reply, ppq);
+}
+
+const variationFigures: readonly (readonly DrumHitSpec[])[] = [
+	[{ drum: 'snare', role: 'commentary', beatOffset: 1.5, velocity: 0.53 }],
+	[{ drum: 'snare', role: 'commentary', beatOffset: 3, velocity: 0.46 },
+	 { drum: 'snare', role: 'commentary', beatOffset: 3.5, velocity: 0.57 }],
+	[],
+	figure
+];
+
+export const SNARE_VARIATIONS = 24; // Four different answers in every order (4!).
+
+/** Each of the four written breaths gets a different reply. An index reproduces the full take. */
+export function varySnareReplies(bar: RollingBackingBar, variation: number, ppq: number): RollingBackingBar {
+	if (bar.fromBar % 2 === 0 || bar.fromBar >= 8) return bar;
+	const available = [...variationFigures];
+	let order = variation;
+	for (let breath = 0; breath < Math.floor(bar.fromBar / 2); breath++) {
+		const choice = order % available.length;
+		order = Math.floor(order / available.length);
+		available.splice(choice, 1);
+	}
+	return replaceSnarePart(bar, available[order % available.length], ppq);
+}
+
+function replaceSnarePart(bar: RollingBackingBar, reply: readonly DrumHitSpec[], ppq: number): RollingBackingBar {
 	const drumEvents = [...bar.drumEvents.filter(hit => hit.drum !== 'snare'), ...reply.map(hit => {
 		const offset = hit.beatOffset;
 		const swung = Number.isInteger(offset) ? offset : Math.floor(offset) + REPLY_SWING;

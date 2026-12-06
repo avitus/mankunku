@@ -69,7 +69,7 @@ export function makeDrumSpace(bar: RollingBackingBar, windows: readonly SoloObse
 	return { played, decision };
 }
 
-export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply') {
+export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply' | 'fly-snare-variation') {
 	const response = await fetch('/musicality/' + chart + '/tenor.wav');
 	if (!response.ok) throw new Error('The sax recording could not be loaded.');
 	const buffer = await context.decodeAudioData(await response.arrayBuffer());

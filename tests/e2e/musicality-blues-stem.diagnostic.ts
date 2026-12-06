@@ -5,7 +5,7 @@ import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { writeFile } from 'node:fs/promises';
 
 /** Author the fixed tenor performance from the ordinary sax player, before the melody fader. */
-for (const [chart, duration] of [['blues-drum-space', 24.5], ['rhythm-reply', 12.5]] as const)
+for (const [chart, duration] of [['blues-drum-space', 24.5], ['rhythm-reply', 12.5], ['fly-snare-variation', 16.5]] as const)
 test('capture the sampled ' + chart + ' solo on its audio clock', async ({ page }, info) => {
 	test.setTimeout(120_000);
 	await seedOnboardedAnonymous(page);

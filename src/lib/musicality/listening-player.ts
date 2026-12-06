@@ -1,4 +1,4 @@
-import { placeSnareReply } from './snare-reply-trial';
+import { placeSnareReply, varySnareReplies } from './snare-reply-trial';
 import type { DrumSpaceDecision } from './drum-space-trial';
 import { releasedBackingOptions } from '$lib/audio/backing-release';
 /** A finite, reproducible listening take with a view tied to the sounding audio clock. */
@@ -219,12 +219,13 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				sectionMap: params.phrase.sectionMap, performanceForm: params.phrase.performanceForm, ensemble: {},
 				...(terminalArrangement ? { terminalArrangement } : {}) }, releasedBackingOptions(params.instrument, params.performanceEnergySeed));
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
-			const trialModule = params.drumSpaceTrial || params.snareReplyTrial ? await import('./drum-space-trial') : undefined;
+			const recordedChart = params.snareVariation !== undefined ? 'fly-snare-variation' : params.snareReplyTrial ? 'rhythm-reply' : undefined;
+			const trialModule = params.drumSpaceTrial || recordedChart ? await import('./drum-space-trial') : undefined;
 			if (!current()) return null;
 			const trial = trialModule && params.drumSpaceTrial && await trialModule.prepareBluesTrial(context, audio.getMelodyGain(), definition.sessionId, definition.totalBars);
 			if (!current()) return null;
-			let melody: { start(time: number): void; stop(): void } | undefined = params.snareReplyTrial && trialModule
-				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), 'rhythm-reply') : trial;
+			let melody: { start(time: number): void; stop(): void } | undefined = recordedChart && trialModule
+				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial;
 			if (!current()) return null;
 			const drumSpace: DrumSpaceDecision[] = [];
 			let proposed: DrumSpaceDecision | undefined;
@@ -250,6 +251,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
 				generate: (score, checkpoint) => {
 					const bar = advanceRollingBacking(score, checkpoint, params.soloFeatures);
+					if (params.snareVariation !== undefined) return varySnareReplies(bar, params.snareVariation, definition.ppq);
 					if (params.snareReplyTrial) return placeSnareReply(bar, params.snareReplyTrial, definition.ppq);
 					if (!trial || params.drumSpaceTrial !== 'listening') return bar;
 					const result = trial.respond(bar, context.currentTime - playback.startAudioTime);
