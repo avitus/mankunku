@@ -2594,3 +2594,7 @@ Start with bars 2–5. The isolated listener admitted the busy run and the resul
 ## 5 December 2026 — 0.44.0 written synthetic solo
 
 The [0.44 guide](/musicality#soloist-example) follows the 0.43 drum-fill release. Load it on the normal listening desk. The opening and returning heads show the changes, and only the middle chorus has the synthetic sax part. The chart and sax use the same source notes, including the held A across Dm7–G7. The band uses the merged rolling engine. The [matched recorded mixes](/musicality#soloist-comparison) retain the earlier solo-response experiment and its receipts. Real-sax calibration and human listening acceptance remain open.
+
+## 5 December 2026 — 0.44.1 sax playback and swing
+
+The live guide now plays the written chorus through the practice sax sampler and phrase scheduler. The 0.44.0 guide rendered a single oscillator buffer with even eighths. At the default swing of 0.62 and 120 BPM, the run in solo bars 2–3 now places offbeats about 310 ms after the preceding beat, with the usual melodic timing variation. The held A is one sampled attack across both chords. The prerecorded diagnostic comparisons retain their original input and timing.

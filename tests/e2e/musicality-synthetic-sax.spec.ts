@@ -1,39 +1,58 @@
 import { test, expect } from './fixtures/test';
-import { seedOnboardedAnonymous } from './fixtures/storage';
+import { seedOnboardedAnonymous, seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
-import { stubCdnInstrumentSamples } from './fixtures/audio';
+import { audibleSample, stubCdnInstrumentSamples } from './fixtures/audio';
 
-test('the written solo plays between the heads on the normal Musicality desk', async ({ page }) => {
+test('the sax sampler swings the written eighths and sustains the tie between the heads', async ({ page, browserName }) => {
 	requireRealtimeAudio(page);
-	test.setTimeout(100_000);
-	await seedOnboardedAnonymous(page);
+	test.setTimeout(150_000);
+	const swing = browserName === 'webkit' ? 0.7 : SETTINGS_ONBOARDED.swing;
+	await seedStorage(page, { settings: { ...SETTINGS_ONBOARDED, swing }, 'tour-state': TOUR_DISMISSED });
 	await stubCdnInstrumentSamples(page);
+	// Use the real tenor files in Chromium. Supply decodable PCM to the same sampler on Linux WebKit.
+	if (browserName === 'webkit') {
+		const wav = audibleSample();
+		await page.route('**/samples/tenor-sax/*.ogg', route => route.fulfill({ contentType: 'audio/wav', body: wav }));
+	}
 	await page.goto('/musicality?view=studio');
 	await page.getByRole('button', { name: /Load 0.44 synthetic sax solo/ }).click();
 	const sheet = page.getByTestId('listening-score');
 	await expect(sheet.locator('text[data-marker-id="listening-cue-17"]')).toHaveText('Hold A');
 	await expect(sheet.locator('.abcjs-notehead').first()).toBeVisible();
-	// Other voices use short samples. The fixture is one dry 24-second reed performance.
-	await page.evaluate(() => {
+	const sampleStarts = await page.evaluateHandle(() => {
+		const encoded = new WeakSet<ArrayBuffer>();
+		const tenor = new WeakSet<AudioBuffer>();
+		const starts: number[] = [];
+		const read = Response.prototype.arrayBuffer;
+		Response.prototype.arrayBuffer = async function () {
+			const bytes = await read.call(this);
+			if (this.url.includes('/samples/tenor-sax/')) encoded.add(bytes);
+			return bytes;
+		};
+		const decode = BaseAudioContext.prototype.decodeAudioData;
+		BaseAudioContext.prototype.decodeAudioData = function (bytes, ...callbacks) {
+			const result = decode.call(this, bytes, ...callbacks);
+			if (encoded.has(bytes)) void result.then(buffer => tenor.add(buffer), () => {});
+			return result;
+		};
 		const start = AudioBufferSourceNode.prototype.start;
 		AudioBufferSourceNode.prototype.start = function (...args) {
-			const buffer = this.buffer;
-			if (buffer?.numberOfChannels === 1 && buffer.duration === 24) {
-				const line = buffer.getChannelData(0);
-				Object.assign(window, { saxGuide: { start: args[0],
-					held: line.subarray(buffer.sampleRate * 9, buffer.sampleRate * 10).some(x => Math.abs(x) > 0.01),
-					rest: line.subarray(buffer.sampleRate * 12, buffer.sampleRate * 16).every(x => x === 0) } });
-			}
+			if (this.buffer && tenor.has(this.buffer)) starts.push(args[0] ?? this.context.currentTime);
 			return start.apply(this, args);
 		};
+		return starts;
 	});
 	await page.getByTestId('listening-play').click();
 	await expect(page.getByTestId('listening-status')).toHaveText('Playing', { timeout: 60_000 });
 	const downbeat = Number(await page.getByTestId('listening-position').getAttribute('data-start-audio-time'));
-	const sax = await page.evaluate(() => (window as Window & { saxGuide?: {start: number; held: boolean; rest: boolean} }).saxGuide);
-	expect(sax?.start).toBeCloseTo(downbeat + 24, 4);
-	expect(sax).toMatchObject({ held: true, rest: true });
-	await expect.poll(() => sheet.getAttribute('data-notation-bar'), {timeout: 35_000}).toBe('12');
+	// Wait for the first offbeat pair after two empty bars, then read the scheduled sample times.
+	await expect.poll(() => sheet.getAttribute('data-notation-bar'), { timeout: 55_000 }).toBe('21');
+	const starts = await sampleStarts.jsonValue();
+	const beats = starts.map(time => (time - downbeat) * 2 - 48);
+	const run = Array.from({ length: 16 }, (_, i) => 4 + Math.floor(i / 2) + (i % 2 ? swing : 0));
+	const expected = [swing, 2, ...run, 12, 13 + swing, 16, 32 + swing, 33 + swing];
+	expect(beats.slice(0, expected.length)).toHaveLength(expected.length);
+	expected.forEach((beat, i) => expect(Math.abs(beats[i] - beat), `Attack ${i + 1} at beat ${beats[i]}, expected ${beat}`).toBeLessThan(0.025));
 	await page.getByTestId('listening-stop').click();
 });
 

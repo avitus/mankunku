@@ -123,6 +123,7 @@ let endPhraseEventId: number | null = null;
 let currentScheduleId = 0;
 /** Monotonically increasing ID for cancelling stale loadInstrument calls. */
 let currentLoadId = 0;
+let transportMelodyId = 0;
 
 /** Web Audio nodes for jazz expression effects */
 let vibratoLfo: OscillatorNode | null = null;
@@ -458,10 +459,9 @@ export function isInstrumentLoaded(instrumentId?: string): boolean {
  * Routes to the correct velocity layer when using custom samples,
  * and applies per-note tuning corrections from the SFZ mapping.
  */
-function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void {
+function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }, stopId?: string) {
 	if (concertPlayer) {
-		concertPlayer.start({ note: event.midi, velocity: event.velocity, time: event.time, duration: event.duration });
-		return;
+		return concertPlayer.start({ stopId, note: event.midi, velocity: event.velocity, time: event.time, duration: event.duration });
 	}
 	shapeVibrato(event.time, event.duration, event.release);
 	if (activeSampleMap && samplerPiano && samplerForte) {
@@ -469,7 +469,8 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 		// timbre tracks musical intent and never flickers with gain jitter.
 		const sampler = event.layerVelocity > activeSampleMap.velocitySplit ? samplerForte : samplerPiano;
 		const tuneCorrection = getTuneCorrection(activeSampleMap, event.midi, event.layerVelocity);
-		sampler.start({
+		return sampler.start({
+			stopId,
 			note: event.midi,
 			velocity: event.velocity,
 			duration: event.duration,
@@ -479,7 +480,8 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 			lpfCutoffHz: event.cutoffHz
 		});
 	} else if (instrument) {
-		instrument.start({
+		return instrument.start({
+			stopId,
 			note: event.midi,
 			velocity: event.velocity,
 			duration: event.duration,
@@ -489,6 +491,38 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 			lpfCutoffHz: event.cutoffHz
 		});
 	}
+}
+
+/** A written melody on a transport owned by another player. Stop only this part and its voices. */
+export function prepareTransportMelody(
+	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean
+) {
+	const transport = Tone.getTransport();
+	const events = phraseToEvents(phrase, tempo, swing, transport.PPQ, {
+		tongueRepeats: loadedInstrumentId?.endsWith('-sax')
+	});
+	const voiceGeneration = currentLoadId;
+	const takeId = ++transportMelodyId;
+	const voices: Array<() => void> = [];
+	let part: import('tone').Part<PlaybackEvent> | null = null;
+	return {
+		start() {
+			// The melody and backing each swing their own events.
+			transport.swing = 0;
+			part = new Tone.Part((time, event: PlaybackEvent) => {
+				if (!isCurrent() || voiceGeneration !== currentLoadId) return;
+				// smplr otherwise groups stop handles by MIDI pitch across takes.
+				const stop = startNote({ ...event, time }, `melody-${takeId}-${event.sourceIndex}`);
+				if (stop) voices.push(stop);
+			}, events);
+			part.start(0);
+		},
+		stop() {
+			part?.dispose();
+			part = null;
+			for (const stop of voices.splice(0)) stop();
+		}
+	};
 }
 
 /** Stop all ringing notes on the active instrument. */

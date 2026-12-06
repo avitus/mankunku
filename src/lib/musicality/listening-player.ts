@@ -7,7 +7,6 @@ import type { GeneratedBacking } from '$lib/audio/backing-generation';
 import type { RollingBackingDispatch } from '$lib/audio/backing-rolling-renderer';
 import type { RollingSessionSnapshot } from '$lib/audio/backing-rolling-session';
 import { fractionToFloat } from '$lib/music/intervals';
-import { renderSyntheticSax, syntheticSoloScore } from './synthetic-sax';
 import { CURRENT_MUSICALITY_RELEASE, type MusicalityRelease } from './release';
 import type { BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
 
@@ -201,7 +200,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		const previousMix = backing.getBackingMix();
 		{
 			const [{ createRollingBacking, advanceRollingBacking }, { createRollingSession }, { aggregateRollingBacking },
-				{ BACKING_STYLES }, { resolveBackingSwing }] = await Promise.all([
+				{ BACKING_STYLES, resolveMelodySwing }, { resolveBackingSwing }] = await Promise.all([
 				import('$lib/audio/backing-rolling'), import('$lib/audio/backing-rolling-session'), import('$lib/audio/backing-rolling-take'),
 				import('$lib/audio/backing-styles'), import('$lib/audio/backing-generation')
 			]);
@@ -217,19 +216,15 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				sectionMap: params.phrase.sectionMap, performanceForm: params.phrase.performanceForm, ensemble: {},
 				...(terminalArrangement ? { terminalArrangement } : {}) }, releasedBackingOptions(params.instrument, params.performanceEnergySeed));
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
-			let saxBuffer: AudioBuffer | null = null;
-			const saxSources: AudioBufferSourceNode[] = [];
-			const stopSax = () => {
-				for (const source of saxSources.splice(0)) { source.stop(); source.disconnect(); }
-			};
+			let melody: ReturnType<typeof import('$lib/audio/playback').prepareTransportMelody> | undefined;
 			if (params.syntheticSax) {
-				const firstPitch = params.phrase.notes.find(note => note.pitch !== null)?.pitch;
-				if (firstPitch == null) throw new Error('The sax guide has no written solo.');
-				const shift = firstPitch - syntheticSoloScore[0].midi;
-				const line = syntheticSoloScore.map(note => ({ ...note, midi: note.midi + shift }));
-				const samples = renderSyntheticSax(line, context.sampleRate, params.tempo);
-				saxBuffer = context.createBuffer(1, samples.length, context.sampleRate);
-				saxBuffer.copyToChannel(samples, 0);
+				const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
+				const sax = await import('$lib/audio/playback');
+				if (!current()) return null;
+				if (!sax.isInstrumentLoaded(voice)) await sax.loadInstrument(voice);
+				if (!current()) return null;
+				if (!sax.isInstrumentLoaded(voice)) throw new Error('The saxophone could not be prepared.');
+				melody = sax.prepareTransportMelody(Tone, params.phrase, params.tempo, resolveMelodySwing(params.swing, style), current);
 			}
 			let playbackError: string | null = null;
 			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
@@ -244,7 +239,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
 				generate: (score, checkpoint) => advanceRollingBacking(score, checkpoint, params.soloFeatures),
 				measureNow: () => performance.now() / 1000,
-				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; stopSax(); clearPump(); },
+				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; melody?.stop(); clearPump(); },
 				onComplete: clearPump });
 			const signal = backing.createBackingSignalMonitor();
 			return { generated, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
@@ -255,19 +250,10 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					backing.setBackingMix(params.mix, { persist: false }); backing.setBackingTrackVolume(params.volume);
 					session.start();
 					if (session.snapshot().status !== 'running') throw new Error(playbackError ?? 'The causal take could not start.');
-					if (saxBuffer) {
-						for (const pass of params.phrase.performanceForm!.choruses) {
-							if (pass.role !== 'solo') continue;
-							const source = context.createBufferSource();
-							source.buffer = saxBuffer;
-							source.start(playback.startAudioTime + pass.startBar * 4 * 60 / params.tempo);
-							saxSources.push(source);
-							source.connect(audio.getMelodyGain());
-						}
-					}
+					melody?.start();
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
-						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; stopSax(); session.stop(); clearPump(); return; }
+						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; melody?.stop(); session.stop(); clearPump(); return; }
 						session.pump();
 					}, 25);
 				},
@@ -284,7 +270,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				},
 				setMix(mix) { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
 				stop() {
-					stopSax();
+					melody?.stop();
 					const owned = playback.ownsOutput(); signal?.dispose(); clearPump(); session.stop(); if (owned) { transport.stop(); backing.setBackingMix(previousMix, { persist: false }); } }
 			};
 		}
