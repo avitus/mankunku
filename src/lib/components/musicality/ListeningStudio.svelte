@@ -8,7 +8,7 @@
  import ListeningDesk from './ListeningDesk.svelte';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
- import { DEFAULT_BACKING_MIX, type BackingMixLevels } from '$lib/audio/backing-mix';
+ import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
  import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
  import { createListeningFeedback, readListeningFeedback, saveListeningFeedback, serializeListeningFeedback, type ListeningFeedback } from '$lib/musicality/listening-feedback';
@@ -253,7 +253,7 @@
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  await player.start({...(trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:trial ? { ...DEFAULT_BACKING_MIX } : {...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+  await player.start({...(trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
  }
  function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
   if (!takeSession || (page.data.user?.id ?? null) !== getLastUserId() || takeScope !== JSON.stringify([getLastUserId(), getScopeGeneration()])) return false;
@@ -339,7 +339,7 @@
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={selectedExample === 'blues-drum-space' ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
-  {keyboardLabel} monitorMix={selectedExample === 'blues-drum-space' ? DEFAULT_BACKING_MIX : monitorMix} {changeMix} />
+  {keyboardLabel} {monitorMix} {changeMix} />
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 

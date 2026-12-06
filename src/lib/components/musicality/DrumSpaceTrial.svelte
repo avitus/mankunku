@@ -5,6 +5,7 @@
 	import type { ListeningMark, ListeningVerdict } from '$lib/musicality/listening-feedback';
 
 	type Pass = 'A' | 'B';
+	const mixNote = 'The mixer levels differed during these listens.';
 	const passes = ['A', 'B'] as const;
 	let { snapshot, play, stop, save }: {
 		snapshot: ListeningSnapshot;
@@ -26,6 +27,13 @@
 			if (!revealed) heard = { ...heard, [active]: snapshot };
 			active = null;
 		}
+	});
+	const differentMix = $derived.by(() => {
+		const a = heard.A, b = heard.B;
+		if (!a?.params || !b?.params) return false;
+		const first = a.params.mix, second = b.params.mix;
+		return a.monitoring?.adjusted || b.monitoring?.adjusted || a.params.volume !== b.params.volume ||
+			Object.keys(first).some(key => first[key as keyof typeof first] !== second[key as keyof typeof second]);
 	});
 	const decisions = $derived.by((): readonly DrumSpaceDecision[] => {
 		const p = heard[responsive]?.provenance;
@@ -50,7 +58,7 @@
 			d.attacks.join(' and ') + ' attacks. Bar ' + (d.responseBar + 1) + ' omitted ' +
 			d.strokes.map(s => s.drum + ' on beat ' + (s.absBeat % 4 + 1)).join(', ') + '.').join(' ');
 		const summary = 'Blind Blues drum trial. Preference: ' + vote + '. Responsive pass: ' + responsive + '. ' +
-			(evidence || 'No optional strokes were omitted.');
+			(evidence || 'No optional strokes were omitted.') + (differentMix ? ' ' + mixNote : '');
 		stored = save(take, summary, marks.map(m => ({ barIndex: m.barIndex, elapsedBeats: m.elapsedBeats, note: 'Pass ' + m.pass + '. ' + m.note })),
 			vote === responsive ? 'promising' : vote === 'A' || vote === 'B' ? 'needs-work' : 'unsure');
 		revealed = true;
@@ -71,6 +79,7 @@
 	{#each marks as mark}
 		<label class="mark">Pass {mark.pass} · Bar {mark.barIndex + 1}<input aria-label={'Note for pass ' + mark.pass + ', bar ' + (mark.barIndex + 1)} bind:value={mark.note} disabled={revealed} maxlength="200" placeholder="What did you hear?" /></label>
 	{/each}
+	{#if differentMix}<p>{mixNote}{#if !revealed} You can replay both passes at your current levels.{/if}</p>{/if}
 	{#if heard.A && heard.B && !revealed}
 		<div class="controls">
 			<label>My preference <select bind:value={vote} disabled={busy}><option value="">Choose…</option><option>A</option><option>B</option><option>Tie</option><option>Unsure</option></select></label>

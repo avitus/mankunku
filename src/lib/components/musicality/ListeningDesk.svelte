@@ -84,7 +84,7 @@
           ppq={snapshot.ppq} {location} />
       {/each}
     </section>
-    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={!!trialPanel || snapshot.status === 'loading'} signal={trialPanel ? null : snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
+    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
   </aside>
 </div>
 
