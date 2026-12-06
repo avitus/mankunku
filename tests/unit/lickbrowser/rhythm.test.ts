@@ -141,3 +141,31 @@ describe('Weimar swing notation', () => {
     expect(writtenNotes(r).find(n => n[3] === 65)?.slice(0, 2)).toEqual([32, 16]);
   });
 });
+
+it('Engraves WJD 325-49 as three complete bars in both paths without changing performed timing', async () => {
+  const { phraseToAbcWithMap } = await import('$lib/music/notation');
+  const { tuneToAbcWithMap } = await import('$lib/music/tune-notation');
+  const { leadSheetTuneFor, leadSheetAbcOptions } = await import('$lib/music/lead-sheet');
+  const { engravedBars } = await import('../../helpers/engraved-rhythm');
+  const r = searchProgression(corpus as unknown as Solo[], 'ii-V-I-major-long', { artist: 'Miles Davis', transpose: true }).find(r => r.id === '325-49')!;
+  const original = structuredClone(r);
+  const instrument = INSTRUMENTS['tenor-sax'];
+  const { score, performance } = excerptPhrases(r, instrument, 68);
+  const saved = structuredClone({ score, performance });
+  const rendered = [phraseToAbcWithMap(score, instrument),
+    tuneToAbcWithMap(leadSheetTuneFor(score, Infinity).tune, instrument, leadSheetAbcOptions(score, 4))];
+  for (const { abc, noteAnchors } of rendered) {
+    const bars = engravedBars(abc);
+    expect(bars).toHaveLength(3);
+    bars.forEach(bar => expect(bar).toBeCloseTo(1, 12));
+    expect(abc).toContain('(3:2:2');
+    expect(noteAnchors.filter(a => a.sourceIndex === 4)).toHaveLength(2);
+  }
+  expect({ score, performance }).toEqual(saved);
+  expect(r).toEqual(original);
+  const start = r.bars.filter(b => b[0] <= r.notationStart).at(-1)![0];
+  performance.notes.forEach((n, i) => {
+    expect(n.offset[0] / n.offset[1]).toBeCloseTo(Math.round((r.notes[i][0] * r.tempo + (r.notationStart - start) * 5) * 1000) / 240000, 12);
+    expect(n.duration[0] / n.duration[1]).toBeCloseTo(Math.round(r.notes[i][1] * r.tempo * 1000) / 240000, 12);
+  });
+});

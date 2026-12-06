@@ -150,3 +150,21 @@ test('A copy stolen on another device reads Stolen once its cloud licks arrive, 
   await contextB.close();
  }
 });
+
+// The quarter-triplet crossing ii -> V must split into tied glyphs. The
+// original defect put 4 1/3 beats in ii and 3 2/3 in V with false dotted glyphs.
+test('WJD 325-49 renders its barline tie and mixed triplets', async ({ page }) => {
+  await seedOnboardedAnonymous(page);
+  await page.goto('/lickbrowser');
+  await expect(page.locator('article').first()).toBeVisible({ timeout: 30000 });
+  await page.getByLabel(/^Artist/).selectOption('Miles Davis');
+  await page.getByRole('button', { name: 'Find licks', exact: true }).click();
+  const lick = page.locator('article').filter({ has: page.getByText('Ref: WJD 325-49', { exact: true }) });
+  for (let batch = 0; batch < 20 && await lick.count() === 0; batch++) {
+    await page.getByRole('button', { name: 'Show more', exact: true }).click();
+  }
+  await expect(lick.locator('.abcjs-note')).toHaveCount(22);
+  await expect(lick.locator('.abcjs-triplet')).toHaveCount(3);
+  await expect(lick.locator('.abcjs-slur')).toHaveCount(1);
+  await lick.screenshot({ path: test.info().outputPath('wjd-325-49-corrected.png') });
+});

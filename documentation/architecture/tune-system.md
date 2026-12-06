@@ -145,7 +145,11 @@ bar.
 
 ## Engraving
 
-`music/tune-notation.ts` renders a `Tune` to ABC. It is a **separate entry point from `phraseToAbc`** — the lick renderer is untouched by any of this.
+`music/tune-notation.ts` renders a `Tune` to ABC. It and `phraseToAbc` retain separate layout entry points, but share the rhythm-to-notation layer in `music/rhythm-notation.ts`.
+
+`prepareRhythmNotation` fills silent gaps, groups rests and splits notes at barlines into tied display fragments. Source-index ranges survive splits and merges, keeping editor selection attached to the stored notes. Pickup prefixes and complete measure rests remain layout-aware. `rhythmGroups` supplies both entry points with beam decisions and explicit tuplet ratios/counts, including mixed-duration and partial triplets. Duration formatting and the existing rest helpers also live in this module; `notation.ts` re-exports their original API for callers.
+
+These are display transformations only: stored notes, recorder fitting and playback timing are not rewritten. Attack decorations stay on the first fragment, outgoing ties and glissandi on the last, and tied continuations keep their original harmonic spelling. Pitch spelling and articulation conversion were already shared; section labels, chords, repeats, endings and system layout remain the tune renderer's responsibility.
 
 - `tuneToAbc(sheet, options)` and `tuneToAbcWithMap(...)`. The `WithMap` form additionally returns `BarAnchor[]` and `ChordSlotAnchor[]`: char-span anchors into the emitted ABC that the hit-zone layer maps onto rendered geometry.
 - Chords, repeat barlines, numbered endings, section letters, and multi-system reflow are all handled here.
