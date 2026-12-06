@@ -2,6 +2,8 @@
 
 A reviewer should be able to mark a bar and answer three questions by ear. What did the saxophonist play? What did a particular band member do in response? Did that choice help the phrase? Choosing to keep time or leave a good opening empty can earn the strongest judgment.
 
+All work on how drums, bass and piano respond to the soloist belongs to Musicality. Track each response in the Musicality development log and review it on `/musicality`, whether the solo comes from the synthetic guide, a saved take or a live microphone.
+
 This companion specification extends the original Musicality requirements for [ensemble interaction](/musicality#S26), [soloist listening](/musicality#S27), [response logic](/musicality#S28) and [human evaluation](/musicality#S47). The first live target is a finite 4/4 Swing tune in Freestyle with headphones. Musicality owns the listening criteria, response vocabulary and review workflow. Tune Practice owns the player's recording controls and transport.
 
 ## Play the written solo on Musicality
