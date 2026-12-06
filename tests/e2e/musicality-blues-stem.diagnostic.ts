@@ -1,0 +1,60 @@
+import { test, expect } from './fixtures/test';
+import { seedOnboardedAnonymous } from './fixtures/storage';
+import { stubCdnInstrumentSamples } from './fixtures/audio';
+import { encodeWavMono16 } from '../../src/lib/audio/wav';
+import { writeFile } from 'node:fs/promises';
+
+/** Author the fixed tenor performance from the ordinary sax player, before the melody fader. */
+test('capture the sampled Blues solo on its audio clock', async ({ page }, info) => {
+	test.setTimeout(120_000);
+	await seedOnboardedAnonymous(page);
+	await stubCdnInstrumentSamples(page);
+	await page.goto('/musicality?view=studio');
+	await page.getByTestId('listening-tune').selectOption('scenario-blues-drum-space');
+	await page.getByTestId('listening-tempo').fill('120');
+	const capture = await page.evaluateHandle(() => {
+		const chunks: { frame: number; samples: Float32Array }[] = [];
+		let sampleRate = 0;
+		const connect = BiquadFilterNode.prototype.connect;
+		BiquadFilterNode.prototype.connect = function (this: BiquadFilterNode, ...args: unknown[]) {
+			const output = args[0];
+			if (this.type === 'lowpass' && this.frequency.value === 4500 && output instanceof GainNode) {
+				const ctx = this.context as AudioContext;
+				sampleRate = ctx.sampleRate;
+				const source = 'registerProcessor("dry-sax", class extends AudioWorkletProcessor { process(inputs) { const samples=inputs[0]?.[0]; if(samples) this.port.postMessage({frame:currentFrame,samples}); return true; } })';
+				const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+				void ctx.audioWorklet.addModule(url).then(() => {
+					const node = new AudioWorkletNode(ctx, 'dry-sax');
+					node.port.onmessage = event => chunks.push(event.data);
+					output.connect(node);
+					node.connect(ctx.destination); // The worklet writes silence.
+				}).finally(() => URL.revokeObjectURL(url));
+			}
+			return Reflect.apply(connect, this, args);
+		} as typeof connect;
+		return { chunks, rate: () => sampleRate };
+	});
+	await page.getByTestId('listening-play').click();
+	await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 95_000 });
+	const downbeat = Number(await page.getByTestId('listening-position').getAttribute('data-start-audio-time'));
+	const audio = await capture.evaluate(({ chunks, rate }, start) => {
+		const hz = rate();
+		const pcm = new Float32Array(Math.round(24.5 * hz));
+		const origin = Math.round(start * hz);
+		for (const { frame, samples } of chunks) {
+			const offset = frame - origin;
+			const from = Math.max(0, -offset), end = Math.min(samples.length, pcm.length - offset);
+			if (end > from) pcm.set(samples.subarray(from, end), offset + from);
+		}
+		const ints = Int16Array.from(pcm, v => Math.round(Math.min(1, Math.max(-1, v)) * 32767));
+		const bytes = new Uint8Array(ints.buffer);
+		let data = '';
+		for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
+		return { hz, data: btoa(data) };
+	}, downbeat);
+	expect(audio.hz).toBeGreaterThan(0);
+	const raw = Buffer.from(audio.data, 'base64');
+	const pcm = Float32Array.from(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2), i => i / 32767);
+	expect(pcm.some(value => Math.abs(value) > .05)).toBe(true);
+	await writeFile(info.outputPath('tenor.wav'), new Uint8Array(encodeWavMono16(pcm, audio.hz)));
+});

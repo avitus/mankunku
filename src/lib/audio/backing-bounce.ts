@@ -80,6 +80,8 @@ export function harmonyDurationBeats(phrase: Phrase): number {
 }
 
 export interface BounceParams {
+	/** Fixed, matched Blues listening trial. */
+	drumSpaceTrial?: import('$lib/musicality/drum-space-trial').DrumSpaceCondition;
 	/** Listening guide with a written and audible sax chorus. */
 	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */

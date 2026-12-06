@@ -1,3 +1,4 @@
+import type { DrumSpaceDecision } from './drum-space-trial';
 import { releasedBackingOptions } from '$lib/audio/backing-release';
 /** A finite, reproducible listening take with a view tied to the sounding audio clock. */
 import { normalizeBackingMix, type BackingMixLevels } from '$lib/audio/backing-mix';
@@ -17,6 +18,7 @@ export interface ListeningTakeExtent {
 }
 export interface CausalListeningProvenance extends ListeningTakeExtent {
 	readonly engine: 'causal-rolling';
+	readonly drumSpace?: readonly DrumSpaceDecision[];
 	readonly sessionId: string;
 	readonly fingerprint: string;
 	readonly sessionStatus: RollingSessionSnapshot['status'];
@@ -216,8 +218,14 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				sectionMap: params.phrase.sectionMap, performanceForm: params.phrase.performanceForm, ensemble: {},
 				...(terminalArrangement ? { terminalArrangement } : {}) }, releasedBackingOptions(params.instrument, params.performanceEnergySeed));
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
-			let melody: ReturnType<typeof import('$lib/audio/playback').prepareTransportMelody> | undefined;
-			if (params.syntheticSax) {
+			const trialModule = params.drumSpaceTrial ? await import('./drum-space-trial') : undefined;
+			if (!current()) return null;
+			const trial = trialModule && await trialModule.prepareBluesTrial(context, audio.getMelodyGain(), definition.sessionId, definition.totalBars);
+			if (!current()) return null;
+			let melody: { start(time: number): void; stop(): void } | undefined = trial;
+			const drumSpace: DrumSpaceDecision[] = [];
+			let proposed: DrumSpaceDecision | undefined;
+			if (!trial && params.syntheticSax) {
 				const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
 				const sax = await import('$lib/audio/playback');
 				if (!current()) return null;
@@ -237,7 +245,15 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const clearPump = () => { if (timer !== null) clearInterval(timer); timer = null; };
 			const session = createRollingSession({ definition, renderer: playback, startAudioTime: playback.startAudioTime,
 				observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
-				generate: (score, checkpoint) => advanceRollingBacking(score, checkpoint, params.soloFeatures),
+				generate: (score, checkpoint) => {
+					const bar = advanceRollingBacking(score, checkpoint, params.soloFeatures);
+					if (!trial || params.drumSpaceTrial !== 'listening') return bar;
+					const result = trial.respond(bar, context.currentTime - playback.startAudioTime);
+					if (!result) return bar;
+					proposed = result.decision;
+					return result.played;
+				},
+				onCommit: () => { if (proposed) { drumSpace.push(proposed); proposed = undefined; } },
 				measureNow: () => performance.now() / 1000,
 				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; melody?.stop(); clearPump(); },
 				onComplete: clearPump });
@@ -250,10 +266,12 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					backing.setBackingMix(params.mix, { persist: false }); backing.setBackingTrackVolume(params.volume);
 					session.start();
 					if (session.snapshot().status !== 'running') throw new Error(playbackError ?? 'The causal take could not start.');
-					melody?.start();
+					melody?.start(playback.startAudioTime);
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
 						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; melody?.stop(); session.stop(); clearPump(); return; }
+						try { trial?.advance(context.currentTime - playback.startAudioTime); }
+						catch { playbackError = 'The sax listener could not finish this pass.'; trial?.stop(); session.stop(); clearPump(); return; }
 						session.pump();
 					}, 25);
 				},
@@ -265,6 +283,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 						? 'This listening take no longer owns the audio output.' : null;
 					return { generated, error: playbackError ?? state.error ?? ownershipError,
 						provenance: Object.freeze({ engine: 'causal-rolling' as const, sessionId: definition.sessionId,
+							...(trial && { drumSpace: [...drumSpace] }),
 							fingerprint: definition.fingerprint, totalBars: definition.totalBars, committedBars,
 							committedThroughTick: snapshot.committedThroughTick, sessionStatus: state.status, ...(state.renderTimings ? {renderTimings:state.renderTimings} : {}), dispatches: snapshot.dispatches }) };
 				},

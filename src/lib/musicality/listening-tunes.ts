@@ -1,3 +1,4 @@
+import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
 import { ALL_CURATED_TUNES } from '$lib/data/tunes';
@@ -79,7 +80,9 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
 		throw new Error('Full-tune listening currently supports 4/4 charts');
 	}
-	const soloChoruses = options.soloChoruses ?? 2;
+	const soloStudy = original === BLUES_DRUM_SPACE;
+	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
+	if (soloStudy && soloChoruses !== 1) throw new Error('The Blues drum trial uses one solo chorus.');
 	if (!Number.isInteger(soloChoruses) || soloChoruses < 1 || soloChoruses > 4) {
 		throw new Error('Choose between 1 and 4 solo choruses');
 	}
@@ -87,7 +90,7 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	if (!PITCH_CLASSES.includes(key)) throw new Error('Unknown concert key');
 	const tune = structuredClone(transposeTune(original, key));
 	const flat = flattenTune(tune, { expandRepeats: true });
-	const built = buildSessionPhrase({ flat, timeSignature: tune.timeSignature, playHead: true, playOutro: true, choruses: soloChoruses });
+	const built = buildSessionPhrase({ flat, timeSignature: tune.timeSignature, playHead: !soloStudy, playOutro: !soloStudy, choruses: soloChoruses });
 	const chorusBars = built.soloBars ?? ((built.outroStartBar ?? built.phraseBars) - built.headBars) / soloChoruses;
 	const totalBars = built.phraseBars;
 	if (!Number.isSafeInteger(totalBars) || chorusBars <= 0 || totalBars < 1 || totalBars > MAX_LISTENING_SOURCE_BARS) {
@@ -120,7 +123,10 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 			chordSymbols: changes.map((change) => change.symbol), changes };
 	});
 	let performedScore: Tune | undefined;
-	if (original === SYNTHETIC_SAX_TUNE) {
+	if (soloStudy) {
+		performedScore = tune;
+		phrase.notes = tune.sections[0].notes;
+	} else if (original === SYNTHETIC_SAX_TUNE) {
 		const chorus = tune.sections[0];
 		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => ({
 			...chorus, label: pass.role === 'solo' ? 'Solo' : pass.index === 0 ? 'Head in' : 'Head out',
