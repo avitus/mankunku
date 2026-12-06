@@ -24,7 +24,7 @@ import { buildBarInfos } from './backing-generation';
 import { developRhythm, displacedRhythm, rhythmAnswerOpportunity, validRhythmMemory, type RhythmMemory } from './backing-rhythm-memory';
 import { buildPerformanceForm, performanceBarContext, type PerformanceBarContext } from './performance-form';
 import { planPerformanceEnergy } from './performance-energy';
-import { prepareEnsembleBars, planEnsembleWindow, type EnsembleBarContext, type EnsembleMemory, type EnsemblePlan, type SoloFeature } from './ensemble-plan';
+import { prepareEnsembleBars, planEnsembleWindow, soloistDense, soloistTouch, type EnsembleBarContext, type EnsembleMemory, type EnsemblePlan, type SoloFeature } from './ensemble-plan';
 import { describeEnsemblePhraseTiming, restoreEnsembleTiming, type EnsemblePhraseTimingTrace } from './ensemble-timing';
 import type { BackingStyle } from '$lib/types/instruments';
 import { fractionToFloat } from '$lib/music/intervals';
@@ -597,15 +597,15 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
  const unreserved = (outlineWindow || bossaChordWindow || bassPedalWindow || pedalWindow || eighthWindow || anticipationWindow || bossaWindow || balladWindow || riffWindow || headWindow || thirdWindow) &&
 		ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent && !ensemble.setupFor &&
 		!ensemble.terminalArrangement && !definition.bars[bar].isChorusFinalBar &&
-		!['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
-		!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
+		!soloistDense(window.plan.trace[0]) &&
+		!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
 	const openHarmony = (outlineWindow || bossaChordWindow || pedalWindow || balladWindow || bossaWindow || headWindow || thirdWindow) && unreserved && definition.harmony.some(segment => fractionToFloat(segment.startOffset) <= bar &&
 			fractionToFloat(segment.startOffset) + fractionToFloat(segment.duration) >= bar + 1);
 	const source = checkpoint?.drums.previousCompOnsets;
 	const dottedQuarterSource = definition.dottedQuarterCompVersion && source?.length === 2 && source[1] >= 2.5 && source[1] - source[0] === 1.5 &&
 		definition.bars[bar].role === 'solo' && phrase && phrase.barIndex > 0 && !definition.bars[bar].isSectionFirstBar && !definition.bars[bar].isSectionFinalBar &&
 		ensemble.responseOwner === 'nobody' && !ensemble.setupFor && !ensemble.coordinatedAccent && !ensemble.terminalArrangement &&
-		!ensemble.drums.allowFill && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
+		!ensemble.drums.allowFill && !soloistDense(window.plan.trace[0]) &&
 		createRng(seedFrom(definition.phraseId, definition.bars[bar].pianoPresenceSeed ?? 0, bar, 'dotted-quarter-comp')).chance(.65)
 		? source[1] : undefined;
 	const baseInfo = { ...definition.bars[bar], ensemble, intensity: ensemble.energy, dottedQuarterSource,
@@ -627,7 +627,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 	const energy = ensemble.performanceEnergy;
 	const walkingTouch = definition.performanceTouchVersion && energy && !ensemble.coordinatedAccent &&
 		!ensemble.terminalArrangement && !ensemble.setupFor && ensemble.responseOwner === 'nobody' &&
-		!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
+		!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
 		bass.memory.feel === 'four' && !bass.memory.pendingLaunch && !checkpoint?.bass.pendingLaunch &&
 		!bass.delayedRootTrace && !bass.continuationTrace?.length && bass.events.length === 4 &&
 		bass.events.every((event, i) => event.absBeat === bar * 4 + i && !event.conversation && !event.expression &&
@@ -666,26 +666,26 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		definition.bars[bar-1].role === 'solo' ? checkpoint?.rhythmMemory : undefined;
 	const offerAnswer = definition.displacedRhythmVersion && solo && !ensemble.drums.allowFill &&
 		!ensemble.terminalArrangement && !ensemble.setupFor && !ensemble.coordinatedAccent && !current.isChorusFinalBar &&
-		!bass.memory.pendingLaunch && !['active','resting'].includes(window.plan.trace[0].soloEvidence) &&
-		!['active_soloist','dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
+		!bass.memory.pendingLaunch && !soloistDense(window.plan.trace[0]) &&
+		!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
 		ensemble.drums.maxCommentaryHits >= 2 && ['nobody','drums'].includes(ensemble.responseOwner);
  const answerSeed = seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0);
  const followsSolo = definition.performanceForm.choruses[current.chorusIndex - 1]?.role === 'solo';
  const threeOverFour = !!definition.threeOverFourVersion && solo && phrase?.lengthBars === 4 &&
   (phrase.barIndex === 1 || phrase.barIndex === 2) && !bass.memory.pendingLaunch &&
-  (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
+  (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && window.plan.trace[0].soloEvidence !== 'active' &&
   createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar - phrase.barIndex, 'three-over-four')).chance(.45);
  const realizeDrums = (pianoResult: typeof piano) => {
 	 const compOnsets = pianoResult.events.map(event => event.absBeat - bar*4);
    const drumEcho = pianoResult.trace.reason === 'drum_echo';
    const openSolo = !drumEcho && definition.rideTripletVersion && solo && (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !pianoResult.answer && !bass.memory.pendingLaunch &&
-    !['active','resting'].includes(window.plan.trace[0].soloEvidence);
+    !soloistDense(window.plan.trace[0]);
 	 const planned = planDrumPhraseBar({
     extendedSectionFill: !!definition.extendedSectionFillVersion && solo && current.isSectionFinalBar &&
-     !!ensemble.setupFor && !bass.memory.pendingLaunch && !['active','resting'].includes(window.plan.trace[0].soloEvidence) &&
+     !!ensemble.setupFor && !bass.memory.pendingLaunch && !soloistDense(window.plan.trace[0]) &&
      createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar, 'extended-section-fill')).chance(.45),
     threeOverFour: threeOverFour && !pianoResult.answer,
-    rimBackbeatSeed: definition.rimBackbeatVersion && !['active', 'resting'].includes(window.plan.trace[0].soloEvidence)
+    rimBackbeatSeed: definition.rimBackbeatVersion && !soloistDense(window.plan.trace[0])
      ? current.pianoPresenceSeed ?? 0 : undefined,
     quarterPedalSeed: pedalWindow && openHarmony
      ? current.pianoPresenceSeed ?? 0 : undefined,
@@ -710,7 +710,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
   let hits=definition.ensembleColorsVersion&&allowsTrioConversation(info)?crossStickUnderChord(planned.bar.hits,pianoResult.events,bar,definition.tempo,definition.ppq,beat=>timing.place(beat,'snare')):[...planned.bar.hits];
   if(definition.phraseDialogueVersion && !info.isFinalBar && !ensemble.terminalArrangement && !ensemble.coordinatedAccent &&
    ['nobody','drums'].includes(ensemble.responseOwner) && ['solo_build','solo_peak'].includes(ensemble.performanceEnergy?.phase??'') &&
-   !['active_soloist','dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason??'') &&
+   !['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason??'') &&
    (allowsTrioConversation(info)||planned.bar.commentary.transform==='setup')) {
    const candidate=snareKickDialogue(hits,pianoResult.events,bar);
    const answer=candidate.find(h=>h.phraseDialogue?.kind==='kick-answer');
@@ -718,7 +718,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
   }
   if(definition.innerMotionVersion && planned.bar.ride.voice!=='hihat' && !info.isChorusFinalBar && !info.isSectionFinalBar && !info.isFinalBar && !ensemble.coordinatedAccent && !ensemble.terminalArrangement && !ensemble.setupFor &&
    ensemble.responseOwner==='nobody' && ['solo_build','solo_peak'].includes(ensemble.performanceEnergy?.phase??'') &&
-   !['active_soloist','dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason??'') &&
+   !['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason??'') &&
    info.phrase4.barIndex===info.phrase4.lengthBars-1 && createRng(seedFrom(definition.phraseId,definition.bars[bar].pianoPresenceSeed??0,bar,'foot-hat-lift')).chance(.7))
     hits=liftFootHat(hits,pianoResult.events,bar,definition.ppq,timing.place(bar*4+3,'hihat-pedal'));
   if(!hits.some(hit=>hit.ensembleColor||hit.phraseDialogue||hit.innerMotion))return planned;
@@ -830,8 +830,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		const eligible = solo && piano.trace.reason !== 'drum_echo' && !terminalAccepted && recovery?.action !== 'space' && !drums.bar.cushioning && !ensemble.setupFor && !ensemble.coordinatedAccent &&
 			!ensemble.terminalArrangement && !current.isChorusFinalBar && !ensemble.drums.allowFill &&
 			ensemble.responseOwner === 'nobody' && !piano.answer && !nativeReply && !bass.memory.pendingLaunch &&
-			!['active', 'resting'].includes(window.plan.trace[0].soloEvidence) &&
-			!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
+			!soloistDense(window.plan.trace[0]) &&
+			!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
 		const displaced = drumEvents.find(event=>event.displacedAnswer)?.displacedAnswer;
 		const canAnswer = !displaced && piano.trace.carriedReleaseTick === undefined && !piano.trace.commonToneEntry &&
 			followsSolo &&
@@ -934,13 +934,18 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		...(feedback ? { feedback: { version: 1 as const, previousDrumStatement: captureDrumStatement(drums.bar, drumEvents),
 			lastYieldBar: !terminalAccepted && feedback.action === 'yield' ? bar : checkpoint?.feedback?.lastYieldBar ?? null } } : {}) };
 	const ticks = [...bass.events, ...piano.events, ...drumEvents].map((event) => parseInt(event.time, 10));
+	// The soloist's lead changes only how hard the committed notes are struck; memory keeps the unscaled part.
+	const touch = soloistTouch(ensemble);
 	const result: RollingBackingBar = freeze({ version: 1, sessionId: definition.sessionId, fromBar: bar, toBarExclusive: bar + 1,
 		loopIndex: definition.bars[bar].loopIndex, sourceBarIndex: definition.bars[bar].sourceBarIndex,
 		sourceChorusIndex: definition.bars[bar].sourceChorusIndex, sourceSectionIndex: definition.bars[bar].sourceSectionIndex,
 		startTick, earliestTick: ticks.length ? Math.min(...ticks) : startTick, committedThroughTick: endTick,
 		previousCheckpointId: checkpoint?.checkpointId ?? null,
 		checkpoint: { ...contents, checkpointId: checkpointId(contents) },
-		bassEvents: bass.events, compEvents: piano.events, drumEvents, ensemblePlan: window.plan, ensembleTiming: [timingTrace],
+		bassEvents: touch === 1 ? bass.events : bass.events.map(event => ({ ...event, velocity: Math.min(127, Math.max(1, Math.round(event.velocity * touch))) })),
+		compEvents: touch === 1 ? piano.events : piano.events.map(event => ({ ...event, velocity: Math.min(127, Math.max(1, Math.round(event.velocity * touch))) })),
+		drumEvents: touch === 1 ? drumEvents : drumEvents.map(event => ({ ...event, velocity: Math.min(1, event.velocity * touch) })),
+		ensemblePlan: window.plan, ensembleTiming: [timingTrace],
 		ensembleDevelopment: { version: 1,
    ...(sentence && !terminalAccepted ? { musicalSentences: [{ ...sentence, barIndex: bar,
     ...(drumSentence && bass.events.length && !bass.memory.pendingLaunch && !checkpoint?.bass.pendingLaunch && !bass.delayedRootTrace && !ensemble.coordinatedAccent && !ensemble.setupFor ? { bass: {

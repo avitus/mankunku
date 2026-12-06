@@ -5,14 +5,16 @@ import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { writeFile } from 'node:fs/promises';
 
 /** Author the fixed tenor performance from the ordinary sax player, before the melody fader. */
-for (const [chart, duration] of [['blues-drum-space', 24.5], ['rhythm-reply', 12.5], ['fly-snare-variation', 16.5]] as const)
+for (const [chart, duration, tempo] of [['blues-drum-space', 24.5, 120], ['rhythm-reply', 12.5, 120], ['fly-snare-variation', 16.5, 120],
+	// 36 bars at 132 BPM last 65.5 s; the long final note rings a little past them.
+	['blues-solo-arc', 66.5, 132]] as const)
 test('capture the sampled ' + chart + ' solo on its audio clock', async ({ page }, info) => {
-	test.setTimeout(120_000);
+	test.setTimeout(240_000);
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
 	await page.goto('/musicality?view=studio');
 	await page.getByTestId('listening-tune').selectOption('scenario-' + chart);
-	await page.getByTestId('listening-tempo').fill('120');
+	await page.getByTestId('listening-tempo').fill(String(tempo));
 	const capture = await page.evaluateHandle(() => {
 		const chunks: { frame: number; samples: Float32Array }[] = [];
 		let sampleRate = 0;
@@ -36,7 +38,7 @@ test('capture the sampled ' + chart + ' solo on its audio clock', async ({ page 
 		return { chunks, rate: () => sampleRate };
 	});
 	await page.getByTestId('listening-play').click();
-	await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 95_000 });
+	await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 150_000 });
 	const downbeat = Number(await page.getByTestId('listening-position').getAttribute('data-start-audio-time'));
 	const audio = await capture.evaluate(({ chunks, rate }, { start, duration }) => {
 		const hz = rate();

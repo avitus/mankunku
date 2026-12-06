@@ -3,7 +3,7 @@ import type { BarInfo, DrumStatementSource, PianoFeedbackDecision } from './back
 import { fractionToFloat } from '$lib/music/intervals';
 import type { RollingBackingDefinition } from './backing-rolling';
 import type { RollingPianoMemory } from './backing-rolling-piano';
-import type { SoloEvidence } from './ensemble-plan';
+import { soloistDense, type SoloEvidence } from './ensemble-plan';
 import type { CompHitSpec } from './backing-styles';
 
 export interface PianoAnswerMemory {
@@ -30,7 +30,7 @@ export function proposePianoAnswer(input: {
 	const source = feedback?.source;
 	if (!plan?.performanceEnergy || feedback?.reason !== 'not_selected' || !source || source.barIndex !== bar - 1 ||
 		plan.piano.maxAttacks !== 1 || input.retainedMotif || input.realized.length !== 1 ||
-		plan.piano.silenceReason || plan.piano.rootlessTexture?.reason === 'active_soloist' || plan.piano.rootlessTexture?.reason === 'dense_soloist' ||
+		plan.piano.silenceReason || plan.piano.rootlessTexture?.reason === 'dense_soloist' ||
 		plan.phraseIntent === 'leave_space' || plan.phraseIntent === 'release' || plan.intent === 'leave_space' || plan.intent === 'release' ||
 		plan.performanceEnergy.phase !== 'solo_build' ||
 		info.isSectionFirstBar || info.isChorusFirstBar || info.isSectionFinalBar || info.isChorusFinalBar || info.isFinalBar ||
@@ -60,7 +60,7 @@ export function keyboardDrumEchoOffsets(score: RollingBackingDefinition, bar: nu
  if (feedback?.reason !== 'not_selected' || source?.hits.length !== 2 || source.barIndex !== bar - 1 ||
   score.bars[bar].role !== 'solo' || info.isChorusFirstBar || info.isChorusFinalBar || info.isSectionFinalBar ||
   plan.drums.allowFill || plan.terminalArrangement || plan.piano.silenceReason || plan.piano.maxAttacks !== 2 ||
-  ['release', 'leave_space'].includes(plan.phraseIntent) || evidence === 'active' || evidence === 'resting' ||
+  ['release', 'leave_space'].includes(plan.phraseIntent) || soloistDense(plan) ||
   previous?.crossBarReleaseTick !== undefined || previous?.recentFigures.includes('drum-echo')) return;
  const offsets = source.hits.map(hit => hit.absBeat - source.barIndex * 4).sort((a, b) => a - b);
  if (offsets[0] > 1.5 || offsets[1] > 3 || offsets[1] - offsets[0] < .5) return;

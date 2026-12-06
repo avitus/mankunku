@@ -14,12 +14,12 @@ export interface DrumSpaceDecision {
 }
 
 /** Measure the fixed recording during setup. Release each frame to the observer only after it sounds. */
-export async function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number) {
+export async function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number, tempo: number = DRUM_SPACE_RECIPE.tempo) {
 	const size = 4096;
 	const frame = new Float32Array(size);
 	const detector = PitchDetector.forFloat32Array(size);
 	const stabilizer = createOctaveStabilizer();
-	const observer = createSoloObserver({ sessionId, tempo: DRUM_SPACE_RECIPE.tempo, beatsPerBar: 4, totalBars });
+	const observer = createSoloObserver({ sessionId, tempo, beatsPerBar: 4, totalBars });
 	const hop = Math.round(sampleRate / 60);
 	const frames: { time: number; rms: number; midi: number | null; clarity: number }[] = [];
 	for (let end = size; end <= pcm.length; end += hop) {
@@ -42,7 +42,9 @@ export async function createDrySoloReader(pcm: Float32Array, sampleRate: number,
 					rms, midi, clarity, backingMidi: [], nearBackingTransient: false });
 			}
 		},
-		windows: () => observer.snapshot()
+		windows: () => observer.snapshot(),
+		/** What has been heard of the bar still sounding; see the observer's `preview`. */
+		preview: (seconds: number) => observer.preview(seconds)
 	};
 }
 
@@ -69,7 +71,7 @@ export function makeDrumSpace(bar: RollingBackingBar, windows: readonly SoloObse
 	return { played, decision };
 }
 
-export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply' | 'fly-snare-variation') {
+export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply' | 'fly-snare-variation' | 'blues-solo-arc') {
 	const response = await fetch('/musicality/' + chart + '/tenor.wav');
 	if (!response.ok) throw new Error('The sax recording could not be loaded.');
 	const buffer = await context.decodeAudioData(await response.arrayBuffer());

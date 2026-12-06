@@ -80,7 +80,7 @@ function harness(extra: Partial<SoloListenerOptions> = {}, dependencies: Partial
 		const finish = vi.fn(complete);
 		const handle: SoloObserver = {
 			push(frame) { frames.push(frame); return complete(frame.timeSeconds); },
-			finish, snapshot: () => Object.freeze([...windows])
+			finish, snapshot: () => Object.freeze([...windows]), preview: () => undefined
 		};
 		observers.push({ frames, finish, handle });
 		return handle;
@@ -249,6 +249,32 @@ describe('audio-clock evidence and finite capture', () => {
 		h.tick(10); h.listener.stop();
 		expect(h.onComplete).toHaveBeenCalledOnce();
 		expect(h.listener.snapshot()).toHaveLength(4);
+	});
+
+	it('gives a committing band an early reading of the bar still sounding, only while it is capturing a playing soloist', async () => {
+		const h = harness({ getBackingSchedule: () => buildSchedule([], [], [], 0, 192, 120) }, {
+			createObserver: createSoloObserver,
+			createDetector: async (size) => PitchDetector.forFloat32Array(size)
+		});
+		expect(h.listener.preview(1.5)).toBeUndefined();
+		await h.listener.start(); h.play();
+		const early: Record<number, ReturnType<typeof h.listener.preview>> = {};
+		// Bar 0 has no frame at its start, bars 1 and 2 hold a tone, bar 3 is quiet. Ask three quarters of the way through each.
+		for (let frame = 1; frame <= 450; frame++) {
+			const seconds = frame / 60;
+			h.amplitude(seconds >= 2 && seconds < 6 ? 0.1 : 0);
+			h.tick(seconds);
+			if (frame % 120 === 90) early[Math.floor(seconds / 2)] = h.listener.preview(seconds);
+		}
+		expect(early[0]).toBeUndefined();
+		expect(early[1]).toMatchObject({ barIndex: 1, provisional: true, status: 'active', registerCenter: 69, endSeconds: 3.5, availableAtSeconds: 3.5 });
+		expect(early[1]!.feature).toMatchObject({ barIndex: 2, observedAtBar: 1, source: 'microphone' });
+		expect(early[2]!.feature).toMatchObject({ barIndex: 3, observedAtBar: 2 });
+		expect(early[3]).toBeUndefined();
+		// Asking published nothing and changed no finished bar.
+		expect(h.onWindow.mock.calls.map(([window]) => [window.barIndex, window.provisional ?? false])).toEqual([[0, false], [1, false], [2, false]]);
+		h.listener.stop();
+		expect(h.listener.preview(7.5)).toBeUndefined();
 	});
 
 	it('manual stop keeps only completed bars and prevents an already queued callback from publishing', async () => {

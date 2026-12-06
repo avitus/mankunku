@@ -86,6 +86,8 @@ export interface BounceParams {
 	snareReplyTrial?: import('$lib/musicality/snare-reply-trial').ReplyTiming;
 	/** Fixed, matched Blues listening trial. */
 	drumSpaceTrial?: import('$lib/musicality/drum-space-trial').DrumSpaceCondition;
+	/** Blind comparison of a band that follows a recorded solo with the released band and a mismatched control. */
+	soloFollowTrial?: import('$lib/musicality/solo-follow-trial').SoloFollowCondition;
 	/** Listening guide with a written and audible sax chorus. */
 	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */

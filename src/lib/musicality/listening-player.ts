@@ -23,6 +23,8 @@ export interface CausalListeningProvenance extends ListeningTakeExtent {
 	readonly passedOpenings?: readonly import('./motif-exchange').PassedOpening[];
 	readonly motifAnswers?: readonly import('./motif-arrangement').MotifAnswer[];
 	readonly drumSpace?: readonly DrumSpaceDecision[];
+	/** What the band was given to hear in a soloist-following trial. Empty when it heard nothing. */
+	readonly soloFollow?: { readonly condition: import('./solo-follow-trial').SoloFollowCondition; readonly heard: readonly import('./solo-follow-trial').SoloFollowHeard[] };
 	readonly sessionId: string;
 	readonly fingerprint: string;
 	readonly sessionStatus: RollingSessionSnapshot['status'];
@@ -232,8 +234,12 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			if (!current()) return null;
 			const trial = trialModule && params.drumSpaceTrial && await trialModule.prepareBluesTrial(context, audio.getMelodyGain(), definition.sessionId, definition.totalBars);
 			if (!current()) return null;
+			const follow = params.soloFollowTrial ? await (await import('./solo-follow-trial')).prepareSoloFollowTrial(
+				context, audio.getMelodyGain(), definition.sessionId, definition.totalBars, params.soloFollowTrial,
+				params.phrase.performanceForm.choruses.find(pass => pass.role === 'solo')?.startBar ?? 0) : undefined;
+			if (!current()) return null;
 			let melody: { start(time: number): void; stop(): void } | undefined = recordedChart && trialModule
-				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial;
+				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial || follow;
 			if (!current()) return null;
 			const drumSpace: DrumSpaceDecision[] = [];
 			let proposed: DrumSpaceDecision | undefined;
@@ -259,8 +265,9 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const clearPump = () => { if (timer !== null) clearInterval(timer); timer = null; };
 			const session = createRollingSession({ definition, renderer: playback, startAudioTime: playback.startAudioTime,
 				listenThroughBar: !!exchange, observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
-				generate: (score, checkpoint) => {
-					const bar = advanceRollingBacking(score, checkpoint, params.soloFeatures);
+				generate: (score, checkpoint, observed) => {
+					// A following trial plays from what the session has actually been handed, bar by bar.
+					const bar = advanceRollingBacking(score, checkpoint, follow ? observed : params.soloFeatures);
 					if (exchange) return exchange.arrange(bar);
 					if (params.snareVariation !== undefined) return varySnareReplies(bar, params.snareVariation, definition.ppq);
 					if (params.snareReplyTrial) return placeSnareReply(bar, params.snareReplyTrial, definition.ppq);
@@ -270,6 +277,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					proposed = result.decision;
 					return result.played;
 				},
+				beforeCommit: (_bar, seconds) => follow?.early(seconds, window => session.observe(window)),
 				onCommit: () => { if (proposed) { drumSpace.push(proposed); proposed = undefined; } },
 				measureNow: () => performance.now() / 1000,
 				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; melody?.stop(); clearPump(); },
@@ -288,8 +296,10 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
 						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; melody?.stop(); session.stop(); clearPump(); return; }
-						try { trial?.advance(context.currentTime - playback.startAudioTime); }
-						catch { playbackError = 'The sax listener could not finish this pass.'; trial?.stop(); session.stop(); clearPump(); return; }
+						try {
+							trial?.advance(context.currentTime - playback.startAudioTime);
+							follow?.advance(context.currentTime - playback.startAudioTime, window => session.observe(window));
+						} catch { playbackError = 'The sax listener could not finish this pass.'; melody?.stop(); session.stop(); clearPump(); return; }
 						exchange?.measure(() => signal?.read() ?? null);
 						session.pump();
 					}, 25);
@@ -304,6 +314,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 						provenance: Object.freeze({ engine: 'causal-rolling' as const, sessionId: definition.sessionId,
 							...(exchange && { motifAnswers: [...exchange.answers], passedOpenings: [...exchange.passes] }),
 							...(trial && { drumSpace: [...drumSpace] }),
+							...(follow && params.soloFollowTrial && { soloFollow: { condition: params.soloFollowTrial, heard: follow.heard() } }),
 							fingerprint: definition.fingerprint, totalBars: definition.totalBars, committedBars,
 							committedThroughTick: snapshot.committedThroughTick, sessionStatus: state.status, ...(state.renderTimings ? {renderTimings:state.renderTimings} : {}), dispatches: snapshot.dispatches }) };
 				},

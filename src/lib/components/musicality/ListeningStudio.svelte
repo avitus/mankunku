@@ -9,6 +9,7 @@
  import { REPLY_SWING, SNARE_VARIATIONS, type ReplyTiming } from '$lib/musicality/snare-reply-trial';
  import DrumSpaceTrial from './DrumSpaceTrial.svelte';
  import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
+ import { BLUES_LISTENING_BAND, SOLO_ARC_RECIPE } from '$lib/musicality/scenarios/blues-solo-arc';
  import type { ListeningMark } from '$lib/musicality/listening-feedback';
  import { BLUES_DRUM_SPACE, DRUM_SPACE_RECIPE } from '$lib/musicality/scenarios/blues-drum-space';
  import ListeningDesk from './ListeningDesk.svelte';
@@ -68,6 +69,9 @@
   recordingUrl = URL.createObjectURL(blob);
  }
  const variedGuide = $derived(selectedExample === 'fly-snare-variation');
+ const followGuide = $derived(selectedExample === 'soloist-follow');
+ /** Which band the soloist-following guide plays: the one that hears the sax, or the released one. */
+ let bandListens = $state(true);
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
@@ -81,6 +85,10 @@
    variation = 0;
    tuneId = chart.id; key = chart.key; style = 'swing'; tempo = 120; solos = 1;
    energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
+  }
+  if (example === 'soloist-follow') {
+   tuneId = BLUES_LISTENING_BAND.id; key = BLUES_LISTENING_BAND.key; style = 'swing'; tempo = SOLO_ARC_RECIPE.tempo; solos = SOLO_ARC_RECIPE.choruses;
+   energySeed = SOLO_ARC_RECIPE.seed; keyboard = 'piano'; ending = 'continue'; bandListens = true; return;
   }
   if (example === 'blues-drum-space') {
    tuneId = BLUES_DRUM_SPACE.id; key = BLUES_DRUM_SPACE.key; style = 'swing'; tempo = DRUM_SPACE_RECIPE.tempo; solos = 1;
@@ -272,6 +280,7 @@
   if (!detailed && tuneId === FLY_SNARE_VARIATION.id) { loadReleaseExample('fly-snare-variation'); return; }
   if (!detailed && tuneId === RHYTHM_REPLY.id) { loadReleaseExample('rhythm-reply'); return; }
   if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
+  if (!detailed && tuneId === BLUES_LISTENING_BAND.id) { loadReleaseExample('soloist-follow'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
   key=source?.key && PITCH_CLASSES.includes(source.key) ? source.key : 'C';
@@ -316,8 +325,9 @@
   const solo = exchangeGuide ? { exactMotifEcho: version === 'echo', motifInput: microphone ? 'microphone' as const : 'tenor' as const, ...(microphone ? {} : { syntheticSax: 'tenor-sax' as const }) }
    : variedGuide ? { snareVariation: variation }
    : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
+   : followGuide ? { soloFollowTrial: bandListens ? 'following' as const : 'form-only' as const }
    : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
-  const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
+  const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
@@ -433,18 +443,26 @@
   {#if snapshot.generated}<button class="release-example" disabled={busy} onclick={playNewVariation}>Play new variation</button>{/if}
  </section>
 {/snippet}
+{#snippet followPanel()}
+ <section class="variation-panel" aria-label="Soloist-following guide">
+  <strong>Follow the piano and bass under the sax solo.</strong>
+  <p>The sax solos from bar 13. At bar 25 it drops to a whisper, and in bar 26 the piano and bass come down with it. At bar 37 it starts to climb. They rise a step a bar, and by bar 39 they have lifted again and stay up into the head at bar 49. The released band reads only the form: it stays at its loudest through bars 27–38 and winds down from bar 40, whatever the sax plays.</p>
+  <p role="status" data-testid="follow-band">{bandListens ? 'This band follows the sax.' : 'This is the released band. It hears nothing.'}</p>
+  <button class="release-example" disabled={busy} onclick={() => { bandListens = !bandListens; void play(); }}>{bandListens ? 'Hear the released band' : 'Hear the band that follows'}</button>
+ </section>
+{/snippet}
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
-  guidePanel={variedGuide ? variationPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
+  guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
   {keyboardLabel} {monitorMix} {changeMix} />
- {#if exchangeGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
+ {#if exchangeGuide || followGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
@@ -475,6 +493,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p><button class="release-example" onclick={() => loadReleaseExample('soloist-follow')} disabled={busy}>Load soloist-following guide ↗</button> · Mankunku Blues with a three-chorus sax solo. Follow the piano and bass from bar 27 and again from bar 39.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('fly-snare-variation')} disabled={busy}>Load Fly Me to the Moon snare variations ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('rhythm-reply')} disabled={busy}>Load Rhythm Changes snare timing trial ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('blues-drum-space')} disabled={busy}>Load 0.45 Blues drum trial ↗</button> · Follow the sax run into the snare accents in bar 5.</p>

@@ -22,7 +22,7 @@ export function sustainAcrossBar(
 		current.loopIndex !== next.loopIndex || (current.phrase4 && current.phrase4.barIndex === current.phrase4.lengthBars - 1) ||
 		current.isFinalBar || current.isChorusFinalBar || current.isSectionFinalBar ||
 		plan.coordinatedAccent || plan.setupFor || plan.terminalArrangement || plan.responseOwner !== 'nobody' ||
-		['active_soloist', 'dense_soloist', 'under_response'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
+		['dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
 		!createRng(seedFrom(score.phraseId, current.pianoPresenceSeed ?? 0, bar, 'keyboard-sustain')).chance(.65)) return;
 
 	const event = events.at(-1);

@@ -279,7 +279,7 @@ function realizeBassPitch(score: RollingBackingDefinition, bar: number, info: Ba
 		!plan.bass.keepPulse || plan.bass.role !== 'time' || plan.bass.ornamentScale < .5 ||
 		['leave_space', 'release'].includes(plan.intent) || ['leave_space', 'release'].includes(plan.phraseIntent) ||
 		['solo_release', 'ending'].includes(plan.performanceEnergy.phase) ||
-		['active_soloist', 'dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
+		['dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
 		previous.pendingLaunch || ordinary.memory.pendingLaunch || ordinary.trace.some(entry => entry.status === 'planned')) return ordinary;
 	const start = bar * 4;
 	const segmentAt = (beat: number) => score.harmony.findIndex(segment => fractionToFloat(segment.startOffset) * 4 <= beat &&
@@ -380,7 +380,7 @@ function realizeBassCandidate(score: RollingBackingDefinition, bar: number, info
 	};
 	const feel = feelAt(bar);
  const sentence = musicalSentence(score, bar);
- const followsSentence = !!sentence && ['swing','straight'].includes(score.style ?? 'swing') && info.ensemble?.responseOwner === 'nobody' && !info.ensemble.setupFor && !info.ensemble.coordinatedAccent && !['active_soloist','dense_soloist'].includes(info.ensemble.piano.rootlessTexture?.reason ?? '');
+ const followsSentence = !!sentence && ['swing','straight'].includes(score.style ?? 'swing') && info.ensemble?.responseOwner === 'nobody' && !info.ensemble.setupFor && !info.ensemble.coordinatedAccent && !['dense_soloist'].includes(info.ensemble.piano.rootlessTexture?.reason ?? '');
 	const targetAt = (index: number, reference: number | null): number => {
 		const segment = segments[index];
 		const context = score.bars[Math.floor(segment.start / 4)];

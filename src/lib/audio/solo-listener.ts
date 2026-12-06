@@ -33,6 +33,12 @@ export interface SoloListener {
 	/** Release only this listener's resources; never publish callbacks after stopping. */
 	stop(): readonly SoloObservationWindow[];
 	snapshot(): readonly SoloObservationWindow[];
+	/**
+	 * What has been heard of the bar still sounding, at this position in the
+	 * performance. A band asks as it commits its next bar; see the observer's
+	 * `preview`. Undefined unless this listener is capturing.
+	 */
+	preview(positionSeconds: number): SoloObservationWindow | undefined;
 }
 
 const FFT_SIZE = 4096;
@@ -264,6 +270,7 @@ export function createSoloListener(
 			}
 			return run.observer.snapshot();
 		},
-		snapshot: () => current?.observer.snapshot() ?? EMPTY
+		snapshot: () => current?.observer.snapshot() ?? EMPTY,
+		preview: (positionSeconds) => current?.active && current.ready ? current.observer.preview(positionSeconds) : undefined
 	};
 }

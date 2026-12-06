@@ -2,6 +2,7 @@ import { FOUR_NOTE_EXCHANGE } from './blues-call';
 import { FLY_SNARE_VARIATION } from './scenarios/fly-snare-variation';
 import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
+import { BLUES_LISTENING_BAND, BLUES_SOLO_ARC, SOLO_ARC_CHORUSES } from './scenarios/blues-solo-arc';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
 import { ALL_CURATED_TUNES } from '$lib/data/tunes';
@@ -83,7 +84,8 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
 		throw new Error('Full-tune listening currently supports 4/4 charts');
 	}
-	const soloStudy = original === FOUR_NOTE_EXCHANGE || original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY || original === FLY_SNARE_VARIATION;
+	const soloStudy = original === FOUR_NOTE_EXCHANGE || original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY ||
+		original === FLY_SNARE_VARIATION || original === BLUES_SOLO_ARC;
 	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
 	if (soloStudy && soloChoruses !== 1) throw new Error('This listening guide uses one solo chorus.');
 	if (!Number.isInteger(soloChoruses) || soloChoruses < 1 || soloChoruses > 4) {
@@ -128,7 +130,24 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	let performedScore: Tune | undefined;
 	if (soloStudy) {
 		performedScore = tune;
-		phrase.notes = tune.sections[0].notes;
+		// A study written across several sections plays them in order as one solo pass.
+		let startBar = 0;
+		phrase.notes = tune.sections.flatMap((section) => {
+			const from = startBar;
+			startBar += section.bars;
+			return from === 0 ? section.notes : section.notes.map(note => ({ ...note, offset: addFractions([from, 1], note.offset) }));
+		});
+	} else if (original === BLUES_LISTENING_BAND) {
+		// The head is written in the chart. Each solo chorus has its own written line, and only those are played.
+		if (key !== original.key || soloChoruses !== SOLO_ARC_CHORUSES.length) throw new Error('This listening guide uses its recorded three-chorus solo in F.');
+		const chorus = tune.sections[0];
+		const solos = performanceForm.choruses.filter(pass => pass.role === 'solo');
+		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => {
+			const solo = solos.indexOf(pass);
+			return { ...chorus, label: solo >= 0 ? 'Solo ' + (solo + 1) : pass.index === 0 ? 'Head in' : 'Head out',
+				notes: solo >= 0 ? [...SOLO_ARC_CHORUSES[solo]] : chorus.notes };
+		}) };
+		phrase.notes = solos.flatMap((pass, solo) => SOLO_ARC_CHORUSES[solo].map(note => ({ ...note, offset: addFractions([pass.startBar, 1], note.offset) })));
 	} else if (original === SYNTHETIC_SAX_TUNE) {
 		const chorus = tune.sections[0];
 		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => ({

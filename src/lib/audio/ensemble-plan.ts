@@ -72,7 +72,27 @@ export interface SoloFeature {
 	readonly noteDensity: number;
 	readonly restBeats: number;
 	readonly phraseEnded?: boolean;
+	/**
+	 * How hard the soloist is playing against their own recent playing, 0–1.
+	 * Optional: without it the band's energy follows the form alone.
+	 */
+	readonly intensity?: number;
 }
+
+/**
+ * Starting values for the band's energy following the soloist. Proposals to be
+ * tuned by ear: the band stays inside its own range, the soloist leads upward
+ * slowly and the band comes down with them promptly.
+ */
+export const SOLO_INTENSITY_POLICY = Object.freeze({
+	/** Band energy when the soloist is at the bottom and top of their own range. */
+	energyFloor: 0.3, energyCeiling: 0.85,
+	/** Share of the target taken from the soloist; the rest stays with the form. */
+	weight: 0.6,
+	/** Intensity is a slow trend, so it outlives the one-bar freshness of a reply cue. */
+	maxAgeBars: 4,
+	risePerBar: 0.08, fallPerBar: 0.15
+});
 
 export interface CoordinatedAccent {
 	readonly id: string;
@@ -89,6 +109,8 @@ export interface EnsembleBarPlan {
 	readonly phraseIntent: EnsembleIntent;
 	readonly intent: EnsembleIntent;
 	readonly energy: number;
+	/** How far the soloist moved this bar's energy from the form's own value. Present only while following. */
+	readonly soloistLead?: number;
 	readonly performanceEnergy?: PerformanceEnergy;
 	readonly density: number;
 	readonly tension: number;
@@ -429,6 +451,59 @@ function roleWeight(previous: ResponseOwner, role: ResponseOwner, ordinary: numb
 	return previous === role ? repeated : ordinary;
 }
 
+/**
+ * A dense line is the one kind of soloist evidence that asks the band to hold
+ * its optional interplay. Hearing the soloist play or rest does not.
+ */
+/**
+ * The trio's touch moves with the soloist. A bar the soloist has led away from
+ * the form's energy is played that much harder or softer by all three players:
+ * `depth` is the velocity change for one full step of energy.
+ */
+export const SOLO_DYNAMICS = Object.freeze({ depth: 1, softest: 0.72, hardest: 1.25 });
+
+/** Velocity multiplier for a planned bar. 1 whenever the form alone set the energy. */
+export function soloistTouch(plan: EnsembleBarPlan): number {
+	const lead = plan.soloistLead;
+	if (lead === undefined || !Number.isFinite(lead)) return 1;
+	return Math.min(SOLO_DYNAMICS.hardest, Math.max(SOLO_DYNAMICS.softest, 1 + SOLO_DYNAMICS.depth * lead));
+}
+
+export function soloistDense(source: EnsembleDecision | EnsembleBarPlan): boolean {
+	return 'reasons' in source ? source.reasons.includes('soloist_dense')
+		: source.piano.rootlessTexture?.reason === 'dense_soloist' || source.piano.silenceReason === 'soloist_dense' ||
+			source.drums.silenceReason === 'soloist_dense';
+}
+
+/**
+ * Blend the form's energy with the soloist's own intensity, moving at most one
+ * step per bar from the energy the band actually played in the previous bar.
+ * Returns undefined when there is no usable intensity, leaving the form's value.
+ */
+function soloistEnergy(structural: number, feature: SoloFeature | undefined, barIndex: number,
+	previous: { readonly barIndex: number; readonly energy: number } | undefined, ceiling: number, handBack = false): number | undefined {
+	const intensity = feature?.intensity;
+	if (!feature || intensity === undefined) return undefined;
+	const age = barIndex - feature.observedAtBar;
+	if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1 || !Number.isFinite(feature.confidence) ||
+		feature.confidence < 0.7 || feature.confidence > 1 || !Number.isInteger(feature.observedAtBar) ||
+		age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
+	const policy = SOLO_INTENSITY_POLICY;
+	const from = previous?.barIndex === barIndex - 1 ? previous.energy : structural;
+	if (handBack) {
+		// An ending is the form's. It may only be reached from below in steps, never slowed on its way down.
+		const eased = from + policy.risePerBar;
+		return eased < structural ? clamp(eased, 0.2, ceiling) : undefined;
+	}
+	const weight = policy.weight * (age <= 1 ? 1 : (policy.maxAgeBars + 1 - age) / policy.maxAgeBars);
+	// Playing at the middle of the player's own range leaves the form where it is.
+	// The top of the range asks for the ceiling and the bottom for the floor.
+	const lean = intensity * 2 - 1;
+	const heard = structural + lean * (lean > 0 ? Math.max(0, policy.energyCeiling - structural) : Math.max(0, structural - policy.energyFloor));
+	const target = structural + (heard - structural) * weight;
+	return clamp(Math.min(from + policy.risePerBar, Math.max(from - policy.fallPerBar, target)), 0.2, ceiling);
+}
+
 /** Accept only fresh, finite and sufficiently confident evidence. */
 function soloEvidence(feature: SoloFeature | undefined, barIndex: number): SoloEvidence {
 	if (!feature) return 'unavailable';
@@ -760,7 +835,14 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			: phrase.intent === 'release' ? -0.12 * position : 0;
 		const ceiling = bar.energyCeiling ?? 0.9;
 		const structuralTarget = bar.performanceEnergy ? 0.2 + (bar.performanceEnergy.targetEnergy - 0.2) * (ceiling - 0.2) / 0.7 : undefined;
-		const energy = clamp((structuralTarget ?? bar.intensity) + movement * (bar.performanceEnergy ? 0.35 : 1), 0.2, ceiling);
+		const structuralEnergy = clamp((structuralTarget ?? bar.intensity) + movement * (bar.performanceEnergy ? 0.35 : 1), 0.2, ceiling);
+		// The soloist leads the arc only while soloing; heads and endings keep the form's shape.
+		// The form takes an ending back, but in bounded steps: a band that has come down with the
+		// soloist does not jump to the form's level on the first bar of the ending.
+		const followed = bar.role === 'solo'
+			? soloistEnergy(structuralEnergy, feature, i, recentBars.at(-1), ceiling, structuralEnding) : undefined;
+		const energy = followed ?? structuralEnergy;
+		if (followed !== undefined) reasons.push(structuralEnding ? 'energy:soloist_release' : 'energy:soloist');
 		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && !sparsePhrase && !dense && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
 			? owner !== 'nobody' && owner !== 'piano' ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
 		const backgroundHarmony = harmonicSupport !== undefined && harmonicSupport !== 'ordinary';
@@ -773,6 +855,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			barIndex: i, phraseStartBar, phraseIntent: phrase.intent,
 			intent: owner === 'nobody' ? phrase.intent : 'answer',
 			energy,
+			...(followed !== undefined ? { soloistLead: followed - structuralEnergy } : {}),
 			...(bar.performanceEnergy ? { performanceEnergy: Object.freeze({ ...bar.performanceEnergy }) } : {}),
 			density: clamp((piano + commentary * 0.5) / 3),
 			tension: clamp(0.15 + energy * 0.25 + boundaryStrength * 0.2 + movement),

@@ -3,7 +3,8 @@ import { createRollingSession } from '$lib/audio/backing-rolling-session';
 import type { RollingBackingBar, RollingBackingDefinition } from '$lib/audio/backing-rolling';
 import { createSoloObserver, type SoloObservationWindow } from '$lib/audio/solo-observer';
 
-function harness(releaseTailSeconds?: number, captureRenderTiming = false) {
+function harness(releaseTailSeconds?: number, captureRenderTiming = false,
+	beforeCommit?: (observe: (window: SoloObservationWindow) => boolean, barIndex: number, nowSeconds: number) => void) {
 	let audioNow = 10;
 	let measured = 0;
 	const definition = { sessionId: 'score', tempo: 240, ppq: 192, beatsPerBar: 4, totalBars: 8 } as RollingBackingDefinition;
@@ -14,13 +15,81 @@ function harness(releaseTailSeconds?: number, captureRenderTiming = false) {
 	});
 	const onError = vi.fn(); const onComplete = vi.fn();
 	const session = createRollingSession({ definition, renderer, generate, startAudioTime: 10.5, observationSessionId: 'take',
-		releaseTailSeconds, captureRenderTiming, measureNow: () => measured += 0.001, onError, onComplete });
+		releaseTailSeconds, captureRenderTiming, measureNow: () => measured += 0.001, onError, onComplete,
+		...(beforeCommit ? { beforeCommit: (barIndex: number, nowSeconds: number) => beforeCommit(window => session.observe(window), barIndex, nowSeconds) } : {}) });
 	return { session, renderer, generate, onError, onComplete, time(value: number) { audioNow = value; } };
 }
 function observation(barIndex = 0, availableAtSeconds = 1.02): SoloObservationWindow {
 	return { version: 1, sessionId: 'take', source: 'microphone', barIndex, startSeconds: barIndex, endSeconds: barIndex + 1, availableAtSeconds,
 		feature: { barIndex: Math.ceil(availableAtSeconds), observedAtBar: Math.floor(availableAtSeconds), source: 'microphone', confidence: 1, noteDensity: 0.9, restBeats: 0 } } as SoloObservationWindow;
 }
+
+/** A reading of a bar that is still sounding, addressed to the very next bar. */
+function earlyReading(barIndex: number, availableAtSeconds: number, change: Partial<SoloObservationWindow> = {}): SoloObservationWindow {
+	return { version: 1, sessionId: 'take', source: 'microphone', barIndex, provisional: true, status: 'active',
+		startSeconds: barIndex, endSeconds: availableAtSeconds, availableAtSeconds,
+		feature: { barIndex: barIndex + 1, observedAtBar: barIndex, source: 'microphone', confidence: 1, noteDensity: 0.4, restBeats: 0, intensity: 0.1 },
+		...change } as SoloObservationWindow;
+}
+
+describe('an early reading of the bar still sounding', () => {
+	it('is asked for as each bar is committed and reaches that very bar, after the readings taken at bar lines', () => {
+		const asked: [number, number][] = [];
+		const accepted: boolean[] = [];
+		const h = harness(undefined, false, (observe, barIndex, nowSeconds) => {
+			asked.push([barIndex, nowSeconds]);
+			if (barIndex === 2) accepted.push(observe(earlyReading(1, nowSeconds)));
+		});
+		h.session.start();
+		// Bars 0 and 1 are primed before anything has sounded.
+		expect(asked.map(([bar]) => bar)).toEqual([0, 1]);
+		h.time(11.53); expect(h.session.observe(observation())).toBe(true);
+		h.time(12.10); h.session.pump();
+		expect(asked[2][0]).toBe(2);
+		expect(asked[2][1]).toBeCloseTo(1.6, 6);
+		expect(accepted).toEqual([true]);
+		// Bar 2 hears bar 0's finished reading and then, last, what has sounded of bar 1.
+		expect(h.generate.mock.calls[2][2]).toEqual([observation().feature, earlyReading(1, 1.6).feature]);
+		expect(h.session.snapshot().receipts.map(receipt => [receipt.windowBar, receipt.provisional ?? false, receipt.nextBarAtReceipt]))
+			.toEqual([[0, false, 2], [1, true, 2]]);
+		// Bar 1's own reading still arrives at its bar line and is kept as well.
+		h.time(12.53); expect(h.session.observe(observation(1, 2.02))).toBe(true);
+		expect(h.session.snapshot().receipts).toHaveLength(3);
+	});
+	it('refuses one that is late, misaddressed, repeated, foreign or of a rest', () => {
+		const results: Record<string, boolean> = {};
+		const h = harness(undefined, false, (observe, barIndex, now) => {
+			if (barIndex !== 2) return;
+			// Bar 1 is sounding and bar 2 is being decided.
+			results.otherBar = observe(earlyReading(0, now));
+			results.nextBar = observe(earlyReading(2, now));
+			results.afterTheBar = observe(earlyReading(1, 2.01));
+			results.fromTheFuture = observe(earlyReading(1, now + 0.2));
+			results.heardPastNow = observe(earlyReading(1, now, { endSeconds: now + 0.1 }));
+			results.barAfterNext = observe(earlyReading(1, now, { feature: { ...earlyReading(1, now).feature!, barIndex: 3 } }));
+			results.wrongEvidenceBar = observe(earlyReading(1, now, { feature: { ...earlyReading(1, now).feature!, observedAtBar: 2 } }));
+			results.unsure = observe(earlyReading(1, now, { feature: { ...earlyReading(1, now).feature!, confidence: 0.6 } }));
+			results.rest = observe(earlyReading(1, now, { status: 'resting' }));
+			results.foreign = observe(earlyReading(1, now, { sessionId: 'other' }));
+			results.good = observe(earlyReading(1, now));
+			results.again = observe(earlyReading(1, now));
+		});
+		h.session.start();
+		h.time(12.10); h.session.pump();
+		expect(results).toEqual({ otherBar: false, nextBar: false, afterTheBar: false, fromTheFuture: false, heardPastNow: false,
+			barAfterNext: false, wrongEvidenceBar: false, unsure: false, rest: false, foreign: false, good: true, again: false });
+		expect(h.generate.mock.calls[2][2]).toEqual([earlyReading(1, 1.6).feature]);
+		// Outside a commit the bar about to be decided has moved on, so the same reading is refused.
+		expect(h.session.observe(earlyReading(1, 1.65))).toBe(false);
+	});
+	it('stops the take if the listener fails while being asked', () => {
+		const h = harness(undefined, false, (_observe, barIndex) => { if (barIndex === 2) throw new Error('listener_failed'); });
+		h.session.start();
+		h.time(12.10); h.session.pump();
+		expect(h.session.snapshot()).toMatchObject({ status: 'failed', error: 'listener_failed' });
+		expect(h.generate).toHaveBeenCalledTimes(2);
+	});
+});
 
 describe('rolling session clock and evidence', () => {
 	it('primes two bars, then uses freshly completed evidence only when the next bar becomes due', () => {

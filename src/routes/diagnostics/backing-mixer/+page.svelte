@@ -217,6 +217,12 @@
 				rollingSession = createRollingSession({
 					definition, renderer: playback, startAudioTime, observationSessionId: observationTrace!.sessionId,
 					generate: advanceRollingBacking, measureNow: () => performance.now() / 1000,
+					// As each bar is decided, hand over what the microphone has heard of the bar still sounding.
+					beforeCommit: (_bar, seconds) => {
+						if (id !== playRequest) return;
+						const early = soloListener?.preview(seconds);
+						if (early) rollingSession?.observe(early);
+					},
 					onCommit: (bar) => { if (id === playRequest) rollingCommitted = bar.toBarExclusive; },
 					onError: (reason) => { if (id === playRequest) { stop(); playError = `Adaptive pass stopped: ${reason}. Start a new pass.`; } },
 					onComplete: () => { if (id === playRequest) { stop(); observationStatus = loopCount > 1 ? 'Adaptive loops complete' : 'Adaptive pass complete'; } }

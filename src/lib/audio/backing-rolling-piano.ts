@@ -153,7 +153,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 			if (development) hits = articulateKeyboardDevelopment(hits, transform, development);
 			if (transform === 'space') reason = 'motif_gap';
 			const withheld = budget === 0 || ensemble.coordinatedAccent ? 'ensemble_silence'
-    : rhythmicSentence && ['active_soloist','dense_soloist'].includes(ensemble.piano.rootlessTexture?.reason ?? '') ? 'response_reserved'
+    : rhythmicSentence && ['dense_soloist'].includes(ensemble.piano.rootlessTexture?.reason ?? '') ? 'response_reserved'
 				: ensemble.responseOwner !== 'nobody' ? 'response_reserved'
 					: hits.length > budget || !cellFits(hits) ? 'gesture_does_not_fit' : undefined;
 			if (withheld) { hits = []; transform = 'space'; shift = 0; reason = withheld; development = undefined; answerFigureId = undefined; }
@@ -277,7 +277,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 		if (score.harmonicSupportVersion && score.style === 'ballad' && budget >= 2 &&
 			ensemble.piano.harmonicSupport === 'ordinary' && ensemble.responseOwner === 'nobody' &&
 			!ensemble.setupFor && !ensemble.coordinatedAccent && !ensemble.terminalArrangement &&
-			!memory.crossBarReleaseTick && !['active_soloist', 'dense_soloist'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
+			!memory.crossBarReleaseTick && !['dense_soloist'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
 			realized.length === 1 && realized[0].beatOffset === 0 && realized[0].durationBeats === 3.6) {
 			const midBar = score.harmony.findIndex(segment => fractionToFloat(segment.startOffset) * 4 === bar * 4 + 2);
 			if (midBar > 0) {
@@ -350,7 +350,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 	};
 	const prepare = (hit: CompHitSpec) => {
 		const protectedGesture = backgroundHarmony || !!arrival || !!proposal || nativeLatePad || ensemble.responseOwner !== 'nobody' ||
-			ensemble.coordinatedAccent || ['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
+			ensemble.coordinatedAccent || ['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '');
 		const phrasing = score.keyboardPhrasing && !protectedGesture ? score.keyboardPhrasing : undefined;
 		const absBeat = bar * 4 + hit.beatOffset;
 		const lookup = Math.min(score.totalBars * 4 - 0.001, absBeat + (hit.beatOffset % 1 ? 0.5 : 0));
@@ -386,7 +386,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 			? planNativeKeyboardTexture({ ...textureInput, style: score.style as 'bossa-nova' | 'ballad', barIndex: bar }) : undefined;
 		const texture = nativeTextureLane ? nativeTexture : (score.keyboardTextureVersion === 1 && !backgroundHarmony && !guideTones && !arrival && !proposal &&
 			ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent &&
-			!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '')
+			!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '')
 			? planKeyboardTexture({ quality: chord.quality, family, phraseId: score.phraseId, tempo: score.tempo,
 				phraseStartBar: phraseStart, seed: score.bars[phraseStart].pianoPresenceSeed ?? 0, answering: transform === 'answer',
 				allowedTexture: ensemble.piano.rootlessTexture?.request ?? 'full' }) : undefined);

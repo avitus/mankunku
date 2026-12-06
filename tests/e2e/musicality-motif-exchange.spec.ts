@@ -4,7 +4,7 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 test('loads the four marked exchange bars on the familiar listening desk', async ({ page }) => {
 	await seedOnboardedAnonymous(page);
 	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	await page.getByTestId('listening-tune').selectOption('blues-four-note-exchange');
 	const score = page.getByTestId('listening-score');
 	const labels = score.locator('text[data-marker-id^="listening-cue-"]');
 	for (const width of [1440, 1280, 768, 360]) {
