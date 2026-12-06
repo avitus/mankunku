@@ -34,7 +34,9 @@ Open the [varied snare guide](/musicality#guide-fly-snare-variation) or select *
 
 **Follow the sax into the four breaths.** On the opening take, the drummer plays one tap in bar 2, a delayed double on four and the swung “and” of four in bar 4, leaves the snare silent in bar 6 and plays two spaced taps in bar 8. The single tap and spaced pair enter on the swung “and” of two. The delayed double waits two beats after the written release, finishing before the next sax entry. The ride carries the time through the gaps. The sax, bass and piano repeat the same parts while you compare orders.
 
-**Replay** repeats the order you heard. **Play new variation** plays a different one of the 24 orders of these four gestures. The snare placements are arranged around the recorded phrase endings. Listening notes and take exports retain the variation number. The next tune in the rotation is Mankunku Blues.
+**Replay** repeats the order you heard. **Play new variation** plays a different one of the 24 orders of these four gestures. The snare placements are arranged around the recorded phrase endings. Listening notes and take exports retain the variation number.
+
+**Listening result.** The listener liked the varied snare replies in this guide. The next tune in the rotation is Mankunku Blues.
 
 ## Play the written solo on Musicality
 

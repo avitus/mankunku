@@ -2623,4 +2623,4 @@ The [Rhythm Changes guide](/musicality#guide-rhythm-reply) puts the same snare f
 
 ## 5 December 2026 — 0.47.0 Fly Me to the Moon snare variations
 
-The [variation guide](/musicality#guide-fly-snare-variation) gives four sax phrases four different snare answers. Listen in bars 2, 4, 6 and 8. The first take uses a single tap, a delayed quick pair, silence and a wider pair in that order. Replay preserves it. Play new variation selects another order over the same sampled tenor and backing. Each take retains its order in the feedback archive and export. A listening verdict on this guide is pending.
+The [variation guide](/musicality#guide-fly-snare-variation) gives four sax phrases four different snare answers. Listen in bars 2, 4, 6 and 8. The first take uses a single tap, a delayed quick pair, silence and a wider pair in that order. Replay preserves it. Play new variation selects another order over the same sampled tenor and backing. Each take retains its order in the feedback archive and export. The listener’s verdict on these snare variations was “I like those variations.”
