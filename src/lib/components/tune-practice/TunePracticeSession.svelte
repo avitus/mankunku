@@ -55,7 +55,8 @@
 	import type { FreestyleBook } from '$lib/matching/book-index';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { scoreFluency } from '$lib/scoring/fluency';
-	import { resolveOnsets, segmentNotes, findReArticulations } from '$lib/audio/note-segmenter';
+	import { segmentPerformance } from '$lib/audio/segment-performance';
+	import { resolveOnsets, segmentNotes } from '$lib/audio/note-segmenter';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { filterBleed } from '$lib/audio/bleed-filter';
 	import { fractionToFloat } from '$lib/music/intervals';
@@ -687,7 +688,6 @@
 		const tempo = tunePractice.config.tempo;
 		const windowSeconds = ((win.ip.closeTick - win.ip.openTick) / ppqNR) * (60 / tempo);
 		const workletOnsets = onsetDetector?.getOnsets() ?? [];
-		const baseOnsets = resolveOnsets(workletOnsets, rebased);
 		const bleedOnsets = resolveBleedEvidence({
 			schedule: win.schedule,
 			backingTrackEnabled: tunePractice.config.backingTrackEnabled,
@@ -697,20 +697,13 @@
 			metronomeDenominator: audioPlan?.sheet.timeSignature[1] ?? 4,
 			recordingDuration: windowSeconds
 		});
-		const articulationOnsets = findReArticulations(rebased, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
-			rebased,
-			onsets,
-			windowSeconds,
-			undefined,
-			undefined,
-			undefined,
+		const { detected } = segmentPerformance({
+			readings: rebased,
+			duration: windowSeconds,
 			workletOnsets,
 			bleedOnsets,
-			articulationOnsets,
-			rebasedWeak
-		);
+			weakReadings: rebasedWeak
+		});
 
 		if (detected.length === 0) {
 			// Nothing played — a skipped insertion point, not a fail.

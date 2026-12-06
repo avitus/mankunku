@@ -207,7 +207,7 @@
 				phrase: sessionReferencePhrase(s),
 				flag: { note: flagNote.trim(), flaggedAt: new Date().toISOString() }
 			});
-			const wav = await exporter.decodeToWav(exporter.scoringRecordingBlob(full));
+			const wav = replay.toWav();
 			// Both files are ready before either download starts, so the pair
 			// goes out together (a browser may ask once to allow the second).
 			const base = exporter.fixtureBaseName(full.timestamp, full.metadata?.phraseName ?? s.phraseName);
@@ -215,7 +215,7 @@
 				new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
 				`${base}.json`
 			);
-			await exporter.triggerDownload(new Blob([wav], { type: 'audio/wav' }), `${base}.wav`);
+			await exporter.triggerDownload(wav, `${base}.wav`);
 			flaggingSessionId = null;
 			flagNote = '';
 		} catch (err) {

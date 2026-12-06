@@ -40,7 +40,7 @@ test('drum faders halve waveform amplitude without changing velocity layers or c
    const drums=await lib.createDrumMixer(ctx,lib.sampler.Sampler,{snare_ghost:buffer,snare_med:buffer,snare_acc:buffer,crossstick:buffer},
     {kick:band,snare:band,cymbals:band},()=>new lib.sampler.Scheduler(ctx,{lookaheadMs:1000}),click);
    drums.setMix({...lib.DEFAULT_BACKING_MIX,snare:level,crossstick:0},true);
-   drums.samplers.snare.start({note:lib.drumBufferForVelocity('snare',.8),velocity:102,time:0});
+   drums.trigger('snare', .8, 0);
    drums.countoff.start({note:'crossstick',velocity:76,time:0});
    const audio=await ctx.startRendering();
    return Array.from({length:2},(_,c)=>Array.from(audio.getChannelData(c)));

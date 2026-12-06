@@ -1,10 +1,10 @@
 import { extendHarmonyTail } from '$lib/data/progressions';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createDrumMixer } from './drum-mixer';
-import { BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { getMixerLevels, setMixerLevels, subscribeMixer } from './mixer';
 import { preparePhraseArrangement } from './written-harmony';
-import { backingOutputGain, connectBackingOutput } from './backing-output';
+import { createBackingBus } from './backing-bus';
 import { getBackingNativeArming } from './backing-native-arming';
 /**
  * Jazz backing track engine.
@@ -37,7 +37,6 @@ import {
 import {
 	DRUM_ARTICULATIONS,
 	DRUM_BUFFERS,
-	drumBufferForVelocity,
 	type DrumBufferName
 } from './sample-maps';
 import type { BackingHit } from './turnaround-bar';
@@ -47,17 +46,10 @@ import {
 	saveBackingMix,
 	normalizeBackingMix,
 	voiceVelocity,
-	BACKING_BASE_TRIMS,
-	BACKING_PANS,
-	BACKING_BUS_COMPRESSOR,
-	ROOM_SENDS,
-	ROOM_RETURN_GAIN,
 	ROOM_IR_URL,
-	type BackingMixLevels,
-	type DrumFamily
+	type BackingMixLevels
 } from './backing-mix';
 import { createBackingSampleLoader, createSampleStorage } from './backing-sample-loader';
-import { backingKeyboardTrim } from './backing-keyboard-level';
 import { loadBackingBass } from './backing-bass-instrument';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
 import {
@@ -130,7 +122,6 @@ type ToneModule = typeof import('tone');
 type SmplrSoundfont = import('smplr').Soundfont;
 type SmplrSplendidPiano = import('smplr').SplendidGrandPiano;
 type SmplrSmolken = import('smplr').Smolken;
-type SmplrSampler = import('smplr').Sampler;
 
 /** Comping instrument: SplendidGrandPiano (piano) or Soundfont (organ). */
 type CompInstrument = SmplrSplendidPiano | SmplrSoundfont;
@@ -149,23 +140,7 @@ let bassInstrument: BassInstrument | null = null;
 let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
 
-// One backing bus on every surface. The input calibration is fixed; the user
-// Backing fader follows compression and feeds the shared recording/listening program.
-//
-//   bassGain ──────────────────────► backingGain ─► compressor ─► Backing ─► program
-//   compGain ─► compPan ───────────►      ▲
-//   drum voice gains ─► pans ─► drumBus ──┤
-//   sends ─► roomConvolver ─► roomReturn ─┘
-//
-// Room sends tap post-pan (post-trim for bass/comp) so the wet image and
-// balance track the dry signal; drum-family sends are scaled by the kit
-// trim in `applyMixGains` because `drumBus` sits downstream of the taps.
-let backingGain: GainNode | null = null;
-let backingOutput: GainNode | null = null;
-let busCompressor: DynamicsCompressorNode | null = null;
-let bassGain: GainNode | null = null;
-let compGain: GainNode | null = null;
-let compPan: StereoPannerNode | null = null;
+let bus: ReturnType<typeof createBackingBus> | null = null;
 let currentBackingVolume = getMixerLevels().backing;
 
 // Room ambience. The decoded IR is cached forever (AudioBuffers are
@@ -173,10 +148,6 @@ let currentBackingVolume = getMixerLevels().backing;
 // the bus after a dispose.
 let roomIrBuffer: AudioBuffer | null = null;
 let roomIrLoadPromise: Promise<void> | null = null;
-let roomConvolver: ConvolverNode | null = null;
-let roomReturn: GainNode | null = null;
-let roomSends: Partial<Record<'bass' | 'comp' | DrumFamily, GainNode>> = {};
-
 // Per-instrument mix levels, persisted per device (see backing-mix.ts).
 let mixLevels: BackingMixLevels = loadBackingMix();
 const signalMonitors = new Set<BackingSignalMonitor>();
@@ -184,7 +155,7 @@ const signalMonitors = new Set<BackingSignalMonitor>();
 /** Measure actual post-mix instrument PCM; scheduled notes alone are not audio evidence. */
 export function createBackingSignalMonitor(): BackingSignalMonitor | null {
 	const epoch = graphEpoch;
-	const monitor = createSignalMonitor({ bass: bassGain, comp: compGain, drums: drumBus, master: backingOutput, room: roomReturn }, () => graphEpoch === epoch);
+	const monitor = createSignalMonitor({ bass: bus?.bass ?? null, comp: bus?.comp ?? null, drums: bus?.drums ?? null, master: bus?.output ?? null, room: bus?.room ?? null }, () => graphEpoch === epoch);
 	if (!monitor) return null;
 	const owned: BackingSignalMonitor = {
 		read: () => monitor.read(),
@@ -196,62 +167,18 @@ export function createBackingSignalMonitor(): BackingSignalMonitor | null {
 
 /** Push the current volume + base trims + mix levels onto every live gain node. */
 function applyMixGains(): void {
-	if (backingGain) backingGain.gain.value = BACKING_INPUT_REFERENCE;
-	if (backingOutput) backingOutput.gain.value = backingOutputGain(currentBackingVolume);
-	if (bassGain) bassGain.gain.value = BACKING_BASE_TRIMS.bass * mixLevels.bass;
-	if (compGain) compGain.gain.value = backingKeyboardTrim(currentInstrumentType, currentKeyboardStyle) * mixLevels.comp;
-	if (drumBus) drumBus.gain.value = BACKING_BASE_TRIMS.drums * mixLevels.drums;
-	if (roomReturn) roomReturn.gain.value = ROOM_RETURN_GAIN * mixLevels.room;
+	bus?.setMix(mixLevels, currentBackingVolume, currentInstrumentType, currentKeyboardStyle);
 	drumMixer?.setMix(mixLevels);
-	// Bass/comp taps sit post-trim, so their sends are the raw policy level;
-	// the drum taps sit pre-drumBus, so the kit trim applies here instead.
-	const kitSend = BACKING_BASE_TRIMS.drums * mixLevels.drums;
-	for (const key of ['bass', 'comp', 'kick', 'snare', 'cymbals'] as const) {
-		const send = roomSends[key];
-		if (!send) continue;
-		send.gain.value = ROOM_SENDS[key] * (key === 'bass' || key === 'comp' ? 1 : kitSend);
-	}
 }
 
-/**
- * Create the shared backing bus (fixed drive → compressor → Backing fader → program)
- * and the bass/comp branches, idempotently. Both `loadBackingInstruments`
- * and `ensureDrums` call this, so whichever runs first builds the bus.
- */
-function ensureBackingGraph(audioCtx: AudioContext): void {
-	if (!backingGain) {
-		const compressor = audioCtx.createDynamicsCompressor();
-		compressor.threshold.value = BACKING_BUS_COMPRESSOR.threshold;
-		compressor.knee.value = BACKING_BUS_COMPRESSOR.knee;
-		compressor.ratio.value = BACKING_BUS_COMPRESSOR.ratio;
-		compressor.attack.value = BACKING_BUS_COMPRESSOR.attack;
-		compressor.release.value = BACKING_BUS_COMPRESSOR.release;
-		backingOutput = connectBackingOutput(compressor, getProgramGain(), currentBackingVolume);
-		const gain = audioCtx.createGain();
-		gain.gain.value = BACKING_INPUT_REFERENCE;
-		gain.connect(compressor);
-		busCompressor = compressor;
-		backingGain = gain;
+/** Give the band and the independently loaded kit the same live bus. */
+function ensureBackingGraph(audioCtx: AudioContext) {
+	if (!bus) {
+		bus = createBackingBus(audioCtx, getProgramGain(), currentBackingVolume);
+		if (roomIrBuffer) bus.attachRoom(roomIrBuffer);
+		applyMixGains();
 	}
-	if (!bassGain) {
-		bassGain = audioCtx.createGain();
-		bassGain.connect(backingGain);
-	}
-	if (!compPan) {
-		compPan = audioCtx.createStereoPanner();
-		compPan.pan.value = BACKING_PANS.comp;
-		compPan.connect(backingGain);
-	}
-	if (!compGain) {
-		compGain = audioCtx.createGain();
-		compGain.connect(compPan);
-	}
-	// Keep the tap stable while the best-effort impulse response loads in the background.
-	if (!roomReturn) {
-		roomReturn = audioCtx.createGain();
-		roomReturn.connect(backingGain);
-	}
-	buildRoomGraph(audioCtx);
+	return bus;
 }
 
 /**
@@ -267,7 +194,8 @@ function ensureRoomIr(audioCtx: AudioContext): Promise<void> {
 			const response = await fetch(ROOM_IR_URL);
 			if (!response.ok) return;
 			roomIrBuffer = await audioCtx.decodeAudioData(await response.arrayBuffer());
-			buildRoomGraph(audioCtx);
+			bus?.attachRoom(roomIrBuffer);
+			applyMixGains();
 		} catch {
 			// Undecodable or unreachable IR → dry backing.
 		} finally {
@@ -275,37 +203,6 @@ function ensureRoomIr(audioCtx: AudioContext): Promise<void> {
 		}
 	})();
 	return roomIrLoadPromise;
-}
-
-/**
- * Wire the convolver + return and connect a send from every source branch
- * that exists. Idempotent and incremental: called again as later branches
- * (the drum kit, or the IR itself) come up. A no-op until both the IR and
- * the bus exist — including after a dispose, when `backingGain` is null
- * and a late IR decode must not wire nodes onto a dead graph.
- */
-function buildRoomGraph(audioCtx: AudioContext): void {
-	if (!roomIrBuffer || !backingGain) return;
-	if (!roomConvolver) {
-		roomConvolver = audioCtx.createConvolver();
-		roomConvolver.buffer = roomIrBuffer;
-		roomConvolver.connect(roomReturn!);
-	}
-	const tap = (source: AudioNode | null, key: 'bass' | 'comp' | DrumFamily): void => {
-		if (!source || roomSends[key]) return;
-		const send = audioCtx.createGain();
-		source.connect(send);
-		send.connect(roomConvolver as ConvolverNode);
-		roomSends[key] = send;
-	};
-	tap(bassGain, 'bass');
-	tap(compPan, 'comp');
-	if (drumPans) {
-		tap(drumPans.kick, 'kick');
-		tap(drumPans.snare, 'snare');
-		tap(drumPans.cymbals, 'cymbals');
-	}
-	applyMixGains();
 }
 
 /** Current per-instrument mix levels (copy). */
@@ -317,7 +214,7 @@ export function getBackingMix(): BackingMixLevels {
  * Update per-instrument mix levels, apply them to any live gain nodes
  * immediately, and persist them by default. A scoped listening monitor uses
  * persist:false and restores its prior levels when releasing the output.
- * Kick/ride/hihat trims take effect from the next drum trigger.
+ * Kit faders update their live voice gains.
  */
 export function setBackingMix(partial: Partial<BackingMixLevels>, options: { persist?: boolean } = {}): void {
 	mixLevels = normalizeBackingMix({ ...mixLevels, ...partial });
@@ -327,12 +224,9 @@ export function setBackingMix(partial: Partial<BackingMixLevels>, options: { per
 
 // Eight drum voice samplers feed three family pans and a shared kit bus.
 // A separate cross-stick sampler feeds Click for the count-off.
-let drumSamplers: Record<DrumVoice, SmplrSampler> | null = null;
 let drumMixer: Awaited<ReturnType<typeof createDrumMixer>> | null = null;
 /** The buffers the loaded kit decoded; a sample the browser can't read is missing. */
 let drumBuffersDecoded: ReadonlySet<DrumBufferName> = new Set();
-let drumPans: Record<DrumFamily, StereoPannerNode> | null = null;
-let drumBus: GainNode | null = null;
 /** Shared in-flight load promise so concurrent callers don't race and
  *  leak a gain node / sampler graph (single-flight pattern). */
 let drumLoadPromise: Promise<void> | null = null;
@@ -480,7 +374,7 @@ export async function getDecodedRoomIrForBounce(sampleRate: number): Promise<Aud
 
 /** Decode the kit once and discard channels built for a superseded graph. */
 async function ensureDrums(): Promise<void> {
-	if (drumSamplers) return;
+	if (drumMixer) return;
 	if (drumLoadPromise) return drumLoadPromise;
 
 	// Epoch capture: if `disposeBackingTrack` runs while the samples load,
@@ -497,20 +391,8 @@ async function ensureDrums(): Promise<void> {
 		// flight must not resurrect a fresh bus onto master.
 		if (epoch !== graphEpoch) return;
 
-		// Build the graph locally first — only promote to module-level
-		// refs on successful load so a rejection or a concurrent winner
-		// can't leave an orphaned gain node wired to the bus.
-		ensureBackingGraph(audioCtx);
-		const bus = audioCtx.createGain();
-		bus.gain.value = BACKING_BASE_TRIMS.drums * mixLevels.drums;
-		bus.connect(backingGain as GainNode);
-		const pans = {} as Record<DrumFamily, StereoPannerNode>;
-		for (const family of ['kick', 'snare', 'cymbals'] as const) {
-			const pan = audioCtx.createStereoPanner();
-			pan.pan.value = BACKING_PANS[family];
-			pan.connect(bus);
-			pans[family] = pan;
-		}
+		// Keep this bus for the flight. A later load may replace it during decoding.
+		const graph = ensureBackingGraph(audioCtx);
 
 		// Decode the drum samples ourselves rather than handing smplr the URL
 		// map. Given URLs, smplr fetches each one and — whenever a decode
@@ -533,29 +415,18 @@ async function ensureDrums(): Promise<void> {
 
 		let voices: Awaited<ReturnType<typeof createDrumMixer>> | undefined;
 		try {
-			voices = await createDrumMixer(native.context, Sampler, decoded, pans, () => native.createScheduler(), getClickGain());
-			const samplers = voices.samplers;
+			voices = await createDrumMixer(native.context, Sampler, decoded, graph.pans, () => native.createScheduler(), getClickGain());
 			if (epoch !== graphEpoch) {
 				// Disposed mid-load: tear down this flight's local nodes and let
 				// the next ensureDrums build against the live graph.
 				voices.dispose();
-				for (const p of Object.values(pans)) p.disconnect();
-				bus.disconnect();
 				return;
 			}
-			drumBus = bus;
-			drumPans = pans;
-			drumSamplers = samplers;
 			drumMixer = voices;
 			drumBuffersDecoded = new Set(Object.keys(decoded) as DrumBufferName[]);
-			// The kit's pans now exist — give them their room sends if the IR
-			// beat the kit here (otherwise the IR's own decode completion will).
-			buildRoomGraph(audioCtx);
 			applyMixGains();
 		} catch (error) {
 			voices?.dispose();
-			for (const p of Object.values(pans)) p.disconnect();
-			bus.disconnect();
 			throw error;
 		} finally {
 			// Only clear our own registration — a dispose may already have
@@ -584,7 +455,7 @@ export async function loadBackingInstruments(
 	const audioCtx = await initAudio();
 	if (loadId !== currentLoadId) return;
 
-	ensureBackingGraph(audioCtx);
+	const graph = ensureBackingGraph(audioCtx);
 	applyMixGains();
 
 	// Room IR: best-effort background load, never awaited on the schedule
@@ -603,7 +474,7 @@ export async function loadBackingInstruments(
 		const bass = await loadBackingBass(native.context, Smolken, {
 			scheduler: native.createScheduler(),
 			instrument: 'Pizzicato',
-			destination: bassGain as GainNode,
+			destination: graph.bass,
 			storage,
 			loader
 		});
@@ -617,13 +488,13 @@ export async function loadBackingInstruments(
 	// Reload comp instrument only when type changes
 	if (!compInstrument || currentInstrumentType !== instrumentType) {
 		const newComp: CompInstrument = instrumentType === 'piano'
-			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: compGain as GainNode, ...SAMPLE_OPTIONS, storage, loader })
+			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: graph.comp, ...SAMPLE_OPTIONS, storage, loader })
 			: new Soundfont(native.context, {
 				scheduler: native.createScheduler(),
 				instrument: 'drawbar_organ',
 				...SOUNDFONT_OPTIONS,
 				kit: 'MusyngKite',
-				destination: compGain as GainNode,
+				destination: graph.comp,
 				storage
 			});
 		try { await newComp.load; }
@@ -677,7 +548,7 @@ export function isBackingLoaded(): boolean {
  * voice alone, from a kit already here.
  */
 export function canPlayDrum(voice: DrumVoice): boolean {
-	return drumSamplers !== null
+	return drumMixer !== null
 		&& DRUM_ARTICULATIONS[voice].every((layer) => drumBuffersDecoded.has(layer.buffer));
 }
 
@@ -881,9 +752,9 @@ export function disposeBackingParts(): void {
 	sectionParts = [];
 	bassInstrument?.stop();
 	compInstrument?.stop();
-	if (drumSamplers) {
-		for (const sampler of Object.values(drumSamplers)) sampler.stop();
-		drumMixer?.countoff?.stop();
+	if (drumMixer) {
+		for (const sampler of Object.values(drumMixer.samplers)) sampler.stop();
+		drumMixer.countoff?.stop();
 	}
 	activeSchedule = null;
 }
@@ -956,9 +827,7 @@ export function playTransitionChords(
  * playTransitionChords: `time` must be within smplr's lookahead so the
  * voices exist immediately and teardown's instrument .stop() can always cut
  * them. Callers schedule each batch as a transport event and pass the
- * callback's `time` through. Lives here because the drum velocity-layer and
- * trim mapping (drumBufferForVelocity, BACKING_BASE_TRIMS, mixLevels) is
- * module-private — this mirrors the backing Parts' trigger callbacks.
+ * callback's `time` through. The shared drum mixer dispatches each kit hit.
  * The rolling renderer additionally calls this inside an explicit native-arming
  * scope after committing a bar. That scope bypasses smplr's timer queue and
  * owns native cancellation, so those already-known hits may be farther ahead.
@@ -995,15 +864,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 				}
 				break;
 			case 'drum':
-				// Mirrors the drum Part callback: buffer picked by generated
-				// velocity; the user fader is a separate voice gain.
-				keep(drumSamplers?.[hit.drum].start({
-					note: drumBufferForVelocity(hit.drum, hit.velocity),
-					velocity: Math.round(
-						voiceVelocity(hit.velocity, 1) * 127
-					),
-					time, ...ownership()
-				}));
+				keep(drumMixer?.trigger(hit.drum, hit.velocity, time, ownership().stopId));
 				break;
 		}
 	} } catch (error) { release(); throw error; }
@@ -1104,22 +965,9 @@ function playComp(time: number, event: CompEvent): void {
 	}
 }
 
-/** Play the selected drum sample with the current voice and mix trims. */
+/** Dispatch a scheduled drum on the transport's audio clock. */
 function playDrum(time: number, event: DrumEvent): void {
-	// Style velocities are 0-1; smplr Sampler takes MIDI 0-127. The
-	// per-voice base trim and mix trim apply here because voice balance
-	// within a family sampler can only be shaped through velocity. The
-	// buffer is picked from the voice's velocity layers by the GENERATED
-	// velocity (musical intent), before trims touch the level, and the
-	// hit routes to its voice gain and family pan. A buffer the browser failed to decode makes the
-	// start a silent no-op, exactly like the old single-buffer path.
-	drumSamplers?.[event.drum].start({
-		note: drumBufferForVelocity(event.drum, event.velocity),
-		velocity: Math.round(
-			voiceVelocity(event.velocity, 1) * 127
-		),
-		time
-	});
+	drumMixer?.trigger(event.drum, event.velocity, time);
 }
 
 /** The harmony a phrase's backing follows and the bass, comp and drum events over it. */
@@ -1342,53 +1190,13 @@ export function disposeBackingTrack(): void {
 		currentInstrumentType = null;
 		currentKeyboardStyle = 'swing';
 	}
-	if (drumSamplers) {
-		drumMixer?.dispose();
+	if (drumMixer) {
+		drumMixer.dispose();
 		drumMixer = null;
-		drumSamplers = null;
 		drumBuffersDecoded = new Set();
 	}
-	if (drumPans) {
-		for (const pan of Object.values(drumPans)) pan.disconnect();
-		drumPans = null;
-	}
-	if (drumBus) {
-		drumBus.disconnect();
-		drumBus = null;
-	}
-	for (const send of Object.values(roomSends)) send?.disconnect();
-	roomSends = {};
-	if (roomConvolver) {
-		roomConvolver.disconnect();
-		roomConvolver = null;
-	}
-	if (roomReturn) {
-		roomReturn.disconnect();
-		roomReturn = null;
-	}
-	// `roomIrBuffer` deliberately survives — the decoded IR is
-	// context-independent and the next graph rebuild reuses it for free.
-	if (bassGain) {
-		bassGain.disconnect();
-		bassGain = null;
-	}
-	if (compGain) {
-		compGain.disconnect();
-		compGain = null;
-	}
-	if (compPan) {
-		compPan.disconnect();
-		compPan = null;
-	}
-	if (backingGain) {
-		backingGain.disconnect();
-		backingGain = null;
-	}
-	if (backingOutput) { backingOutput.disconnect(); backingOutput = null; }
-	if (busCompressor) {
-		busCompressor.disconnect();
-		busCompressor = null;
-	}
+	bus?.dispose();
+	bus = null;
 }
 
 /** Adjust backing track volume at runtime (per-instrument trims ride on top). */

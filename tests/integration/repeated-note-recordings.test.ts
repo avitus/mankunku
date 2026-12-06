@@ -1,13 +1,9 @@
+import { segmentPerformance } from '$lib/audio/segment-performance';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { replayFromAudioBuffer } from '$lib/audio/replay';
 import { trimToPerformance } from '$lib/audio/capture-window';
-import {
-	findReArticulations,
-	getMetronomeBleedOnsets,
-	resolveOnsets,
-	segmentNotes
-} from '$lib/audio/note-segmenter';
+import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
 import type { Phrase } from '$lib/types/music';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -59,12 +55,9 @@ describe.each(['WAV', 'diagnostic'] as const)('2026-10-10 repeated-note recordin
 			transport += trimmed.offset - diag.audio.captureTrimSeconds;
 		}
 		const bleed = getMetronomeBleedOnsets(transport, tempo, duration);
-		const base = resolveOnsets(workletOnsets, readings);
-		const articulations = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
-			readings, [...base, ...articulations].sort((a, b) => a - b), duration,
-			undefined, undefined, undefined, workletOnsets, bleed, articulations, weakReadings
-		);
+		const { detected } = segmentPerformance({
+			readings, duration, workletOnsets, bleedOnsets: bleed, weakReadings
+		});
 		const phrase: Phrase = {
 			id: diag.context.phraseId,
 			name: diag.context.phraseName,

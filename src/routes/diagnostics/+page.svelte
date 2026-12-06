@@ -18,8 +18,7 @@
 	import { getAudioContext, isAudioInitialized } from '$lib/audio/audio-context';
 	import {
 		buildDiagnosticsPayload,
-		decodeToWav,
-		scoringRecordingBlob,
+		loadScoringAudio,
 		fixtureBaseName,
 		replayRecording,
 		triggerDownload,
@@ -85,6 +84,7 @@
 
 	/** A row's replay (`recording-export.ts`), keyed by the recording it belongs to. */
 	interface ReplayState extends RecordingReplay {
+		toWav(): Blob;
 		sessionId: string;
 	}
 
@@ -211,10 +211,16 @@
 		downloading = true;
 		downloadError = null;
 		try {
+			if (replay?.sessionId === rec.sessionId) {
+				await triggerDownload(replay.toWav(), fixtureName(rec));
+				return;
+			}
 			const full = await getRecordingFull(rec.sessionId);
 			if (!full) throw new Error('recording not found');
 
-			const wavBlob = new Blob([await decodeToWav(scoringRecordingBlob(full))], { type: 'audio/wav' });
+			const wavBlob = full.scoringBlob?.size
+				? full.scoringBlob
+				: (await loadScoringAudio(full, isAudioInitialized() ? await getAudioContext() : undefined)).toWav();
 			await triggerDownload(wavBlob, fixtureName(rec));
 		} catch (err) {
 			downloadError = err instanceof Error ? err.message : String(err);

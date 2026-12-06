@@ -61,7 +61,7 @@ Note: Microphone access requires HTTPS in all browsers. Development via `localho
 
 ## Microphone Processing
 
-`startMicCapture()` (`capture.ts`) requests the mic with **`echoCancellation`, `noiseSuppression` and `autoGainControl` all off**, so the pipeline sees the raw signal. Level-based rules depend on that: the capture trim's performance floor (−30 dB) is relative to the take's loudest reading, on the premise that played notes keep a stable level while click bleed scales with the monitor, and the re-articulation tiers read energy dips and step-ups inside a note. With echo cancellation off, speaker playback reaches the mic — metronome bleed is handled inside the scoring pipeline ([Audio Pipeline](../architecture/audio-pipeline.md)), and headphones avoid it altogether.
+`openMicrophone()` (`capture.ts`) requests the mic with **`echoCancellation`, `noiseSuppression` and `autoGainControl` all off**, so the pipeline sees the raw signal. Level-based rules depend on that: the capture trim's performance floor (−30 dB) is relative to the take's loudest reading, on the premise that played notes keep a stable level while click bleed scales with the monitor, and the re-articulation tiers read energy dips and step-ups inside a note. With echo cancellation off, speaker playback reaches the mic — metronome bleed is handled inside the scoring pipeline ([Audio Pipeline](../architecture/audio-pipeline.md)), and headphones avoid it altogether.
 
 ## Known Limitations
 

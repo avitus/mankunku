@@ -2,24 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Mocks ────────────────────────────────────────────────────
 
-/**
- * A fake AnalyserNode whose time-domain reads return a zeroed buffer. Defaults
- * are deliberately NOT the values capture.ts assigns (4096 / 0), so the
- * assertions on them can fail if the assignments are dropped.
- */
-function createMockAnalyser(fftSize = 2048) {
-	const buffer = new Float32Array(fftSize);
-	return {
-		fftSize,
-		smoothingTimeConstant: 0.8,
-		getFloatTimeDomainData: vi.fn((out: Float32Array) => {
-			out.set(buffer);
-		}),
-		connect: vi.fn(),
-		disconnect: vi.fn(),
-		context: { sampleRate: 48000, currentTime: 0 },
-		_buffer: buffer
-	};
+/** Start with browser defaults so the capture's analyser configuration is observable. */
+function createMockAnalyser() {
+	return { fftSize: 2048, smoothingTimeConstant: 0.8 };
 }
 
 function createMockAudioContext(analyserFactory: () => ReturnType<typeof createMockAnalyser>) {
@@ -103,9 +88,9 @@ describe('checkMicPermission', () => {
 	});
 });
 
-describe('startMicCapture', () => {
+describe('openMicrophone', () => {
 	it('calls getUserMedia with correct constraints', async () => {
-		await captureModule.startMicCapture();
+		await captureModule.openMicrophone();
 
 		expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
 			audio: {
@@ -117,7 +102,7 @@ describe('startMicCapture', () => {
 	});
 
 	it('creates AnalyserNode with fftSize 4096', async () => {
-		const capture = await captureModule.startMicCapture();
+		const capture = await captureModule.openMicrophone();
 
 		expect(mockAudioCtx.createAnalyser).toHaveBeenCalled();
 		expect(capture.analyser.fftSize).toBe(4096);
@@ -125,39 +110,47 @@ describe('startMicCapture', () => {
 	});
 
 	it('connects source to analyser', async () => {
-		const result = await captureModule.startMicCapture();
+		const result = await captureModule.openMicrophone();
 		expect(result.source.connect).toHaveBeenCalled();
-	});
-
-	it('returns same capture on second call (idempotent)', async () => {
-		const first = await captureModule.startMicCapture();
-		const second = await captureModule.startMicCapture();
-		expect(first).toBe(second);
 	});
 
 	it('caches nothing when getUserMedia rejects, so a retry prompts again', async () => {
 		const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
 		gum.mockRejectedValueOnce(new DOMException('Permission denied', 'NotAllowedError'));
-		await expect(captureModule.startMicCapture()).rejects.toThrow(/Permission denied/);
-		expect(captureModule.getMicCapture()).toBeNull();
+		await expect(captureModule.openMicrophone()).rejects.toThrow(/Permission denied/);
 
-		const capture = await captureModule.startMicCapture();
+		const capture = await captureModule.openMicrophone();
 		expect(capture).not.toBeNull();
 		expect(gum).toHaveBeenCalledTimes(2);
 	});
 
-	it('re-acquires the microphone after stopMicCapture', async () => {
-		const first = await captureModule.startMicCapture();
-		captureModule.stopMicCapture();
-		const second = await captureModule.startMicCapture();
+	it('re-acquires the microphone after closeMicrophone', async () => {
+		const first = await captureModule.openMicrophone();
+		captureModule.closeMicrophone(first);
+		const second = await captureModule.openMicrophone();
 		expect(second).not.toBe(first);
 		expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2);
 	});
 });
 
 describe('caller-owned microphones', () => {
+	it('stops the late permission grant after its owner cancels', async () => {
+		const controller = new AbortController();
+		const pending = Promise.withResolvers<MediaStream>();
+		const gum = vi.mocked(navigator.mediaDevices.getUserMedia);
+		gum.mockReturnValueOnce(pending.promise);
+		const opening = captureModule.openMicrophone(controller.signal);
+		await vi.waitFor(() => expect(gum).toHaveBeenCalledOnce());
+		controller.abort();
+		const stream = createMockStream();
+		pending.resolve(stream as unknown as MediaStream);
+		await expect(opening).rejects.toMatchObject({ name: 'AbortError' });
+		expect(stream._track.stop).toHaveBeenCalledOnce();
+		expect(mockAudioCtx.createMediaStreamSource).not.toHaveBeenCalled();
+	});
+
 	it.each([true, false])('releases each independent graph when the newer request resolves first: %s', async newerFirst => {
-		const shared = await captureModule.startMicCapture();
+		const room = await import('$lib/audio/room-scoring-state.svelte');
 		const pending = [Promise.withResolvers<MediaStream>(), Promise.withResolvers<MediaStream>()];
 		const gum = vi.mocked(navigator.mediaDevices.getUserMedia);
 		for (const request of pending) gum.mockReturnValueOnce(request.promise);
@@ -167,77 +160,24 @@ describe('caller-owned microphones', () => {
 			pending[index].resolve(streams[index] as unknown as MediaStream);
 			const current = await opening[index];
 			expect(current.stream).toBe(streams[index]);
-			if (index === 0) captureModule.closeMicrophone(current);
+			if (index === 1) {
+				room.beginPracticeRoom(current.source);
+				room.setRoomActive(current.source, true);
+				room.roomInputs.set(current.source, current.analyser);
+			} else {
+				captureModule.closeMicrophone(current);
+			}
 		}
 		expect(streams[0]._track.stop).toHaveBeenCalledOnce();
 		expect(streams[1]._track.stop).not.toHaveBeenCalled();
+		expect(room.roomStatus.active).toBe(true);
 		const active = await opening[1];
+		room.setRoomActive((await opening[0]).source, false);
+		expect(room.roomStatus.active).toBe(true);
+		expect(room.roomInputs.get(active.source)).toBe(active.analyser);
 		captureModule.closeMicrophone(active);
 		expect(active.source.disconnect).toHaveBeenCalledOnce();
 		expect(streams[1]._track.stop).toHaveBeenCalledOnce();
-		expect(captureModule.getMicCapture()).toBe(shared);
-		expect(shared.stream.getTracks()[0].stop).not.toHaveBeenCalled();
-		captureModule.stopMicCapture();
-		expect(shared.stream.getTracks()[0].stop).toHaveBeenCalledOnce();
-	});
-});
-
-describe('stopMicCapture', () => {
-	it('stops all tracks and disconnects source', async () => {
-		const capture = await captureModule.startMicCapture();
-		const track = capture.stream.getTracks()[0];
-
-		captureModule.stopMicCapture();
-
-		expect(track.stop).toHaveBeenCalled();
-		expect(capture.source.disconnect).toHaveBeenCalled();
-	});
-
-	it('sets capture to null', async () => {
-		await captureModule.startMicCapture();
-		captureModule.stopMicCapture();
-		expect(captureModule.getMicCapture()).toBeNull();
-	});
-
-	it('is safe to call when not capturing', () => {
-		expect(() => captureModule.stopMicCapture()).not.toThrow();
-	});
-});
-
-describe('getInputLevel', () => {
-	it('returns 0 when not capturing', () => {
-		expect(captureModule.getInputLevel()).toBe(0);
-	});
-
-	it('returns 0 for silence', async () => {
-		await captureModule.startMicCapture();
-		// Mock buffer is all zeros by default
-		expect(captureModule.getInputLevel()).toBe(0);
-	});
-
-	it('returns scaled RMS for a signal', async () => {
-		const capture = await captureModule.startMicCapture();
-
-		// Inject a known signal into the analyser
-		const analyser = capture.analyser as any;
-		const level = 0.1; // RMS ~0.1
-		analyser.getFloatTimeDomainData = vi.fn((out: Float32Array) => {
-			for (let i = 0; i < out.length; i++) out[i] = level;
-		});
-
-		const result = captureModule.getInputLevel();
-		// RMS of constant 0.1 = 0.1, scaled by *4 = 0.4
-		expect(result).toBeCloseTo(0.4, 1);
-	});
-
-	it('clamps to 1.0', async () => {
-		const capture = await captureModule.startMicCapture();
-		const analyser = capture.analyser as any;
-		analyser.getFloatTimeDomainData = vi.fn((out: Float32Array) => {
-			for (let i = 0; i < out.length; i++) out[i] = 0.5;
-		});
-
-		const result = captureModule.getInputLevel();
-		expect(result).toBe(1); // 0.5 * 4 = 2.0, clamped to 1
+		expect(room.roomStatus.active).toBe(false);
 	});
 });

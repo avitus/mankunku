@@ -10,8 +10,13 @@ import type { PitchReading } from '$lib/audio/pitch-frame';
 import type { ReplayResult } from '$lib/audio/replay';
 import type { RecordingMetadata, RecordingRecord } from '$lib/persistence/audio-store';
 
-const replayFromBlob = vi.fn<(blob: Blob) => Promise<ReplayResult>>();
-vi.mock('$lib/audio/replay', () => ({ replayFromBlob: (blob: Blob) => replayFromBlob(blob) }));
+import { encodeWavMono16 } from '$lib/audio/wav';
+
+const { decodeRecordingBlob, replaySamples } = vi.hoisted(() => ({
+	decodeRecordingBlob: vi.fn(),
+	replaySamples: vi.fn<(samples: Float32Array, sampleRate: number) => Promise<ReplayResult>>()
+}));
+vi.mock('$lib/audio/replay', () => ({ decodeRecordingBlob, replaySamples }));
 
 vi.mock('$lib/audio/note-segmenter', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/audio/note-segmenter')>();
@@ -76,7 +81,8 @@ beforeEach(() => {
 	vi.mocked(segmenter.findReArticulations).mockClear();
 	vi.mocked(segmenter.getMetronomeBleedOnsets).mockClear();
 	vi.mocked(segmenter.segmentNotes).mockClear();
-	replayFromBlob.mockResolvedValue(rawReplay());
+	decodeRecordingBlob.mockReset().mockResolvedValue({ sampleRate: 48000, getChannelData: () => new Float32Array([0.25]) });
+	replaySamples.mockImplementation(async (_, sampleRate) => ({ ...rawReplay(), sampleRate }));
 });
 
 describe('replayRecording', () => {
@@ -137,14 +143,23 @@ describe('replayRecording', () => {
 	});
 });
 
-it('replays the microphone sidecar, while legacy recordings retain their mixed source', async () => {
+it('replays the scoring WAV at its capture rate and exports the exact stored bytes', async () => {
 	const take = record({ scoringAudio: 'microphone' });
-	take.scoringBlob = new Blob(['mic']);
-	await replayRecording(take);
-	expect(replayFromBlob).toHaveBeenLastCalledWith(take.scoringBlob);
+	take.scoringBlob = new Blob([encodeWavMono16(new Float32Array([-0.5]), 44100)], { type: 'audio/wav' });
+	const replay = await replayRecording(take, { sampleRate: 48000 } as AudioContext);
+	expect(decodeRecordingBlob).not.toHaveBeenCalled();
+	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100);
+	expect(replay.sampleRate).toBe(44100);
+	expect(replay.toWav()).toBe(take.scoringBlob);
+});
+
+it('uses one decode for both halves of a historical scoring export', async () => {
 	const legacy = record({});
-	await replayRecording(legacy);
-	expect(replayFromBlob).toHaveBeenLastCalledWith(legacy.blob);
+	const replay = await replayRecording(legacy);
+	const wav = new DataView(await replay.toWav().arrayBuffer());
+	expect(decodeRecordingBlob).toHaveBeenCalledExactlyOnceWith(legacy.blob, undefined);
+	expect(wav.getUint32(24, true)).toBe(replay.sampleRate);
+	expect(wav.getInt16(44, true)).toBe(Math.trunc(0.25 * 32767));
 });
 
 it('never silently scores the listening mix when new microphone audio is missing', async () => {

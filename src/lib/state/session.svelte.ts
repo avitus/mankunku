@@ -8,7 +8,6 @@ export const session = $state<{
 	tempo: number;
 	isLoadingInstrument: boolean;
 	micPermission: MicPermissionState;
-	inputLevel: number;
 	currentPitchMidi: number | null;
 	currentPitchCents: number;
 	currentClarity: number;
@@ -23,7 +22,6 @@ export const session = $state<{
 	tempo: 100,
 	isLoadingInstrument: false,
 	micPermission: 'prompt',
-	inputLevel: 0,
 	currentPitchMidi: null,
 	currentPitchCents: 0,
 	currentClarity: 0,

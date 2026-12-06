@@ -1,7 +1,7 @@
 import type { Sampler, Scheduler } from 'smplr';
-import { DRUM_ARTICULATIONS, DRUM_FAMILY_BY_VOICE, type DrumBufferName } from './sample-maps';
+import { drumBufferForVelocity, DRUM_ARTICULATIONS, DRUM_FAMILY_BY_VOICE, type DrumBufferName } from './sample-maps';
 import type { DrumVoice } from './backing-styles';
-import { BACKING_BASE_TRIMS, type BackingMixLevels, type DrumFamily } from './backing-mix';
+import { BACKING_BASE_TRIMS, voiceVelocity, type BackingMixLevels, type DrumFamily } from './backing-mix';
 import { SAMPLE_OPTIONS, SAMPLE_CHANNEL_REFERENCE, BACKING_INPUT_REFERENCE, BACKING_OUTPUT_REFERENCE, MIXER_DEFAULTS } from './mixer-policy';
 
 export const DRUM_VOICES = Object.keys(DRUM_ARTICULATIONS) as DrumVoice[];
@@ -41,6 +41,12 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
   }
   await Promise.all([...Object.values(samplers), ...(countoff ? [countoff] : [])].map(s=>s.load));
   return { samplers, countoff, dispose,
+  /** Select the articulation before gain faders, retaining cancellation for rolling hits. */
+  trigger(voice: DrumVoice, velocity: number, time: number, stopId?: string) {
+   const note = drumBufferForVelocity(voice, velocity);
+   if (!buffers[note]) return;
+   return samplers[voice].start({ note, velocity: Math.round(voiceVelocity(velocity, 1) * 127), time, ...(stopId === undefined ? {} : { stopId }) });
+  },
   /** Apply amplitude faders; offline setup is immediate, live edits are smoothed. */
   setMix(mix: BackingMixLevels, immediate = false) {
    for (const voice of DRUM_VOICES) {

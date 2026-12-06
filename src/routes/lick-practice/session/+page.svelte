@@ -88,7 +88,7 @@
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { scoreFluency } from '$lib/scoring/fluency';
 	import { getTrickById, transposeTrickContext } from '$lib/tricks';
-	import { resolveOnsets, segmentNotes, findReArticulations } from '$lib/audio/note-segmenter';
+	import { segmentPerformance } from '$lib/audio/segment-performance';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { durationThroughLastReading } from '$lib/audio/capture-window';
 	import { filterBleed } from '$lib/audio/bleed-filter';
@@ -146,7 +146,6 @@
 	let micCapture: MicCapture | null = null;
 	let pitchDetector: PitchDetectorHandle | null = null;
 	let onsetDetector: OnsetDetectorHandle | null = null;
-	let levelInterval: ReturnType<typeof setInterval> | null = null;
 	let timerInterval: ReturnType<typeof setInterval> | null = null;
 	let beatAnimFrame: number | null = null;
 	// Per-window mic+playback recorder. Lifecycle: created when a recording
@@ -493,14 +492,14 @@
 		};
 	}
 
+	/** Prepare one microphone per session and release acquisitions from superseded starts. */
 	async function ensureMicCapture(generation: number): Promise<boolean> {
 		if (!captureModule) return false;
 		if (micCapture) return true;
 		try {
-			const capture = await captureModule.startMicCapture();
+			const capture = await captureModule.openMicrophone();
 			if (!setupIsCurrent(generation)) {
-				// A newer setup may already own this shared capture.
-				if (micCapture !== capture && captureModule.getMicCapture() === capture) captureModule.stopMicCapture();
+				captureModule.closeMicrophone(capture);
 				return false;
 			}
 			micCapture = capture;
@@ -512,9 +511,7 @@
 			// End Session also cancels setup while this route remains mounted.
 			// stopAll has released this capture; do not touch a newer setup.
 			if (!setupIsCurrent(generation)) return false;
-			levelInterval = setInterval(() => {
-				captureModule!.getInputLevel();
-			}, 50);
+
 			if (onsetModule && !onsetDetector) {
 				try {
 					const onset = await onsetModule.createOnsetDetector(
@@ -1338,7 +1335,6 @@
 		// /diagnostics replays this window over the same rule.
 		const recordingDuration = durationThroughLastReading(rebased);
 
-		const baseOnsets = resolveOnsets(workletOnsets, rebased);
 		const bleedOnsets = resolveBleedEvidence({
 			schedule: window.schedule,
 			backingTrackEnabled: settings.backingTrackEnabled,
@@ -1349,9 +1345,13 @@
 			metronomeGridOriginSeconds: window.metronomeGridOriginSeconds,
 			recordingDuration
 		});
-		const articulationOnsets = findReArticulations(rebased, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(rebased, onsets, recordingDuration, undefined, undefined, undefined, workletOnsets, bleedOnsets, articulationOnsets, rebasedWeak);
+		const { detected } = segmentPerformance({
+			readings: rebased,
+			duration: recordingDuration,
+			workletOnsets,
+			bleedOnsets,
+			weakReadings: rebasedWeak
+		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.recordingTransportSeconds)
 			: null;
@@ -1511,13 +1511,7 @@
 			const metronomeForSave = settings.metronomeEnabled;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
-			const backingOnsetsForSave =
-				settings.backingTrackEnabled && windowForSave.schedule
-					? windowForSave.schedule.bleedEventsIn(
-							windowForSave.recordingTransportSeconds,
-							recordingDuration
-						)
-					: undefined;
+			const backingOnsetsForSave = settings.backingTrackEnabled && windowForSave.schedule ? bleedOnsets : undefined;
 			const supabaseForSave = supabase;
 			const userIdForSave = user?.id;
 			// The live detectors' view of this window, on the audio clock from
@@ -1697,13 +1691,12 @@
 		}
 		// Clear polling intervals
 		if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
-		if (levelInterval) { clearInterval(levelInterval); levelInterval = null; }
 		// Dispose onset detector
 		onsetDetector?.dispose();
 		onsetDetector = null;
 		// Release microphone
 		if (micCapture) {
-			captureModule?.stopMicCapture();
+			captureModule?.closeMicrophone(micCapture);
 			micCapture = null;
 		}
 	}

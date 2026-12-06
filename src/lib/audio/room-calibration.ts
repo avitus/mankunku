@@ -1,6 +1,6 @@
 import type { MicCapture } from './capture';
 import { getMasterGain, getNativeAudioContext } from './audio-context';
-import { ownRoomGraph, roomChecks, roomInputs, roomStatus } from './room-scoring-state.svelte';
+import { ownRoomGraph, roomChecks, roomInputs, setRoomActive } from './room-scoring-state.svelte';
 import { speakerJournalScope, speakerCaptureUntil, recordSpeakerCheck, type SpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import type { RoomFilter, RoomSamples, RoomSession, RoomTimingCheck } from './room-filter';
 import { loadWorklet } from './load-worklet';
@@ -147,7 +147,7 @@ export async function calibrateRoom(
 		!ctx.audioWorklet ||
 		ctx.sampleRate > 96000
 	) {
-		if (!soundCheck) roomStatus.active = false;
+		if (!soundCheck) setRoomActive(source, false);
 		report(request.mode === 'practice' ? 'practice' : 'sound-check', 'unsupported-input');
 		return;
 	}
@@ -156,7 +156,7 @@ export async function calibrateRoom(
 	const filter = soundCheck ? undefined : restoreProfile(snapshot, setup, ctx.sampleRate);
 	if (!soundCheck && !filter) {
 		report('practice', filter === null ? 'saved-rejection' : 'no-matching-profile');
-		roomStatus.active = false;
+		setRoomActive(source, false);
 		return;
 	}
 	const mixerMaster = getMasterGain() as GainNode & { _nativeAudioNode?: GainNode };
@@ -184,7 +184,7 @@ export async function calibrateRoom(
 	function bypass(): void {
 		clearTimeout(expiry);
 		if (inverse) inverse.gain.value = 0;
-		if (!soundCheck) roomStatus.active = false;
+		if (!soundCheck) setRoomActive(source, false);
 	}
 	function invalidate(): void {
 		sound?.stop();
@@ -316,10 +316,11 @@ export async function calibrateRoom(
 		capture.analyser = pitch;
 		roomInputs.set(source, output);
 
+		/** Apply the verified inverse response until it expires or this capture closes. */
 		function enable(gain: number): void {
 			clearTimeout(expiry);
 			inverse!.gain.value = -gain;
-			roomStatus.active = true;
+			setRoomActive(source, true);
 			expiry = setTimeout(() => {
 				bypass();
 				report('practice', 'expired');
@@ -428,7 +429,7 @@ export async function calibrateRoom(
 			}
 		};
 		roomChecks.set(source, { measure: verifyListen, cancel: () => { listen?.abort(); bypass(); } });
-		roomStatus.active = false;
+		setRoomActive(source, false);
 	} catch (error) {
 		if (!life.signal.aborted) {
 			report(soundCheck ? 'sound-check' : 'practice', error instanceof Error ? error.message : 'unavailable');

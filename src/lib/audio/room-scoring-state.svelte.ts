@@ -1,6 +1,19 @@
 const key = 'mankunku.speaker-room-correction.v1';
 let temporaryPreference: boolean | undefined;
 export const roomStatus = $state({ active: false });
+let practiceSource: MediaStreamAudioSourceNode | undefined;
+
+/** Show correction status for the microphone that started the current practice session. */
+export function beginPracticeRoom(source: MediaStreamAudioSourceNode): void {
+	practiceSource = source;
+	roomStatus.active = false;
+}
+
+/** Ignore calibration callbacks from an earlier microphone. */
+export function setRoomActive(source: MediaStreamAudioSourceNode, active: boolean): void {
+	if (practiceSource === source) roomStatus.active = active;
+}
+
 /** Explicit browser preference. Backing enables correction by default. */
 export function roomPreference(): boolean | undefined {
 	if (temporaryPreference !== undefined) return temporaryPreference;
@@ -45,5 +58,8 @@ export function releaseRoomGraph(source: MediaStreamAudioSourceNode): void {
 	cleanups.delete(source);
 	roomInputs.delete(source);
 	roomChecks.delete(source);
-	roomStatus.active = false;
+	if (practiceSource === source) {
+		practiceSource = undefined;
+		roomStatus.active = false;
+	}
 }

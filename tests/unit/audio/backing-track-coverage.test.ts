@@ -533,6 +533,10 @@ describe('playBackingHitsNow', () => {
 		// scheduleNextPhrase's deferred disposeBackingParts would silence any
 		// Part-scheduled tail.
 		const mod = await import('$lib/audio/backing-track');
+		const { initAudio } = await import('$lib/audio/audio-context');
+		const ctx = await initAudio();
+		vi.mocked(ctx.decodeAudioData).mockImplementation(async () => ({}) as AudioBuffer);
+		vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(null, { status: url.includes('crossstick') ? 404 : 200 })));
 		await mod.loadBackingInstruments('piano');
 		/** The fake instruments of one smplr class, in construction order. */
 		const only = (kind: string) => instruments.filter((i) => i.kind === kind);
@@ -565,6 +569,15 @@ describe('playBackingHitsNow', () => {
 		expect(drumAt('kick').start).toHaveBeenCalledWith(
 			expect.objectContaining({ note: drumBufferForVelocity('kick', 0.3), time: 12.5 })
 		);
+		const stop = vi.fn();
+		drumAt('ride').start.mockReturnValueOnce(stop);
+		const release = mod.playBackingHitsNow([
+			{ kind: 'drum', drum: 'crossstick', velocity: 1 },
+			{ kind: 'drum', drum: 'ride', velocity: 0.5 }
+		], 13, 'owned');
+		expect(drumAt('ride').start).toHaveBeenLastCalledWith(expect.objectContaining({ time: 13, stopId: 'owned:1' }));
+		release();
+		expect(stop).toHaveBeenCalledOnce();
 		expect(drumAt('crossstick').start).not.toHaveBeenCalled();
 	});
 

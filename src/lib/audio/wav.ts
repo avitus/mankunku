@@ -31,3 +31,22 @@ export function encodeWavMono16(samples: Float32Array, sampleRate: number): Arra
 	}
 	return buffer;
 }
+
+/** Read the fixed PCM format written by encodeWavMono16 without device resampling. */
+export function decodeWavMono16(buffer: ArrayBuffer): { samples: Float32Array; sampleRate: number } {
+	const view = new DataView(buffer);
+	// Internal scoring captures use the 44-byte header emitted above.
+	/** Read a four-byte RIFF chunk identifier. */
+	const tag = (offset: number) => String.fromCharCode(...new Uint8Array(buffer, offset, 4));
+	if (buffer.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE' || tag(12) !== 'fmt '
+		|| view.getUint32(16, true) !== 16 || view.getUint16(20, true) !== 1
+		|| view.getUint16(22, true) !== 1 || view.getUint16(34, true) !== 16 || tag(36) !== 'data') {
+		throw new Error('Invalid microphone PCM WAV header.');
+	}
+	const sampleRate = view.getUint32(24, true);
+	const size = view.getUint32(40, true);
+	if (!sampleRate || size % 2 || size > buffer.byteLength - 44) throw new Error('Invalid microphone PCM WAV data.');
+	const samples = new Float32Array(size / 2);
+	for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(44 + i * 2, true) / 32768;
+	return { samples, sampleRate };
+}
