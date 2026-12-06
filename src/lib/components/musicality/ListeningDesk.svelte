@@ -13,6 +13,7 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
+   trialPanel?: import('svelte').Snippet;
    shownSession: ListeningTuneSession | null;
    tuneId: string;
    shownBookEntries: {id: string; title: string}[];
@@ -34,7 +35,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -57,15 +58,18 @@
     <button class="guide" data-testid="listening-latest-guide" onclick={loadGuide} disabled={busy || guideLoaded}>
       {guideLoaded ? '✓ Guide loaded' : 'Load latest guide'}
     </button>
-    {#if busy}
-      <button class="play" data-testid="listening-stop" onclick={stop}>■ Stop</button>
-    {:else}
-      <button class="play" data-testid="listening-play" onclick={play} disabled={!!unavailable}>{snapshot.generated ? '↻ Replay' : '▶ Listen'}</button>
+    {#if !trialPanel}
+      {#if busy}
+        <button class="play" data-testid="listening-stop" onclick={stop}>■ Stop</button>
+      {:else}
+        <button class="play" data-testid="listening-play" onclick={play} disabled={!!unavailable}>{snapshot.generated ? '↻ Replay' : '▶ Listen'}</button>
+      {/if}
     {/if}
   </div>
 </header>
 {#if snapshot.error}<p class="alert" role="alert">{snapshot.error}</p>{/if}
 {#if unavailable}<p class="alert" role="status">{unavailable}</p>{/if}
+{#if trialPanel}{@render trialPanel()}{/if}
 <div class="workspace">
   <div class="score">
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}
@@ -76,11 +80,11 @@
       {#each instruments as name}
         {@const decision = decisions.find(d => d.instrument === name)}
         <PlayerPart part={name} title={name === 'piano' ? keyboardLabel : name === 'bass' ? 'Bass' : 'Drums'}
-          {style} {decision} generated={snapshot.generated} barIndex={displayBarIndex}
+          {style} {decision} generated={trialPanel ? null : snapshot.generated} barIndex={displayBarIndex}
           ppq={snapshot.ppq} {location} />
       {/each}
     </section>
-    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
+    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={!!trialPanel || snapshot.status === 'loading'} signal={trialPanel ? null : snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
   </aside>
 </div>
 

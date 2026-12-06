@@ -6,9 +6,23 @@ All work on how drums, bass and piano respond to the soloist belongs to Musicali
 
 This companion specification extends the original Musicality requirements for [ensemble interaction](/musicality#S26), [soloist listening](/musicality#S27), [response logic](/musicality#S28) and [human evaluation](/musicality#S47). The first live target is a finite 4/4 Swing tune in Freestyle with headphones. Musicality owns the listening criteria, response vocabulary and review workflow. Tune Practice owns the player's recording controls and transport.
 
+## Test repertoire and listening prompts
+
+Rotate new Musicality listening trials through **Mankunku Blues**, **Rhythm Changes** and **Fly Me to the Moon** as the musical question permits. Keep both passes of a comparison on the same tune. Start each guide with a short listening instruction that names the solo cue, the responding player, the bar and the sound to follow. Keep pass identity hidden until the listener has heard both versions and chosen a preference.
+
+## 0.45.0 · Does the drummer give the sax room?
+
+Open the [Blues drum trial](/musicality#guide-blues-drum-space) or choose **Load latest guide** on the listening desk. Each pass is one 12-bar solo chorus of Mankunku Blues in F at 120 BPM. Both use the same recorded performance from the app’s tenor sax sampler, including its 62% swing and articulation. The written line and the moving bar highlight follow that performance.
+
+**Listen for the snare in bar 5.** Follow the two bars of eighth notes in bars 2–3, then tap with the cymbal. In bar 5 listen on the “and” of one and on four. Does leaving those snare accents out give the sax more room? Does the groove still carry? Listen to A and B in either order. Mark any moment, add a note, and choose A, B, Tie or Unsure. **Save verdict and reveal** identifies the responsive pass and shows the measured attack counts and the bar that changed. The verdict and labelled marks go into the existing local listening feedback archive in the detailed studio.
+
+The rolling player reads the isolated sampled audio through the pitch detector and solo observer as the audio clock advances. Two adjacent active bars with at least six measured attacks each and confidence of at least 0.7 allow the drummer to omit optional snare or kick commentary at the first available bar. Bar 4 is already committed when bar 3 closes. The original arrangement supplies both passes’ bass, piano, cymbal time and arranged accents. The control withholds the cue. A late or ambiguous observation produces no change. This trial uses a fixed dry input and a fixed mix for the comparison. Live microphone and spill trials follow separately.
+
+The tenor performance uses the app’s [MTG Solo Sax samples and attribution](/samples/tenor-sax/ATTRIBUTION.md). The next repertoire choice is Rhythm Changes.
+
 ## Play the written solo on Musicality
 
-On the normal [Musicality desk](/musicality#soloist-example), choose **Load latest guide** for the 0.44 series, or choose **Synthetic sax solo** from the tune list. The direct link loads the guide. The score shows a 12-bar opening, a 12-bar sax solo and a 12-bar return. Press **Listen**. The sax enters in performed bar 13 and finishes before bar 25. Follow the concert A from solo bar 5 into bar 6 as the chord changes beneath it. Bars 7–8 of the solo are rests. The moving highlight, band cards, faders and detailed bar review use the normal performance clock. The guide uses the practice melody player and the selected tenor, alto or soprano sax samples. Other instrument settings use tenor for this sax part. In Swing, the melody follows the player’s swing setting. Straight and bossa use even eighths. Key and tempo changes in the detailed studio apply to the line and its notation.
+On the normal [Musicality desk](/musicality#soloist-example), choose **Synthetic sax solo** from the tune list. The direct link loads the guide. The score shows a 12-bar opening, a 12-bar sax solo and a 12-bar return. Press **Listen**. The sax enters in performed bar 13 and finishes before bar 25. Follow the concert A from solo bar 5 into bar 6 as the chord changes beneath it. Bars 7–8 of the solo are rests. The moving highlight, band cards, faders and detailed bar review use the normal performance clock. The guide uses the practice melody player and the selected tenor, alto or soprano sax samples. Other instrument settings use tenor for this sax part. In Swing, the melody follows the player’s swing setting. Straight and bossa use even eighths. Key and tempo changes in the detailed studio apply to the line and its notation.
 
 This guide plays the current rhythm section alongside the written sax line. To assess a causal change from the solo, use the matched recordings below.
 

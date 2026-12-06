@@ -1,10 +1,14 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import DrumSpaceTrial from './DrumSpaceTrial.svelte';
+ import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
+ import type { ListeningMark } from '$lib/musicality/listening-feedback';
+ import { BLUES_DRUM_SPACE, DRUM_SPACE_RECIPE } from '$lib/musicality/scenarios/blues-drum-space';
  import ListeningDesk from './ListeningDesk.svelte';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
- import type { BackingMixLevels } from '$lib/audio/backing-mix';
+ import { DEFAULT_BACKING_MIX, type BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
  import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
  import { createListeningFeedback, readListeningFeedback, saveListeningFeedback, serializeListeningFeedback, type ListeningFeedback } from '$lib/musicality/listening-feedback';
@@ -40,6 +44,10 @@
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'blues-drum-space') {
+   tuneId = BLUES_DRUM_SPACE.id; key = BLUES_DRUM_SPACE.key; style = 'swing'; tempo = DRUM_SPACE_RECIPE.tempo; solos = 1;
+   energySeed = DRUM_SPACE_RECIPE.seed; keyboard = 'piano'; ending = 'continue'; return;
+  }
   if (example === 'synthetic-sax') {
    tuneId = 'scenario-synthetic-sax'; key = 'C'; style = 'swing'; tempo = 120; solos = 1; energySeed = 0; ending = 'continue';
    return;
@@ -209,10 +217,11 @@
  const decisions = $derived(selectedReviewBar === null ? playbackDecisions : decisionsAt(selectedReviewBar));
  const performanceArc = $derived(decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
- function passName(index:number):string { return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
+ function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
  function clearTake() { selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  function changeTune() {
+  if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
   key=source?.key && PITCH_CLASSES.includes(source.key) ? source.key : 'C';
@@ -239,12 +248,19 @@
   void page.data.session?.expires_at;
   untrack(()=>book.refresh(accountId));
  });
- async function play() {
+ async function play(trial?: DrumSpaceCondition) {
   if(!session || endingUnavailable || tempoUnavailable) return;
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  await player.start({...(captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+  await player.start({...(trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:trial ? { ...DEFAULT_BACKING_MIX } : {...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+ }
+ function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
+  if (!takeSession || (page.data.user?.id ?? null) !== getLastUserId() || takeScope !== JSON.stringify([getLastUserId(), getScopeGeneration()])) return false;
+  try {
+   const record = createListeningFeedback({ playback: take, session: takeSession, buildVersion, marks: trialMarks, note, verdict: rating });
+   feedback = saveListeningFeedback(localStorage, record); return true;
+  } catch { return false; }
  }
  function mark() { if(selectedReviewBar === null && snapshot.barIndex !== null) {marks=[...marks.slice(-49),{barIndex:snapshot.barIndex,elapsedBeats:snapshot.elapsedBeats,note:note.trim()}];note='';} }
  function markMoment() { mark();if(notesPanel) notesPanel.open=true; }
@@ -313,13 +329,17 @@
    </ul></details>
   {/if}
 {/snippet}
-{#if !detailed}
+{#snippet trialPanel()}
+ <DrumSpaceTrial {snapshot} {play} stop={() => player.stop()} save={saveTrial} />
+{/snippet}
+{#if !detailed || selectedExample === 'blues-drum-space'}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
-  {play} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
-  {snapshot} {displayBarIndex} {cues} {energySeed} {decisions} style={decisionStyle}
+  trialPanel={selectedExample === 'blues-drum-space' ? trialPanel : undefined}
+  play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
+  {snapshot} {displayBarIndex} {cues} {energySeed} decisions={selectedExample === 'blues-drum-space' ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
-  {keyboardLabel} {monitorMix} {changeMix} />
+  {keyboardLabel} monitorMix={selectedExample === 'blues-drum-space' ? DEFAULT_BACKING_MIX : monitorMix} {changeMix} />
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
@@ -339,7 +359,7 @@
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
-    {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={play} disabled={!admission.ok||!!endingUnavailable||!!tempoUnavailable}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
+    {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={() => play()} disabled={!admission.ok||!!endingUnavailable||!!tempoUnavailable}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
     <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · Rhythm section only</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
     <span class="tempo-readout">{tempo}<small>BPM</small></span>
    </section>
@@ -350,6 +370,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p><button class="release-example" onclick={() => loadReleaseExample('blues-drum-space')} disabled={busy}>Load 0.45 Blues drum trial ↗</button> · Follow the sax run into the snare accents in bar 5.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('synthetic-sax')} disabled={busy}>Load 0.44 synthetic sax solo ↗</button> · Follow the written line in the solo chorus.</p>
     <p><button class="release-example" data-testid="listening-extended-fill" onclick={() => loadReleaseExample('extended-fill')} disabled={busy}>Load 0.43 drum fill ↗</button> · All the Things You Are · Straight. Tap four with the bass in bar 51. Hear snare–kick–snare spread evenly across bar 52, then catch the bridge on one in bar 53. The fill returns in bar 72 to bring back the head in bar 73.</p>
     <p><button class="release-example" data-testid="listening-ride-form" onclick={() => loadReleaseExample('ride-form')} disabled={busy}>Load 0.42 ride guide ↗</button> · All the Things You Are · S17.1 and S19/D20. Listen to the closed hat on Cmaj7 in head bar 7. It carries through bar 9. The ride opens up at the bridge in bar 17 and the hat returns in bar 25.</p>

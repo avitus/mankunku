@@ -2598,3 +2598,11 @@ The [0.44 guide](/musicality#soloist-example) follows the 0.43 drum-fill release
 ## 5 December 2026 — 0.44.1 sax playback and swing
 
 The live guide now plays the written chorus through the practice sax sampler and phrase scheduler. The 0.44.0 guide rendered a single oscillator buffer with even eighths. At the default swing of 0.62 and 120 BPM, the run in solo bars 2–3 now places offbeats about 310 ms after the preceding beat, with the usual melodic timing variation. The held A is one sampled attack across both chords. The prerecorded diagnostic comparisons retain their original input and timing.
+
+## 5 December 2026 — 0.45.0 Blues drum response
+
+The [blind Blues trial](/musicality#guide-blues-drum-space) at engine `ac037909` uses a single 12-bar chorus and a fixed sampled tenor performance. Follow the sax run in bars 2–3. In bar 5 listen for the two snare strokes on the “and” of one and on four, with the cymbal carrying time. The first mutable bar after the two observed windows is bar 5. Only optional kit commentary can drop out. Removing the second busy bar from the same PCM makes the drummer retain both strokes.
+
+The desk randomizes the listening pass, supports marks and comments, and saves the listener’s verdict before disclosing the observed cue and response. A human verdict is pending. The synthetic-sax rehearsal and earlier labelled comparison are still available. Use Rhythm Changes next and Fly Me to the Moon after that when the musical question fits.
+
+The fixed dry stem was recorded through the usual tenor sampler and melody expression chain with the 0.44 swing timing. To recapture a candidate, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium`. The diagnostic uses the detailed studio's editable rehearsal, writes the dry WAV into the sandbox artifacts and leaves the published pair intact. The regression in `tests/unit/musicality/blues-drum-space.test.ts` measures the published PCM against the rolling arrangement.

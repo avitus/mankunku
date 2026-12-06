@@ -1,0 +1,37 @@
+import { expect, test } from './fixtures/test';
+import { requireRealtimeAudio } from './fixtures/realtime-audio';
+import { seedOnboardedAnonymous } from './fixtures/storage';
+import { stubCdnInstrumentSamples } from './fixtures/audio';
+
+test('hears both Blues passes before rating, revealing and saving the measured drum response', async ({ page, browserName }, info) => {
+	requireRealtimeAudio(page);
+	test.setTimeout(150_000);
+	await seedOnboardedAnonymous(page);
+	await stubCdnInstrumentSamples(page);
+	await page.setViewportSize({ width: 768, height: 850 });
+	await page.goto('/musicality#guide-blues-drum-space');
+	const trial = page.getByRole('region', { name: 'Blind drum listening trial' });
+	await expect(trial.getByRole('heading')).toHaveText('Listen for the snare in bar 5');
+	await expect(page.getByTestId('listening-score').locator('text[data-marker-id="listening-cue-5"]')).toHaveText('Snare?');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	await page.setViewportSize({ width: browserName === 'webkit' ? 390 : 1280, height: 850 });
+	await expect(trial.getByRole('button', { name: 'Listen to A' })).toBeInViewport();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	await page.screenshot({ path: info.outputPath('blues-trial.png') });
+	await trial.getByRole('button', { name: 'Listen to B' }).click();
+	await expect(trial.getByRole('status')).toContainText('Pass B · Bar 5', { timeout: 60_000 });
+	await trial.getByRole('button', { name: 'Mark moment' }).click();
+	await trial.getByRole('textbox').fill('Follow the ride here.');
+	await expect(trial.getByRole('status')).toHaveText('Pass B heard', { timeout: 35_000 });
+	await expect(trial.getByRole('combobox')).toHaveCount(0);
+	await trial.getByRole('button', { name: 'Listen to A' }).click();
+	await expect(trial.getByRole('status')).toHaveText('Both passes heard', { timeout: 55_000 });
+	await trial.getByRole('combobox').selectOption('Tie');
+	await trial.getByRole('button', { name: 'Save verdict and reveal' }).click();
+	await expect(page.getByTestId('drum-space-reveal')).toContainText('left out 2 strokes in bar 5');
+	await expect(page.getByTestId('drum-space-reveal')).toContainText(/Optional snare strokes in that bar: (A 0, B 2|A 2, B 0)/);
+	await expect(page.getByTestId('drum-space-reveal')).toContainText('Saved in listening feedback.');
+	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('mankunku:musicality-listening-feedback:v1') ?? '[]'));
+	expect(JSON.stringify(stored)).toContain('Pass B. Follow the ride here.');
+	expect(JSON.stringify(stored)).toContain('Preference: Tie');
+});
