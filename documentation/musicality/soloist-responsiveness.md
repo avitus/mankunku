@@ -38,6 +38,16 @@ Open the [varied snare guide](/musicality#guide-fly-snare-variation) or select *
 
 **Listening result.** The listener liked the varied snare replies in this guide. The next tune in the rotation is Mankunku Blues.
 
+## Four-note exchange on Mankunku Blues
+
+Open the [four-note exchange](/musicality#four-note-exchange) and press **Listen**. Follow the fourth sax note into the piano’s answer, then listen for the bass to catch it when the sax repeats.
+
+The trio opens with a bar of time at 104 BPM. The tenor calls in bars 2 and 4. Listen for four piano attacks in bar 3, with the line on top of a quieter chord, then four bass plucks in bar 5. The bassist uses beat four to approach the next downbeat. **Change the ending** plays the descending ending twice. **Change the rhythm** moves the third attack from beat two to its swung offbeat. Each take has its own replay, download and reveal.
+
+Under **Try it with your horn**, use headphones and select **Record with microphone**. Play a short four-note phrase, breathe, then repeat it. The listener follows the pitches and attack spacing from the input signal. The rolling scheduler checks for a breath when it prepares the next bar. The handoff remembers a reply after measuring signal from the responding instrument on all four attacks. A continued line leaves the band keeping time. The microphone enters the take recorder alongside the band. The replay stays in this view until the next take or navigation. Download it to keep it.
+
+The [19-second opening recording](/musicality/four-note-exchange/opening.mp3) comes from the desk’s stereo recorder. The tenor uses [MTG Solo Sax samples](/samples/tenor-sax/ATTRIBUTION.md).
+
 ## Play the written solo on Musicality
 
 On the normal [Musicality desk](/musicality#soloist-example), choose **Synthetic sax solo** from the tune list. The direct link loads the guide. The score shows a 12-bar opening, a 12-bar sax solo and a 12-bar return. Press **Listen**. The sax enters in performed bar 13 and finishes before bar 25. Follow the concert A from solo bar 5 into bar 6 as the chord changes beneath it. Bars 7–8 of the solo are rests. The moving highlight, band cards, faders and detailed bar review use the normal performance clock. The guide uses the practice melody player and the selected tenor, alto or soprano sax samples. Other instrument settings use tenor for this sax part. In Swing, the melody follows the player’s swing setting. Straight and bossa use even eighths. Key and tempo changes in the detailed studio apply to the line and its notation.

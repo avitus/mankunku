@@ -2,9 +2,14 @@
 import type { BackingTrackSchedule } from './backing-track-schedule';
 import { initAudio } from './audio-context';
 import { createOctaveStabilizer, detectFrame } from './pitch-frame';
-import { createSoloObserver, type SoloObservationWindow, type SoloObserver, type SoloObserverConfig } from './solo-observer';
+import { createSoloObserver, type SoloObservationWindow, type SoloObserver, type SoloObserverConfig, type SoloObservationFrame } from './solo-observer';
 
 export interface SoloListenerOptions extends SoloObserverConfig {
+	/** Optional isolated input, borrowed for this take. */
+	input?: AudioNode;
+	/** An owned mic can feed a recorder without another permission request or input clock. */
+	onMicrophone?(source: MediaStreamAudioSourceNode): void;
+	onFrame?(frame: SoloObservationFrame): void;
 	/** Map this exact audio-clock instant to performance seconds; null before playback. */
 	getPositionSeconds(contextTime: number): number | null;
 	/** Null means unavailable evidence, not a known silent backing track. */
@@ -56,7 +61,7 @@ interface CaptureRun {
 	observer: SoloObserver;
 	context: AudioContext | null;
 	stream: MediaStream | null;
-	source: MediaStreamAudioSourceNode | null;
+	source: AudioNode | null;
 	analyser: AnalyserNode | null;
 	frameId: number | null;
 	lastFrameTime: number;
@@ -74,6 +79,8 @@ export function createSoloListener(
 	dependencies: Partial<SoloListenerDependencies> = {}
 ): SoloListener {
 	const deps = { ...defaults, ...dependencies };
+	// Short swung upbeats need a shorter analysis window than bar-density estimates.
+	const size = options.onFrame ? 2048 : FFT_SIZE;
 	const duration = options.totalBars * options.beatsPerBar * 60 / options.tempo;
 	let current: CaptureRun | null = null;
 	const isCurrent = (run: CaptureRun) => current === run && run.active;
@@ -88,7 +95,10 @@ export function createSoloListener(
 		run.frameId = null;
 		// A disconnected device may throw while releasing one node. Always
 		// continue releasing the other node and every owned track.
-		try { run.source?.disconnect(); } catch { /* Already disconnected. */ }
+		try {
+			if (!options.input) run.source?.disconnect();
+			else if (run.analyser) run.source?.disconnect(run.analyser);
+		} catch { /* Already disconnected. */ }
 		try { run.analyser?.disconnect(); } catch { /* Already disconnected. */ }
 		run.source = null;
 		run.analyser = null;
@@ -115,19 +125,25 @@ export function createSoloListener(
 
 	async function acquire(run: CaptureRun): Promise<void> {
 		try {
-			const [context, detector] = await Promise.all([deps.initAudio(), deps.createDetector(FFT_SIZE)]);
+			const [context, detector] = await Promise.all([deps.initAudio(), deps.createDetector(size)]);
 			if (!isCurrent(run)) return;
 			run.context = context;
-			run.stream = await deps.getUserMedia({ audio: {
-				echoCancellation: false, noiseSuppression: false, autoGainControl: false
-			} });
-			if (!isCurrent(run)) { release(run); return; }
-			run.source = context.createMediaStreamSource(run.stream);
+			if (options.input) {
+				run.source = options.input;
+			} else {
+				run.stream = await deps.getUserMedia({ audio: {
+					echoCancellation: false, noiseSuppression: false, autoGainControl: false
+				} });
+				if (!isCurrent(run)) { release(run); return; }
+				const mic = context.createMediaStreamSource(run.stream);
+				run.source = mic;
+				options.onMicrophone?.(mic);
+			}
 			run.analyser = context.createAnalyser();
-			run.analyser.fftSize = FFT_SIZE;
+			run.analyser.fftSize = size;
 			run.analyser.smoothingTimeConstant = 0;
 			run.source.connect(run.analyser);
-			const buffer = new Float32Array(FFT_SIZE);
+			const buffer = new Float32Array(size);
 			const stabilizer = createOctaveStabilizer();
 
 			const queue = () => {
@@ -148,11 +164,12 @@ export function createSoloListener(
 				let time = position(context);
 				if (time === null || time <= run.lastFrameTime || time < run.lastAvailable) { queue(); return; }
 				if (time >= duration) { complete(run, time); return; }
-				const tracks = run.stream!.getAudioTracks();
-				let healthy = context.state === 'running' && tracks.some((track) =>
-					track.readyState === 'live' && track.enabled && !track.muted);
+				const tracks = run.stream?.getAudioTracks() ?? [];
+				let healthy = context.state === 'running' && (!!options.input || tracks.some((track) =>
+					track.readyState === 'live' && track.enabled && !track.muted));
 				let rms = 0;
 				let midi: number | null = null;
+				let cents = 0;
 				let clarity = 0;
 				if (healthy) {
 					try {
@@ -177,6 +194,7 @@ export function createSoloListener(
 						}
 						if (reading && !reading.warmup && !reading.octaveUp) {
 							midi = reading.midi;
+							cents = reading.cents;
 							clarity = reading.clarity;
 						}
 					} catch {
@@ -190,16 +208,18 @@ export function createSoloListener(
 				const availableAt = position(context);
 				if (time === null || availableAt === null || availableAt < time || availableAt < run.lastAvailable) { queue(); return; }
 				const schedule = options.getBackingSchedule();
-				const transientLookback = FFT_SIZE / context.sampleRate + 0.05;
+				const transientLookback = size / context.sampleRate + 0.05;
 				const nearBackingTransient = schedule?.bleedEventsIn(time, 0.03).some((offset) =>
 					offset >= -transientLookback && offset <= 0.03) ?? false;
 				run.lastFrameTime = time;
 				run.lastAvailable = availableAt;
-				publish(run, run.observer.push({
+				const frame: SoloObservationFrame = {
 					timeSeconds: time, availableAtSeconds: availableAt, rms, midi, clarity,
 					inputAvailable: healthy && schedule !== null,
 					backingMidi: schedule?.activeMidiAt(time) ?? [], nearBackingTransient
-				}));
+				};
+				options.onFrame?.({ ...frame, midi: midi === null ? null : midi + cents / 100 });
+				publish(run, run.observer.push(frame));
 				if (!isCurrent(run)) return;
 				if (availableAt >= duration) complete(run, availableAt);
 				else queue();

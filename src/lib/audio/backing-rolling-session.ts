@@ -10,6 +10,8 @@ export interface RollingSessionPort {
 	stop(): void;
 }
 export interface RollingSessionOptions {
+	/** A live exchange waits for the previous phrase before preparing even bar two. */
+	listenThroughBar?: boolean;
 	definition: RollingBackingDefinition;
 	startAudioTime: number;
 	observationSessionId: string;
@@ -110,13 +112,13 @@ export function createRollingSession(options: RollingSessionOptions) {
 			if (horizon.audioNow < formEnd + releaseTailSeconds) return;
 			status = 'complete'; renderer.stop(); options.onComplete?.(); return;
 		}
-		if (nextBar < definition.totalBars && options.startAudioTime + nextBar * barSeconds <= horizon.renderSafeFrom + 0.250) commit();
+		if (nextBar < definition.totalBars && options.startAudioTime + nextBar * barSeconds <= horizon.renderSafeFrom + (options.listenThroughBar ? 0.10 : 0.250)) commit();
 	}
 	return {
 		start(): void {
 			if (status !== 'ready') return;
 			status = 'running';
-			for (let n = 0; n < Math.min(2, definition.totalBars) && status === 'running'; n++) commit();
+			for (let n = 0; n < Math.min(options.listenThroughBar ? 1 : 2, definition.totalBars) && status === 'running'; n++) commit();
 		},
 		pump,
 		observe(window: SoloObservationWindow): boolean {

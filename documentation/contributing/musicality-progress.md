@@ -2624,3 +2624,13 @@ The [Rhythm Changes guide](/musicality#guide-rhythm-reply) puts the same snare f
 ## 5 December 2026 — 0.47.0 Fly Me to the Moon snare variations
 
 The [variation guide](/musicality#guide-fly-snare-variation) gives four sax phrases four different snare answers. Listen in bars 2, 4, 6 and 8. The first take uses a single tap, a delayed quick pair, silence and a wider pair in that order. Replay preserves it. Play new variation selects another order over the same sampled tenor and backing. Each take retains its order in the feedback archive and export. The listener’s verdict on these snare variations was “I like those variations.”
+
+## 5 December 2026 — Four-note exchange on Mankunku Blues
+
+The [exchange desk](/musicality#four-note-exchange) plays seven bars of the F blues at 104 BPM and 62% swing. The tenor calls in bars 2 and 4. Follow the fourth note into the piano’s top voice in bar 3 and the bass line in bar 5. The [opening recording](/musicality/four-note-exchange/opening.mp3) captures the sampler and rhythm section together.
+
+The sampled tenor and microphone use the same live pitch measurements. The listener groups a sustained pitch before rounding it to a note. This matters on the delayed-repeat trial, where a slightly flat scoop crossed the B/C boundary during one attack. The rolling scheduler admits a four-note cell during a measured breath. Its memory advances after all four reply positions produce signal on the responding instrument’s post-fader channel.
+
+The Linux Chromium diagnostic captures the individual mixer channels during playback. It checks both ending directions, the displaced A-flat, the four bass pulses under the piano and silence on the piano channel during the bass answer. Feeding the captured tenor through a synthetic microphone one bar later moved the bass reply to bar 6. One call earned one reply. Playing through the opening or muting the first piano reply left the next turn with the piano. A silent microphone produced no reply. Run `npm run test:sandbox -- diagnostics musicality-motif-output --project=chromium` to capture the recordings and measurements.
+
+The remaining listening trial uses a physical saxophone and headphones. Check whether your normal tonguing and breath length give the band a clear entrance, and whether the bass arrival sounds natural at your playing volume.

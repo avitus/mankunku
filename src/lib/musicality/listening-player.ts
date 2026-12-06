@@ -1,3 +1,4 @@
+import { createRng } from '$lib/audio/generation-rng';
 import { placeSnareReply, varySnareReplies } from './snare-reply-trial';
 import type { DrumSpaceDecision } from './drum-space-trial';
 import { releasedBackingOptions } from '$lib/audio/backing-release';
@@ -19,6 +20,8 @@ export interface ListeningTakeExtent {
 }
 export interface CausalListeningProvenance extends ListeningTakeExtent {
 	readonly engine: 'causal-rolling';
+	readonly passedOpenings?: readonly import('./motif-exchange').PassedOpening[];
+	readonly motifAnswers?: readonly import('./motif-arrangement').MotifAnswer[];
 	readonly drumSpace?: readonly DrumSpaceDecision[];
 	readonly sessionId: string;
 	readonly fingerprint: string;
@@ -54,6 +57,7 @@ export interface ListeningSnapshot {
 	provenance?: ListeningTakeProvenance;
 }
 export interface PreparedListeningTake {
+	recording?: Promise<Blob>;
 	generated: GeneratedBacking;
 	ppq: number;
 	startAudioTime: number;
@@ -79,6 +83,7 @@ export function createListeningPlayer(
 	runtime: ListeningPlayerRuntime = browserListeningRuntime
 ) {
 	let request = 0;
+	let recording: Promise<Blob> | undefined;
 	let disposed = false;
 	let take: PreparedListeningTake | null = null;
 	let cancelPoll: (() => void) | null = null;
@@ -94,6 +99,7 @@ export function createListeningPlayer(
 	};
 	return {
 		snapshot: () => state,
+		recording: () => state.status === 'completed' ? recording : undefined,
 		setMix(input: BackingMixLevels): boolean {
 			if (disposed || state.status !== 'playing' || !state.params || !take?.setMix) return false;
 			const mix = normalizeBackingMix(input);
@@ -105,6 +111,7 @@ export function createListeningPlayer(
 		async start(input: BounceParams): Promise<void> {
 			if (disposed) return;
 			const id = ++request;
+			recording = undefined;
 			release();
 			const isCurrent = () => !disposed && id === request;
 			publish({ status: 'loading', generated: null, params: null, startAudioTime: null,
@@ -119,6 +126,7 @@ export function createListeningPlayer(
 				if (!isCurrent()) { prepared?.stop(); return; }
 				if (!prepared) throw new Error('The backing instruments could not be prepared.');
 				take = prepared;
+				recording = prepared.recording;
 				prepared.start();
 				publish({ status: 'playing', params, generated: prepared.generated, ppq: prepared.ppq,
 					musicalityRelease: CURRENT_MUSICALITY_RELEASE,
@@ -236,21 +244,24 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				if (!sax.isInstrumentLoaded(voice)) await sax.loadInstrument(voice);
 				if (!current()) return null;
 				if (!sax.isInstrumentLoaded(voice)) throw new Error('The saxophone could not be prepared.');
-				melody = sax.prepareTransportMelody(Tone, params.phrase, params.tempo, resolveMelodySwing(params.swing, style), current);
+				melody = sax.prepareTransportMelody(Tone, params.phrase, params.tempo, resolveMelodySwing(params.swing, style), current,
+					params.motifInput ? createRng(83).float : undefined);
 			}
 			let playbackError: string | null = null;
+			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current);
 			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
 				ppq: definition.ppq, totalBars: definition.totalBars, isCurrent: current,
-				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } });
-			if (!current()) { playback.stop(); return null; }
+				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } }).catch(error => { exchange?.stop(); throw error; });
+			if (!current()) { exchange?.stop(); playback.stop(); return null; }
 			let generated = aggregateRollingBacking(playback.snapshot());
 			let committedBars = 0;
 			let timer: ReturnType<typeof setInterval> | null = null;
 			const clearPump = () => { if (timer !== null) clearInterval(timer); timer = null; };
 			const session = createRollingSession({ definition, renderer: playback, startAudioTime: playback.startAudioTime,
-				observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
+				listenThroughBar: !!exchange, observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
 				generate: (score, checkpoint) => {
 					const bar = advanceRollingBacking(score, checkpoint, params.soloFeatures);
+					if (exchange) return exchange.arrange(bar);
 					if (params.snareVariation !== undefined) return varySnareReplies(bar, params.snareVariation, definition.ppq);
 					if (params.snareReplyTrial) return placeSnareReply(bar, params.snareReplyTrial, definition.ppq);
 					if (!trial || params.drumSpaceTrial !== 'listening') return bar;
@@ -264,7 +275,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; melody?.stop(); clearPump(); },
 				onComplete: clearPump });
 			const signal = backing.createBackingSignalMonitor();
-			return { generated, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
+			return { generated, recording: exchange?.recording, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
 				readOutputSignal() { return current() && playback.ownsOutput() ? signal?.read() ?? null : null; },
 				audioNow() { if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.'); return context.currentTime; },
 				start() {
@@ -272,12 +283,14 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					backing.setBackingMix(params.mix, { persist: false }); backing.setBackingTrackVolume(params.volume);
 					session.start();
 					if (session.snapshot().status !== 'running') throw new Error(playbackError ?? 'The causal take could not start.');
+					exchange?.start(playback.startAudioTime);
 					melody?.start(playback.startAudioTime);
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
 						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; melody?.stop(); session.stop(); clearPump(); return; }
 						try { trial?.advance(context.currentTime - playback.startAudioTime); }
 						catch { playbackError = 'The sax listener could not finish this pass.'; trial?.stop(); session.stop(); clearPump(); return; }
+						exchange?.measure(() => signal?.read() ?? null);
 						session.pump();
 					}, 25);
 				},
@@ -289,12 +302,14 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 						? 'This listening take no longer owns the audio output.' : null;
 					return { generated, error: playbackError ?? state.error ?? ownershipError,
 						provenance: Object.freeze({ engine: 'causal-rolling' as const, sessionId: definition.sessionId,
+							...(exchange && { motifAnswers: [...exchange.answers], passedOpenings: [...exchange.passes] }),
 							...(trial && { drumSpace: [...drumSpace] }),
 							fingerprint: definition.fingerprint, totalBars: definition.totalBars, committedBars,
 							committedThroughTick: snapshot.committedThroughTick, sessionStatus: state.status, ...(state.renderTimings ? {renderTimings:state.renderTimings} : {}), dispatches: snapshot.dispatches }) };
 				},
 				setMix(mix) { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
 				stop() {
+					exchange?.stop();
 					melody?.stop();
 					const owned = playback.ownsOutput(); signal?.dispose(); clearPump(); session.stop(); if (owned) { transport.stop(); backing.setBackingMix(previousMix, { persist: false }); } }
 			};
