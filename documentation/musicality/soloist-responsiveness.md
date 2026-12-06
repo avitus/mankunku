@@ -22,11 +22,19 @@ For this fixed recording, the player measures pitch and level during setup. As t
 
 ## 0.46.0 · When does the snare answer the sax?
 
-Open the [Rhythm Changes timing trial](/musicality#guide-rhythm-reply) or select **Load latest guide** on the listening desk. Both 12-second passes play the opening six bars of the app’s Rhythm Changes in B-flat at 120 BPM, using the same recorded tenor solo and backing. The tenor was captured from the practice sax sampler with the written score, 62% swing and the usual articulation. The [tenor sample attribution](/samples/tenor-sax/ATTRIBUTION.md) applies to both recordings.
+Open the [Rhythm Changes timing trial](/musicality#guide-rhythm-reply). Both 12-second passes play the opening six bars of the app’s Rhythm Changes in B-flat at 120 BPM, using the same recorded tenor solo and backing. The tenor was captured from the practice sax sampler with the written score, 62% swing and the usual articulation. The [tenor sample attribution](/samples/tenor-sax/ATTRIBUTION.md) applies to both recordings.
 
 **Listen for the end of the run.** Follow the eighth notes in bar 2 into bar 3. The written phrase releases on beat two. A pair of snare taps falls on the swung “and” of two and beat four in either bar 3 or bar 4. The first tap is 0.62 or 4.62 beats after the written release. Which placement sounds like an answer to the last few sax notes? Both passes keep their sax, bass, piano, cymbals and other kit events matched. The mixer and bar marks work in both passes. Choose A, B, Tie or Unsure and save the verdict to reveal the timing.
 
-The two placements are arranged for a controlled listening test. A live response would need to confirm a breath in time to play the intended strokes. The next repertoire choice in the rotation is Fly Me to the Moon.
+The two placements are arranged for a controlled listening test. A live response would need to confirm a breath in time to play the intended strokes. The listener reported a slight preference for A and asked for more variability. A and B were randomized, and the pass identity was not reported in chat.
+
+## 0.47.0 · Varied snare replies on Fly Me to the Moon
+
+Open the [varied snare guide](/musicality#guide-fly-snare-variation) or select **Load latest guide**. This guided take plays a written, sampled tenor solo over the first eight bars of Fly Me to the Moon at 120 BPM. Each of the four lines releases on beat two of an even-numbered bar.
+
+**Follow the sax into the four breaths.** On the opening take, the drummer plays one tap in bar 2, a delayed double on four and the swung “and” of four in bar 4, leaves the snare silent in bar 6 and plays two spaced taps in bar 8. The single tap and spaced pair enter on the swung “and” of two. The delayed double waits two beats after the written release, finishing before the next sax entry. The ride carries the time through the gaps. The sax, bass and piano repeat the same parts while you compare orders.
+
+**Replay** repeats the order you heard. **Play new variation** plays a different one of the 24 orders of these four gestures. The snare placements are arranged around the recorded phrase endings. Listening notes and take exports retain the variation number. The next tune in the rotation is Mankunku Blues.
 
 ## Play the written solo on Musicality
 

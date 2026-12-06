@@ -1,8 +1,9 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { FLY_SNARE_VARIATION } from '$lib/musicality/scenarios/fly-snare-variation';
  import { RHYTHM_REPLY } from '$lib/musicality/scenarios/rhythm-reply';
- import { REPLY_SWING, type ReplyTiming } from '$lib/musicality/snare-reply-trial';
+ import { REPLY_SWING, SNARE_VARIATIONS, type ReplyTiming } from '$lib/musicality/snare-reply-trial';
  import DrumSpaceTrial from './DrumSpaceTrial.svelte';
  import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
  import type { ListeningMark } from '$lib/musicality/listening-feedback';
@@ -43,12 +44,16 @@
  const mode = 'coordinated';
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
+ let variation = $state(0);
+ const variedGuide = $derived(selectedExample === 'fly-snare-variation');
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
-  if (example === 'rhythm-reply') {
-   tuneId = RHYTHM_REPLY.id; key = RHYTHM_REPLY.key; style = 'swing'; tempo = 120; solos = 1;
+  if (example === 'fly-snare-variation' || example === 'rhythm-reply') {
+   const chart = example === 'fly-snare-variation' ? FLY_SNARE_VARIATION : RHYTHM_REPLY;
+   variation = 0;
+   tuneId = chart.id; key = chart.key; style = 'swing'; tempo = 120; solos = 1;
    energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
   }
   if (example === 'blues-drum-space') {
@@ -129,6 +134,12 @@
   solos = bridge ? 1 : 2;
   ending = 'continue';
   energySeed = rideTriplet ? 2 : example === 'bossa-handoff' ? 7 : keyboardHandoff ? 57 : melodic ? 29 : memory ? 14 : exampleStyle === 'straight' ? 12 : 3;
+ }
+ function playNewVariation() {
+  if (busy) return;
+  const change = 1 + crypto.getRandomValues(new Uint32Array(1))[0] % (SNARE_VARIATIONS - 1);
+  variation = (variation + change) % SNARE_VARIATIONS;
+  void play();
  }
  function newEnergyArc() { clearTake(); energySeed = crypto.getRandomValues(new Uint32Array(1))[0]; }
  let monitorMix = $state(getBackingMix());
@@ -228,6 +239,7 @@
  function clearTake() { selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  function changeTune() {
+  if (!detailed && tuneId === FLY_SNARE_VARIATION.id) { loadReleaseExample('fly-snare-variation'); return; }
   if (!detailed && tuneId === RHYTHM_REPLY.id) { loadReleaseExample('rhythm-reply'); return; }
   if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
@@ -261,7 +273,13 @@
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  await player.start({...(trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial } : trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+  const solo = variedGuide ? { snareVariation: variation }
+   : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
+   : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
+  const swing = variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
+  await player.start({ ...solo, performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
+   instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
+   ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
  }
  function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
   if (!takeSession || (page.data.user?.id ?? null) !== getLastUserId() || takeScope !== JSON.stringify([getLastUserId(), getScopeGeneration()])) return false;
@@ -337,17 +355,29 @@
    </ul></details>
   {/if}
 {/snippet}
+{#snippet takeNotes()}
+  <details class="take-notes" bind:this={notesPanel}><summary>Listening notes & take export <span>+</span></summary><div class="notes-body"><p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if detailed && !variedGuide && selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
+  {#if feedbackMessage}<p class="feedback-message" role="status">{feedbackMessage}</p>{/if}{#if feedbackError}<p class="error" role="alert">{feedbackError}</p>{/if}
+{/snippet}
+{#snippet variationPanel()}
+ <section class="variation-panel" aria-label="Snare variation guide">
+  <strong>Listen to the breaths in bars 2, 4, 6 and 8.</strong>
+  <p>Follow the last sax note each time. Listen for a single snare tap, a delayed double, a breath left open and two spaced taps.</p>
+  {#if snapshot.generated}<button class="release-example" disabled={busy} onclick={playNewVariation}>Play new variation</button>{/if}
+ </section>
+{/snippet}
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
-{#if !detailed || blindTrial}
+{#if !detailed || blindTrial || variedGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
-  trialPanel={blindTrial ? trialPanel : undefined}
+  guidePanel={variedGuide ? variationPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
   {keyboardLabel} {monitorMix} {changeMix} />
+ {#if variedGuide && takeSession}{@render takeNotes()}{/if}
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
@@ -378,6 +408,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p><button class="release-example" onclick={() => loadReleaseExample('fly-snare-variation')} disabled={busy}>Load Fly Me to the Moon snare variations ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('rhythm-reply')} disabled={busy}>Load Rhythm Changes snare timing trial ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('blues-drum-space')} disabled={busy}>Load 0.45 Blues drum trial ↗</button> · Follow the sax run into the snare accents in bar 5.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('synthetic-sax')} disabled={busy}>Load 0.44 synthetic sax solo ↗</button> · Follow the written line in the solo chorus.</p>
@@ -429,8 +460,7 @@
   {/if}
   {#if reviewExtent}<section class="decision-review" aria-label="Take decision review"><div class="review-heading"><label for="listening-review">Review decisions</label><span>{reviewValueText}</span></div><input id="listening-review" data-testid="listening-review" bind:this={reviewSlider} type="range" min="0" max={reviewExtent.lastBarIndex} step="1" value={reviewValue} aria-valuetext={reviewValueText} aria-describedby="review-evidence-note" oninput={event=>reviewBar(Number(event.currentTarget.value))} /><p id="review-evidence-note">Scheduled evidence from this take · No audio playback</p></section>{/if}
   <div class="review-actions"><button class="mark-quick" onclick={markMoment} disabled={snapshot.barIndex===null||selectedReviewBar!==null}>Mark moment</button><span>{marks.length} marked</span><button class="saved-toggle" disabled={!feedbackReady} aria-expanded={showArchive} onclick={()=>showArchive=!showArchive}>Saved feedback <span>{feedback.length}</span> {showArchive?'−':'+'}</button></div>
-  <details class="take-notes" bind:this={notesPanel}><summary>Listening notes & take export <span>+</span></summary><div class="notes-body"><p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
-  {#if feedbackMessage}<p class="feedback-message" role="status">{feedbackMessage}</p>{/if}{#if feedbackError}<p class="error" role="alert">{feedbackError}</p>{/if}
+  {@render takeNotes()}
 
   {#if showArchive}<section class="feedback-archive" data-testid="listening-feedback-archive" aria-label="Saved listening feedback"><p>Latest 20 summaries on this browser. Exports keep a portable copy. These are your impressions, not acceptance of a release.</p>{#each feedback as item}<article><div class="saved-heading"><strong>{item.tune.title}</strong><span>{item.musicalityRelease ? `Musicality ${item.musicalityRelease.version}` : 'Unversioned'}</span></div><p class="saved-meta">{item.settings.style} · {item.settings.key} · {item.settings.tempo} BPM · {item.settings.mode} · {item.completion==='complete'?'Complete':'Partial'} ({item.reachedBars}/{item.totalBars} bars){item.monitoring?.adjusted ? ' · Mix adjusted while listening' : ''}</p><p class="saved-verdict">{item.verdict==='promising'?'Promising':item.verdict==='needs-work'?'Needs work':'Not sure yet'} <time datetime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString()}</time></p>{#if item.note}<p class="saved-note">{item.note}</p>{/if}{#each item.marks as moment}<p class="saved-note">Bar {moment.barIndex+1} · {moment.note||'Marked moment'}</p>{/each}<button onclick={()=>exportFeedback(item)}>Export feedback</button></article>{:else}<p>No saved feedback yet. Play a take, then save your notes while listening or after stopping.</p>{/each}</section>{/if}
   <p class="book-note">{#if library.error}{library.error} {:else if unreadableBookEntries}Some saved charts are unreadable. {:else if libraryLoaded && !bookEntries.length}Add a saved chart to listen beyond the built-in tunes. {:else}Saved charts are available from your tune book. {/if}<a href="/tunes">Open Tunes ↗</a></p>
@@ -450,6 +480,9 @@
 {/if}
 
 <style>
+ .variation-panel { margin-bottom: 16px; padding: 8px 14px; border-left: 3px solid var(--color-brass); background: var(--color-bg-secondary); }
+ .variation-panel p { margin: 4px 0; }
+
  .cue-list { margin: 0 0 .8rem; font-size: .77rem; color: #e5e5df; }
  .cue-list summary { cursor: pointer; color: #d5ad6c; }
  .cue-list ul { padding-left: 1.1rem; }

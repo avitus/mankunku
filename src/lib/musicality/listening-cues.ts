@@ -3,6 +3,7 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ 'fly-snare-variation': [cue(2, 'First breath'), cue(4, 'Second breath'), cue(6, 'Third breath'), cue(8, 'Last breath')],
  'rhythm-reply': [cue(2, 'Sax run'), cue(3, 'Run ends'), cue(4, 'One bar later')],
  'blues-drum-space': [cue(2, 'Sax run', 3), cue(5, 'Snare?')],
  'synthetic-sax': [cue(14, 'Sax eighths', 15), cue(17, 'Hold A', 18), cue(19, 'Two bars of space', 20), cue(22, 'Offbeats return')],

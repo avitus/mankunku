@@ -3,13 +3,12 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 import { stubCdnInstrumentSamples } from './fixtures/audio';
 
-test('loads the latest Rhythm Changes guide, plays both placements and archives a blind preference', async ({ page }, info) => {
+test('loads the Rhythm Changes guide, plays both placements and archives a blind preference', async ({ page }, info) => {
 	requireRealtimeAudio(page);
 	test.setTimeout(120_000);
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
-	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	await page.goto('/musicality#guide-rhythm-reply');
 	const trial = page.getByRole('region', { name: 'Blind drum listening trial' });
 	await expect(page.getByRole('heading', { name: 'Rhythm Changes · Snare reply' })).toBeVisible();
 	await expect(trial.getByRole('heading')).toHaveText('When does the snare answer the sax?');

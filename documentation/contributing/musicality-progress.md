@@ -2619,4 +2619,8 @@ The listener identified timing as a possible reason for that preference. Bar 4 a
 
 ## 5 December 2026 — 0.46.0 Rhythm Changes reply timing
 
-The [Rhythm Changes guide](/musicality#guide-rhythm-reply) puts the same snare figure in two positions beneath a single recorded sax performance. The sax run ends on bar 3 beat two. The first stroke falls on the swung “and” of two in bar 3 or bar 4. At 120 BPM that gives a 0.31-second or 2.31-second gap from the written release. The two passes use the same seed, snare velocities and mixer path. Playback starts before the run and continues through the sax re-entry in bar 5. The revised question is whether the listener hears a reply to the run. A listener verdict is pending.
+The [Rhythm Changes guide](/musicality#guide-rhythm-reply) puts the same snare figure in two positions beneath a single recorded sax performance. The sax run ends on bar 3 beat two. The first stroke falls on the swung “and” of two in bar 3 or bar 4. At 120 BPM that gives a 0.31-second or 2.31-second gap from the written release. The two passes use the same seed, snare velocities and mixer path. Playback starts before the run and continues through the sax re-entry in bar 5. The revised question is whether the listener hears a reply to the run. The listener slightly preferred A and requested a version with more variability. The A/B mapping for that listen was not reported.
+
+## 5 December 2026 — 0.47.0 Fly Me to the Moon snare variations
+
+The [variation guide](/musicality#guide-fly-snare-variation) gives four sax phrases four different snare answers. Listen in bars 2, 4, 6 and 8. The first take uses a single tap, a delayed quick pair, silence and a wider pair in that order. Replay preserves it. Play new variation selects another order over the same sampled tenor and backing. Each take retains its order in the feedback archive and export. A listening verdict on this guide is pending.
