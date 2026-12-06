@@ -3,12 +3,14 @@ import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 import { encodeWavMono16 } from '../../src/lib/audio/wav';
 
-/** Record bars 4–6 at the real mixer output and check which snare attacks actually played. */
-test('compare the sounding Blues passage at the master output', async ({ page }, info) => {
+/** Capture the real mixer and check snare attacks against the recorded tenor's downbeat. */
+for (const guide of ['blues-drum-space', 'rhythm-reply'] as const)
+test('compare the sounding ' + guide + ' passage at the master output', async ({ page }, info) => {
 	test.setTimeout(240_000);
 	await seedOnboardedAnonymous(page);
-	await page.goto('/musicality#guide-blues-drum-space');
-	const capture = await page.evaluateHandle(() => {
+	await page.goto('/musicality#guide-' + guide);
+	const timing = guide === 'rhythm-reply';
+	const capture = await page.evaluateHandle(({ captureFrom, hitsFrom, hitsUntil }) => {
 		const encoded = new WeakMap<ArrayBuffer, string>();
 		const decoded = new WeakMap<AudioBuffer, string>();
 		const read = Response.prototype.arrayBuffer;
@@ -59,7 +61,7 @@ test('compare the sounding Blues passage at the master output', async ({ page },
 					const node = new AudioWorkletNode(ctx, 'blues-output');
 					node.port.onmessage = ({ data }) => {
 						const relativeTime = data.frame / rate - downbeat;
-						if (downbeat && relativeTime >= 5.99 && relativeTime < 12) chunks.push(data);
+						if (downbeat && relativeTime >= captureFrom - .01 && relativeTime < captureFrom + 6) chunks.push(data);
 					};
 					master.connect(node);
 					node.connect(ctx.destination); // The worklet writes silence.
@@ -69,7 +71,7 @@ test('compare the sounding Blues passage at the master output', async ({ page },
 		} as typeof connect;
 		return () => {
 			const pcm = new Int16Array(rate * 6);
-			const origin = Math.round((downbeat + 6) * rate);
+			const origin = Math.round((downbeat + captureFrom) * rate);
 			for (const { frame, samples } of chunks) {
 				const offset = frame - origin;
 				for (let i = Math.max(0, -offset); i < Math.min(samples.length, pcm.length - offset); i++) {
@@ -79,9 +81,9 @@ test('compare the sounding Blues passage at the master output', async ({ page },
 			const bytes = new Uint8Array(pcm.buffer);
 			let data = '';
 			for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
-			return { bytes: btoa(data), rate, hits: snareTimes.map(t => t - downbeat).filter(t => t >= 8 && t < 10) };
+			return { bytes: btoa(data), rate, hits: snareTimes.map(t => t - downbeat).filter(t => t >= hitsFrom && t < hitsUntil) };
 		};
-	});
+	}, timing ? { captureFrom: 2, hitsFrom: 4, hitsUntil: 8 } : { captureFrom: 6, hitsFrom: 8, hitsUntil: 10 });
 	const trial = page.getByRole('region', { name: 'Blind drum listening trial' });
 	const takes = [];
 	for (const pass of ['A', 'B']) {
@@ -96,14 +98,14 @@ test('compare the sounding Blues passage at the master output', async ({ page },
 	await trial.getByRole('combobox').selectOption('Unsure');
 	await trial.getByRole('button', { name: 'Save verdict and reveal' }).click();
 	const reveal = page.getByTestId('drum-space-reveal');
-	await expect(reveal).toContainText('left out 2 strokes in bar 5');
+	await expect(reveal).toContainText(timing ? 'answered in the first breath' : 'left out 2 strokes in bar 5');
+	await expect(reveal).toContainText('Saved in listening feedback.');
 	for (const { pass, pcm, rate, hits } of takes) {
-		const responsive = (await reveal.innerText()).includes('Pass ' + pass + ' listened.');
-		expect(hits).toHaveLength(responsive ? 0 : 2);
-		if (!responsive) {
-			expect(Math.abs(hits[0] - 9)).toBeLessThan(.05);
-			expect(Math.abs(hits[1] - 9.81)).toBeLessThan(.05);
-		}
-		await writeFile(info.outputPath(responsive ? 'space.wav' : 'snare.wav'), new Uint8Array(encodeWavMono16(pcm, rate)));
+		const primary = (await reveal.innerText()).includes('Pass ' + pass + (timing ? ' answered' : ' listened.'));
+		const expected = timing ? (primary ? [4.81, 5.5] : [6.81, 7.5]) : (primary ? [] : [9, 9.81]);
+		expect(hits).toHaveLength(expected.length);
+		expected.forEach((seconds, i) => expect(Math.abs(hits[i] - seconds)).toBeLessThan(.05));
+		const name = timing ? (primary ? 'first-breath' : 'one-bar-later') : (primary ? 'space' : 'snare');
+		await writeFile(info.outputPath(name + '.wav'), new Uint8Array(encodeWavMono16(pcm, rate)));
 	}
 });

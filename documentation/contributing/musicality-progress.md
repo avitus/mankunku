@@ -2616,3 +2616,7 @@ The revised [Blues trial](/musicality#guide-blues-drum-space) uses backing seed 
 The listener reported in chat, “I preferred the response with the snare.” In bar 5 that was the original drum part. The density-triggered response removed both strokes. This verdict favors keeping the two taps in this particular sax rest.
 
 The listener identified timing as a possible reason for that preference. Bar 4 already had a half note and two beats of rest. By bar 5 beat three, the first point of audible difference, the run had been over for six beats. The next Rhythm Changes comparison will hold the sax phrase and snare figure fixed and vary when the drummer answers. The Blues verdict leaves open whether thinning the drums helps while the sax is still playing a run.
+
+## 5 December 2026 — 0.46.0 Rhythm Changes reply timing
+
+The [Rhythm Changes guide](/musicality#guide-rhythm-reply) puts the same snare figure in two positions beneath a single recorded sax performance. The sax run ends on bar 3 beat two. The first stroke falls on the swung “and” of two in bar 3 or bar 4. At 120 BPM that gives a 0.31-second or 2.31-second gap from the written release. The two passes use the same seed, snare velocities and mixer path. Playback starts before the run and continues through the sax re-entry in bar 5. The revised question is whether the listener hears a reply to the run. A listener verdict is pending.

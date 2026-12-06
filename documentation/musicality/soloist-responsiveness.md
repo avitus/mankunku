@@ -12,7 +12,7 @@ Rotate new Musicality listening trials through **Mankunku Blues**, **Rhythm Chan
 
 ## 0.45.1 · Does the drummer give the sax room?
 
-Open the [Blues drum trial](/musicality#guide-blues-drum-space) or choose **Load latest guide** on the listening desk. Each pass is one 12-bar solo chorus of Mankunku Blues in F at 120 BPM. Both use the same recorded performance from the app’s tenor sax sampler, including its 62% swing and articulation. The written line and the moving bar highlight follow that performance.
+Open the [Blues drum trial](/musicality#guide-blues-drum-space). Each pass is one 12-bar solo chorus of Mankunku Blues in F at 120 BPM. Both use the same recorded performance from the app’s tenor sax sampler, including its 62% swing and articulation. The written line and the moving bar highlight follow that performance.
 
 **Listen for the snare in bar 5.** Follow the two bars of eighth notes in bars 2–3, then tap with the cymbal. In bar 5 the piano lays out. The sax holds a note for two beats. Listen in the gap for a snare on three and a stronger stroke on the swung “and” of four, or for the cymbal carrying through both places. Does leaving those snare accents out give the sax more room? Does the groove still carry? Listen to A and B in either order. Mark any moment, add a note, and choose A, B, Tie or Unsure. **Save verdict and reveal** identifies the responsive pass and shows the measured attack counts and the bar that changed. The verdict and labelled marks go into the existing local listening feedback archive in the detailed studio.
 
@@ -20,9 +20,13 @@ For this fixed recording, the player measures pitch and level during setup. As t
 
 **Listening result.** The listener preferred the two snare taps in bar 5 and pointed out how long the run had been over. The sax switches to a half note followed by a half rest in bar 4 and repeats that rhythm in bar 5. The first snare tap on beat three of bar 5 comes six beats (three seconds) into sparse playing. This verdict tells us about the taps in that later space. Whether the drummer should thin its part during the run is still open.
 
-**Next listening trial · Rhythm Changes.** Test the timing of the reply. Use one recorded sax phrase that ends in a clear break, with room for a reply in each of the next two bars. In one pass, place a short snare figure in the first breath, within one beat of the run ending. In the other, play the same figure exactly one bar later on the same beats. Keep the sax, ride, bass, piano, snare samples and levels matched. Engrave the end of the run and start playback before it so the listener hears the phrase that invites the answer. Ask: “Which snare figure sounds like it answers the last few sax notes?” Record the interval from the end of the run to the first stroke in beats. For a live implementation, confirm the break while the intended strokes can still be changed. If that opportunity has passed, let it go.
+## 0.46.0 · When does the snare answer the sax?
 
-The tenor performance uses the app’s [MTG Solo Sax samples and attribution](/samples/tenor-sax/ATTRIBUTION.md). The next repertoire choice is Rhythm Changes.
+Open the [Rhythm Changes timing trial](/musicality#guide-rhythm-reply) or select **Load latest guide** on the listening desk. Both 12-second passes play the opening six bars of the app’s Rhythm Changes in B-flat at 120 BPM, using the same recorded tenor solo and backing. The tenor was captured from the practice sax sampler with the written score, 62% swing and the usual articulation. The [tenor sample attribution](/samples/tenor-sax/ATTRIBUTION.md) applies to both recordings.
+
+**Listen for the end of the run.** Follow the eighth notes in bar 2 into bar 3. The written phrase releases on beat two. A pair of snare taps falls on the swung “and” of two and beat four in either bar 3 or bar 4. The first tap is 0.62 or 4.62 beats after the written release. Which placement sounds like an answer to the last few sax notes? Both passes keep their sax, bass, piano, cymbals and other kit events matched. The mixer and bar marks work in both passes. Choose A, B, Tie or Unsure and save the verdict to reveal the timing.
+
+The two placements are arranged for a controlled listening test. A live response would need to confirm a breath in time to play the intended strokes. The next repertoire choice in the rotation is Fly Me to the Moon.
 
 ## Play the written solo on Musicality
 

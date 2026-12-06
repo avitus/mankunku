@@ -1,6 +1,8 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { RHYTHM_REPLY } from '$lib/musicality/scenarios/rhythm-reply';
+ import { REPLY_SWING, type ReplyTiming } from '$lib/musicality/snare-reply-trial';
  import DrumSpaceTrial from './DrumSpaceTrial.svelte';
  import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
  import type { ListeningMark } from '$lib/musicality/listening-feedback';
@@ -41,9 +43,14 @@
  const mode = 'coordinated';
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
+ const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (example === 'rhythm-reply') {
+   tuneId = RHYTHM_REPLY.id; key = RHYTHM_REPLY.key; style = 'swing'; tempo = 120; solos = 1;
+   energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
+  }
   if (example === 'blues-drum-space') {
    tuneId = BLUES_DRUM_SPACE.id; key = BLUES_DRUM_SPACE.key; style = 'swing'; tempo = DRUM_SPACE_RECIPE.tempo; solos = 1;
    energySeed = DRUM_SPACE_RECIPE.seed; keyboard = 'piano'; ending = 'continue'; return;
@@ -221,6 +228,7 @@
  function clearTake() { selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  function changeTune() {
+  if (!detailed && tuneId === RHYTHM_REPLY.id) { loadReleaseExample('rhythm-reply'); return; }
   if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
@@ -248,12 +256,12 @@
   void page.data.session?.expires_at;
   untrack(()=>book.refresh(accountId));
  });
- async function play(trial?: DrumSpaceCondition) {
+ async function play(trial?: DrumSpaceCondition | ReplyTiming) {
   if(!session || endingUnavailable || tempoUnavailable) return;
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;takeSession=captured;marks=[];note='';
   takeSource=fixedChart ? null : {id:tuneId,title:captured.tune.title,composer:captured.tune.composer,source:captured.tune.source};
   const saxVoice = settings.instrumentId === 'alto-sax' || settings.instrumentId === 'soprano-sax' ? settings.instrumentId : 'tenor-sax';
-  await player.start({...(trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
+  await player.start({...(trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial } : trial ? { drumSpaceTrial: trial } : captured.performedScore && { syntheticSax: saxVoice }), performanceEnergySeed: energySeed,phrase:captured.phrase,style,tempo,swing:selectedExample === 'rhythm-reply' ? REPLY_SWING : trial ? DRUM_SPACE_RECIPE.swing : settings.swing,instrument:keyboard,volume:settings.backingTrackVolume,mix:{...$state.snapshot(monitorMix)},orchestration:mode,...(endingSupported && ending === 'hold-release' ? {ending} : {})});
  }
  function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
   if (!takeSession || (page.data.user?.id ?? null) !== getLastUserId() || takeScope !== JSON.stringify([getLastUserId(), getScopeGeneration()])) return false;
@@ -330,14 +338,14 @@
   {/if}
 {/snippet}
 {#snippet trialPanel()}
- <DrumSpaceTrial {snapshot} {play} stop={() => player.stop()} save={saveTrial} />
+ {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
-{#if !detailed || selectedExample === 'blues-drum-space'}
+{#if !detailed || blindTrial}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
-  trialPanel={selectedExample === 'blues-drum-space' ? trialPanel : undefined}
+  trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
-  {snapshot} {displayBarIndex} {cues} {energySeed} decisions={selectedExample === 'blues-drum-space' ? [] : decisions} style={decisionStyle}
+  {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
   {keyboardLabel} {monitorMix} {changeMix} />
 {:else}
@@ -370,6 +378,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p><button class="release-example" onclick={() => loadReleaseExample('rhythm-reply')} disabled={busy}>Load Rhythm Changes snare timing trial ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('blues-drum-space')} disabled={busy}>Load 0.45 Blues drum trial ↗</button> · Follow the sax run into the snare accents in bar 5.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('synthetic-sax')} disabled={busy}>Load 0.44 synthetic sax solo ↗</button> · Follow the written line in the solo chorus.</p>
     <p><button class="release-example" data-testid="listening-extended-fill" onclick={() => loadReleaseExample('extended-fill')} disabled={busy}>Load 0.43 drum fill ↗</button> · All the Things You Are · Straight. Tap four with the bass in bar 51. Hear snare–kick–snare spread evenly across bar 52, then catch the bridge on one in bar 53. The fill returns in bar 72 to bring back the head in bar 73.</p>
