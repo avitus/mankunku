@@ -3,7 +3,7 @@ import { addFractions } from '$lib/music/intervals';
 import type { Note } from '$lib/types/music';
 import type { Tune } from '$lib/types/tune';
 
-export const DRUM_SPACE_RECIPE = { tempo: 120, swing: 0.62, seed: 2 } as const;
+export const DRUM_SPACE_RECIPE = { tempo: 120, swing: 0.62, seed: 83 } as const;
 
 // One solo chorus over the published F blues, using its turnaround ending.
 const body = MANKUNKU_BLUES.sections.find(section => section.repeatStart)!;

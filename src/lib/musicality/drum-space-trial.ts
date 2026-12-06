@@ -13,32 +13,33 @@ export interface DrumSpaceDecision {
 	strokes: Pick<DrumEvent, 'drum' | 'absBeat'>[];
 }
 
-/** Analyse only the PCM that has sounded, in overlapping native-clock windows. */
-export function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number) {
+/** Measure the fixed recording during setup. Release each frame to the observer only after it sounds. */
+export async function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number) {
 	const size = 4096;
 	const frame = new Float32Array(size);
 	const detector = PitchDetector.forFloat32Array(size);
 	const stabilizer = createOctaveStabilizer();
 	const observer = createSoloObserver({ sessionId, tempo: DRUM_SPACE_RECIPE.tempo, beatsPerBar: 4, totalBars });
-	let next = size;
 	const hop = Math.round(sampleRate / 60);
+	const frames: { time: number; rms: number; midi: number | null; clarity: number }[] = [];
+	for (let end = size; end <= pcm.length; end += hop) {
+		frame.set(pcm.subarray(end - size, end));
+		const time = end / sampleRate;
+		const { reading } = detectFrame(frame, time, detector, stabilizer, { sampleRate, windowAnchor: 'end' });
+		let energy = 0;
+		for (const value of frame) energy += value * value;
+		const pitched = reading && !reading.warmup && !reading.octaveUp;
+		frames.push({ time, rms: Math.min(1, Math.sqrt(energy / size)),
+			midi: pitched ? reading.midi : null, clarity: pitched ? reading.clarity : 0 });
+		if (frames.length % 60 === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
+	}
+	let next = 0;
 	return {
 		advance(seconds: number) {
-			const end = Math.min(pcm.length, Math.floor(seconds * sampleRate));
-			// Keep a stalled reader from blocking the scheduler or turning a gap into a fresh cue.
-			if (end - next > sampleRate * .12) {
-				next = end; stabilizer.reset();
-			}
-			for (; next <= end; next += hop) {
-				frame.set(pcm.subarray(next - size, next));
-				const time = next / sampleRate;
-				const { reading } = detectFrame(frame, time, detector, stabilizer, { sampleRate, windowAnchor: 'end' });
-				let energy = 0;
-				for (const value of frame) energy += value * value;
-				const pitched = reading && !reading.warmup && !reading.octaveUp;
+			while (next < frames.length && frames[next].time <= seconds) {
+				const { time, rms, midi, clarity } = frames[next++];
 				observer.push({ timeSeconds: time, availableAtSeconds: seconds, inputAvailable: true,
-					rms: Math.min(1, Math.sqrt(energy / size)), midi: pitched ? reading.midi : null,
-					clarity: pitched ? reading.clarity : 0, backingMidi: [], nearBackingTransient: false });
+					rms, midi, clarity, backingMidi: [], nearBackingTransient: false });
 			}
 		},
 		windows: () => observer.snapshot()
@@ -72,7 +73,7 @@ export async function prepareBluesTrial(context: AudioContext, destination: Audi
 	const response = await fetch('/musicality/blues-drum-space/tenor.wav');
 	if (!response.ok) throw new Error('The Blues sax recording could not be loaded.');
 	const buffer = await context.decodeAudioData(await response.arrayBuffer());
-	const reader = createDrySoloReader(buffer.getChannelData(0), buffer.sampleRate, sessionId, bars);
+	const reader = await createDrySoloReader(buffer.getChannelData(0), buffer.sampleRate, sessionId, bars);
 	let source: AudioBufferSourceNode | undefined;
 	return { advance: reader.advance,
 		respond(bar: RollingBackingBar, now: number) { return makeDrumSpace(bar, reader.windows(), now); },
