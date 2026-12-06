@@ -5,12 +5,13 @@ import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { writeFile } from 'node:fs/promises';
 
 /** Author the fixed tenor performance from the ordinary sax player, before the melody fader. */
-test('capture the sampled Blues solo on its audio clock', async ({ page }, info) => {
+for (const [chart, duration] of [['blues-drum-space', 24.5], ['rhythm-reply', 12.5]] as const)
+test('capture the sampled ' + chart + ' solo on its audio clock', async ({ page }, info) => {
 	test.setTimeout(120_000);
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
 	await page.goto('/musicality?view=studio');
-	await page.getByTestId('listening-tune').selectOption('scenario-blues-drum-space');
+	await page.getByTestId('listening-tune').selectOption('scenario-' + chart);
 	await page.getByTestId('listening-tempo').fill('120');
 	const capture = await page.evaluateHandle(() => {
 		const chunks: { frame: number; samples: Float32Array }[] = [];
@@ -37,9 +38,9 @@ test('capture the sampled Blues solo on its audio clock', async ({ page }, info)
 	await page.getByTestId('listening-play').click();
 	await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 95_000 });
 	const downbeat = Number(await page.getByTestId('listening-position').getAttribute('data-start-audio-time'));
-	const audio = await capture.evaluate(({ chunks, rate }, start) => {
+	const audio = await capture.evaluate(({ chunks, rate }, { start, duration }) => {
 		const hz = rate();
-		const pcm = new Float32Array(Math.round(24.5 * hz));
+		const pcm = new Float32Array(Math.round(duration * hz));
 		const origin = Math.round(start * hz);
 		for (const { frame, samples } of chunks) {
 			const offset = frame - origin;
@@ -51,7 +52,7 @@ test('capture the sampled Blues solo on its audio clock', async ({ page }, info)
 		let data = '';
 		for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
 		return { hz, data: btoa(data) };
-	}, downbeat);
+	}, { start: downbeat, duration });
 	expect(audio.hz).toBeGreaterThan(0);
 	const raw = Buffer.from(audio.data, 'base64');
 	const pcm = Float32Array.from(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2), i => i / 32767);

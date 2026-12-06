@@ -1,3 +1,4 @@
+import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
@@ -80,9 +81,9 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
 		throw new Error('Full-tune listening currently supports 4/4 charts');
 	}
-	const soloStudy = original === BLUES_DRUM_SPACE;
+	const soloStudy = original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY;
 	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
-	if (soloStudy && soloChoruses !== 1) throw new Error('The Blues drum trial uses one solo chorus.');
+	if (soloStudy && soloChoruses !== 1) throw new Error('The drum trial uses one solo chorus.');
 	if (!Number.isInteger(soloChoruses) || soloChoruses < 1 || soloChoruses > 4) {
 		throw new Error('Choose between 1 and 4 solo choruses');
 	}

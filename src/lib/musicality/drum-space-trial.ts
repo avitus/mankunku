@@ -69,18 +69,23 @@ export function makeDrumSpace(bar: RollingBackingBar, windows: readonly SoloObse
 	return { played, decision };
 }
 
-export async function prepareBluesTrial(context: AudioContext, destination: AudioNode, sessionId: string, bars: number) {
-	const response = await fetch('/musicality/blues-drum-space/tenor.wav');
-	if (!response.ok) throw new Error('The Blues sax recording could not be loaded.');
+export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply') {
+	const response = await fetch('/musicality/' + chart + '/tenor.wav');
+	if (!response.ok) throw new Error('The sax recording could not be loaded.');
 	const buffer = await context.decodeAudioData(await response.arrayBuffer());
-	const reader = await createDrySoloReader(buffer.getChannelData(0), buffer.sampleRate, sessionId, bars);
 	let source: AudioBufferSourceNode | undefined;
-	return { advance: reader.advance,
-		respond(bar: RollingBackingBar, now: number) { return makeDrumSpace(bar, reader.windows(), now); },
-		start(time: number) {
+	return { buffer, start(time: number) {
 			source = context.createBufferSource(); source.buffer = buffer;
 			source.connect(destination); source.start(time);
 		},
 		stop() { source?.stop(); source?.disconnect(); source = undefined; }
+	};
+}
+
+export async function prepareBluesTrial(context: AudioContext, destination: AudioNode, sessionId: string, bars: number) {
+	const tenor = await prepareRecordedTenor(context, destination, 'blues-drum-space');
+	const reader = await createDrySoloReader(tenor.buffer.getChannelData(0), tenor.buffer.sampleRate, sessionId, bars);
+	return { ...tenor, advance: reader.advance,
+		respond(bar: RollingBackingBar, now: number) { return makeDrumSpace(bar, reader.windows(), now); }
 	};
 }

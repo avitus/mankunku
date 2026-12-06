@@ -1,3 +1,4 @@
+import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { FLY_ME_TO_THE_MOON } from './scenarios/fly-me-to-the-moon';
@@ -5,6 +6,7 @@ import { ALL_THE_THINGS_YOU_ARE } from './scenarios/all-the-things-you-are';
 
 /** Fixed test charts for the listening desk. Account-owned tune books have their own identities. */
 export const LISTENING_SCENARIOS = [
+ { tune: RHYTHM_REPLY, maxSolos: 1, description: 'Six bars from the opening A of Rhythm Changes.' },
  { tune: BLUES_DRUM_SPACE, maxSolos: 1, description: 'One solo chorus over Mankunku Blues.' },
  { tune: SYNTHETIC_SAX_TUNE, maxSolos: 1, description: 'The synthetic sax plays the written solo between two band-only passes.' },
  { tune: FLY_ME_TO_THE_MOON, maxSolos: 2, description: 'The production chart has two 16-bar sections in concert C.' },
