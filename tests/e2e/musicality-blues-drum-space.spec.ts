@@ -12,6 +12,7 @@ test('hears both Blues passes before rating, revealing and saving the measured d
 	await page.goto('/musicality#guide-blues-drum-space');
 	const trial = page.getByRole('region', { name: 'Blind drum listening trial' });
 	await expect(trial.getByRole('heading')).toHaveText('Listen for the snare in bar 5');
+	await expect(trial).toContainText('one, two, three, four-and');
 	await expect(page.getByTestId('listening-score').locator('text[data-marker-id="listening-cue-5"]')).toHaveText('Snare?');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	await page.setViewportSize({ width: browserName === 'webkit' ? 390 : 1280, height: 850 });

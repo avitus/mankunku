@@ -67,7 +67,7 @@
 
 <section aria-label="Blind drum listening trial">
 	<h2>Listen for the snare in bar 5</h2>
-	<p>The sax plays a run of swung eighths in <strong>bars 2–3</strong>. Keep tapping with the cymbal into <strong>bar 5</strong>. Listen for the snare on the “and” of one and on four. Which pass gives the sax more room while the time still feels strong?</p>
+	<p>Follow the sax run in <strong>bars 2–3</strong>. In <strong>bar 5</strong>, the sax holds a note and the piano leaves space. Count “one, two, <strong>three</strong>, four-<strong>and</strong>.” Do you hear two snare taps in the gap, or does the cymbal carry you into the next bar?</p>
 	<div class="controls">
 		{#each passes as pass}
 			<button class="listen" disabled={busy} onclick={() => listen(pass)}>{heard[pass] ? 'Replay' : 'Listen to'} {pass}</button>
