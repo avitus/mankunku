@@ -18,6 +18,8 @@ Open the [Blues drum trial](/musicality#guide-blues-drum-space) or choose **Load
 
 For this fixed recording, the player measures pitch and level during setup. As the audio clock advances, the solo observer receives only frames that have already sounded. A delayed browser callback can catch up from the recording. The decision still expires at the original bar deadline. Two adjacent active bars with at least six measured attacks each and confidence of at least 0.7 allow the drummer to omit optional snare or kick commentary at the first available bar. Bar 4 is already committed when bar 3 closes. The original arrangement supplies both passes’ bass, piano, cymbal time and arranged accents. The control withholds the cue. A late or ambiguous observation produces no change. Both passes use the same dry sax recording. Adjust the mixer before or during either pass to focus on a player. The next pass starts at the current balance. The saved verdict records when levels differed between or during the two listens. Live microphone and spill trials follow separately.
 
+**Listening result.** The listener preferred the two snare taps in the bar 5 sax rest. For the next test on Rhythm Changes, compare the same short snare answer with silence after a sax phrase ends. Repeat the comparison with the sax continuing through those beats to hear whether the phrase ending changes the preference.
+
 The tenor performance uses the app’s [MTG Solo Sax samples and attribution](/samples/tenor-sax/ATTRIBUTION.md). The next repertoire choice is Rhythm Changes.
 
 ## Play the written solo on Musicality
