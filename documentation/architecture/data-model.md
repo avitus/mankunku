@@ -806,7 +806,24 @@ hard delete/reinsert. Audit rows retain IDs, action and timestamps, not email,
 content or uploaded files. They are server-only and survive target deletion.
 The admin page shows recent actions plus every pending account removal.
 
+On a fresh Supabase project, Data API clients need explicit grants as well as
+row-level policies. The December 10 migration grants signed-in clients the
+operations used by sync and the community library. The admin roster can read its
+display columns across accounts, and the service role can update profile
+membership. Profile presentation edits retain their existing column grants.
+The community’s two owner-rights author views expose ID, display name and avatar
+for players with live shared content. Explicit grants allow signed-in readers
+to select from them. The security advisor flags both views because they must
+read author projections across accounts; the database tests check those grants
+and which authors appear.
+
 Database regression checks live in `tests/database/admin-content-safety.sql`
 (transactional fixtures with rollback) and `admin-content-races.py` (both orderings
 of concurrent adoption/account deletion and adoption/lick removal). Run them only
 against an isolated local database with the repository migrations applied.
+For the race checks, create an empty migrated database whose name starts with
+`mankunku_admin_`. In a Linux test container with Python, `psql` and the disposable
+database container’s network namespace, run
+`python3 tests/database/admin-content-races.py <database> --loopback`.
+It opens independent PostgreSQL sessions on 127.0.0.1 for the two transactions
+in each ordering.

@@ -983,7 +983,7 @@ practice, visit, sign-in, or signup date on or after the UTC cutoff day 14 days
 ago. Local practice dates may be one day ahead of UTC. The filter combines
 with search and the joined-date filter.
 Each row displays the last synced instrument selection by its shared catalog
-name, preserving unknown saved IDs and showing **Not selected** when absent.
+name, preserving unknown saved IDs and showing **Not selected** when absent. The content-inspection button shows an in-progress state while its request runs. A temporary gateway failure leaves the roster and filters available for another inspection.
 
 ### Record a lick
 

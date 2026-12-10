@@ -62,3 +62,12 @@ uv run python -m harness.selftest
 uv run python -m harness.evaluate         # ~20 min, both renderers, E1–E4
 uv run python -m harness.inspect_take 2026-10-06-fats-navarro-wail-a
 ```
+
+## TypeScript research reports
+
+The dedicated Vitest configuration runs three historical report generators in an isolated Linux checkout with the private inputs present. Run `npx vitest run -c research/audio-scoring/ts/vitest.config.ts` from the repository root in that environment. The standard test sandbox omits gitignored recordings.
+
+- The two tuning-cue reports read `takes/prod/raw/session_results.json` under this research directory, or the path in `PROD_ROWS`. Vitest skips them when that file is absent.
+- The scorer-variant CSV requires the original production rows and the Firefox JSON exports in `takes/firefox/`. It checks that the historical corpus produces more than 2,000 CSV rows. An incomplete checkout cannot regenerate this comparison.
+
+The [research report](REPORT.md) preserves the measured results.

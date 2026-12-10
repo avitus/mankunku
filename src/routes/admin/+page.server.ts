@@ -6,7 +6,7 @@
  * SQL) on both the load and the delete action. Refusals are 404 by design.
  */
 
-import { fail } from '@sveltejs/kit';
+import { fail, isHttpError } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { createAdminClient } from '$lib/supabase/admin';
 import { requireAdmin } from '$lib/server/admin-guard';
@@ -187,7 +187,12 @@ export const actions: Actions = {
 		}
 	},
 	inspectUser: async ({ locals, request, cookies }) => {
-		await requireAdmin(locals);
+		try {
+			await requireAdmin(locals);
+		} catch (err) {
+			if (isHttpError(err, 503)) return fail(503, { error: 'Content inspection is temporarily unavailable. Try again.' });
+			throw err;
+		}
 		const userId = (await request.formData()).get('userId');
 		if (typeof userId !== 'string' || !userId) return fail(400, { error: 'Missing user id.' });
 		if (PLAYWRIGHT_MODE) {

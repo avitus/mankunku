@@ -81,6 +81,15 @@ function runDelete(
 	} as never);
 }
 
+it('keeps a failed admin verification out of the content inspector', async () => {
+	const locals = makeLocals(true);
+	locals.safeGetSession.mockResolvedValue({ session: null, user: null, degraded: true });
+	const result = await actions.inspectUser({ locals, request: makeRequest({ userId: TARGET_ID }) } as never);
+	expect(result).toMatchObject({ status: 503, data: { error: expect.stringContaining('temporarily unavailable') } });
+	expect(locals.supabase.from).not.toHaveBeenCalled();
+	expect(mockAdmin.from).not.toHaveBeenCalled();
+});
+
 describe('/admin deleteUser action', () => {
 	it('re-verifies admin: a non-admin caller gets a 404', async () => {
 		await expect(

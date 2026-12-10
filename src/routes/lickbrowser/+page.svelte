@@ -2,6 +2,7 @@
  import {onMount,onDestroy,untrack} from 'svelte';
  import StudioPage from '$lib/components/console/StudioPage.svelte';
  import NotationDisplay from '$lib/components/notation/NotationDisplay.svelte';
+ import {abcjsLoader} from '$lib/notation/abcjs-loader';
  import {settings,getInstrument,getEffectiveHighestNote} from '$lib/state/settings.svelte';
  import {createLickAudition} from '$lib/state/lick-audition.svelte';
  import {leadSheetTuneFor,leadSheetAbcOptions} from '$lib/music/lead-sheet';
@@ -52,7 +53,28 @@
  }
  /** Searches the corpus for the chosen progression and artist, resetting the page size. */
  function run(){audition.stop();error='';limit=10;try{results=searchProgression(corpus,progression,{artist,transpose:true});}catch(e){results=[];error=e instanceof Error?e.message:'Search failed.';}}
- onMount(()=>{personalLicks=getUserLicksLocal();void checkPersonalLicks();const controller=new AbortController();fetch('/data/weimar-licks.json',{signal:controller.signal}).then(async response=>{if(!response.ok)throw Error('The Weimar collection could not load. Reload to try again.');corpus=await response.json();run();}).catch(e=>{if(!controller.signal.aborted)error=e.message;}).finally(()=>loading=false);return ()=>{live=false;controller.abort();};});
+ onMount(() => {
+  personalLicks = getUserLicksLocal();
+  void checkPersonalLicks();
+  const controller = new AbortController();
+  const collection = fetch('/data/weimar-licks.json', { signal: controller.signal }).then(response => {
+   if (!response.ok) throw Error('The Weimar collection could not load. Reload to try again.');
+   return response.json() as Promise<Solo[]>;
+  });
+  // A ready engraver gives each card its actual height on first paint. If the
+  // import fails, NotationDisplay owns the retry and the collection remains usable.
+  const notation = abcjsLoader.load().catch(() => {});
+  Promise.all([collection, notation]).then(([solos]) => {
+   if (controller.signal.aborted) return;
+   corpus = solos;
+   run();
+  }).catch(e => {
+   if (!controller.signal.aborted) error = e.message;
+  }).finally(() => {
+   if (!controller.signal.aborted) loading = false;
+  });
+  return () => { live = false; controller.abort(); };
+ });
  onDestroy(()=>audition.dispose());
 </script>
 <svelte:head><title>Lick Browser — Mankunku</title></svelte:head>

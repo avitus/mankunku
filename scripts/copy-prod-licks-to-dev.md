@@ -17,8 +17,8 @@ anonymous on either side.
 
 1. **Export (production).** Open the production site in a tab where you are
    signed in and your licks are visible (that guarantees the cache is
-   hydrated). Open the devtools console, paste the export snippet, press
-   enter. It prints how many licks it found and puts the JSON on your
+   hydrated). Open the devtools console, paste the shared helper below, then
+   paste the export snippet and press Enter. It prints how many licks it found and puts the JSON on your
    clipboard. If it reports 0 own licks, stop — the active bucket didn't
    match; reload the page and retry.
 2. **Import (dev).** Open the dev site (http://localhost:5173). Decide the
@@ -32,10 +32,18 @@ anonymous on either side.
    1. Type `data =` and paste the exported JSON straight after it, press
       enter (the object echoes back).
    2. Paste the import snippet below as-is, press enter. It writes the
-      stores into the active bucket, re-stamps lick owner ids to the active
+      stores into the active bucket, re-stamps owner IDs to the active
       dev account, and reloads.
 3. Verify: `/licks` shows your book, and a tune's Practice-licks setup screen
    now names your licks at the insertion points.
+
+If a previous import landed in the wrong dev bucket, preserve any dev-only
+edits by exporting the visible book first from its dev account or anonymous
+profile. Keep this copy separately from your production export.
+Open the exact dev origin and account where you want to see the book. Repeat
+the import there with your original export, or make a fresh export from the
+production account that owns the licks. The import replaces the selected dev
+stores, so keep both exports if the books have diverged.
 
 Anon-bucket caveat: if you import while anonymous and later sign into a dev
 account, the anon-adoption trust rule (`namespace.ts`) only carries the data
@@ -77,12 +85,14 @@ window.mankunkuActiveUid = () => {
 				const payload = JSON.parse(atob(seg + '==='.slice((seg.length + 3) % 4)));
 				if (typeof payload?.sub === 'string' && payload.sub) return payload.sub;
 			}
-			return null;
+			const session = JSON.parse(raw);
+			const uid = session?.user?.id ?? session?.currentSession?.user?.id;
+			return typeof uid === 'string' && uid ? uid : null;
 		} catch { return null; }
 	})();
 	let pointer = 'anon';
 	try { pointer = JSON.parse(localStorage.getItem(ROOT + '__active') ?? '"anon"') || 'anon'; } catch {}
-	return cookieUid ?? pointer;
+	return cookieUid ?? (typeof pointer === 'string' && pointer ? pointer : 'anon');
 };
 ```
 
@@ -137,12 +147,14 @@ window.mankunkuActiveUid = () => {
 	}
 	const active = mankunkuActiveUid();
 	const prefix = active === 'anon' ? '' : 'u:' + active + ':';
-	// Owner stamps carry the PRODUCTION user id; re-stamp to the active dev
-	// account so cloud sync never treats the licks as someone else's.
-	if (active !== 'anon' && data['user-licks-owners']) {
-		const owners = JSON.parse(data['user-licks-owners']);
-		for (const id of Object.keys(owners)) owners[id] = active;
-		data['user-licks-owners'] = JSON.stringify(owners);
+	// Assign imported licks and tunes to the dev account that will sync them.
+	if (active !== 'anon') {
+		for (const key of ['user-licks-owners', 'user-tunes-owners']) {
+			if (!data[key]) continue;
+			const owners = JSON.parse(data[key]);
+			for (const id of Object.keys(owners)) owners[id] = active;
+			data[key] = JSON.stringify(owners);
+		}
 	}
 	// Mirror the source: the export's __keys lists every selected store, so we
 	// overwrite the ones present AND clear any the source lacks (older exports

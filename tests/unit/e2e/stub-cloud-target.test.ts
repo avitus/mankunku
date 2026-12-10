@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { resolve } from 'node:path';
+import { describe, it, expect, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
-import { SUPABASE_URL, resolveSupabaseTarget } from '../../e2e/fixtures/stub-cloud';
+import { resolveSupabaseTarget } from '../../e2e/fixtures/stub-cloud';
 
 /**
  * The stub-cloud fixture bridges the browser's Supabase client to an in-memory
@@ -16,17 +16,6 @@ import { SUPABASE_URL, resolveSupabaseTarget } from '../../e2e/fixtures/stub-clo
  * passing in CI — where PUBLIC_SUPABASE_URL is a project-level env var holding
  * the production URL. Environment-dependent green.
  */
-
-/**
- * Ground truth: what Vite itself resolves for `$app/env/public` at build
- * time. Deliberately calls `loadEnv` directly rather than reusing the
- * fixture's helper — a test that re-invokes the code under test agrees with it
- * by construction, including when both are wrong. This is the assertion that
- * would have caught the original hardcoded host.
- */
-function viteResolvedSupabaseUrl(): string | undefined {
-	return loadEnv('production', resolve(__dirname, '../../../'), 'PUBLIC_').PUBLIC_SUPABASE_URL;
-}
 
 describe('stub-cloud target resolution', () => {
 	it('derives the project ref exactly as supabase-js does (hostname first label)', () => {
@@ -48,12 +37,17 @@ describe('stub-cloud target resolution', () => {
 		expect(resolveSupabaseTarget('http://127.0.0.1:54321/').url).toBe('http://127.0.0.1:54321');
 	});
 
-	it('targets the same Supabase URL the app bundle is built against', () => {
-		const built = viteResolvedSupabaseUrl();
-		// Only meaningful when a build-time URL is discoverable; otherwise the
-		// fixture's baked default is all there is to check.
-		if (!built) return;
-		expect(SUPABASE_URL).toBe(built.replace(/\/$/, ''));
+	it('intercepts the Supabase URL supplied to the build', async () => {
+		const root = fileURLToPath(new URL('../../../', import.meta.url));
+		const built = loadEnv('production', root, 'PUBLIC_').PUBLIC_SUPABASE_URL;
+		const target = built || 'https://cloud-fixture.invalid/';
+		if (!built) vi.stubEnv('PUBLIC_SUPABASE_URL', target);
+		try {
+			vi.resetModules();
+			const fixture = await import('../../e2e/fixtures/stub-cloud');
+			expect(fixture.SUPABASE_URL).toBe(target.replace(/\/$/, ''));
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
-
 });

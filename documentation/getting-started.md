@@ -18,6 +18,8 @@ Then there's the room where all of it meets: **Tune Practice.** Open a full song
 
 Around those are the supporting rooms: a **Licks** page holding your personal book of lines; a **[Tunes](./tunes.md)** page for full song forms — hand-charted, imported from iReal Pro / Band-in-a-Box / MuseScore / a PDF, or adopted from the community; a **progress** view with your streak, a calendar heatmap of practice days, and trend graphs over time; a **scales** reference; tools for **adding licks** of your own — either by writing them note by note in the editor, or by recording a phrase from your horn and letting the app transcribe it; and these **docs**, with an assistant you can ask questions of.
 
+To learn a recorded line, choose a progression in the [Lick Browser](/lickbrowser). You can slow down a solo excerpt and save it to your own book. See [Find a line from a recorded solo](./user-guide.md#find-a-line-from-a-recorded-solo).
+
 ## What you'll need
 
 - A modern browser. The app is installable — add it to your home screen or dock and it opens in its own window — but it isn't an offline app: loading a page still needs the network. Your practice data is written to *this device* first and works without an account; clearing your browser storage while signed out loses it. Sign in (**Sign In**, top right — an email and a password; *Create Account* is on the same page) and it also syncs to the cloud, so it follows you between devices and survives a browser wipe. Signing in also shares the licks and tunes you save with other players — see [Sharing and adopting](./tunes.md#sharing-and-adopting).

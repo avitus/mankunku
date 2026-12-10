@@ -2,6 +2,10 @@
 
 This is the chronological engineering and listening handoff for the `musicality` branch. The [implementation ledger](/musicality) remains the requirement-by-requirement record; the [architecture roadmap](/docs/architecture/musicality) explains the design. Passing tests establishes behavior, not musical excellence or human listening acceptance.
 
+## Release status on December 10, 2026
+
+The public health endpoint reported main commit `2e10f1c5`. Both that commit and dev commit `80e7551e` identify listening preview **0.33.1**. The separate `origin/musicality` branch at `999b7eff` identifies preview **0.47.0**, including one-bar-delayed soloist intensity response. The [delivery sequence](../architecture/musicality.md#delivery-sequence) tracks the nine milestones for the integrated engine. Later branch experiments and their listening verdicts apply to their named versions.
+
 ## Overnight working agreement — 24–25 October 2026
 
 Continue coherent musicality milestones overnight, document progress and retain clear checkpoints. Keep all work on `musicality`; leave `dev` and production available for their existing purposes. Use local and sidecar validation, `[skip ci]` commits, non-force pushes and exact remote SHA verification. Do not run hosted CircleCI or release experimental accompaniment during this work.

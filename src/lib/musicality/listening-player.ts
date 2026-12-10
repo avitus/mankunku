@@ -65,7 +65,7 @@ export interface PreparedListeningTake {
 	progress?(): { generated: GeneratedBacking; provenance: CausalListeningProvenance; error: string | null };
 }
 export interface ListeningPlayerRuntime {
-	prepare(params: BounceParams, isCurrent: () => boolean): Promise<PreparedListeningTake | null>;
+	prepare(params: BounceParams, isCurrent: () => boolean, signal?: AbortSignal): Promise<PreparedListeningTake | null>;
 	poll(callback: () => void): () => void;
 }
 const RELEASE_TAIL_SECONDS = 2.5;
@@ -75,7 +75,7 @@ export function createListeningPlayer(
 	options: { onChange: (snapshot: ListeningSnapshot) => void },
 	runtime: ListeningPlayerRuntime = browserListeningRuntime
 ) {
-	let request = 0;
+	let request: AbortController | null = null;
 	let disposed = false;
 	let take: PreparedListeningTake | null = null;
 	let cancelPoll: (() => void) | null = null;
@@ -85,7 +85,15 @@ export function createListeningPlayer(
 	const publish = (patch: Partial<ListeningSnapshot>) => {
 		state = { ...state, ...patch }; options.onChange(state);
 	};
-	const release = () => { cancelPoll?.(); cancelPoll = null; take?.stop(); take = null; };
+	/** Cancel pending sample work and release the timers and sound owned by this take. */
+	const release = () => {
+		request?.abort();
+		request = null;
+		cancelPoll?.();
+		cancelPoll = null;
+		take?.stop();
+		take = null;
+	};
 	const stoppedEvidence = (prepared: PreparedListeningTake | null) => {
 		try { return prepared?.progress?.(); } catch { return undefined; }
 	};
@@ -99,11 +107,14 @@ export function createListeningPlayer(
 			publish({ monitoring: { mix, adjusted: state.monitoring?.adjusted === true || changed } });
 			return true;
 		},
+		/** Prepare and start a take, superseding pending work from an earlier request. */
 		async start(input: BounceParams): Promise<void> {
 			if (disposed) return;
-			const id = ++request;
 			release();
-			const isCurrent = () => !disposed && id === request;
+			const controller = new AbortController();
+			request = controller;
+			/** Guard asynchronous callbacks after a stop, replay or route change. */
+			const isCurrent = () => !controller.signal.aborted;
 			publish({ status: 'loading', generated: null, params: null, startAudioTime: null,
 				audioTime: null, elapsedBeats: 0, durationBeats: 0, barIndex: null, ending: false, error: null, provenance: undefined, musicalityRelease: undefined, monitoring: undefined, outputSignal: undefined });
 			try {
@@ -112,7 +123,7 @@ export function createListeningPlayer(
 				if (!Number.isFinite(params.tempo) || params.tempo <= 0 || !Number.isFinite(durationBeats) || durationBeats <= 0) {
 					throw new Error('Choose a tune with harmony and a positive tempo.');
 				}
-				const prepared = await runtime.prepare(params, isCurrent);
+				const prepared = await runtime.prepare(params, isCurrent, controller.signal);
 				if (!isCurrent()) { prepared?.stop(); return; }
 				if (!prepared) throw new Error('The backing instruments could not be prepared.');
 				take = prepared;
@@ -169,19 +180,22 @@ export function createListeningPlayer(
 				publish({ status: 'error', error: error instanceof Error ? error.message : String(error) });
 			}
 		},
+		/** Stop playback and retain the committed evidence for review or export. */
 		stop() {
 			if (disposed) return;
-			request++; const previous = take; release(); const final = stoppedEvidence(previous);
+			const previous = take; release(); const final = stoppedEvidence(previous);
 			publish({ ...(final ? { generated: final.generated, provenance: final.provenance } : {}), status: 'stopped', ending: false, error: null });
 		},
-		dispose() { if (!disposed) { disposed = true; request++; release(); } }
+		/** Release this player permanently when its owner leaves the listening desk. */
+		dispose() { if (!disposed) { disposed = true; release(); } }
 	};
 }
 
 let browserLease = 0;
 /** Uses the existing sample banks, mix and renderer; no microphone or alternate synthesis path. */
 const browserListeningRuntime: ListeningPlayerRuntime = {
-	async prepare(params, isCurrent) {
+	/** Load native banks and build the renderer while this take owns the listening lease. */
+	async prepare(params, isCurrent, abortSignal) {
 		const terminalArrangement = resolveListeningTerminalArrangement(params);
 		const lease = ++browserLease;
 		const current = () => isCurrent() && lease === browserLease;
@@ -194,7 +208,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		// initAudio initializes once; resume again after tab/browser suspension.
 		if (context.state === 'suspended') await context.resume();
 		if (!current()) return null;
-		await backing.loadBackingInstruments(params.instrument, params.style);
+		await backing.loadBackingInstruments(params.instrument, params.style, { signal: abortSignal, bassRange: 'generated' });
 		if (!current()) return null;
 		const transport = Tone.getTransport();
 		const previousMix = backing.getBackingMix();

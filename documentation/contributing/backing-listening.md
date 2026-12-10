@@ -101,6 +101,12 @@ item that a previous milestone flipped to ✅ has regressed to ❌.
 
 ## Listening log
 
+| Milestone | Recorded listening result as of December 10, 2026 |
+| --- | --- |
+| A, timing and feel | The listener heard a tie across the four blind pairs. The changes passed the agreed non-regression criterion. |
+| B, accompaniment vocabulary | The listener preferred the new arrangement at 90, 160 and 240 BPM. Follow-up listening led to a lower crash level. |
+| C, final all-style review | No completed all-style blind verdict is recorded here. The later hi-hat verdict applies to that timing correction. |
+
 <!-- Paste listening reports below, newest first. -->
 
 ### Sample timing audit — 2026-10-20

@@ -46,7 +46,7 @@
 	const supabase = $derived(page.data?.supabase ?? null);
 	const user = $derived(page.data?.user ?? null);
 
-	let playback: typeof import('$lib/audio/playback') | null = null;
+	let playback = $state.raw<typeof import('$lib/audio/playback') | null>(null);
 	let captureModule: typeof import('$lib/audio/capture') | null = null;
 	let pitchModule: typeof import('$lib/audio/pitch-detector') | null = null;
 	let onsetModule: typeof import('$lib/audio/onset-detector') | null = null;
@@ -1051,8 +1051,8 @@
 	elapsedMs={practiceElapsedMs}
 	{practising}
 	phase={session.isLoadingInstrument ? 'loading' : audioLoadFailed || session.engineState === 'error' ? 'error' : awaitingInput || session.isRecording ? 'play' : session.engineState === 'playing' ? 'listen' : practising ? 'next' : persistentScore ? 'paused' : 'ready'}
-	disabled={audioLoadFailed || (!practising && (session.isLoadingInstrument || !session.phrase))}
-	onToggle={practising ? handleStop : handlePlay}
+	disabled={audioLoadFailed || (!practising && (!playback || session.isLoadingInstrument || !session.phrase))}
+	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
 	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}

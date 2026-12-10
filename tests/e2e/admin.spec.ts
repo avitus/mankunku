@@ -142,6 +142,34 @@ adminTest.describe('admin — content management', () => {
 		await expect(page.getByText('author@example.test', { exact: true })).toHaveCount(0);
 	});
 
+	adminTest('keeps the roster available after a content inspection times out', async ({ signedInPage: page, consoleCollector }) => {
+		const row = page.locator('article.admin-user').filter({ hasText: 'inactive@example.test' });
+		const inspect = row.getByRole('button', { name: 'Inspect content' });
+		const action = new URL('/admin?/inspectUser', page.url()).href;
+		const release = Promise.withResolvers<void>();
+		let firstInspection = true;
+		await page.context().route(url => url.href === action, async route => {
+			if (!firstInspection) return route.continue();
+			firstInspection = false;
+			await release.promise;
+			await route.fulfill({ status: 504, contentType: 'text/html', body: 'Gateway Timeout' });
+		});
+		await inspect.click();
+		try {
+			await expect(row.getByRole('button', { name: 'Inspecting…' })).toBeDisabled();
+		} finally {
+			release.resolve();
+		}
+		await expect(page.getByRole('alert')).toContainText('Content inspection is temporarily unavailable.');
+		await inspect.click();
+		await expect(page.getByRole('heading', { name: 'Content inspection' })).toBeVisible();
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		// The browser can log the exact HTTP 504 deliberately returned above.
+		const log = consoleCollector.errors.findIndex(message =>
+			message.startsWith('Failed to load resource: the server responded with a status of 504 ') && message.endsWith(action + ']'));
+		if (log !== -1) consoleCollector.errors.splice(log, 1);
+	});
+
 	adminTest('shows saved instruments and combines Active Users with search and joined date', async ({ signedInPage: page }) => {
 		const inactive = page.locator('article.admin-user').filter({ hasText: 'inactive@example.test' });
 		const active = page.locator('article.admin-user').filter({ hasText: 'author@example.test' });

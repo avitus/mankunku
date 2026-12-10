@@ -6,7 +6,7 @@
 
 Mankunku is named after the South African tenor saxophonist Winston "Mankunku"
 Ngozi (1943–2009), whose 1968 album *Yakhal' Inkomo* ("Cry of the Bull") gives
-the app its tagline. The project is open-source and runs in the browser as a
+the app its tagline. The project runs in the browser as a
 SvelteKit installable web app.
 
 ## What the app does
@@ -44,15 +44,15 @@ SvelteKit installable web app.
 - [/](https://mankunkujazz.com/) — Landing page when signed out; practice dashboard when signed in.
 - [/ear-training](https://mankunkujazz.com/ear-training) — Call-and-response practice.
 - [/lick-practice](https://mankunkujazz.com/lick-practice) — Multi-key lick drills.
+- [/lickbrowser](https://mankunkujazz.com/lickbrowser) — Search Weimar solo excerpts by progression and artist, listen at three speeds, and save an attributed personal lick.
 - [/licks](https://mankunkujazz.com/licks) — Your lick book: licks you recorded, wrote in the editor, or stole from the community.
 - [/tunes](https://mankunkujazz.com/tunes) — Your tune book: full song forms with melody and changes, curated + imported + community.
 - [/scales](https://mankunkujazz.com/scales) — Scale reference.
-- [/docs](https://mankunkujazz.com/docs) — Full developer and user documentation.
+- [/docs](https://mankunkujazz.com/docs) — Player guides, selected architecture pages and a docs assistant.
 
 ## For developers and AI agents
 
-The full documentation is at [/docs](https://mankunkujazz.com/docs). Notable
-entry points:
+Player documentation is available at [/docs](https://mankunkujazz.com/docs). Developer references are in the [repository documentation](https://github.com/avitus/mankunku/tree/dev/documentation).
 
 - [Getting Started](https://mankunkujazz.com/docs/getting-started)
 - [Architecture overview](https://mankunkujazz.com/docs/architecture/overview)
@@ -70,8 +70,4 @@ Pitchy · Supabase · Node adapter · installable web app.
 
 ## Rhythm section
 
-Settings offers Musicality 0.16.1 or Original, remembered on this device for the
-next playback. Musicality supports complete 4/4 forms up to 128 bars whose chord
-changes fall on the quarter-note grid, with Original as the fallback. Normal practice prepares the arrangement before playback; live
-microphone-driven adaptation belongs to the listening lab. Automated audio checks
-measure continuity and rendering behavior, not human musical acceptance.
+Practice uses the released rhythm-section arrangement automatically for supported passages and falls back for other forms. Adjust the backing level and comping voice under Rhythm & band in Settings. The listening desk shows the engine version and supports live microphone-driven adaptation.

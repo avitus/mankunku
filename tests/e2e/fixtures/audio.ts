@@ -293,8 +293,11 @@ function soundfontJsStub(wavBase64: string): string {
  *
  * Call BEFORE page.goto().
  */
-export async function stubCdnInstrumentSamples(page: Page, wav = silentWavBuffer()): Promise<void> {
+export async function stubCdnInstrumentSamples(
+	page: Page, wav = silentWavBuffer(), bass = wav, organ = wav
+): Promise<void> {
 	const soundfontJs = soundfontJsStub(wav.toString('base64'));
+	const organJs = organ === wav ? soundfontJs : soundfontJsStub(organ.toString('base64'));
 	// Fulfilled cross-origin fetches still go through CORS checks.
 	const CORS = { 'access-control-allow-origin': '*' };
 
@@ -303,14 +306,15 @@ export async function stubCdnInstrumentSamples(page: Page, wav = silentWavBuffer
 		if (url.endsWith('.sfz')) {
 			return route.fulfill({ headers: CORS, contentType: 'text/plain', body: SFZ_STUB });
 		}
-		return route.fulfill({ headers: CORS, contentType: 'audio/wav', body: wav });
+		const body = url.includes('/sfzinstruments-dsmolken-double-bass/') ? bass : wav;
+		return route.fulfill({ headers: CORS, contentType: 'audio/wav', body });
 	});
 
 	await page.route('https://gleitz.github.io/**', (route) =>
 		route.fulfill({
 			headers: CORS,
 			contentType: 'application/javascript',
-			body: soundfontJs
+			body: route.request().url().includes('/drawbar_organ-') ? organJs : soundfontJs
 		})
 	);
 
@@ -319,10 +323,10 @@ export async function stubCdnInstrumentSamples(page: Page, wav = silentWavBuffer
 	);
 }
 
-/** A one-second tone for the external libraries, with real decoding and synthesis. */
-export function audibleSample(): Buffer {
+/** A pitched tone for the external libraries, with real decoding and synthesis. */
+export function audibleSample(seconds = 1, frequency = 440): Buffer {
 	const sampleRate = 44100;
-	const frames = sampleRate;
+	const frames = Math.round(sampleRate * seconds);
 	const wav = Buffer.alloc(44 + frames * 2);
 	wav.write('RIFF');
 	wav.writeUInt32LE(36 + frames * 2, 4);
@@ -337,7 +341,17 @@ export function audibleSample(): Buffer {
 	wav.write('data', 36);
 	wav.writeUInt32LE(frames * 2, 40);
 	for (let i = 0; i < frames; i++) {
-		wav.writeInt16LE(Math.round(8000 * Math.sin(2 * Math.PI * 440 * i / sampleRate)), 44 + i * 2);
+		wav.writeInt16LE(Math.round(8000 * Math.sin(2 * Math.PI * frequency * i / sampleRate)), 44 + i * 2);
 	}
 	return wav;
+}
+
+
+/** Unique durations let a native buffer start identify the instrument that dispatched it. */
+export const backingSampleSeconds = { piano: 1, bass: .75, organ: 1.25 } as const;
+
+/** Substitute three identifiable tones for remote banks while leaving the shipped drum kit and native scheduler active. */
+export function stubAudibleBackingSamples(page: Page): Promise<void> {
+	return stubCdnInstrumentSamples(page, audibleSample(backingSampleSeconds.piano),
+		audibleSample(backingSampleSeconds.bass, 110), audibleSample(backingSampleSeconds.organ, 330));
 }

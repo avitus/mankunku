@@ -1,3 +1,4 @@
+import { DRUM_BUFFERS } from '../../src/lib/audio/sample-maps';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
@@ -19,58 +20,29 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 
 /** One representative per instrument directory, plus every drum. */
 const SAMPLES = [
-	'/samples/drums/kick.ogg',
-	'/samples/drums/ride.ogg',
-	'/samples/drums/hihat.ogg',
+	...Object.values(DRUM_BUFFERS),
 	'/samples/tenor-sax/f_60.ogg',
 	'/samples/alto-sax/f_60.ogg',
 	'/samples/soprano-sax/f_60.ogg'
 ];
 
-test.describe('shipped audio samples decode in every engine', () => {
-	test.beforeEach(async ({ page }) => {
-		await seedOnboardedAnonymous(page);
-	});
-
-	test('decodeAudioData accepts every drum and a representative sample from each sax', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
-		await page.goto('/');
-
-		const results = await page.evaluate(async (urls: string[]) => {
-			const out: { url: string; ok: boolean; detail: string }[] = [];
-			for (const url of urls) {
-				try {
-					const res = await fetch(url);
-					if (!res.ok) {
-						out.push({ url, ok: false, detail: `fetch ${res.status}` });
-						continue;
-					}
-					const bytes = await res.arrayBuffer();
-					const ctx = new AudioContext();
-					try {
-						const buf = await ctx.decodeAudioData(bytes.slice(0));
-						out.push({
-							url,
-							ok: buf.duration > 0,
-							detail: `${buf.duration.toFixed(3)}s / ${buf.numberOfChannels}ch`
-						});
-					} catch (err) {
-						out.push({ url, ok: false, detail: `decode ${(err as Error)?.name}` });
-					} finally {
-						await ctx.close().catch(() => {});
-					}
-				} catch (err) {
-					out.push({ url, ok: false, detail: String(err) });
-				}
+test('decodeAudioData accepts every mapped drum and a representative sample from each sax', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await page.goto('/');
+	const failures = await page.evaluate(async (urls) => {
+		const decoder = new OfflineAudioContext(1, 1, 44100);
+		const errors: string[] = [];
+		for (const url of urls) {
+			try {
+				const response = await fetch(url);
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
+				if (decoded.length === 0) throw new Error('Empty audio buffer');
+			} catch (error) {
+				errors.push(`${url}: ${error}`);
 			}
-			return out;
-		}, SAMPLES);
-
-		// Assert on the whole set so a failure names every offender at once.
-		const failures = results.filter((r) => !r.ok).map((r) => `${r.url}: ${r.detail}`);
-		expect(failures, 'samples this engine cannot decode').toEqual([]);
-		expect(results).toHaveLength(SAMPLES.length);
-	});
+		}
+		return errors;
+	}, SAMPLES);
+	expect(failures, 'samples this engine cannot decode').toEqual([]);
 });

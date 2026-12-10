@@ -405,8 +405,7 @@ Recording tools use `npm run test:sandbox -- diagnostics <name> --project=<engin
 
 ### Maintenance coverage checks
 
-The November 13 audit inventories conditional skips and discovery exclusions in
-`docs/maintenance/2026-11-13-audit.md`. Expected-failure assertions still execute;
+The [December 10 audit](../../docs/maintenance/2026-12-10-audit.md) lists exclusions outside browser discovery. The [browser inventory](../../docs/maintenance/2026-12-10-browser-exclusions.md) identifies each affected spec and engine. Expected-failure assertions still execute;
 they are not paused tests. Real CDN keyboard calibration remains local-sandbox
 coverage, while deterministic native ownership, stem rendering and rolling-output
 checks run in hosted CI. Rendering tests prove signal continuity, not musical
@@ -417,3 +416,8 @@ anchors as well as app-to-doc links. Repository-only developer guides must link
 to their GitHub source instead of an unpublished `/docs/` URL. The browser suite
 renders every published guide, so separate unit assertions that those files
 exist add no coverage.
+
+
+### Database access checks
+
+CircleCI runs `db-test` on changes under `supabase/`, `tests/database/` or `.circleci/`. A disposable Linux machine starts the database with the same pinned CLI used for migrations, applies the full history, and runs `supabase test db --local`. On main, a selected database test must pass before the migration job starts. The job also runs the transactional admin safety SQL, then checks four concurrent adoption and removal orderings against an empty copy of the migrated schema. [Database test procedures](../architecture/data-model.md)

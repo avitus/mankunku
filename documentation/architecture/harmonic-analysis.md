@@ -696,6 +696,8 @@ engraved tenor review chart, the B♭ rail ends inside the final double barline.
 
 ## Later milestones
 
+Reconciled December 10 against dev. The shared analysis and chart overlays are in the release branch. The latest three dev commits concern audio capture, error diagnostics and engraving. They add no new harmonic-region classifications. The initial key-center and phrase-ranking implementations still need musician feedback.
+
 | Milestone | Status | Scope / evidence needed |
 | --- | --- | --- |
 | Cross-chorus windows | Pending | Occurrence-aware cadence capture and incoming-resolution reservations; first/middle/final chorus handling |

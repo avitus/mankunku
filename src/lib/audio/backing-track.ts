@@ -137,6 +137,9 @@ let tone: ToneModule | null = null;
 // bass uses the Smolken pizzicato double-bass library.
 let compInstrument: CompInstrument | null = null;
 let bassInstrument: BassInstrument | null = null;
+// Musicality can begin with the 91 recorded attacks its generated register uses.
+// A later full bank takes precedence, letting any sounding attacks finish.
+let listeningBass: BassInstrument | null = null;
 let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
 
@@ -247,8 +250,8 @@ let activeSchedule: BackingTrackSchedule | null = null;
 let activeRollingPlayback: RollingBackingRenderer | null = null;
 let rollingPlaybackId = 0;
 
-/** Monotonically increasing ID for cancelling stale loads. */
-let currentLoadId = 0;
+/** Only the current preparation may publish instruments onto the backing bus. */
+let currentBankLoad: AbortController | undefined;
 
 // ── Lazy initialisation ──────────────────────────────────────
 
@@ -449,11 +452,33 @@ async function ensureDrums(): Promise<void> {
  */
 export async function loadBackingInstruments(
 	instrumentType: BackingInstrument = 'piano',
-	style: BackingStyle = 'swing'
+	style: BackingStyle = 'swing',
+	options: { signal?: AbortSignal; bassRange?: 'full' | 'generated' } = {}
 ): Promise<void> {
-	const loadId = ++currentLoadId;
+	const { signal, bassRange = 'full' } = options;
+	if (signal?.aborted) return;
+	currentBankLoad?.abort();
+	const load = new AbortController();
+	currentBankLoad = load;
+	/** Forward the caller’s stop to this preparation without touching a newer bank. */
+	const cancel = () => load.abort();
+	signal?.addEventListener('abort', cancel, { once: true });
+	try {
+		await prepareBackingInstruments(instrumentType, style, load.signal, bassRange);
+	} catch (error) {
+		if (load.signal.aborted) return;
+		load.abort();
+		throw error;
+	} finally {
+		signal?.removeEventListener('abort', cancel);
+		if (currentBankLoad === load) currentBankLoad = undefined;
+	}
+}
+
+/** Publish a new bank only while its owner still needs it. */
+async function prepareBackingInstruments(instrumentType: BackingInstrument, style: BackingStyle, signal: AbortSignal, bassRange: 'full' | 'generated'): Promise<void> {
 	const audioCtx = await initAudio();
-	if (loadId !== currentLoadId) return;
+	if (signal.aborted) return;
 
 	const graph = ensureBackingGraph(audioCtx);
 	applyMixGains();
@@ -464,25 +489,26 @@ export async function loadBackingInstruments(
 
 	const { Soundfont, SplendidGrandPiano, Smolken, CacheStorage, Scheduler } = await import('smplr');
 	const native = getBackingNativeArming(audioCtx, Scheduler);
-	if (loadId !== currentLoadId) return;
+	if (signal.aborted) return;
 
 	const storage = createSampleStorage(CacheStorage);
-	const loader = createBackingSampleLoader(audioCtx, storage);
+	const loader = createBackingSampleLoader(audioCtx, storage, signal);
 
 	// Load bass if not already loaded — pizzicato upright bass samples
-	if (!bassInstrument) {
+	if (!bassInstrument && (bassRange === 'full' || !listeningBass)) {
 		const bass = await loadBackingBass(native.context, Smolken, {
 			scheduler: native.createScheduler(),
 			instrument: 'Pizzicato',
 			destination: graph.bass,
 			storage,
 			loader
-		});
-		if (loadId !== currentLoadId) {
+		}, bassRange === 'generated' ? 'generated' : undefined);
+		if (signal.aborted) {
 			bass.disconnect();
 			return;
 		}
-		bassInstrument = bass;
+		if (bassRange === 'generated') listeningBass = bass;
+		else bassInstrument = bass;
 	}
 
 	// Reload comp instrument only when type changes
@@ -499,7 +525,7 @@ export async function loadBackingInstruments(
 			});
 		try { await newComp.load; }
 		catch (error) { newComp.disconnect(); throw error; }
-		if (loadId !== currentLoadId) {
+		if (signal.aborted) {
 			newComp.disconnect();
 			return;
 		}
@@ -536,8 +562,8 @@ export async function loadBackingInstruments(
 }
 
 /** Check if backing instruments are loaded and ready. */
-export function isBackingLoaded(): boolean {
-	return bassInstrument !== null && compInstrument !== null;
+export function isBackingLoaded(bassRange: 'full' | 'generated' = 'full'): boolean {
+	return (bassInstrument !== null || (bassRange === 'generated' && listeningBass !== null)) && compInstrument !== null;
 }
 
 /**
@@ -751,6 +777,11 @@ export function disposeBackingParts(): void {
 	for (const part of sectionParts) part.dispose();
 	sectionParts = [];
 	bassInstrument?.stop();
+	listeningBass?.stop();
+	if (bassInstrument && listeningBass) {
+		listeningBass.disconnect();
+		listeningBass = null;
+	}
 	compInstrument?.stop();
 	if (drumMixer) {
 		for (const sampler of Object.values(drumMixer.samplers)) sampler.stop();
@@ -846,7 +877,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 	try { for (const hit of hits) {
 		switch (hit.kind) {
 			case 'bass':
-				keep(bassInstrument?.start({
+				keep((bassInstrument ?? listeningBass)?.start({
 					note: hit.midi,
 					velocity: hit.velocity,
 					duration: hit.duration,
@@ -893,7 +924,7 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 		if (!options.isCurrent()) throw new DOMException('Rolling playback was cancelled.', 'AbortError');
 	};
 	assertCurrent();
-	if (!isBackingLoaded()) throw new Error('Load backing instruments before rolling playback.');
+	if (!isBackingLoaded('generated')) throw new Error('Load backing instruments before rolling playback.');
 	await ensureDrums();
 	assertCurrent();
 	const context = Tone.getContext();
@@ -945,7 +976,7 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 
 /** Trigger one bass hit at its audio-clock time, including a joined downbeat. */
 function playBass(time: number, event: BassEvent): void {
-	bassInstrument?.start({
+	(bassInstrument ?? listeningBass)?.start({
 		note: event.midi,
 		velocity: event.velocity,
 		duration: event.duration,
@@ -1177,12 +1208,16 @@ export function disposeBackingTrack(): void {
 	graphEpoch++;
 	// Pitched loads use a separate token from the kit/room graph flights.
 	// A completed decode must not publish a bass/piano onto this dead graph.
-	currentLoadId++;
+	currentBankLoad?.abort();
 	drumLoadPromise = null;
 	disposeBackingParts();
 	if (bassInstrument) {
 		bassInstrument.disconnect();
 		bassInstrument = null;
+	}
+	if (listeningBass) {
+		listeningBass.disconnect();
+		listeningBass = null;
 	}
 	if (compInstrument) {
 		compInstrument.disconnect();
