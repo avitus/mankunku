@@ -54,6 +54,10 @@ describe('focus ramp on the key stack', () => {
 			['51', '52', '53', '54', '55', '56']
 		);
 		expect(drawn.map(isCurrent)).toEqual([true, false, false, false, false, false]);
+		// Three whole chord rows and part of the fourth fit in this viewport.
+		expect(drawn.map(r => r.includes('class="chord-chart'))).toEqual(
+			[true, true, true, true, false, false]
+		);
 	});
 
 	it('holds the current take through the cycle end instead of scrolling into a projected row', () => {

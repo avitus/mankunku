@@ -147,7 +147,7 @@
 	let pitchDetector: PitchDetectorHandle | null = null;
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let timerInterval: ReturnType<typeof setInterval> | null = null;
-	let beatAnimFrame: number | null = null;
+	let unsubscribeBeatClock: (() => void) | null = null;
 	// Per-window mic+playback recorder. Lifecycle: created when a recording
 	// window opens, stopped/saved when it closes, disposed either at save time
 	// or during session teardown if a window is still open.
@@ -209,7 +209,7 @@
 	}
 
 	// Continuous-scroll preview state. plannedKeysForLick is set at lick
-	// start; scrollFraction is updated each animation frame from
+	// start; scrollFraction is updated on the audio clock from
 	// transport.ticks via startBeatTracking().
 	let plannedKeysForLick = $state<PlannedKey[]>([]);
 	let nextCycleKey = $state<PlannedKey | null>(null);
@@ -252,7 +252,7 @@
 	let lastBoundaryTick: number | null = null;
 	// Non-reactive tick-domain layout of the current cycle, installed by
 	// scheduleLickWindows from the SAME window plan the recorder is scheduled
-	// against, then read each animation frame (`cyclePositionAt`) to derive
+	// against, then read on each audio clock tick (`cyclePositionAt`) to derive
 	// scrollFraction and currentBeat: which row is current, how far through
 	// its passes, which beat to light — and −1 through a reading pause or
 	// past the cycle end, so the finished chart never animates through
@@ -839,7 +839,7 @@
 		});
 		const lickEndTick = windows.cycleEndTick;
 
-		// The display reads its position off this same plan every frame.
+		// The display reads its position from this same plan on each audio clock tick.
 		const ticksPerPrintedBeat = transport.PPQ * 4 / (getPhraseFor(lickIdx, 0)?.timeSignature[1] ?? 4);
 		const nextLayout: CyclePositionArgs = {
 			audioStartTick,
@@ -1115,70 +1115,71 @@
 	 *   start of the second key, etc. Drives the translateY animation.
 	 */
 	function startBeatTracking() {
-		/** Paint the chart position and phase cue from the active transport clock. */
+		const tone = toneModule;
+		if (!tone) return;
+		unsubscribeBeatClock?.();
+		const context = tone.getContext();
+		const transport = tone.getTransport();
+		// WebKit can withhold animation callbacks for several printed beats.
+		// Tone's clock keeps ticking through those gaps while the transport plays.
+		/** Publish the chart position and cue from the same transport sample. */
 		function tick() {
 			if (!isSessionRunning) return;
-			if (toneModule) {
-				const transport = toneModule.getTransport();
-				// Joined cycles have no gap to absorb the scheduler's lookahead.
-				// Read the audible clock so its cue cannot run past the current
-				// window before Tone has dispatched the boundary callback.
-				const ticks = canJoinCycles
-					? transport.getTicksAtTime(toneModule.immediate())
-					: transport.ticks;
-				if (pendingCycleDisplay && ticks >= pendingCycleDisplay.startTick) {
-					precedingKey = currentItem?.kind !== 'trick'
-						? precedingCycleRow(plannedKeysForLick, pendingCycleDisplay.rows, pendingCycleDisplay.scrollSameKey)
-						: null;
-					plannedKeysForLick = pendingCycleDisplay.rows;
-					nextCycleKey = pendingCycleDisplay.preview;
-					projectedRows = pendingCycleDisplay.projected;
-					rowOfKey = rowIndexByKey(plannedKeysForLick);
-					cycleLayout = pendingCycleDisplay.layout;
-					phaseTimeline = pendingCycleDisplay.timeline;
-					pendingCycleDisplay = null;
-				}
-
-				// Position in the cycle, off the scheduled window plan: the beat
-				// sits at 0 through the lead-in (count-in / rest / turnaround) so
-				// the newly shown head row doesn't animate before its downbeat,
-				// counts through the demo and each key slot from ITS OWN start
-				// (so a reading pause of any length leaves every later key
-				// aligned), and parks at -1 (no lit cell, no bar marker) through
-				// a reading pause and past the cycle end — during the score-hold
-				// bar the finished chart must not wrap round to beat 0 as if the
-				// key had restarted.
-				const position = cycleLayout ? cyclePositionAt(ticks, cycleLayout) : null;
-				currentBeat = position ? position.beat : 0;
-
-				// Listen/play cue. Re-read every frame (so the countdown lands
-				// on the beat) but only committed when a rendered field moves —
-				// a fresh object each frame would re-render the bar at 60fps.
-				const nextCue = phaseCueAt(ticks, phaseTimeline, cycleLayout?.ticksPerBeat ?? 0);
-				if (
-					nextCue.phase !== phaseCue.phase ||
-					nextCue.next !== phaseCue.next ||
-					nextCue.countdown !== phaseCue.countdown
-				) {
-					phaseCue = nextCue;
-				}
-
-				// Scroll position for the key stack, in ROW units: key units from
-				// the plan (a revealed key spans its pause and its passes and holds
-				// through them), mapped onto the planned rows. Clamped to the row
-				// count so the display never scrolls into phantom rows.
-				scrollFraction = position ? rowFractionFor(position.keyFraction) : 0;
+			// Joined cycles have no gap to absorb the scheduler's lookahead.
+			// Read the audible clock so its cue cannot run past the current
+			// window before Tone has dispatched the boundary callback.
+			const ticks = canJoinCycles
+				? transport.getTicksAtTime(context.immediate())
+				: transport.ticks;
+			if (pendingCycleDisplay && ticks >= pendingCycleDisplay.startTick) {
+				precedingKey = currentItem?.kind !== 'trick'
+					? precedingCycleRow(plannedKeysForLick, pendingCycleDisplay.rows, pendingCycleDisplay.scrollSameKey)
+					: null;
+				plannedKeysForLick = pendingCycleDisplay.rows;
+				nextCycleKey = pendingCycleDisplay.preview;
+				projectedRows = pendingCycleDisplay.projected;
+				rowOfKey = rowIndexByKey(plannedKeysForLick);
+				cycleLayout = pendingCycleDisplay.layout;
+				phaseTimeline = pendingCycleDisplay.timeline;
+				pendingCycleDisplay = null;
 			}
-			beatAnimFrame = requestAnimationFrame(tick);
+
+			// Position in the cycle, off the scheduled window plan: the beat
+			// sits at 0 through the lead-in (count-in / rest / turnaround) so
+			// the newly shown head row doesn't animate before its downbeat,
+			// counts through the demo and each key slot from ITS OWN start
+			// (so a reading pause of any length leaves every later key
+			// aligned), and parks at -1 (no lit cell, no bar marker) through
+			// a reading pause and past the cycle end — during the score-hold
+			// bar the finished chart must not wrap round to beat 0 as if the
+			// key had restarted.
+			const position = cycleLayout ? cyclePositionAt(ticks, cycleLayout) : null;
+			currentBeat = position ? position.beat : 0;
+
+			// Publish a new cue only when the player sees a change.
+			const nextCue = phaseCueAt(ticks, phaseTimeline, cycleLayout?.ticksPerBeat ?? 0);
+			if (
+				nextCue.phase !== phaseCue.phase ||
+				nextCue.next !== phaseCue.next ||
+				nextCue.countdown !== phaseCue.countdown
+			) {
+				phaseCue = nextCue;
+			}
+
+			// Scroll position for the key stack, in ROW units: key units from
+			// the plan (a revealed key spans its pause and its passes and holds
+			// through them), mapped onto the planned rows. Clamped to the row
+			// count so the display never scrolls into phantom rows.
+			scrollFraction = position ? rowFractionFor(position.keyFraction) : 0;
 		}
-		beatAnimFrame = requestAnimationFrame(tick);
+		context.on('tick', tick);
+		unsubscribeBeatClock = () => context.off('tick', tick);
 	}
 
+	/** Release this session’s ticker subscription and clear the chart cursor. */
 	function stopBeatTracking() {
-		if (beatAnimFrame !== null) {
-			cancelAnimationFrame(beatAnimFrame);
-			beatAnimFrame = null;
-		}
+		unsubscribeBeatClock?.();
+		unsubscribeBeatClock = null;
 		currentBeat = 0;
 	}
 

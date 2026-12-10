@@ -16,6 +16,7 @@
 		type RangeMarker
 	} from '$lib/components/notation/NotationDisplay.svelte';
 	import { fade } from 'svelte/transition';
+	import { untrack } from 'svelte';
 	import { accuracyTierInfo } from '$lib/ui/score-colors';
 	import { keyStackLayout } from '$lib/ui/key-stack-layout';
 	import { leadSheetTuneFor, leadSheetAbcOptions } from '$lib/music/lead-sheet';
@@ -50,7 +51,7 @@
 		 * a multi-pass row, `floor(fraction × passes) + 1` is the pass; exactly
 		 * the integer through the pause). The session derives it from the cycle's
 		 * window plan (`cyclePositionAt`), so a three-pass row holds through all
-		 * its passes and its pause. Updated each animation frame.
+		 * its passes and its pause. Updated from the transport clock.
 		 */
 		scrollFraction: number;
 		/** Active beat in the currently-playing key (drives chord-box highlight). */
@@ -146,6 +147,8 @@
 	const layout = $derived(
 		keyStackLayout(rowHeights, displayFraction, ROW_HEIGHT, VISIBLE_ROWS, LEAD_ROW_HEIGHT, !deep)
 	);
+	const viewportHeight = $derived(Math.max(KEY_STACK_MIN_HEIGHT, layout.viewportHeight));
+	const visibleChordRows = $derived(Math.ceil(viewportHeight / ROW_HEIGHT));
 	const translateYpx = $derived(layout.translateY);
 	const visualCurrentRow = $derived(layout.currentRow);
 	// The take's own row when it is still on screen (a focus take scrolling
@@ -162,17 +165,36 @@
 		return own >= 0 ? own : rowOf(false);
 	});
 
-	// Lead sheets are built ONCE per stack (plannedKeys is set at lick/cycle
-	// start), so each revealed row hands NotationDisplay the same tune and
-	// options objects for its whole life — abcjs re-engraves on identity, and
-	// a per-frame rebuild would redraw the staff sixty times a second.
-	const leadSheets = $derived(
-		displayKeys.map((pk) => {
-			if (!pk.reveal) return null;
-			const sheet = leadSheetTuneFor(pk.phrase);
-			return { ...sheet, options: leadSheetAbcOptions(pk.phrase, sheet.bars) };
-		})
-	);
+	/** Build the stable tune and options that the engraver uses for this phrase. */
+	function prepareSheet(phrase: PlannedKey['phrase']) {
+		const sheet = leadSheetTuneFor(phrase);
+		return { ...sheet, options: leadSheetAbcOptions(phrase, sheet.bars) };
+	}
+	const sheetsByPhrase = new WeakMap<PlannedKey['phrase'], ReturnType<typeof prepareSheet>>();
+	const leadSheets = $derived(displayKeys.map(pk => {
+		if (!pk.reveal) return null;
+		let sheet = sheetsByPhrase.get(pk.phrase);
+		if (!sheet) {
+			sheet = prepareSheet(pk.phrase);
+			sheetsByPhrase.set(pk.phrase, sheet);
+		}
+		return sheet;
+	}));
+
+	let stack: HTMLDivElement;
+	// Restart just the scroll at a cycle boundary. Replacing the stack would
+	// discard and re-engrave the outgoing score during the new countdown.
+	$effect(() => {
+		void plannedKeys;
+		untrack(() => {
+			for (const animation of stack.getAnimations()) animation.cancel();
+			if (!deep || !precedingKey || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			stack.animate([
+				{ transform: `translateY(${translateYpx + rowHeights[0]}px)` },
+				{ transform: `translateY(${translateYpx}px)` }
+			], { id: 'cycle-scroll', duration: 420, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+		});
+	});
 	// The notation wash follows each sheet's actual engraved bars. Chord-only
 	// rows size their cells by beats independently of the engraving density.
 	let sheetEdges = $state<Record<number, number[]>>({});
@@ -250,16 +272,14 @@
 	{tab && tab.kind !== 'hidden' ? tab.text : ''}
 </span>
 
-<div class="viewport" class:daily class:compact style="height: {Math.max(KEY_STACK_MIN_HEIGHT, layout.viewportHeight)}px; --lead-staff-box: {LEAD_STAFF_BOX}px;">
+<div class="viewport" class:daily class:compact style="height: {viewportHeight}px; --lead-staff-box: {LEAD_STAFF_BOX}px;">
 	<!-- A rebuilt Deep cycle starts with its outgoing row, then scrolls it
 	     out just like an ordinary key boundary. Same-key retries stay still. -->
-	{#key plannedKeys}
-	<div class="stack" class:cycle-scroll={deep && !!precedingKey}
-		style="transform: translateY({translateYpx}px); --cycle-from: {translateYpx + (rowHeights[0] ?? 0)}px;">
-		{#each displayKeys as pk, i (pk.lickId + ':' + pk.key + ':' + i)}
+	<div class="stack" bind:this={stack} style="transform: translateY({translateYpx}px);">
+		{#each displayKeys as pk, i (pk)}
 			{@const isCurrent = i === visualCurrentRow}
 			<!-- A projected focus take below the viewport is never seen before the
-			     next cycle rebuilds the stack: don't engrave it on the downbeat. -->
+			     next cycle starts: don't engrave it on the downbeat. -->
 			{@const sheet = i >= firstProjectedRow && i >= visualCurrentRow + VISIBLE_ROWS ? null : leadSheets[i]}
 			{@const isRevealed = !!sheet && (compact || i <= visualCurrentRow)}
 			<div
@@ -329,7 +349,8 @@
 									/>
 								</div>
 							{/if}
-					{:else}
+					{:else if i < firstProjectedRow || i < visualCurrentRow + visibleChordRows}
+						<!-- Keep the tempo and row height for the whole ramp. Only mount chord charts that can enter the viewport this cycle. -->
 						<ChordChart
 							{daily}
 							showLabel={false}
@@ -412,9 +433,7 @@
 							{/if}
 							<span class="smallcaps" aria-hidden="true">{tab.text}</span>
 							{#if tab.count > 0}
-								{#key tab.count}
-									<span class="tab-count" aria-hidden="true">{tab.count}</span>
-								{/key}
+								<span class="tab-count" aria-hidden="true">{tab.count}</span>
 							{/if}
 						</div>
 					{/if}
@@ -422,7 +441,6 @@
 			</div>
 		{/each}
 	</div>
-	{/key}
 </div>
 
 <style>
@@ -439,12 +457,6 @@
 		/* One eased step per key change; the rest of the time the stack is
 		   perfectly still so the staff can be read. */
 		transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
-	}
-	.stack.cycle-scroll {
-		animation: cycle-scroll 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
-	}
-	@keyframes cycle-scroll {
-		from { transform: translateY(var(--cycle-from)); }
 	}
 	.row {
 		--practice-content-opacity: 0.35;
@@ -679,29 +691,14 @@
 		font-weight: 800;
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
-		animation: tab-tick 220ms ease-out;
-	}
-	@keyframes tab-tick {
-		from {
-			opacity: 0.4;
-			transform: scale(1.35);
-		}
-		to {
-			opacity: 1;
-			transform: scale(1);
-		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.stack.cycle-scroll { animation: none; }
 		.stack,
 		.phase-tab,
 		.phase-tab::before,
 		.tab-lamp {
 			transition: none;
-		}
-		.tab-count {
-			animation: none;
 		}
 	}
 </style>
