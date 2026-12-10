@@ -3,6 +3,12 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ // The drummer marks every one of the fifteen section ends. The size is the form's in the heads and the sax's in the solo.
+ 'soloist-setups': [cue(8, 'Two soft taps'), cue(16, 'Two soft taps'), cue(24, 'Fill and crash', 25), cue(32, 'Two soft taps'),
+  cue(40, 'Fill and crash', 41), cue(47, 'Sax drives'), cue(48, 'Half-bar fill'), cue(49, 'Crash'), cue(55, 'Sax fades'), cue(56, 'Two soft taps'),
+  cue(61, 'Sax stops', 63), cue(64, 'Two soft taps'), cue(72, 'Two soft taps'), cue(79, 'Sax drives'), cue(80, 'Half-bar fill'), cue(81, 'Crash'),
+  cue(87, 'Harder still'), cue(88, 'Fill again'), cue(89, 'Crash'), cue(95, 'Sax winds down'), cue(96, 'Two soft taps'),
+  cue(104, 'Two soft taps'), cue(112, 'Ride and kick'), cue(120, 'Two soft taps')],
  'soloist-follow': [cue(25, 'Sax whispers'), cue(26, 'Band comes down', 36), cue(37, 'Sax climbs', 38), cue(39, 'Band lifts too', 48)],
  'four-note-exchange': [cue(2, 'Sax call'), cue(3, 'Piano answer'), cue(4, 'Sax repeats'), cue(5, 'Bass answer')],
  'fly-snare-variation': [cue(2, 'First breath'), cue(4, 'Second breath'), cue(6, 'Third breath'), cue(8, 'Last breath')],

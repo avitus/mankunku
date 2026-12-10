@@ -236,7 +236,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			if (!current()) return null;
 			const follow = params.soloFollowTrial ? await (await import('./solo-follow-trial')).prepareSoloFollowTrial(
 				context, audio.getMelodyGain(), definition.sessionId, definition.totalBars, params.soloFollowTrial,
-				params.phrase.performanceForm.choruses.find(pass => pass.role === 'solo')?.startBar ?? 0) : undefined;
+				params.phrase.performanceForm.choruses.find(pass => pass.role === 'solo')?.startBar ?? 0, params.soloFollowSolo) : undefined;
 			if (!current()) return null;
 			let melody: { start(time: number): void; stop(): void } | undefined = recordedChart && trialModule
 				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial || follow;

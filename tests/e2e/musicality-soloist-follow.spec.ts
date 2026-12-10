@@ -4,14 +4,15 @@ import { seedOnboardedAnonymous } from './fixtures/storage';
 import { stubCdnInstrumentSamples } from './fixtures/audio';
 import { causalProvenance, exportTake } from './fixtures/musicality-listening';
 
-test('the latest guide plays a whole tune in which the band comes down and lifts with the sax, and compares the released band', async ({ page }) => {
+test('the Blues guide plays a whole tune in which the band comes down and lifts with the sax, and compares the released band', async ({ page }) => {
 	requireRealtimeAudio(page);
 	test.setTimeout(400_000);
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
 	await page.setViewportSize({ width: 1280, height: 850 });
 	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	// A later guide is the one the desk opens first. This one loads when its tune is chosen.
+	await page.getByTestId('listening-tune').selectOption('scenario-blues-listening-band');
 	const guide = page.getByRole('region', { name: 'Soloist-following guide' });
 	await expect(guide).toContainText('Follow the piano and bass under the sax solo.');
 	await expect(page.getByTestId('follow-band')).toHaveText('This band follows the sax.');

@@ -22,6 +22,7 @@ const rate = wav.readUInt32LE(24);
 const stem = Float32Array.from(new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2), n => n / 32768);
 const microphone = stem.map(sample => sample * SOLO_FOLLOW_INPUT_GAIN);
 
+/** Every band here is the released band, which marks each transition in the form. */
 const score = () => createRollingBacking(phrase.harmony, BACKING_STYLES.swing, {
 	phraseId: phrase.id, tempo, ppq: 192, beatsPerBar: 4, swing,
 	sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm, ensemble: {}
@@ -115,8 +116,8 @@ describe('the whole performance', () => {
 		expect(() => buildListeningTuneSession({ tuneId: BLUES_LISTENING_BAND.id, soloChoruses: 2 })).toThrow(/recorded/);
 	});
 
-	it('is the guide the desk opens, and its cues sit inside the solo', () => {
-		expect(latestListeningGuide).toBe('soloist-follow');
+	it('keeps its cues inside the solo, after a later guide became the one the desk opens', () => {
+		expect(latestListeningGuide).not.toBe('soloist-follow');
 		for (const cue of listeningGuides['soloist-follow']) {
 			expect(cue.first).toBeGreaterThan(24);
 			expect(cue.last).toBeLessThanOrEqual(48);
@@ -164,10 +165,12 @@ describe('two bands under the recorded solo', () => {
 
 	it('comes down under the whisper and builds under the climb, where the released band does the opposite', async () => {
 		const [following, formOnly] = [await take('following'), await take('form-only')];
-		// Both heads and the first solo bars are the same band.
-		for (const [from, to] of [[0, 12], [12, 20], [48, 60]]) {
+		// The head in and the first solo bars are the same band.
+		for (const [from, to] of [[0, 12], [12, 20]]) {
 			expect(following.played.slice(from, to).map(notes)).toEqual(formOnly.played.slice(from, to).map(notes));
 		}
+		// The head out is planned at the same energy. Its first bar differs, as the next test shows.
+		for (let bar = 49; bar <= 60; bar++) expect(following.energy[bar - 1]).toBeCloseTo(formOnly.energy[bar - 1], 10);
 		// The released band reads the form: it builds through the middle chorus and winds down in the last.
 		expect(formOnly.energy[35]).toBeGreaterThan(formOnly.energy[24] + 0.05);
 		expect(formOnly.energy[47]).toBeLessThan(formOnly.energy[36] - 0.15);
@@ -179,6 +182,40 @@ describe('two bands under the recorded solo', () => {
 		for (let bar = 41; bar <= 48; bar++) expect(following.energy[bar - 1]).toBeGreaterThan(formOnly.energy[bar - 1] + 0.04);
 		expect(mean(following.energy.slice(40, 48))).toBeGreaterThan(mean(formOnly.energy.slice(40, 48)) + 0.08);
 		expect(touch(following.played, 43, 48)).toBeGreaterThan(touch(formOnly.played, 43, 48) + 5);
+	});
+
+	it('sets up each chorus as hard as the sax is playing into it', async () => {
+		const [following, formOnly] = [await take('following'), await take('form-only')];
+		const plan = (band: typeof following, bar: number) => band.played[bar - 1].ensemblePlan.bars[0];
+		// Under the whisper the released band sets up bar 37 and accents it. The following band reserves no set-up.
+		expect(plan(formOnly, 36).drums.allowFill).toBe(true);
+		expect(plan(formOnly, 37).coordinatedAccent).toBeDefined();
+		expect(plan(following, 36).drums.allowFill).toBe(false);
+		expect(plan(following, 37).coordinatedAccent).toBeUndefined();
+		// At the top of the climb the following band plays a half-bar fill into the head and marks its first bar.
+		expect(plan(following, 48).drums).toMatchObject({ allowFill: true, fillSize: 'full' });
+		expect(plan(following, 49).coordinatedAccent).toBeDefined();
+		expect(plan(formOnly, 48).drums.allowFill).toBe(false);
+		expect(plan(formOnly, 49).coordinatedAccent).toBeUndefined();
+	});
+
+	it('marks the end of every chorus in both bands, and sizes the mark only in the band that hears the sax', async () => {
+		const [following, formOnly] = [await take('following'), await take('form-only')];
+		const announced = (band: typeof following, bar: number) => band.played[bar - 1].drumEvents
+			.filter(event => event.role === 'commentary' && (parseInt(event.time, 10) - band.played[bar - 1].startTick) / 192 >= 1.9);
+		const drumsOf = (band: typeof following, bar: number) => announced(band, bar).map(event => event.drum);
+		// Bar 12 is the form's own fill in both bands, and bar 24 the two soft taps in both.
+		expect(drumsOf(following, 12)).toEqual(drumsOf(formOnly, 12));
+		expect(drumsOf(formOnly, 24)).toEqual(['snare', 'snare']);
+		expect(drumsOf(following, 24)).toEqual(['snare', 'snare']);
+		// Under the whisper the released band plays a three-stroke set-up. The band that hears the sax plays only the mark.
+		expect(drumsOf(formOnly, 36)).toHaveLength(3);
+		expect(drumsOf(following, 36)).toEqual(['snare', 'snare']);
+		expect(Math.max(...announced(following, 36).map(event => event.velocity))).toBeLessThan(0.3);
+		// At the top of the climb it plays the half-bar fill, where the released band plays only the mark.
+		expect(drumsOf(following, 48)).toHaveLength(5);
+		expect(drumsOf(formOnly, 48)).toEqual(['snare', 'snare']);
+		for (const band of [following, formOnly]) for (const bar of [12, 24, 36, 48]) expect(announced(band, bar).length, `bar ${bar}`).toBeGreaterThanOrEqual(1);
 	});
 
 	it('answers in the bar after the sax changes, a bar sooner than a band that waits for the bar line', async () => {

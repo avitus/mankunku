@@ -971,5 +971,12 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   drumCard.detail = 'Snare, kick, then a stronger snare lead into the next downbeat. The cymbal keeps four.';
   drumCard.evidence.push('S18 · D10 · D67–70');
  }
+ // The mark is named only when both of its strokes are in the scheduled bar.
+ if (drumPhrase?.sectionMark && [3, 3.5].every(offset => drums.some(hit => hit.role === 'commentary' &&
+  Math.abs(hit.absBeat - barIndex * beatsPerBar - offset) < 1e-8))) {
+  drumCard.action = 'Mark the end of the section';
+  drumCard.detail = 'Two soft taps on beat four say that the next section starts on the downbeat. The cymbal keeps time.';
+  drumCard.evidence.push('S24 · D67');
+ }
 	return [bassCard, pianoCard, drumCard];
 }

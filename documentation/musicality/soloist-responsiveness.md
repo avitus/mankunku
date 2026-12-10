@@ -50,9 +50,42 @@ Under **Listening notes & take export**, use headphones and select **Record with
 
 The [19-second opening recording](/musicality/four-note-exchange/opening.mp3) comes from the desk’s stereo recorder. The tenor uses [MTG Solo Sax samples](/samples/tenor-sax/ATTRIBUTION.md).
 
+## 0.48.0 · The drummer marks every section end, and sets it up as hard as the sax plays into it
+
+On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-soloist-setups) directly. The take is Rhythm Changes in B♭ at 168 BPM: the head, two choruses of recorded tenor solo and the head again, 128 bars in about three minutes. The chorus is shown as four eight-bar sections, A, A, B, A. The trio plays the heads alone.
+
+**Follow the drummer into each new section.** The drummer marks the last bar of every eight, so each of the fifteen transitions in the form can be heard coming: bars 8, 16, 24 and so on to 120. The smallest mark is two soft snare taps on beat four and its "and". The score has a cue on every one of those bars.
+
+| Bars | What is happening | The drummer |
+| --- | --- | --- |
+| 8, 16, 32 | head in | two soft taps |
+| 24–25 | head in, into the last A | a three-stroke fill, a crash on bar 25 |
+| 40–41 | first eight bars of the solo, still read from the form | a three-stroke fill, a crash on bar 41 |
+| 47–49 | the sax drives hard into the bridge | a half-bar snare fill in the second half of bar 48, a crash on one of bar 49 |
+| 55–57 | the sax fades through the bridge to a held low note | two soft taps at the end of bar 56, snare then bass drum, and no crash |
+| 61–65 | the sax stops in the middle of bar 61 | two soft taps in bar 64 and no crash on bar 65 |
+| 72 | the sax comes back at an even level | two soft taps |
+| 79–81 | the sax drives into the bridge again | a half-bar fill in bar 80, a crash on bar 81 |
+| 87–89 | the sax plays harder still into the last A | a half-bar fill in bar 88, a crash on bar 89 |
+| 95–97 | the sax winds down to a held note | two soft taps in bar 96 and no crash on the head at bar 97 |
+| 104, 120 | head out | two soft taps |
+| 112 | head out, into the bridge | a ride stroke and a bass drum |
+
+**Hear the released band** plays the same recording over the band as it is released, which hears nothing and reads only the form. Since 0.48.0 it marks every section end too, so the two bands play the heads alike. In the solo its mark does not change with the sax. Where the sax drives into bars 49 and 81 it plays the two soft taps and no crash, and it plays the same two taps into bars 57, 65 and 97 at their written strength, where the band that follows plays them softer. It plays a two-stroke snare figure in bar 60, under the sax's last quiet notes, where the band that follows stays out. Both bands set up bars 25, 41 and 113 the same way, and both set up bar 89 and crash on it: the released band with a three-stroke figure, the band that follows with the five-stroke fill. Before 0.48.0 the released band played nothing into bars 9, 17, 33, 49, 57, 65, 73, 81, 97, 105 and 121. **Hear the band that follows** returns to the first take.
+
+**Listening result.** The listener heard the first version of this guide on 7 December 2026 and said it sounds good. In that version the drummer played nothing into bars 65 and 97 and marked the heads only where the form chose to. He asked for every transition in the form to be marked with some level of drum fill, so that it is easier to keep one's place. The marks described here were added in answer. He heard them on 10 December 2026 and, asked whether the marks at every section end sound right, said they do.
+
+The drummer decides a set-up as the last bar of a section is committed, about 0.45 seconds before it sounds. By then it knows how hard the sax played the bar before, from the early reading, or the bar before that when the sax was resting. That reading is the same rank-relative intensity that moves the band's energy. In the middle of the player's range the drummer sets up a section as often as the form alone would. Towards the top the chance rises and the set-up is the half-bar fill, followed every time by a crash with the bass on the next downbeat. Towards the bottom the chance falls, the set-up is two soft strokes in the last beat, and there is no crash. After three beats or more of silence from a microphone the soloist earns no set-up. The first eight bars of a solo are played by the form, because the listener has not yet learned the player's range.
+
+Whatever those rules decide, the last bar of every section that leads into another now ends with at least the two soft taps. They are added after everything else the drummer has decided for the bar, outside the budget for commentary, and only where the bar does not already hold a set-up. A seam into a section shorter than four bars is not marked, because that is how a chart writes a first or second ending. The tune's last bar is not marked. This is a Swing rule in 4/4 for now. The listener approved it on 10 December 2026 and it was released as 0.48.0, so every Swing take that has sections plays it: the listening desk, tune playback and tune practice. A lick or ear-training phrase has no sections and is unchanged. Straight, Bossa and Ballad are unchanged. The sizing by the soloist is in the same engine but acts only where the band hears a solo, which today is these two guides and the microphone lab.
+
+The listening guide for the Blues below uses the same engine, so its chorus ends changed with this work. Bar 12 is the form's own fill in both bands, and bar 24 is the two soft taps in both. The released band plays a set-up in bar 36 and a shared accent on bar 37. The band that follows plays only the two soft taps in bar 36 under the whisper. At the top of the climb it plays the half-bar fill in bar 48 and crashes on the head at bar 49, where the released band plays the two soft taps and no crash. The listener has not said whether he heard the Blues guide with these changes.
+
+To render the tenor recording again after a change to the written solo, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium --grep "rhythm-solo-setups"` and copy the recovered WAV to `static/musicality/rhythm-solo-setups/tenor.wav`. The recording holds the two solo choruses. The player places it after the head.
+
 ## Unreleased · The band follows the sax through a whole tune
 
-On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-soloist-follow) directly. The take is Mankunku Blues in F at 132 BPM: the head, three choruses of recorded tenor solo and the head again, 60 bars in about 110 seconds. The trio plays the heads alone.
+On [/musicality](/musicality), choose **Mankunku Blues · The band follows the sax** from the tune list and press **Listen**, or open the [marked score](/musicality#guide-soloist-follow) directly. The take is Mankunku Blues in F at 132 BPM: the head, three choruses of recorded tenor solo and the head again, 60 bars in about 110 seconds. The trio plays the heads alone.
 
 **Follow the piano and bass under the solo.** The sax opens with a firm chorus from bar 13. At bar 25 it drops to a whisper, and in bar 26 the piano and bass come down with it. They stay down through bar 36. At bar 37 the sax starts to climb to the top of the horn. The band rises a step a bar, and by bar 39 the piano and bass have lifted again. They stay up into the head at bar 49. The score highlights bar 25 and bars 37–38 for the sax and bars 26–36 and 39–48 for the band.
 

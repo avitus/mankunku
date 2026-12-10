@@ -1,4 +1,5 @@
 import { SOLO_ARC_BARS, SOLO_ARC_RECIPE } from './scenarios/blues-solo-arc';
+import { SETUP_SOLO_BARS, SETUP_SOLO_RECIPE } from './scenarios/rhythm-solo-setups';
 import { createDrySoloReader, prepareRecordedTenor } from './drum-space-trial';
 import type { SoloObservationWindow } from '$lib/audio/solo-observer';
 
@@ -13,6 +14,13 @@ export type SoloFollowCondition = 'following' | 'form-only';
  * Playback is not changed.
  */
 export const SOLO_FOLLOW_INPUT_GAIN = 4;
+
+/** The recorded solos a band can follow, by the listening guide that plays them. */
+export const FOLLOW_SOLOS = {
+	'soloist-follow': { chart: 'blues-solo-arc', tempo: SOLO_ARC_RECIPE.tempo, bars: SOLO_ARC_BARS },
+	'soloist-setups': { chart: 'rhythm-solo-setups', tempo: SETUP_SOLO_RECIPE.tempo, bars: SETUP_SOLO_BARS }
+} as const;
+export type FollowSolo = keyof typeof FOLLOW_SOLOS;
 
 export interface SoloFollowHeard {
 	readonly barIndex: number;
@@ -38,9 +46,9 @@ export function placeSolo(pcm: Float32Array, sampleRate: number, tempo: number, 
  * handed only the bars of the solo.
  */
 export async function prepareSoloFollowTrial(context: AudioContext, destination: AudioNode, sessionId: string, bars: number,
-	condition: SoloFollowCondition, startBar = 0) {
-	const tenor = await prepareRecordedTenor(context, destination, 'blues-solo-arc');
-	const { tempo } = SOLO_ARC_RECIPE;
+	condition: SoloFollowCondition, startBar = 0, solo: FollowSolo = 'soloist-follow') {
+	const { chart, tempo, bars: soloBars } = FOLLOW_SOLOS[solo];
+	const tenor = await prepareRecordedTenor(context, destination, chart);
 	const heard = tenor.buffer.getChannelData(0).map(sample => sample * SOLO_FOLLOW_INPUT_GAIN), rate = tenor.buffer.sampleRate;
 	const reader = await createDrySoloReader(placeSolo(heard, rate, tempo, startBar), rate, sessionId, bars, tempo);
 	let delivered = 0;
@@ -54,7 +62,7 @@ export async function prepareSoloFollowTrial(context: AudioContext, destination:
 			const windows = reader.windows();
 			while (delivered < windows.length) {
 				const window = windows[delivered++];
-				if (window.barIndex < startBar || window.barIndex >= startBar + SOLO_ARC_BARS) continue;
+				if (window.barIndex < startBar || window.barIndex >= startBar + soloBars) continue;
 				if (observe(window)) log.push({ barIndex: window.barIndex, status: window.status, noteDensity: window.noteDensity,
 					...(window.feature?.intensity !== undefined ? { intensity: window.feature.intensity } : {}) });
 			}
@@ -67,7 +75,7 @@ export async function prepareSoloFollowTrial(context: AudioContext, destination:
 			if (condition === 'form-only') return;
 			reader.advance(seconds);
 			const window = reader.preview(seconds);
-			if (!window || window.barIndex < startBar || window.barIndex >= startBar + SOLO_ARC_BARS) return;
+			if (!window || window.barIndex < startBar || window.barIndex >= startBar + soloBars) return;
 			if (observe(window)) log.push({ barIndex: window.barIndex, status: window.status, noteDensity: window.noteDensity,
 				...(window.feature?.intensity !== undefined ? { intensity: window.feature.intensity } : {}), early: true });
 		},

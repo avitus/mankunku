@@ -94,6 +94,26 @@ export const SOLO_INTENSITY_POLICY = Object.freeze({
 	risePerBar: 0.08, fallPerBar: 0.15
 });
 
+/**
+ * Starting values for set-ups and arrivals following the soloist, to be tuned by
+ * ear. They apply only in solo bars with a usable intensity; without one the
+ * form's own chances stand. The middle of the soloist's range is the form's value.
+ */
+export const SOLO_SETUP_POLICY = Object.freeze({
+	/** Chance of a set-up into a new section or chorus at the bottom, middle and top of the soloist's range. */
+	sectionChance: Object.freeze([0.25, 0.62, 0.85] as const),
+	/** The same for a four-bar phrase end inside a section. */
+	phraseChance: Object.freeze([0.08, 0.24, 0.36] as const),
+	/** Under this the set-up is a two-stroke pickup. From `fullFrom`, into a section or chorus, it is a half-bar fill. */
+	pickupBelow: 0.4, fullFrom: 0.7,
+	/** From here a set-up into a section or chorus is always answered by an arrival; under `noArrivalBelow` never. */
+	arrivalFrom: 0.7, noArrivalBelow: 0.4,
+	/** A soloist heard resting for this much of a bar is given the space instead of a set-up. */
+	withholdRestBeats: 3
+});
+
+export type SetupSize = 'pickup' | 'figure' | 'full';
+
 export interface CoordinatedAccent {
 	readonly id: string;
 	readonly targetBarIndex: number;
@@ -144,6 +164,8 @@ export interface EnsembleBarPlan {
 		readonly maxCommentaryHits: 0 | 1 | 2 | 3;
 		readonly commentaryScale: number;
 		readonly allowFill: boolean;
+		/** How large a reserved set-up is, chosen from the soloist's intensity. Absent when the form alone reserved it. */
+		readonly fillSize?: SetupSize;
 		readonly silenceReason?: SilenceReason;
 	};
 	readonly bass: {
@@ -475,6 +497,22 @@ export function soloistDense(source: EnsembleDecision | EnsembleBarPlan): boolea
 			source.drums.silenceReason === 'soloist_dense';
 }
 
+/** The soloist's intensity when it is finite, confident and recent enough to act on. */
+function usableIntensity(feature: SoloFeature | undefined, barIndex: number): number | undefined {
+	const intensity = feature?.intensity;
+	if (!feature || intensity === undefined) return undefined;
+	const age = barIndex - feature.observedAtBar;
+	if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1 || !Number.isFinite(feature.confidence) ||
+		feature.confidence < 0.7 || feature.confidence > 1 || !Number.isInteger(feature.observedAtBar) ||
+		age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
+	return intensity;
+}
+
+/** A chance that passes through the form's own value when the soloist is at the middle of their range. */
+function setupChance(drive: number, [bottom, middle, top]: readonly [number, number, number]): number {
+	return drive <= 0.5 ? bottom + (middle - bottom) * drive * 2 : middle + (top - middle) * (drive - 0.5) * 2;
+}
+
 /**
  * Blend the form's energy with the soloist's own intensity, moving at most one
  * step per bar from the energy the band actually played in the previous bar.
@@ -482,12 +520,9 @@ export function soloistDense(source: EnsembleDecision | EnsembleBarPlan): boolea
  */
 function soloistEnergy(structural: number, feature: SoloFeature | undefined, barIndex: number,
 	previous: { readonly barIndex: number; readonly energy: number } | undefined, ceiling: number, handBack = false): number | undefined {
-	const intensity = feature?.intensity;
+	const intensity = usableIntensity(feature, barIndex);
 	if (!feature || intensity === undefined) return undefined;
 	const age = barIndex - feature.observedAtBar;
-	if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1 || !Number.isFinite(feature.confidence) ||
-		feature.confidence < 0.7 || feature.confidence > 1 || !Number.isInteger(feature.observedAtBar) ||
-		age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
 	const policy = SOLO_INTENSITY_POLICY;
 	const from = previous?.barIndex === barIndex - 1 ? previous.energy : structural;
 	if (handBack) {
@@ -807,15 +842,30 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			input.bars.slice(i + 1, i + 3).some(next => next.isChorusFinalBar && (next.boundaryStrength ?? 1) > boundaryStrength);
 		const chorusRelease = bar.chorusBoundaryPriority && bar.isChorusFinalBar;
 		if (imminentChorus) reasons.push('chorus_seam_priority');
-		const allowFill = !imminentChorus && !structuralEnding && !dense && !incomingAccent && !bar.isFinalBar && boundaryStrength >= 0.5 && i - lastFillBar >= 4 &&
+		// While soloing, the soloist decides how much the next section is set up. Playing hard into it
+		// earns a set-up more often and a larger one, even under a busy line or in a phrase the form
+		// meant to leave open; playing quietly earns a small one less often; having stopped earns none.
+		// Without a usable intensity the form decides.
+		const sectionBoundary = boundaryStrength >= 0.85;
+		const drive = bar.role === 'solo' ? usableIntensity(feature, i) : undefined;
+		const driven = drive !== undefined && sectionBoundary && drive >= SOLO_SETUP_POLICY.fullFrom;
+		const stopped = bar.role === 'solo' && evidence === 'resting' && feature!.source === 'microphone' &&
+			feature!.restBeats >= SOLO_SETUP_POLICY.withholdRestBeats;
+		const fillChance = drive === undefined ? (sectionBoundary ? 0.62 : 0.24)
+			: setupChance(drive, sectionBoundary ? SOLO_SETUP_POLICY.sectionChance : SOLO_SETUP_POLICY.phraseChance);
+		const fillOpen = !imminentChorus && !structuralEnding && (!dense || driven) && !incomingAccent && !bar.isFinalBar && boundaryStrength >= 0.5 && i - lastFillBar >= 4 &&
 			i - lastResponseBar !== 1 && owner !== 'piano' && owner !== 'bass' &&
-			(chorusRelease || (phrase.intent !== 'leave_space' && phrase.intent !== 'release')) &&
-			fillRng.chance((boundaryStrength >= 0.85 ? 0.62 : 0.24) + (phrase.intent === 'mark_form' ? 0.1 : 0));
+			(chorusRelease || driven || (phrase.intent !== 'leave_space' && phrase.intent !== 'release'));
+		const allowFill = fillOpen && !stopped && fillRng.chance(fillChance + (phrase.intent === 'mark_form' ? 0.1 : 0));
+		const fillSize: SetupSize | undefined = !allowFill || drive === undefined ? undefined
+			: driven ? 'full' : drive < SOLO_SETUP_POLICY.pickupBelow ? 'pickup' : 'figure';
+		if (fillOpen && stopped) reasons.push('setup:soloist_stopped');
 		if (allowFill) {
 			lastFillBar = i;
 			commentary = 3;
 			piano = Math.min(piano, 1) as 0 | 1;
 			reasons.push('formal_setup_reserved');
+			if (fillSize) reasons.push(`setup:${fillSize}`);
 		}
 		// Keep the arrival itself, committed reservations and responses intact.
 		// This is an attack budget before native realization, not event deletion;
@@ -873,6 +923,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			drums: Object.freeze({
 				role: owner === 'drums' ? 'respond' : allowFill || incomingAccent ? 'mark_form' : commentary === 0 ? 'time' : 'support',
 				keepTime: true, maxCommentaryHits: commentary, commentaryScale: Math.min(commentary / 2, 1), allowFill,
+				...(fillSize ? { fillSize } : {}),
 				...(commentary === 0 ? { silenceReason: drumReason ?? 'leave_space' } : {})
 			}),
 			bass: Object.freeze({
@@ -880,11 +931,15 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 				ornamentScale: dense ? 0.35 : structuralEnding ? 0.4 : owner === 'bass' ? 1 : phrase.intent === 'leave_space' || structuralHead ? 0.5 : 0.75
 			})
 		};
-		if (allowFill && boundaryStrength >= 0.85 && i + 1 < input.bars.length && fillRng.chance(0.65)) {
+		// A soloist driving into the new section always gets the arrival; a quiet one never does.
+		const arrivalChance = drive === undefined ? 0.65 : drive >= SOLO_SETUP_POLICY.arrivalFrom ? 1
+			: drive < SOLO_SETUP_POLICY.noArrivalBelow ? 0 : 0.65;
+		if (allowFill && sectionBoundary && i + 1 < input.bars.length && fillRng.chance(arrivalChance)) {
 			plan.setupFor = Object.freeze({
 				id: `arrival:${i + 1}`, targetBarIndex: i + 1, beatOffset: 0,
-				strength: boundaryStrength, participants: Object.freeze(['bass', 'drums'] as const)
+				strength: driven ? 1 : boundaryStrength, participants: Object.freeze(['bass', 'drums'] as const)
 			});
+			if (drive !== undefined && arrivalChance === 1) reasons.push('arrival:soloist_driving');
 		}
 		if (incomingAccent) plan.coordinatedAccent = incomingAccent;
 		if (bar.terminalArrangement) plan.terminalArrangement = freezeTerminalReservation(JSON.parse(JSON.stringify(bar.terminalArrangement)));

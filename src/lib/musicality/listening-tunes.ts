@@ -3,6 +3,7 @@ import { FLY_SNARE_VARIATION } from './scenarios/fly-snare-variation';
 import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
 import { BLUES_LISTENING_BAND, BLUES_SOLO_ARC, SOLO_ARC_CHORUSES } from './scenarios/blues-solo-arc';
+import { RHYTHM_LISTENING_BAND, RHYTHM_SOLO_SETUPS, SETUP_SOLO_CHORUSES } from './scenarios/rhythm-solo-setups';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
 import { ALL_CURATED_TUNES } from '$lib/data/tunes';
@@ -10,7 +11,7 @@ import { transposeTune } from '$lib/tunes/book-loader';
 import { sectionPlaybackRules } from '$lib/tunes/section-labels';
 import { flattenTune } from '$lib/tunes/flatten';
 import { buildSessionPhrase, headBarsForFlat } from '$lib/state/tune-practice-plan';
-import { PITCH_CLASSES, type Phrase, type PitchClass } from '$lib/types/music';
+import { PITCH_CLASSES, type Note, type Phrase, type PitchClass } from '$lib/types/music';
 import { performanceBarContext, type PerformanceBarContext, type PerformanceForm } from '$lib/audio/performance-form';
 import { addFractions, fractionToFloat } from '$lib/music/intervals';
 import { chordSymbol, CHORD_DEFINITIONS } from '$lib/music/chords';
@@ -79,13 +80,20 @@ function assertSupportedListeningArrangement(tune: Tune): void {
 	}
 }
 
+/** Charts played once through as a single solo pass, with no head on either side. */
+const SOLO_STUDIES: ReadonlySet<Tune> = new Set([FOUR_NOTE_EXCHANGE, BLUES_DRUM_SPACE, RHYTHM_REPLY, FLY_SNARE_VARIATION, BLUES_SOLO_ARC, RHYTHM_SOLO_SETUPS]);
+
+/** Whole performances whose solo choruses are written out and recorded. The sax plays only those. */
+const RECORDED_SOLOS = new Map<Tune, readonly (readonly Note[])[]>([
+	[BLUES_LISTENING_BAND, SOLO_ARC_CHORUSES], [RHYTHM_LISTENING_BAND, SETUP_SOLO_CHORUSES]
+]);
+
 function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptions): ListeningTuneSession {
 	assertSupportedListeningArrangement(original);
 	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
 		throw new Error('Full-tune listening currently supports 4/4 charts');
 	}
-	const soloStudy = original === FOUR_NOTE_EXCHANGE || original === BLUES_DRUM_SPACE || original === RHYTHM_REPLY ||
-		original === FLY_SNARE_VARIATION || original === BLUES_SOLO_ARC;
+	const soloStudy = SOLO_STUDIES.has(original);
 	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
 	if (soloStudy && soloChoruses !== 1) throw new Error('This listening guide uses one solo chorus.');
 	if (!Number.isInteger(soloChoruses) || soloChoruses < 1 || soloChoruses > 4) {
@@ -128,6 +136,7 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 			chordSymbols: changes.map((change) => change.symbol), changes };
 	});
 	let performedScore: Tune | undefined;
+	const recordedSolo = RECORDED_SOLOS.get(original);
 	if (soloStudy) {
 		performedScore = tune;
 		// A study written across several sections plays them in order as one solo pass.
@@ -137,17 +146,26 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 			startBar += section.bars;
 			return from === 0 ? section.notes : section.notes.map(note => ({ ...note, offset: addFractions([from, 1], note.offset) }));
 		});
-	} else if (original === BLUES_LISTENING_BAND) {
+	} else if (recordedSolo) {
 		// The head is written in the chart. Each solo chorus has its own written line, and only those are played.
-		if (key !== original.key || soloChoruses !== SOLO_ARC_CHORUSES.length) throw new Error('This listening guide uses its recorded three-chorus solo in F.');
-		const chorus = tune.sections[0];
+		if (key !== original.key || soloChoruses !== recordedSolo.length) {
+			throw new Error(`This listening guide uses its recorded ${['one', 'two', 'three', 'four'][recordedSolo.length - 1]}-chorus solo in ${original.key}.`);
+		}
 		const solos = performanceForm.choruses.filter(pass => pass.role === 'solo');
-		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => {
+		performedScore = { ...tune, sections: performanceForm.choruses.flatMap(pass => {
 			const solo = solos.indexOf(pass);
-			return { ...chorus, label: solo >= 0 ? 'Solo ' + (solo + 1) : pass.index === 0 ? 'Head in' : 'Head out',
-				notes: solo >= 0 ? [...SOLO_ARC_CHORUSES[solo]] : chorus.notes };
+			const name = solo >= 0 ? 'Solo ' + (solo + 1) : pass.index === 0 ? 'Head in' : 'Head out';
+			let fromBar = 0;
+			return tune.sections.map(section => {
+				const start = fromBar;
+				fromBar += section.bars;
+				return { ...section, label: tune.sections.length > 1 ? `${name} · ${section.label}` : name,
+					notes: solo < 0 ? section.notes : recordedSolo[solo]
+						.filter(note => { const at = fractionToFloat(note.offset); return at >= start && at < start + section.bars; })
+						.map(note => ({ ...note, offset: addFractions(note.offset, [-start, 1]) })) };
+			});
 		}) };
-		phrase.notes = solos.flatMap((pass, solo) => SOLO_ARC_CHORUSES[solo].map(note => ({ ...note, offset: addFractions([pass.startBar, 1], note.offset) })));
+		phrase.notes = solos.flatMap((pass, solo) => recordedSolo[solo].map(note => ({ ...note, offset: addFractions([pass.startBar, 1], note.offset) })));
 	} else if (original === SYNTHETIC_SAX_TUNE) {
 		const chorus = tune.sections[0];
 		performedScore = { ...tune, sections: performanceForm.choruses.map(pass => ({
@@ -233,7 +251,8 @@ function validateListeningSource(input: unknown, options: ListeningTuneBuildOpti
 		sum + (sections?.includes(entry.sourceSection) && (!formRepeats || entry.barOffset >= headBars)
 			? (flat.sectionMap[i + 1]?.barOffset ?? flat.totalBars) - entry.barOffset : 0), 0);
 	const chorusBars = passBars - omittedBars(flat.omittedSoloSections);
-	const totalBars = headBars + solos * chorusBars + passBars - omittedBars(flat.omittedOutroSections);
+	// A solo study is its chart played once. Everything else has a head on each side of the solos.
+	const totalBars = SOLO_STUDIES.has(tune) ? flat.totalBars : headBars + solos * chorusBars + passBars - omittedBars(flat.omittedOutroSections);
 	if (!Number.isSafeInteger(totalBars) || chorusBars <= 0 || totalBars < 1 || totalBars > MAX_LISTENING_SOURCE_BARS) {
 		throw new Error(`This arrangement exceeds the ${MAX_LISTENING_SOURCE_BARS}-bar listening limit; choose fewer solo choruses or a shorter chart`);
 	}

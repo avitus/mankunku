@@ -88,6 +88,8 @@ export interface BounceParams {
 	drumSpaceTrial?: import('$lib/musicality/drum-space-trial').DrumSpaceCondition;
 	/** Blind comparison of a band that follows a recorded solo with the released band and a mismatched control. */
 	soloFollowTrial?: import('$lib/musicality/solo-follow-trial').SoloFollowCondition;
+	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
+	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
 	/** Listening guide with a written and audible sax chorus. */
 	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */

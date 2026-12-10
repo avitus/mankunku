@@ -10,6 +10,7 @@
  import DrumSpaceTrial from './DrumSpaceTrial.svelte';
  import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
  import { BLUES_LISTENING_BAND, SOLO_ARC_RECIPE } from '$lib/musicality/scenarios/blues-solo-arc';
+ import { RHYTHM_LISTENING_BAND, SETUP_SOLO_RECIPE } from '$lib/musicality/scenarios/rhythm-solo-setups';
  import type { ListeningMark } from '$lib/musicality/listening-feedback';
  import { BLUES_DRUM_SPACE, DRUM_SPACE_RECIPE } from '$lib/musicality/scenarios/blues-drum-space';
  import ListeningDesk from './ListeningDesk.svelte';
@@ -69,7 +70,9 @@
   recordingUrl = URL.createObjectURL(blob);
  }
  const variedGuide = $derived(selectedExample === 'fly-snare-variation');
- const followGuide = $derived(selectedExample === 'soloist-follow');
+ /** The Rhythm Changes guide: the drummer sets up each new section as hard as the sax is playing. */
+ const setupGuide = $derived(selectedExample === 'soloist-setups');
+ const followGuide = $derived(selectedExample === 'soloist-follow' || setupGuide);
  /** Which band the soloist-following guide plays: the one that hears the sax, or the released one. */
  let bandListens = $state(true);
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
@@ -85,6 +88,10 @@
    variation = 0;
    tuneId = chart.id; key = chart.key; style = 'swing'; tempo = 120; solos = 1;
    energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
+  }
+  if (example === 'soloist-setups') {
+   tuneId = RHYTHM_LISTENING_BAND.id; key = RHYTHM_LISTENING_BAND.key; style = 'swing'; tempo = SETUP_SOLO_RECIPE.tempo; solos = SETUP_SOLO_RECIPE.choruses;
+   energySeed = SETUP_SOLO_RECIPE.seed; keyboard = 'piano'; ending = 'continue'; bandListens = true; return;
   }
   if (example === 'soloist-follow') {
    tuneId = BLUES_LISTENING_BAND.id; key = BLUES_LISTENING_BAND.key; style = 'swing'; tempo = SOLO_ARC_RECIPE.tempo; solos = SOLO_ARC_RECIPE.choruses;
@@ -281,6 +288,7 @@
   if (!detailed && tuneId === RHYTHM_REPLY.id) { loadReleaseExample('rhythm-reply'); return; }
   if (!detailed && tuneId === BLUES_DRUM_SPACE.id) { loadReleaseExample('blues-drum-space'); return; }
   if (!detailed && tuneId === BLUES_LISTENING_BAND.id) { loadReleaseExample('soloist-follow'); return; }
+  if (!detailed && tuneId === RHYTHM_LISTENING_BAND.id) { loadReleaseExample('soloist-setups'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
   key=source?.key && PITCH_CLASSES.includes(source.key) ? source.key : 'C';
@@ -325,9 +333,10 @@
   const solo = exchangeGuide ? { exactMotifEcho: version === 'echo', motifInput: microphone ? 'microphone' as const : 'tenor' as const, ...(microphone ? {} : { syntheticSax: 'tenor-sax' as const }) }
    : variedGuide ? { snareVariation: variation }
    : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
-   : followGuide ? { soloFollowTrial: bandListens ? 'following' as const : 'form-only' as const }
+   : followGuide ? { soloFollowTrial: bandListens ? 'following' as const : 'form-only' as const,
+     soloFollowSolo: setupGuide ? 'soloist-setups' as const : 'soloist-follow' as const }
    : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
-  const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
+  const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
@@ -445,8 +454,15 @@
 {/snippet}
 {#snippet followPanel()}
  <section class="variation-panel" aria-label="Soloist-following guide">
+  {#if setupGuide}
+  <strong>Follow the drummer into each new section.</strong>
+  <p>The drummer marks the last bar of every eight, so you can hear each section arrive: bars 8, 16, 24 and so on to 120. The smallest mark is two soft snare taps on beat four. In the heads the form picks the size: taps into bars 9, 17 and 33, a short fill and a crash into bar 25.</p>
+  <p>The sax solos from bar 33, and from bar 41 it picks the size. It drives hard into the bridge, so the second half of bar 48 is a half-bar snare fill with a crash on one of bar 49. It fades through the bridge: bar 56 ends with two soft taps, snare then bass drum, and no crash. It stops in bar 61, so bar 64 is two soft taps and the second chorus starts without a crash. In the second chorus it comes back at an even level (taps in bar 72), drives into the bridge and harder into the last A (a fill in bars 80 and 88, a crash on bars 81 and 89), and winds down to two soft taps in bar 96.</p>
+  <p>The released band marks every section end too, but it reads only the form, so the mark does not change with the sax. Where the sax drives into bars 49 and 81 it plays the two soft taps and no crash. It plays a snare figure in bar 60 under the last quiet notes. Both bands set up bar 89; the band that follows plays the bigger fill.</p>
+  {:else}
   <strong>Follow the piano and bass under the sax solo.</strong>
-  <p>The sax solos from bar 13. At bar 25 it drops to a whisper, and in bar 26 the piano and bass come down with it. At bar 37 it starts to climb. They rise a step a bar, and by bar 39 they have lifted again and stay up into the head at bar 49. The released band reads only the form: it stays at its loudest through bars 27–38 and winds down from bar 40, whatever the sax plays.</p>
+  <p>The sax solos from bar 13. At bar 25 it drops to a whisper, and in bar 26 the piano and bass come down with it. At bar 37 it starts to climb. They rise a step a bar, and by bar 39 they have lifted again and stay up into the head at bar 49. The released band reads only the form: it stays at its loudest through bars 27–38 and winds down from bar 40, whatever the sax plays. The drummer follows too, and marks the end of every chorus: a fill in bar 12, two soft taps in bars 24 and 36 under the firm chorus and the whisper, and at the top of the climb a half-bar fill in bar 48 that leads to a crash on the head at bar 49. The released band plays the two soft taps in bars 24 and 48 whatever the sax does, and a three-stroke set-up in bar 36 under the whisper.</p>
+  {/if}
   <p role="status" data-testid="follow-band">{bandListens ? 'This band follows the sax.' : 'This is the released band. It hears nothing.'}</p>
   <button class="release-example" disabled={busy} onclick={() => { bandListens = !bandListens; void play(); }}>{bandListens ? 'Hear the released band' : 'Hear the band that follows'}</button>
  </section>
@@ -493,7 +509,8 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
-  <p><button class="release-example" onclick={() => loadReleaseExample('soloist-follow')} disabled={busy}>Load soloist-following guide ↗</button> · Mankunku Blues with a three-chorus sax solo. Follow the piano and bass from bar 27 and again from bar 39.</p>
+  <p><button class="release-example" onclick={() => loadReleaseExample('soloist-setups')} disabled={busy}>Load section set-up guide ↗</button> · Rhythm Changes with a two-chorus sax solo. Follow the drummer into bars 49, 57, 65, 81, 89 and 97.</p>
+  <p><button class="release-example" onclick={() => loadReleaseExample('soloist-follow')} disabled={busy}>Load soloist-following guide ↗</button> · Mankunku Blues with a three-chorus sax solo. Follow the piano and bass from bar 26 and again from bar 39.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('fly-snare-variation')} disabled={busy}>Load Fly Me to the Moon snare variations ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('rhythm-reply')} disabled={busy}>Load Rhythm Changes snare timing trial ↗</button></p>
   <p><button class="release-example" onclick={() => loadReleaseExample('blues-drum-space')} disabled={busy}>Load 0.45 Blues drum trial ↗</button> · Follow the sax run into the snare accents in bar 5.</p>

@@ -31,7 +31,7 @@ import { fractionToFloat } from '$lib/music/intervals';
 import { createRng, seedFrom } from './generation-rng';
 import { realizeRollingPiano, realizeRollingBalladReply, type RollingPianoMemory } from './backing-rolling-piano';
 import { prepareRollingBass, type PreparedRollingBass, realizeRollingBass, type RollingBassMemory } from './backing-rolling-bass';
-import { freezeDrumPhraseTrace, planDrumPhraseBar, type DrumPhraseMemory } from './backing-drum-phrases';
+import { freezeDrumPhraseTrace, planDrumPhraseBar, SECTION_MARK_MIN_BARS, type DrumPhraseMemory } from './backing-drum-phrases';
 import type { TimingProfile, TimingRole } from './backing-timing';
 import { MAX_ADAPTIVE_BARS, MAX_ADAPTIVE_LOOPS } from './backing-performance-limits';
 import { planPianoRecovery, captureReturningDrums, validatePianoRecoveryMemory, type PianoRecoveryMemory } from './backing-piano-recovery';
@@ -49,6 +49,8 @@ export interface RollingBackingOptions {
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
  readonly extendedSectionFill?: true;
+ /** Have the Swing drummer mark every transition in the form, with at least two soft strokes, so the form can be followed by ear. */
+ readonly sectionMarks?: true;
  readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
@@ -157,6 +159,7 @@ export interface RollingBackingDefinition {
  readonly melodicHandoffVersion?: 2;
  readonly connectedEntryVersion?: 1;
  readonly extendedSectionFillVersion?: 1;
+ readonly sectionMarksVersion?: 1;
  readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
@@ -322,6 +325,7 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const versionedPolicies = {
   ...(options.extendedSectionFill && params.performanceForm && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
     ? { extendedSectionFillVersion: 1 as const } : {}),
+  ...(options.sectionMarks && style.coordinatedStyle === 'swing' ? { sectionMarksVersion: 1 as const } : {}),
   ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
     ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
@@ -684,6 +688,10 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
     extendedSectionFill: !!definition.extendedSectionFillVersion && solo && current.isSectionFinalBar &&
      !!ensemble.setupFor && !bass.memory.pendingLaunch && !soloistDense(window.plan.trace[0]) &&
      createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar, 'extended-section-fill')).chance(.45),
+    // A seam into a section shorter than four bars is how a chart engraves an ending, not a new section.
+    // The tune's last bar has no section after it, so it is never marked.
+    sectionMark: !!definition.sectionMarksVersion && current.isSectionFinalBar && !ensemble.terminalArrangement &&
+     (definition.bars[bar + 1]?.barsInSection ?? 0) >= SECTION_MARK_MIN_BARS,
     threeOverFour: threeOverFour && !pianoResult.answer,
     rimBackbeatSeed: definition.rimBackbeatVersion && !soloistDense(window.plan.trace[0])
      ? current.pianoPresenceSeed ?? 0 : undefined,

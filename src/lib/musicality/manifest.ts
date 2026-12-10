@@ -319,7 +319,7 @@ const foundationAssessments: Record<string, string> = {
 	S20: '0.38.0 adds an occasional Straight cross-stick backbeat under D31–32. Selected snare cells now repeat, displace or change orchestration over a phrase. A recent emitted piano rhythm can supply the source for a drum answer.',
 	S22: 'A remembered commentary rhythm can change between existing snare, cross-stick, kick and ride-bell voices; accepted gestures have explicit limb occupancy.',
 	S23: 'Coordinated bars resolve coincident strokes by a fixed hand/foot assignment. Commentary and agreed accents replace conflicting ostinato strokes before the complete bar is exported.',
-	S24: 'Musicality 0.5.0 gives declared chorus endings priority over an internal section split within the last two bars, so a ten-plus-two-bar Blues chart does not spend its fill cooldown before bar 11. Setups remain selective and use the existing compact drum vocabulary. Explicit form metadata and shared setup/arrival reservations supplement form punctuation. A separately declared terminal hold can coordinate the final bass root, piano chord and restrained drum catch without stopping intermediate repeat seams.',
+	S24: 'Musicality 0.5.0 gives declared chorus endings priority over an internal section split within the last two bars, so a ten-plus-two-bar Blues chart does not spend its fill cooldown before bar 11. Setups remain selective and use the existing compact drum vocabulary. Explicit form metadata and shared setup/arrival reservations supplement form punctuation. A separately declared terminal hold can coordinate the final bass root, piano chord and restrained drum catch without stopping intermediate repeat seams. Since 0.48.0 a coordinated Swing drummer marks every section end that leads into another section with two soft taps, so the larger set-ups stay selective and no transition passes unmarked.',
 	S25: 'Shared response ownership and silence reasons constrain whole commentary cells. The drummer can retain and transform a rhythm from the previous bar of actual emitted piano attacks.',
 	S26: 'Coordinated mode now assigns response ownership, suppresses competing commentary, protects bass time and reserves bass/drum arrivals.',
 	S27: "The lab captures completed microphone bars as active, resting or unknown. Qualified density/rest evidence can drive upcoming uncommitted bars across selected loops during a bounded adaptive take, or a separate recorded-feature replay.",
@@ -527,8 +527,8 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
  };
 
  if (entry.id === 'D67') return { ...entry,
-  assessment: entry.assessment + ' In 0.42.0 an eligible section entrance is the strongest cue to change the right-hand cymbal.',
-  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-form-ride')] };
+  assessment: entry.assessment + ' In 0.42.0 an eligible section entrance is the strongest cue to change the right-hand cymbal. In 0.48.0 the last bar of every Swing section that leads into a section of four bars or more ends with at least two soft snare taps on beat four, unless the bar already holds a set-up.',
+  evidence: [...entry.evidence, source('backing-drum-phrases'), test('backing-form-ride'), test('solo-setups')] };
  if(['B26','P26','D20'].includes(entry.id))return {
   ...entry,status:'partial',
   assessment:entry.id==='B26'
