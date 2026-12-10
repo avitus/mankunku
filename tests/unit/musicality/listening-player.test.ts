@@ -33,7 +33,7 @@ describe('full-tune listening player', () => {
 		expect(h.player.snapshot().musicalityRelease).toBeUndefined();
 		await h.player.start(params);
 		const release = h.player.snapshot().musicalityRelease;
-		expect(release).toEqual({ version: '0.48.0', engineRevision: '6368cd8204c9d88575642761f72c27d8259bceaf', status: 'listening-preview' });
+		expect(release).toEqual({ version: '0.48.0', engineRevision: '475421cef9de3b07a4bfe2c2d5d958b36094e599', status: 'listening-preview' });
 		expect(Object.isFrozen(release)).toBe(true);
 		h.player.stop();
 		expect(h.player.snapshot().musicalityRelease).toBe(release);

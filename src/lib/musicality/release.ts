@@ -9,7 +9,7 @@ export interface MusicalityRelease {
 /** Current listening candidate. Automated checks are not human acceptance. */
 export const CURRENT_MUSICALITY_RELEASE: Readonly<MusicalityRelease> = Object.freeze({
  version: '0.48.0',
- engineRevision: '6368cd8204c9d88575642761f72c27d8259bceaf',
+ engineRevision: '475421cef9de3b07a4bfe2c2d5d958b36094e599',
  status: 'listening-preview'
 });
 
