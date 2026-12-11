@@ -1214,10 +1214,21 @@ describe('syncDailySummaryToCloud', () => {
 		expect((await loadDailySummariesFromCloud(reader as any))?.[0]?.practiceTimeUnavailable).toBe(true);
 	});
 
+	it('sends the historical scalar explicitly when its identified subset lacks complete time coverage', async () => {
+		const mock = createMockSupabase();
+		await syncAllDailySummariesToCloud(mock as any, [{
+			...TEST_SUMMARY, lickSlices: [{ workout: 'partial', progression: 'blues', attempts: 1, minutes: 1 }]
+		}]);
+		const [[row]] = mock._upsertFn.mock.calls[0];
+		expect(row.practice_time).toBeNull();
+		expect(row.practice_minutes).toBe(TEST_SUMMARY.practiceMinutes);
+	});
+
 	it('round-trips corrected time with its own minutes and coverage', async () => {
+		const lickSlices = [{ workout: 'synthetic-session', progression: 'blues', attempts: 120, minutes: 23.5 }];
 		const practiceTime = { minutes: 25, earTrainingSessions: 3, lickPracticeSessions: 120, earMinutes: 1.5, lickMinutes: 23.5 };
 		const mock = createMockSupabase();
-		await syncDailySummaryToCloud(mock as any, { ...TEST_SUMMARY, sessionCount: 123, lickPracticeSessions: 120, practiceMinutes: 25, practiceTime });
+		await syncDailySummaryToCloud(mock as any, { ...TEST_SUMMARY, sessionCount: 123, lickPracticeSessions: 120, practiceMinutes: 25, practiceTime, lickSlices });
 		const [row] = mock._upsertFn.mock.calls[0];
 		expect(row.practice_time).toEqual(practiceTime);
 		const reader = createMockSupabase({ tableResults: {
@@ -1225,6 +1236,7 @@ describe('syncDailySummaryToCloud', () => {
 		} });
 		const loaded = await loadDailySummariesFromCloud(reader as any);
 		expect(loaded?.[0]?.practiceTime).toEqual(practiceTime);
+		expect(loaded?.[0]?.lickSlices).toEqual(lickSlices);
 	});
 
 	it('skips when unauthenticated', async () => {

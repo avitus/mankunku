@@ -127,10 +127,8 @@ export const load: LayoutLoad = async ({ data, depends, fetch }) => {
 	if (isBrowser() && session) {
 		const { initFromCloud } = await import('$lib/state/progress.svelte');
 		const { loadSettingsFromCloud } = await import('$lib/state/settings.svelte');
-		const { recomputeAllDailySummaries, reconcileCloudSummaries } =
+		const { recomputeAllDailySummaries, flushDailySummariesToCloud } =
 			await import('$lib/state/history.svelte');
-		const { loadDailySummariesFromCloud, syncAllDailySummariesToCloud } =
-			await import('$lib/persistence/sync');
 		const { initLickMetadataFromCloud } =
 			await import('$lib/persistence/lick-practice-store');
 		const { hydrateTrickStateFromCloud } = await import('$lib/state/tricks.svelte');
@@ -172,14 +170,9 @@ export const load: LayoutLoad = async ({ data, depends, fetch }) => {
 				}
 				recomputeAllDailySummaries();
 			})
-			.then(async () => {
-				const cloudSummaries = await loadDailySummariesFromCloud(supabase);
-				if (cloudSummaries == null) return;
-				const toPush = reconcileCloudSummaries(cloudSummaries);
-				if (toPush.length > 0) {
-					await syncAllDailySummariesToCloud(supabase, toPush);
-				}
-			})
+			.then(() => flushDailySummariesToCloud(supabase).catch(err =>
+				console.warn('[hydration] daily summary sync deferred:', err)
+			))
 			// Drain any writes queued while offline / from a prior session now that
 			// the client is registered and hydration has settled.
 			.then(() => drainOutbox(supabase));

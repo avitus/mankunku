@@ -19,6 +19,7 @@ import type {
 	LickReport,
 	SessionReport
 } from '$lib/types/lick-practice';
+import type { DailyLickSlice } from '$lib/types/progress';
 import { save, load } from './storage';
 import { MAX_SESSIONS } from './limits';
 
@@ -89,29 +90,62 @@ export function baseSessionId(entry: LickPracticeSessionLogEntry): string {
 	return entry.id.endsWith(suffix) ? entry.id.slice(0, -suffix.length) : entry.id;
 }
 
-/**
- * Real minutes of practice these entries represent.
- *
- * `report.elapsedMinutes` describes the whole SESSION, and
- * `splitReportByProgression` copies it onto every slice — summing rows would
- * count a three-progression Daily session three times over. So group by
- * session and take one figure each: the max, since every scored key re-upserts
- * all of a session's slices and the largest is the most complete. This is what
- * the daily summary charges for lick practice, in place of the flat per-attempt
- * estimate it used before the session length was recorded.
- */
-export function sumLickPracticeMinutes(
-	entries: readonly LickPracticeSessionLogEntry[]
-): number {
-	const perSession = new Map<string, number>();
-	for (const entry of entries) {
-		const id = baseSessionId(entry);
-		const minutes = entry.report.elapsedMinutes ?? 0;
-		perSession.set(id, Math.max(perSession.get(id) ?? 0, minutes));
+/** Encode both ID components without relying on a delimiter in legacy workout names. */
+function sliceKey(slice: DailyLickSlice): string {
+	return JSON.stringify([slice.workout, slice.progression]);
+}
+
+/** Keep the most complete observation of each cumulative progression slice. */
+export function mergeLickSlices(...sources: (DailyLickSlice[] | undefined)[]): DailyLickSlice[] {
+	const merged = new Map<string, DailyLickSlice>();
+	for (const source of sources) {
+		for (const slice of source ?? []) {
+			const key = sliceKey(slice);
+			const prior = merged.get(key);
+			const minutes = Math.max(prior?.minutes ?? -1, slice.minutes ?? -1);
+			merged.set(key, {
+				...slice,
+				attempts: Math.max(prior?.attempts ?? 0, slice.attempts),
+				minutes: minutes < 0 ? null : minutes
+			});
+		}
 	}
-	let total = 0;
-	for (const minutes of perSession.values()) total += minutes;
-	return total;
+	return [...merged.values()];
+}
+
+/** Even with unchanged historical totals, a newer partial slice should reach the cloud. */
+export function hasNewLickSlices(merged: DailyLickSlice[] = [], cloud: DailyLickSlice[] = []): boolean {
+	const remote = new Map(cloud.map(slice => [sliceKey(slice), slice]));
+	return merged.some(slice => {
+		const prior = remote.get(sliceKey(slice));
+		return !prior || slice.attempts > prior.attempts || (slice.minutes ?? -1) > (prior.minutes ?? -1);
+	});
+}
+
+/** Project the retained report log onto its compact daily summary contributions. */
+export function lickSlicesFromLog(entries: readonly LickPracticeSessionLogEntry[]): DailyLickSlice[] {
+	return entries.filter(entry => entry.report.totalAttempts > 0).map(entry => ({
+		workout: baseSessionId(entry), progression: entry.progressionType,
+		attempts: entry.report.totalAttempts,
+		minutes: Number.isFinite(entry.report.elapsedMinutes) && entry.report.elapsedMinutes >= 0 ? entry.report.elapsedMinutes : null
+	}));
+}
+
+/** Attempts belong to slices, elapsed time belongs to the whole workout. */
+export function lickSliceTotals(slices: DailyLickSlice[]) {
+	const durations = new Map<string, number>();
+	let attempts = 0;
+	for (const slice of slices) {
+		attempts += slice.attempts;
+		durations.set(slice.workout, Math.max(durations.get(slice.workout) ?? -1, slice.minutes ?? -1));
+	}
+	let minutes = 0;
+	let complete = true;
+	for (const duration of durations.values()) {
+		if (duration < 0) complete = false;
+		else minutes += duration;
+	}
+	return { attempts, minutes, complete };
 }
 
 export function clearLickPracticeSessions(): void {
@@ -126,7 +160,7 @@ export function clearLickPracticeSessions(): void {
  * fields (elapsedMinutes, single-lick round metadata) are preserved on
  * every slice — they describe the whole session, so a consumer that adds them
  * up has to group the slices back into their session first
- * (`sumLickPracticeMinutes`).
+ * (`lickSliceTotals`).
  *
  * Daily Practice sessions need this so the session log records each
  * progression actually practiced, rather than collapsing the whole

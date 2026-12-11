@@ -335,6 +335,23 @@ describe('practice-time correction from complete source records', () => {
 		expect(history.allTimePracticeMinutes()).toBe(25);
 	});
 
+	it('preserves a legacy day while syncing richer identities for its retained subset', async () => {
+		const legacy = { ...oldSummary(), practiceMinutes: 87 };
+		const partial = lickEntry(2);
+		partial.report.elapsedMinutes = 3;
+		const history = await setupHistory({ lick: [partial] });
+		const [timed] = history.recomputeAllDailySummaries();
+		const prior = JSON.parse(JSON.stringify(timed)) as DailySummary;
+		history.reconcileCloudSummaries([legacy]);
+		expect(history.dailySummaries[0]).toMatchObject({ sessionCount: 120, practiceMinutes: 87 });
+		expect(history.allTimePracticeMinutes()).toBe(87);
+		localStorage.removeItem(LICK_KEY);
+		const olderSlice = { ...prior.lickSlices![0], attempts: 1 };
+		const [push] = history.reconcileCloudSummaries([{ ...legacy, lickSlices: [olderSlice] }]);
+		expect(push?.lickSlices).toEqual(prior.lickSlices);
+		expect(history.allTimePracticeMinutes()).toBe(87);
+	});
+
 	it('excludes unsupported time when some lick attempts have been pruned', async () => {
 		const history = await setupHistory({ lick: [lickEntry(100)], summaries: [oldSummary()] });
 		history.recomputeAllDailySummaries();
