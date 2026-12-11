@@ -315,7 +315,7 @@ describe('every transition in the form is marked', () => {
 		for (const seed of seeds) {
 			for (const [index, bar] of take(band(seed, true)).entries()) {
 				const marked = !!bar.ensembleDevelopment.drumPhrases[0].sectionMark;
-				expect(card(bar, index).action === 'Mark the end of the section', `seed ${seed} bar ${index + 1}`).toBe(marked);
+				expect(card(bar, index).action === 'Short fill into the next section', `seed ${seed} bar ${index + 1}`).toBe(marked);
 				if (marked) { named++; expect(card(bar, index).evidence).toContain('S24 · D67'); }
 			}
 		}

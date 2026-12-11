@@ -12,8 +12,8 @@ test('the Rhythm Changes guide plays a whole tune in which the drummer sets up e
 	await stubCdnInstrumentSamples(page);
 	await page.setViewportSize({ width: 1280, height: 850 });
 	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
-	await expect(page.getByTestId('listening-tune')).toHaveValue('scenario-rhythm-listening-band');
+	// A later guide is the one the desk opens first. This one loads when its tune is chosen.
+	await page.getByTestId('listening-tune').selectOption('scenario-rhythm-listening-band');
 	const guide = page.getByRole('region', { name: 'Soloist-following guide' });
 	await expect(guide).toContainText('Follow the drummer into each new section.');
 	await expect(page.getByTestId('follow-band')).toHaveText('This band follows the sax.');

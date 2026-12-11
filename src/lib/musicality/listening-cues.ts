@@ -3,6 +3,13 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ // The graded section fills (`sectionMarks: 'graded'`), one guide per style. The fill grows with the change it leads into; a bar that already holds a bigger fill keeps it.
+ 'marks-swing': [cue(8, 'Two taps'), cue(16, 'Bigger fill'), cue(24, 'Bigger fill'), cue(32, 'Four taps'), cue(40, 'Two taps'), cue(48, 'Three taps'),
+  cue(56, 'Three taps'), cue(64, 'Four taps'), cue(72, 'Bigger fill'), cue(80, 'Three taps'), cue(88, 'Bigger fill')],
+ 'marks-bossa': [cue(8, 'Three taps'), cue(16, 'Three taps'), cue(24, 'Three taps'), cue(36, 'Four taps'), cue(44, 'Three taps'), cue(52, 'Three taps'),
+  cue(60, 'Three taps'), cue(72, 'Four taps'), cue(80, 'Three taps'), cue(88, 'Three taps'), cue(96, 'Three taps')],
+ 'marks-ballad': [cue(4, 'Three taps'), cue(16, 'Four taps'), cue(28, 'Four taps'), cue(40, 'Four taps')],
+ 'marks-straight': [cue(16, 'Two taps'), cue(32, 'Bigger fill'), cue(48, 'Two taps'), cue(64, 'Bigger fill'), cue(80, 'Two taps')],
  // The drummer marks every one of the fifteen section ends. The size is the form's in the heads and the sax's in the solo.
  'soloist-setups': [cue(8, 'Two soft taps'), cue(16, 'Two soft taps'), cue(24, 'Fill and crash', 25), cue(32, 'Two soft taps'),
   cue(40, 'Fill and crash', 41), cue(47, 'Sax drives'), cue(48, 'Half-bar fill'), cue(49, 'Crash'), cue(55, 'Sax fades'), cue(56, 'Two soft taps'),

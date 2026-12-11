@@ -2,6 +2,7 @@ import type { PhraseDialogue } from '$lib/audio/backing-phrase-dialogue';
 /** Compact, literal explanations of generated decisions; never an imagined musician monologue. */
 import type { GeneratedBacking } from '$lib/audio/backing-generation';
 import type { BackingStyle } from '$lib/types/instruments';
+import { SECTION_MARKS } from '$lib/audio/backing-drum-phrases';
 import { PITCH_CLASSES } from '$lib/types/music';
 import type { EnsembleRole } from '$lib/audio/ensemble-plan';
 
@@ -971,12 +972,23 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   drumCard.detail = 'Snare, kick, then a stronger snare lead into the next downbeat. The cymbal keeps four.';
   drumCard.evidence.push('S18 · D10 · D67–70');
  }
- // The mark is named only when both of its strokes are in the scheduled bar.
- if (drumPhrase?.sectionMark && [3, 3.5].every(offset => drums.some(hit => hit.role === 'commentary' &&
-  Math.abs(hit.absBeat - barIndex * beatsPerBar - offset) < 1e-8))) {
-  drumCard.action = 'Mark the end of the section';
+ // The mark is named only when its strokes are in the scheduled bar.
+ const markStroke = (offset: number) => drums.some(hit => hit.role === 'commentary' &&
+  Math.abs(hit.absBeat - barIndex * beatsPerBar - offset) < 1e-8);
+ const mark = drumPhrase?.sectionMark;
+ if (mark === true && [3, 3.5].every(markStroke)) {
+  drumCard.action = 'Short fill into the next section';
   drumCard.detail = 'Two soft taps on beat four say that the next section starts on the downbeat. The cymbal keeps time.';
   drumCard.evidence.push('S24 · D67');
+ } else if (mark && mark !== true) {
+  // A graded mark can lose a stroke to a figure already in the bar. Two are enough to hear it.
+  const taps = SECTION_MARKS[style][mark].filter(stroke => markStroke(stroke.beatOffset)).length;
+  if (taps >= 2) {
+   drumCard.action = mark === 'top' ? 'Short fill into the top of the form' : mark === 'turn' ? 'Short fill into a new section' : 'Short fill into the repeat';
+   drumCard.detail = `${['Two', 'Three', 'Four'][taps - 2]} soft taps before the bar line say that ${
+    mark === 'top' ? 'the form starts again' : mark === 'turn' ? 'a different section starts' : 'the section comes round again'} on the downbeat. The time keeps going underneath.`;
+   drumCard.evidence.push('S24 · D67');
+  }
  }
 	return [bassCard, pianoCard, drumCard];
 }

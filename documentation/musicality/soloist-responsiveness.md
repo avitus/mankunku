@@ -32,7 +32,7 @@ The two placements are arranged for a controlled listening test. A live response
 
 ## 0.47.0 · Varied snare replies on Fly Me to the Moon
 
-Open the [varied snare guide](/musicality#guide-fly-snare-variation) or select **Load latest guide**. This guided take plays a written, sampled tenor solo over the first eight bars of Fly Me to the Moon at 120 BPM. Each of the four lines releases on beat two of an even-numbered bar.
+Open the [varied snare guide](/musicality#guide-fly-snare-variation). This guided take plays a written, sampled tenor solo over the first eight bars of Fly Me to the Moon at 120 BPM. Each of the four lines releases on beat two of an even-numbered bar.
 
 **Follow the sax into the four breaths.** On the opening take, the drummer plays one tap in bar 2, a delayed double on four and the swung “and” of four in bar 4, leaves the snare silent in bar 6 and plays two spaced taps in bar 8. The single tap and spaced pair enter on the swung “and” of two. The delayed double waits two beats after the written release, finishing before the next sax entry. The ride carries the time through the gaps. The sax, bass and piano repeat the same parts while you compare orders.
 
@@ -52,7 +52,7 @@ The [19-second opening recording](/musicality/four-note-exchange/opening.mp3) co
 
 ## 0.48.0 · The drummer marks every section end, and sets it up as hard as the sax plays into it
 
-On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-soloist-setups) directly. The take is Rhythm Changes in B♭ at 168 BPM: the head, two choruses of recorded tenor solo and the head again, 128 bars in about three minutes. The chorus is shown as four eight-bar sections, A, A, B, A. The trio plays the heads alone.
+On [/musicality](/musicality), choose **Rhythm Changes · The drummer sets up the sax** from the tune list and press **Listen**, or open the [marked score](/musicality#guide-soloist-setups) directly. The take is Rhythm Changes in B♭ at 168 BPM: the head, two choruses of recorded tenor solo and the head again, 128 bars in about three minutes. The chorus is shown as four eight-bar sections, A, A, B, A. The trio plays the heads alone.
 
 **Follow the drummer into each new section.** The drummer marks the last bar of every eight, so each of the fifteen transitions in the form can be heard coming: bars 8, 16, 24 and so on to 120. The smallest mark is two soft snare taps on beat four and its "and". The score has a cue on every one of those bars.
 
@@ -82,6 +82,20 @@ Whatever those rules decide, the last bar of every section that leads into anoth
 The listening guide for the Blues below uses the same engine, so its chorus ends changed with this work. Bar 12 is the form's own fill in both bands, and bar 24 is the two soft taps in both. The released band plays a set-up in bar 36 and a shared accent on bar 37. The band that follows plays only the two soft taps in bar 36 under the whisper. At the top of the climb it plays the half-bar fill in bar 48 and crashes on the head at bar 49, where the released band plays the two soft taps and no crash. The listener has not said whether he heard the Blues guide with these changes.
 
 To render the tenor recording again after a change to the written solo, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium --grep "rhythm-solo-setups"` and copy the recovered WAV to `static/musicality/rhythm-solo-setups/tenor.wav`. The recording holds the two solo choruses. The player places it after the head.
+
+## Unreleased · The section fill grows with the change it leads into
+
+On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-marks-swing) directly. There is no soloist on these takes. Each is a whole tune played by the trio, written out four bars to a line, and the only thing to follow is the drummer's short fill in the last bar of each section.
+
+**Swing: Rhythm Changes, 160 BPM.** Listen to the snare at the end of bars 8 and 40: two soft taps on beat four, into a repeat of the A section. At the end of bars 48, 56 and 80 there are three taps, starting on the "and" of three, into and out of the bridge. At the end of bars 32 and 64 there are four taps across beats three and four, into the next chorus. Bars 16, 24, 72 and 88 already hold a bigger fill, so nothing is added there. **Hear the released band** plays the same take with the two-tap fill at every one of those bars.
+
+The panel has a button for each of the other styles. The released band plays no fill at these bars in any of them.
+
+- **Bossa: All the Things You Are, 160 BPM.** The rim clicks stop and the snare plays the fill: three taps at the end of bars 8, 16, 24, 44, 52, 60, 80, 88 and 96, four at the end of bars 36 and 72.
+- **Ballad: Mankunku Blues, 92 BPM.** The fill is a soft snare triplet on beat four: three taps at the end of bar 4, out of the introduction, and four at the end of bars 16, 28 and 40, into each new chorus.
+- **Straight: Fly Me to the Moon, 144 BPM.** Two even taps at the end of bars 16, 48 and 80, from the first half of the tune into the second. Bars 32 and 64 already hold a bigger fill.
+
+Questions for the listener: can you tell a repeat from a change of section from a new chorus without counting? Is any fill too loud for the style, or too busy? Does the Bossa fill break the groove when the rim clicks stop?
 
 ## Unreleased · The band follows the sax through a whole tune
 

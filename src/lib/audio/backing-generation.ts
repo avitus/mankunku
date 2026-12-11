@@ -373,6 +373,8 @@ export interface BackingGenerationParams {
 	ensemble?: { soloFeatures?: readonly SoloFeature[] };
 	/** Per-role microtiming profiles (style.timing); SWING_TIMING when absent. */
 	timing?: Record<TimingRole, TimingProfile>;
+	/** The transport plays this form round and round, so its last bar leads back to its first. */
+	formLoops?: true;
 }
 
 /** Runtime-only placement, created after the public generation cache key. */

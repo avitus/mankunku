@@ -226,6 +226,26 @@ describe('scheduleBackingTrack supersession', () => {
 		expect(parts.filter((p) => p.started && !p.disposed)).toEqual([]);
 	});
 
+	it('tells the band that the form is played round and round when it loops, and only then', async () => {
+		const seen: unknown[] = [];
+		vi.doMock('$lib/audio/written-harmony', async (original) => {
+			const actual = await original<typeof import('$lib/audio/written-harmony')>();
+			return { ...actual, preparePhraseArrangement: (...args: Parameters<typeof actual.preparePhraseArrangement>) => {
+				seen.push(args[3].formLoops);
+				return actual.preparePhraseArrangement(...args);
+			} };
+		});
+		try {
+			const mod = await import('$lib/audio/backing-track');
+			await mod.loadBackingInstruments('piano');
+			await mod.scheduleBackingTrack(PHRASE, OPTIONS, 480, true, () => true);
+			await mod.scheduleBackingTrack(PHRASE, OPTIONS, 480, false, () => true);
+			expect(seen).toEqual([true, undefined]);
+		} finally {
+			vi.doUnmock('$lib/audio/written-harmony');
+		}
+	});
+
 	it('preserves the current audible parts and bleed evidence when a coordinated replacement is superseded', async () => {
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');

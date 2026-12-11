@@ -1115,7 +1115,7 @@ function playDrum(time: number, event: DrumEvent, rideTime: boolean): void {
 }
 
 /** The harmony a phrase's backing follows and the bass, comp and drum events over it. */
-function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number) {
+function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number, loops = false) {
 	const beatsPerBar = phrase.timeSignature[0];
 	const quartersPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	const harmony = phrase.writtenHarmonyOnly ? phrase.harmony : extendHarmonyToCoverMelody(
@@ -1126,7 +1126,7 @@ function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number) {
 	const generated = preparePhraseArrangement(phrase, harmony, style, {
 		phraseId: phrase.id, tempo: options.tempo, ppq, beatsPerBar, swing,
 		sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm,
-		ensemble: { soloFeatures: options.backingSoloFeatures }
+		ensemble: { soloFeatures: options.backingSoloFeatures }, ...(loops ? { formLoops: true as const } : {})
 	}, options.backingInstrument ?? currentInstrumentType ?? 'piano', options.backingPerformanceSeed ?? 0, options.swing);
 	return { harmony, generated };
 }
@@ -1211,7 +1211,7 @@ export async function scheduleBackingTrack(
 	await ensureDrums();
 	if (!isStillCurrent()) return;
 
-	const { harmony, generated } = generateFor(phrase, options, ppq);
+	const { harmony, generated } = generateFor(phrase, options, ppq, loop);
 	const { bassEvents, compEvents, drumEvents } = generated;
 	if (transport.state === 'started' && tickOffset > transport.ticks) {
 		retireBackingParts(tickOffset, transport.ticks);

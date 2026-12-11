@@ -11,6 +11,7 @@
  import type { DrumSpaceCondition } from '$lib/musicality/drum-space-trial';
  import { BLUES_LISTENING_BAND, SOLO_ARC_RECIPE } from '$lib/musicality/scenarios/blues-solo-arc';
  import { RHYTHM_LISTENING_BAND, SETUP_SOLO_RECIPE } from '$lib/musicality/scenarios/rhythm-solo-setups';
+ import { SECTION_MARK_GUIDES, isSectionMarkGuide, type SectionMarkGuide, type SectionMarkGuideId } from '$lib/musicality/section-mark-guides';
  import type { ListeningMark } from '$lib/musicality/listening-feedback';
  import { BLUES_DRUM_SPACE, DRUM_SPACE_RECIPE } from '$lib/musicality/scenarios/blues-drum-space';
  import ListeningDesk from './ListeningDesk.svelte';
@@ -75,10 +76,20 @@
  const followGuide = $derived(selectedExample === 'soloist-follow' || setupGuide);
  /** Which band the soloist-following guide plays: the one that hears the sax, or the released one. */
  let bandListens = $state(true);
+ /** The graded section fills, one guide per style. */
+ const markGuide = $derived(selectedExample && isSectionMarkGuide(selectedExample) ? selectedExample : null);
+ /** Which band a section-fill guide plays: the one with the graded fills, or the released one. */
+ let gradedMarks = $state(true);
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   selectedExample = example;
+  if (isSectionMarkGuide(example)) {
+   const guide: SectionMarkGuide = SECTION_MARK_GUIDES[example];
+   tuneId = guide.tuneId; key = guide.key ?? LISTENING_TUNES.find(tune => tune.id === guide.tuneId)!.key;
+   style = guide.style; tempo = guide.tempo; solos = guide.solos; energySeed = guide.seed;
+   keyboard = 'piano'; ending = 'continue'; gradedMarks = true; return;
+  }
   if (example === 'four-note-exchange') {
    tuneId = FOUR_NOTE_EXCHANGE.id; key = FOUR_NOTE_EXCHANGE.key; style = 'swing'; tempo = EXCHANGE_TEMPO;
    solos = 1; energySeed = 83; keyboard = 'piano'; ending = 'continue'; return;
@@ -209,7 +220,7 @@
  const unreadableBookEntries = $derived(library.tunes.some(tune=>!tune || typeof tune!=='object' || typeof (tune as Record<string,unknown>).id!=='string' || !(tune as Record<string,unknown>).id));
  const selectedBookEntry = $derived(bookEntries.find(tune=>tune.id===tuneId));
  const admission = $derived(fixedChart
-  ? assessCuratedListeningTune({tuneId,key,soloChoruses:solos})
+  ? assessCuratedListeningTune({tuneId,key,soloChoruses:solos,...(markGuide ? {fullScore:true as const} : {})})
   : assessListeningTune(selectedBookEntry?.tune,{key,soloChoruses:solos}));
  const session = $derived(admission.ok ? admission.session : null);
  const endingAssessment = $derived(endingSupported && ending === 'hold-release' && session
@@ -335,9 +346,9 @@
    : trial === 'first-breath' || trial === 'one-bar-later' ? { snareReplyTrial: trial }
    : followGuide ? { soloFollowTrial: bandListens ? 'following' as const : 'form-only' as const,
      soloFollowSolo: setupGuide ? 'soloist-setups' as const : 'soloist-follow' as const }
-   : trial ? { drumSpaceTrial: trial } : captured.performedScore ? { syntheticSax: saxVoice as typeof saxVoice } : {};
+   : trial ? { drumSpaceTrial: trial } : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
-  await player.start({ ...solo, performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
+  await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
  }
@@ -467,18 +478,39 @@
   <button class="release-example" disabled={busy} onclick={() => { bandListens = !bandListens; void play(); }}>{bandListens ? 'Hear the released band' : 'Hear the band that follows'}</button>
  </section>
 {/snippet}
+{#snippet marksPanel()}
+ <section class="variation-panel" aria-label="Section fills guide">
+  <strong>Follow the drummer's fill at the end of each section.</strong>
+  {#if markGuide === 'marks-swing'}
+  <p>The fill now grows with the change it leads into. Two soft snare taps on beat four lead into a repeat of the same section: bars 8 and 40. Three taps, starting on the "and" of three, lead into a different section: bars 48, 56 and 80. Four taps across beats three and four lead into the next chorus: bars 32 and 64. Bars 16, 24, 72 and 88 already hold a bigger fill, so nothing is added there.</p>
+  <p>The released band plays the two-tap fill at every one of those bars.</p>
+  {:else if markGuide === 'marks-bossa'}
+  <p>The drummer now plays a short fill at each section end in Bossa. The rim clicks give way and the snare plays the fill: three soft taps into each new section, in bars 8, 16, 24, 44, 52, 60, 80, 88 and 96, and four into each new chorus, in bars 36 and 72.</p>
+  <p>The released band plays no fill there in Bossa.</p>
+  {:else if markGuide === 'marks-ballad'}
+  <p>In a Ballad the fill is a soft snare triplet on beat four. Three taps lead out of the introduction in bar 4. Four taps, starting on the "and" of three, lead into each new chorus in bars 16, 28 and 40.</p>
+  <p>The released band plays no fill there in a Ballad.</p>
+  {:else}
+  <p>In Straight the fills are the Swing ones played as even eighths. Two taps lead from the first half of the tune into the second, in bars 16, 48 and 80. Bars 32 and 64 already hold a bigger fill, so nothing is added there.</p>
+  <p>The released band plays no fill at bars 16, 48 and 80 in Straight.</p>
+  {/if}
+  <p role="status" data-testid="marks-band">{gradedMarks ? 'This band plays the new fills.' : 'This is the released band.'}</p>
+  <button class="release-example" data-testid="marks-toggle" disabled={busy} onclick={() => { gradedMarks = !gradedMarks; void play(); }}>{gradedMarks ? 'Hear the released band' : 'Hear the new fills'}</button>
+  <p>{#each Object.entries(SECTION_MARK_GUIDES) as [id, guide] (id)}<button class="release-example" data-testid={id} disabled={busy || id === markGuide} onclick={() => loadReleaseExample(id as SectionMarkGuideId)}>{guide.label}</button> {/each}</p>
+ </section>
+{/snippet}
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
-  guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
+  guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : markGuide ? marksPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
   {keyboardLabel} {monitorMix} {changeMix} />
- {#if exchangeGuide || followGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
+ {#if exchangeGuide || followGuide || markGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
@@ -509,6 +541,7 @@
   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
   {#if mode==='coordinated'}
    <div class="style-note" data-testid="listening-release-focus">
+  <p>Section fills by size and style: {#each Object.entries(SECTION_MARK_GUIDES) as [id, guide] (id)}<button class="release-example" onclick={() => loadReleaseExample(id as SectionMarkGuideId)} disabled={busy}>{guide.label} ↗</button> {/each}</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('soloist-setups')} disabled={busy}>Load section set-up guide ↗</button> · Rhythm Changes with a two-chorus sax solo. Follow the drummer into bars 49, 57, 65, 81, 89 and 97.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('soloist-follow')} disabled={busy}>Load soloist-following guide ↗</button> · Mankunku Blues with a three-chorus sax solo. Follow the piano and bass from bar 26 and again from bar 39.</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('fly-snare-variation')} disabled={busy}>Load Fly Me to the Moon snare variations ↗</button></p>

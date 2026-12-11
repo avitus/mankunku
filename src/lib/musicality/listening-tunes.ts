@@ -11,7 +11,7 @@ import { transposeTune } from '$lib/tunes/book-loader';
 import { sectionPlaybackRules } from '$lib/tunes/section-labels';
 import { flattenTune } from '$lib/tunes/flatten';
 import { buildSessionPhrase, headBarsForFlat } from '$lib/state/tune-practice-plan';
-import { PITCH_CLASSES, type Note, type Phrase, type PitchClass } from '$lib/types/music';
+import { PITCH_CLASSES, type Fraction, type Note, type Phrase, type PitchClass } from '$lib/types/music';
 import { performanceBarContext, type PerformanceBarContext, type PerformanceForm } from '$lib/audio/performance-form';
 import { addFractions, fractionToFloat } from '$lib/music/intervals';
 import { chordSymbol, CHORD_DEFINITIONS } from '$lib/music/chords';
@@ -29,6 +29,8 @@ export interface ListeningTuneOptions {
 	key?: PitchClass;
 	/** Solo passes between the head in and head out. Defaults to two. */
 	soloChoruses?: number;
+	/** Write the score out as the whole take, pass after pass, so a guide can mark any bar of it. */
+	fullScore?: true;
 }
 
 export interface ListeningTuneBar {
@@ -61,6 +63,41 @@ export function buildListeningTuneSession(options: ListeningTuneOptions): Listen
 	const original = ALL_CURATED_TUNES.find((tune) => tune.id === options.tuneId);
 	if (!original) throw new Error('Unknown listening tune');
 	return buildSessionFromSource(original, options);
+}
+
+/**
+ * The whole performance as a chart: one written section for each section played, in order, with its
+ * pass named at the top of each. The heads keep the melody and the solo choruses show the changes.
+ */
+function writtenTake(tune: Tune, phrase: ListeningTuneSession['phrase'], form: PerformanceForm): Tune {
+	const solos = form.choruses.filter(pass => pass.role === 'solo');
+	// A first or second ending continues the section before it. Written as one section, an A of six
+	// bars and a two-bar ending reads as two lines of four.
+	const spans: { chorusIndex: number; sourceSection: number | null; startBar: number; endBarExclusive: number }[] = [];
+	for (const section of form.sections) {
+		const source = section.sourceSection === null ? undefined : tune.sections[section.sourceSection];
+		const previous = spans.at(-1);
+		if (source?.ending && previous?.chorusIndex === section.chorusIndex) previous.endBarExclusive = section.endBarExclusive;
+		else spans.push({ chorusIndex: section.chorusIndex, sourceSection: section.sourceSection, startBar: section.startBar, endBarExclusive: section.endBarExclusive });
+	}
+	return { ...tune, sections: spans.map((section) => {
+		const pass = form.choruses[section.chorusIndex], solo = solos.indexOf(pass);
+		const name = solo >= 0 ? (solos.length > 1 ? 'Solo ' + (solo + 1) : 'Solo') : pass.index === 0 ? 'Head in' : 'Head out';
+		const source = section.sourceSection === null ? undefined : tune.sections[section.sourceSection];
+		const from = section.startBar, to = section.endBarExclusive;
+		const label = source?.label ? `${name} · ${source.label}` : name;
+		return { label, labelExplicit: true, bars: to - from,
+			notes: phrase.notes.filter(note => { const at = fractionToFloat(note.offset); return at >= from - 1e-9 && at < to - 1e-9; })
+				.map(note => ({ ...note, offset: addFractions(note.offset, [-from, 1]) })),
+			harmony: phrase.harmony.flatMap((segment) => {
+				const start = fractionToFloat(segment.startOffset), end = start + fractionToFloat(segment.duration);
+				if (end <= from + 1e-9 || start >= to - 1e-9) return [];
+				// A chord held across a section seam is cut at the seam.
+				const first: Fraction = start < from ? [from, 1] : segment.startOffset;
+				const last: Fraction = end > to + 1e-9 ? [to, 1] : addFractions(segment.startOffset, segment.duration);
+				return [{ ...segment, startOffset: addFractions(first, [-from, 1]), duration: addFractions(last, [-first[0], first[1]]) }];
+			}) };
+	}) };
 }
 
 /** Curated charts obey the same finite renderer budget; rejected options remain a visible UI state. */
@@ -175,6 +212,7 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 		phrase.notes = performanceForm.choruses.filter(pass => pass.role === 'solo').flatMap(pass =>
 			chorus.notes.map(note => ({ ...note, offset: addFractions([pass.startBar, 1], note.offset) })));
 	}
+	if (options.fullScore && !performedScore) performedScore = writtenTake(tune, phrase, performanceForm);
 	return { tune, phrase, bars, ...(performedScore && { performedScore }), headBars: built.headBars, chorusBars, soloChoruses, ...(built.sessionBarMap && { sessionBarMap: built.sessionBarMap }) };
 }
 

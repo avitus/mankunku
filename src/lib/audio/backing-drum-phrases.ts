@@ -56,8 +56,11 @@ export interface DrumPhraseDecision {
 	};
 	/** Complete accepted bar after kit-limb and shared-voice collision resolution. */
 	readonly hits: readonly Readonly<DrumHitSpec>[];
-	/** The form's own two soft strokes were added to this bar because nothing else set up the next section. */
-	readonly sectionMark?: true;
+	/**
+	 * The form's own soft strokes were added to this bar because nothing else set up the next section.
+	 * `true` is the two strokes of 0.48.0. A size names the graded figure that was played.
+	 */
+	readonly sectionMark?: true | SectionMarkSize;
 }
 export type DrumPhraseBarPlan = DrumPhraseDecision;
 export interface DrumPhrasePlan {
@@ -81,8 +84,11 @@ export interface DrumPhraseInput {
 /** One committed bar; future instrument choices are deliberately absent. */
 export interface DrumPhraseBarInput {
 	readonly extendedSectionFill?: boolean;
-	/** This bar ends a section of the form and leads into another, and every such bar line is to be marked. */
-	readonly sectionMark?: boolean;
+	/**
+	 * This bar ends a section of the form and leads into another, and every such bar line is to be marked.
+	 * `true` asks for the two Swing strokes of 0.48.0. A size asks for the graded figure of the bar's style.
+	 */
+	readonly sectionMark?: boolean | SectionMarkSize;
 	readonly threeOverFour?: boolean;
 	readonly rimBackbeatSeed?: number;
 	readonly quarterPedalSeed?: number;
@@ -199,6 +205,29 @@ export const SIZED_SETUPS: Readonly<Record<'pickup' | 'full', readonly DrumHitSp
 		{ drum: 'snare', beatOffset: 3, velocity: 0.42 }, { drum: 'snare', beatOffset: 3 + 1 / 3, velocity: 0.3 },
 		{ drum: 'kick', beatOffset: 3 + 2 / 3, velocity: 0.44 }
 	] as DrumHitSpec[])
+});
+/**
+ * How much a section end is marked. A tap leads into a section like the one ending, a turn into a
+ * different one, and the top into the next chorus.
+ */
+export type SectionMarkSize = 'tap' | 'turn' | 'top';
+const marks = (...hits: readonly [number, number][]): readonly DrumHitSpec[] =>
+	Object.freeze(hits.map(([beatOffset, velocity]) => ({ drum: 'snare' as const, beatOffset, velocity })));
+/**
+ * The graded marks, by style. Each is a few soft snare strokes that end on the last eighth of the
+ * bar, so the next section starts on the downbeat after them. Swing and Straight share their
+ * strokes; the feel places the eighths. Bossa plays them a little under its rim clicks. A Ballad
+ * marks a change of section with a triplet on beat four.
+ */
+export const SECTION_MARKS: Readonly<Record<BackingStyle, Readonly<Record<SectionMarkSize, readonly DrumHitSpec[]>>>> = Object.freeze({
+	swing: Object.freeze({ tap: SIZED_SETUPS.pickup, turn: marks([2.5, 0.2], [3, 0.26], [3.5, 0.34]),
+		top: marks([2, 0.22], [2.5, 0.2], [3, 0.3], [3.5, 0.38]) }),
+	straight: Object.freeze({ tap: SIZED_SETUPS.pickup, turn: marks([2.5, 0.2], [3, 0.26], [3.5, 0.34]),
+		top: marks([2, 0.22], [2.5, 0.2], [3, 0.3], [3.5, 0.38]) }),
+	'bossa-nova': Object.freeze({ tap: marks([3, 0.2], [3.5, 0.26]), turn: marks([2.5, 0.18], [3, 0.22], [3.5, 0.28]),
+		top: marks([2, 0.18], [2.5, 0.18], [3, 0.24], [3.5, 0.3]) }),
+	ballad: Object.freeze({ tap: marks([3, 0.16], [3.5, 0.22]), turn: marks([3, 0.15], [3 + 1 / 3, 0.18], [3 + 2 / 3, 0.23]),
+		top: marks([2.5, 0.14], [3, 0.17], [3 + 1 / 3, 0.2], [3 + 2 / 3, 0.25]) })
 });
 const cymbal = (drum: DrumVoice): boolean => drum === 'ride' || drum === 'ride-bell' || drum === 'crash';
 const limb = (drum: DrumVoice): string => drum === 'kick' ? 'right-foot' : drum === 'hihat-pedal' ? 'left-foot'
@@ -678,7 +707,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 	validateDrumPhraseBar(input, memory);
 	if (input.style === 'bossa-nova' || input.style === 'ballad') {
 		const result = realizeNativeDrumBar(input, memory);
-		return Object.freeze({ ...result, bar: cushionPhrase(input, result.bar) });
+		return Object.freeze({ ...result, bar: markSection(input, cushionPhrase(input, result.bar)) });
 	}
 	// The reserved ride and accepted motif survive later budget changes.
 	// Copy before mutation/freezing: a caller may retain an unfrozen JSON checkpoint.
@@ -755,15 +784,22 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
  * their own strength and are added last so nothing removes them.
  */
 function markSection(input: DrumPhraseBarInput, bar: DrumPhraseDecision): DrumPhraseDecision {
-	if (!input.sectionMark || (input.style ?? 'swing') !== 'swing' || (input.barIndex + 1) * 4 > input.harmonyEndBeat) return bar;
+	const size = input.sectionMark, style = input.style ?? 'swing';
+	if (!size || (size === true && style !== 'swing') || (input.barIndex + 1) * 4 > input.harmonyEndBeat) return bar;
 	const setUp = bar.commentary.transform === 'setup' &&
 		bar.hits.some((hit) => hit.role === 'commentary' && hit.beatOffset >= 2);
 	if (setUp) return bar;
+	const figure = size === true ? SIZED_SETUPS.pickup : SECTION_MARKS[style][size];
 	const taken = new Set(bar.hits.filter((hit) => hit.role !== 'timekeeping').map(slot));
-	const mark = SIZED_SETUPS.pickup.filter((hit) => !taken.has(slot(hit)) &&
+	const mark = figure.filter((hit) => !taken.has(slot(hit)) &&
 		(input.acceptsOnset?.(input.barIndex * 4 + hit.beatOffset, { ...hit, role: 'commentary' }) ?? true))
 		.map((hit) => ({ ...hit, role: 'commentary' as const }));
-	return mark.length === 0 ? bar : freezeDrumPhraseTrace([{ ...bar, hits: [...bar.hits, ...mark], sectionMark: true as const }])[0];
+	if (mark.length === 0) return bar;
+	// A graded mark takes the hand that plays it. In Bossa that hand keeps the rim clicks, so a click
+	// on a marked eighth gives way for the bar. Swing and Straight keep no time in that hand.
+	const played = new Set(mark.map(slot));
+	const hits = size === true ? bar.hits : bar.hits.filter((hit) => hit.role !== 'timekeeping' || !played.has(slot(hit)));
+	return freezeDrumPhraseTrace([{ ...bar, hits: [...hits, ...mark], sectionMark: size }])[0];
 }
 
 /** Realize selected cells causally; later evidence cannot rewrite their source. */

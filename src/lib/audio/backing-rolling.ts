@@ -31,7 +31,7 @@ import { fractionToFloat } from '$lib/music/intervals';
 import { createRng, seedFrom } from './generation-rng';
 import { realizeRollingPiano, realizeRollingBalladReply, type RollingPianoMemory } from './backing-rolling-piano';
 import { prepareRollingBass, type PreparedRollingBass, realizeRollingBass, type RollingBassMemory } from './backing-rolling-bass';
-import { freezeDrumPhraseTrace, planDrumPhraseBar, SECTION_MARK_MIN_BARS, type DrumPhraseMemory } from './backing-drum-phrases';
+import { freezeDrumPhraseTrace, planDrumPhraseBar, SECTION_MARK_MIN_BARS, type DrumPhraseMemory, type SectionMarkSize } from './backing-drum-phrases';
 import type { TimingProfile, TimingRole } from './backing-timing';
 import { MAX_ADAPTIVE_BARS, MAX_ADAPTIVE_LOOPS } from './backing-performance-limits';
 import { planPianoRecovery, captureReturningDrums, validatePianoRecoveryMemory, type PianoRecoveryMemory } from './backing-piano-recovery';
@@ -49,8 +49,14 @@ export interface RollingBackingOptions {
  readonly displacedRhythm?: true;
  readonly melodicHandoff?: true;
  readonly extendedSectionFill?: true;
- /** Have the Swing drummer mark every transition in the form, with at least two soft strokes, so the form can be followed by ear. */
- readonly sectionMarks?: true;
+ /**
+  * Have the drummer mark every transition in the form, so the form can be followed by ear.
+  * `true` is the Swing rule of 0.48.0: at least two soft strokes. `'graded'` sizes the mark by the
+  * weight of the transition and plays it in every style.
+  */
+ readonly sectionMarks?: true | 'graded';
+ /** The form is played round and round, so its last bar leads back to its first. Read by the graded marks only. */
+ readonly formLoops?: true;
  readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
@@ -159,7 +165,9 @@ export interface RollingBackingDefinition {
  readonly melodicHandoffVersion?: 2;
  readonly connectedEntryVersion?: 1;
  readonly extendedSectionFillVersion?: 1;
- readonly sectionMarksVersion?: 1;
+ readonly sectionMarksVersion?: 1 | 2;
+ /** The last bar of the form leads back to its first section and is marked as the top of the form. */
+ readonly sectionMarksWrap?: true;
  readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
@@ -325,7 +333,9 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	const versionedPolicies = {
   ...(options.extendedSectionFill && params.performanceForm && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
     ? { extendedSectionFillVersion: 1 as const } : {}),
-  ...(options.sectionMarks && style.coordinatedStyle === 'swing' ? { sectionMarksVersion: 1 as const } : {}),
+  ...(options.sectionMarks === 'graded' && style.coordinatedStyle
+    ? { sectionMarksVersion: 2 as const, ...(options.formLoops ? { sectionMarksWrap: true as const } : {}) }
+    : options.sectionMarks === true && style.coordinatedStyle === 'swing' ? { sectionMarksVersion: 1 as const } : {}),
   ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
     ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
@@ -421,6 +431,45 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	if (bass) preparedBassScores.set(definition, bass);
 	ownedDefinitions.add(definition);
 	return definition;
+}
+
+/** The chords of the first bars of a section, for telling a repeat of a section from a different one. */
+function sectionOpening(definition: RollingBackingDefinition, startBar: number, bars: number): string {
+	const from = (definition.bars[startBar].sourceBarIndex ?? startBar) * 4, to = from + bars * 4;
+	return JSON.stringify(definition.harmony.flatMap(segment => {
+		const start = fractionToFloat(segment.startOffset) * 4, end = start + fractionToFloat(segment.duration) * 4;
+		return end <= from + 1e-8 || start >= to - 1e-8 ? []
+			: [[Math.max(start, from) - from, Math.min(end, to) - from, segment.chord.root, segment.chord.quality, segment.chord.bass ?? null]];
+	}));
+}
+
+/**
+ * Whether the bar ends a section that leads into another, and how much the drummer marks it.
+ * A seam into a section shorter than four bars is how a chart engraves an ending, not a new section.
+ * The tune's last bar has no section after it, so it is marked only when the form is played round
+ * and round. The graded rule marks the end of a chorus most, a change to a different section less,
+ * and a repeat of the same section least. Two sections are alike when they are the same authored
+ * section or open on the same four bars of chords. A first or second ending belongs to the section
+ * it ends.
+ */
+function sectionMarkFor(definition: RollingBackingDefinition, bar: number): boolean | SectionMarkSize {
+	const current = definition.bars[bar];
+	if (!definition.sectionMarksVersion || !current.isSectionFinalBar) return false;
+	const nextBar = bar + 1 < definition.bars.length ? bar + 1 : definition.sectionMarksWrap ? 0 : -1;
+	const next = definition.bars[nextBar];
+	if (!next || (next.barsInSection ?? 0) < SECTION_MARK_MIN_BARS) return false;
+	if (definition.sectionMarksVersion === 1) return true;
+	if (current.isChorusFinalBar || nextBar === 0) return 'top';
+	// A section shorter than four bars is an ending of the section before it, so the section that is
+	// ending starts where that one did.
+	let startBar = bar + 1 - (current.barsInSection ?? 1);
+	while (startBar > 0 && (definition.bars[startBar].barsInSection ?? 1) < SECTION_MARK_MIN_BARS && !definition.bars[startBar].isChorusFirstBar) {
+		startBar -= definition.bars[startBar - 1].barsInSection ?? 1;
+	}
+	const source = definition.bars[startBar].sourceSection;
+	const shared = Math.min(4, bar + 1 - startBar, next.barsInSection ?? 1);
+	return (source !== null && source !== undefined && source === next.sourceSection) ||
+		sectionOpening(definition, startBar, shared) === sectionOpening(definition, nextBar, shared) ? 'tap' : 'turn';
 }
 
 function checkpointId(checkpoint: Omit<RollingBackingCheckpoint, 'checkpointId'>): string {
@@ -688,10 +737,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
     extendedSectionFill: !!definition.extendedSectionFillVersion && solo && current.isSectionFinalBar &&
      !!ensemble.setupFor && !bass.memory.pendingLaunch && !soloistDense(window.plan.trace[0]) &&
      createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar, 'extended-section-fill')).chance(.45),
-    // A seam into a section shorter than four bars is how a chart engraves an ending, not a new section.
-    // The tune's last bar has no section after it, so it is never marked.
-    sectionMark: !!definition.sectionMarksVersion && current.isSectionFinalBar && !ensemble.terminalArrangement &&
-     (definition.bars[bar + 1]?.barsInSection ?? 0) >= SECTION_MARK_MIN_BARS,
+    sectionMark: ensemble.terminalArrangement ? false : sectionMarkFor(definition, bar),
     threeOverFour: threeOverFour && !pianoResult.answer,
     rimBackbeatSeed: definition.rimBackbeatVersion && !soloistDense(window.plan.trace[0])
      ? current.pianoPresenceSeed ?? 0 : undefined,

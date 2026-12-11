@@ -143,8 +143,9 @@ describe('the whole performance', () => {
 		expect(() => buildListeningTuneSession({ tuneId: RHYTHM_LISTENING_BAND.id, soloChoruses: 1 })).toThrow(/recorded/);
 	});
 
-	it('is the guide the desk opens, with a cue on the last bar of every section', () => {
-		expect(latestListeningGuide).toBe('soloist-setups');
+	it('is a guide the desk still offers, with a cue on the last bar of every section', () => {
+		// A later guide is the one the desk opens first.
+		expect(latestListeningGuide).not.toBe('soloist-setups');
 		const cues = listeningGuides['soloist-setups'];
 		for (const cue of cues) {
 			expect(cue.first).toBeGreaterThanOrEqual(1);
