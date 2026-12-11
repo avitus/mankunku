@@ -457,6 +457,7 @@ export async function loadProgressFromCloud(
 //  Daily summary sync
 // ═════════════════════════════════════════════════════════════════════
 
+/** Encode the daily aggregate and its known source identities for the owner-scoped upsert. */
 function dailySummaryToRow(
 	userId: string,
 	s: DailySummary
@@ -484,7 +485,14 @@ function dailySummaryToRow(
 	// conflict update and erase another device's stored snapshot. Omit the
 	// key instead; with `defaultToNull: false` the upsert leaves the stored
 	// value untouched. Reset deletes rows, so nothing needs to null one here.
-	if (s.practiceTime !== undefined) row.practice_time = s.practiceTime;
+	if (s.lickSlices?.length) {
+		row.lick_slices = s.lickSlices;
+		// Explicit null lets the trigger distinguish this device's historical scalar
+		// from the stored snapshot during an ON CONFLICT update.
+		row.practice_time = s.practiceTime ?? null;
+	} else if (s.practiceTime !== undefined) {
+		row.practice_time = s.practiceTime;
+	}
 	if (s.pitchComplexity !== undefined) row.pitch_complexity = s.pitchComplexity;
 	if (s.rhythmComplexity !== undefined) row.rhythm_complexity = s.rhythmComplexity;
 	if (s.tonalMastery !== undefined) row.tonal_mastery = s.tonalMastery;
@@ -492,12 +500,14 @@ function dailySummaryToRow(
 	return row;
 }
 
+/** Restore a cached day, including rows written before source identities were recorded. */
 function rowToDailySummary(row: {
 	date: string;
 	session_count: number;
 	ear_training_sessions: number;
 	lick_practice_sessions: number;
 	practice_minutes: number;
+	lick_slices?: Json | null;
 	practice_time?: Json | null;
 	practice_time_unavailable?: boolean;
 	avg_overall: number;
@@ -519,6 +529,7 @@ function rowToDailySummary(row: {
 		earTrainingSessions: row.ear_training_sessions,
 		lickPracticeSessions: row.lick_practice_sessions,
 		practiceMinutes: row.practice_minutes,
+		lickSlices: (row.lick_slices ?? undefined) as DailySummary['lickSlices'],
 		practiceTimeUnavailable: row.practice_time_unavailable ?? false,
 		practiceTime: readPracticeTime(row.practice_time, {
 			sessionCount: row.session_count,
@@ -573,11 +584,14 @@ export async function syncDailySummaryToCloud(
  */
 export async function syncAllDailySummariesToCloud(
 	supabase: SupabaseDB,
-	summaries: DailySummary[]
+	summaries: DailySummary[],
+	expectedOwner?: string,
+	current: () => boolean = () => true
 ): Promise<void> {
 	try {
 		if (summaries.length === 0) return;
 		const userId = await getAuthUserId(supabase);
+		if (expectedOwner && userId !== expectedOwner) throw new Error('Daily summary account changed');
 		if (!userId) return;
 
 		// Batch by identical key shape: supabase-js unions the keys of a bulk
@@ -593,6 +607,7 @@ export async function syncAllDailySummariesToCloud(
 			else groups.set(shape, [row]);
 		}
 		for (const rows of groups.values()) {
+			if (!current()) return;
 			const { error } = await supabase
 				.from('daily_summaries')
 				.upsert(rows, { onConflict: 'user_id,date', defaultToNull: false });
@@ -607,15 +622,15 @@ export async function syncAllDailySummariesToCloud(
 
 /**
  * Fetch every daily summary the cloud has for the current user.
- * Returns an empty array if the user is unauthenticated or no rows exist;
- * returns null only on hard errors so the caller can distinguish.
+ * An empty array means the authenticated account has no rows. A failed read
+ * or account mismatch defers reconciliation until the owner can be verified.
  */
 export async function loadDailySummariesFromCloud(
-	supabase: SupabaseDB
+	supabase: SupabaseDB, expectedOwner?: string
 ): Promise<DailySummary[] | null> {
 	try {
 		const userId = await getAuthUserId(supabase);
-		if (!userId) return null;
+		if (!userId || (expectedOwner && expectedOwner !== userId)) return null;
 
 		// PostgREST caps a response at 1,000 rows. Read every page before
 		// reconciliation so a fresh device also receives the most recent days.

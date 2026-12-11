@@ -301,6 +301,33 @@ describe("daily summaries — a failed cloud read defers the push instead of wri
 		expect(peek(cloud, 'daily_summaries')).toEqual([remoteRow]);
 	});
 
+	it('defers a stale browser flush when the verified account has changed', async () => {
+		const cloud = createCloudState();
+		const history = await freshHistory();
+		const otherRow = { ...remoteRow, user_id: 'user-B' };
+		seed(cloud, 'daily_summaries', [otherRow]);
+		const client = mockSupabaseFromCloud(cloud, { auth: { userId: 'user-B' } });
+		await expect(history.flushDailySummariesToCloud(client as never)).rejects.toThrow(/deferring push/);
+		expect(history.dailySummaries.map(s => s.date)).toEqual([LOCAL_DAY]);
+		expect(peek(cloud, 'daily_summaries')).toEqual([otherRow]);
+	});
+
+	it('discards a cloud read that completes after the local history was reset', async () => {
+		const cloud = createCloudState();
+		seed(cloud, 'daily_summaries', [remoteRow]);
+		const history = await freshHistory();
+		const client = mockSupabaseFromCloud(cloud, {
+			auth: { userId: 'user-A' },
+			failures: op => {
+				if (op.kind === 'select' && op.table === 'daily_summaries') history.clearHistory();
+				return null;
+			}
+		});
+		await history.flushDailySummariesToCloud(client as never);
+		expect(history.dailySummaries).toEqual([]);
+		expect(peek(cloud, 'daily_summaries')).toEqual([remoteRow]);
+	});
+
 	it("control: with the read healthy, the same local-only day IS pushed and the other device's row survives", async () => {
 		const cloud = createCloudState();
 		seed(cloud, 'daily_summaries', [remoteRow]);
