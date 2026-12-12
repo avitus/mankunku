@@ -19,12 +19,12 @@ export function selectsPhraseExpression(info: BarInfo & { readonly pianoPresence
  // be ghosted. This shapes the drummer's own fill without reserving new space.
  if(player==='drums' && plan?.drums.allowFill && !plan.terminalArrangement && !plan.coordinatedAccent &&
   ['nobody','drums'].includes(plan.responseOwner) && ['solo_build','solo_peak'].includes(plan.performanceEnergy?.phase??'') &&
-  !['active_soloist','dense_soloist'].includes(plan.piano.rootlessTexture?.reason??'')) return selected();
+  !['dense_soloist'].includes(plan.piano.rootlessTexture?.reason??'')) return selected();
  if (!plan?.performanceEnergy || !['solo_build','solo_peak'].includes(plan.performanceEnergy.phase) ||
   info.isSectionFirstBar || info.isSectionFinalBar || info.isChorusFirstBar || info.isChorusFinalBar || info.isFinalBar ||
   plan.terminalArrangement || plan.coordinatedAccent || plan.setupFor || plan.drums.allowFill || (plan.responseOwner!=='nobody' && !(player==='drums' && plan.responseOwner==='drums')) ||
   ['leave_space','release'].includes(plan.intent) || ['leave_space','release'].includes(plan.phraseIntent) ||
-  ['active_soloist','dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'')) return false;
+  ['dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'')) return false;
  return selected();
 }
 

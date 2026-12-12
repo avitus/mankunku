@@ -9,7 +9,8 @@
  * MaxListenersExceededWarning fires ("11 error listeners added to [ChildProcess]",
  * seen on a 13-hour-old `vite dev`, 2026-09-10). The init must run once per process.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createRequire } from 'node:module';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TRACES_SAMPLE_RATE } from '../../../src/lib/util/sentry-sampling';
 
 const sentry = vi.hoisted(() => {
@@ -35,6 +36,8 @@ beforeEach(() => {
 	sentry.isInitialized.mockClear();
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 interface SentOptions {
 	environment: string;
 	beforeSend(event: Record<string, unknown>, hint: unknown): Record<string, unknown> | null;
@@ -50,6 +53,41 @@ async function initOptions(): Promise<SentOptions> {
 }
 
 describe('instrumentation.server', () => {
+	it('keeps requestless preview startup errors visible under development', async () => {
+		vi.stubEnv('NODE_ENV', 'production');
+		vi.stubEnv('SENTRY_ENVIRONMENT', undefined);
+		const { environment, beforeSend } = await initOptions();
+		const event = { environment, exception: { values: [{ value: 'EACCES: permission denied, open' }] } };
+		expect(environment).toBe('development');
+		expect(beforeSend(event, {})).toBe(event);
+	});
+
+	it.each([
+		['build/server/chunks/index.js', 'build/server/chunks/index.js'],
+		['.svelte-kit/preview-abc123/output/server/manifest.js', '.svelte-kit/preview-abc123/output/server/manifest.js'],
+		['node_modules/@sentry/core/build/esm/index.js', 'node_modules/@sentry/core/build/esm/index.js'],
+		['../private/index.js', undefined],
+		['build/.private/key.js', undefined],
+		['build/../private/index.js', undefined],
+		['build/server/.env', undefined],
+	])('reports only project module paths on an ESM permission failure (%s)', async (path, expected) => {
+		const { beforeSend } = await initOptions();
+		const event = { extra: { detail: 1 }, exception: { values: [{ stacktrace: {
+			frames: [{ filename: 'node:internal/modules/esm/load' }]
+		} }] } };
+		const error = Object.assign(new Error('permission denied'), {
+			code: 'EACCES', syscall: 'open', path: process.cwd() + '/' + path
+		});
+		const result = beforeSend(event, { originalException: error });
+		expect(result?.extra).toEqual(expected ? { detail: 1, modulePath: expected } : { detail: 1 });
+	});
+
+	it('uses the deployed environment from the PM2 production configuration', async () => {
+		const { apps } = createRequire(import.meta.url)('../../../ecosystem.config.cjs');
+		vi.stubEnv('SENTRY_ENVIRONMENT', apps[0].env_production.SENTRY_ENVIRONMENT);
+		expect((await initOptions()).environment).toBe('production');
+	});
+
 	it('initialises Sentry on the first evaluation', async () => {
 		await import('../../../src/instrumentation.server');
 		expect(sentry.init).toHaveBeenCalledTimes(1);

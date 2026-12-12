@@ -6,7 +6,7 @@
  * SQL) on both the load and the delete action. Refusals are 404 by design.
  */
 
-import { fail } from '@sveltejs/kit';
+import { fail, isHttpError } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { createAdminClient } from '$lib/supabase/admin';
 import { requireAdmin } from '$lib/server/admin-guard';
@@ -181,13 +181,18 @@ export const actions: Actions = {
 		try {
 			const { error } = await createAdminClient().rpc('admin_finish_user_deletion', { p_actor_id: actor.id, p_operation_id: operationId });
 			if (error) return fail(409, { error: 'Deletion is not confirmed. If the user is still listed, inspect their content and retry deletion.' });
-			return { success: true, message: 'Account deletion confirmed.' };
+			return { success: true, message: 'Account deletion confirmed. This check does not verify upload removal. Local recordings remain on the player’s devices.' };
 		} catch {
 			return fail(503, { error: 'Could not check deletion. Try again.' });
 		}
 	},
 	inspectUser: async ({ locals, request, cookies }) => {
-		await requireAdmin(locals);
+		try {
+			await requireAdmin(locals);
+		} catch (err) {
+			if (isHttpError(err, 503)) return fail(503, { error: 'Content inspection is temporarily unavailable. Try again.' });
+			throw err;
+		}
 		const userId = (await request.formData()).get('userId');
 		if (typeof userId !== 'string' || !userId) return fail(400, { error: 'Missing user id.' });
 		if (PLAYWRIGHT_MODE) {
@@ -276,8 +281,13 @@ export const actions: Actions = {
 			if (deleteError) console.error('Failed to delete user:', deleteError);
 			return fail(500, { error: deleteError
 				? 'Deletion is incomplete. Retry to finish; new content and adoptions are blocked for this account.'
-				: 'The user was deleted, but the action history could not be finalized. Use Check completion in Recent admin actions.' });
+				: 'The cloud account was deleted, but the action history could not be finalized. Use Check completion in Recent admin actions.' });
 		}
-		return { success: true, deletedUserId: userId, message: 'User and their content deleted.' };
+		return {
+			success: true, deletedUserId: userId,
+			message: deleteError
+				? `Account deleted. Upload cleanup could not be confirmed. Check storage for user ${userId}. Local recordings remain on the player’s devices.`
+				: 'Cloud account and uploads deleted. Local recordings remain on the player’s devices.'
+		};
 	}
 };

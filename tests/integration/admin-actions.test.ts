@@ -81,6 +81,15 @@ function runDelete(
 	} as never);
 }
 
+it('keeps a failed admin verification out of the content inspector', async () => {
+	const locals = makeLocals(true);
+	locals.safeGetSession.mockResolvedValue({ session: null, user: null, degraded: true });
+	const result = await actions.inspectUser({ locals, request: makeRequest({ userId: TARGET_ID }) } as never);
+	expect(result).toMatchObject({ status: 503, data: { error: expect.stringContaining('temporarily unavailable') } });
+	expect(locals.supabase.from).not.toHaveBeenCalled();
+	expect(mockAdmin.from).not.toHaveBeenCalled();
+});
+
 describe('/admin deleteUser action', () => {
 	it('re-verifies admin: a non-admin caller gets a 404', async () => {
 		await expect(
@@ -122,6 +131,16 @@ describe('/admin deleteUser action', () => {
 		expect(mockAdmin.rpc).toHaveBeenCalledWith('admin_finish_user_deletion', expect.anything());
 	});
 
+	it('reports unverified uploads when storage fails but the account is already gone', async () => {
+		mockAdminStorage.from.mockReturnValue({ list: vi.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }) });
+		const result = await runDelete({ userId: TARGET_ID, confirm: TARGET_EMAIL });
+		expect(mockAdminAuth.admin.deleteUser).not.toHaveBeenCalled();
+		expect(result).toMatchObject({
+			success: true, deletedUserId: TARGET_ID,
+			message: expect.stringContaining(`Upload cleanup could not be confirmed. Check storage for user ${TARGET_ID}`)
+		});
+	});
+
 	it('rejects a wrong confirmation phrase server-side', async () => {
 		const result = await runDelete({ userId: TARGET_ID, confirm: 'not-the-email' });
 		expect(result).toMatchObject({ status: 400 });
@@ -143,7 +162,7 @@ describe('/admin deleteUser action', () => {
 
 		expect(mockAdminAuth.admin.getUserById).toHaveBeenCalledWith(TARGET_ID);
 		expect(mockAdminAuth.admin.deleteUser).toHaveBeenCalledWith(TARGET_ID);
-		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID });
+		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID, message: expect.stringContaining('Local recordings remain') });
 	});
 
 	it('reconciles a lost Auth response when the database confirms deletion completed', async () => {
@@ -162,7 +181,7 @@ describe('/admin deleteUser action', () => {
 		expect(rejected).toMatchObject({ status: 400 });
 
 		const result = await runDelete({ userId: TARGET_ID, confirm: TARGET_ID });
-		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID });
+		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID, message: expect.stringContaining('Local recordings remain') });
 	});
 
 	it('fails 500 when the deletion itself fails', async () => {

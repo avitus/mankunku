@@ -354,7 +354,7 @@ export function drumBufferForVelocity(
 
 /**
  * Which sampler family plays each semantic voice (see `DrumFamily` in
- * backing-mix.ts): the kit splits into kick / snare-family / cymbals so
+ * backing-mix.ts): the kit splits into kick / snare-family / ride / other cymbals so
  * each family can carry its own pan position and room send.
  */
 export const DRUM_FAMILY_BY_VOICE: Record<
@@ -364,8 +364,8 @@ export const DRUM_FAMILY_BY_VOICE: Record<
 	kick: 'kick',
 	snare: 'snare',
 	crossstick: 'snare',
-	ride: 'cymbals',
-	'ride-bell': 'cymbals',
+	ride: 'ride',
+	'ride-bell': 'ride',
 	hihat: 'cymbals',
 	'hihat-pedal': 'cymbals',
 	crash: 'cymbals'

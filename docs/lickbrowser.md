@@ -26,6 +26,8 @@ The source release 2.1's `db_info` declares ODbL 1.0 for the database and DbCL 1
 
 ## Verification
 
+WJD 325-49 exercises a quarter triplet that crosses the ii/V barline. Both engraving paths now use `music/rhythm-notation.ts` to split and tie that note and mark the resulting mixed triplets. The notation must contain three complete 4/4 bars; parsing its generated ABC is part of the regression, alongside unchanged measured playback offsets and durations. The Chromium scenario checks the tied glyphs and all three tuplet groups. This fixes engraving, not a source transcription or the phrase fitter.
+
 `tests/unit/lickbrowser/browser.test.ts` pins the second-I-bar regression, validates an I-bar attack in every returned native major-cadence score, and checks shared range fitting and identical sounding/written pitches across saxophones. `tests/e2e/lickbrowser.spec.ts` exercises the app route, native SVG scores and progression selection. Run tests through the repository's Linux sandbox.
 
 `tests/unit/lickbrowser/rhythm.test.ts` pins both examples and unchanged playback, mixed swing, genuine dotted figures, triplets, sixteenths, breaths and sustains. It also checks every supported progression against the corpus for feasible, positive, non-overlapping notation. `tests/unit/music/phrase-rhythm.test.ts` checks tempo-changing beat maps, partial final beats, long phrases and mixed source subdivisions.

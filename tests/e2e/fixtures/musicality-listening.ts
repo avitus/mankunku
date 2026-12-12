@@ -7,7 +7,7 @@
  * Keep each listening spec small enough to balance; add a new file rather than
  * growing one.
  */
-import type { Page } from '@playwright/test';
+import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './test';
 import { seedOnboardedAnonymous } from './storage';
@@ -124,7 +124,12 @@ export async function exportTake(page: Page): Promise<ListeningEvidence> {
 	if (!(await notes.evaluate((element) => (element as HTMLDetailsElement).open))) await notes.locator('summary').click();
 	const download = page.waitForEvent('download');
 	await page.getByTestId('listening-export').click();
-	const path = await (await download).path();
+	return readTakeDownload(await download);
+}
+
+/** Reads the evidence file written by the listening desk. */
+export async function readTakeDownload(download: Download): Promise<ListeningEvidence> {
+	const path = await download.path();
 	expect(path).not.toBeNull();
 	return JSON.parse(await readFile(path!, 'utf8')) as ListeningEvidence;
 }

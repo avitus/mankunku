@@ -61,7 +61,7 @@ const ROUTES: RouteCheck[] = [
  * no stale route directory or accidental alias survived the restructure.
  */
 const RETIRED_PATHS = [
-	'/library',
+	// /library is checked end to end in not-found.spec.ts.
 	'/community',
 	'/entry',
 	'/record',

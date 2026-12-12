@@ -1,3 +1,4 @@
+import { segmentPerformance } from '$lib/audio/segment-performance';
 /**
  * Integration tests for the audio processing pipeline:
  * onset detection → note segmentation → quantization → scoring.
@@ -1056,20 +1057,11 @@ describe('Flat Five Chromatic Up short-gap re-articulation (concert G, 2026-06-2
 	// → segmentNotes(..., articulationOnsets). No backing track was used, so no
 	// bleed onsets. (context.backingTrackUsed === false in the diagnostic.)
 	function runPipeline(fx: FlatFiveChromaticFixture): DetectedNote[] {
-		const baseOnsets = resolveOnsets(fx.detection.rawWorkletOnsets, fx.detection.readings);
-		const articulationOnsets = findReArticulations(fx.detection.readings, baseOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
-			fx.detection.readings,
-			onsets,
-			fx.audio.duration,
-			undefined,
-			undefined,
-			undefined,
-			fx.detection.rawWorkletOnsets,
-			undefined,
-			articulationOnsets
-		);
+		return segmentPerformance({
+			readings: fx.detection.readings,
+			duration: fx.audio.duration,
+			workletOnsets: fx.detection.rawWorkletOnsets
+		}).detected;
 	}
 
 	it('findReArticulations emits an onset near the second-C attack (~0.42 s)', () => {
@@ -1266,7 +1258,6 @@ describe('2026-07-25 trio: saved-readings replay (concert C, 105 BPM)', () => {
 		recordingTransportSeconds: number | null
 	): DetectedNote[] {
 		const fx = loadTrio20260725Fixture(name);
-		const baseOnsets = resolveOnsets(fx.detection.rawWorkletOnsets, fx.detection.readings);
 		const bleedOnsets =
 			recordingTransportSeconds === null
 				? undefined
@@ -1275,23 +1266,12 @@ describe('2026-07-25 trio: saved-readings replay (concert C, 105 BPM)', () => {
 						fx.context.tempo,
 						fx.audio.duration
 					);
-		const articulationOnsets = findReArticulations(
-			fx.detection.readings,
-			baseOnsets,
+		return segmentPerformance({
+			readings: fx.detection.readings,
+			duration: fx.audio.duration,
+			workletOnsets: fx.detection.rawWorkletOnsets,
 			bleedOnsets
-		);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
-			fx.detection.readings,
-			onsets,
-			fx.audio.duration,
-			undefined,
-			undefined,
-			undefined,
-			fx.detection.rawWorkletOnsets,
-			bleedOnsets,
-			articulationOnsets
-		);
+		}).detected;
 	}
 
 	describe('root-frame (blues-039: C B♭ C G)', () => {
@@ -1450,25 +1430,13 @@ describe('Pent 1-3-2-5 latency-shifted final note (concert F, 2026-07-28)', () =
 
 	function runSavedPipeline(segmentationDuration: number): DetectedNote[] {
 		const fx = loadPent1325Fixture();
-		const baseOnsets = resolveOnsets(fx.detection.rawWorkletOnsets, fx.detection.readings);
 		const bleedOnsets = getMetronomeBleedOnsets(rts, fx.context.tempo, segmentationDuration);
-		const articulationOnsets = findReArticulations(
-			fx.detection.readings,
-			baseOnsets,
+		return segmentPerformance({
+			readings: fx.detection.readings,
+			duration: segmentationDuration,
+			workletOnsets: fx.detection.rawWorkletOnsets,
 			bleedOnsets
-		);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
-			fx.detection.readings,
-			onsets,
-			segmentationDuration,
-			undefined,
-			undefined,
-			undefined,
-			fx.detection.rawWorkletOnsets,
-			bleedOnsets,
-			articulationOnsets
-		);
+		}).detected;
 	}
 
 	it('keeps the final C when segmenting over the full capture', () => {
@@ -1545,20 +1513,9 @@ describe('2026-08-10 pent run: a metronome click must not split the held G', () 
 			fx.context.tempo,
 			duration
 		);
-		const baseOnsets = resolveOnsets(worklet, readings);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
-			readings,
-			onsets,
-			duration,
-			undefined,
-			undefined,
-			undefined,
-			worklet,
-			bleedOnsets,
-			articulationOnsets
-		);
+		const { detected, articulationOnsets } = segmentPerformance({
+			readings, duration, workletOnsets: worklet, bleedOnsets
+		});
 		return { detected, articulationOnsets, bleedOnsets, duration };
 	}
 
@@ -1664,20 +1621,9 @@ describe('2026-08-11 tongued same-pitch pairs: saved-readings replay', () => {
 			fx.context.tempo,
 			duration
 		);
-		const baseOnsets = resolveOnsets(worklet, readings);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
-			readings,
-			onsets,
-			duration,
-			undefined,
-			undefined,
-			undefined,
-			worklet,
-			bleedOnsets,
-			articulationOnsets
-		);
+		const { detected, articulationOnsets } = segmentPerformance({
+			readings, duration, workletOnsets: worklet, bleedOnsets
+		});
 		return { detected, articulationOnsets };
 	}
 

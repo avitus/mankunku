@@ -37,3 +37,6 @@ workflows:
             ^\.circleci/.*            nginx-changed  true
             ^omr/.*                   omr-changed    true
             ^\.circleci/.*            omr-changed    true
+            ^tests/database/.*        db-changed     true
+            ^supabase/.*              db-changed     true
+            ^\.circleci/.*            db-changed     true

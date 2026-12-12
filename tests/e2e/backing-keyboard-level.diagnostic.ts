@@ -2,6 +2,7 @@ import { test, expect } from './fixtures/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { browserModule } from './fixtures/browser-module';
+import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from '../../src/lib/audio/mixer-policy';
 
 
 test('matched native keyboard phrases have comparable output level without clipping', async ({ page, browserName }) => {
@@ -11,7 +12,7 @@ test('matched native keyboard phrases have comparable output level without clipp
   browserModule(resolve('src/lib/audio/backing-sample-loader.ts')),
   browserModule(resolve('src/lib/audio/backing-keyboard-level.ts'))
  ]);
- const measurements = await page.evaluate(async ({ smplr, loader, levels }) => {
+ const measurements = await page.evaluate(async ({ smplr, loader, levels, sampleOptions, soundfontOptions }) => {
   const load = (source: string) => import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
   const [library, { createBackingSampleLoader }, { backingKeyboardTrim }] = await Promise.all([load(smplr), load(loader), load(levels)]);
   // Shell, close rootless, open rootless and upper-register support; identical
@@ -30,8 +31,8 @@ test('matched native keyboard phrases have comparable output level without clipp
    const gain = context.createGain(); gain.gain.value = backingKeyboardTrim(instrument); gain.connect(context.destination);
    const scheduler = new library.Scheduler(context, { lookaheadMs: 120000 });
    const player = instrument === 'piano'
-    ? new library.SplendidGrandPiano(context, { destination: gain, scheduler, loader: createBackingSampleLoader(context) })
-    : new library.Soundfont(context, { instrument: 'drawbar_organ', kit: 'MusyngKite', destination: gain, scheduler });
+    ? new library.SplendidGrandPiano(context, { ...sampleOptions, destination: gain, scheduler, loader: createBackingSampleLoader(context) })
+    : new library.Soundfont(context, { ...soundfontOptions, instrument: 'drawbar_organ', kit: 'MusyngKite', destination: gain, scheduler });
    await player.load;
    for (const [phraseIndex, phrase] of phrases.entries()) for (const [hit, duration] of phrase.durations.entries()) {
     for (const note of phrase.notes) player.start({ note, velocity: phrase.velocity, duration, time: phraseIndex * 16 + .1 + hit * 3.5 });
@@ -48,7 +49,7 @@ test('matched native keyboard phrases have comparable output level without clipp
    player.disconnect();
   }
   return output;
- }, { smplr, loader, levels });
+ }, { smplr, loader, levels, sampleOptions: SAMPLE_OPTIONS, soundfontOptions: SOUNDFONT_OPTIONS });
  console.log(`${browserName} matched keyboard levels`, JSON.stringify(measurements));
  await test.info().attach('matched-keyboard-levels', { body: JSON.stringify(measurements,null,2), contentType:'application/json' });
  for (const [index, piano] of measurements.piano.entries()) {

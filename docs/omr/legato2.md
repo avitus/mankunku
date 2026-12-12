@@ -1,14 +1,14 @@
 # LEGATO 2 availability — findings and integration readiness
 
-**Re-checked 2026-11-08: official LEGATO 2 weights and a segmenter are now published. This repository has not integrated or benchmarked them.** The August/September finding that no checkpoint existed is superseded.
+Upstream released its v2.0 inference code, gated transcriber weights and system segmenter. The tagged pipeline implements `Legato2.from_pretrained("guang-yang/legato-2")`. Mankunku has yet to run this pipeline against its charts. [Tagged inference source](https://github.com/guang-yng/legato/blob/5dd07d9f494d63036c8bc77a3adefc79a2c27b8e/legato/pipeline.py) · [Official model card and licenses](https://huggingface.co/guang-yang/legato-2)
 
-The [official model card](https://huggingface.co/guangyangmusic/legato-2) documents `legato.pipeline.Legato2.from_pretrained(...)`. Its [file listing](https://huggingface.co/guangyangmusic/legato-2/tree/main) includes a 1.9 GB transcriber and 52 MB segmenter. The card identifies separate Llama 3.2 Community and AGPL-3.0 licenses. Access is gated.
+## Repository status on December 10, 2026
 
-The [public source tree](https://github.com/guang-yng/legato/tree/main/legato) checked on this date still has no `pipeline` module. A reproducible source revision matching the documented API, dependency set, access and fixture acceptance remain integration work. The local `Legato2Backend` raises an explicit “not integrated” error; LEGATO v1 is still the available experimental backend.
+The optional v1 command generates a transcription locally. The deployed PDF importer can accept that transcription as an attachment. Routine imports and CI use no LEGATO model. The v2 backend still raises an explicit integration error. Its next milestone is a reproducible inference run against the chart fixtures. The [dependency inventory](../maintenance/2026-12-10-security.json) tracks the v1 runtime separately.
 
 ## Sources and next acceptance checks
 
-- [Official model card](https://huggingface.co/guangyangmusic/legato-2) and [files](https://huggingface.co/guangyangmusic/legato-2/tree/main).
+- [Official model card](https://huggingface.co/guang-yang/legato-2) and [files](https://huggingface.co/guang-yang/legato-2/tree/main).
 - [Official source](https://github.com/guang-yng/legato).
 - [LEGATO 2 paper](https://arxiv.org/abs/2607.05769); the pipeline sketch below records the paper's design, not a tested local implementation.
 - Before replacing the stub: pin matching source and both artifacts, establish the runtime, preserve raw output, and compare melody, form and chord results on this repository's fixtures.
@@ -51,26 +51,9 @@ The [public source tree](https://github.com/guang-yng/legato/tree/main/legato) c
 
 ## Definition of ready (to implement `Legato2Backend`)
 
-All three, together:
+Upstream v2.0 provides the inference entry point, transcriber and segmenter. To evaluate it locally, record the exact model and source revisions, obtain the gated files under their stated licenses, and run the published pipeline with a reproducible dependency set. Preserve the raw ABC and per-system crops for diagnosis.
 
-1. Official LEGATO 2 inference code (system-conditioned decoding + the
-   system-level-ABC merge) under an OSI license;
-2. A licensed VLM checkpoint (watch for a documented, licensed
-   `legato-2`-class model on the HF profile);
-3. The segmentation model with license + integration code (or a documented
-   replacement recipe).
-
-Once those inputs are verified together: implement `transcribe()` per the pipeline sketch in
-`backends/legato2.py`, set `supports_system_segmentation()` truthfully,
-expose per-system crops in debug artifacts, re-run
-`uv run python -m omr benchmark` on the identical fixtures, and compare
-against the recorded LEGATO v1 report. The chord metrics are the headline:
-they are ≈ 0 under v1 *by design* (text elision) and are exactly what the
-text-aware tokenizer should restore.
-
-## Follow-up sources
-
-Track the [official source](https://github.com/guang-yng/legato) for the documented pipeline module and the [model repository](https://huggingface.co/guangyangmusic/legato-2) for versioned artifacts. The old suggestion to seek undocumented `legato-1.5` weights is superseded.
+Before enabling v2, compare its output with the recorded v1 report on the same fixtures. Check melody, measure alignment, chords and rehearsal marks. V1 recognized zero of 60 printed chords. That baseline makes it possible to measure what the text-aware tokenizer contributes.
 
 ## Milestone report: the proven inference path (2026-08-09)
 
@@ -99,7 +82,7 @@ experimentation. Its hard limits are documented in [README.md](README.md):
 no text → **no chord symbols** (the exact capability this app needs most),
 whole-page 2,048-token cap, classical training data. That gap is measured
 by the benchmark, not hidden — and it is the concrete, quantified argument
-for evaluating the published LEGATO 2 artifacts once their inference package is available and integrated.
+for evaluating the published LEGATO 2 inference pipeline.
 
 v1 is also what the app's hybrid PDF import consumes today (since
 2026-08-10): its **melody** only, with chord symbols, marks and endings read

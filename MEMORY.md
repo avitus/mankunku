@@ -16,6 +16,10 @@
 
 ---
 
+## Maintenance, 2026-12-10
+
+Use the [December audit](docs/maintenance/2026-12-10-audit.md) for current exclusions and unresolved issues. The full branch recovery manifest records local and origin tips separately. Main and dev carry Musicality 0.33.1. The separate Musicality branch carries newer listening experiments. Read the release identity from the branch under review.
+
 ## Maintenance, 2026-11-08
 
 Current framework configuration is in `vite.config.ts` (SvelteKit 3, adapter-node 6); the Rollup warning wrapper was removed because the adapter now uses Rolldown. Runtime env exports and error-hook types changed with Kit 3. Sentry 11 requires explicit data collection and static trace lifecycle to preserve existing filters. Browser recording tools are separate diagnostics, not regressions. See `docs/maintenance/2026-11-08-audit.md` for verified results, skipped coverage and unresolved dependencies. Historical entries below remain incident evidence, not current package/config instructions.
@@ -227,9 +231,9 @@ Markdown is bundled via `import.meta.glob` at build time in **both** the `/docs`
 
 Audit direction matters: enumerate the product from `src/routes` + `src/lib` and ask "where is this documented". Reading the docs and asking "is this still true" finds drift but is structurally blind to *absence*, which is the larger failure. Cross-check docs against each other too — a contradiction between two pages is worse than either being wrong alone.
 
-### OMR subsystem: LEGATO 2 unreleased, v1 is chord-blind (2026-08-09)
+### OMR subsystem and the optional LEGATO backend
 
-**What:** `omr/` is a standalone uv-managed Python 3.12 subsystem (first Python in the repo) for lead-sheet OMR, built to receive LEGATO 2 — which is **paper-only** (arXiv:2607.05769; "code upon publication"; the gated, unlicensed `legato-1.5` HF uploads are NOT a release). `Legato2Backend` is a documented stub; `LegatoV1Backend` (vendored MIT code, pinned checkpoint `guangyangmusic/legato@2d07c5d`) is experimentation-only.
+The standalone Python CLI can run the experimental v1 backend. The app accepts its exported melody file. On December 10, 2026, the upstream v2.0 tag contained both inference code and a documented model loader. The local v2 backend is a stub pending a reproducible run and fixture comparison. [Current OMR status](docs/omr/legato2.md)
 
 **Standing facts:**
 - **LEGATO v1 transcribes no text** — `<|text|>` replaces titles, annotations, AND chord symbols (chords are quoted text in ABC). Benchmark chord metrics ≈0 by design; the standing `TEXT_ELIDED_BY_MODEL` warning encodes this. The text-aware tokenizer is the LEGATO-2-only capability this app most needs.
@@ -239,7 +243,7 @@ Audit direction matters: enumerate the product from `src/routes` + `src/lib` and
 - **First recorded baseline (2026-08-09, CPU ~36s/page)**: melody MIDI 94.8%, rhythm 96.8%, measure alignment 73/73, keys/meters 100%, repeats F1 1.0 — chords 0/60 and marks 0.0 (text elision, as predicted). Typeset-jazz melody is NOT the weak spot; text is the whole gap. Baseline: `docs/omr/benchmark-2026-08-09-legato-v1.md`.
 - **MPS is unusable on torch 2.6 for this model**: generation SIGABRTs the process (LLVM shape-inference failure in `mps.matmul`, Mllama cross-attention) — uncatchable, so `auto` never selects MPS (regression-pinned). Also: a `cmd | tail` pipeline's exit code is tail's — a silently killed upstream reads as success.
 - **Hybrid import shipped (2026-08-10)**: the import page fuses an attached `.omr.json` (melody, via `src/lib/tunes/import/omr-transcription.ts` → the same `ModelBar` seam Claude fills) with text-layer chords + geometry bars; covered systems make ZERO API calls, and keyless servers can import via OMR alone. Recorded vs MuseScore refs: melody 0.887/0.956/1.0 (Claude floors were 0.55/0.6/0.5), chords exact-position 2/3, A-Train full form strict. The fused-fixture recorder is COMMITTED and env-gated (`RECORD_OMR_FIXTURES=1`) — never let it run un-gated in CI, it writes fixtures. OMR floors live as `omrFloors`/`omrKnownDefects` in `tests/helpers/leadsheet-corpus.ts`.
-- Watch list for the LEGATO 2 release + definition-of-ready: `docs/omr/legato2.md`.
+- LEGATO 2 source and acceptance criteria: `docs/omr/legato2.md`.
 
 ### Admin page: dormant infra now live; deletion has a bucket inventory (2026-08-18)
 `/admin` (owner-only) ships on the long-dormant substrate: `user_profiles.is_admin` (flip manually via SQL — no UI grants it), `createAdminClient()` service-role factory, `PageData.isAdmin`. Guard is `requireAdmin(locals)` in `$lib/server/admin-guard.ts` — 404 on all refusals (stealth), 503 only on `degraded`. Assembly logic is pure in `$lib/server/admin-stats.ts`; activity truth is `daily_summaries` (`last_sign_in_at` never refreshes for long-lived PWA sessions). The `PLAYWRIGHT=1` gate in `admin/+page.server.ts` is load-bearing: local e2e inherits the real service-role key and server loads are uninterceptable, so the page must self-disable under test.

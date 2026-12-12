@@ -17,6 +17,7 @@ from pathlib import Path
 import omr
 from omr.backends import available_backends, get_backend
 from omr.errors import BackendUnavailableError, CorruptedInputError, UnsupportedInputError
+from omr.models import BackendInfo
 from omr.pipeline import transcribe_file
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent  # omr/
@@ -79,6 +80,15 @@ def main(argv: list[str] | None = None) -> int:
     return args.func(args)
 
 
+def _print_backend_info(info: BackendInfo) -> None:
+    """Identify the local backend and model used by either CLI command."""
+    model = f"{info.model_id}@{info.revision}" if info.model_id else "(no configured model)"
+    print(
+        f"omr {omr.__version__} · backend={info.name} · model={model} · device={info.device}",
+        file=sys.stderr,
+    )
+
+
 def _cmd_transcribe(args: argparse.Namespace) -> int:
     options: dict[str, object] = {}
     if args.device is not None:
@@ -95,15 +105,10 @@ def _cmd_transcribe(args: argparse.Namespace) -> int:
         print(f"error: backend '{args.backend}' rejected options: {e}", file=sys.stderr)
         return 2
 
-    info = backend.model_info()
-    model = f"{info.model_id}@{info.revision}" if info.model_id else "(no released model)"
-    print(
-        f"omr {omr.__version__} · backend={info.name} · model={model} · device={info.device}",
-        file=sys.stderr,
-    )
+    _print_backend_info(backend.model_info())
 
     pages = None
-    if args.pages:
+    if args.pages is not None:
         try:
             pages = [int(p) for p in str(args.pages).split(",")]
         except ValueError:
@@ -186,12 +191,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
         print(f"error: no ground truth found in {args.gt_dir}", file=sys.stderr)
         return 2
 
-    info = backend.model_info()
-    model = f"{info.model_id}@{info.revision}" if info.model_id else "(no released model)"
-    print(
-        f"omr {omr.__version__} · backend={info.name} · model={model} · device={info.device}",
-        file=sys.stderr,
-    )
+    _print_backend_info(backend.model_info())
 
     out_dir = args.out or (
         _PROJECT_ROOT / "benchmark_results" / time.strftime("%Y%m%d-%H%M%S")

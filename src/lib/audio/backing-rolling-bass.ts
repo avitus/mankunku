@@ -172,6 +172,34 @@ export function realizeRollingBass(score: RollingBackingDefinition, bar: number,
 			memory: { ...result.memory, previousMidi: first.midi, previousPreviousMidi: priorMidi,
 				direction: priorMidi === null ? 0 : Math.sign(first.midi - priorMidi) } };
 	}
+	// After reserved Ballad holds: keep the half-note entrance, then outline the triad toward the following bass register.
+	if (info.balladOutlineAllowed && !result.delayedRootTrace && !previous?.pendingLaunch && !result.memory.pendingLaunch &&
+		result.events.length === 2 && result.memory.segmentIndex !== null) {
+		const segment = score.harmony[result.memory.segmentIndex];
+		const chord = segment.chord;
+		const [one, three] = result.events;
+		const { third, fifth } = chordToneIntervalsForBass(chord.quality);
+		const changesAtBarline = fractionToFloat(segment.startOffset) + fractionToFloat(segment.duration) === bar + 1;
+		const landing = changesAtBarline ? result.memory.nextTarget : one.midi;
+		const down = landing !== null && one.midi + fifth - landing > 7;
+		const middleMidi = one.midi + (down ? fifth - 12 : third);
+		const lastMidi = one.midi + (down ? third - 12 : fifth);
+		if (one.absBeat === bar * 4 && three.absBeat === bar * 4 + 2 && !chord.bass &&
+			pc(one.midi) === pitchClassToNumber(chord.root) && (third === 3 || third === 4) && fifth === 7 && lastMidi >= 28 && lastMidi <= 55 &&
+			(landing === null || Math.abs(lastMidi - landing) <= 7)) {
+			const tick = timing.place(bar * 4 + 3, 'bass');
+			const secondsPerTick = 60 / score.tempo / score.ppq;
+			const middleTicks = tick - parseInt(three.time);
+			const lastTicks = (bar + 1) * 4 * score.ppq - tick;
+			if (middleTicks > 0 && lastTicks > 0) {
+				const middle = { ...three, midi: middleMidi, duration: .88 * middleTicks * secondsPerTick };
+				const last = { ...three, midi: lastMidi, absBeat: bar * 4 + 3, time: `${tick}i`,
+					duration: .82 * lastTicks * secondsPerTick, velocity: three.velocity - 3, balladOutline: true as const };
+				return { ...result, events: [one, middle, last],
+					memory: { ...result.memory, previousPreviousMidi: middle.midi, previousMidi: lastMidi, direction: Math.sign(lastMidi - middleMidi) } };
+			}
+		}
+	}
  if(score.trioConversationVersion && allowsTrioConversation(info) && result.memory.feel==='four' &&
   !result.delayedRootTrace && !result.memory.pendingLaunch && !previous?.pendingLaunch &&
   !result.continuationTrace?.length && info.ensemble?.bass.role==='time' && info.ensemble.bass.keepPulse) {
@@ -251,7 +279,7 @@ function realizeBassPitch(score: RollingBackingDefinition, bar: number, info: Ba
 		!plan.bass.keepPulse || plan.bass.role !== 'time' || plan.bass.ornamentScale < .5 ||
 		['leave_space', 'release'].includes(plan.intent) || ['leave_space', 'release'].includes(plan.phraseIntent) ||
 		['solo_release', 'ending'].includes(plan.performanceEnergy.phase) ||
-		['active_soloist', 'dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
+		['dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
 		previous.pendingLaunch || ordinary.memory.pendingLaunch || ordinary.trace.some(entry => entry.status === 'planned')) return ordinary;
 	const start = bar * 4;
 	const segmentAt = (beat: number) => score.harmony.findIndex(segment => fractionToFloat(segment.startOffset) * 4 <= beat &&
@@ -352,7 +380,7 @@ function realizeBassCandidate(score: RollingBackingDefinition, bar: number, info
 	};
 	const feel = feelAt(bar);
  const sentence = musicalSentence(score, bar);
- const followsSentence = !!sentence && ['swing','straight'].includes(score.style ?? 'swing') && info.ensemble?.responseOwner === 'nobody' && !info.ensemble.setupFor && !info.ensemble.coordinatedAccent && !['active_soloist','dense_soloist'].includes(info.ensemble.piano.rootlessTexture?.reason ?? '');
+ const followsSentence = !!sentence && ['swing','straight'].includes(score.style ?? 'swing') && info.ensemble?.responseOwner === 'nobody' && !info.ensemble.setupFor && !info.ensemble.coordinatedAccent && !['dense_soloist'].includes(info.ensemble.piano.rootlessTexture?.reason ?? '');
 	const targetAt = (index: number, reference: number | null): number => {
 		const segment = segments[index];
 		const context = score.bars[Math.floor(segment.start / 4)];
@@ -371,14 +399,14 @@ function realizeBassCandidate(score: RollingBackingDefinition, bar: number, info
 	let scalarHistory: BassScalarHistory | undefined;
 	const events: BassEvent[] = [];
 	const endTick = (bar + 1) * 4 * score.ppq;
-	const push = (absBeat: number, midi: number, durationBeats: number, velocity: number) => {
+	const push = (absBeat: number, midi: number, durationBeats: number, velocity: number, commonBassPedal = false) => {
 		const tick = Math.max(bar * 4 * score.ppq, timing.place(absBeat, 'bass'));
 		if (tick >= endTick) return false;
 		if (score.bassScalarContinuation) {
 			if (Number.isInteger(absBeat)) scalarHistory = { pulse: { absBeat, midi, time: `${tick}i` }, ornamentAfterPulse: false };
 			else if (scalarHistory) scalarHistory = { ...scalarHistory, ornamentAfterPulse: true };
 		}
-		events.push({ absBeat, midi, velocity, time: `${tick}i`, duration: Math.min(durationBeats * 60 / score.tempo,
+		events.push({ ...(commonBassPedal && { commonBassPedal: true as const }), absBeat, midi, velocity, time: `${tick}i`, duration: Math.min(durationBeats * 60 / score.tempo,
 			(endTick - tick) * 60 / score.tempo / score.ppq) });
 		return true;
 	};
@@ -388,11 +416,25 @@ function realizeBassCandidate(score: RollingBackingDefinition, bar: number, info
 		const segment = segments[index];
 		const isChange = segment.start === absBeat;
 		let scalarChanged = false;
+		let commonBassPedal = false;
 		if (index !== segmentIndex) {
 			// A chord shorter than one walking pulse can fall entirely between sampled beats.
 			// Only reuse a planned target when it belongs to the segment we actually reached.
 			const target = segmentIndex !== null && index === segmentIndex + 1 ? nextTarget : null;
 			segmentAnchor = pendingLaunch?.notes.find((note) => note.absBeat === absBeat)?.midi ?? target ?? targetAt(index, previousMidi);
+			// B12/B45: a minor root becomes the fifth of the dominant on beat three.
+			// Commit the sounding pitch before selecting the next harmonic target.
+			if (info.commonBassPedalAllowed && feel === 'two' && beat === 2 && !pendingLaunch && !delayedRoot &&
+				events.length === 1 && segment.length === 2 && isChange && index > 0) {
+				const first = segments[index - 1];
+				const minor = score.harmony[index - 1].chord, dominant = score.harmony[index].chord;
+				const held = events[0].midi;
+				if (first.start === bar * 4 && first.length === 2 && minor.quality === 'min7' && dominant.quality === '7' &&
+					!minor.bass && !dominant.bass && pc(held) === first.root && pc(held) === pc(segment.root + 7) && segmentAnchor !== held) {
+					segmentAnchor = held;
+					commonBassPedal = true;
+				}
+			}
 			segmentIndex = index;
 			nextTarget = index + 1 < segments.length ? targetAt(index + 1, segmentAnchor) : null;
 			approach = createRng(seedFrom(score.phraseId, score.tempo, 'bass-appr', index)).weighted<BassApproachDevice>([
@@ -482,7 +524,7 @@ function realizeBassCandidate(score: RollingBackingDefinition, bar: number, info
 		}
 		const velocity = createRng(seedFrom(score.phraseId, score.tempo, 'rolling-bass-velocity', absBeat)).int(76, 88) + (beat === 0 ? 4 : beat === 2 ? 2 : 0);
 		const durationBeats = feel === 'two' ? 1.7 : 0.85;
-		const acceptedPulse = push(absBeat, midi, structuralFeels && feel === 'two' ? Math.min(durationBeats, segment.start + segment.length - absBeat) : durationBeats, velocity);
+		const acceptedPulse = push(absBeat, midi, structuralFeels && feel === 'two' ? Math.min(durationBeats, segment.start + segment.length - absBeat) : durationBeats, velocity, commonBassPedal);
 		if (scalarChanged) {
 			const arrival = events.find(event => event.absBeat === bar * 4);
 			const continuation = events.find(event => event.absBeat === absBeat);

@@ -45,10 +45,11 @@ def transcribe_file(
     if pages:
         wanted = set(pages)  # 1-based page numbers
         kept = tuple(p for p in source.pages if p.source_page + 1 in wanted)
-        if not kept:
+        missing = wanted.difference(p.source_page + 1 for p in kept)
+        if missing:
             raise UnsupportedInputError(
-                f"page selection {sorted(wanted)} matches no page in {source.path} "
-                f"({len(source.pages)} page(s) available)"
+                f"page selection includes unavailable pages {sorted(missing)} "
+                f"in {source.path} ({len(source.pages)} page(s) available)"
             )
         source = ScoreInput(path=source.path, kind=source.kind, pages=kept)
     if preprocess:

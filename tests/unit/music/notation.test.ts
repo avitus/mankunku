@@ -339,8 +339,8 @@ describe('phraseToAbc beam grouping', () => {
 			}))
 		};
 		const groups = beamGroups(phraseToAbc(phrase));
-		// Two beat-2 eighths + two beat-3 eighths, broken at the bar midpoint.
-		expect(groups).toEqual(['CC', 'CC']);
+		// Preserve the silent first beat, then break the eighths at the midpoint.
+		expect(groups).toEqual(['z2CC', 'CC']);
 	});
 
 	it('falls back to per-beat grouping in a half-bar that contains 16ths', () => {

@@ -9,7 +9,8 @@ INSERT INTO auth.users(id, email) VALUES
 UPDATE public.user_profiles SET is_admin = true WHERE id = '10000000-0000-4000-8000-000000000001';
 INSERT INTO public.user_licks(id,user_id,name,time_signature,key) VALUES
  ('admin-test-lick','10000000-0000-4000-8000-000000000002','Test lick',ARRAY[4,4],'C'),
- ('admin-test-unused','10000000-0000-4000-8000-000000000004','Unused lick',ARRAY[4,4],'C');
+ ('admin-test-unused','10000000-0000-4000-8000-000000000004','Unused lick',ARRAY[4,4],'C'),
+ ('admin-test-blank','10000000-0000-4000-8000-000000000004','',ARRAY[4,4],'C');
 INSERT INTO public.lick_adoptions(user_id,lick_id) VALUES ('10000000-0000-4000-8000-000000000003','admin-test-lick');
 
 -- Check real role permissions, not merely mocked route guards.
@@ -44,7 +45,6 @@ DO $$ BEGIN
 END $$;
 
 -- Blank titles must require the ID, never an empty confirmation.
-INSERT INTO public.user_licks(id,user_id,name,time_signature,key) VALUES ('admin-test-blank','10000000-0000-4000-8000-000000000004','',ARRAY[4,4],'C');
 DO $$ BEGIN
   BEGIN
     PERFORM public.admin_remove_lick('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','admin-test-blank','');
@@ -56,6 +56,9 @@ END $$;
 SELECT public.admin_remove_lick('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','admin-test-blank','admin-test-blank');
 -- Remove an unadopted lick, leaving the account and a sync tombstone.
 SELECT public.admin_remove_lick('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','admin-test-unused','Unused lick');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
 DO $$ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.user_licks WHERE id='admin-test-unused' AND deleted_at IS NOT NULL) THEN RAISE EXCEPTION 'Missing tombstone'; END IF;
   BEGIN
@@ -67,22 +70,28 @@ DO $$ BEGIN
 END $$;
 
 -- A tune adoption also protects its author, even with no adopted licks.
+RESET ROLE;
 DELETE FROM public.lick_adoptions WHERE lick_id='admin-test-lick';
 INSERT INTO public.tunes(id,user_id,title,key,time_signature) VALUES ('admin-test-tune','10000000-0000-4000-8000-000000000002','Test tune','C',ARRAY[4,4]);
 INSERT INTO public.tune_adoptions(user_id,tune_id) VALUES ('10000000-0000-4000-8000-000000000003','admin-test-tune');
+SET LOCAL ROLE service_role;
 DO $$ BEGIN
   BEGIN
     PERFORM public.admin_begin_user_deletion('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','author@example.test');
     RAISE EXCEPTION 'Expected adopted tune rejection';
   EXCEPTION WHEN foreign_key_violation THEN NULL; END;
 END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 DELETE FROM public.tune_adoptions WHERE tune_id='admin-test-tune';
 INSERT INTO public.lick_favorites(user_id,lick_id) VALUES ('10000000-0000-4000-8000-000000000003','admin-test-lick');
 INSERT INTO public.tune_favorites(user_id,tune_id) VALUES ('10000000-0000-4000-8000-000000000003','admin-test-tune');
 -- Begin account removal and verify a late adoption/content write is refused.
+SET LOCAL ROLE service_role;
 SELECT public.admin_begin_user_deletion('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','author@example.test');
 SELECT public.admin_begin_user_deletion('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','author@example.test');
 -- Favorite trigger maintenance must survive the fence in both directions.
+SET LOCAL ROLE authenticated;
 DELETE FROM public.lick_favorites WHERE lick_id='admin-test-lick';
 DELETE FROM public.tune_favorites WHERE tune_id='admin-test-tune';
 DO $$ BEGIN
@@ -102,7 +111,6 @@ END $$;
 -- A direct author write must not masquerade as trusted trigger maintenance.
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
-SELECT set_config('request.jwt.claim.role','authenticated',true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.user_licks WHERE id='admin-test-lick')
@@ -126,6 +134,10 @@ RESET ROLE;
 SET LOCAL ROLE service_role;
 DO $$ BEGIN
   IF (SELECT count(*) FROM public.admin_actions WHERE action='delete_user') <> 1 THEN RAISE EXCEPTION 'Retry duplicated operation'; END IF;
+END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+DO $$ BEGIN
   BEGIN
     INSERT INTO public.lick_adoptions(user_id,lick_id) VALUES ('10000000-0000-4000-8000-000000000003','admin-test-lick');
     RAISE EXCEPTION 'Unexpected late adoption';
@@ -138,6 +150,9 @@ DO $$ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'Account removal is in progress' THEN RAISE; END IF;
   END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+DO $$ BEGIN
   BEGIN
     UPDATE public.user_licks SET name='Edited' WHERE id='admin-test-lick';
     RAISE EXCEPTION 'Unexpected late edit';

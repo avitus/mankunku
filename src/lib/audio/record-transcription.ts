@@ -10,10 +10,9 @@ import type { Note, Phrase, PitchClass } from '$lib/types/music';
 import { PITCH_CLASSES } from '$lib/types/music';
 import type { PitchReading } from './pitch-frame';
 import { rebaseToAnchor } from './capture-window';
+import { segmentPerformance } from '$lib/audio/segment-performance';
 import {
-	segmentNotes, findGhostNotes, insertGhostNotes,
-	resolveOnsets,
-	findReArticulations,
+	findGhostNotes, insertGhostNotes,
 	getMetronomeBleedOnsets
 } from './note-segmenter';
 import { recorderBoundaries, type BoundaryEvidence, type RecorderSignal } from './recorder-boundaries';
@@ -77,22 +76,15 @@ export function transcribeTakeWithKey({
 	// the click grid as bleed evidence — dropping it silently restores
 	// phantom-onset splits.
 	const recordingTransportSeconds = RECORD_COUNT_IN_BEATS * (60 / tempo);
-	const baseOnsets = resolveOnsets(workletOnsets, readings);
 	const bleedOnsets = getMetronomeBleedOnsets(recordingTransportSeconds, tempo, recordingDuration);
 	const reedResets = new Set<number>();
-	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, time => reedResets.add(time));
-	const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-	const detected: DetectedNote[] = segmentNotes(
+	const { detected } = segmentPerformance({
 		readings,
-		onsets,
-		recordingDuration,
-		undefined,
-		undefined,
-		undefined,
+		duration: recordingDuration,
 		workletOnsets,
 		bleedOnsets,
-		articulationOnsets
-	);
+		onReedReset: time => reedResets.add(time)
+	});
 	if (detected.length === 0) return null;
 
 	// A quiet but pitched plateau can carry a ghosted attack that the

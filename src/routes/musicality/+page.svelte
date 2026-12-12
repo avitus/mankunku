@@ -4,14 +4,19 @@
  import SeoHead from '$lib/components/seo/SeoHead.svelte';
  import MusicalityLedger from '$lib/components/musicality/MusicalityLedger.svelte';
  import ListeningStudio from '$lib/components/musicality/ListeningStudio.svelte';
+ import SoloistExample from '$lib/components/musicality/SoloistExample.svelte';
+ import { listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
  import type { PageData } from './$types';
  let { data }: { data: PageData } = $props();
- let view = $state<'listen' | 'specification' | 'studio'>(untrack(() => data.detailedStudio) ? 'studio' : 'listen');
+ let view = $state<'listen' | 'specification' | 'studio' | 'soloist-comparison'>(untrack(() => data.detailedStudio) ? 'studio' : 'listen');
 
+ let initialGuide = $state<ListeningExample>();
  async function reveal(hash: string) {
+  const guide = hash === '#four-note-exchange' ? 'four-note-exchange' : hash === '#soloist-example' ? 'synthetic-sax' : hash.startsWith('#guide-') ? hash.slice(7) : '';
+  initialGuide = Object.hasOwn(listeningGuides, guide) ? guide as ListeningExample : undefined;
   const requirement = data.requirements.some(entry => '#' + entry.id === hash.toUpperCase());
   const next = hash === '#specification' || hash === '#original-spec' || requirement
-   ? 'specification' : (hash === '#studio' || (!hash && data.detailedStudio)) ? 'studio' : 'listen';
+   ? 'specification' : hash === '#soloist-comparison' ? 'soloist-comparison' : (hash === '#studio' || (!hash && data.detailedStudio)) ? 'studio' : 'listen';
   if (next === view) return;
   view = next;
   if (hash === '#specification' || hash === '#listen' || hash === '#studio') {
@@ -27,12 +32,15 @@
  {#if view === 'specification'}
   <h1 id="specification" tabindex="-1">Musicality</h1>
   <MusicalityLedger {data} />
+ {:else if view === 'soloist-comparison'}
+  {#key data.user?.id}<SoloistExample />{/key}
  {:else}
   <div id={view} tabindex="-1">
-   <ListeningStudio buildVersion={data.buildVersion} detailed={view === 'studio'} />
+   {#key initialGuide}<ListeningStudio buildVersion={data.buildVersion} detailed={view === 'studio'} {initialGuide} />{/key}
   </div>
  {/if}
  <nav class="view-links" aria-label="Musicality views">
+  {#if view === 'studio'}<a href="#soloist-comparison">Compare recorded solo mixes</a>{/if}
   {#if view !== 'listen'}<a href="#listen">Back to listening</a>{/if}
   {#if view !== 'specification'}<a href="#specification">Specification</a>{/if}
   {#if view === 'specification'}<a href="?view=studio#studio">Detailed listening tools</a>{/if}

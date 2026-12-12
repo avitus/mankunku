@@ -54,9 +54,12 @@ describe('native Ballad source and recipient admission', () => {
 			{ ...proposal, trace: { ...proposal.trace, hits: [{ b: 0, d: 1.8 }] } },
 			{ ...proposal, previous: { ...proposal.previous!, previousColor: null } },
 			{ ...proposal, previous: { ...proposal.previous!, lastReplyBar: 16 } },
-			{ ...proposal, evidence: 'active' as const }, { ...proposal, evidence: 'resting' as const },
 			{ ...proposal, drumEvents: [proposal.previous!.previousColor!.hit] }
 		]) expect(proposeNativeBalladReply(altered)).toBeUndefined();
+		// Hearing the soloist play or rest no longer silences the trio's own reply.
+		for (const evidence of ['active', 'resting'] as const) {
+			expect(proposeNativeBalladReply({ ...proposal, evidence })).toEqual(proposal.previous!.previousColor);
+		}
 	});
 	it('preserves form, reservation, space and solo-evidence priorities', () => {
 		const { proposal } = context(), plan = proposal.info.ensemble;

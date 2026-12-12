@@ -150,6 +150,7 @@ test.describe('lick-practice session flow', () => {
 		await page.evaluate(() => {
 			localStorage.setItem('mankunku:lick-unlock-count', JSON.stringify({ 'e2e-user-lick-bebop': 2 }));
 		});
+		await page.setViewportSize({ width: 390, height: 900 });
 		await page.getByRole('button', { name: /start deep practice/i }).click();
 		await expect(page.getByTestId('focus-ramp')).toContainText(/^Focus · /, { timeout: 30_000 });
 		await expect(page.getByTestId('focus-ramp')).toContainText(/→ \d+ BPM$/);
@@ -157,42 +158,34 @@ test.describe('lick-practice session flow', () => {
 		await expect(page.locator('.phase-tab[data-kind="play"]')).toBeVisible({ timeout: 30_000 });
 		await expect(page.getByTestId('lead-sheet-row')).toHaveCount(0);
 
-		// The stack lists the takes still to come under the current one, each
-		// tagged with its tempo, climbing to the saved tempo (Andy, 2026-10-24).
-		const [, opening, target] = (await page.getByTestId('focus-ramp').textContent())!
-			.match(/(\d+) → (\d+) BPM/)!.map(Number);
-		/** The tempo-tagged rows of the stack, top to bottom. */
-		const taggedRows = () => page.locator('.stack .row').evaluateAll((rows) => rows
-			.filter((row) => row.querySelector('[data-testid="row-tempo"]'))
-			.map((row) => ({
-				key: row.getAttribute('data-key'),
-				current: row.classList.contains('current'),
-				tempo: Number(row.querySelector('[data-testid="row-tempo"]')!.textContent!.match(/\d+/)![0])
-			})));
-		const opened = await taggedRows();
-		expect(opened[0]).toMatchObject({ current: true, tempo: opening });
-		expect(opened.length).toBeGreaterThan(3);
-		expect(opened.at(-1)!.tempo).toBe(target);
-		expect(new Set(opened.map((row) => row.key)).size).toBe(1);
-		expect(opened.slice(1).every((row, i) => !row.current && row.tempo > opened[i].tempo)).toBe(true);
-
 		// The mock microphone scores poorly. Show music on the next cycle,
 		// allowing the preparation cue but never restarting a Listen phase.
-		await page.setViewportSize({ width: 390, height: 900 });
 		const flow = await page.evaluate(() => new Promise<{
-			cues: string[]; showedSheet: boolean; preparedForMs: number | null;
+			openingTempos: string; rows: { key: string | null; current: boolean; tempo: number }[];
+			cues: string[]; measuredSheet: boolean; preparedForMs: number;
 			entranceText: string; recordedDuringPreparation: boolean;
-			cueOverlapsSheet: boolean; cueOutsideRow: boolean; counts: string[];
-		}>((resolve) => {
+			cueOverlapsSheet: boolean; cueOutsideRow: boolean; counts: string[]; fadedCounts: string[];
+		}>((resolve, reject) => {
+			// Snapshot the opening ramp before the first memory take ends.
+			const openingTempos = document.querySelector('[data-testid="focus-ramp"]')!.textContent!;
+			const rows = [...document.querySelectorAll('.stack .row')].flatMap(row => {
+				const tempo = row.querySelector('[data-testid="row-tempo"]')?.textContent?.match(/\d+/);
+				if (!tempo) return [];
+				return [{
+					key: row.getAttribute('data-key'),
+					current: row.classList.contains('current'),
+					tempo: Number(tempo[0])
+				}];
+			});
 			const cues = new Set<string>();
-			let showedSheet = false;
 			let preparationAt: number | null = null;
-			let preparedForMs: number | null = null;
 			let entranceText = '';
 			let recordedDuringPreparation = false;
 			let cueOverlapsSheet = false;
 			let cueOutsideRow = false;
-			const counts = new Set<string>();
+			const counts: string[] = [];
+			const fadedCounts: string[] = [];
+			let measuredCount: string | undefined;
 			// Capture the cue's DOM changes, including counts between painted
 			// frames. Only measure SVG geometry when the rendered state changes,
 			// avoiding an expensive layout scan on every animation frame.
@@ -204,11 +197,16 @@ test.describe('lick-practice session flow', () => {
 				if (kind === 'read' || kind === 'play-in') {
 					preparationAt ??= performance.now();
 					entranceText = tab?.textContent ?? '';
-					const count = tab?.querySelector('.tab-count')?.textContent?.trim();
-					if (count) counts.add(count);
+					const numeral = tab?.querySelector('.tab-count');
+					const count = numeral?.textContent?.trim();
+					if (numeral && count && count !== counts.at(-1)) {
+						counts.push(count);
+						if (getComputedStyle(numeral).opacity !== '1') fadedCounts.push(count);
+					}
 					recordedDuringPreparation ||= !!document.querySelector('.chart-wrap.recording');
 					const sheet = document.querySelector('.row.current .lead-sheet');
-					if (sheet && tab) {
+					if (sheet && tab && sheet.querySelector('.abcjs-notehead') && measuredCount !== count) {
+						measuredCount = count;
 						const cueBox = tab.getBoundingClientRect();
 						const rowBox = sheet.closest('.row')!.getBoundingClientRect();
 						cueOutsideRow ||= cueBox.right > rowBox.right || cueBox.bottom > rowBox.bottom;
@@ -217,27 +215,42 @@ test.describe('lick-practice session flow', () => {
 							return r.left < cueBox.right && r.right > cueBox.left && r.top < cueBox.bottom && r.bottom > cueBox.top;
 						});
 					}
-				} else if (kind === 'play' && preparationAt !== null && preparedForMs === null) {
-					preparedForMs = performance.now() - preparationAt;
+				} else if (kind === 'play' && preparationAt !== null) {
+					observer.disconnect();
+					clearInterval(opacityTimer);
+					clearTimeout(deadline);
+					resolve({ openingTempos, rows, cues: [...cues], measuredSheet: measuredCount !== undefined, preparedForMs: performance.now() - preparationAt,
+						entranceText, recordedDuringPreparation, cueOverlapsSheet, cueOutsideRow, counts, fadedCounts });
 				}
-				showedSheet ||= !!document.querySelector('[data-testid="lead-sheet-row"]');
 			}
+			const opacityTimer = setInterval(() => {
+				const numeral = document.querySelector('.phase-tab:is([data-kind="read"], [data-kind="play-in"]) .tab-count');
+				if (numeral && getComputedStyle(numeral).opacity !== '1') fadedCounts.push(numeral.textContent ?? '');
+			}, 40);
 			const observer = new MutationObserver(sample);
 			observer.observe(document.querySelector('.stack')!.closest('.viewport')!, {
 				subtree: true, childList: true, characterData: true,
 				attributes: true, attributeFilter: ['data-kind']
 			});
-			sample();
-			setTimeout(() => {
+			const deadline = setTimeout(() => {
 				observer.disconnect();
-				resolve({ cues: [...cues], showedSheet, preparedForMs, entranceText, recordedDuringPreparation, cueOverlapsSheet, cueOutsideRow, counts: [...counts] });
-			}, 12_000);
+				clearInterval(opacityTimer);
+				reject(new Error(`The sheet did not enter play. Observed cues: ${[...cues]}`));
+			}, 15_000);
+			sample();
 		}));
-		expect(flow.showedSheet).toBe(true);
+		const [, opening, target] = flow.openingTempos.match(/(\d+) → (\d+) BPM/)!.map(Number);
+		expect(flow.rows[0]).toMatchObject({ current: true, tempo: opening });
+		expect(flow.rows.length).toBeGreaterThan(3);
+		expect(flow.rows.at(-1)!.tempo).toBe(target);
+		expect(new Set(flow.rows.map(row => row.key)).size).toBe(1);
+		expect(flow.rows.slice(1).every((row, i) => !row.current && row.tempo > flow.rows[i].tempo)).toBe(true);
+		expect(flow.measuredSheet).toBe(true);
 		expect(flow.cues).not.toContain('listen');
 		expect(flow.entranceText.trim()).toMatch(/^Play\s*[1-4]$/);
 		expect(flow.entranceText).not.toMatch(/\bRead\b|\bnext\b/i);
-		expect(flow.counts).toEqual(expect.arrayContaining(['4', '3', '2', '1']));
+		expect(flow.counts).toEqual(['4', '3', '2', '1']);
+		expect(flow.fadedCounts).toEqual([]);
 		expect(flow.preparedForMs).toBeGreaterThan(4 * 60_000 / FAST_TEMPO);
 		expect(flow.preparedForMs).toBeLessThan(2 * 4 * 60_000 / FAST_TEMPO);
 		expect(flow.recordedDuringPreparation).toBe(false);
@@ -276,33 +289,73 @@ test.describe('lick-practice session flow', () => {
 
 		// The next take honors the chord-only memory preview even after a miss.
 		// It scrolls into the current slot with its preparation countdown.
-		const joined = await page.evaluate(async () => {
-			const kinds = new Set<string>();
-			/** Record the current row's cue kind each frame while `keepGoing` holds. */
-			async function sample(keepGoing: () => boolean): Promise<void> {
-				while (keepGoing()) {
-					kinds.add(document.querySelector('.row.current .phase-tab')?.getAttribute('data-kind') ?? 'missing');
-					await new Promise(requestAnimationFrame);
-				}
+		const joined = await page.evaluate(() => new Promise<{
+			sameKey: boolean; retainedScore: boolean; tagged: boolean; sheet: boolean; kinds: string[]; counts: string[];
+		}>((resolve, reject) => {
+			const first = document.querySelector('.row.current')!;
+			const score = first.querySelector('.abcjs-container svg');
+			// Hold animation callbacks from four through the entrance. Tone and normal DOM
+			// updates keep running, as they do between delayed WebKit frames.
+			const nativeFrame = window.requestAnimationFrame.bind(window);
+			const nativeCancel = window.cancelAnimationFrame.bind(window);
+			const heldFrames = new Map<number, FrameRequestCallback>();
+			let frameId = 0;
+			/** Release outstanding callbacks together on the next real frame. */
+			function releaseFrames(): void {
+				window.requestAnimationFrame = nativeFrame;
+				nativeFrame(time => {
+					for (const callback of heldFrames.values()) callback(time);
+					heldFrames.clear();
+					window.cancelAnimationFrame = nativeCancel;
+				});
 			}
-			const first = document.querySelector('.row.current');
-			const deadline = performance.now() + 45_000;
-			await sample(() => performance.now() < deadline && document.querySelector('.row.current') === first);
-			const next = document.querySelector('.row.current');
-			const settle = performance.now() + 500;
-			await sample(() => performance.now() < settle);
-			return {
-				advanced: next !== first,
-				sameKey: next?.getAttribute('data-key') === first?.getAttribute('data-key'),
-				tagged: !!next?.querySelector('[data-testid="row-tempo"]'),
-				sheet: !!next?.querySelector('[data-testid="lead-sheet-row"]'),
-				kinds: [...kinds]
-			};
-		});
-		expect(joined).toMatchObject({ advanced: true, sameKey: true, tagged: true, sheet: false });
+			const viewport = first.closest('.viewport')!;
+			const kinds = new Set<string>();
+			const counts: string[] = [];
+			const observer = new MutationObserver(() => {
+				const row = viewport.querySelector('.row.current');
+				if (!row || row === first) return;
+				const tab = row.querySelector('.phase-tab');
+				const kind = tab?.getAttribute('data-kind');
+				if (!kind) return;
+				kinds.add(kind);
+				const count = tab?.querySelector('.tab-count')?.textContent?.trim();
+				if (count && count !== counts.at(-1)) {
+					counts.push(count);
+					if (count === '4') {
+						window.requestAnimationFrame = callback => {
+							heldFrames.set(--frameId, callback);
+							return frameId;
+						};
+						window.cancelAnimationFrame = id => {
+							if (!heldFrames.delete(id)) nativeCancel(id);
+						};
+					}
+				}
+				if (kind !== 'play') return;
+				releaseFrames();
+				observer.disconnect();
+				clearTimeout(deadline);
+				resolve({
+					sameKey: row.getAttribute('data-key') === first.getAttribute('data-key'),
+					retainedScore: !!score && row.previousElementSibling?.contains(score) === true,
+					tagged: !!row.querySelector('[data-testid="row-tempo"]'),
+					sheet: !!row.querySelector('[data-testid="lead-sheet-row"]'),
+					kinds: [...kinds], counts
+				});
+			});
+			observer.observe(viewport, { subtree: true, childList: true, characterData: true,
+				attributes: true, attributeFilter: ['data-kind', 'class'] });
+			const deadline = setTimeout(() => {
+				observer.disconnect();
+				releaseFrames();
+				reject(new Error(`The memory row did not enter play. Observed cues: ${[...kinds]}`));
+			}, 45_000);
+		}));
+		expect(joined).toMatchObject({ sameKey: true, retainedScore: true, tagged: true, sheet: false });
+		expect(joined.counts).toEqual(['4', '3', '2', '1']);
 		expect(joined.kinds).toContain('play-in');
 		expect(joined.kinds).not.toContain('read');
-		expect(joined.kinds).toContain('play');
 		await page.getByRole('button', { name: /end session/i }).click();
 		await expect(page.getByText('Session Report', { exact: true })).toBeVisible();
 	});

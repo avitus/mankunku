@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { LOCAL_LISTENING_AABA } from '../fixtures/musicality-local-aaba';
-import { assertTopNoteLines, setup, exportTake, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock } from './fixtures/musicality-listening';
+import { assertTopNoteLines, setup, exportTake, readTakeDownload, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock } from './fixtures/musicality-listening';
 
 test('reviews a marked Bossa passage after stopping without changing the take or restarting audio', async ({ page }) => {
 	test.setTimeout(75_000);
@@ -13,14 +13,26 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	requireRealtimeAudio(page);
 	await page.getByTestId('listening-play').click();
 	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
-	await expect.poll(() => soundingBar(page), { timeout: 45_000 }).toBe(19);
-	const atMark = await exportTake(page);
-	// The card's own top-note lines for the marked bar, as exported while it sounded.
+	await page.locator('details.take-notes > summary').click();
+	await page.getByLabel('Listening note', { exact: true }).fill('Bossa top line');
+	const mark = page.getByRole('button', { name: 'Mark this bar', exact: true });
+	// Export the live evidence on the same click that marks the bar. Waiting for
+	// the download before marking could let the transport advance one bar.
+	await mark.evaluate(button => {
+		button.addEventListener('click', () => {
+			document.querySelector<HTMLButtonElement>('[data-testid="listening-export"]')!.click();
+		}, { once: true });
+	});
+	const atBar = page.locator('body:has([data-testid="listening-position"][data-bar-index="19"])');
+	const [download] = await Promise.all([
+		page.waitForEvent('download', { timeout: 45_000 }),
+		atBar.getByRole('button', { name: 'Mark this bar', exact: true }).click({ timeout: 45_000 })
+	]);
+	const atMark = await readTakeDownload(download);
+	expect(atMark.playback.barIndex).toBe(19);
 	const markedLines = atMark.decisions.find(card => card.instrument === 'piano')!.evidence.filter(line => /top-note target/.test(line));
 	expect(markedLines).toHaveLength(2);
 	assertTopNoteLines(markedLines.join(' '), atMark.playback, 19);
-	await page.getByLabel('Listening note', { exact: true }).fill('Bossa top line');
-	await page.getByRole('button', { name: 'Mark this bar', exact: true }).click();
 	await expect.poll(() => soundingBar(page), { timeout: 12_000 }).toBeGreaterThanOrEqual(23);
 	await page.getByTestId('listening-stop').click();
 	const before = await exportTake(page);

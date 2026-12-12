@@ -5,19 +5,13 @@ import {
   isEmptyErrorEvent,
   isLocalRequestEvent
 } from '$lib/util/sentry-filters';
+import { deniedModulePath } from '$lib/server/sentry-module-path';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
 
-// SvelteKit loads this file via Node's `--import` flag, BEFORE Vite's transform
-// pipeline kicks in. That means `import.meta.env.DEV` is undefined here even
-// during `npm run dev`, so the env tag was falling through to 'production' and
-// localhost dev SSR errors were polluting the prod Sentry project (see
-// MANKUNKU-7). `process.env.NODE_ENV` is set by Vite/SvelteKit in both modes
-// and is observable from raw Node, so it detects the actual runtime mode.
-// `vite preview` is NODE_ENV=production too, so the hooks below also refile
-// anything about a request to a local server under development (MANKUNKU-1V).
-const SENTRY_ENVIRONMENT =
-  process.env.NODE_ENV === 'production' ? 'production' : 'development';
+// PM2 sets SENTRY_ENVIRONMENT on the deployed app. Builds and local previews
+// also use NODE_ENV=production and can fail before there is a request URL.
+const SENTRY_ENVIRONMENT = process.env.SENTRY_ENVIRONMENT || 'development';
 
 // Sentry's `init` is not idempotent: every call registers another set of default
 // integrations on the global carrier — another `child_process` diagnostics-channel
@@ -42,7 +36,7 @@ if (!Sentry.isInitialized()) {
     // Not actionable in dev; they cannot happen in production because the
     // bundle is pre-built. See MANKUNKU-7.
     ignoreErrors:
-      SENTRY_ENVIRONMENT === 'development'
+      process.env.NODE_ENV !== 'production'
         ? [/Transform failed with \d+ error/i]
         : [],
 
@@ -59,6 +53,14 @@ if (!Sentry.isInitialized()) {
       }
       if (isLocalRequestEvent(event)) {
         event.environment = 'development';
+      }
+      // The Node SDK strips system-error paths. For ESM loader failures keep
+      // the app-relative module so the owning image can fix its permissions.
+      if (event.exception?.values?.some(ex => ex.stacktrace?.frames?.some(
+        frame => frame.filename?.startsWith('node:internal/modules/esm/')
+      ))) {
+        const modulePath = deniedModulePath(hint.originalException, process.cwd());
+        if (modulePath) event.extra = { ...event.extra, modulePath };
       }
       return event;
     },

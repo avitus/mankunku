@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(35);
 select ok(not has_column_privilege('authenticated','public.user_profiles','is_admin','INSERT')
       and not has_column_privilege('authenticated','public.user_profiles','is_admin','UPDATE')
       and not has_column_privilege('anon','public.user_profiles','is_admin','INSERT')
@@ -95,18 +95,27 @@ select ok(not has_column_privilege('authenticated','public.lick_report_resets','
   'only the server assigns and orders reset generations');
 insert into public.daily_summaries(user_id,date) select id,'2026-11-25' from player;
 insert into public.daily_summaries(user_id,date) select id,'2026-11-26' from player;
+create temporary table partial_batch as select public.daily_upload_started_at() as started;
 select set_config('request.method','DELETE',true);
 delete from public.daily_summaries where date='2026-11-25';
 select is((select max(applied_order) from public.lick_report_resets),2::bigint,'partial daily-summary deletion preserves reports');
+select lives_ok($$insert into public.daily_summaries(user_id,date,updated_at)
+  select auth.uid(),'2026-11-25',started from partial_batch$$,'partial delete leaves the daily upload cutoff unchanged');
 select set_config('request.method','POST',true);
 select public.clear_daily_practice_summaries((select id from player));
 select ok(not exists(select from public.daily_summaries)
   and (select max(applied_order) from public.lick_report_resets)=2,'modern summary cleanup does not repeat the queued reset');
 insert into public.lick_session_reports select id,'post-reset',7,1,1,'[]'::jsonb,second_reset from player;
+create temporary table legacy_batch as select public.daily_upload_started_at() as started;
 select set_config('request.method','DELETE',true);
 delete from public.daily_summaries where user_id=(select id from player);
 select ok(not exists(select from public.lick_session_reports)
   and (select max(applied_order) from public.lick_report_resets)=3,'legacy reset clears reports even with no remaining daily rows');
+select throws_ok($$insert into public.daily_summaries(user_id,date,updated_at)
+  select auth.uid(),'2026-11-26',started from legacy_batch$$,
+  '40001','Daily upload predates reset','legacy reset also rejects a previously prepared daily upload');
+select lives_ok($$insert into public.daily_summaries(user_id,date,updated_at)
+  values(auth.uid(),'2026-11-26',public.daily_upload_started_at())$$,'fresh batch survives legacy reset');
 select throws_ok($$insert into public.lick_session_reports select id,'stale',8,1,1,'[]'::jsonb,second_reset from player$$,
   '40001','Practice report generation changed','a modern device cannot reupload a workout cleared by a legacy reset');
 select ok(not has_function_privilege('anon','public.clear_daily_practice_summaries(uuid)','EXECUTE'),

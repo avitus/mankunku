@@ -143,6 +143,15 @@ export interface GradeDistribution {
 	tryAgain: number;
 }
 
+/** A cumulative progression slice of a workout. All slices share its elapsed time. */
+export type DailyLickSlice = {
+	workout: string;
+	progression: string;
+	attempts: number;
+	minutes: number | null;
+	scores?: { overall: number; pitch: number; rhythm: number; grades: Record<keyof GradeDistribution, number> };
+};
+
 /** Compact daily summary — persists indefinitely, never pruned */
 export interface DailySummary {
 	date: string;                          // "YYYY-MM-DD"
@@ -159,6 +168,8 @@ export interface DailySummary {
 	 * compatibility with pre-split summaries (treat undefined as 0).
 	 */
 	lickPracticeSessions?: number;
+	/** Compact source identities survive detailed session-log pruning. */
+	lickSlices?: DailyLickSlice[];
 	/**
 	 * Lick practice's own recorded length plus an estimate for ear-training
 	 * attempts, which record none — see EAR_MINUTES_PER_ATTEMPT. Whole

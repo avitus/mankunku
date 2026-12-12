@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
+	import PracticeResetWarning from '$lib/components/PracticeResetWarning.svelte';
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
 	import TempoDial from '$lib/components/console/TempoDial.svelte';
 	import {
@@ -347,6 +349,8 @@
 	async function handleDeleteAccount() {
 		try {
 			const response = await fetch('/api/account', { method: 'DELETE' });
+			// The auth service may have committed deletion before the server lost its reply.
+			if (response.status >= 500) throw new Error('Account deletion unconfirmed');
 			if (!response.ok) {
 				const data = await response.json();
 				alert(data.error || 'Failed to delete account. Please try again.');
@@ -358,16 +362,17 @@
 			// readable by the next browser user.)
 			try {
 				const { wipeUserData } = await import('$lib/persistence/user-scope');
-				const { getActiveUid } = await import('$lib/persistence/namespace');
-				const { localCleanupComplete } = await wipeUserData(getActiveUid());
+				const { deletedUserId } = await response.json();
+				if (typeof deletedUserId !== 'string' || !deletedUserId) throw new Error('Missing deleted account');
+				const { localCleanupComplete } = await wipeUserData(deletedUserId);
 				if (!localCleanupComplete) throw new Error('Local cleanup incomplete');
 			} catch {
-				alert('Your account was deleted. This browser could still have saved practice data. To finish removing it, clear site data for Mankunku in your browser settings.');
+				alert('Your account was deleted. This browser could still have saved practice data. To finish removing it, clear site data for Mankunku in your browser settings. ' + SITE_DATA_WARNING);
 			}
 			window.location.href = '/auth';
 		} catch (err) {
 			console.warn('Account deletion error:', err);
-			alert('Failed to delete account. Please try again.');
+			alert('Deletion could not be confirmed. If your account is gone, clear Mankunku site data in this browser to remove local recordings. ' + SITE_DATA_WARNING);
 		}
 	}
 
@@ -776,8 +781,7 @@
 							{#if showResetConfirm}
 								<div use:scrollIntoView>
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
-										This will erase all progress, scores, and session history. This cannot be undone.
-										{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
+										<PracticeResetWarning signedIn={!!page.data.user} />
 									</p>
 									<div class="flex gap-2">
 										<button
@@ -794,7 +798,7 @@
 											}}
 											class="rounded-lg bg-[var(--color-error)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-80 transition-opacity"
 										>
-											Yes, Reset Everything
+											Yes, Reset Practice History
 										</button>
 										<button
 											onclick={() => {
@@ -902,9 +906,11 @@
 							{#if showDeleteConfirm}
 								<div use:scrollIntoView>
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
-										This will permanently delete your account and all associated
-										data including progress, recordings, and settings. This action
-										cannot be undone.
+										This permanently deletes your account and cloud data. Keep this tab open
+										until deletion finishes so this browser can remove local recordings.
+										To remove Freestyle takes from other browsers or devices, clear Mankunku
+										site data in each browser profile where you recorded. If deletion is
+										interrupted, clear site data here too. {SITE_DATA_WARNING}
 									</p>
 									<div class="flex gap-2">
 										<button

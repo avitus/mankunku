@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PracticeResetWarning from '$lib/components/PracticeResetWarning.svelte';
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
  import { connectMediaPlayback, disconnectMediaPlayback } from '$lib/audio/media-playback';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
@@ -207,7 +208,7 @@
 				phrase: sessionReferencePhrase(s),
 				flag: { note: flagNote.trim(), flaggedAt: new Date().toISOString() }
 			});
-			const wav = await exporter.decodeToWav(exporter.scoringRecordingBlob(full));
+			const wav = replay.toWav();
 			// Both files are ready before either download starts, so the pair
 			// goes out together (a browser may ask once to allow the second).
 			const base = exporter.fixtureBaseName(full.timestamp, full.metadata?.phraseName ?? s.phraseName);
@@ -215,7 +216,7 @@
 				new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
 				`${base}.json`
 			);
-			await exporter.triggerDownload(new Blob([wav], { type: 'audio/wav' }), `${base}.wav`);
+			await exporter.triggerDownload(wav, `${base}.wav`);
 			flaggingSessionId = null;
 			flagNote = '';
 		} catch (err) {
@@ -1029,8 +1030,7 @@
 			{#if cloudResetPending}<p role="status" class="text-sm">Cloud workout deletion is pending. Keep this device online to finish syncing.</p>{/if}
 			{#if showResetConfirm}
 				<p class="mb-2 text-sm text-[var(--color-error-text)]">
-					This will erase all progress. Are you sure?
-					{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
+					<PracticeResetWarning signedIn={!!page.data.user} />
 				</p>
 				<div class="flex justify-center gap-2">
 					<button

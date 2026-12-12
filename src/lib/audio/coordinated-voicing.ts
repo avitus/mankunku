@@ -17,6 +17,8 @@ export interface CoordinatedVoicingMemory {
 }
 export interface CoordinatedVoicingDecision {
  readonly melodicStep?: true;
+ /** The soloist's last note was asked for on top; `actualMidi` is the nearest top this family can place. */
+ readonly soloistTop?: { readonly targetMidi: number; readonly actualMidi: number };
  readonly chromaticInner?: Extract<InnerMotion,{kind:'chromatic-inner'}>;
  readonly fourthStack?: Extract<PhraseDialogue,{kind:'fourth-stack'}>;
  readonly spreadVoicing?: Extract<EnsembleColor,{kind:'drop3'}>;
@@ -279,6 +281,11 @@ export function resolveCoordinatedVoicing(input: {
 	rootlessTexture?: 'two' | 'three' | 'full';
 	targetTopMidi?: number;
  melodicStep?: { readonly anchor: number; readonly step: number };
+	/**
+	 * Put this pitch on top, or the nearest pitch the family can place there.
+	 * It outranks voice leading: an answer to the soloist may move the hand.
+	 */
+	soloistTop?: number;
 	/** Optional admission of a compact or open rootless placement before ordinary voice-leading ranking. */
 	spacing?: 'compact' | 'open';
 	/** A melodic preference admitted only within the current spacing and explicit motion bounds. */
@@ -289,6 +296,7 @@ export function resolveCoordinatedVoicing(input: {
 	if (!validChord(input.chord) || !Object.hasOwn(builders, input.family) || !Number.isFinite(input.registerMidi) || input.registerMidi < 0 || input.registerMidi > 127 ||
 		(input.spacing !== undefined && !['compact', 'open'].includes(input.spacing)) ||
 		(input.rootlessTexture !== undefined && !['two', 'three', 'full'].includes(input.rootlessTexture)) ||
+		(input.soloistTop !== undefined && (!Number.isInteger(input.soloistTop) || input.soloistTop < 48 || input.soloistTop > 84)) ||
 		(input.targetTopMidi !== undefined && (!Number.isInteger(input.targetTopMidi) || input.targetTopMidi < 48 || input.targetTopMidi > 84))) throw new Error('Invalid coordinated voicing input');
 	const previous = input.previous;
 	if (previous && (previous.version !== 1 || !validChord(previous.chord) || !Array.isArray(previous.notes) || previous.notes.length < 2 || previous.notes.length > 8 ||
@@ -360,6 +368,15 @@ export function resolveCoordinatedVoicing(input: {
 		if (fits.length) { selected = fits[0]; melodicStep = true; }
 	}
 
+	let soloistTop: number | undefined;
+	if (input.soloistTop !== undefined && contourEligible) {
+		// `ranked` is in voice-leading order, so the first of the nearest tops is the smoothest way to reach it.
+		const distance = (notes: readonly number[]) => Math.abs(notes.at(-1)! - input.soloistTop!);
+		const nearest = Math.min(...ranked.map(candidate => distance(candidate.notes)));
+		selected = ranked.find(candidate => distance(candidate.notes) === nearest)!;
+		soloistTop = input.soloistTop;
+	}
+
 	const beforeContrary = selected;
 	let contraryStatus: NonNullable<CoordinatedVoicingDecision['keyboardContraryMotion']>['status'] = 'family_ineligible';
 	let contraryVoice: number | undefined;
@@ -402,7 +419,8 @@ export function resolveCoordinatedVoicing(input: {
 
 	const notes = Object.freeze([...selected.notes]);
 	const memory = Object.freeze({ version: 1 as const, chord: Object.freeze(chord), notes });
-	const decision = Object.freeze({ ...(melodicStep ? { melodicStep: true as const } : {}), requestedFamily: input.family, resolvedFamily: family, correction,
+	const decision = Object.freeze({ ...(melodicStep ? { melodicStep: true as const } : {}),
+		...(soloistTop !== undefined ? { soloistTop: Object.freeze({ targetMidi: soloistTop, actualMidi: notes.at(-1)! }) } : {}), requestedFamily: input.family, resolvedFamily: family, correction,
 		guideMotion: selected.guideMotion, commonTones: Object.freeze([...selected.commonTones]), totalMovement: selected.totalMovement,
 		registerDistance: selected.registerDistance, candidateCount: ranked.length,
 		...(input.keyboardContraryMotion ? { keyboardContraryMotion: Object.freeze({ status: contraryStatus,

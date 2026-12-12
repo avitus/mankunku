@@ -7,6 +7,12 @@ export interface SoloObserverConfig {
 	readonly tempo: number;
 	readonly beatsPerBar: 4;
 	readonly totalBars: number;
+	/**
+	 * Report where the soloist stopped, and on which note, in the early reading
+	 * of a bar. Off by default: an early reading then says nothing about a
+	 * soloist who has stopped.
+	 */
+	readonly reportReleases?: true;
 }
 
 export interface SoloObservationFrame {
@@ -39,12 +45,25 @@ export interface SoloObservationWindow {
 	readonly registerWidth: number | null;
 	readonly dynamicLevel: number | null;
 	readonly feature?: SoloFeature;
+	/**
+	 * Set on an early reading of a bar that is still sounding. `endSeconds` is
+	 * then how far the bar had been heard, and the feature is addressed to the
+	 * very next bar.
+	 */
+	readonly provisional?: true;
 }
 
 export interface SoloObserver {
 	push(frame: SoloObservationFrame): readonly SoloObservationWindow[];
 	finish(availableAtSeconds: number): readonly SoloObservationWindow[];
 	snapshot(): readonly SoloObservationWindow[];
+	/**
+	 * What has been heard of the bar still sounding, for a band that must commit
+	 * its next bar now. Undefined until enough of the bar has sounded to judge,
+	 * and for anything but a soloist heard playing. Nothing is stored: the bar's
+	 * own window still closes at the bar line.
+	 */
+	preview(availableAtSeconds: number): SoloObservationWindow | undefined;
 }
 
 /**
@@ -82,7 +101,7 @@ function barAccumulator(): BarAccumulator {
 }
 
 /** Octave aliases and the first eight harmonic partials, in either direction. */
-function matchesBacking(midi: number, backing: readonly number[]): boolean {
+export function matchesBacking(midi: number, backing: readonly number[]): boolean {
 	return backing.some((note) => {
 		const distance = Math.abs(midi - note);
 		for (let harmonic = 1; harmonic <= 8; harmonic++) {
@@ -126,6 +145,75 @@ function validateFrame(frame: SoloObservationFrame): void {
 	}
 }
 
+/** Starting values for the soloist intensity estimate; proposals to tune by ear. */
+export const SOLO_INTENSITY_OBSERVATION = Object.freeze({
+	/** About 50 seconds at 120 BPM: long enough to hold a player's own range. */
+	historyBars: 24,
+	/** Below this the player's range is unknown and the form's energy stands. */
+	minBars: 8,
+	levelWeight: 0.5, densityWeight: 0.3, registerWeight: 0.2,
+	// A measure counts in full only once the player has moved this far on it.
+	fullLevelSpreadDb: 9, fullDensitySpread: 0.5, fullRegisterSpread: 12,
+	restCarryBars: 2, restDecay: 0.85
+});
+
+/**
+ * A band commits each bar a little before it sounds, so a reading taken at the
+ * bar line first reaches the bar after next. An early reading of the bar still
+ * sounding reaches the very next bar. These say when one may be trusted.
+ */
+export const SOLO_EARLY_READING = Object.freeze({
+	/** At least this share of the bar must have sounded. */
+	minHeardShare: 0.5,
+	/** A level and register need this much pitched sound, in beats, to mean anything. */
+	minPitchedBeats: 0.5
+});
+
+/**
+ * Starting values for hearing the end of a phrase early enough to answer it in
+ * the next bar. The band commits that bar a little under a beat before it
+ * sounds, so only a phrase that stops by about beat three can be caught.
+ */
+export const SOLO_RELEASE_READING = Object.freeze({
+	/** Silence this long after the last note counts as a breath, not a gap between notes. */
+	breathSeconds: 0.25,
+	/** An early reading never calls a rest, so the rest it reports stays under a beat. */
+	maxRestBeats: 0.99
+});
+
+/** Mid-rank of one bar among the player's recent bars, 0–1; equal bars share the middle. */
+function rank<K extends string>(history: readonly Record<K, number>[], sample: Record<K, number>, key: K): number {
+	let below = 0, equal = 0;
+	for (const entry of history) {
+		if (entry[key] < sample[key]) below++;
+		else if (entry[key] === sample[key]) equal++;
+	}
+	return (below + equal / 2) / history.length;
+}
+
+type IntensitySample = { level: number; density: number; register: number };
+
+/**
+ * Where one bar sits in the player's own recent bars, 0–1. `history` includes
+ * the bar. Rank says where it sits in the player's range. Until that range is
+ * wide, the top of five soft bars is still a soft bar, so each rank is pulled
+ * toward the middle.
+ */
+function intensityAmong(history: readonly IntensitySample[], sample: IntensitySample): number {
+	const o = SOLO_INTENSITY_OBSERVATION;
+	const span = (key: keyof IntensitySample) => {
+		const values = history.map(entry => entry[key]);
+		return [Math.min(...values), Math.max(...values)] as const;
+	};
+	const [quietest, loudest] = span('level'), [sparsest, busiest] = span('density'), [lowest, highest] = span('register');
+	const levelDb = quietest > 0 ? 20 * Math.log10(loudest / quietest) : 0;
+	const part = (weight: number, key: keyof IntensitySample, spread: number, full: number) =>
+		weight * (rank(history, sample, key) - 0.5) * Math.min(1, Math.max(0, spread / full));
+	return Math.min(1, Math.max(0, 0.5 + part(o.levelWeight, 'level', levelDb, o.fullLevelSpreadDb) +
+		part(o.densityWeight, 'density', busiest - sparsest, o.fullDensitySpread) +
+		part(o.registerWeight, 'register', highest - lowest, o.fullRegisterSpread)));
+}
+
 function percentile(weights: readonly number[], total: number, fraction: number): number {
 	let sum = 0;
 	for (let midi = 0; midi < weights.length; midi++) {
@@ -155,8 +243,14 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 	let quietRun = 0;
 	let lastPitch: number | null = null;
 	let lastTrustedPitchTime: number | null = null;
+	/** The last note counted as an attack. Unlike `lastPitch`, a breath does not clear it. */
+	let heardPitch: number | null = null;
 	let candidate: { midi: number; start: number } | null = null;
 	let finished = false;
+	// The soloist's intensity is judged against their own recent bars, so a
+	// quiet microphone and a loud one drive the band through the same range.
+	const intensityHistory: IntensitySample[] = [];
+	let carriedIntensity: { value: number; bars: number } | null = null;
 
 	function integrate(seconds: number, observed: ObservedFrame | null): void {
 		if (seconds <= 0) return;
@@ -215,8 +309,23 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 		const registerKnown = status !== 'unknown' && bar.pitched >= SOLO_OBSERVER_POLICY.pitchHoldSeconds * 2;
 		const decisionBar = Math.ceil(availableAtSeconds / barSeconds);
 		const observedAtBar = Math.floor(availableAtSeconds / barSeconds);
+		let intensity: number | undefined;
+		if (registerKnown) {
+			const sample = { level: bar.rmsTotal / bar.pitched, density: noteDensity, register: percentile(bar.register, bar.pitched, 0.5) };
+			intensityHistory.push(sample);
+			if (intensityHistory.length > SOLO_INTENSITY_OBSERVATION.historyBars) intensityHistory.shift();
+			if (intensityHistory.length >= SOLO_INTENSITY_OBSERVATION.minBars) {
+				intensity = intensityAmong(intensityHistory, sample);
+				carriedIntensity = { value: intensity, bars: 0 };
+			}
+		} else if (status === 'resting' && carriedIntensity && carriedIntensity.bars < SOLO_INTENSITY_OBSERVATION.restCarryBars) {
+			// A breath does not reset the arc: the band relaxes a little and waits.
+			carriedIntensity = { value: carriedIntensity.value * SOLO_INTENSITY_OBSERVATION.restDecay, bars: carriedIntensity.bars + 1 };
+			intensity = carriedIntensity.value;
+		} else carriedIntensity = null;
 		const feature: SoloFeature | undefined = status !== 'unknown' && decisionBar < config.totalBars ? Object.freeze({
-			barIndex: decisionBar, observedAtBar, source: 'microphone', confidence, noteDensity, restBeats
+			barIndex: decisionBar, observedAtBar, source: 'microphone', confidence, noteDensity, restBeats,
+			...(intensity !== undefined ? { intensity } : {})
 		}) : undefined;
 		windows.push(Object.freeze({
 			version: 1, sessionId: config.sessionId, source: 'microphone', barIndex,
@@ -267,11 +376,13 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 				// A promoted masked frame is support, never a new independent
 				// anchor: otherwise an uninterrupted mask could renew forever.
 				if (independentPitch) lastTrustedPitchTime = frame.timeSeconds;
+				if (observed.kind === 'pitched' && stable) heardPitch = candidate.midi;
 				if (observed.kind === 'pitched' && stable && lastPitch !== candidate.midi) {
 					bar.attacks = Math.min(128, bar.attacks + 1);
 					lastPitch = candidate.midi;
 				}
 			} else candidate = null;
+			if (observed.kind === 'backing_ambiguity') heardPitch = null;
 			previous = observed;
 			return completed;
 		},
@@ -284,6 +395,53 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 			finished = true;
 			return completed;
 		},
-		snapshot: () => Object.freeze([...windows])
+		snapshot: () => Object.freeze([...windows]),
+		preview(availableAtSeconds) {
+			const barIndex = windows.length;
+			const startSeconds = barIndex * barSeconds;
+			const heard = cursor - startSeconds;
+			const policy = SOLO_OBSERVER_POLICY;
+			if (finished || barIndex + 1 >= config.totalBars || !Number.isFinite(availableAtSeconds) ||
+				availableAtSeconds + EPSILON < lastAvailability || availableAtSeconds + EPSILON < cursor || availableAtSeconds >= startSeconds + barSeconds ||
+				availableAtSeconds - cursor > policy.maxFrameGapSeconds + EPSILON ||
+				heard + EPSILON < SOLO_EARLY_READING.minHeardShare * barSeconds) return undefined;
+			// The tests a closed bar passes, applied to the part of this bar that has sounded.
+			const coverage = Math.min(1, bar.covered / heard);
+			const trustedShare = bar.covered > 0 ? bar.trusted / bar.covered : 0;
+			const confidence = bar.trusted > 0 ? Math.min(1, coverage * bar.quality / bar.trusted) : 0;
+			if (bar.unavailable || bar.missing || coverage + EPSILON < policy.minCoverage ||
+				trustedShare + EPSILON < policy.minTrustedShare || confidence + EPSILON < policy.minConfidence) return undefined;
+			const noteDensity = Math.min(1, bar.attacks / (config.beatsPerBar * policy.attacksPerBeatForFullDensity));
+			const restSafe = !bar.backing && !bar.uncertain;
+			// The soloist stopped inside this bar and has stayed silent up to now. The run of quiet frames
+			// reaches the present by construction: any other frame resets it.
+			const releaseBeat = (cursor - quietRun - startSeconds) / beatSeconds;
+			const release = config.reportReleases && previous?.kind === 'quiet' && heardPitch !== null && releaseBeat > EPSILON &&
+				quietRun + EPSILON >= SOLO_RELEASE_READING.breathSeconds
+				? Object.freeze({ beat: releaseBeat, midi: heardPitch }) : undefined;
+			// A soloist who has just stopped may be breathing before a pickup. Only a finished bar can call a rest.
+			if (!release && restSafe && quietRun + EPSILON >= beatSeconds && noteDensity < 0.5) return undefined;
+			if (bar.pitched + EPSILON < Math.max(policy.pitchHoldSeconds * 2, SOLO_EARLY_READING.minPitchedBeats * beatSeconds)) return undefined;
+			const register = percentile(bar.register, bar.pitched, 0.5);
+			const level = bar.rmsTotal / bar.pitched;
+			// The bar is ranked as if it carries on as it began. The feature itself claims only the notes heard.
+			const sample = { level, density: Math.min(1, noteDensity * barSeconds / heard), register };
+			const history = [...intensityHistory.slice(-(SOLO_INTENSITY_OBSERVATION.historyBars - 1)), sample];
+			const intensity = history.length >= SOLO_INTENSITY_OBSERVATION.minBars ? intensityAmong(history, sample) : undefined;
+			return Object.freeze({
+				version: 1, sessionId: config.sessionId, source: 'microphone', barIndex, provisional: true,
+				startSeconds, endSeconds: cursor, availableAtSeconds,
+				coverage, confidence, status: 'active', reason: 'observed_activity', attackCount: bar.attacks, noteDensity,
+				restBeats: restSafe ? Math.min(quietRun / beatSeconds, release ? SOLO_RELEASE_READING.maxRestBeats : Infinity) : 0,
+				registerCenter: register,
+				registerWidth: percentile(bar.register, bar.pitched, 0.9) - percentile(bar.register, bar.pitched, 0.1),
+				dynamicLevel: level,
+				feature: Object.freeze({
+					barIndex: barIndex + 1, observedAtBar: barIndex, source: 'microphone', confidence, noteDensity,
+					restBeats: restSafe ? Math.min(quietRun / beatSeconds, release ? SOLO_RELEASE_READING.maxRestBeats : Infinity) : 0,
+					...(intensity !== undefined ? { intensity } : {}), ...(release ? { release } : {})
+				})
+			});
+		}
 	};
 }

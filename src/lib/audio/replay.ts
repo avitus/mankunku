@@ -151,20 +151,22 @@ export async function replaySamples(
 	};
 }
 
-/**
- * Decode a Blob (e.g. from MediaRecorder) and replay it.
- *
- * Requires a BaseAudioContext — either pass one explicitly (preferred:
- * reuse the shared AudioContext) or one will be constructed with the
- * platform default rate.
- */
-export async function replayFromBlob(
-	blob: Blob,
-	audioCtx?: BaseAudioContext,
-	opts?: ReplayOptions
-): Promise<ReplayResult> {
-	const ctx = audioCtx ?? new (globalThis.AudioContext ?? globalThis.OfflineAudioContext)();
-	const arrayBuffer = await blob.arrayBuffer();
-	const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
-	return replayFromAudioBuffer(audioBuffer, opts);
+/** Decode a historical recording at the context rate. The creator owns cleanup. */
+export async function decodeRecordingBlob(blob: Blob, context?: BaseAudioContext): Promise<AudioBuffer> {
+	const bytes = await blob.arrayBuffer();
+	if (context) return context.decodeAudioData(bytes);
+	const Context = globalThis.AudioContext ??
+		(globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+	if (!Context) return new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+	const owned = new Context();
+	try {
+		return await owned.decodeAudioData(bytes);
+	} finally {
+		await owned.close();
+	}
+}
+
+/** Decode and replay a general audio blob at the supplied context's rate. */
+export async function replayFromBlob(blob: Blob, context?: BaseAudioContext, opts?: ReplayOptions): Promise<ReplayResult> {
+	return replayFromAudioBuffer(await decodeRecordingBlob(blob, context), opts);
 }

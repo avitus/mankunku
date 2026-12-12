@@ -1,3 +1,4 @@
+import { segmentPerformance } from '$lib/audio/segment-performance';
 import { describe, it, expect } from 'vitest';
 import { replayFromAudioBuffer } from '$lib/audio/replay';
 import {
@@ -1354,20 +1355,9 @@ describe('pitch replay regression: Blue Monk tied final note (concert C, 2026-07
 	// No backing track was used, so no bleed onsets.
 	async function detectFromFixture(): Promise<DetectedNote[]> {
 		const { readings, onsets, duration } = await replayFromAudioBuffer(loadFixture());
-		const baseOnsets = resolveOnsets(onsets, readings);
-		const articulationOnsets = findReArticulations(readings, baseOnsets);
-		const resolvedOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
-			readings,
-			resolvedOnsets,
-			duration,
-			undefined,
-			undefined,
-			undefined,
-			onsets,
-			undefined,
-			articulationOnsets
-		);
+		return segmentPerformance({
+			readings, duration, workletOnsets: onsets
+		}).detected;
 	}
 
 	it('captures the tied final E as a single sustained detected note', async () => {
@@ -1554,25 +1544,17 @@ describe('pitch replay regression: 2026-07-25 metronome-click / soft-tongue trio
 			// segmentNotes(…, worklet, bleed, articulations).
 			async function detectFromFixture(): Promise<DetectedNote[]> {
 				const { readings, onsets, duration } = await replayFromAudioBuffer(loadFixture());
-				const baseOnsets = resolveOnsets(onsets, readings);
 				const bleedOnsets = getMetronomeBleedOnsets(
 					c.recordingTransportSeconds,
 					TEMPO,
 					duration
 				);
-				const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-				const allOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-				return segmentNotes(
+				return segmentPerformance({
 					readings,
-					allOnsets,
 					duration,
-					undefined,
-					undefined,
-					undefined,
-					onsets,
-					bleedOnsets,
-					articulationOnsets
-				);
+					workletOnsets: onsets,
+					bleedOnsets
+				}).detected;
 			}
 
 			it('segments exactly the notes the user played — no merges, no click splits', async () => {
@@ -1665,21 +1647,13 @@ describe('pitch replay regression: Pent 1-3-2-5 latency-shifted final note (conc
 	// segmenting over the FULL capture duration (the fix under test).
 	async function detectFromFixture(): Promise<DetectedNote[]> {
 		const { readings, onsets, duration } = await replayFromAudioBuffer(loadFixture());
-		const baseOnsets = resolveOnsets(onsets, readings);
 		const bleedOnsets = getMetronomeBleedOnsets(rts, TEMPO, duration);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const allOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
+		return segmentPerformance({
 			readings,
-			allOnsets,
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			onsets,
-			bleedOnsets,
-			articulationOnsets
-		);
+			workletOnsets: onsets,
+			bleedOnsets
+		}).detected;
 	}
 
 	it('segments all four notes, with the final C past the notional phrase end', async () => {
@@ -1764,21 +1738,13 @@ describe('pitch replay regression: Climb to Five soft G3 re-articulation (concer
 		const { readings, onsets, duration } = await replayFromAudioBuffer(
 			makeFakeAudioBuffer(wav.channel, wav.sampleRate)
 		);
-		const baseOnsets = resolveOnsets(onsets, readings);
 		const bleedOnsets = getMetronomeBleedOnsets(RECORDING_TRANSPORT_SECONDS, TEMPO, duration);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const allOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		return segmentNotes(
+		return segmentPerformance({
 			readings,
-			allOnsets,
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			onsets,
-			bleedOnsets,
-			articulationOnsets
-		);
+			workletOnsets: onsets,
+			bleedOnsets
+		}).detected;
 	}
 
 	it('splits the legato-tongued G3 pair the player actually played', async () => {
@@ -1965,21 +1931,13 @@ describe('pitch replay regression: 2026-08-01 downbeat-kick pair (concert Bb)', 
 			const { readings, onsets, duration } = await replayFromAudioBuffer(
 				makeFakeAudioBuffer(wav.channel, wav.sampleRate)
 			);
-			const baseOnsets = resolveOnsets(onsets, readings);
 			const bleedOnsets = getMetronomeBleedOnsets(c.recordingTransportSeconds, TEMPO, duration);
-			const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-			const allOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-			return segmentNotes(
+			return segmentPerformance({
 				readings,
-				allOnsets,
 				duration,
-				undefined,
-				undefined,
-				undefined,
-				onsets,
-				bleedOnsets,
-				articulationOnsets
-			);
+				workletOnsets: onsets,
+				bleedOnsets
+			}).detected;
 		};
 	}
 
@@ -2142,20 +2100,12 @@ describe('pitch replay regression: pent run, metronome click on the held G (2026
 		const bleedOnsets = bleed
 			? getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, trimmed.duration)
 			: undefined;
-		const baseOnsets = resolveOnsets(trimmed.workletOnsets, trimmed.readings);
-		const articulationOnsets = findReArticulations(trimmed.readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
-			trimmed.readings,
-			onsets,
-			trimmed.duration,
-			undefined,
-			undefined,
-			undefined,
-			trimmed.workletOnsets,
-			bleedOnsets,
-			articulationOnsets
-		);
+		const { detected, articulationOnsets } = segmentPerformance({
+			readings: trimmed.readings,
+			duration: trimmed.duration,
+			workletOnsets: trimmed.workletOnsets,
+			bleedOnsets
+		});
 		return { trimmed, articulationOnsets, detected };
 	}
 
@@ -2291,21 +2241,13 @@ async function replayEarTrainingTake(
 	// used as exported, the clicks in every fixture sit 0.077–0.101 s after
 	// the grid: Tone's 0.1 s lookahead less the recorder's start delay.
 	const bleedOnsets = opts.bleedOnsets ?? getMetronomeBleedOnsets(transportSeconds, tempo, trimmed.duration);
-	const baseOnsets = resolveOnsets(trimmed.workletOnsets, trimmed.readings);
-	const articulationOnsets = findReArticulations(trimmed.readings, baseOnsets, bleedOnsets);
-	const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-	const detected = segmentNotes(
-		trimmed.readings,
-		onsets,
-		trimmed.duration,
-		undefined,
-		undefined,
-		undefined,
-		trimmed.workletOnsets,
+	const { detected, articulationOnsets } = segmentPerformance({
+		readings: trimmed.readings,
+		duration: trimmed.duration,
+		workletOnsets: trimmed.workletOnsets,
 		bleedOnsets,
-		articulationOnsets,
-		trimmed.weakReadings
-	);
+		weakReadings: trimmed.weakReadings
+	});
 	return { trimmed, articulationOnsets, detected };
 }
 
@@ -2340,10 +2282,13 @@ describe('pitch replay regression: Third–Fifth Rise — soprano semitone-bound
 	it('keeps the first held note whole from the saved readings', () => {
 		const { readings, rawWorkletOnsets, weakReadings } = json.detection;
 		const bleed = getMetronomeBleedOnsets(transportSeconds, tempo, json.audio.duration);
-		const base = resolveOnsets(rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		expectTwoNotes(segmentNotes(readings, [...base, ...articulation].sort((a, b) => a - b),
-			json.audio.duration, undefined, undefined, undefined, rawWorkletOnsets, bleed, articulation, weakReadings));
+		expectTwoNotes(segmentPerformance({
+			readings,
+			duration: json.audio.duration,
+			workletOnsets: rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings
+		}).detected);
 	});
 
 	for (const live of [false, true]) {
@@ -3175,21 +3120,13 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs in Deep Pra
 		const readings = raw.readings.map(restamp);
 		const weakReadings = raw.weakReadings.map(restamp);
 		const bleedOnsets = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, raw.duration);
-		const baseOnsets = resolveOnsets(raw.onsets, readings);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			onsets,
-			raw.duration,
-			undefined,
-			undefined,
-			undefined,
-			raw.onsets,
+			duration: raw.duration,
+			workletOnsets: raw.onsets,
 			bleedOnsets,
-			articulationOnsets,
-			weak ? weakReadings : undefined
-		);
+			weakReadings: weak ? weakReadings : undefined
+		});
 		const score = runScorePipeline({
 			detected,
 			phrase: expectedPhrase,
@@ -3809,21 +3746,9 @@ describe('pitch replay regression: Honeysuckle Rose — a cracked attack shifted
 		const readings = raw.readings.map(restamp);
 		const weakReadings = raw.weakReadings.map(restamp);
 		const bleedOnsets = getMetronomeBleedOnsets(take.transportSeconds, TEMPO, raw.duration);
-		const baseOnsets = resolveOnsets(raw.onsets, readings);
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(
-			readings,
-			onsets,
-			raw.duration,
-			undefined,
-			undefined,
-			undefined,
-			raw.onsets,
-			bleedOnsets,
-			articulationOnsets,
-			weakReadings
-		);
+		const { detected } = segmentPerformance({
+			readings, duration: raw.duration, workletOnsets: raw.onsets, bleedOnsets, weakReadings
+		});
 		const score = runScorePipeline({
 			detected,
 			phrase: phraseFor(take),
@@ -4225,19 +4150,13 @@ describe('pitch replay regression: Up to the Seventh — a tongued D3 pair under
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, duration);
 		const base = resolveOnsets(json.detection.rawWorkletOnsets, readings);
 		expect(base).toEqual([json.detection.rawWorkletOnsets[0]]);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected, articulationOnsets: articulation } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			json.detection.rawWorkletOnsets,
-			bleed,
-			articulation,
-			json.detection.weakReadings
-		);
+			workletOnsets: json.detection.rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings: json.detection.weakReadings
+		});
 		expect(detected.map((n) => n.midi)).toEqual([50, 50, 52, 55]);
 		expect(articulation).toHaveLength(1);
 		expect(articulation[0]).toBeGreaterThan(0.88);
@@ -4380,20 +4299,13 @@ describe('pitch replay regression: Slow Climb to the Third — an E3 locked on i
 		const readings: PitchReading[] = json.detection.readings;
 		const duration: number = json.audio.duration;
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, duration);
-		const base = resolveOnsets(json.detection.rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			json.detection.rawWorkletOnsets,
-			bleed,
-			articulation,
-			json.detection.weakReadings
-		);
+			workletOnsets: json.detection.rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings: json.detection.weakReadings
+		});
 		expect(detected.map((n) => n.midi)).toEqual([50, 64, 54]);
 		const e = inE(readings);
 		expect(e.filter((r) => r.octaveUp).length / e.length).toBeLessThan(0.2);
@@ -4535,20 +4447,13 @@ describe('pitch replay regression: Little Cry — a breathy F whose warmup windo
 		const readings: PitchReading[] = json.detection.readings;
 		const duration: number = json.audio.duration;
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, duration);
-		const base = resolveOnsets(json.detection.rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			json.detection.rawWorkletOnsets,
-			bleed,
-			articulation,
-			json.detection.weakReadings
-		);
+			workletOnsets: json.detection.rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings: json.detection.weakReadings
+		});
 		expect(detected.map((n) => n.midi)).toEqual([53, 51, 53, 51, 46]);
 		expect(score(detected).notesHit).toBe(5);
 	});
@@ -4641,20 +4546,13 @@ describe('pitch replay regression: Pent Turn / Syncopated missed opening C (2026
 		const json = readJson();
 		const readings = json.detection.readings;
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, 100, json.audio.duration);
-		const base = resolveOnsets(json.detection.rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
-			json.audio.duration,
-			undefined,
-			undefined,
-			undefined,
-			json.detection.rawWorkletOnsets,
-			bleed,
-			articulation,
-			json.detection.weakReadings
-		);
+			duration: json.audio.duration,
+			workletOnsets: json.detection.rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings: json.detection.weakReadings
+		});
 		expect(detected[0].midi).toBe(60);
 		expect(score(detected).notesHit).toBe(4);
 	});
@@ -4752,20 +4650,13 @@ describe('pitch replay regression: Root–Flat Third — an Ab3 whose attack and
 		const readings: PitchReading[] = json.detection.readings;
 		const duration: number = json.audio.duration;
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, duration);
-		const base = resolveOnsets(json.detection.rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			json.detection.rawWorkletOnsets,
-			bleed,
-			articulation,
-			json.detection.weakReadings
-		);
+			workletOnsets: json.detection.rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings: json.detection.weakReadings
+		});
 		expect(detected.map((n) => n.midi)).toEqual([53, 68]);
 		const ab = inAb(readings);
 		expect(ab.filter((r) => r.midi === 68).length).toBe(36);
@@ -4920,20 +4811,13 @@ describe('pitch replay regression: Through the Blue to the Root — a tongued D3
 		const { readings, rawWorkletOnsets, weakReadings } = json.detection;
 		const duration: number = json.audio.duration;
 		const bleed = getMetronomeBleedOnsets(TRANSPORT_SECONDS, TEMPO, duration);
-		const base = resolveOnsets(rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(
+		const { detected } = segmentPerformance({
 			readings,
-			[...base, ...articulation].sort((a, b) => a - b),
 			duration,
-			undefined,
-			undefined,
-			undefined,
-			rawWorkletOnsets,
-			bleed,
-			articulation,
+			workletOnsets: rawWorkletOnsets,
+			bleedOnsets: bleed,
 			weakReadings
-		);
+		});
 		expect(detected.map((n) => n.midi)).toEqual([50, 50, 52, 55, 57]);
 	});
 
@@ -5012,10 +4896,13 @@ describe('pitch replay regression: Blue Note Drop — F3 stops before the tracki
 	it('recovers the repeat from the saved readings', () => {
 		const { readings, rawWorkletOnsets, weakReadings } = json.detection;
 		const bleed = getMetronomeBleedOnsets(transportSeconds, tempo, json.audio.duration);
-		const base = resolveOnsets(rawWorkletOnsets, readings);
-		const articulation = findReArticulations(readings, base, bleed);
-		const detected = segmentNotes(readings, [...base, ...articulation].sort((a, b) => a - b),
-			json.audio.duration, undefined, undefined, undefined, rawWorkletOnsets, bleed, articulation, weakReadings);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: json.audio.duration,
+			workletOnsets: rawWorkletOnsets,
+			bleedOnsets: bleed,
+			weakReadings
+		});
 		expect(detected.map((n) => n.midi)).toEqual([55, 53, 53]);
 		const score = scoreOf(detected);
 		expect(score.notesHit).toBe(3);
@@ -5117,10 +5004,13 @@ describe('pitch replay regression: 2026-11-15 soft swung-eighth repeats (concert
 		it('recovers the repeat from the saved readings', () => {
 			const { readings, rawWorkletOnsets, weakReadings } = json.detection;
 			const bleed = getMetronomeBleedOnsets(transportSeconds, tempo, json.audio.duration);
-			const base = resolveOnsets(rawWorkletOnsets, readings);
-			const articulation = findReArticulations(readings, base, bleed);
-			const detected = segmentNotes(readings, [...base, ...articulation].sort((a, b) => a - b),
-				json.audio.duration, undefined, undefined, undefined, rawWorkletOnsets, bleed, articulation, weakReadings);
+			const { detected } = segmentPerformance({
+				readings,
+				duration: json.audio.duration,
+				workletOnsets: rawWorkletOnsets,
+				bleedOnsets: bleed,
+				weakReadings
+			});
 			expect(detected.map((n) => n.midi)).toEqual(midis);
 			const score = scoreOf(detected);
 			expect(score.notesHit).toBe(5);
@@ -5163,10 +5053,13 @@ describe('pitch replay regression: Climb to Five — written D repeat (2026-11-2
 
 	it('reproduces the saved 2/4 score from the original readings', () => {
 		const { readings, rawWorkletOnsets, weakReadings } = take.detection;
-		const base = resolveOnsets(rawWorkletOnsets, readings);
-		const attacks = findReArticulations(readings, base, backingBleedOnsets);
-		const detected = segmentNotes(readings, [...base, ...attacks].sort((a, b) => a - b),
-			take.audio.duration, undefined, undefined, undefined, rawWorkletOnsets, backingBleedOnsets, attacks, weakReadings);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: take.audio.duration,
+			workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets,
+			weakReadings
+		});
 		expect(detected.map(note => note.midi)).toEqual([58, 48, 62]);
 		expect(detected).toEqual(take.scoring.savedDetectedNotes);
 		expect(score(detected, readings)).toEqual(take.scoring.savedScore);

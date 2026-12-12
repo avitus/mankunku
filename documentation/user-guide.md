@@ -24,7 +24,7 @@ This is the call-and-response loop.
 ### The flow, beat by beat
 
 1. **Pick up your horn.** The page is deliberately bare — today's key and scale, one big button, and a score. Nothing to configure at the last second.
-2. **Press the big button once.** That starts a *loop*, not a single phrase. After a bar of click, the app plays a phrase through your speakers (or headphones) with the metronome ticking underneath, then hands the beat to you, then scores you, then goes straight into the next one. You press the button again (it turns red while the loop runs) when you want out.
+2. **Press Start practice.** The button becomes available when the phrase and audio engine are ready. After a bar of click, the app plays a phrase, listens for your answer, scores it and moves to the next phrase. Press **Pause practice** to stop the loop, including while the instrument or microphone is starting.
 3. **Listen all the way through.** Don't start playing along. The phrase usually sits inside one or two bars; let the whole thing land in your ear before you reach for it. There is **no sheet music on this page** — that's the point. It's ear training, not reading.
 4. **Play it back.** When the phrase finishes, the metronome keeps going so you have a beat to lean on — there's no count-off; the click you were listening to is the one you come in on. Come in when you're ready: the mic is already open when your turn starts, so your first note's attack is always captured cleanly, and the take is trimmed back to just before your entrance, so your reaction time is discarded rather than scored. (The trim looks for your *playing* — the click's faint ring in an otherwise quiet room is ignored, so it can't be mistaken for your first note.)
 5. **Stop playing.** After about two seconds of silence, the app decides you're done.
@@ -236,6 +236,12 @@ The longer answer is in [The Daily Key](./architecture/tonality-system.md).
 The **Licks** page is your practice book. It shows the licks *you* are working with — the ones you’ve written in the editor, recorded, or stolen from the community. The hundreds of curated ear-training licks the app uses to feed Side A live behind the scenes; the Licks page is for your stuff. (An empty book says so, with a button to add your first lick.)
 
 The Studio Library opens in **Compact** view with **20** licks per page. Choose **Cards** for a roomier layout. Page-size choices (**20**, **40**, or **All**) appear only when more than 20 licks match; page navigation appears only when those results span multiple pages. Search and filters apply to the whole collection before paging; the sidebar can show just the practice set, needs-setup licks, or other licks.
+
+### Find a line from a recorded solo
+
+Open the [Lick Browser](/lickbrowser) and choose the progression you want to practice. The browser searches the Weimar Jazz Database across keys. To narrow the results, choose an **Artist** and select **Find licks**. On first opening, **Loading collection…** stays visible while the browser prepares the excerpts and their notation. Each result names the performer, tune, source bar and tempo. The chart follows your instrument and range settings.
+
+Listen at the original speed, 75% or 50%. Playback keeps the soloist’s measured timing, so you can hear how a phrase sits against the beat while reading the fitted notation. Select **Steal** to add an editable, attributed copy to your book. If your account’s licks could not load, select **Try again** before saving. A successful copy opens through **View lick** and stays in your book after reload.
 
 ### Three sections
 

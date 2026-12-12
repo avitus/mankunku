@@ -11,6 +11,7 @@
  * read-side queries the /progress page draws from the summaries.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createCloudState, mockSupabaseFromCloud, peek } from '../helpers/cloud-sync-mocks';
 import type { DailySummary, SessionResult, UserProgress } from '$lib/types/progress';
 import type { Grade } from '$lib/types/scoring';
 import type { LickPracticeSessionLogEntry } from '$lib/persistence/lick-practice-sessions';
@@ -592,6 +593,59 @@ describe('end-to-end session→summary flow', () => {
 		expect(summary.earTrainingSessions).toBe(3);
 		expect(summary.lickPracticeSessions).toBe(4);
 		expect(summary.sessionCount).toBe(7);
+	});
+
+	it('combines two browsers and replays their incremental and final reports exactly once', async () => {
+		const date = '2025-06-18';
+		const timestamp = new Date(date + 'T12:00').getTime();
+		const ears = Array.from({ length: 30 }, () => makeEarSession({ timestamp }));
+		const cloud = createCloudState();
+		const owner = 'practice-test';
+		const client = mockSupabaseFromCloud(cloud, { auth: { userId: owner } }) as Parameters<typeof historyModule.flushDailySummariesToCloud>[0];
+		async function openBrowser() {
+			store.clear();
+			vi.resetModules();
+			const ns = await import('$lib/persistence/namespace');
+			const { save } = await import('$lib/persistence/storage');
+			ns.setActiveUid(owner);
+			save('progress', { sessions: ears });
+			historyModule = await import('$lib/state/history.svelte');
+			sessionsModule = await import('$lib/persistence/lick-practice-sessions');
+		}
+		function write(workout: string, progression: ChordProgressionType, attempts: number) {
+			sessionsModule.upsertLickPracticeSession(makeLickEntry({
+				id: workout + '-' + progression, progressionType: progression,
+				timestamp, elapsedMinutes: 4, keys: Array.from({ length: attempts }, () => ({}))
+			}));
+			return historyModule.recomputeDailySummary(date)!;
+		}
+		await openBrowser();
+		const partial = JSON.parse(JSON.stringify(write('first', 'blues', 2))) as DailySummary;
+		write('first', 'blues', 5);
+		const first = write('first', 'minor-vamp', 4);
+		expect(first).toMatchObject({ sessionCount: 39, practiceMinutes: 19 });
+		await historyModule.flushDailySummariesToCloud(client);
+
+		// A second browser has hydrated the same ear sessions but has its own lick log.
+		await openBrowser();
+		const second = JSON.parse(JSON.stringify(write('second', 'blues', 12))) as DailySummary;
+		expect(second).toMatchObject({ sessionCount: 42, practiceMinutes: 19 });
+		const combined = { earTrainingSessions: 30, lickPracticeSessions: 21, sessionCount: 51, practiceMinutes: 23 };
+		await historyModule.flushDailySummariesToCloud(client);
+		expect(peek(cloud, 'daily_summaries')).toMatchObject([{ user_id: owner, session_count: 51, practice_minutes: 23 }]);
+		for (const replay of [first, partial, first, second]) {
+			historyModule.reconcileCloudSummaries([replay]);
+			expect(historyModule.dailySummaries[0]).toMatchObject(combined);
+		}
+		expect(write('second', 'blues', 12)).toMatchObject(combined);
+		await historyModule.flushDailySummariesToCloud(client);
+		expect(peek(cloud, 'daily_summaries')[0]).toMatchObject({ session_count: 51, practice_minutes: 23 });
+		// With the detailed log gone, a reload and stale cloud replay keep the union.
+		sessionsModule.clearLickPracticeSessions();
+		vi.resetModules();
+		historyModule = await import('$lib/state/history.svelte');
+		historyModule.reconcileCloudSummaries([partial]);
+		expect(historyModule.recomputeDailySummary(date)).toMatchObject(combined);
 	});
 
 	it('multiple sessions same day: each upserts under its own id, totals stack', () => {

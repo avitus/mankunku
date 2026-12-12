@@ -9,6 +9,7 @@ import type { ListeningTuneSession } from './listening-tunes';
  * preserves intro/repeat/ending identity, including repeated section labels.
  */
 export function listeningScoreBars(session: ListeningTuneSession): readonly (number | null)[] {
+	if (session.performedScore) return session.bars.map(bar => bar.barIndex);
 	const flat = flattenTune(session.tune, { expandRepeats: true });
 	const laterPassStart = flat.totalBars - session.chorusBars;
 	return session.bars.map(({ context }, i) => {

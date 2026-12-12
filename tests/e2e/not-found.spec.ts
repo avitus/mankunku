@@ -39,8 +39,10 @@ test.describe('404 page', () => {
 	});
 
 	test('Back to Home leaves the not-found page for the home page', async ({ page }) => {
-		await page.goto('/also/not/here');
-		await expect(page.getByText("There's nothing at")).toContainText('/also/not/here');
+		const response = await page.goto('/library');
+		expect(response?.status()).toBe(404);
+		expect(response?.request().redirectedFrom()).toBeNull();
+		await expect(page.getByText("There's nothing at")).toContainText('/library');
 		await page.getByRole('link', { name: 'Back to Home' }).click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.locator('main')).toBeVisible();

@@ -2,6 +2,7 @@ import { openTuneSettings, setTuneTempo } from './fixtures/tune-setup';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedTunes, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
+import { backingSampleSeconds, stubAudibleBackingSamples } from './fixtures/audio';
 import { MANKUNKU_BLUES } from '../../src/lib/data/tunes';
 
 test('settings omits the retired arrangement selector for returning devices', async ({ page }, info) => {
@@ -30,17 +31,21 @@ test(`normal ${style} ${keyboard} completes a whole Blues with continuous native
  requireRealtimeAudio(page);
  test.setTimeout(150_000);
  await seedStorage(page, { settings: { ...SETTINGS_ONBOARDED, backingTrackEnabled: true, backingInstrument: keyboard, instrumentId: 'piano' }, 'tour-state': TOUR_DISMISSED });
+ // Keep the native players and bundled drums; make the remote pitched bank deterministic.
+ await stubAudibleBackingSamples(page);
  await seedTunes(page, [{ ...MANKUNKU_BLUES, id: 'e2e-release-blues', title: 'Release Blues', source: 'user', backingStyle: style }]);
  await seedStorage(page, { 'tune-practice-choruses': 2 });
  await page.addInitScript(() => {
-  const evidence = { starts: [] as number[], peak: 0, excluded: [] as { when: number; frames: number; offline: boolean }[] };
+  const evidence = { starts: [] as number[], durations: new Set<number>(), peak: 0, excluded: [] as { when: number; frames: number; offline: boolean }[] };
   Object.assign(window, { __releaseAudio: evidence });
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (...args) {
    // Observe sounding-context sample starts, excluding native capability tests
    // and Tone's tiny control buffers started at time zero during initialization.
    const when = args[0] ?? this.context.currentTime;
-   if (this.context instanceof AudioContext && (this.buffer?.length ?? 0) > 128 && when > 0) evidence.starts.push(when);
+   if (this.context instanceof AudioContext && (this.buffer?.length ?? 0) > 128 && when > 0) {
+    evidence.starts.push(when); evidence.durations.add(this.buffer!.duration);
+   }
    else if (evidence.excluded.length < 32) evidence.excluded.push({ when, frames: this.buffer?.length ?? 0, offline: this.context instanceof OfflineAudioContext });
    return Reflect.apply(start, this, args);
   };
@@ -70,11 +75,13 @@ test(`normal ${style} ${keyboard} completes a whole Blues with continuous native
  await expect(page.getByText(/Solo 2/).first()).toBeVisible({ timeout: 50_000 });
  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 35_000 });
  const observed = await page.evaluate(() => {
-  const e = (window as unknown as { __releaseAudio: { starts: number[]; peak: number; excluded: unknown[] } }).__releaseAudio;
-  return { starts: e.starts, peak: e.peak, excluded: e.excluded };
+  const e = (window as unknown as { __releaseAudio: { starts: number[]; durations: Set<number>; peak: number; excluded: unknown[] } }).__releaseAudio;
+  return { starts: e.starts, durations: [...e.durations], peak: e.peak, excluded: e.excluded };
  });
  await info.attach('normal-playback-native-evidence', { body: JSON.stringify({ style, keyboard, ...observed }), contentType: 'application/json' });
  expect(observed.peak).toBeGreaterThan(.001);
+ expect(observed.durations).toContain(backingSampleSeconds.bass);
+ expect(observed.durations).toContain(backingSampleSeconds[keyboard]);
  const starts = observed.starts.sort((a,b) => a-b);
  console.log('NORMAL_AUDIO', JSON.stringify({ style, keyboard, peak: observed.peak, count: starts.length, first: starts.slice(0,8), last: starts.at(-1), excluded: observed.excluded, gaps: starts.slice(1).flatMap((t,i) => t-starts[i]>=2 ? [{index:i,from:starts[i],to:t}] : []) }));
  expect(starts.length).toBeGreaterThan(250);

@@ -1,0 +1,32 @@
+{
+  "local": {
+    "claude/branch-cleanup-030733": "1aa9cefc1f0605989192898690b7b128d7d51517",
+    "claude/chord-editing-input-cc0dd5": "58875fe01b9bfd4d0dbccc0c98b25344efdd51b1",
+    "claude/deep-lick-practice-flow-05980d": "d4f32010f751d3e4eec23d13f129a1c180e17ff4",
+    "claude/lick-practice-settings-persist-eea124": "70204e9f2428824c5a9f11c9422d2fd00565652e",
+    "claude/local-main-merge-conflict-e52c20": "9f3bd8787ab4b03ec9c382bd7c9b7c2f5dfe19e4",
+    "claude/mankunku-audio-pipeline-review-de68fd": "2e10f1c5e89ca214569575d1a42008495870ffe7",
+    "claude/melody-volume-tune-playback-f15981": "f6ea71cdd56c7866b5c6bb1257c8c4c4f94eab02",
+    "claude/organic-traffic-signups-investigation-9ae52f": "e07ec388a2436959345b21204fdc8d523a615f60",
+    "claude/pr-review-merge-f68c95": "1aa9cefc1f0605989192898690b7b128d7d51517",
+    "claude/supabase-logs-analysis-cd9b64": "2e10f1c5e89ca214569575d1a42008495870ffe7",
+    "codex/admin-active-users": "a525504eae20f4d6d4994cf06a831b826e656b25",
+    "codex/fix-lick-sample-pitch": "ca828c3000f2fb84d8405719f99d06e5b04bc22c",
+    "codex/four-bar-heads": "7de8064a9029da27eb98bd4853bd371600dcab71",
+    "codex/head-return-chords": "7de8064a9029da27eb98bd4853bd371600dcab71",
+    "codex/lick-naming-flow": "bcbd1e50e2ccbb105cc9c0be2fbf6a65ba6abfb6",
+    "codex/microphone-scoring": "0d577169db57cc96e678c5d56f290c8cb4df3d3a",
+    "codex/pr308-review": "a525504eae20f4d6d4994cf06a831b826e656b25",
+    "codex/remove-musicality-settings-selector": "3384550c1f6979541bc671f3f95a87c75d209bea",
+    "codex/shared-audio-mixer-dev": "1a540763d6a20ab19e54279a3d447d2cc041fbd3",
+    "codex/tune-head-rests": "a281882d17f97861b65f5a72999c1289a05ef47a"
+  },
+  "origin": {
+    "codex/ear-training-concert-voices": "d0092b02e3e3ebb9542dbf878a65d049e593acb8",
+    "codex/harmonic-analysis": "77d184b4387c55e5e48406f11f77076be40ed77a",
+    "codex/production-room-cancellation": "b95d34c1df94f3ccd7a2cea305300c3a43c47b44",
+    "codex/reuse-room-calibration": "780190c44660620a7cc333a268263024b3239a4a",
+    "codex/short-listen-verification": "5e9d0363bb1a75172419232d39984e754f2a2bf7",
+    "codex/speaker-listen-verification": "4d1d7f86457c335478293b4e103ffe5a928f6be5"
+  }
+}

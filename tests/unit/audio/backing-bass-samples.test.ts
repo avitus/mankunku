@@ -73,8 +73,8 @@ describe('Smolken Pizzicato source region selection', () => {
 		}
 	});
 	it('selects exactly one source sample per note at every key and velocity, including complete RR cycles', () => {
-		const preset = fixture();
-		normalizeBackingBassPreset(preset);
+		const preset = fixture(true);
+		expect(normalizeBackingBassPresetWithStatus(preset, true).recognized).toBe(true);
 		expect(preset.groups).toHaveLength(23);
 		expect(sourceRegions).toHaveLength(91);
 		for (let note = 28; note <= 55; note++) for (let velocity = 0; velocity <= 127; velocity++) {
@@ -127,7 +127,7 @@ describe('Smolken Pizzicato source region selection', () => {
 			const preset = fixture();
 			preset.samples.baseUrl = url;
 			const before = structuredClone(preset);
-			expect(normalizeBackingBassPreset(preset)).toBe(false);
+			expect(normalizeBackingBassPresetWithStatus(preset, true)).toEqual({ recognized: false, changed: false });
 			expect(preset).toEqual(before);
 		});
 

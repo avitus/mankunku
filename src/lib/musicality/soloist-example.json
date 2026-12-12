@@ -1,0 +1,591 @@
+{
+  "id": "synthetic-sax-1",
+  "revision": "94381cfc",
+  "tempo": 120,
+  "beatsPerBar": 4,
+  "notes": [
+    {
+      "beat": 0.5,
+      "beats": 1,
+      "midi": 62
+    },
+    {
+      "beat": 2,
+      "beats": 1.5,
+      "midi": 65
+    },
+    {
+      "beat": 4,
+      "beats": 0.47,
+      "midi": 67
+    },
+    {
+      "beat": 4.5,
+      "beats": 0.47,
+      "midi": 69
+    },
+    {
+      "beat": 5,
+      "beats": 0.47,
+      "midi": 71
+    },
+    {
+      "beat": 5.5,
+      "beats": 0.47,
+      "midi": 74
+    },
+    {
+      "beat": 6,
+      "beats": 0.47,
+      "midi": 72
+    },
+    {
+      "beat": 6.5,
+      "beats": 0.47,
+      "midi": 71
+    },
+    {
+      "beat": 7,
+      "beats": 0.47,
+      "midi": 69
+    },
+    {
+      "beat": 7.5,
+      "beats": 0.47,
+      "midi": 67
+    },
+    {
+      "beat": 8,
+      "beats": 0.47,
+      "midi": 64
+    },
+    {
+      "beat": 8.5,
+      "beats": 0.47,
+      "midi": 67
+    },
+    {
+      "beat": 9,
+      "beats": 0.47,
+      "midi": 69
+    },
+    {
+      "beat": 9.5,
+      "beats": 0.47,
+      "midi": 71
+    },
+    {
+      "beat": 10,
+      "beats": 0.47,
+      "midi": 72
+    },
+    {
+      "beat": 10.5,
+      "beats": 0.47,
+      "midi": 74
+    },
+    {
+      "beat": 11,
+      "beats": 0.47,
+      "midi": 71
+    },
+    {
+      "beat": 11.5,
+      "beats": 0.47,
+      "midi": 67
+    },
+    {
+      "beat": 12,
+      "beats": 0.8,
+      "midi": 64
+    },
+    {
+      "beat": 13.5,
+      "beats": 0.8,
+      "midi": 67
+    },
+    {
+      "beat": 16,
+      "beats": 8,
+      "midi": 69
+    },
+    {
+      "beat": 32.5,
+      "beats": 0.65,
+      "midi": 65
+    },
+    {
+      "beat": 33.5,
+      "beats": 0.65,
+      "midi": 69
+    },
+    {
+      "beat": 36.5,
+      "beats": 0.65,
+      "midi": 67
+    },
+    {
+      "beat": 37.5,
+      "beats": 0.65,
+      "midi": 71
+    },
+    {
+      "beat": 40,
+      "beats": 2,
+      "midi": 72
+    },
+    {
+      "beat": 42.5,
+      "beats": 0.75,
+      "midi": 67
+    },
+    {
+      "beat": 44,
+      "beats": 3,
+      "midi": 69
+    }
+  ],
+  "isolated": [
+    {
+      "status": "unknown",
+      "reason": "missing_frames",
+      "attacks": 2,
+      "availableSeconds": 2.004,
+      "register": null
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 8,
+      "availableSeconds": 4.004,
+      "register": 71
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 8,
+      "availableSeconds": 6.004,
+      "register": 71
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 2,
+      "availableSeconds": 8.004,
+      "register": 67
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 1,
+      "availableSeconds": 10.004,
+      "register": 69
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 0,
+      "availableSeconds": 12.004,
+      "register": 69
+    },
+    {
+      "status": "resting",
+      "reason": "observed_rest",
+      "attacks": 0,
+      "availableSeconds": 14.004,
+      "register": null
+    },
+    {
+      "status": "resting",
+      "reason": "observed_rest",
+      "attacks": 0,
+      "availableSeconds": 16.004,
+      "register": null
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 2,
+      "availableSeconds": 18.004,
+      "register": 65
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 2,
+      "availableSeconds": 20.004,
+      "register": 67
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 2,
+      "availableSeconds": 22.004,
+      "register": 72
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 1,
+      "availableSeconds": 24.004,
+      "register": 69
+    }
+  ],
+  "withSchedule": [
+    {
+      "status": "unknown",
+      "reason": "missing_frames",
+      "attacks": 0,
+      "availableSeconds": 2.004,
+      "register": null
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 1,
+      "availableSeconds": 4.004,
+      "register": null
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 0,
+      "availableSeconds": 6.004,
+      "register": null
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 1,
+      "availableSeconds": 8.004,
+      "register": 67
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 1,
+      "availableSeconds": 10.004,
+      "register": null
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 0,
+      "availableSeconds": 12.004,
+      "register": null
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 0,
+      "availableSeconds": 14.004,
+      "register": null
+    },
+    {
+      "status": "resting",
+      "reason": "observed_rest",
+      "attacks": 0,
+      "availableSeconds": 16.004,
+      "register": null
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 2,
+      "availableSeconds": 18.004,
+      "register": 65
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 1,
+      "availableSeconds": 20.004,
+      "register": 67
+    },
+    {
+      "status": "unknown",
+      "reason": "backing_ambiguity",
+      "attacks": 2,
+      "availableSeconds": 22.004,
+      "register": null
+    },
+    {
+      "status": "active",
+      "reason": "observed_activity",
+      "attacks": 1,
+      "availableSeconds": 24.004,
+      "register": 69
+    }
+  ],
+  "receipts": [
+    {
+      "source": 2,
+      "target": 4,
+      "receivedSeconds": 4.004
+    },
+    {
+      "source": 3,
+      "target": 5,
+      "receivedSeconds": 6.004
+    },
+    {
+      "source": 4,
+      "target": 6,
+      "receivedSeconds": 8.004
+    },
+    {
+      "source": 5,
+      "target": 7,
+      "receivedSeconds": 10.004
+    },
+    {
+      "source": 6,
+      "target": 8,
+      "receivedSeconds": 12.004
+    },
+    {
+      "source": 7,
+      "target": 9,
+      "receivedSeconds": 14.004
+    },
+    {
+      "source": 8,
+      "target": 10,
+      "receivedSeconds": 16.004
+    },
+    {
+      "source": 9,
+      "target": 11,
+      "receivedSeconds": 18.004
+    },
+    {
+      "source": 10,
+      "target": 12,
+      "receivedSeconds": 20.004
+    }
+  ],
+  "events": {
+    "neutral": [
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 8,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 2,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 5,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 3
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 13,
+        "commentary": 1
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 13,
+        "commentary": 1
+      },
+      {
+        "bass": 5,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 1
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 3
+      },
+      {
+        "bass": 5,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      }
+    ],
+    "responsive": [
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 8,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 2,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 13,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 13,
+        "commentary": 2
+      },
+      {
+        "bass": 5,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 2
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 3
+      },
+      {
+        "bass": 5,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      }
+    ],
+    "with-schedule": [
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 8,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 2,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 5,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 3
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 13,
+        "commentary": 1
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 13,
+        "commentary": 1
+      },
+      {
+        "bass": 5,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 1
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 7,
+        "commentary": 3
+      },
+      {
+        "bass": 5,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 1,
+        "timekeeping": 12,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 11,
+        "commentary": 0
+      },
+      {
+        "bass": 4,
+        "piano": 0,
+        "timekeeping": 7,
+        "commentary": 0
+      }
+    ]
+  }
+}

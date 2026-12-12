@@ -2,6 +2,9 @@ import type { SampleLoader, SampleLoaderLoadOptions, SmplrPreset, Storage } from
 import { prepareBackingPianoSample } from './backing-piano-samples';
 import { normalizeBackingBassPreset } from './backing-bass-samples';
 
+// Keep samples out of the browser’s connection queue until they have a transfer slot.
+const MAX_ACTIVE_SAMPLES = 6;
+
 /**
  * smplr 1.0's default loader selects codecs from media/UA hints and silently
  * omits decode failures. Pitched readiness needs actual decoded samples:
@@ -9,8 +12,69 @@ import { normalizeBackingBassPreset } from './backing-bass-samples';
  * Use the public SampleLoader contract so live and offline rendering share
  * the same capability check without changing browser globals or instruments.
  */
-export function createBackingSampleLoader(context: BaseAudioContext, storage?: Storage): SampleLoader {
+export function createBackingSampleLoader(context: BaseAudioContext, storage?: Storage, signal?: AbortSignal): SampleLoader {
 	const decoded = new Map<string, Promise<AudioBuffer>>();
+	const waiting: Array<() => void> = [];
+	let active = 0;
+	let stalled = 0;
+	signal?.addEventListener('abort', () => {
+		for (const wake of waiting.splice(0)) wake();
+	}, { once: true });
+
+	/** Admit one transfer, then bound its network read and decoding with the same deadline. */
+	async function fetchSample(url: string): Promise<AudioBuffer> {
+		// Start the per-file deadline only after admission. Different presets
+		// using this loader share capacity, including codec fallbacks and retries.
+		signal?.throwIfAborted();
+		if (stalled === MAX_ACTIVE_SAMPLES) throw new Error('Backing transfers stalled');
+		if (active < MAX_ACTIVE_SAMPLES) active++;
+		else {
+			await new Promise<void>(resolve => waiting.push(resolve));
+			if (stalled === MAX_ACTIVE_SAMPLES) throw new Error('Backing transfers stalled');
+			signal?.throwIfAborted();
+		}
+		const controller = new AbortController();
+		let timedOut = false;
+		let deadline: ReturnType<typeof setTimeout> | undefined;
+		let cancel: (() => void) | undefined;
+		const timeout = new Promise<never>((_, reject) => {
+			if (signal) {
+				cancel = () => { controller.abort(); reject(signal.reason); };
+				signal.addEventListener('abort', cancel, { once: true });
+			}
+			deadline = setTimeout(() => {
+				timedOut = true;
+				stalled++;
+				if (stalled === MAX_ACTIVE_SAMPLES) {
+					for (const wake of waiting.splice(0)) wake();
+				}
+				reject(new Error('Backing sample timed out'));
+				controller.abort();
+			}, 15_000);
+		});
+		const transfer = (async () => {
+			const response = await (storage ? storage.fetch(url) : fetch(url, { signal: controller.signal }));
+			controller.signal.throwIfAborted(); // Storage.fetch cannot itself take an abort signal.
+			if (response.status < 200 || response.status >= 300) throw new Error(`Sample HTTP ${response.status}`);
+			const bytes = await response.arrayBuffer();
+			controller.signal.throwIfAborted();
+			const buffer = await context.decodeAudioData(bytes);
+			if (!buffer.length || !buffer.numberOfChannels) throw new Error('Empty decoded sample');
+			return buffer;
+		})().finally(() => {
+			// An uncancellable storage read still owns its slot after the caller times out.
+			if (timedOut) stalled--;
+			const next = waiting.shift();
+			if (next) next();
+			else active--;
+		});
+		return Promise.race([timeout, transfer]).finally(() => {
+			clearTimeout(deadline);
+			if (cancel) signal?.removeEventListener('abort', cancel);
+		});
+	}
+
+	/** Share pending and successful decodes by URL, removing failed entries so callers can retry. */
 	async function decode(rawUrl: string): Promise<AudioBuffer> {
 		// smplr sample names contain literal sharps/spaces (e.g. "PP D#0").
 		// Match its load-audio path normalization before cache lookup/fetch;
@@ -18,18 +82,7 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 		const url = rawUrl.replace(/#/g, '%23').replace(/ /g, '%20').replace(/([^:]\/)\/+/g, '$1');
 		const existing = decoded.get(url);
 		if (existing) return existing;
-		const controller = storage ? undefined : new AbortController();
-		let deadline: ReturnType<typeof setTimeout> | undefined;
-		const timeout = new Promise<never>((_, reject) => {
-			deadline = setTimeout(() => { reject(new Error('Backing sample timed out')); controller?.abort(); }, 15_000);
-		});
-		const pending = Promise.race([timeout, (async () => {
-			const response = await (storage ? storage.fetch(url) : fetch(url, { signal: controller?.signal }));
-			if (response.status < 200 || response.status >= 300) throw new Error(`Sample HTTP ${response.status}`);
-			const buffer = await context.decodeAudioData(await response.arrayBuffer());
-			if (!buffer.length || !buffer.numberOfChannels) throw new Error('Empty decoded sample');
-			return buffer;
-		})()]).finally(() => clearTimeout(deadline));
+		const pending = fetchSample(url);
 		decoded.set(url, pending);
 		try { return await pending; }
 		catch (error) {
@@ -40,7 +93,9 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 	}
 
 	return {
+		/** Resolve readiness only after every region has a playable buffer. */
 		async load(preset: SmplrPreset, options?: SampleLoaderLoadOptions | ((loaded: number, total: number) => void)) {
+			signal?.throwIfAborted();
 			// Smolken builds its region matcher after this loader resolves. Repair
 			// only the audited Pizzicato bank before any velocity/RR selection.
 			normalizeBackingBassPreset(preset);
@@ -55,11 +110,12 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 			const missing = names.filter((name) => !result.has(name));
 			const base = preset.samples.baseUrl.replace(/\/$/, '');
 			const formats = [...new Set(preset.samples.formats)];
+			/** Try compatible encodings of this recording without changing the instrument selection. */
 			const loadSample = async (name: string, candidates: readonly string[]) => {
 				const path = preset.samples.map?.[name] ?? name;
 				for (const format of candidates) {
 					try { return { format, buffer: prepareBackingPianoSample(context, preset, name, await decode(`${base}/${path}.${format}`)) }; }
-					catch { /* Try the next encoding of this same sample. */ }
+					catch { signal?.throwIfAborted(); /* Try the next encoding of this same sample. */ }
 				}
 				throw new Error(`No playable sample for ${preset.meta?.name ?? 'backing instrument'}: ${name} (${candidates.join(', ') || 'no encodings'})`);
 			};

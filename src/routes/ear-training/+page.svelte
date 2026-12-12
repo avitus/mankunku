@@ -21,7 +21,7 @@
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
-	import { resolveOnsets, segmentNotes, findReArticulations } from '$lib/audio/note-segmenter';
+	import { segmentPerformance } from '$lib/audio/segment-performance';
 	import { durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { filterBleed } from '$lib/audio/bleed-filter';
@@ -46,7 +46,7 @@
 	const supabase = $derived(page.data?.supabase ?? null);
 	const user = $derived(page.data?.user ?? null);
 
-	let playback: typeof import('$lib/audio/playback') | null = null;
+	let playback = $state.raw<typeof import('$lib/audio/playback') | null>(null);
 	let captureModule: typeof import('$lib/audio/capture') | null = null;
 	let pitchModule: typeof import('$lib/audio/pitch-detector') | null = null;
 	let onsetModule: typeof import('$lib/audio/onset-detector') | null = null;
@@ -98,7 +98,6 @@
 	let micCapture: MicCapture | null = null;
 	let pitchDetector: PitchDetectorHandle | null = null;
 	let onsetDetector: OnsetDetectorHandle | null = null;
-	let levelInterval: ReturnType<typeof setInterval> | null = null;
 	let recordingTimeout: ReturnType<typeof setTimeout> | null = null;
 	let silenceTimeout: ReturnType<typeof setTimeout> | null = null;
 	let recorderHandle: RecorderHandle | null = null;
@@ -316,12 +315,11 @@
 		stopDetection();
 		stopRecording();
 		if (autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
-		if (levelInterval) clearInterval(levelInterval);
 		clearTimeout(levelSignalTimer);
 		onsetDetector?.dispose();
 		onsetDetector = null;
 		disposeArmedRecorder();
-		captureModule?.stopMicCapture();
+		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
 	});
 
@@ -345,16 +343,17 @@
 		}
 	}
 
+	/** Acquire the microphone and prepare its detectors for this practice run. */
 	async function prepareMicrophone(generation: number, signal: AbortSignal): Promise<boolean> {
 		if (!captureModule) return false;
 		try {
-			micCapture = await captureModule.startMicCapture();
+			const capture = await captureModule.openMicrophone(signal);
 			if (!currentRun(generation)) {
-				captureModule.stopMicCapture();
-				micCapture = null;
+				captureModule.closeMicrophone(capture);
 				return false;
 			}
-			await captureModule.preparePracticeRoom(micCapture, settings.backingTrackEnabled);
+			micCapture = capture;
+			await captureModule.preparePracticeRoom(capture, settings.backingTrackEnabled);
 			if (!currentRun(generation) || !micCapture) return false;
 			await prepareScoringCapture(micCapture.context, signal).catch(error => {
 				if (signal.aborted) return;
@@ -362,9 +361,7 @@
 			});
 			if (!currentRun(generation)) return false;
 			session.micPermission = 'granted';
-			levelInterval = setInterval(() => {
-				session.inputLevel = captureModule!.getInputLevel();
-			}, 50);
+
 			if (onsetModule && !onsetDetector) {
 				try {
 					const onset = await onsetModule.createOnsetDetector(
@@ -528,6 +525,7 @@
 		}
 	}
 
+	/** Cancel pending setup and stop playback while keeping a prepared microphone available. */
 	async function handleStop() {
 		if (!playback) return;
 		const generation = ++playGeneration;
@@ -537,9 +535,7 @@
 		if (micCapture) {
 			roomChecks.get(micCapture.source)?.cancel();
 			if (preparingMic) {
-				if (levelInterval) clearInterval(levelInterval);
-				levelInterval = null;
-				captureModule?.stopMicCapture();
+				captureModule?.closeMicrophone(micCapture);
 				micCapture = null;
 			}
 		}
@@ -688,7 +684,6 @@
 		const recordingDuration = trimmed.duration;
 		const transportSeconds = recordingTransportSeconds + trimmed.offset;
 
-		const baseOnsets = resolveOnsets(workletOnsets, readings);
 		const schedule = getActiveSchedule();
 		const bleedOnsets = resolveBleedEvidence({
 			schedule,
@@ -699,9 +694,13 @@
 			metronomeDenominator: session.phrase.timeSignature[1],
 			recordingDuration
 		});
-		const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(readings, onsets, recordingDuration, undefined, undefined, undefined, workletOnsets, bleedOnsets, articulationOnsets, trimmed.weakReadings);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: recordingDuration,
+			workletOnsets,
+			bleedOnsets,
+			weakReadings: trimmed.weakReadings
+		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, transportSeconds)
 			: null;
@@ -941,21 +940,6 @@
 		// Recording-relative backing onsets — computed from the decoded blob
 		// length, so persist them even when the replay yields no readings
 		// (a silent take should still carry its evidence for /diagnostics).
-		const backingBleedOnsets = schedule?.bleedEventsIn(trimmedTransportSeconds, replay.duration);
-		if (replay.readings.length === 0) {
-			if (sessionId && baseMetadata) {
-				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
-			}
-			return false;
-		}
-
-		const baseOnsets = resolveOnsets(replay.onsets, replay.readings);
-		// replay.duration is the full blob length — segment over all of it, not
-		// the notional phrase length, so a latency-shifted final note that lands
-		// past the phrase end isn't truncated (same rationale as the live path).
-		// The captured schedule doubles as the backing-was-playing flag: it is
-		// only snapshotted when backing was scheduled for this phrase.
 		const bleedOnsets = resolveBleedEvidence({
 			schedule,
 			backingTrackEnabled: schedule !== null,
@@ -966,9 +950,22 @@
 			metronomeDenominator: baseMetadata ? baseMetadata.metronomeDenominator ?? 4 : phrase.timeSignature[1],
 			recordingDuration: replay.duration
 		});
-		const articulationOnsets = findReArticulations(replay.readings, baseOnsets, bleedOnsets);
-		const onsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-		const detected = segmentNotes(replay.readings, onsets, replay.duration, undefined, undefined, undefined, replay.onsets, bleedOnsets, articulationOnsets, replay.weakReadings);
+		const backingBleedOnsets = schedule ? bleedOnsets : undefined;
+		if (replay.readings.length === 0) {
+			if (sessionId && baseMetadata) {
+				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
+			}
+			return false;
+		}
+
+		const { detected } = segmentPerformance({
+			readings: replay.readings,
+			duration: replay.duration,
+			workletOnsets: replay.onsets,
+			bleedOnsets,
+			weakReadings: replay.weakReadings
+		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)
 			: null;
@@ -1054,8 +1051,8 @@
 	elapsedMs={practiceElapsedMs}
 	{practising}
 	phase={session.isLoadingInstrument ? 'loading' : audioLoadFailed || session.engineState === 'error' ? 'error' : awaitingInput || session.isRecording ? 'play' : session.engineState === 'playing' ? 'listen' : practising ? 'next' : persistentScore ? 'paused' : 'ready'}
-	disabled={audioLoadFailed || (!practising && (session.isLoadingInstrument || !session.phrase))}
-	onToggle={practising ? handleStop : handlePlay}
+	disabled={audioLoadFailed || (!practising && (!playback || session.isLoadingInstrument || !session.phrase))}
+	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
 	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}

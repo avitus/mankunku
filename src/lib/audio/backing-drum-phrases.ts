@@ -36,7 +36,7 @@ export interface DrumPhraseDecision {
 	readonly ride: {
 		/** Selected phrase timekeeping voice; actual substitutions remain in hits. */
 		readonly voice?: 'ride' | 'ride-bell' | 'hihat';
-		readonly mode: RideMode | 'none' | 'half-notes';
+		readonly mode: RideMode | 'none' | 'half-notes' | 'three-over-four';
 		readonly phase: 'statement' | 'repeat' | 'variation' | 'release' | 'single';
 		readonly skipOffsets: readonly number[];
 		readonly velocityScale: number;
@@ -56,6 +56,11 @@ export interface DrumPhraseDecision {
 	};
 	/** Complete accepted bar after kit-limb and shared-voice collision resolution. */
 	readonly hits: readonly Readonly<DrumHitSpec>[];
+	/**
+	 * The form's own soft strokes were added to this bar because nothing else set up the next section.
+	 * `true` is the two strokes of 0.48.0. A size names the graded figure that was played.
+	 */
+	readonly sectionMark?: true | SectionMarkSize;
 }
 export type DrumPhraseBarPlan = DrumPhraseDecision;
 export interface DrumPhrasePlan {
@@ -78,13 +83,24 @@ export interface DrumPhraseInput {
 
 /** One committed bar; future instrument choices are deliberately absent. */
 export interface DrumPhraseBarInput {
+	readonly extendedSectionFill?: boolean;
+	/**
+	 * This bar ends a section of the form and leads into another, and every such bar line is to be marked.
+	 * `true` asks for the two Swing strokes of 0.48.0. A size asks for the graded figure of the bar's style.
+	 */
+	readonly sectionMark?: boolean | SectionMarkSize;
+	readonly threeOverFour?: boolean;
+	readonly rimBackbeatSeed?: number;
+	readonly quarterPedalSeed?: number;
 	readonly rideTripletSeed?: number;
 	readonly displaced?: {readonly cell: import('./backing-rhythm-memory').RhythmCell; readonly shift: number};
  readonly longerSentences?: true;
 	readonly phraseCushioning?: true;
 	readonly phraseExpression?: true;
 	readonly trioConversation?: true;
-	readonly phraseColors?: true;
+	readonly formRideColors?: true;
+ readonly rideKeyChange?: true;
+ readonly phraseColors?: true;
 	/** Captured arrangement seed; independent from existing drum rhythm choices. */
 	readonly phraseColorSeed?: number;
 	readonly bassEvents?: readonly BassEvent[];
@@ -173,6 +189,46 @@ const CELLS: readonly Cell[] = [
 	{ id: 'snare-late-pair', hits: [{ drum: 'snare', beatOffset: 1.5, velocity: 0.21 }, { drum: 'snare', beatOffset: 3.5, velocity: 0.28 }] },
 	{ id: 'snare-jab', hits: [{ drum: 'snare', beatOffset: 1.5, velocity: 0.24 }] }
 ];
+/** The shortest section whose entrance counts as a transition in the form. */
+export const SECTION_MARK_MIN_BARS = 4;
+/**
+ * Set-ups sized by the soloist. The pickup is two soft strokes into the bar line.
+ * The half-bar fill builds over beats three and four and lands on the foot, for
+ * a soloist driving into a new section. The middle size is the ordinary figure.
+ */
+export const SIZED_SETUPS: Readonly<Record<'pickup' | 'full', readonly DrumHitSpec[]>> = Object.freeze({
+	pickup: Object.freeze([
+		{ drum: 'snare', beatOffset: 3, velocity: 0.22 }, { drum: 'snare', beatOffset: 3.5, velocity: 0.3 }
+	] as DrumHitSpec[]),
+	full: Object.freeze([
+		{ drum: 'snare', beatOffset: 2, velocity: 0.36 }, { drum: 'snare', beatOffset: 2.5, velocity: 0.26 },
+		{ drum: 'snare', beatOffset: 3, velocity: 0.42 }, { drum: 'snare', beatOffset: 3 + 1 / 3, velocity: 0.3 },
+		{ drum: 'kick', beatOffset: 3 + 2 / 3, velocity: 0.44 }
+	] as DrumHitSpec[])
+});
+/**
+ * How much a section end is marked. A tap leads into a section like the one ending, a turn into a
+ * different one, and the top into the next chorus.
+ */
+export type SectionMarkSize = 'tap' | 'turn' | 'top';
+const marks = (...hits: readonly [number, number][]): readonly DrumHitSpec[] =>
+	Object.freeze(hits.map(([beatOffset, velocity]) => ({ drum: 'snare' as const, beatOffset, velocity })));
+/**
+ * The graded marks, by style. Each is a few soft snare strokes that end on the last eighth of the
+ * bar, so the next section starts on the downbeat after them. Swing and Straight share their
+ * strokes; the feel places the eighths. Bossa plays them a little under its rim clicks. A Ballad
+ * marks a change of section with a triplet on beat four.
+ */
+export const SECTION_MARKS: Readonly<Record<BackingStyle, Readonly<Record<SectionMarkSize, readonly DrumHitSpec[]>>>> = Object.freeze({
+	swing: Object.freeze({ tap: SIZED_SETUPS.pickup, turn: marks([2.5, 0.2], [3, 0.26], [3.5, 0.34]),
+		top: marks([2, 0.22], [2.5, 0.2], [3, 0.3], [3.5, 0.38]) }),
+	straight: Object.freeze({ tap: SIZED_SETUPS.pickup, turn: marks([2.5, 0.2], [3, 0.26], [3.5, 0.34]),
+		top: marks([2, 0.22], [2.5, 0.2], [3, 0.3], [3.5, 0.38]) }),
+	'bossa-nova': Object.freeze({ tap: marks([3, 0.2], [3.5, 0.26]), turn: marks([2.5, 0.18], [3, 0.22], [3.5, 0.28]),
+		top: marks([2, 0.18], [2.5, 0.18], [3, 0.24], [3.5, 0.3]) }),
+	ballad: Object.freeze({ tap: marks([3, 0.16], [3.5, 0.22]), turn: marks([3, 0.15], [3 + 1 / 3, 0.18], [3 + 2 / 3, 0.23]),
+		top: marks([2.5, 0.14], [3, 0.17], [3 + 1 / 3, 0.2], [3 + 2 / 3, 0.25]) })
+});
 const cymbal = (drum: DrumVoice): boolean => drum === 'ride' || drum === 'ride-bell' || drum === 'crash';
 const limb = (drum: DrumVoice): string => drum === 'kick' ? 'right-foot' : drum === 'hihat-pedal' ? 'left-foot'
 	: drum === 'snare' || drum === 'crossstick' ? 'left-hand' : 'right-hand';
@@ -251,7 +307,7 @@ function phraseState(input: DrumPhraseBarInput, start: number, end: number, prev
 		previous?.rideVoice !== 'ride-bell' && info.ensemble!.drums.silenceReason !== 'soloist_dense';
 	const rideVoice = bellEligible && createRng(seedFrom(input.phraseId, input.tempo, 'drum-phrase-texture', start)).chance(0.35)
 		? 'ride-bell' as const : 'ride' as const;
-	const hatTexture = input.phraseColors && structural && ['head_in','solo_release'].includes(structural.phase) && end-start>=2 &&
+	const hatTexture = !input.formRideColors && input.phraseColors && structural && ['head_in','solo_release'].includes(structural.phase) && end-start>=2 &&
   !previous?.hatTexture && !info.ensemble!.terminalArrangement &&
   createRng(seedFrom(input.phraseId,input.tempo,input.phraseColorSeed??0,start,'hat-texture')).chance(.55);
 	return { start, end, mode, skips, variedSkips, ...(hatTexture ? {hatTexture:true as const}:{}), commentarySelected: commentaryRng.chance(0.65),
@@ -287,6 +343,20 @@ function chooseMotif(input: DrumPhraseBarInput, state: PhraseState, bar: number,
 		firstTransform: answer ? 'answer' : 'statement', gapAfterStatement: state.end - bar >= 4 && rng.chance(0.5)
 	};
 }
+
+// S20/D31–32: the rim supplies a backbeat while the other limbs keep time.
+const RIM_BACKBEAT: readonly DrumHitSpec[] = [
+ { drum: 'crossstick', beatOffset: 1, velocity: .48 },
+ { drum: 'crossstick', beatOffset: 3, velocity: .55 }
+];
+
+// S18/D10 developed as a D67–70 setup. Keep the stick and pedal in four
+// while the free hand and bass drum move three accents through the whole bar.
+const EXTENDED_THREE_FILL: readonly DrumHitSpec[] = [
+ { drum: 'snare', beatOffset: 0, velocity: .48 },
+ { drum: 'kick', beatOffset: 4 / 3, velocity: .30 },
+ { drum: 'snare', beatOffset: 8 / 3, velocity: .56 }
+];
 
 function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, previousCompOnsets: readonly number[]): DrumPhraseDecision {
 	const bar = input.barIndex;
@@ -331,7 +401,7 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 	let transform: DrumCommentaryTransform = 'space';
 	let shift = 0;
 	let reason: DrumPhraseReason | undefined;
-	let setupId: string | undefined;
+	let vocabularyId: string | undefined;
 	const allowance = ensemble.drums.maxCommentaryHits;
 	const proposal = !state.motif && !ensemble.drums.allowFill ? input.displaced : undefined;
 	const cell = proposal && Object.freeze({
@@ -345,11 +415,21 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 	else if (allowance === 0) reason = 'ensemble_silence';
 	else if (ensemble.responseOwner === 'piano' || ensemble.responseOwner === 'bass') reason = 'response_reserved';
 	else if (ensemble.drums.allowFill && (!input.longerSentences || length <= 4 || position === length - 1 || info.isChorusFinalBar || info.isSectionFinalBar || ensemble.setupFor)) {
-		const fill = fillBar({ ...ctx, isSectionFirstBar: false, isSectionFinalBar: true, isChorusFinalBar: false },
-			createRng(seedFrom(input.phraseId, input.tempo, 'drum-fill', bar))).hits;
-		if (fill.length > 0 && fits(fill, allowance, extent, acceptsCommentary)) {
+		const extended = input.extendedSectionFill && input.style === 'straight' && !ensemble.terminalArrangement &&
+			ensemble.setupFor?.targetBarIndex === bar + 1 &&
+			extent === 4 && [0, 1, 2, 3].every(beat => input.bassOnsets?.includes(beat)) &&
+			fits(EXTENDED_THREE_FILL, allowance, extent, acceptsCommentary);
+		// A size chosen from the soloist is a reserved fill with its own length, not commentary inside the budget.
+		const size = ensemble.drums.fillSize === 'pickup' || ensemble.drums.fillSize === 'full' ? ensemble.drums.fillSize : undefined;
+		const sized = size && extent === 4 && fits(SIZED_SETUPS[size], SIZED_SETUPS[size].length, extent, acceptsCommentary)
+			? SIZED_SETUPS[size] : undefined;
+		const fill = sized ?? (extended ? EXTENDED_THREE_FILL : fillBar({ ...ctx, isSectionFirstBar: false, isSectionFinalBar: true, isChorusFinalBar: false },
+			createRng(seedFrom(input.phraseId, input.tempo, 'drum-fill', bar))).hits);
+		if (sized) {
+			chosen = sized; transform = 'setup'; vocabularyId = `setup:${size}`;
+		} else if (fill.length > 0 && fits(fill, allowance, extent, acceptsCommentary)) {
 			chosen = fill; transform = 'setup';
-			setupId = `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
+			vocabularyId = extended ? 'extended-three-fill' : `fill:${fill.map((hit) => `${hit.drum}@${hit.beatOffset}`).join(',')}`;
 		} else reason = 'setup_does_not_fit';
 	} else if (proposal && fits(answerHits,allowance,extent,acceptsCommentary)) {
 		chosen = answerHits;
@@ -374,6 +454,17 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 			if (!fits(chosen, allowance, extent, acceptsCommentary)) {
 				chosen = []; transform = 'space'; shift = 0; reason = extent < 4 ? 'partial_harmony' : 'gesture_does_not_fit';
 			}
+		} else if (input.rimBackbeatSeed !== undefined && input.style === 'straight' && extent === 4 &&
+			allowance >= 2 && ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent &&
+			!ensemble.setupFor && !ensemble.terminalArrangement && !ensemble.drums.allowFill &&
+			!['leave_space', 'release'].includes(ensemble.phraseIntent) &&
+			!info.isSectionFinalBar && !info.isChorusFinalBar && state.rideVoice === 'ride' &&
+			input.bassOnsets?.includes(0) && input.bassOnsets.includes(2) &&
+			createRng(seedFrom(input.phraseId, input.rimBackbeatSeed, state.start, 'rim-backbeat')).chance(.55) &&
+			fits(RIM_BACKBEAT, allowance, extent, acceptsCommentary)) {
+			chosen = RIM_BACKBEAT;
+			vocabularyId = 'rim-backbeat';
+			transform = 'statement';
 		} else {
 			transform = 'fallback';
 			reason = extent < 4 ? 'partial_harmony' : length < 2 ? 'short_phrase' : 'not_selected';
@@ -389,7 +480,10 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 	// Each whole accepted gesture owns its physical limbs. Cymbal color
 	// replaces that instant's ride, and a foot accent replaces feathering.
 	const occupied = new Set([...commentary, ...accents].map(slot));
-	const hits = [...ostinato.filter((hit) => !occupied.has(slot(hit))), ...accents, ...commentary];
+	// Under the half-bar fill the cymbal keeps only the quarter-note pulse.
+	const plainRide = vocabularyId === 'setup:full';
+	const hits = [...ostinato.filter((hit) => !occupied.has(slot(hit)) &&
+		!(plainRide && limb(hit.drum) === 'right-hand' && !Number.isInteger(hit.beatOffset))), ...accents, ...commentary];
 	const motif = state.motif;
 	const displaced = commentary[0]?.displacedAnswer;
 	const decision: DrumPhraseDecision = {
@@ -398,10 +492,10 @@ function realizeDrumPhraseBar(input: DrumPhraseBarInput, state: PhraseState, pre
 			onsets: [...new Set(hits.filter((hit) => cymbal(hit.drum)).map((hit) => hit.beatOffset))].sort((a, b) => a - b) },
 		commentary: {
 			motifId: transform === 'setup' ? null : motif?.id ?? null,
-			source: displaced ? (displaced.player === 'bass' ? 'bass' : 'piano') : transform === 'setup' ? 'vocabulary' : motif?.source ?? 'none',
-			sourceId: displaced ? 'displaced-rhythm' : setupId ?? motif?.sourceId ?? null,
-			sourceBar: displaced ? displaced.bar : transform === 'setup' ? bar : motif?.sourceBar ?? null,
-			sourceOffsets: displaced ? displaced.offsets : transform === 'setup' ? commentary.map((hit) => hit.beatOffset) : [...motif?.sourceOffsets ?? []],
+			source: displaced ? (displaced.player === 'bass' ? 'bass' : 'piano') : vocabularyId ? 'vocabulary' : motif?.source ?? 'none',
+			sourceId: displaced ? 'displaced-rhythm' : vocabularyId ?? motif?.sourceId ?? null,
+			sourceBar: displaced ? displaced.bar : vocabularyId ? bar : motif?.sourceBar ?? null,
+			sourceOffsets: displaced ? displaced.offsets : vocabularyId ? commentary.map((hit) => hit.beatOffset) : [...motif?.sourceOffsets ?? []],
 			transform, displacementBeats: shift, hits: commentary, ...(reason ? { reason } : {})
 		}, hits
 	};
@@ -435,6 +529,29 @@ function playRideTriplet(input: DrumPhraseBarInput, bar: DrumPhraseDecision): Dr
   skipOffsets: bar.ride.skipOffsets.filter(offset => offset >= 2),
   onsets: hits.filter(hit => cymbal(hit.drum)).map(hit => hit.beatOffset).sort((a,b) => a-b)
  } }])[0];
+}
+
+/** S18/D10. One right hand plays three even strokes against four accepted walking pulses. */
+function playThreeOverFour(input: DrumPhraseBarInput, bar: DrumPhraseDecision): DrumPhraseDecision {
+	const { info, barIndex } = input;
+	const plan = info.ensemble!;
+	if (input.style !== 'straight' || !['solo_build', 'solo_peak'].includes(plan.performanceEnergy?.phase ?? '') ||
+		info.isSectionFirstBar || info.isSectionFinalBar || plan.coordinatedAccent || plan.setupFor || plan.terminalArrangement ||
+		plan.drums.allowFill || plan.drums.maxCommentaryHits >= 2 || plan.responseOwner !== 'nobody' || ['release', 'leave_space'].includes(plan.intent) ||
+		bar.ride.voice !== 'ride' || bar.cushioning || bar.commentary.source === 'piano' ||
+		bar.commentary.sourceId === 'displaced-rhythm' || bar.commentary.sourceId === 'rim-backbeat' ||
+		bar.hits.some(hit => hit.conversation || hit.dominantRiff)) return bar;
+	const walking = input.bassEvents ?? [];
+	if (![0, 1, 2, 3].every(offset => walking.some(note => note.absBeat === barIndex * 4 + offset))) return bar;
+
+	const rightHand = bar.hits.filter(hit => cymbal(hit.drum) || hit.drum === 'hihat');
+	const downbeat = rightHand.find(hit => hit.beatOffset === 0);
+	if (!downbeat || rightHand.some(hit => hit.drum !== 'ride' || hit.role !== 'timekeeping')) return bar;
+	const onsets = [0, 4 / 3, 8 / 3];
+	const ride = onsets.map((beatOffset, i) => ({ ...downbeat, beatOffset, velocity: downbeat.velocity * (i === 0 ? 1 : .96) }));
+	if (ride.some(hit => input.acceptsOnset && !input.acceptsOnset(barIndex * 4 + hit.beatOffset, hit))) return bar;
+	return freezeDrumPhraseTrace([{ ...bar, hits: [...bar.hits.filter(hit => hit.drum !== 'ride'), ...ride],
+		ride: { ...bar.ride, mode: 'three-over-four', skipOffsets: [], onsets } }])[0];
 }
 
 /** Restore deep immutability after a JSON checkpoint round trip. */
@@ -568,6 +685,21 @@ function validateDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhraseMem
 	}
 }
 
+/** S17.1/D20. Carry the stick sound until the form gives the drummer a reason to move. */
+function chooseFormHat(input: DrumPhraseBarInput, state: PhraseState, wasHat: boolean): boolean {
+ const { barIndex, info } = input;
+ const ensemble = info.ensemble!;
+ if (barIndex === 0 || state.end - state.start < 2 || ensemble.terminalArrangement ||
+  !['head_in', 'solo_release'].includes(ensemble.performanceEnergy?.phase ?? '')) return false;
+ const section = info.isSectionFirstBar;
+ if (!section && !input.rideKeyChange && barIndex !== state.start) return wasHat;
+ const probability = section ? (wasHat ? .8 : .60)
+  : input.rideKeyChange ? (wasHat ? .48 : .30)
+  : wasHat ? .18 : .025;
+ const rng = createRng(seedFrom(input.phraseId, input.phraseColorSeed ?? 0, barIndex, 'form-ride-color'));
+ return rng.chance(probability) ? !wasHat : wasHat;
+}
+
 /** Commit one bar while carrying only already accepted phrase and piano evidence. */
 export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhraseMemory): {
 	readonly bar: DrumPhraseDecision; readonly memory: DrumPhraseMemory;
@@ -575,7 +707,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 	validateDrumPhraseBar(input, memory);
 	if (input.style === 'bossa-nova' || input.style === 'ballad') {
 		const result = realizeNativeDrumBar(input, memory);
-		return Object.freeze({ ...result, bar: cushionPhrase(input, result.bar) });
+		return Object.freeze({ ...result, bar: markSection(input, cushionPhrase(input, result.bar)) });
 	}
 	// The reserved ride and accepted motif survive later budget changes.
 	// Copy before mutation/freezing: a caller may retain an unfrozen JSON checkpoint.
@@ -594,8 +726,12 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 			firstTransform: previous.motif.firstTransform, gapAfterStatement: previous.motif.gapAfterStatement
 		} } : {})
 	} : phraseState(input, input.phraseStartBar, input.phraseEndBarExclusive, previous);
-	let bar = cushionPhrase(input, realizeDrumPhraseBar(input, state, memory?.previousCompIsSharedArrival || memory?.previousCompIsDrumReply ? [] : memory?.previousCompOnsets ?? []));
- if (bar.commentary.sourceId !== 'displaced-rhythm' && input.phraseExpression && selectsPhraseExpression(input.info, input.phraseId, 'drums') && !bar.cushioning &&
+	if (input.formRideColors) {
+  if (chooseFormHat(input, state, previous?.hatTexture === true)) state.hatTexture = true;
+  else delete state.hatTexture;
+ }
+ let bar = cushionPhrase(input, realizeDrumPhraseBar(input, state, input.suppressPreviousPianoAnswer || memory?.previousCompIsSharedArrival || memory?.previousCompIsDrumReply ? [] : memory?.previousCompOnsets ?? []));
+ if (bar.commentary.sourceId !== 'extended-three-fill' && bar.commentary.sourceId !== 'displaced-rhythm' && input.phraseExpression && selectsPhraseExpression(input.info, input.phraseId, 'drums') && !bar.cushioning &&
   bar.commentary.transform !== 'space') {
   const shaped = ghostSnareAnswer(bar.commentary.hits, bar.commentary.transform === 'setup');
   if (shaped.some(hit => hit.expression)) {
@@ -621,6 +757,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
   freezeDrumPhraseTrace([bar]);
  }
 	bar = playRideTriplet(input, bar);
+	if (input.threeOverFour) bar = playThreeOverFour(input, bar);
 	const touch = input.info.walkingTouch;
 	if (touch !== undefined && !bar.cushioning && !input.compIsDrumReply && bar.ride.voice !== 'hihat') {
 		const lift = .035 + .11 * touch;
@@ -628,6 +765,7 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 			? { ...hit, velocity: Math.min(1, hit.velocity + lift), walkingBackbeatLift: Math.min(lift, 1 - hit.velocity) } : hit);
 		bar = freezeDrumPhraseTrace([{ ...bar, hits }])[0];
 	}
+	bar = markSection(input, bar);
 	return Object.freeze({ bar, memory: freezeDrumPhraseMemory({
 		version: 1, ...(input.style && input.style !== 'swing' ? { style: input.style } : {}), phraseId: input.phraseId, tempo: input.tempo, harmonyEndBeat: input.harmonyEndBeat,
 		nextBar: input.barIndex + 1, sectionIndex: input.info.sectionIndex ?? null,
@@ -637,6 +775,31 @@ export function planDrumPhraseBar(input: DrumPhraseBarInput, memory?: DrumPhrase
 		...(input.info.ensemble!.piano.arrival?.action === 'catch' && input.compOnsets?.length === 1 && input.compOnsets[0] === 0
 			? { previousCompIsSharedArrival: true as const } : {})
 	}) });
+}
+
+/**
+ * Every section of the form is announced. Where the finished bar holds no set-up, whether by choice,
+ * by budget, because another player holds the bar or because a later pass took the strokes out, the
+ * two soft strokes of the pickup mark the bar line. They sit outside the commentary budget, keep
+ * their own strength and are added last so nothing removes them.
+ */
+function markSection(input: DrumPhraseBarInput, bar: DrumPhraseDecision): DrumPhraseDecision {
+	const size = input.sectionMark, style = input.style ?? 'swing';
+	if (!size || (size === true && style !== 'swing') || (input.barIndex + 1) * 4 > input.harmonyEndBeat) return bar;
+	const setUp = bar.commentary.transform === 'setup' &&
+		bar.hits.some((hit) => hit.role === 'commentary' && hit.beatOffset >= 2);
+	if (setUp) return bar;
+	const figure = size === true ? SIZED_SETUPS.pickup : SECTION_MARKS[style][size];
+	const taken = new Set(bar.hits.filter((hit) => hit.role !== 'timekeeping').map(slot));
+	const mark = figure.filter((hit) => !taken.has(slot(hit)) &&
+		(input.acceptsOnset?.(input.barIndex * 4 + hit.beatOffset, { ...hit, role: 'commentary' }) ?? true))
+		.map((hit) => ({ ...hit, role: 'commentary' as const }));
+	if (mark.length === 0) return bar;
+	// A graded mark takes the hand that plays it. In Bossa that hand keeps the rim clicks, so a click
+	// on a marked eighth gives way for the bar. Swing and Straight keep no time in that hand.
+	const played = new Set(mark.map(slot));
+	const hits = size === true ? bar.hits : bar.hits.filter((hit) => hit.role !== 'timekeeping' || !played.has(slot(hit)));
+	return freezeDrumPhraseTrace([{ ...bar, hits: [...hits, ...mark], sectionMark: size }])[0];
 }
 
 /** Realize selected cells causally; later evidence cannot rewrite their source. */
@@ -686,6 +849,18 @@ export function planDrumPhrases(input: DrumPhraseInput): DrumPhrasePlan {
 	return Object.freeze({ version: 1, bars: trace, trace });
 }
 
+/** S19/D18, D20. Let the left foot carry time through the interior of a quiet head phrase. */
+function playsQuarterPedal(input: DrumPhraseBarInput): boolean {
+ const { info, quarterPedalSeed, phraseStartBar, phraseEndBarExclusive, barIndex } = input;
+ const ensemble = info.ensemble!;
+ if (quarterPedalSeed === undefined || input.style !== 'ballad' ||
+  !['head_in', 'head_return'].includes(ensemble.performanceEnergy?.phase ?? '') ||
+  barIndex <= phraseStartBar || barIndex >= Math.min(phraseStartBar + 3, phraseEndBarExclusive - 1) ||
+  info.isSectionFirstBar || info.isSectionFinalBar || ensemble.energy > .55 ||
+  ensemble.drums.allowFill || input.compIsDrumReply) return false;
+ return createRng(seedFrom(input.phraseId, quarterPedalSeed, phraseStartBar, 'quarter-pedal')).chance(.5);
+}
+
 /** Native timekeeping is protected; only optional commentary competes for a response slot. */
 function realizeNativeDrumBar(input: DrumPhraseBarInput, memory?: DrumPhraseMemory): {
 	readonly bar: DrumPhraseDecision; readonly memory: DrumPhraseMemory;
@@ -698,9 +873,13 @@ function realizeNativeDrumBar(input: DrumPhraseBarInput, memory?: DrumPhraseMemo
 		swing: style.defaultSwing, rng, fillRng: createRng(seedFrom(input.phraseId, input.tempo, 'drum-fill', input.barIndex)),
 		clavePhase: createRng(seedFrom(input.phraseId, input.tempo, 'clave', 0)).chance(0.5) ? '32' : '23' });
 	const halfNoteRide = input.style === 'ballad' && input.bassEvents?.some(event => event.balladHeldBass);
-	const time: DrumHitSpec[] = raw.filter(hit => !halfNoteRide || hit.drum !== 'ride' || hit.beatOffset % 2 === 0)
-		.filter((hit) => isBossa || !['snare', 'crossstick'].includes(hit.drum))
-		.map((hit) => ({ ...hit, role: 'timekeeping' }));
+	const quarterPedal = !halfNoteRide && playsQuarterPedal(input);
+	// Keep the pedal backbeats. In quarter-pedal time, the free foot takes
+	// the softer ride strokes on one and three while the ride rests.
+	const time: DrumHitSpec[] = raw
+		.filter(hit => !(halfNoteRide || quarterPedal) || hit.drum !== 'ride' || hit.beatOffset % 2 === 0)
+		.filter(hit => isBossa || !['snare', 'crossstick'].includes(hit.drum))
+		.map(hit => ({ ...hit, drum: quarterPedal && hit.drum === 'ride' ? 'hihat-pedal' : hit.drum, role: 'timekeeping' }));
 	if (isBossa && input.bassEvents?.some(event => event.bossaOctavePickup && event.absBeat === input.barIndex * 4 + 1.5)) {
 		const pickupKick = time.find(hit => hit.drum === 'kick' && hit.beatOffset === 1.5);
 		if (pickupKick) {
@@ -742,7 +921,7 @@ function realizeNativeDrumBar(input: DrumPhraseBarInput, memory?: DrumPhraseMemo
 		: commentary.length ? 'vocabulary' : 'none';
 	const bar: DrumPhraseDecision = { version: 1, style: input.style, barIndex: input.barIndex,
 		phraseStartBar: input.phraseStartBar, phraseLength: input.phraseEndBarExclusive - input.phraseStartBar,
-		ride: { mode: isBossa ? 'none' : halfNoteRide ? 'half-notes' : 'quarters-only', phase: 'single', skipOffsets: [], velocityScale: 0.9 + 0.2 * ensemble.energy,
+		ride: { mode: isBossa || quarterPedal ? 'none' : halfNoteRide ? 'half-notes' : 'quarters-only', phase: 'single', skipOffsets: [], velocityScale: 0.9 + 0.2 * ensemble.energy,
 			onsets: hits.filter((hit) => hit.drum === 'ride').map((hit) => hit.beatOffset) },
 		commentary: { motifId: null, source,
 			sourceId: caughtThird ? 'bass-third' : pianoAnswer ? 'previous-piano' : commentary.length ? 'ballad-color' : null,

@@ -1,3 +1,6 @@
+import { createRng } from '$lib/audio/generation-rng';
+import { placeSnareReply, varySnareReplies } from './snare-reply-trial';
+import type { DrumSpaceDecision } from './drum-space-trial';
 import { releasedBackingOptions } from '$lib/audio/backing-release';
 /** A finite, reproducible listening take with a view tied to the sounding audio clock. */
 import { normalizeBackingMix, type BackingMixLevels } from '$lib/audio/backing-mix';
@@ -17,6 +20,11 @@ export interface ListeningTakeExtent {
 }
 export interface CausalListeningProvenance extends ListeningTakeExtent {
 	readonly engine: 'causal-rolling';
+	readonly passedOpenings?: readonly import('./motif-exchange').PassedOpening[];
+	readonly motifAnswers?: readonly import('./motif-arrangement').MotifAnswer[];
+	readonly drumSpace?: readonly DrumSpaceDecision[];
+	/** What the band was given to hear in a soloist-following trial. Empty when it heard nothing. */
+	readonly soloFollow?: { readonly condition: import('./solo-follow-trial').SoloFollowCondition; readonly heard: readonly import('./solo-follow-trial').SoloFollowHeard[] };
 	readonly sessionId: string;
 	readonly fingerprint: string;
 	readonly sessionStatus: RollingSessionSnapshot['status'];
@@ -51,6 +59,7 @@ export interface ListeningSnapshot {
 	provenance?: ListeningTakeProvenance;
 }
 export interface PreparedListeningTake {
+	recording?: Promise<Blob>;
 	generated: GeneratedBacking;
 	ppq: number;
 	startAudioTime: number;
@@ -65,7 +74,7 @@ export interface PreparedListeningTake {
 	progress?(): { generated: GeneratedBacking; provenance: CausalListeningProvenance; error: string | null };
 }
 export interface ListeningPlayerRuntime {
-	prepare(params: BounceParams, isCurrent: () => boolean): Promise<PreparedListeningTake | null>;
+	prepare(params: BounceParams, isCurrent: () => boolean, signal?: AbortSignal): Promise<PreparedListeningTake | null>;
 	poll(callback: () => void): () => void;
 }
 const RELEASE_TAIL_SECONDS = 2.5;
@@ -75,7 +84,8 @@ export function createListeningPlayer(
 	options: { onChange: (snapshot: ListeningSnapshot) => void },
 	runtime: ListeningPlayerRuntime = browserListeningRuntime
 ) {
-	let request = 0;
+	let request: AbortController | null = null;
+	let recording: Promise<Blob> | undefined;
 	let disposed = false;
 	let take: PreparedListeningTake | null = null;
 	let cancelPoll: (() => void) | null = null;
@@ -85,12 +95,21 @@ export function createListeningPlayer(
 	const publish = (patch: Partial<ListeningSnapshot>) => {
 		state = { ...state, ...patch }; options.onChange(state);
 	};
-	const release = () => { cancelPoll?.(); cancelPoll = null; take?.stop(); take = null; };
+	/** Cancel pending sample work and release the timers and sound owned by this take. */
+	const release = () => {
+		request?.abort();
+		request = null;
+		cancelPoll?.();
+		cancelPoll = null;
+		take?.stop();
+		take = null;
+	};
 	const stoppedEvidence = (prepared: PreparedListeningTake | null) => {
 		try { return prepared?.progress?.(); } catch { return undefined; }
 	};
 	return {
 		snapshot: () => state,
+		recording: () => state.status === 'completed' ? recording : undefined,
 		setMix(input: BackingMixLevels): boolean {
 			if (disposed || state.status !== 'playing' || !state.params || !take?.setMix) return false;
 			const mix = normalizeBackingMix(input);
@@ -99,11 +118,15 @@ export function createListeningPlayer(
 			publish({ monitoring: { mix, adjusted: state.monitoring?.adjusted === true || changed } });
 			return true;
 		},
+		/** Prepare and start a take, superseding pending work from an earlier request. */
 		async start(input: BounceParams): Promise<void> {
 			if (disposed) return;
-			const id = ++request;
+			recording = undefined;
 			release();
-			const isCurrent = () => !disposed && id === request;
+			const controller = new AbortController();
+			request = controller;
+			/** Guard asynchronous callbacks after a stop, replay or route change. */
+			const isCurrent = () => !controller.signal.aborted;
 			publish({ status: 'loading', generated: null, params: null, startAudioTime: null,
 				audioTime: null, elapsedBeats: 0, durationBeats: 0, barIndex: null, ending: false, error: null, provenance: undefined, musicalityRelease: undefined, monitoring: undefined, outputSignal: undefined });
 			try {
@@ -112,10 +135,11 @@ export function createListeningPlayer(
 				if (!Number.isFinite(params.tempo) || params.tempo <= 0 || !Number.isFinite(durationBeats) || durationBeats <= 0) {
 					throw new Error('Choose a tune with harmony and a positive tempo.');
 				}
-				const prepared = await runtime.prepare(params, isCurrent);
+				const prepared = await runtime.prepare(params, isCurrent, controller.signal);
 				if (!isCurrent()) { prepared?.stop(); return; }
 				if (!prepared) throw new Error('The backing instruments could not be prepared.');
 				take = prepared;
+				recording = prepared.recording;
 				prepared.start();
 				publish({ status: 'playing', params, generated: prepared.generated, ppq: prepared.ppq,
 					musicalityRelease: CURRENT_MUSICALITY_RELEASE,
@@ -169,19 +193,22 @@ export function createListeningPlayer(
 				publish({ status: 'error', error: error instanceof Error ? error.message : String(error) });
 			}
 		},
+		/** Stop playback and retain the committed evidence for review or export. */
 		stop() {
 			if (disposed) return;
-			request++; const previous = take; release(); const final = stoppedEvidence(previous);
+			const previous = take; release(); const final = stoppedEvidence(previous);
 			publish({ ...(final ? { generated: final.generated, provenance: final.provenance } : {}), status: 'stopped', ending: false, error: null });
 		},
-		dispose() { if (!disposed) { disposed = true; request++; release(); } }
+		/** Release this player permanently when its owner leaves the listening desk. */
+		dispose() { if (!disposed) { disposed = true; release(); } }
 	};
 }
 
 let browserLease = 0;
 /** Uses the existing sample banks, mix and renderer; no microphone or alternate synthesis path. */
 const browserListeningRuntime: ListeningPlayerRuntime = {
-	async prepare(params, isCurrent) {
+	/** Load native banks and build the renderer while this take owns the listening lease. */
+	async prepare(params, isCurrent, abortSignal) {
 		const terminalArrangement = resolveListeningTerminalArrangement(params);
 		const lease = ++browserLease;
 		const current = () => isCurrent() && lease === browserLease;
@@ -194,13 +221,13 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		// initAudio initializes once; resume again after tab/browser suspension.
 		if (context.state === 'suspended') await context.resume();
 		if (!current()) return null;
-		await backing.loadBackingInstruments(params.instrument, params.style);
+		await backing.loadBackingInstruments(params.instrument, params.style, { signal: abortSignal, bassRange: 'generated' });
 		if (!current()) return null;
 		const transport = Tone.getTransport();
 		const previousMix = backing.getBackingMix();
 		{
 			const [{ createRollingBacking, advanceRollingBacking }, { createRollingSession }, { aggregateRollingBacking },
-				{ BACKING_STYLES }, { resolveBackingSwing }] = await Promise.all([
+				{ BACKING_STYLES, resolveMelodySwing }, { resolveBackingSwing }] = await Promise.all([
 				import('$lib/audio/backing-rolling'), import('$lib/audio/backing-rolling-session'), import('$lib/audio/backing-rolling-take'),
 				import('$lib/audio/backing-styles'), import('$lib/audio/backing-generation')
 			]);
@@ -214,25 +241,65 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const definition = createRollingBacking(params.phrase.harmony, style, { phraseId: params.phrase.id, tempo: params.tempo,
 				ppq: transport.PPQ, beatsPerBar: 4, swing: resolveBackingSwing(params.swing, style, params.tempo),
 				sectionMap: params.phrase.sectionMap, performanceForm: params.phrase.performanceForm, ensemble: {},
-				...(terminalArrangement ? { terminalArrangement } : {}) }, releasedBackingOptions(params.instrument, params.performanceEnergySeed));
+				...(terminalArrangement ? { terminalArrangement } : {}) },
+				{ ...releasedBackingOptions(params.instrument, params.performanceEnergySeed), ...(params.sectionMarks ? { sectionMarks: params.sectionMarks } : {}),
+					...(params.soloistKeys ? { soloistKeys: true as const } : {}) });
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
+			const recordedChart = params.snareVariation !== undefined ? 'fly-snare-variation' : params.snareReplyTrial ? 'rhythm-reply' : undefined;
+			const trialModule = params.drumSpaceTrial || recordedChart ? await import('./drum-space-trial') : undefined;
+			if (!current()) return null;
+			const trial = trialModule && params.drumSpaceTrial && await trialModule.prepareBluesTrial(context, audio.getMelodyGain(), definition.sessionId, definition.totalBars);
+			if (!current()) return null;
+			const follow = params.soloFollowTrial ? await (await import('./solo-follow-trial')).prepareSoloFollowTrial(
+				context, audio.getMelodyGain(), definition.sessionId, definition.totalBars, params.soloFollowTrial,
+				params.phrase.performanceForm.choruses.find(pass => pass.role === 'solo')?.startBar ?? 0, params.soloFollowSolo, params.tempo) : undefined;
+			if (!current()) return null;
+			let melody: { start(time: number): void; stop(): void } | undefined = recordedChart && trialModule
+				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial || follow;
+			if (!current()) return null;
+			const drumSpace: DrumSpaceDecision[] = [];
+			let proposed: DrumSpaceDecision | undefined;
+			if (!melody && params.syntheticSax) {
+				const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
+				const sax = await import('$lib/audio/playback');
+				if (!current()) return null;
+				if (!sax.isInstrumentLoaded(voice)) await sax.loadInstrument(voice);
+				if (!current()) return null;
+				if (!sax.isInstrumentLoaded(voice)) throw new Error('The saxophone could not be prepared.');
+				melody = sax.prepareTransportMelody(Tone, params.phrase, params.tempo, resolveMelodySwing(params.swing, style), current,
+					params.motifInput ? createRng(83).float : undefined);
+			}
 			let playbackError: string | null = null;
-			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, tempo: params.tempo,
+			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current, params.exactMotifEcho);
+			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
 				ppq: definition.ppq, totalBars: definition.totalBars, isCurrent: current,
-				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } });
-			if (!current()) { playback.stop(); return null; }
+				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } }).catch(error => { exchange?.stop(); throw error; });
+			if (!current()) { exchange?.stop(); playback.stop(); return null; }
 			let generated = aggregateRollingBacking(playback.snapshot());
 			let committedBars = 0;
 			let timer: ReturnType<typeof setInterval> | null = null;
 			const clearPump = () => { if (timer !== null) clearInterval(timer); timer = null; };
 			const session = createRollingSession({ definition, renderer: playback, startAudioTime: playback.startAudioTime,
-				observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
-				generate: (score, checkpoint) => advanceRollingBacking(score, checkpoint, params.soloFeatures),
+				listenThroughBar: !!exchange, observationSessionId: definition.sessionId, captureRenderTiming: true, releaseTailSeconds: RELEASE_TAIL_SECONDS,
+				generate: (score, checkpoint, observed) => {
+					// A following trial plays from what the session has actually been handed, bar by bar.
+					const bar = advanceRollingBacking(score, checkpoint, follow ? observed : params.soloFeatures);
+					if (exchange) return exchange.arrange(bar);
+					if (params.snareVariation !== undefined) return varySnareReplies(bar, params.snareVariation, definition.ppq);
+					if (params.snareReplyTrial) return placeSnareReply(bar, params.snareReplyTrial, definition.ppq);
+					if (!trial || params.drumSpaceTrial !== 'listening') return bar;
+					const result = trial.respond(bar, context.currentTime - playback.startAudioTime);
+					if (!result) return bar;
+					proposed = result.decision;
+					return result.played;
+				},
+				beforeCommit: (_bar, seconds) => follow?.early(seconds, window => session.observe(window)),
+				onCommit: () => { if (proposed) { drumSpace.push(proposed); proposed = undefined; } },
 				measureNow: () => performance.now() / 1000,
-				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; clearPump(); },
+				onError: reason => { playbackError = `Audio scheduling stopped: ${reason}`; melody?.stop(); clearPump(); },
 				onComplete: clearPump });
 			const signal = backing.createBackingSignalMonitor();
-			return { generated, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
+			return { generated, recording: exchange?.recording, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
 				readOutputSignal() { return current() && playback.ownsOutput() ? signal?.read() ?? null : null; },
 				audioNow() { if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.'); return context.currentTime; },
 				start() {
@@ -240,9 +307,16 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					backing.setBackingMix(params.mix, { persist: false }); backing.setBackingTrackVolume(params.volume);
 					session.start();
 					if (session.snapshot().status !== 'running') throw new Error(playbackError ?? 'The causal take could not start.');
+					exchange?.start(playback.startAudioTime);
+					melody?.start(playback.startAudioTime);
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
-						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; session.stop(); clearPump(); return; }
+						if (!current() || !playback.ownsOutput()) { playbackError = 'This listening take no longer owns the audio output.'; melody?.stop(); session.stop(); clearPump(); return; }
+						try {
+							trial?.advance(context.currentTime - playback.startAudioTime);
+							follow?.advance(context.currentTime - playback.startAudioTime, window => session.observe(window));
+						} catch { playbackError = 'The sax listener could not finish this pass.'; melody?.stop(); session.stop(); clearPump(); return; }
+						exchange?.measure(() => signal?.read() ?? null);
 						session.pump();
 					}, 25);
 				},
@@ -254,11 +328,17 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 						? 'This listening take no longer owns the audio output.' : null;
 					return { generated, error: playbackError ?? state.error ?? ownershipError,
 						provenance: Object.freeze({ engine: 'causal-rolling' as const, sessionId: definition.sessionId,
+							...(exchange && { motifAnswers: [...exchange.answers], passedOpenings: [...exchange.passes] }),
+							...(trial && { drumSpace: [...drumSpace] }),
+							...(follow && params.soloFollowTrial && { soloFollow: { condition: params.soloFollowTrial, heard: follow.heard() } }),
 							fingerprint: definition.fingerprint, totalBars: definition.totalBars, committedBars,
 							committedThroughTick: snapshot.committedThroughTick, sessionStatus: state.status, ...(state.renderTimings ? {renderTimings:state.renderTimings} : {}), dispatches: snapshot.dispatches }) };
 				},
 				setMix(mix) { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
-				stop() { const owned = playback.ownsOutput(); signal?.dispose(); clearPump(); session.stop(); if (owned) { transport.stop(); backing.setBackingMix(previousMix, { persist: false }); } }
+				stop() {
+					exchange?.stop();
+					melody?.stop();
+					const owned = playback.ownsOutput(); signal?.dispose(); clearPump(); session.stop(); if (owned) { transport.stop(); backing.setBackingMix(previousMix, { persist: false }); } }
 			};
 		}
 	},

@@ -46,7 +46,6 @@ it('keeps all earlier space, form, ownership, active-soloist and cooldown decisi
 	const plans = [
 		{ ...plan, piano: { ...plan.piano, maxAttacks: 0 as const } },
 		{ ...plan, piano: { ...plan.piano, maxAttacks: 2 as const } },
-		{ ...plan, piano: { ...plan.piano, rootlessTexture: { request: 'three' as const, reason: 'active_soloist' as const } } },
 		{ ...plan, piano: { ...plan.piano, rootlessTexture: { request: 'two' as const, reason: 'dense_soloist' as const } } },
 		{ ...plan, phraseIntent: 'leave_space' as const }, { ...plan, intent: 'release' as const },
 		{ ...plan, performanceEnergy: { ...plan.performanceEnergy!, phase: 'solo_release' as const } },
@@ -55,6 +54,9 @@ it('keeps all earlier space, form, ownership, active-soloist and cooldown decisi
 		{ ...plan, drums: { ...plan.drums, allowFill: true } }
 	];
 	for (const ensemble of plans) expect(proposePianoAnswer({ ...proposalInput, info: { ...info, ensemble } })).toBeUndefined();
+	// A soloist who is simply playing no longer silences the answer; only a dense line does.
+	const heard = { ...plan, piano: { ...plan.piano, rootlessTexture: { request: 'three' as const, reason: 'active_soloist' as const } } };
+	expect(proposePianoAnswer({ ...proposalInput, info: { ...info, ensemble: heard } })).toBeDefined();
 	for (const flag of ['isSectionFirstBar', 'isChorusFirstBar', 'isSectionFinalBar', 'isChorusFinalBar', 'isFinalBar'] as const) {
 		expect(proposePianoAnswer({ ...proposalInput, info: { ...info, [flag]: true } })).toBeUndefined();
 	}

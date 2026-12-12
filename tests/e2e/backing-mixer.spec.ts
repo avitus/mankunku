@@ -129,7 +129,12 @@ test('scripted scenarios export the released plan and compare dense solo evidenc
 		.map((event) => [event.drum, event.absBeat, event.velocity, event.role]).sort());
 	}
 	expect(dense.ensemblePlan?.trace.every((bar) => bar.soloEvidence === 'active')).toBe(true);
-	expect(dense.drumEvents.filter((event) => event.role === 'commentary')).toHaveLength(0);
+	// A dense solo suppresses ad-lib commentary, but keeps the two section taps.
+	const seams = dense.ensembleDevelopment!.drumPhrases.filter(bar => bar.sectionMark);
+	expect(seams).toHaveLength(11);
+	expect(dense.drumEvents.filter(event => event.role === 'commentary')
+		.map(event => [event.drum, event.absBeat])).toEqual(seams.flatMap(({ barIndex }) =>
+			[['snare', barIndex * 4 + 3], ['snare', barIndex * 4 + 3.5]]));
 	await page.getByTestId('lab-solo-scenario').selectOption('unavailable');
 	await expect(page.getByTestId('lab-solo-scenario')).toBeEnabled();
 	const ordinary = await exportEvents();

@@ -4,6 +4,7 @@ import { fakeAudioContext } from '../../helpers/fake-audio-context';
 
 const state = vi.hoisted(() => ({ playable: false, holdIndex: null as number | null,
 	release: null as (() => void) | null,
+	sampleNames: ['note'], formats: ['ogg', 'm4a'],
 	created: [] as Array<{ loader: SampleLoader; disconnect: ReturnType<typeof vi.fn> }> }));
 
 vi.mock('$lib/audio/backing-generation', () => ({ generateBackingCached: vi.fn(), resolveBackingSwing: vi.fn() }));
@@ -30,8 +31,8 @@ vi.mock('smplr', () => {
 		constructor(_context: unknown, options: { loader: SampleLoader }) {
 			const index = state.created.length;
 			state.created.push({ loader: options.loader, disconnect: this.disconnect });
-			const preset: SmplrPreset = { samples: { baseUrl: 'https://samples.example', formats: ['ogg', 'm4a'] },
-				groups: [{ regions: [{ sample: 'note' }] }] };
+			const preset: SmplrPreset = { samples: { baseUrl: 'https://samples.example', formats: state.formats },
+				groups: [{ regions: state.sampleNames.map(sample => ({ sample })) }] };
 			this.load = options.loader.load(preset).then((buffers) => state.holdIndex === index
 				? new Promise((resolve) => { state.release = () => resolve(buffers); }) : buffers);
 		}
@@ -44,6 +45,8 @@ describe('live pitched readiness', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		state.playable = false;
+		state.sampleNames = ['note'];
+		state.formats = ['ogg', 'm4a'];
 		state.holdIndex = null;
 		state.release = null;
 		state.created.length = 0;
@@ -63,6 +66,50 @@ describe('live pitched readiness', () => {
 		// Bass owns a wrapper so bank recognition cannot leak into concurrent piano loads.
 		expect(state.created[1].loader).not.toBe(state.created[2].loader);
 		backing.disposeBackingTrack();
+	});
+
+	it('cancels outstanding transfers when another required sample exhausts its encodings', async () => {
+		const backing = await import('$lib/audio/backing-track');
+		state.playable = true;
+		state.formats = ['ogg'];
+		state.sampleNames = Array.from({ length: 19 }, (_, index) => `note-${index}`);
+		const active: AbortSignal[] = [];
+		const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+			if (!url.startsWith('https://samples.example/') || url.endsWith('/note-0.ogg')) {
+				return new Response(new TextEncoder().encode(url));
+			}
+			if (url.endsWith('/note-1.ogg')) return new Response(null, { status: 503 });
+			const signal = options!.signal!;
+			active.push(signal);
+			return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+		});
+		vi.stubGlobal('fetch', fetch);
+		await expect(backing.loadBackingInstruments('piano')).rejects.toThrow('note-1');
+		expect(active.length).toBeGreaterThan(0);
+		expect(active.length).toBeLessThan(18);
+		expect(active.every(signal => signal.aborted)).toBe(true);
+		expect(backing.isBackingLoaded()).toBe(false);
+		backing.disposeBackingTrack();
+	});
+
+	it('upgrades a listening bass for public playback and retains sounding voices until teardown', async () => {
+		const backing = await import('$lib/audio/backing-track');
+		state.playable = true;
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated' });
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated' });
+		expect(state.created).toHaveLength(2);
+		const listeningBass = state.created[0];
+		expect(backing.isBackingLoaded()).toBe(false);
+		expect(backing.isBackingLoaded('generated')).toBe(true);
+		await backing.loadBackingInstruments('piano');
+		expect(state.created).toHaveLength(3);
+		expect(backing.isBackingLoaded()).toBe(true);
+		expect(listeningBass.disconnect).not.toHaveBeenCalled();
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated' });
+		expect(state.created).toHaveLength(3);
+		backing.disposeBackingTrack();
+		expect(listeningBass.disconnect).toHaveBeenCalledOnce();
+		expect(state.created[2].disconnect).toHaveBeenCalledOnce();
 	});
 
 	it.each([['bass', 0], ['piano', 1]] as const)('does not publish a pending %s load after disposal', async (_name, index) => {

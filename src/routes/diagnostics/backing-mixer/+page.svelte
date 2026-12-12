@@ -206,7 +206,7 @@
 			if (definition) {
 				setBackingTrackVolume(volume);
 				const playback = await createRollingBackingPlayback({
-					sessionId: definition.sessionId, tempo, ppq: definition.ppq, totalBars: definition.totalBars,
+					sessionId: definition.sessionId, style: definition.style, tempo, ppq: definition.ppq, totalBars: definition.totalBars,
 					isCurrent: () => id === playRequest,
 					onUnderrun: () => { if (id === playRequest) { stop(); playError = 'Audio scheduling fell behind. Start a new adaptive pass.'; } }
 				});
@@ -217,6 +217,12 @@
 				rollingSession = createRollingSession({
 					definition, renderer: playback, startAudioTime, observationSessionId: observationTrace!.sessionId,
 					generate: advanceRollingBacking, measureNow: () => performance.now() / 1000,
+					// As each bar is decided, hand over what the microphone has heard of the bar still sounding.
+					beforeCommit: (_bar, seconds) => {
+						if (id !== playRequest) return;
+						const early = soloListener?.preview(seconds);
+						if (early) rollingSession?.observe(early);
+					},
 					onCommit: (bar) => { if (id === playRequest) rollingCommitted = bar.toBarExclusive; },
 					onError: (reason) => { if (id === playRequest) { stop(); playError = `Adaptive pass stopped: ${reason}. Start a new pass.`; } },
 					onComplete: () => { if (id === playRequest) { stop(); observationStatus = loopCount > 1 ? 'Adaptive loops complete' : 'Adaptive pass complete'; } }

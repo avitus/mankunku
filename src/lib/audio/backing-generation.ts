@@ -55,6 +55,7 @@ import type { HarmonicSegment, ChordQuality } from '$lib/types/music';
 import type { PerformanceForm } from '$lib/types/performance-form';
 import { performanceBarContext } from './performance-form';
 import { planPerformanceEnergy } from './performance-energy';
+import type { SoloistAnswerMark, SoloistAnswerRequest } from './backing-keyboard-soloist-answer';
 import { freezeEnsemblePlan, freezeEnsembleMemory, planEnsembleWindow, type EnsembleMemory, type EnsemblePlan, type EnsembleBarPlan, type SoloFeature } from './ensemble-plan';
 import { createEnsembleTiming, freezeEnsembleTimingTrace, type EnsemblePhraseTimingTrace } from './ensemble-timing';
 import { fractionToFloat } from '$lib/music/intervals';
@@ -96,6 +97,8 @@ import { resolveCoordinatedVoicing, type CoordinatedVoicingMemory, type Coordina
 import type { RhythmCell } from './backing-rhythm-memory';
 
 export interface BassEvent {
+ readonly balladOutline?: true;
+ readonly commonBassPedal?: true;
  readonly eighthAnticipatedRoot?: HarmonicSegment['chord']['root'];
  readonly anticipatedRoot?: HarmonicSegment['chord']['root'];
  readonly melodicReply?: readonly HeardNote[];
@@ -126,6 +129,9 @@ export interface BassEvent {
 }
 
 export interface CompEvent {
+ /** This chord answers the end of the soloist's phrase; see `backing-keyboard-soloist-answer.ts`. */
+ readonly soloistAnswer?: SoloistAnswerMark;
+ readonly bossaLongShort?: 'hold' | 'clip';
  readonly keyboardAnswer?: KeyboardMelodicAnswer;
 	readonly rhythmAnswer?: RhythmCell;
 	readonly balladThird?: true;
@@ -370,6 +376,8 @@ export interface BackingGenerationParams {
 	ensemble?: { soloFeatures?: readonly SoloFeature[] };
 	/** Per-role microtiming profiles (style.timing); SWING_TIMING when absent. */
 	timing?: Record<TimingRole, TimingProfile>;
+	/** The transport plays this form round and round, so its last bar leads back to its first. */
+	formLoops?: true;
 }
 
 /** Runtime-only placement, created after the public generation cache key. */
@@ -411,9 +419,16 @@ export function resolveBackingSwing(
 // ── Bar contexts ─────────────────────────────────────────────
 
 export interface BarInfo {
+	/** Last onset of the preceding bar’s eligible dotted-quarter pair, in beats from its bar line. */
+	readonly dottedQuarterSource?: number;
+	readonly drumEchoOffsets?: readonly number[];
+	/** The soloist stopped in the bar before this one; the piano may answer at the start of this bar. */
+	readonly soloistAnswer?: SoloistAnswerRequest;
+	readonly balladOutlineAllowed?: boolean;
 	readonly balladThirdAllowed?: boolean;
 	readonly eighthAnticipationAllowed?: boolean;
 	readonly anticipationAllowed?: boolean;
+	readonly commonBassPedalAllowed?: boolean;
 	readonly brokenTwoAllowed?: boolean;
 	readonly dominantRiffAllowed?: boolean;
 	readonly balladHoldAllowed?: boolean;

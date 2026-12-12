@@ -193,3 +193,48 @@ describe('clearNamespace', () => {
 		expect(store['mankunku:__active']).toBeDefined();
 	});
 });
+
+it('requires a verified matching account or confirmed guest before exposing takes', async () => {
+	const { mayAccessTakes } = await import('$lib/persistence/namespace');
+	setActiveUid('previous');
+	expect(mayAccessTakes(true, null)).toBe(false);
+	expect(mayAccessTakes(false, null)).toBe(false);
+	expect(mayAccessTakes(false, 'other')).toBe(false);
+	expect(mayAccessTakes(false, 'previous')).toBe(true);
+	setActiveUid(null);
+	expect(mayAccessTakes(true, null)).toBe(false);
+	expect(mayAccessTakes(undefined, null)).toBe(false);
+	expect(mayAccessTakes(false, null)).toBe(true);
+});
+
+it('isolates a copied guest token and only retires the claimed library on sign-in', async () => {
+	const session = new Map([['mankunku:__guest-takes', 'parent']]);
+	const deleteDatabase = vi.fn();
+	const request = vi.fn(async (name: string, _options: unknown, claim: (lock: object | null) => unknown) =>
+		claim(name.endsWith('guest-parent') ? null : {}));
+	const parent = 'mankunku-freestyle-takes:guest-parent';
+	vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held: [{ name: parent }] }) } });
+	vi.stubGlobal('indexedDB', { deleteDatabase });
+	vi.stubGlobal('sessionStorage', {
+		getItem: (key: string) => session.get(key) ?? null,
+		setItem: (key: string, value: string) => session.set(key, value),
+		removeItem: (key: string) => session.delete(key)
+	});
+	try {
+		const { recordingScope } = await import('$lib/persistence/namespace');
+		setActiveUid('first-sign-in');
+		await Promise.resolve();
+		expect(deleteDatabase).not.toHaveBeenCalled();
+		setActiveUid(null);
+		const scope = await recordingScope('anon');
+		expect([...session.values()]).not.toContain(scope.slice('guest-'.length));
+		expect(scope).not.toBe('guest-parent');
+		expect(request.mock.calls.map(([name]) => name)).not.toContain(parent);
+		expect(await recordingScope('anon')).toBe(scope);
+		setActiveUid('signed-in');
+		await Promise.resolve();
+		expect(deleteDatabase).toHaveBeenCalledExactlyOnceWith('mankunku-freestyle-takes:' + scope);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

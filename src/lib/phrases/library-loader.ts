@@ -137,7 +137,8 @@ export function bestOctaveShift(
 	midiNotes: number[],
 	rangeLow: number,
 	rangeHigh: number,
-	transposition?: number
+	transposition?: number,
+	octaves: readonly number[] = [-3, -2, -1, 0, 1, 2, 3]
 ): number {
 	if (midiNotes.length === 0) return 0;
 
@@ -147,7 +148,7 @@ export function bestOctaveShift(
 
 	// Shifts from -3 to +3 octaves are more than enough for any instrument. In
 	// ascending order, so the stable sorts below keep the lower shift on a full tie.
-	const candidates = [-3, -2, -1, 0, 1, 2, 3].map((shift) => {
+	const candidates = octaves.map((shift) => {
 		const shifted = midiNotes.map((note) => note + shift * 12);
 		const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 		return {
@@ -174,6 +175,12 @@ export function bestOctaveShift(
 	return onHorn
 		.filter((c) => c.discomfort <= leastDiscomfort + COMFORT_NEAR_TIE)
 		.sort((a, b) => b.onStave - a.onStave || a.discomfort - b.discomfort)[0].shift;
+}
+
+/** A concert-pitch lead sheet can use any whole octave, independent of a player's range. */
+export function trebleStaffOctaveShift(notes: number[]): number {
+	return bestOctaveShift(notes, STAVE_WRITTEN_LOW, STAVE_WRITTEN_HIGH, undefined,
+		[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]);
 }
 
 /**

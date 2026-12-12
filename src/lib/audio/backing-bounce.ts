@@ -1,9 +1,10 @@
+import { rideTimeFor } from './ride-time-mix';
 import { createOutputProtection } from './output-protection';
 import { createDrumMixer } from './drum-mixer';
-import { BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { preparePhraseArrangement } from './written-harmony';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
-import { connectBackingOutput } from './backing-output';
+import { createBackingBus } from './backing-bus';
 /**
  * Offline WAV bounce of the backing engine for the listening lab.
  *
@@ -24,26 +25,13 @@ import { fractionToFloat } from '$lib/music/intervals';
 import { BACKING_STYLES } from './backing-styles';
 import { assessTerminalArrangement, type TerminalArrangementInput } from './backing-terminal';
 import { createBackingSampleLoader } from './backing-sample-loader';
-import { backingKeyboardTrim } from './backing-keyboard-level';
 import { loadBackingBass } from './backing-bass-instrument';
 import {
 	resolveBackingSwing,
 	type GeneratedBacking
 } from './backing-generation';
-import {
-	BACKING_BASE_TRIMS,
-	BACKING_PANS,
-	BACKING_BUS_COMPRESSOR,
-	ROOM_SENDS,
-	ROOM_RETURN_GAIN,
-	voiceVelocity,
-	type BackingMixLevels,
-	type DrumFamily
-} from './backing-mix';
-import {
-	drumBufferForVelocity,
-	type DrumBufferName
-} from './sample-maps';
+import type { BackingMixLevels } from './backing-mix';
+import type { DrumBufferName } from './sample-maps';
 
 /**
  * Tone.js Transport PPQ default — the live engine reads `transport.PPQ`, so
@@ -78,6 +66,22 @@ export function harmonyDurationBeats(phrase: Phrase): number {
 }
 
 export interface BounceParams {
+	motifInput?: 'tenor' | 'microphone';
+	exactMotifEcho?: boolean;
+	snareVariation?: number;
+	snareReplyTrial?: import('$lib/musicality/snare-reply-trial').ReplyTiming;
+	/** Fixed, matched Blues listening trial. */
+	drumSpaceTrial?: import('$lib/musicality/drum-space-trial').DrumSpaceCondition;
+	/** Blind comparison of a band that follows a recorded solo with the released band and a mismatched control. */
+	soloFollowTrial?: import('$lib/musicality/solo-follow-trial').SoloFollowCondition;
+	/** Play the graded section marks under review in place of the released two taps. */
+	sectionMarks?: 'graded';
+	/** Have the keyboard answer the recorded solo's phrase ends and stay in under its dense lines. Under review. */
+	soloistKeys?: true;
+	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
+	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
+	/** Listening guide with a written and audible sax chorus. */
+	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */
 	performanceEnergySeed?: number;
 	phrase: Phrase;
@@ -152,6 +156,7 @@ export function generateForBounce(params: BounceParams): GeneratedBacking {
 }
 
 export interface RenderOpts {
+	quartersPerBar?: number;
 	style?: BackingStyle;
 	tempo: number;
 	instrument: BackingInstrument;
@@ -180,6 +185,7 @@ export async function bounceBacking(
 		tempo: params.tempo,
 		instrument: params.instrument,
 		style: params.style,
+		quartersPerBar: quarterBeatsPerBar(params.phrase.timeSignature),
 		volume: params.volume,
 		mix: params.mix,
 		durationSeconds,
@@ -215,66 +221,11 @@ export async function renderEventsToWav(
 
 	const result = await renderOffline(
 		async (context) => {
-			// Keep the live bus topology and fixed compressor drive.
-			const busCompressor = context.createDynamicsCompressor();
-			busCompressor.threshold.value = BACKING_BUS_COMPRESSOR.threshold;
-			busCompressor.knee.value = BACKING_BUS_COMPRESSOR.knee;
-			busCompressor.ratio.value = BACKING_BUS_COMPRESSOR.ratio;
-			busCompressor.attack.value = BACKING_BUS_COMPRESSOR.attack;
-			busCompressor.release.value = BACKING_BUS_COMPRESSOR.release;
 			const protection = createOutputProtection(context);
 			protection.connect(context.destination);
-			connectBackingOutput(busCompressor, protection, volume);
-
-			const backingGain = context.createGain();
-			backingGain.gain.value = BACKING_INPUT_REFERENCE;
-			backingGain.connect(busCompressor);
-
-			const bassGain = context.createGain();
-			bassGain.gain.value = BACKING_BASE_TRIMS.bass * mix.bass;
-			bassGain.connect(backingGain);
-
-			const compPan = context.createStereoPanner();
-			compPan.pan.value = BACKING_PANS.comp;
-			compPan.connect(backingGain);
-			const compGain = context.createGain();
-			compGain.gain.value = backingKeyboardTrim(opts.instrument, opts.style) * mix.comp;
-			compGain.connect(compPan);
-
-			const drumBus = context.createGain();
-			drumBus.gain.value = BACKING_BASE_TRIMS.drums * mix.drums;
-			drumBus.connect(backingGain);
-			const drumPans = {} as Record<DrumFamily, StereoPannerNode>;
-			for (const family of ['kick', 'snare', 'cymbals'] as const) {
-				const pan = context.createStereoPanner();
-				pan.pan.value = BACKING_PANS[family];
-				pan.connect(drumBus);
-				drumPans[family] = pan;
-			}
-
-			// Rate guard: a mismatched IR would make `convolver.buffer =` THROW
-			// (killing the whole render, not just the room) — render dry
-			// instead, exactly like the live graph does without an IR.
-			if (opts.roomIr && opts.roomIr.sampleRate === context.sampleRate) {
-				const convolver = context.createConvolver();
-				convolver.buffer = opts.roomIr;
-				const roomReturn = context.createGain();
-				roomReturn.gain.value = ROOM_RETURN_GAIN * mix.room;
-				convolver.connect(roomReturn);
-				roomReturn.connect(backingGain);
-				const kitSend = BACKING_BASE_TRIMS.drums * mix.drums;
-				const tap = (source: AudioNode, key: keyof typeof ROOM_SENDS, scale: number): void => {
-					const send = context.createGain();
-					send.gain.value = ROOM_SENDS[key] * scale;
-					source.connect(send);
-					send.connect(convolver);
-				};
-				tap(bassGain, 'bass', 1);
-				tap(compPan, 'comp', 1);
-				tap(drumPans.kick, 'kick', kitSend);
-				tap(drumPans.snare, 'snare', kitSend);
-				tap(drumPans.cymbals, 'cymbals', kitSend);
-			}
+			const bus = createBackingBus(context, protection, volume);
+			if (opts.roomIr && opts.roomIr.sampleRate === context.sampleRate) bus.attachRoom(opts.roomIr);
+			bus.setMix(mix, volume, opts.instrument, opts.style);
 
 			// smplr dispatches a note synchronously only when its time is within
 			// the scheduler's lookahead of currentTime; later notes sit in a
@@ -289,14 +240,13 @@ export async function renderEventsToWav(
 			});
 			const loader = createBackingSampleLoader(context);
 			const [bass, comp, drums] = await Promise.all([
-				loadBackingBass(context, Smolken, { instrument: 'Pizzicato', destination: bassGain, scheduler, loader }),
+				loadBackingBass(context, Smolken, { instrument: 'Pizzicato', destination: bus.bass, scheduler, loader }),
 				opts.instrument === 'piano'
-					? new SplendidGrandPiano(context, { ...SAMPLE_OPTIONS, destination: compGain, scheduler, loader }).load
-					: new Soundfont(context, { ...SOUNDFONT_OPTIONS, instrument: 'drawbar_organ', kit: 'MusyngKite', destination: compGain, scheduler }).load,
-				createDrumMixer(context, Sampler, drumBuffers, drumPans, () => scheduler)
+					? new SplendidGrandPiano(context, { ...SAMPLE_OPTIONS, destination: bus.comp, scheduler, loader }).load
+					: new Soundfont(context, { ...SOUNDFONT_OPTIONS, instrument: 'drawbar_organ', kit: 'MusyngKite', destination: bus.comp, scheduler }).load,
+				createDrumMixer(context, Sampler, drumBuffers, bus.pans, () => scheduler)
 			]);
 			drums.setMix(mix, true);
-			const drumSamplers = drums.samplers;
 
 			for (const e of generated.bassEvents) {
 				bass.start({
@@ -312,18 +262,9 @@ export async function renderEventsToWav(
 					comp.start({ note: midi, velocity: e.velocity, duration: e.duration, time });
 				}
 			}
+			const usesRideTime = rideTimeFor(generated.drumEvents, opts.style, opts.quartersPerBar ?? 4);
 			for (const e of generated.drumEvents) {
-				// Same velocity-layer selection and family routing as the live
-				// trigger path.
-				const buffer = drumBufferForVelocity(e.drum, e.velocity);
-				if (!(buffer in drumBuffers)) continue;
-				drumSamplers[e.drum].start({
-					note: buffer,
-					velocity: Math.round(
-						voiceVelocity(e.velocity, 1) * 127
-					),
-					time: eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo)
-				});
+				drums.trigger(e.drum, e.velocity, eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo), undefined, usesRideTime(e));
 			}
 		},
 		{ duration: durationSeconds, sampleRate: BOUNCE_SAMPLE_RATE }

@@ -208,7 +208,7 @@
 		pitchDetector = null;
 		metronomeModule?.disposeMetronome();
 		void playbackModule?.stopPlayback();
-		captureModule?.stopMicCapture();
+		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
 		currentPitchMidi = null;
 	}
@@ -223,13 +223,17 @@
 		if (!captureModule) return false;
 		if (micCapture) return true;
 		try {
-			micCapture = await captureModule.startMicCapture();
-			if (!isCurrent()) { captureModule.stopMicCapture(); micCapture = null; return false; }
+			const capture = await captureModule.openMicrophone();
+			if (!isCurrent()) {
+				captureModule.closeMicrophone(capture);
+				return false;
+			}
+			micCapture = capture;
 			if (onsetModule && !onsetDetector) {
 				try {
-					onsetDetector = await onsetModule.createOnsetDetector(
-						micCapture.context,
-						micCapture.source,
+					const onset = await onsetModule.createOnsetDetector(
+						capture.context,
+						capture.source,
 						// Per-onset stabilizer reset: each note attack warms up
 						// independently so the McLeod subharmonic at the attack
 						// is warmup-flagged and gets filtered downstream. The
@@ -243,12 +247,16 @@
 							}
 						}
 					);
+					if (!isCurrent()) {
+						onset.dispose();
+						return false;
+					}
+					onsetDetector = onset;
 				} catch (err) {
 					console.warn('Onset detector unavailable:', err);
 				}
 			}
-			if (!isCurrent()) { onsetDetector?.dispose(); onsetDetector = null; return false; }
-			return true;
+			return isCurrent();
 		} catch (err) {
 			if (isCurrent()) recordingError = 'Microphone access is unavailable. Allow microphone access in your browser, then try again.';
 			console.warn('[record-lick] microphone unavailable', err);

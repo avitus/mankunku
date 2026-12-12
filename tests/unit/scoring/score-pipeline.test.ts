@@ -293,11 +293,20 @@ describe('runScorePipeline', () => {
 		expect(result.bleedLog).toBeNull();
 	});
 
+	it('shares the checked score when filtering keeps every note', () => {
+		const result = runScorePipeline(makePipelineInputs({
+			detected: mockDetected, bleedResult: { kept: [...mockDetected], filtered: [] }, readings: []
+		}));
+		expect(scoreAttempt).toHaveBeenCalledTimes(1);
+		expect(result.bleedLog?.filteredScore).toBe(result.unfilteredScore);
+		expect(result.chosen).toBe(result.unfilteredScore);
+	});
+
 	it('computes filteredScore when bleedResult is provided', () => {
 		vi.mocked(scoreAttempt)
 			.mockReturnValueOnce(mockScore)         // unfiltered
 			.mockReturnValueOnce(mockFilteredScore); // filtered
-		const bleedResult = { kept: mockDetected, filtered: [] as DetectedNote[] };
+		const bleedResult = { kept: mockDetected.slice(1), filtered: mockDetected.slice(0, 1) };
 		const inputs = makePipelineInputs({ detected: mockDetected, bleedResult });
 		const result = runScorePipeline(inputs);
 		expect(result.filteredScore).toBe(mockFilteredScore);
@@ -308,7 +317,7 @@ describe('runScorePipeline', () => {
 		vi.mocked(scoreAttempt)
 			.mockReturnValueOnce(mockScore)         // unfiltered
 			.mockReturnValueOnce(mockFilteredScore); // filtered
-		const bleedResult = { kept: mockDetected, filtered: [] as DetectedNote[] };
+		const bleedResult = { kept: mockDetected.slice(1), filtered: mockDetected.slice(0, 1) };
 		const inputs = makePipelineInputs({
 			detected: mockDetected,
 			bleedResult,
@@ -365,7 +374,7 @@ describe('runScorePipeline', () => {
 		vi.mocked(scoreAttempt)
 			.mockReturnValueOnce(mockScore)
 			.mockReturnValueOnce(mockFilteredScore);
-		const bleedResult = { kept: mockDetected, filtered: [] as DetectedNote[] };
+		const bleedResult = { kept: mockDetected.slice(1), filtered: mockDetected.slice(0, 1) };
 		const inputs = makePipelineInputs({ detected: mockDetected, bleedResult, octaveInsensitive: true });
 		runScorePipeline(inputs);
 		const calls = vi.mocked(scoreAttempt).mock.calls;

@@ -6331,3 +6331,7 @@ Andy asked: open a PR from dev to main, handle all review comments, merge when d
 - **Merged** as 3bfa4277. Production `/api/health` reports it (release 20261115-065749-3bfa427), and every deploy-path job passed.
 - **Open:** main's `unit-analysis` (off the deploy path) failed after the merge: `failed to Stat .svelte-kit/generated/dev/env/public/server.js`. It passed on ce1e86b5.
 - **Also:** Andy pushed a commit and its revert to dev mid-review. The net tree diff was zero, so the PR content was unaffected.
+
+## 2026-12-10 — Repository maintenance
+
+The admin roster now recovers from an inspection timeout, and refreshed sessions preserve the SDK's private cache policy. The maintenance record covers browser coverage, database checks, Sentry dispositions, dependency constraints and merged-branch recovery. [Audit](../docs/maintenance/2026-12-10-audit.md)

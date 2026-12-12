@@ -18,7 +18,7 @@
 		practising: boolean;
 		phase: 'ready' | 'loading' | 'listen' | 'play' | 'next' | 'paused' | 'error';
 		disabled: boolean;
-		onToggle: () => void;
+		onToggle: (pause: boolean) => void;
 		score: Score | null;
 		quote: string;
 		message?: string;
@@ -65,8 +65,10 @@
 			</div>
 			<div class="transport-row">
 				<div class="transport">
+					<!-- A second click before the label repaints still requests the displayed action. -->
 					<button type="button" data-tour="play-button" class="play-button" class:active={practising}
-						disabled={disabled} onclick={onToggle} aria-label={practising ? 'Pause practice' : 'Start practice'}>
+						{disabled} value={practising ? 'pause' : 'start'}
+						onclick={(event) => onToggle(event.currentTarget.value === 'pause')} aria-label={practising ? 'Pause practice' : 'Start practice'}>
 						<svg viewBox="0 0 32 32" aria-hidden="true">
 							{#if practising}<rect x="8" y="7" width="5" height="18" rx="1"/><rect x="19" y="7" width="5" height="18" rx="1"/>
 							{:else}<path d="M11 7v18l15-9z"/>{/if}

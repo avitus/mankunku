@@ -31,7 +31,7 @@ test.describe('lick-practice session flow', () => {
 		// The silent C take misses. While Bb plays, the retry must already
 		// be visible below it so the player can anticipate the downbeat.
 		await expect(page.locator('.row.current[data-key="Bb"] + .row[data-key="C"]')).toBeVisible({ timeout: 30_000 });
-		// Inspect the real CSS animation at deterministic checkpoints. Under
+		// Inspect the scroll animation at deterministic checkpoints. Under
 		// CI load, WebKit can miss its early frames in a requestAnimationFrame
 		// sampler even though the animation starts in the correct position.
 		const { movement, duration, playing } = await page.evaluate(() => new Promise<{ movement: number[]; duration: number; playing: boolean }>((resolve, reject) => {
@@ -44,7 +44,7 @@ test.describe('lick-practice session flow', () => {
 			function sample(): void {
 				const row = document.querySelector('.row.current[data-key="C"]');
 				const animation = row?.closest('.stack')?.getAnimations().find(
-					(candidate: Animation): boolean => candidate instanceof CSSAnimation && candidate.animationName.endsWith('cycle-scroll')
+					(candidate: Animation): boolean => candidate.id === 'cycle-scroll'
 				);
 				if (!row || !animation) return;
 				observer.disconnect();

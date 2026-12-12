@@ -166,7 +166,9 @@ async function main() {
 		const ports = mode === 'ui' ? ['--publish', '127.0.0.1::9323'] : [];
 		const environment = [
 			...outputs.flatMap(([variable, file]) => ['--env', `${variable}=/workspace/test-results/${file}`]),
-			...diagnosticArgs
+			...diagnosticArgs,
+			// svelte-check needs more than V8's default heap for this project.
+			...(mode === 'check' ? ['--env', 'NODE_OPTIONS=--max-old-space-size=3072'] : [])
 		];
 		if (process.env.E2E_SOURCEMAPS === '1') environment.push('--env', 'E2E_SOURCEMAPS=1');
 		if (await docker('create', '--name', name, '--init', '--cpus=2', '--memory=4g',

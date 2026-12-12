@@ -60,7 +60,7 @@ describe('hydration handle', () => {
 		vi.useFakeTimers();
 		try {
 			setHydrationPromise(new Promise<void>(() => {})); // never resolves
-			const waiter = awaitHydration(2000);
+			const waiter = awaitHydration(250);
 
 			let settled = false;
 			waiter.then(() => {
@@ -68,7 +68,7 @@ describe('hydration handle', () => {
 			});
 
 			// Not yet — just shy of the ceiling.
-			await vi.advanceTimersByTimeAsync(1999);
+			await vi.advanceTimersByTimeAsync(249);
 			expect(settled).toBe(false);
 
 			// Crossing the ceiling resolves it.

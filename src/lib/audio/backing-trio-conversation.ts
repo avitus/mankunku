@@ -14,7 +14,7 @@ export function allowsTrioConversation(info: BarInfo): boolean {
   !info.isSectionFirstBar && !info.isSectionFinalBar && !info.isChorusFirstBar && !info.isChorusFinalBar && !info.isFinalBar &&
   !plan.terminalArrangement && !plan.coordinatedAccent && !plan.setupFor && !plan.drums.allowFill && plan.responseOwner==='nobody' &&
   !['leave_space','release'].includes(plan.intent) && !['leave_space','release'].includes(plan.phraseIntent) &&
-  !['active_soloist','dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'');
+  !['dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'');
 }
 
 /** Cadential color adds no density, so a section-ending drum fill may coexist.
@@ -25,7 +25,7 @@ export function allowsDominantColor(info: BarInfo): boolean {
   !info.isChorusFirstBar && !info.isChorusFinalBar && !info.isFinalBar &&
   !plan.terminalArrangement && !plan.coordinatedAccent && (!plan.setupFor || !plan.setupFor.participants.includes('piano')) && plan.responseOwner==='nobody' &&
   !['leave_space','release'].includes(plan.intent) && !['leave_space','release'].includes(plan.phraseIntent) &&
-  !['active_soloist','dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'');
+  !['dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason??'');
 }
 
 /** Repeat beat one on beat two; the final two notes and subsequent pitch memory stay intact. */

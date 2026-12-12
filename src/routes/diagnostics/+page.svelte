@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
  import { mixAudio } from '$lib/audio/media-playback';
 	import { goto } from '$app/navigation';
 	import { clearSpeakerExamples, startListenAudioCapture, stopListenAudioCapture, speakerExampleCount, speakerReport } from '$lib/diagnostics/speaker-checks';
@@ -18,8 +19,7 @@
 	import { getAudioContext, isAudioInitialized } from '$lib/audio/audio-context';
 	import {
 		buildDiagnosticsPayload,
-		decodeToWav,
-		scoringRecordingBlob,
+		loadScoringAudio,
 		fixtureBaseName,
 		replayRecording,
 		triggerDownload,
@@ -62,10 +62,10 @@
 			await clearSpeakerExamples();
 			await refreshSpeakerExamples();
 			speakerMessage = stopped ? 'Saved Listen audio cleared.'
-				: 'Saved clips cleared. Capture may continue until the ten-minute timer ends. Clear Mankunku site data to stop it now.';
+				: 'Saved clips cleared. Capture may continue until the ten-minute timer ends. Clear Mankunku site data to stop it now. ' + SITE_DATA_WARNING;
 		} catch {
 			speakerMessage = stopped ? 'Capture stopped. Could not clear saved Listen audio.'
-				: 'Could not stop capture or clear saved clips. Clear Mankunku site data in your browser settings.';
+				: 'Could not stop capture or clear saved clips. Clear Mankunku site data in your browser settings. ' + SITE_DATA_WARNING;
 		}
 	}
 	async function downloadSpeakerReport(includeAudio: boolean) {
@@ -85,6 +85,7 @@
 
 	/** A row's replay (`recording-export.ts`), keyed by the recording it belongs to. */
 	interface ReplayState extends RecordingReplay {
+		toWav(): Blob;
 		sessionId: string;
 	}
 
@@ -211,10 +212,16 @@
 		downloading = true;
 		downloadError = null;
 		try {
+			if (replay?.sessionId === rec.sessionId) {
+				await triggerDownload(replay.toWav(), fixtureName(rec));
+				return;
+			}
 			const full = await getRecordingFull(rec.sessionId);
 			if (!full) throw new Error('recording not found');
 
-			const wavBlob = new Blob([await decodeToWav(scoringRecordingBlob(full))], { type: 'audio/wav' });
+			const wavBlob = full.scoringBlob?.size
+				? full.scoringBlob
+				: (await loadScoringAudio(full, isAudioInitialized() ? await getAudioContext() : undefined)).toWav();
 			await triggerDownload(wavBlob, fixtureName(rec));
 		} catch (err) {
 			downloadError = err instanceof Error ? err.message : String(err);

@@ -352,6 +352,7 @@ export function nsKey(key: string): string {
  */
 export function setActiveUid(uid: string | null): void {
 	const norm = uid && uid.length ? uid : ANON;
+	if (norm !== ANON) retireGuestLibrary();
 	_cachedUid = norm;
 	rawSet(ACTIVE_KEY, JSON.stringify(norm));
 }
@@ -400,6 +401,94 @@ export function clearNamespace(uid: string): boolean {
 // leftover anon data must never be adopted. Trust is proven by a per-tab
 // sessionStorage token set the first time THIS tab writes anon data — it dies
 // with the tab, so a fresh tab (a different person) never inherits it.
+
+// New tabs can inherit a copy of sessionStorage. Never publish the live
+// library token there. Hand it off only as this document leaves, and
+// consume it synchronously at startup, before the recording UI is opened.
+const GUEST_RELOAD_KEY = ROOT + '__guest-takes-reload';
+function consumeGuestReload(): string | null {
+	if (typeof window === 'undefined') return null;
+	try {
+		const token = sessionStorage.getItem(GUEST_RELOAD_KEY);
+		sessionStorage.removeItem(GUEST_RELOAD_KEY);
+		sessionStorage.removeItem(ROOT + '__guest-takes');
+		const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+		return entry?.type === 'reload' ? token : null;
+	} catch { return null; }
+}
+let guestToken = consumeGuestReload();
+interface GuestLibrary {
+	scope: string;
+	release(): void;
+}
+let guestScope: Promise<GuestLibrary> | undefined;
+
+async function guestLibraryHeld(token: string): Promise<boolean> {
+	const { held } = await navigator.locks.query();
+	return held?.some(lock => lock.name === 'mankunku-freestyle-takes:guest-' + token) ?? false;
+}
+
+/** A copied sessionStorage token is a candidate, not proof of ownership.
+ * The document holds its lock until navigation or sign-in. */
+async function claimGuestLibrary(): Promise<GuestLibrary> {
+	const stored = guestToken;
+	// Requesting a held lock can evict its owner from the back/forward cache.
+	// Query first, then use ifAvailable to cover concurrent claimants.
+	const candidate = stored && !(await guestLibraryHeld(stored)) ? stored : crypto.randomUUID();
+	return new Promise((resolve, reject) => {
+		function claim(token: string): void {
+			const scope = 'guest-' + token;
+			void navigator.locks.request('mankunku-freestyle-takes:' + scope, { ifAvailable: true }, lock => {
+				if (!lock) {
+					claim(crypto.randomUUID());
+					return;
+				}
+				return new Promise<void>(release => {
+					resolve({ scope, release });
+				});
+			}).catch(reject);
+		}
+		claim(candidate);
+	});
+}
+
+// An offline namespace is useful for progress but cannot verify who
+// should see private recordings. Only a confirmed matching scope qualifies.
+export function mayAccessTakes(degraded: boolean | undefined, verifiedUid: string | null): boolean {
+	return degraded === false && verifiedUid === getActiveUidOrNull();
+}
+
+export async function recordingScope(uid: string): Promise<string> {
+	if (uid !== ANON) return uid;
+	const pending = guestScope ??= claimGuestLibrary();
+	const { scope } = await pending;
+	if (guestScope !== pending) throw new Error('Guest recording session ended.');
+	guestToken = scope.slice('guest-'.length);
+	return scope;
+}
+
+function retireGuestLibrary(): void {
+	// An unclaimed token must never authorize deleting another tab's takes.
+	const owned = guestScope;
+	guestScope = undefined;
+	guestToken = null;
+	void owned?.then(({ scope, release }) => {
+		try { indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope); }
+		finally { release(); }
+	}).catch(() => {});
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+	window.addEventListener('pagehide', event => {
+		if (event.persisted) return;
+		try {
+			if (guestToken) sessionStorage.setItem(GUEST_RELOAD_KEY, guestToken);
+		} catch { /* Unavailable storage ends the guest session. */ }
+		guestToken = null;
+		void guestScope?.then(library => library.release()).catch(() => {});
+		guestScope = undefined;
+	});
+}
 
 const ANON_TRUST_KEY = ROOT + '__anon-session';
 

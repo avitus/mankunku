@@ -315,7 +315,7 @@ stateDiagram-v2
     ScrollNext --> CurrentAtTop: 420 ms transition ends / hold still
 ```
 
-This presentation transition does not change the key order, recording windows, preparation bars, or notation graduation. Reduced-motion preferences make the same row change immediate. Every row carries the round it belongs to (`PlannedKey.cycle`) and a score flash carries its window's, so a finished focus take's score rides its own row out, never the next take of its key; a same-key retry that stays still shows the score on its one row. A projected sheet row lying wholly below the viewport is not engraved: it is never seen before the next boundary rebuilds the stack.
+This presentation transition does not change the key order, recording windows, preparation bars, or notation graduation. Reduced-motion preferences make the same row change immediate. Every row carries the round it belongs to (`PlannedKey.cycle`) and a score flash carries its window's, so a finished focus take's score rides its own row out, never the next take of its key; a same-key retry that stays still shows the score on its one row. The outgoing row keeps its engraved SVG while it scrolls. The stack reserves space and shows tempo tags for the full focus ramp. It mounts chord charts only for projected rows that can enter the viewport this cycle.
 
 ## 5. Notation decision and learning substates
 
@@ -406,14 +406,14 @@ The phase timeline is derived from the very same window plan as recording. Conse
 | Deep call and response | One count-in bar; call before each response | Queued misses join directly with their call. Consecutive same-key retries and tempo refills keep the turnaround |
 | Actually late focused callback | Opening unchanged | Recover at a future safe bar; cannot schedule audio into the past |
 
-Scheduling and display must use different notions of “now.” Tone schedules sound ahead of the speaker's audible clock. **Audible timing rule for joined cycles:** prepare the next cycle's audio/windows during lookahead, but hold the current chart, key name, active row, beat position and cue until the new cycle's audible start tick. Commit all visual cycle data together, carrying the outgoing row only for the upward scroll into the new head. The recording ring also waits for the audible Play phase; arming capture during audio lookahead must not illuminate it during the last preparation beat. End Session clears any pending display so a scheduled handoff cannot reappear afterward.
+Scheduling and display must use different notions of “now.” Tone schedules sound ahead of the speaker's audible clock. **Audible timing rule for joined cycles:** prepare the next cycle's audio/windows during lookahead, but hold the current chart, key name, active row, beat position and cue until the new cycle's audible start tick. Commit all visual cycle data together, carrying the outgoing row only for the upward scroll into the new head. The recording ring also waits for the audible Play phase; arming capture during audio lookahead must not illuminate it during the last preparation beat. Tone’s audio-context ticker samples that position for both the countdown and the chart. WebKit can delay animation callbacks past an entire printed beat while the audio clock continues. The entrance tab updates one full-opacity numeral on each beat. Ending the session removes the ticker listener and clears the pending display.
 
 ```mermaid
 sequenceDiagram
     participant T as Transport lookahead
     participant A as Audio and recording scheduler
     participant V as Pending visual cycle
-    participant R as Animation frame / audible clock
+    participant R as Display on the audio clock
     T->>A: Last window closes, compute next cycle
     A->>A: Schedule next backing and recording windows at boundary
     A->>V: Stage rows, preview, layout and cue timeline

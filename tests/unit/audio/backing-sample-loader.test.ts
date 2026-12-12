@@ -131,3 +131,58 @@ it('aborts a native fetch at the deadline and does not leave an unhandled reject
  await vi.advanceTimersByTimeAsync(15_000); await ready;
  expect(signal?.aborted).toBe(true); expect(vi.getTimerCount()).toBe(0);
 });
+
+it('gives each queued sample its own transfer deadline on a busy connection', async () => {
+	vi.useFakeTimers();
+	const names = Array.from({ length: 19 }, (_, index) => `note-${index}`);
+	const bank: SmplrPreset = {
+		samples: { baseUrl: 'https://samples.example/large-bank', formats: ['ogg'] },
+		groups: [{ regions: names.map(sample => ({ sample })) }]
+	};
+	const { loader, fetch } = fixture(['ogg']);
+	// Six parallel transfers per origin. Every transfer completes within the
+	// 15 s budget, but fetching this entire bank takes several waves.
+	const connections = Array.from({ length: 6 }, () => Promise.resolve());
+	let next = 0;
+	fetch.mockImplementation(url => {
+		const slot = next++ % connections.length;
+		const transfer = connections[slot].then(() => new Promise<void>(done => setTimeout(done, 9_000)));
+		connections[slot] = transfer;
+		return transfer.then(() => ({ status: 200, arrayBuffer: async () => new TextEncoder().encode(url).buffer }));
+	});
+	const completed = loader.load(bank).then(samples => [...samples.keys()].sort(), error => String(error));
+	await vi.runAllTimersAsync();
+	expect(await completed).toEqual([...names].sort());
+	expect(fetch).toHaveBeenCalledTimes(names.length);
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+it('cancels waiting and stalled samples immediately without starting another codec', async () => {
+	vi.useFakeTimers();
+	const owner = new AbortController();
+	const bank = { ...preset, groups: [{ regions: Array.from({ length: 20 }, (_, index) => ({ sample: `note-${index}` })) }] };
+	const firstResponse = { status: 200, arrayBuffer: async () => new ArrayBuffer(1) };
+	const fetch = vi.fn(() => new Promise<typeof firstResponse>(() => {})).mockResolvedValueOnce(firstResponse);
+	const context = { decodeAudioData: async () => buffer } as unknown as BaseAudioContext;
+	const loader = createBackingSampleLoader(context, { fetch } as unknown as Storage, owner.signal);
+	const stopped = expect(loader.load(bank)).rejects.toMatchObject({ name: 'AbortError' });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(fetch).toHaveBeenCalledTimes(7); // One codec probe, then six transfers.
+	owner.abort();
+	await stopped;
+	expect(fetch).toHaveBeenCalledTimes(7);
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+it('keeps stalled storage reads inside the six transfer limit and rejects the queue', async () => {
+	vi.useFakeTimers();
+	const bank = { ...preset, groups: [{ regions: Array.from({ length: 20 }, (_, i) => ({ sample: 'note-' + i })) }] };
+	const response = { status: 200, arrayBuffer: async () => new ArrayBuffer(1) };
+	const fetch = vi.fn(() => new Promise<typeof response>(() => {})).mockResolvedValueOnce(response);
+	const context = { decodeAudioData: async () => buffer } as unknown as BaseAudioContext;
+	const loader = createBackingSampleLoader(context, { fetch } as unknown as Storage);
+	const failed = expect(loader.load(bank)).rejects.toThrow(/No playable sample/);
+	await vi.advanceTimersByTimeAsync(15_000);
+	await failed;
+	expect(fetch).toHaveBeenCalledTimes(7);
+});

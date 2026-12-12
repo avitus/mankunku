@@ -94,6 +94,7 @@ def test_legato2_stub_exits_3_with_blocker(png_score: Path, capsys) -> None:
     err = capsys.readouterr().err
     assert "LEGATO 2" in err
     assert "not integrated" in err
+    assert "model=(no configured model)" in err
 
 
 def test_backend_failure_exits_4(png_score: Path, capsys) -> None:
@@ -177,17 +178,21 @@ def test_unwritable_output_maps_to_exit_2(png_score: Path, tmp_path: Path, capsy
     assert "cannot write" in capsys.readouterr().err
 
 
-def test_out_of_range_page_selection_exits_2(pdf_score: Path, tmp_path: Path, capsys) -> None:
+@pytest.mark.parametrize("selection", ["9", "1,9", "0,2"])
+def test_out_of_range_page_selection_exits_2(
+    pdf_score: Path, tmp_path: Path, capsys, selection: str
+) -> None:
     out = tmp_path / "r.json"
-    code = main(
-        ["transcribe", str(pdf_score), "--backend", "fake", "--output", str(out), "--pages", "9"]
-    )
+    args = ["transcribe", str(pdf_score), "--backend", "fake", "--output", str(out)]
+    code = main([*args, "--pages", selection])
     assert code == 2
-    assert "matches no page" in capsys.readouterr().err
+    assert "unavailable pages" in capsys.readouterr().err
+    assert not out.exists()
 
 
-def test_bad_pages_argument_exits_2(png_score: Path, capsys) -> None:
-    code = main(["transcribe", str(png_score), "--backend", "fake", "--pages", "1,x"])
+@pytest.mark.parametrize("selection", ["1,x", ""])
+def test_bad_pages_argument_exits_2(png_score: Path, capsys, selection: str) -> None:
+    code = main(["transcribe", str(png_score), "--backend", "fake", "--pages", selection])
 
     assert code == 2
     assert "1-based integers" in capsys.readouterr().err

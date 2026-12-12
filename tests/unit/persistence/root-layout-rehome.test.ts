@@ -74,7 +74,8 @@ describe('root layout load — re-home on a client-side re-run', () => {
 	it('reconciles against the server-verified user and degraded flag', async () => {
 		reconcileActiveUser.mockReturnValue({ action: 'none', reloading: false });
 
-		await runLoad({ session: null, user: null, degraded: true });
+		const unavailable = await runLoad({ session: null, user: null, degraded: true });
+		expect(unavailable).toMatchObject({ user: null, degraded: true });
 		expect(reconcileActiveUser).toHaveBeenLastCalledWith(null, true);
 
 		reconcileActiveUser.mockReturnValue({ action: 'reload', reloading: false });
@@ -98,7 +99,7 @@ describe('root layout load — re-home on a client-side re-run', () => {
 
 		const result = await runLoad({ session, user: ALICE, degraded: false, isAdmin: true });
 
-		expect(result).toEqual({ supabase: browserClient, session, user: ALICE, isAdmin: true });
+		expect(result).toEqual({ supabase: browserClient, degraded: false, session, user: ALICE, isAdmin: true });
 		expect(setHydrationPromise).not.toHaveBeenCalled();
 	});
 
@@ -107,7 +108,7 @@ describe('root layout load — re-home on a client-side re-run', () => {
 
 		const result = await runLoad({ session: null, user: null, degraded: false });
 
-		expect(result).toEqual({ supabase: browserClient, session: null, user: null, isAdmin: false });
+		expect(result).toEqual({ supabase: browserClient, degraded: false, session: null, user: null, isAdmin: false });
 		expect(runLocalTrickMigrations).toHaveBeenCalledTimes(1);
 	});
 });

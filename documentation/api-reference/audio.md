@@ -221,9 +221,9 @@ Check current microphone permission without prompting the user.
 
 Returns `'granted'`, `'prompt'`, or `'unavailable'`. Conservatively returns `'prompt'` when the browser reports `'denied'` — this avoids misreporting on macOS where browser-level permissions may not have been requested yet.
 
-### `startMicCapture(): Promise<MicCapture>`
+### `openMicrophone(signal?: AbortSignal): Promise<MicCapture>`
 
-Request microphone access and set up the audio graph. Idempotent — returns the existing capture if already started.
+Each call opens a microphone graph owned by its caller. Aborting while permission is pending releases the stream when the browser returns it.
 
 **Audio constraints:**
 - `echoCancellation: false` — don't filter the instrument signal
@@ -232,19 +232,15 @@ Request microphone access and set up the audio graph. Idempotent — returns the
 
 The `MediaStreamSource` connects to an `AnalyserNode` (fftSize=4096) but is **not** connected to the audio destination (prevents feedback loops).
 
-### `stopMicCapture(): void`
+### `closeMicrophone(capture: MicCapture): void`
 
-Stop microphone capture. Disconnects the source and stops all media tracks. Safe to call when not capturing.
-
-### `getMicCapture(): MicCapture | null`
-
-Get the current capture, or `null` if not started.
-
-### `getInputLevel(): number`
-
-Read current input level (RMS) from the analyser. Returns `0–1`. Computes RMS from the time-domain buffer and scales by `* 4`, clamped to 1.0.
+Stops the tracks belonging to this capture, releases its speaker-correction graph and disconnects its source. A late permission response can be closed independently of the next practice session.
 
 ---
+
+## segment-performance.ts
+
+`segmentPerformance` takes a window of pitch readings, attack times, bleed evidence and duration on a common clock. Practice, transcription and diagnostic replay share onset resolution, re-articulation detection and note segmentation. Record-a-lick uses the reed-reset callback and applies its tempo-dependent ghost-note rule after segmentation. Each practice mode retains its own window and score policy. If the backing filter keeps every note, the scoring pipeline reuses the checked score for both diagnostic fields.
 
 ## capture-window.ts
 
@@ -262,7 +258,7 @@ The gate `trimToPerformance` applies first. "Confident" is not "performance": Mc
 
 The frame /diagnostics replays a saved recording in — the one its own scoring path segmented. `source` is the recording's `metadata.source`; `raw` is a `ReplayResult`.
 
-`lib/diagnostics/recording-export.ts` is the one builder of the corpus pair every investigation starts from: `replayRecording(full, ctx?)` (replay in this frame, bleed-matched as the take was scored, `RecordingReplay`), `buildDiagnosticsPayload(rec, replay, { instrument, phrase?, flag? })` (the JSON — `phrase` is the Phrase the session played and `flag` the admin's `{ note, flaggedAt }`, both null from /diagnostics), `decodeToWav(blob)` + `encodeWavMono16` (the untrimmed 16-bit mono WAV), `fixtureBaseName(timestamp, phraseName)` (`<date>-<slug>`) and `triggerDownload`. /diagnostics' two download buttons and /progress' admin **Flag Scoring Error** button both call it.
+`lib/diagnostics/recording-export.ts` is the one builder of the corpus pair every investigation starts from: `replayRecording(full, ctx?)` (replay in this frame, bleed-matched as the take was scored, `RecordingReplay`), `buildDiagnosticsPayload(rec, replay, { instrument, phrase?, flag? })` (the JSON — `phrase` is the Phrase the session played and `flag` the admin's `{ note, flaggedAt }`, both null from /diagnostics), `replay.toWav()` (original microphone WAV bytes, or the same decoded legacy channel used for replay), `fixtureBaseName(timestamp, phraseName)` (`<date>-<slug>`) and `triggerDownload`. /diagnostics' two download buttons and /progress' admin **Flag Scoring Error** button both call it.
 
 | `source` | Trim + gate | Duration | Why |
 |---|---|---|---|
@@ -682,7 +678,7 @@ interface RecorderHandle {
 
 | Parameter | Type | Description |
 |---|---|---|
-| `micSource` | `MediaStreamAudioSourceNode` | From `startMicCapture()` |
+| `micSource` | `MediaStreamAudioSourceNode` | From `openMicrophone()` |
 | `programGain` | `GainNode` | From `getProgramGain()`; before listening Master |
 | `audioCtx` | `AudioContext` | Shared audio context |
 
@@ -700,7 +696,7 @@ Onsets are computed first, in 128-sample blocks to match the worklet, so the pit
 
 ### `replayFromBlob(blob, audioCtx?, opts?): Promise<ReplayResult>`
 
-Decodes a `MediaRecorder` blob and replays it. Pass the shared `AudioContext` where one exists; otherwise one is constructed at the platform default rate.
+Decodes a media blob and replays it. A supplied context remains open. The decoder closes its own temporary context after decoding, including on failure. Diagnostic microphone fixtures use their stored PCM sample rate directly.
 
 ---
 
@@ -1203,9 +1199,9 @@ Trigger one-off chord stabs directly on the module-level comp instrument, outsid
 
 Stab times **must** be near-now (within smplr's ~200 ms lookahead) so a later `compInstrument.stop()` (`disposeBackingParts` / teardown) can cut them. Schedule far-future stabs as Transport events that call this at fire time instead.
 
-### `playBackingHitsNow(hits: BackingHit[], time): void`
+### `playBackingHitsNow(hits: readonly BackingHit[], time: number, ownershipPrefix?: string): () => void`
 
-The full-rhythm-section version of the same near-now contract: triggers bass, comp and drum `BackingHit`s (from `buildTurnaroundBarEvents`, below) directly on the loaded instruments, outside any `Tone.Part`. Callers schedule each batch as a transport event and pass the callback's `time` through. It lives here because the drum velocity-layer and trim mapping (`drumBufferForVelocity`, `BACKING_BASE_TRIMS`, the live mix levels) is module-private, so this mirrors the backing Parts' trigger callbacks.
+The full-rhythm-section version of the same near-now contract: triggers bass, comp and drum `BackingHit`s (from `buildTurnaroundBarEvents`, below) directly on the loaded instruments, outside any `Tone.Part`. Callers schedule each batch as a transport event and pass the callback's `time` through. The returned function cancels this batch. An ownership prefix gives each voice its own stop ID. Scheduled, immediate and offline drums all use the same mixer trigger to select a decoded velocity layer.
 
 ---
 
@@ -1246,7 +1242,7 @@ Swing drum vocabulary: composable per-bar passes the swing `drumPattern` assembl
 The backing **listening lab** (see `documentation/contributing/backing-listening.md` for the protocol). All four modules are pure/Node-testable except the render call itself.
 
 - **backing-lab-presets.ts** — `BACKING_LAB_PRESETS` (ii-V-I-VI loop, 12-bar F blues, rhythm-changes A, 3-chorus AABA with a `sectionMap`), `LAB_TEMPO_PRESETS` (90/160/240), `labPhraseWithSeed(preset, seed)` (suffixes the phrase id — all generation streams derive from it, so a suffix re-rolls every stream), and `buildChorusedForm(sections, choruses)` which emits the flattened harmony plus a sectionMap whose `sourceSection` restart marks each chorus boundary.
-- **backing-bounce.ts** — `generateForBounce(params)` (the exact generation call the live scheduler makes, at `BOUNCE_PPQ = 192`), `bounceBacking(params, drumBuffers, roomIr?)` (renders to a WAV blob via smplr `renderOffline` at `BOUNCE_SAMPLE_RATE = 44100`, mirroring the live bus: fixed drive → glue compressor → Backing fader, panned comp, calibrated per-voice drum samplers grouped into three panned families, optional room-convolver sends, amplitude faders), `renderEventsToWav`, `renderGoldenJsonToWav` (plays a past engine's committed events through today's instruments), `eventTicksToSeconds`, `harmonyDurationBeats`, `eventsDurationSeconds`, `bounceFilename`. Output preserves the calibrated program amplitude before listening Master, with no peak normalization. A latency-free −1 dBFS sample ceiling matches live output protection; it is not a true-peak limiter. The compressor drive stays fixed at 0.6 and the Backing fader follows it, so volume changes do not change compression.
+- **backing-bounce.ts** — `generateForBounce(params)` (the exact generation call the live scheduler makes, at `BOUNCE_PPQ = 192`), `bounceBacking(params, drumBuffers, roomIr?)` (renders to a WAV blob via smplr `renderOffline` at `BOUNCE_SAMPLE_RATE = 44100`, using the shared backing bus with fixed drive → glue compressor → Backing fader, panned comp, calibrated per-voice drum samplers grouped into three panned families, optional room-convolver sends, amplitude faders), `renderEventsToWav`, `renderGoldenJsonToWav` (plays a past engine's committed events through today's instruments), `eventTicksToSeconds`, `harmonyDurationBeats`, `eventsDurationSeconds`, `bounceFilename`. Output preserves the calibrated program amplitude before listening Master, with no peak normalization. A latency-free −1 dBFS sample ceiling matches live output protection; it is not a true-peak limiter. The compressor drive stays fixed at 0.6 and the Backing fader follows it, so volume changes do not change compression.
 
   Two non-obvious mechanics: every instrument in a bounce shares **one smplr `Scheduler` whose lookahead spans the entire render**, because an offline context finishes in milliseconds and a normal `setInterval`-pumped queue would fire almost none of the events (the original "one beat of music" bug). And the IR is decoded on a throwaway `OfflineAudioContext` pinned to the bounce sample rate, *not* reused from the live graph's cache: `decodeAudioData` resamples to its own context's rate and `ConvolverNode.buffer` throws on a rate mismatch, so a 48 kHz output device would otherwise have killed the whole 44.1 kHz render. A mismatch that slips through renders dry rather than throwing.
 

@@ -1,12 +1,16 @@
 import type { ChordQuality, HarmonicSegment, Mode, Note, Phrase, PitchClass } from '$lib/types/music';
 import { PITCH_CLASSES } from '$lib/types/music';
 import type { InstrumentConfig } from '$lib/types/instruments';
-import { midiToPitchClass, midiToOctave, fractionToFloat, gcd } from './intervals';
+import { midiToPitchClass, midiToOctave, fractionToFloat } from './intervals';
 import { concertToWritten, concertKeyToWritten, transposePitchClass } from './transposition';
 import { noteArticulationPrefix } from './articulation-abc';
 import { getScale } from './scales';
 import { relativeMajor } from './keys';
 import { lickMode } from './mode';
+
+// Compatibility exports for editors and existing callers.
+export { durationToAbc, getTripletBase, sameDuration, shorterFraction, getBeamGroupDuration, approxToFraction, mergeConsecutiveRests } from './rhythm-notation';
+import { durationToAbc, prepareRhythmNotation, rhythmGroups } from './rhythm-notation';
 
 /** Note letter names A–G */
 type NoteLetter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
@@ -498,253 +502,6 @@ export function midiToAbcPitch(
 }
 
 /**
- * Convert a note duration (fraction of whole note) to ABC duration string.
- * ABC default unit is 1/8. Duration multipliers:
- *   /2 = sixteenth, (none) = eighth, 2 = quarter, 4 = half, 8 = whole
- */
-export function durationToAbc(duration: [number, number], defaultLength: [number, number]): string {
-	const noteBeats = fractionToFloat(duration);
-	const unitBeats = fractionToFloat(defaultLength);
-	const ratio = noteBeats / unitBeats;
-
-	if (ratio === 1) return '';
-	if (ratio === 2) return '2';
-	if (ratio === 4) return '4';
-	if (ratio === 8) return '8';
-	if (ratio === 0.5) return '/2';
-	if (ratio === 0.25) return '/4';
-	if (ratio === 3) return '3';
-	if (ratio === 1.5) return '3/2';
-
-	// General case — reduced, so a dotted half at L:1/8 prints as 6, not 24/4
-	const g = gcd(duration[0] * defaultLength[1], duration[1] * defaultLength[0]);
-	const num = (duration[0] * defaultLength[1]) / g;
-	const den = (duration[1] * defaultLength[0]) / g;
-	if (den === 1) return `${num}`;
-	if (num === 1) return `/${den}`;
-	return `${num}/${den}`;
-}
-
-/** Map triplet durations to their base (non-triplet) equivalents */
-const TRIPLET_BASE: Array<{ triplet: [number, number]; base: [number, number] }> = [
-	{ triplet: [2, 3], base: [1, 1] },   // whole-triplet → whole
-	{ triplet: [1, 3], base: [1, 2] },   // half-triplet → half
-	{ triplet: [1, 6], base: [1, 4] },   // quarter-triplet → quarter
-	{ triplet: [1, 12], base: [1, 8] },  // eighth-triplet → eighth
-	{ triplet: [1, 24], base: [1, 16] }, // sixteenth-triplet → sixteenth
-];
-
-export function getTripletBase(d: [number, number]): [number, number] | null {
-	for (const entry of TRIPLET_BASE) {
-		if (d[0] * entry.triplet[1] === entry.triplet[0] * d[1]) return entry.base;
-	}
-	return null;
-}
-
-export function sameDuration(a: [number, number], b: [number, number]): boolean {
-	return a[0] * b[1] === b[0] * a[1];
-}
-
-/** Return whichever of two fractions represents the shorter duration. */
-export function shorterFraction(
-	a: [number, number],
-	b: [number, number]
-): [number, number] {
-	// a < b  ⇔  a.num * b.den < b.num * a.den  (positive denominators)
-	return a[0] * b[1] < b[0] * a[1] ? a : b;
-}
-
-/**
- * Duration (in whole notes) of a beam group for the given time signature and
- * the shortest note duration that would fall inside it.
- *
- * In 4/4 and 2/4, runs of eighth-or-longer notes beam in groups of four
- * (half-bar in 4/4, full bar in 2/4) — the traditional lead-sheet convention.
- * Any 16th (or shorter) note anywhere in the span reverts that span to
- * per-beat beaming, since 16ths are conventionally grouped by beat.
- * All other time signatures keep per-beat beaming.
- */
-export function getBeamGroupDuration(
-	timeSignature: [number, number],
-	minDurationInGroup: [number, number]
-): number {
-	const [num, unit] = timeSignature;
-	const beatDuration = 1 / unit;
-	const EIGHTH = 1 / 8;
-	const minDur = fractionToFloat(minDurationInGroup);
-
-	// Only 4/4 and 2/4, and only when everything in the span is >= an eighth.
-	if (unit === 4 && (num === 4 || num === 2) && minDur >= EIGHTH - 1e-9) {
-		return 2 * beatDuration; // half-bar in 4/4 = 0.5; full bar in 2/4 = 0.5
-	}
-	return beatDuration;
-}
-
-/** Standard rest durations in descending order (whole notes) */
-const REST_DURATIONS: [number, number][] = [[1, 2], [1, 4], [1, 8], [1, 16]];
-
-/** Convert a float to the nearest standard musical fraction */
-export function approxToFraction(f: number): [number, number] {
-	for (const den of [1, 2, 3, 4, 6, 8, 12, 16, 24, 48]) {
-		const num = Math.round(f * den);
-		if (Math.abs(num / den - f) < 1e-9) return [num, den];
-	}
-	return [Math.round(f * 24), 24];
-}
-
-/** Detect compound meters (6/8, 9/8, 12/8, 6/4, etc.) */
-function isCompoundMeter(ts: [number, number]): boolean {
-	return ts[0] % 3 === 0 && ts[0] / 3 >= 2;
-}
-
-/**
- * Merge consecutive non-triplet rests into standard notation groupings.
- *
- * Rules:
- *  - Editors can preserve source rest boundaries so each remains selectable
- *  - Rests never cross barlines
- *  - A rest spanning an entire bar becomes a single whole-bar rest
- *  - Duple meters: rests don't cross the bar midpoint (beat 3 in 4/4)
- *  - Compound meters: rests don't cross compound-beat boundaries (every
- *    3 sub-beats, e.g. every dotted quarter in 6/8)
- *  - Within each segment, use the largest standard duration that fits
- *  - Triplet rests are left untouched (they belong to a triplet group)
- *
- * Returns the merged display list alongside `sourceMap`, where `sourceMap[k]`
- * is the index in the original `notes` array that display element `k` came
- * from, or `null` if `k` is a synthesized rest segment (one source rest can
- * fan out to several display rests; many source rests can collapse to one).
- */
-export function mergeConsecutiveRests(
-	notes: readonly Note[],
-	timeSignature: [number, number],
-	preserveRestBoundaries: boolean = false
-): { display: Note[]; sourceMap: (number | null)[]; sourceEndMap: (number | null)[] } {
-	const barDur = timeSignature[0] / timeSignature[1];
-	const compound = isCompoundMeter(timeSignature);
-
-	let splitDur: number;
-	let useSplit: boolean;
-	let restPalette: [number, number][];
-
-	if (compound) {
-		// Compound meters split at each compound-beat boundary (e.g. every 3/8 in 6/8)
-		splitDur = 3 / timeSignature[1];
-		useSplit = true;
-		const compoundBeat: [number, number] = [3, timeSignature[1]];
-		restPalette = [compoundBeat, ...REST_DURATIONS.filter(d => d[0] / d[1] < splitDur - 1e-9)];
-	} else {
-		// Duple meters split at the bar midpoint
-		splitDur = barDur / 2;
-		useSplit = timeSignature[0] % 2 === 0;
-		restPalette = REST_DURATIONS;
-	}
-
-	const display: Note[] = [];
-	const sourceMap: (number | null)[] = [];
-	const sourceEndMap: (number | null)[] = [];
-	let i = 0;
-
-	while (i < notes.length) {
-		if (notes[i].pitch !== null || getTripletBase(notes[i].duration) !== null) {
-			display.push(notes[i]);
-			sourceMap.push(i);
-			sourceEndMap.push(i);
-			i++;
-			continue;
-		}
-
-		// Collect contiguous non-triplet rests
-		let spanEnd = fractionToFloat(notes[i].offset) + fractionToFloat(notes[i].duration);
-		let j = i + 1;
-		while (!preserveRestBoundaries && j < notes.length && notes[j].pitch === null && getTripletBase(notes[j].duration) === null) {
-			const nextStart = fractionToFloat(notes[j].offset);
-			if (Math.abs(spanEnd - nextStart) > 1e-9) break;
-			spanEnd = nextStart + fractionToFloat(notes[j].duration);
-			j++;
-		}
-
-		const before = display.length;
-		fillRests(display, fractionToFloat(notes[i].offset), spanEnd, barDur, splitDur, useSplit, restPalette, timeSignature);
-		// Map each emitted segment back to the source rests it overlaps: the
-		// first overlapping index is the representative (click/delete target),
-		// the last closes the range so a swallowed rest can still highlight.
-		for (let k = before; k < display.length; k++) {
-			const segStart = fractionToFloat(display[k].offset);
-			const segEnd = segStart + fractionToFloat(display[k].duration);
-			let first: number | null = null;
-			let last: number | null = null;
-			for (let s = i; s < j; s++) {
-				const sStart = fractionToFloat(notes[s].offset);
-				const sEnd = sStart + fractionToFloat(notes[s].duration);
-				if (sStart < segEnd - 1e-9 && sEnd > segStart + 1e-9) {
-					if (first === null) first = s;
-					last = s;
-				}
-			}
-			sourceMap.push(first);
-			sourceEndMap.push(last);
-		}
-		i = j;
-	}
-
-	return { display, sourceMap, sourceEndMap };
-}
-
-/** Recursively decompose a rest span into properly grouped rests */
-function fillRests(
-	result: Note[], start: number, end: number,
-	barDur: number, splitDur: number, useSplit: boolean,
-	restDurations: readonly [number, number][], timeSignature: [number, number]
-): void {
-	if (end - start < 1e-9) return;
-
-	const barIndex = Math.floor(start / barDur + 1e-9);
-	const barStart = barIndex * barDur;
-	const barEnd = barStart + barDur;
-
-	// Split at barline
-	if (end > barEnd + 1e-9) {
-		fillRests(result, start, barEnd, barDur, splitDur, useSplit, restDurations, timeSignature);
-		fillRests(result, barEnd, end, barDur, splitDur, useSplit, restDurations, timeSignature);
-		return;
-	}
-
-	// Whole-bar rest
-	if (Math.abs(start - barStart) < 1e-9 && Math.abs(end - barEnd) < 1e-9) {
-		result.push({ pitch: null, duration: [timeSignature[0], timeSignature[1]], offset: approxToFraction(start) });
-		return;
-	}
-
-	// Split at beat-group boundary (bar midpoint for duple, compound beat for compound)
-	if (useSplit) {
-		const posInBar = start - barStart;
-		const splitIndex = Math.floor(posInBar / splitDur + 1e-9);
-		const nextSplit = barStart + (splitIndex + 1) * splitDur;
-		if (nextSplit < barEnd - 1e-9 && end > nextSplit + 1e-9) {
-			fillRests(result, start, nextSplit, barDur, splitDur, useSplit, restDurations, timeSignature);
-			fillRests(result, nextSplit, end, barDur, splitDur, useSplit, restDurations, timeSignature);
-			return;
-		}
-	}
-
-	// Greedy: largest fitting rest duration first
-	let cursor = start;
-	while (cursor < end - 1e-9) {
-		const remaining = end - cursor;
-		let dur: [number, number] = approxToFraction(remaining);
-		for (const std of restDurations) {
-			if (std[0] / std[1] <= remaining + 1e-9) { dur = std; break; }
-		}
-		// A tuplet span split after a sixteenth can leave 1/48. Stop if
-		// an off-grid residue is too small to engrave.
-		if (dur[0] === 0) break;
-		result.push({ pitch: null, duration: dur, offset: approxToFraction(cursor) });
-		cursor += dur[0] / dur[1];
-	}
-}
-
-/**
  * Anchor that maps a note or rest element in the rendered ABC back to its
  * source-array index. Consumed by NotationDisplay's clickListener to resolve
  * a click on the staff to a `phrase.notes[]` index.
@@ -811,12 +568,16 @@ export function phraseToAbcWithMap(
 	// Preprocess: merge consecutive rests into standard groupings.
 	// `sourceMap[k]` maps display index k back to the original `phrase.notes`
 	// index — for merged rest segments, the first overlapping source rest.
-	const { display: displayNotes, sourceMap, sourceEndMap } = mergeConsecutiveRests(phrase.notes, phrase.timeSignature, preserveRestBoundaries);
+	const { display: displayNotes, sourceMap, sourceEndMap } = prepareRhythmNotation(phrase.notes, phrase.timeSignature, {
+		preserveRestBoundaries,
+		start: phrase.difficulty.pickupBars && phrase.notes.length ? fractionToFloat(phrase.notes[0].offset) : 0
+	});
 
 	// Per-bar accidental state — reset when crossing a barline below
 	let barState: BarAccidentalState = initBarState(keySigAccidentals);
 
-	function renderNote(note: Note, duration: [number, number]): string {
+	/** Spell one display fragment using its source attack's harmonic context. */
+	function renderNote(note: Note, duration: [number, number], sourceIndex: number | null): string {
 		if (note.pitch === null) {
 			return `z${durationToAbc(duration, defaultLength)}`;
 		}
@@ -831,7 +592,8 @@ export function phraseToAbcWithMap(
 				displayKey,
 				mode,
 				harmony: phrase.harmony,
-				offset: fractionToFloat(note.offset),
+				// A tied continuation keeps its attack's spelling across a chord change.
+				offset: fractionToFloat(sourceIndex === null ? note.offset : phrase.notes[sourceIndex].offset),
 				transpositionSemitones: instrument?.transpositionSemitones ?? 0,
 				explicit: note.spelling
 			})
@@ -862,6 +624,7 @@ export function phraseToAbcWithMap(
 		sourceIndexEnd?: number;
 	}> = [];
 
+	/** Attach each display fragment to the original editor selection before emitting it. */
 	function emitElement(displayIdx: number, duration: [number, number]): void {
 		const note = displayNotes[displayIdx];
 		const source = sourceMap[displayIdx];
@@ -877,86 +640,22 @@ export function phraseToAbcWithMap(
 			}
 			pendingAnchors.push(pending);
 		}
-		tokens.push(renderNote(note, duration));
+		tokens.push(renderNote(note, duration, source));
 	}
 
 	let prevBar = 0;
-	let prevPosInBar = 0;
-	// Only read when i > 0; initial value is a placeholder.
-	let prevDuration: [number, number] = [1, 8];
-
-	for (let i = 0; i < displayNotes.length; /* increment varies */) {
-		const note = displayNotes[i];
-		const offset = fractionToFloat(note.offset);
-
-		// Determine bar and position within the bar (small epsilon for floating-point)
-		const bar = Math.floor(offset / barDuration + 1e-9);
-		const posInBar = offset - bar * barDuration;
-
-		if (i > 0) {
-			// Insert barlines for any bars that ended between the previous note and this one
-			if (bar > prevBar) {
-				for (let b = prevBar; b < bar; b++) {
-					tokens.push(' |');
-				}
-				tokens.push(' ');
-				// Reset accidental state at each new bar — classical rule:
-				// accidentals persist only until the bar line.
-				barState = initBarState(keySigAccidentals);
-			} else {
-				// Beam grouping: break the beam when the current and previous
-				// note fall in different beam groups. Beam-group size depends
-				// on the shorter of the two durations — a 16th anywhere in
-				// the span forces per-beat grouping (traditional rule), while
-				// a run of eighths-or-longer in 4/4 or 2/4 groups by four.
-				const minDur = shorterFraction(note.duration, prevDuration);
-				const groupDur = getBeamGroupDuration(phrase.timeSignature, minDur);
-				const group = Math.floor(posInBar / groupDur + 1e-9);
-				const prevGroup = Math.floor(prevPosInBar / groupDur + 1e-9);
-				if (group !== prevGroup) {
-					tokens.push(' ');
-				}
-				// Same group: no space — notes are beamed together
-			}
+	for (const group of rhythmGroups(displayNotes, phrase.timeSignature)) {
+		if (group.bar > prevBar) {
+			for (let b = prevBar; b < group.bar; b++) tokens.push(' |');
+			tokens.push(' ');
+			barState = initBarState(keySigAccidentals);
+		} else if (group.breakBeam) tokens.push(' ');
+		if (group.prefix) tokens.push(group.prefix);
+		for (let j = 0; j < group.durations.length; j++) {
+			if (j > 0 && displayNotes[group.from + j].beamFromPrevious === 'break') tokens.push(' ');
+			emitElement(group.from + j, group.durations[j]);
 		}
-
-		// Check for a complete triplet group (3 consecutive same-duration notes or rests
-		// with rhythmically contiguous offsets)
-		const tripBase = getTripletBase(note.duration);
-		if (tripBase !== null && i + 2 < displayNotes.length &&
-			sameDuration(displayNotes[i + 1].duration, note.duration) &&
-			sameDuration(displayNotes[i + 2].duration, note.duration)) {
-
-			const tripDur = fractionToFloat(note.duration);
-			const off0 = fractionToFloat(displayNotes[i].offset);
-			const off1 = fractionToFloat(displayNotes[i + 1].offset);
-			const off2 = fractionToFloat(displayNotes[i + 2].offset);
-
-			// A group never crosses a barline: the third member must start in the
-			// first one's bar, or the barline between them is never emitted.
-			if (Math.abs(off1 - off0 - tripDur) < 1e-9 &&
-				Math.abs(off2 - off1 - tripDur) < 1e-9 &&
-				Math.floor(off2 / barDuration + 1e-9) === bar) {
-
-				tokens.push('(3');
-				for (let j = 0; j < 3; j++) {
-					emitElement(i + j, tripBase);
-				}
-
-				prevBar = Math.floor(off2 / barDuration + 1e-9);
-				prevPosInBar = off2 - prevBar * barDuration;
-				prevDuration = displayNotes[i + 2].duration;
-				i += 3;
-				continue;
-			}
-		}
-
-		// Single note
-		emitElement(i, note.duration);
-		prevBar = bar;
-		prevPosInBar = posInBar;
-		prevDuration = note.duration;
-		i += 1;
+		prevBar = group.bar;
 	}
 
 	tokens.push(' |]');

@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-10",
+  "javascript": {
+    "command": "npm audit --include=dev --json",
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 122,
+      "dev": 69,
+      "optional": 79,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 251
+    }
+  },
+  "python": {
+    "platform": "x86_64-unknown-linux-gnu",
+    "python": "3.12",
+    "service": "OSV",
+    "command": "uv audit --frozen --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --output-format json",
+    "environments": {
+      "omr (core and development, --no-extra legato)": {
+        "audited_packages": 13,
+        "vulnerabilities": 0,
+        "adverse_statuses": 0
+      },
+      "omr (including optional LEGATO)": {
+        "audited_packages": 58,
+        "vulnerabilities": 13,
+        "adverse_statuses": 0
+      },
+      "research/audio-scoring": {
+        "audited_packages": 38,
+        "vulnerabilities": 0,
+        "adverse_statuses": 0
+      }
+    },
+    "findings": [
+      {
+        "id": "PYSEC-2025-211",
+        "aliases": [
+          "CVE-2025-14920"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-212",
+        "aliases": [
+          "CVE-2025-14921"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-213",
+        "aliases": [
+          "CVE-2025-14924"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-214",
+        "aliases": [
+          "CVE-2025-14926"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-215",
+        "aliases": [
+          "CVE-2025-14927"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-216",
+        "aliases": [
+          "CVE-2025-14928"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-217",
+        "aliases": [
+          "CVE-2025-14929"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "PYSEC-2025-218",
+        "aliases": [
+          "CVE-2025-14930"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      },
+      {
+        "id": "GHSA-69w3-r845-3855",
+        "aliases": [
+          "CVE-2026-1839",
+          "PYSEC-2026-2288"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": [
+          "5.0.0rc3"
+        ]
+      },
+      {
+        "id": "GHSA-29pf-2h5f-8g72",
+        "aliases": [
+          "CVE-2026-4372",
+          "PYSEC-2026-2289"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": [
+          "5.3.0"
+        ]
+      },
+      {
+        "id": "GHSA-fgcw-684q-jj6r",
+        "aliases": [
+          "CVE-2026-5241",
+          "PYSEC-2026-2290"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": [
+          "5.5.0"
+        ]
+      },
+      {
+        "id": "GHSA-xrqw-3rrv-vx5w",
+        "aliases": [
+          "CVE-2026-9856",
+          "PYSEC-2026-3929"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": [
+          "5.10.0"
+        ]
+      },
+      {
+        "id": "GHSA-x9r9-c232-4q39",
+        "aliases": [
+          "CVE-2026-80047",
+          "PYSEC-2026-4174"
+        ],
+        "dependency": "transformers",
+        "version": "4.54.1",
+        "fix_versions": []
+      }
+    ]
+  }
+}

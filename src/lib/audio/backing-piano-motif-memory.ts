@@ -15,11 +15,12 @@ export const emptyPianoPhraseRecall = (): PianoPhraseRecallMemory => ({ version:
 export const pianoPhraseRecallEnabled = (score: RollingBackingDefinition): boolean =>
 	!score.longerSentencesVersion && !!score.bars[0]?.performanceEnergy && (!score.style || score.style === 'swing' || score.style === 'straight');
 
-const supportedEvidence = (evidence: SoloEvidence) => evidence !== 'active' && evidence !== 'resting';
+/** Phrase recall keeps running while the soloist is heard; a dense line is refused through the plan. */
+const supportedEvidence = (evidence: SoloEvidence) => evidence !== 'invalid';
 function eligible(info: BarInfo, evidence: SoloEvidence): boolean {
 	const plan = info.ensemble;
 	return !!plan?.performanceEnergy && ['solo_build', 'solo_peak'].includes(plan.performanceEnergy.phase) &&
-		supportedEvidence(evidence) && !['active_soloist', 'dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') &&
+		supportedEvidence(evidence) && !['dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') &&
 		plan.piano.maxAttacks > 0 && !plan.piano.silenceReason && !['leave_space', 'release'].includes(plan.phraseIntent) &&
 		!['leave_space', 'release'].includes(plan.intent) && plan.responseOwner === 'nobody' &&
 		!plan.coordinatedAccent && !plan.setupFor && !plan.drums.allowFill &&

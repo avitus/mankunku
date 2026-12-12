@@ -8,9 +8,12 @@ import type { SoloObservationWindow } from '../../src/lib/audio/solo-observer';
 import type { RollingBackingBar } from '../../src/lib/audio/backing-rolling';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-/** A real silent stream with explicit ownership counters; never asks the OS for a mic. */
-async function microphone(page: Page, delayed = false) {
-	await page.addInitScript((delay) => {
+/**
+ * A real silent stream with explicit ownership counters; never asks the OS for a mic.
+ * `level` above zero makes it a held 494 Hz tone instead, a soloist who plays throughout.
+ */
+async function microphone(page: Page, delayed = false, level = 0) {
+	await page.addInitScript(({ delay, level }) => {
 		// Keep wrappers reachable: WebKit may otherwise collect per-track method
 		// overrides and re-create a native wrapper when getTracks() is called later.
 		const state = { calls: 0, stopped: 0, release: () => {}, tracks: [] as MediaStreamTrack[] };
@@ -22,7 +25,8 @@ async function microphone(page: Page, delayed = false) {
 			await context.resume();
 			const source = context.createOscillator();
 			const gain = context.createGain();
-			gain.gain.value = 0;
+			gain.gain.value = level;
+			source.frequency.value = 494;
 			const destination = context.createMediaStreamDestination();
 			source.connect(gain).connect(destination);
 			source.start();
@@ -33,7 +37,7 @@ async function microphone(page: Page, delayed = false) {
 			}
 			return destination.stream;
 		};
-	}, delayed);
+	}, { delay: delayed, level });
 }
 
 const micState = (page: Page) => page.evaluate(() => {
@@ -166,6 +170,42 @@ test('rolling microphone take changes later decisions and exports the committed 
 	}
 	await page.getByTestId('lab-seed').fill('4'); await page.getByTestId('lab-seed').blur();
 	await expect(page.getByTestId('lab-observation-status')).toContainText('No captured observations');
+});
+
+test('a playing microphone reaches the very next bar through an early reading', async ({ page }) => {
+	requireRealtimeAudio(page);
+	await seedOnboardedAnonymous(page);
+	await microphone(page, false, 0.2);
+	await stubCdnInstrumentSamples(page);
+	await page.goto('/diagnostics/backing-mixer');
+	await page.getByRole('combobox', { name: 'Style', exact: true }).selectOption('swing');
+	await page.getByRole('button', { name: '160', exact: true }).click();
+	await page.getByTestId('lab-preset').selectOption('lab-blues-f');
+	await page.getByTestId('lab-adapt').click({ timeout: 5000 });
+	await expect(page.getByTestId('lab-observation-status')).toContainText('Adaptive pass complete', { timeout: 60_000 });
+	const pending = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export events JSON' }).click();
+	const data = JSON.parse(await readFile((await (await pending).path())!, 'utf8'));
+	expect(data.rollingTake.session.status).toBe('complete');
+	type Receipt = { windowBar: number; nextBarAtReceipt: number; provisional?: true; availableAtSeconds: number;
+		feature: { barIndex: number; observedAtBar: number } };
+	const receipts = data.rollingTake.session.receipts as Receipt[];
+	const early = receipts.filter(receipt => receipt.provisional);
+	const barSeconds = 240 / 160;
+	console.log(`early readings for bars ${early.map(receipt => receipt.windowBar).join(', ')}; bar-line readings for bars ${receipts.filter(receipt => !receipt.provisional).map(receipt => receipt.windowBar).join(', ')}`);
+	// The backing masks the tone in some bars. Where it is heard, it is read while the bar sounds, in time for the bar being decided.
+	expect(early.length).toBeGreaterThanOrEqual(3);
+	for (const receipt of early) {
+		expect(receipt.nextBarAtReceipt).toBe(receipt.windowBar + 1);
+		expect(receipt.feature).toMatchObject({ barIndex: receipt.windowBar + 1, observedAtBar: receipt.windowBar });
+		expect(receipt.availableAtSeconds).toBeGreaterThanOrEqual((receipt.windowBar + 0.5) * barSeconds);
+		expect(receipt.availableAtSeconds).toBeLessThan((receipt.windowBar + 1) * barSeconds);
+	}
+	// Each bar's own reading still arrives at its bar line, at most once.
+	const finished = receipts.filter(receipt => !receipt.provisional).map(receipt => receipt.windowBar);
+	expect(new Set(finished).size).toBe(finished.length);
+	expect(finished.length).toBeGreaterThanOrEqual(3);
+	expect(data.ensemblePlan.trace.some((bar: { soloEvidence: string }) => bar.soloEvidence === 'active')).toBe(true);
 });
 
 test('cross-loop adaptation keeps the microphone, chronology, replay and full bounce across three loops', async ({ page }) => {

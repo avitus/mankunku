@@ -3,6 +3,7 @@ import { test, expect } from './fixtures/test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { browserModule } from './fixtures/browser-module';
+import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from '../../src/lib/audio/mixer-policy';
 import { advanceRollingBacking, createRollingBacking, type RollingBackingCheckpoint } from '../../src/lib/audio/backing-rolling';
 import { BACKING_STYLES } from '../../src/lib/audio/backing-styles';
 import { resolveBackingSwing } from '../../src/lib/audio/backing-generation';
@@ -73,7 +74,7 @@ for (const release of ['0.7', '0.8', '0.9', '0.10', '0.11', '0.12', '0.13', '0.1
 			browserModule(resolve('src/lib/audio/backing-sample-loader.ts')),
 			browserModule(resolve('src/lib/audio/backing-keyboard-level.ts'))
 		]);
-		const measurements = await page.evaluate(async ({ smplr, loader, levels, performances, durationSeconds, calibrationStyle }) => {
+		const measurements = await page.evaluate(async ({ smplr, loader, levels, performances, durationSeconds, calibrationStyle, sampleOptions, soundfontOptions }) => {
 			const load = async (source: string) => {
 				const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
 				try { return await import(url); } finally { URL.revokeObjectURL(url); }
@@ -90,8 +91,8 @@ for (const release of ['0.7', '0.8', '0.9', '0.10', '0.11', '0.12', '0.13', '0.1
 				gain.connect(context.destination);
 				const scheduler = new library.Scheduler(context, { lookaheadMs: Math.ceil((durationSeconds + 1) * 1000) });
 				const player = performance.instrument === 'piano'
-					? new library.SplendidGrandPiano(context, { destination: gain, scheduler, loader: createBackingSampleLoader(context) })
-					: new library.Soundfont(context, { instrument: 'drawbar_organ', kit: 'MusyngKite', destination: gain, scheduler });
+					? new library.SplendidGrandPiano(context, { ...sampleOptions, destination: gain, scheduler, loader: createBackingSampleLoader(context) })
+					: new library.Soundfont(context, { ...soundfontOptions, instrument: 'drawbar_organ', kit: 'MusyngKite', destination: gain, scheduler });
 				stage('loading-samples');
 				await player.load;
 				stage('samples-ready');
@@ -117,7 +118,7 @@ for (const release of ['0.7', '0.8', '0.9', '0.10', '0.11', '0.12', '0.13', '0.1
 				player.disconnect(); gain.disconnect();
 			}
 			return output;
-		}, { smplr, loader, levels, performances, durationSeconds, calibrationStyle: ['0.12','0.13','0.14', '0.15', '0.16'].includes(release) ? style : undefined });
+		}, { smplr, loader, levels, performances, durationSeconds, sampleOptions: SAMPLE_OPTIONS, soundfontOptions: SOUNDFONT_OPTIONS, calibrationStyle: ['0.12','0.13','0.14', '0.15', '0.16'].includes(release) ? style : undefined });
 		const differenceDb = 20 * Math.log10(measurements[1].rms / measurements[0].rms);
 		const report = { browserName, style, seed, tune, tempo, durationSeconds, differenceDb, measurements };
 		console.log('Full Blues keyboard phrasing levels', JSON.stringify(report));

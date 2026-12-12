@@ -72,7 +72,54 @@ export interface SoloFeature {
 	readonly noteDensity: number;
 	readonly restBeats: number;
 	readonly phraseEnded?: boolean;
+	/**
+	 * How hard the soloist is playing against their own recent playing, 0–1.
+	 * Optional: without it the band's energy follows the form alone.
+	 */
+	readonly intensity?: number;
+	/**
+	 * The soloist stopped inside the observed bar and has been silent since.
+	 * `beat` counts beats from that bar's downbeat to where the sound stopped and
+	 * `midi` is the last note heard, in concert pitch. Only an early reading of
+	 * the bar still sounding carries one.
+	 */
+	readonly release?: { readonly beat: number; readonly midi: number };
 }
+
+/**
+ * Starting values for the band's energy following the soloist. Proposals to be
+ * tuned by ear: the band stays inside its own range, the soloist leads upward
+ * slowly and the band comes down with them promptly.
+ */
+export const SOLO_INTENSITY_POLICY = Object.freeze({
+	/** Band energy when the soloist is at the bottom and top of their own range. */
+	energyFloor: 0.3, energyCeiling: 0.85,
+	/** Share of the target taken from the soloist; the rest stays with the form. */
+	weight: 0.6,
+	/** Intensity is a slow trend, so it outlives the one-bar freshness of a reply cue. */
+	maxAgeBars: 4,
+	risePerBar: 0.08, fallPerBar: 0.15
+});
+
+/**
+ * Starting values for set-ups and arrivals following the soloist, to be tuned by
+ * ear. They apply only in solo bars with a usable intensity; without one the
+ * form's own chances stand. The middle of the soloist's range is the form's value.
+ */
+export const SOLO_SETUP_POLICY = Object.freeze({
+	/** Chance of a set-up into a new section or chorus at the bottom, middle and top of the soloist's range. */
+	sectionChance: Object.freeze([0.25, 0.62, 0.85] as const),
+	/** The same for a four-bar phrase end inside a section. */
+	phraseChance: Object.freeze([0.08, 0.24, 0.36] as const),
+	/** Under this the set-up is a two-stroke pickup. From `fullFrom`, into a section or chorus, it is a half-bar fill. */
+	pickupBelow: 0.4, fullFrom: 0.7,
+	/** From here a set-up into a section or chorus is always answered by an arrival; under `noArrivalBelow` never. */
+	arrivalFrom: 0.7, noArrivalBelow: 0.4,
+	/** A soloist heard resting for this much of a bar is given the space instead of a set-up. */
+	withholdRestBeats: 3
+});
+
+export type SetupSize = 'pickup' | 'figure' | 'full';
 
 export interface CoordinatedAccent {
 	readonly id: string;
@@ -89,6 +136,8 @@ export interface EnsembleBarPlan {
 	readonly phraseIntent: EnsembleIntent;
 	readonly intent: EnsembleIntent;
 	readonly energy: number;
+	/** How far the soloist moved this bar's energy from the form's own value. Present only while following. */
+	readonly soloistLead?: number;
 	readonly performanceEnergy?: PerformanceEnergy;
 	readonly density: number;
 	readonly tension: number;
@@ -122,6 +171,8 @@ export interface EnsembleBarPlan {
 		readonly maxCommentaryHits: 0 | 1 | 2 | 3;
 		readonly commentaryScale: number;
 		readonly allowFill: boolean;
+		/** How large a reserved set-up is, chosen from the soloist's intensity. Absent when the form alone reserved it. */
+		readonly fillSize?: SetupSize;
 		readonly silenceReason?: SilenceReason;
 	};
 	readonly bass: {
@@ -201,6 +252,7 @@ export interface EnsembleMemory {
 		readonly pianoAttackBudget: number;
 		readonly drumCommentaryBudget: number;
 		readonly energy: number;
+		readonly following?: true;
 		readonly density: number;
 		readonly tension: number;
 		readonly fill: boolean;
@@ -224,6 +276,11 @@ export interface EnsembleMemory {
 export interface EnsembleWindowInput extends EnsemblePlanInput {
 	/** Actual preceding accepted silence, supplied by the one-bar rolling caller. */
 	readonly pianoSilentBars?: number;
+	/**
+	 * Under a dense solo line the piano keeps one light chord in the bar where
+	 * it would otherwise have played, in place of laying out.
+	 */
+	readonly soloistKeys?: true;
 	/** Every call receives the full known form, not a sliced list of bars. */
 	readonly startBar?: number;
 	readonly endBarExclusive?: number;
@@ -385,7 +442,7 @@ function validateMemory(memory: EnsembleMemory, input: EnsemblePlanInput, finger
 	}
 	for (const [index, bar] of memory.recentBars.entries()) {
 		if (!bar || !keysAre(bar, ['barIndex', 'phraseStartBar', 'intent', 'responseOwner', 'pianoAttackBudget',
-			'drumCommentaryBudget', 'energy', 'density', 'tension', 'fill', 'setupTargetBar']) ||
+			'drumCommentaryBudget', 'energy', 'density', 'tension', 'fill', 'setupTargetBar', ...(bar.following === true ? ['following'] : [])]) ||
 			bar.barIndex !== next - memory.recentBars.length + index ||
 			!count(bar.phraseStartBar, bar.barIndex) || !isIntent(bar.intent) || !isOwner(bar.responseOwner) ||
 			!count(bar.pianoAttackBudget, 2) || !count(bar.drumCommentaryBudget, 3) || !unit(bar.energy) ||
@@ -427,6 +484,76 @@ function validateMemory(memory: EnsembleMemory, input: EnsemblePlanInput, finger
 
 function roleWeight(previous: ResponseOwner, role: ResponseOwner, ordinary: number, repeated: number): number {
 	return previous === role ? repeated : ordinary;
+}
+
+/**
+ * A dense line is the one kind of soloist evidence that asks the band to hold
+ * its optional interplay. Hearing the soloist play or rest does not.
+ */
+/**
+ * The trio's touch moves with the soloist. A bar the soloist has led away from
+ * the form's energy is played that much harder or softer by all three players:
+ * `depth` is the velocity change for one full step of energy.
+ */
+export const SOLO_DYNAMICS = Object.freeze({ depth: 1, softest: 0.72, hardest: 1.25 });
+
+/** Velocity multiplier for a planned bar. 1 whenever the form alone set the energy. */
+export function soloistTouch(plan: EnsembleBarPlan): number {
+	const lead = plan.soloistLead;
+	if (lead === undefined || !Number.isFinite(lead)) return 1;
+	return Math.min(SOLO_DYNAMICS.hardest, Math.max(SOLO_DYNAMICS.softest, 1 + SOLO_DYNAMICS.depth * lead));
+}
+
+export function soloistDense(source: EnsembleDecision | EnsembleBarPlan): boolean {
+	return 'reasons' in source ? source.reasons.includes('soloist_dense')
+		: source.piano.rootlessTexture?.reason === 'dense_soloist' || source.piano.silenceReason === 'soloist_dense' ||
+			source.drums.silenceReason === 'soloist_dense';
+}
+
+/** The soloist's intensity when it is finite, confident and recent enough to act on. */
+function usableIntensity(feature: SoloFeature | undefined, barIndex: number): number | undefined {
+	const intensity = feature?.intensity;
+	if (!feature || intensity === undefined) return undefined;
+	const age = barIndex - feature.observedAtBar;
+	if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1 || !Number.isFinite(feature.confidence) ||
+		feature.confidence < 0.7 || feature.confidence > 1 || !Number.isInteger(feature.observedAtBar) ||
+		feature.observedAtBar < 0 || age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
+	return intensity;
+}
+
+/** A chance that passes through the form's own value when the soloist is at the middle of their range. */
+function setupChance(drive: number, [bottom, middle, top]: readonly [number, number, number]): number {
+	return drive <= 0.5 ? bottom + (middle - bottom) * drive * 2 : middle + (top - middle) * (drive - 0.5) * 2;
+}
+
+/**
+ * Blend the form's energy with the soloist's own intensity, moving at most one
+ * step per bar from the energy the band actually played in the previous bar.
+ * Returns undefined when there is no usable intensity, leaving the form's value.
+ */
+function soloistEnergy(structural: number, feature: SoloFeature | undefined, barIndex: number,
+	previous: { readonly barIndex: number; readonly energy: number; readonly following?: true } | undefined, ceiling: number, handBack = false): number | undefined {
+	const intensity = usableIntensity(feature, barIndex);
+	const policy = SOLO_INTENSITY_POLICY;
+	const from = previous?.barIndex === barIndex - 1 ? previous.energy : structural;
+	if (handBack && (intensity !== undefined || previous?.following)) {
+		// An ending is the form's. It may only be reached from below in steps, never slowed on its way down.
+		const eased = from + policy.risePerBar;
+		return eased < structural ? clamp(eased, 0.2, ceiling) : undefined;
+	}
+	if (!feature || intensity === undefined) {
+		if (!previous?.following) return undefined;
+		const eased = clamp(structural, from - policy.fallPerBar, from + policy.risePerBar);
+		return eased === structural ? undefined : Math.min(eased, ceiling);
+	}
+	const age = barIndex - feature.observedAtBar;
+	const weight = policy.weight * (age <= 1 ? 1 : (policy.maxAgeBars + 1 - age) / policy.maxAgeBars);
+	// Playing at the middle of the player's own range leaves the form where it is.
+	// The top of the range asks for the ceiling and the bottom for the floor.
+	const lean = intensity * 2 - 1;
+	const heard = structural + lean * (lean > 0 ? Math.max(0, policy.energyCeiling - structural) : Math.max(0, structural - policy.energyFloor));
+	const target = structural + (heard - structural) * weight;
+	return clamp(Math.min(from + policy.risePerBar, Math.max(from - policy.fallPerBar, target)), 0.2, ceiling);
 }
 
 /** Accept only fresh, finite and sufficiently confident evidence. */
@@ -689,7 +816,8 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			reasons.push(`response:${responseWindow}:${owner}`);
 		}
 		if (dense) {
-			piano = boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
+			// A keyboard that listens keeps one chord under the line, in a sparse phrase too. The released one lays out.
+			piano = bar.role === 'solo' && input.soloistKeys && accompanimentPolicy ? 1 : boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
 			commentary = 0;
 			pianoReason = drumReason = 'soloist_dense';
 			reasons.push('soloist_dense');
@@ -732,15 +860,30 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			input.bars.slice(i + 1, i + 3).some(next => next.isChorusFinalBar && (next.boundaryStrength ?? 1) > boundaryStrength);
 		const chorusRelease = bar.chorusBoundaryPriority && bar.isChorusFinalBar;
 		if (imminentChorus) reasons.push('chorus_seam_priority');
-		const allowFill = !imminentChorus && !structuralEnding && !dense && !incomingAccent && !bar.isFinalBar && boundaryStrength >= 0.5 && i - lastFillBar >= 4 &&
+		// While soloing, the soloist decides how much the next section is set up. Playing hard into it
+		// earns a set-up more often and a larger one, even under a busy line or in a phrase the form
+		// meant to leave open; playing quietly earns a small one less often; having stopped earns none.
+		// Without a usable intensity the form decides.
+		const sectionBoundary = boundaryStrength >= 0.85;
+		const drive = bar.role === 'solo' ? usableIntensity(feature, i) : undefined;
+		const driven = drive !== undefined && sectionBoundary && drive >= SOLO_SETUP_POLICY.fullFrom;
+		const stopped = bar.role === 'solo' && evidence === 'resting' && feature!.source === 'microphone' &&
+			feature!.restBeats >= SOLO_SETUP_POLICY.withholdRestBeats;
+		const fillChance = drive === undefined ? (sectionBoundary ? 0.62 : 0.24)
+			: setupChance(drive, sectionBoundary ? SOLO_SETUP_POLICY.sectionChance : SOLO_SETUP_POLICY.phraseChance);
+		const fillOpen = !imminentChorus && !structuralEnding && (!dense || driven) && !incomingAccent && !bar.isFinalBar && boundaryStrength >= 0.5 && i - lastFillBar >= 4 &&
 			i - lastResponseBar !== 1 && owner !== 'piano' && owner !== 'bass' &&
-			(chorusRelease || (phrase.intent !== 'leave_space' && phrase.intent !== 'release')) &&
-			fillRng.chance((boundaryStrength >= 0.85 ? 0.62 : 0.24) + (phrase.intent === 'mark_form' ? 0.1 : 0));
+			(chorusRelease || driven || (phrase.intent !== 'leave_space' && phrase.intent !== 'release'));
+		const allowFill = fillOpen && !stopped && fillRng.chance(fillChance + (phrase.intent === 'mark_form' ? 0.1 : 0));
+		const fillSize: SetupSize | undefined = !allowFill || drive === undefined ? undefined
+			: driven ? 'full' : drive < SOLO_SETUP_POLICY.pickupBelow ? 'pickup' : 'figure';
+		if (fillOpen && stopped) reasons.push('setup:soloist_stopped');
 		if (allowFill) {
 			lastFillBar = i;
 			commentary = 3;
 			piano = Math.min(piano, 1) as 0 | 1;
 			reasons.push('formal_setup_reserved');
+			if (fillSize) reasons.push(`setup:${fillSize}`);
 		}
 		// Keep the arrival itself, committed reservations and responses intact.
 		// This is an attack budget before native realization, not event deletion;
@@ -760,19 +903,28 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			: phrase.intent === 'release' ? -0.12 * position : 0;
 		const ceiling = bar.energyCeiling ?? 0.9;
 		const structuralTarget = bar.performanceEnergy ? 0.2 + (bar.performanceEnergy.targetEnergy - 0.2) * (ceiling - 0.2) / 0.7 : undefined;
-		const energy = clamp((structuralTarget ?? bar.intensity) + movement * (bar.performanceEnergy ? 0.35 : 1), 0.2, ceiling);
-		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && !sparsePhrase && !dense && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
-			? owner !== 'nobody' && owner !== 'piano' ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
+		const structuralEnergy = clamp((structuralTarget ?? bar.intensity) + movement * (bar.performanceEnergy ? 0.35 : 1), 0.2, ceiling);
+		// The soloist leads the arc only while soloing; heads and endings keep the form's shape.
+		// The form takes an ending back, but in bounded steps: a band that has come down with the
+		// soloist does not jump to the form's level on the first bar of the ending.
+		const followed = bar.role === 'solo'
+			? soloistEnergy(structuralEnergy, feature, i, recentBars.at(-1), ceiling, structuralEnding) : undefined;
+		const energy = followed ?? structuralEnergy;
+		if (followed !== undefined) reasons.push(structuralEnding ? 'energy:soloist_release' : 'energy:soloist');
+		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && (dense ? bar.role === 'solo' && !!input.soloistKeys : !sparsePhrase) && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
+			// The soloist is the foreground of a dense bar: the piano stays under the line as it does under a reply.
+			? dense || (owner !== 'nobody' && owner !== 'piano') ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
 		const backgroundHarmony = harmonicSupport !== undefined && harmonicSupport !== 'ordinary';
 		const rootlessTexture: EnsembleBarPlan['piano']['rootlessTexture'] = structuralPhase ? Object.freeze({
 			request: dense || backgroundHarmony ? 'two' : evidence === 'active' || structuralHead || structuralRelease ? 'three' : 'full',
-			reason: backgroundHarmony ? 'under_response' : dense ? 'dense_soloist' : evidence === 'active' ? 'active_soloist' : structuralHead ? 'melody_support'
+			reason: dense ? 'dense_soloist' : backgroundHarmony ? 'under_response' : evidence === 'active' ? 'active_soloist' : structuralHead ? 'melody_support'
 				: structuralRelease ? 'structural_release' : 'solo_development'
 		}) : undefined;
 		const plan: Draft = {
 			barIndex: i, phraseStartBar, phraseIntent: phrase.intent,
 			intent: owner === 'nobody' ? phrase.intent : 'answer',
 			energy,
+			...(followed !== undefined ? { soloistLead: followed - structuralEnergy } : {}),
 			...(bar.performanceEnergy ? { performanceEnergy: Object.freeze({ ...bar.performanceEnergy }) } : {}),
 			density: clamp((piano + commentary * 0.5) / 3),
 			tension: clamp(0.15 + energy * 0.25 + boundaryStrength * 0.2 + movement),
@@ -790,6 +942,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			drums: Object.freeze({
 				role: owner === 'drums' ? 'respond' : allowFill || incomingAccent ? 'mark_form' : commentary === 0 ? 'time' : 'support',
 				keepTime: true, maxCommentaryHits: commentary, commentaryScale: Math.min(commentary / 2, 1), allowFill,
+				...(fillSize ? { fillSize } : {}),
 				...(commentary === 0 ? { silenceReason: drumReason ?? 'leave_space' } : {})
 			}),
 			bass: Object.freeze({
@@ -797,11 +950,15 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 				ornamentScale: dense ? 0.35 : structuralEnding ? 0.4 : owner === 'bass' ? 1 : phrase.intent === 'leave_space' || structuralHead ? 0.5 : 0.75
 			})
 		};
-		if (allowFill && boundaryStrength >= 0.85 && i + 1 < input.bars.length && fillRng.chance(0.65)) {
+		// A soloist driving into the new section always gets the arrival; a quiet one never does.
+		const arrivalChance = drive === undefined ? 0.65 : drive >= SOLO_SETUP_POLICY.arrivalFrom ? 1
+			: drive < SOLO_SETUP_POLICY.noArrivalBelow ? 0 : 0.65;
+		if (allowFill && sectionBoundary && i + 1 < input.bars.length && fillRng.chance(arrivalChance)) {
 			plan.setupFor = Object.freeze({
 				id: `arrival:${i + 1}`, targetBarIndex: i + 1, beatOffset: 0,
-				strength: boundaryStrength, participants: Object.freeze(['bass', 'drums'] as const)
+				strength: driven ? 1 : boundaryStrength, participants: Object.freeze(['bass', 'drums'] as const)
 			});
+			if (drive !== undefined && arrivalChance === 1) reasons.push('arrival:soloist_driving');
 		}
 		if (incomingAccent) plan.coordinatedAccent = incomingAccent;
 		if (bar.terminalArrangement) plan.terminalArrangement = freezeTerminalReservation(JSON.parse(JSON.stringify(bar.terminalArrangement)));
@@ -819,6 +976,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 		recentBars.push({
 			barIndex: i, phraseStartBar, intent: plan.intent, responseOwner: owner,
 			pianoAttackBudget: piano, drumCommentaryBudget: commentary, energy,
+			...(followed !== undefined ? { following: true as const } : {}),
 			density: plan.density, tension: plan.tension, fill: allowFill,
 			setupTargetBar: plan.setupFor?.targetBarIndex ?? null
 		});

@@ -93,7 +93,7 @@ export function normalizeBackingBassPreset(preset: SmplrPreset): boolean {
 }
 
 /** Recognition remains true on an already-correct bank, independently of writes. */
-export function normalizeBackingBassPresetWithStatus(preset: SmplrPreset): { recognized: boolean; changed: boolean } {
+export function normalizeBackingBassPresetWithStatus(preset: SmplrPreset, generatedRangeOnly = false): { recognized: boolean; changed: boolean } {
 	if (preset.samples.baseUrl.replace(/\/+$/, '') !== PIZZICATO_BASE_URL ||
 		(preset.samples.map && Object.keys(preset.samples.map).length) ||
 		(preset.defaults && Object.keys(preset.defaults).length)) return { recognized: false, changed: false };
@@ -110,6 +110,12 @@ export function normalizeBackingBassPresetWithStatus(preset: SmplrPreset): { rec
 		const group = matched[index][0];
 		if (group.velRange === undefined) { group.velRange = [...source.velRange]; changed = true; }
 		if (group.seqLength === undefined) { group.seqLength = source.length; changed = true; }
+	}
+	// A Musicality take uses only these source groups. Leave the complete bank
+	// available to ordinary playback and public MIDI/WAV entry points.
+	if (generatedRangeOnly && activeGroups.size !== preset.groups.length) {
+		preset.groups = preset.groups.filter(group => activeGroups.has(group));
+		changed = true;
 	}
 	return { recognized: true, changed };
 }

@@ -740,7 +740,9 @@
 				// (Playhead markers already `continue`d above — never labeled.)
 				const labelX = labelAnchor?.x ?? run.x0;
 				const labelHere = marker.labelBar === undefined || labelAnchor?.systemIdx === systemIdx;
-				const fontSize = band.spacing * 1.8;
+				const fontSize = marker.labelBelowSystem && marker.label
+					? Math.min(band.spacing * 1.8, (run.x1 - labelX - band.spacing) / (marker.label.length * 0.6))
+					: band.spacing * 1.8;
 				const maxChars = Math.floor((run.x1 - labelX - band.spacing) / (fontSize * 0.58));
 				// An anchored label cannot move to a later system: allow even a
 				// single ellipsis in a narrow starting segment instead of hiding it.

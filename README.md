@@ -22,6 +22,7 @@ Named after Winston "Mankunku" Ngozi's 1968 album [*Yakhal' Inkomo*](https://en.
 - Licks: a step-entry notation editor with MuseScore-style editing — select, re-pitch, resize, insert, ranges, copy/paste — (with Weimar Jazz Database attribution suggestions while you name a line), record-a-lick — play it over a two-bar count-in and get it transcribed, swung eighths notated straight — and major/minor mode per lick
 - Tunes: a songbook with Real Book–style engraving — jazz chord stacking, section markers, repeats, stacked voltas, pickup bars, multi-system reflow — shown in your instrument's written key
 - Tune importers: iReal Pro links, Band-in-a-Box `.SGU`/`.MGU` (with a MusicXML fallback), MuseScore `.mscz`/`.mscx`, and PDF lead sheets — AI-assisted extraction with a review pass, optionally fused with an OMR transcription from the `omr/` subsystem
+- The [Lick Browser](https://mankunkujazz.com/lickbrowser) finds Weimar solo excerpts over a chosen progression. Listen at the original tempo or slow it down, then save an editable copy to your book.
 - Community sharing for both licks and tunes
 - Progress: practice calendar, trend and per-scale charts, period comparisons, per-lick key detail
 
@@ -70,7 +71,7 @@ Named after Winston "Mankunku" Ngozi's 1968 album [*Yakhal' Inkomo*](https://en.
 | Supabase | Auth + PostgreSQL + Storage cloud sync (optional) |
 | Sentry | Error monitoring and tracing, client and server |
 | driver.js | Guided tours |
-| Vitest 4 + Playwright | Unit/integration and cross-browser E2E testing |
+| Vitest 5 + Playwright | Unit/integration and cross-browser E2E testing |
 | Python 3.12 (uv) | The standalone OMR subsystem under `omr/` |
 
 Node: `package.json` requires `>=22.17.0` (enforced by `engine-strict`); `.nvmrc` pins 26.5.1, the version CI and production run. Production runs under PM2 behind nginx.
@@ -270,8 +271,6 @@ Built with [SvelteKit](https://svelte.dev), [Tone.js](https://tonejs.github.io),
 
 ## Maintenance status
 
-The [November 13 maintenance audit](docs/maintenance/2026-11-13-audit.md) records
-current test exclusions, dependency/security findings, Sentry access and branch
-cleanup. All automated validation belongs in Linux sandboxes, including Node and
+The [December maintenance audit](docs/maintenance/2026-12-10-audit.md) records test exclusions, dependency advisories, Sentry findings, milestone status and branch cleanup. All automated validation belongs in Linux sandboxes, including Node and
 Python tests. The [testing guide](documentation/contributing/testing-guide.md)
 and [browser runner guide](tests/e2e/README.md) describe the supported commands.

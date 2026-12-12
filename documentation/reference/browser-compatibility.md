@@ -61,7 +61,7 @@ Note: Microphone access requires HTTPS in all browsers. Development via `localho
 
 ## Microphone Processing
 
-`startMicCapture()` (`capture.ts`) requests the mic with **`echoCancellation`, `noiseSuppression` and `autoGainControl` all off**, so the pipeline sees the raw signal. Level-based rules depend on that: the capture trim's performance floor (−30 dB) is relative to the take's loudest reading, on the premise that played notes keep a stable level while click bleed scales with the monitor, and the re-articulation tiers read energy dips and step-ups inside a note. With echo cancellation off, speaker playback reaches the mic — metronome bleed is handled inside the scoring pipeline ([Audio Pipeline](../architecture/audio-pipeline.md)), and headphones avoid it altogether.
+`openMicrophone()` (`capture.ts`) requests the mic with **`echoCancellation`, `noiseSuppression` and `autoGainControl` all off**, so the pipeline sees the raw signal. Level-based rules depend on that: the capture trim's performance floor (−30 dB) is relative to the take's loudest reading, on the premise that played notes keep a stable level while click bleed scales with the monitor, and the re-articulation tiers read energy dips and step-ups inside a note. With echo cancellation off, speaker playback reaches the mic — metronome bleed is handled inside the scoring pipeline ([Audio Pipeline](../architecture/audio-pipeline.md)), and headphones avoid it altogether.
 
 ## Known Limitations
 
@@ -86,7 +86,9 @@ Two details matter. Tone.js wraps the AudioContext in `standardized-audio-contex
 
 The default sax instruments (tenor/alto/soprano) load from bundled local `/samples/<instrument>/*.ogg` audio files served as static assets — there is no separate download step. (There is no service worker, so the samples are not SW-cached; the browser HTTP cache still serves them on repeat visits.) Instruments without a bundled sample map fall back to smplr's MusyngKite kit, which smplr fetches as remote JavaScript soundfont files (`{name}-{ogg|mp3}.js`) from `gleitz.github.io` using a plain `fetch` (smplr's `HttpStorage`) — the melody path does not enable smplr's optional `CacheStorage` backing. A loading indicator shows while an instrument loads.
 
-The **backing** instruments (upright bass, pianos) do use it: they load through a wrapped smplr `CacheStorage` under the versioned cache name `mankunku-samples-v1`, so revisits skip the network. Two caveats worth knowing when debugging: the Cache API requires a secure context, and browsers without it silently fall back to `HttpStorage`; and the wrapper exists because the Cache API will happily store a 404 or 500, which would then be served forever — a non-2xx response is retried over the network and the poisoned entry replaced or deleted. Drum samples take a different path entirely: they are fetched and `decodeAudioData`'d directly, each bounded by a 15 s timeout, and a drum that fails simply drops out of the kit.
+Upright bass and grand piano share a pitched-sample loader. It admits up to six transfers at a time. Each transfer gets 15 seconds to fetch and decode its sample before trying the next encoding. A cold bank can take longer than 15 seconds in total. Musicality loads the 91 recorded bass attacks covering its generated E1–G3 range. Ordinary playback and WAV rendering retain the full bank. Stopping a listening take cancels its pending sample work. A replacement bank takes over only after it loads successfully.
+
+Backing instruments use smplr’s `CacheStorage` with the cache name `mankunku-samples-v1`. Browsers without the secure-context Cache API fetch directly. A cached HTTP error triggers a network retry that replaces or deletes the bad entry. The drum kit fetches and decodes each bundled drum separately with a 15-second timeout. A drum that fails to load drops out of the kit.
 
 ### Pitch Detection Accuracy
 
@@ -110,6 +112,8 @@ The Playwright suite targets Chromium, Firefox and WebKit (`playwright.config.ts
 - **Chromium** — `permissions: ['microphone']` plus `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream` and `--autoplay-policy=no-user-gesture-required`; `--disable-audio-output` renders Web Audio into a fake sink so the suite is silent while the AudioContext clock still runs in real time.
 - **Firefox** — rejects the `'microphone'` permission name at the Playwright API level, so it uses prefs instead: `media.navigator.permission.disabled`, `media.navigator.streams.fake`, and autoplay unblocked.
 - **WebKit** — ignores fake-media flags entirely; audio specs rely on the in-page `getUserMedia`/`MediaRecorder` mock in `tests/e2e/fixtures/audio.ts`. That mock is installed on `MediaDevices.prototype`, not on the `navigator.mediaDevices` instance, because WebKit can drop instance properties on that object and fall through to the real `getUserMedia` (`NotAllowedError`).
+
+For engine-specific exceptions and the nine opt-in native audio and import diagnostics, see the [December browser inventory](https://github.com/avitus/mankunku/blob/dev/docs/maintenance/2026-12-10-browser-exclusions.md).
 
 ## HTTPS Requirement
 
