@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
  import { mixAudio } from '$lib/audio/media-playback';
 	import { goto } from '$app/navigation';
 	import { clearSpeakerExamples, startListenAudioCapture, stopListenAudioCapture, speakerExampleCount, speakerReport } from '$lib/diagnostics/speaker-checks';
@@ -61,10 +62,10 @@
 			await clearSpeakerExamples();
 			await refreshSpeakerExamples();
 			speakerMessage = stopped ? 'Saved Listen audio cleared.'
-				: 'Saved clips cleared. Capture may continue until the ten-minute timer ends. Clear Mankunku site data to stop it now.';
+				: 'Saved clips cleared. Capture may continue until the ten-minute timer ends. Clear Mankunku site data to stop it now. ' + SITE_DATA_WARNING;
 		} catch {
 			speakerMessage = stopped ? 'Capture stopped. Could not clear saved Listen audio.'
-				: 'Could not stop capture or clear saved clips. Clear Mankunku site data in your browser settings.';
+				: 'Could not stop capture or clear saved clips. Clear Mankunku site data in your browser settings. ' + SITE_DATA_WARNING;
 		}
 	}
 	async function downloadSpeakerReport(includeAudio: boolean) {

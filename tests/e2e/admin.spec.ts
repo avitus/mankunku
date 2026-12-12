@@ -209,6 +209,7 @@ adminTest.describe('admin — content management', () => {
 		await page.getByRole('button', { name: 'Delete account…', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Delete user', exact: true })).toBeDisabled();
 		await expect(page.getByText(/Local recordings remain on the player's devices/)).toBeVisible();
+		await expect(page.getByText(/Clearing site data erases every player/)).toBeVisible();
 		await page.getByLabel(/This permanently deletes/).fill('inactive@example.test');
 		await expect(page.getByRole('button', { name: 'Delete user', exact: true })).toBeEnabled();
 	});

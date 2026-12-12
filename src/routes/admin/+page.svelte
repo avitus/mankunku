@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
 	import { page } from '$app/state';
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
@@ -226,7 +227,7 @@
 								<label class="flex-1 text-xs text-[var(--color-text-secondary)]" for="confirm-{row.id}">
 									This permanently deletes the account, cloud data and uploads.
 									Local recordings remain on the player's devices. To remove them,
-									the player must clear Mankunku site data in each browser profile.
+									the player must clear Mankunku site data in each browser profile. {SITE_DATA_WARNING}
 									Type <span class="font-medium select-all">{confirmPhrase(row)}</span> to confirm.
 								</label>
 								<input
@@ -279,7 +280,7 @@
 	{#if data.audit.length > 0}
 		<details class="admin-audit">
 			<summary class="cursor-pointer font-medium">Recent admin actions</summary>
-			<p class="mt-2 text-xs">Account deletion confirms cloud removal only. Recordings saved on the player's devices remain there.</p>
+			<p class="mt-2 text-xs">Completed account deletion confirms the account is gone. It does not verify upload removal. Recordings saved on the player's devices remain there.</p>
 			<ul class="mt-3 space-y-3 text-xs text-[var(--color-text-secondary)]">
 				{#each data.audit as action (action.id)}
 					<li>{fmtDateTime(action.created_at)} · {action.action === 'remove_lick' ? 'Lick removal' : 'Account deletion'} · {action.status === 'completed' ? 'Completed' : 'Incomplete'}<br />By {data.users.find(u => u.id === action.actor_id)?.email ?? action.actor_id}<br />Target: {action.target_id}

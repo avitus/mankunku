@@ -131,6 +131,16 @@ describe('/admin deleteUser action', () => {
 		expect(mockAdmin.rpc).toHaveBeenCalledWith('admin_finish_user_deletion', expect.anything());
 	});
 
+	it('reports unverified uploads when storage fails but the account is already gone', async () => {
+		mockAdminStorage.from.mockReturnValue({ list: vi.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }) });
+		const result = await runDelete({ userId: TARGET_ID, confirm: TARGET_EMAIL });
+		expect(mockAdminAuth.admin.deleteUser).not.toHaveBeenCalled();
+		expect(result).toMatchObject({
+			success: true, deletedUserId: TARGET_ID,
+			message: expect.stringContaining(`Upload cleanup could not be confirmed. Check storage for user ${TARGET_ID}`)
+		});
+	});
+
 	it('rejects a wrong confirmation phrase server-side', async () => {
 		const result = await runDelete({ userId: TARGET_ID, confirm: 'not-the-email' });
 		expect(result).toMatchObject({ status: 400 });

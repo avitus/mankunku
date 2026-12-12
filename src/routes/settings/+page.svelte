@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
 	import PracticeResetWarning from '$lib/components/PracticeResetWarning.svelte';
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
 	import TempoDial from '$lib/components/console/TempoDial.svelte';
@@ -366,12 +367,12 @@
 				const { localCleanupComplete } = await wipeUserData(deletedUserId);
 				if (!localCleanupComplete) throw new Error('Local cleanup incomplete');
 			} catch {
-				alert('Your account was deleted. This browser could still have saved practice data. To finish removing it, clear site data for Mankunku in your browser settings.');
+				alert('Your account was deleted. This browser could still have saved practice data. To finish removing it, clear site data for Mankunku in your browser settings. ' + SITE_DATA_WARNING);
 			}
 			window.location.href = '/auth';
 		} catch (err) {
 			console.warn('Account deletion error:', err);
-			alert('Deletion could not be confirmed. If your account is gone, clear Mankunku site data in this browser to remove local recordings.');
+			alert('Deletion could not be confirmed. If your account is gone, clear Mankunku site data in this browser to remove local recordings. ' + SITE_DATA_WARNING);
 		}
 	}
 
@@ -909,7 +910,7 @@
 										until deletion finishes so this browser can remove local recordings.
 										To remove Freestyle takes from other browsers or devices, clear Mankunku
 										site data in each browser profile where you recorded. If deletion is
-										interrupted, clear site data here too.
+										interrupted, clear site data here too. {SITE_DATA_WARNING}
 									</p>
 									<div class="flex gap-2">
 										<button

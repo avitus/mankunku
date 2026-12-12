@@ -42,6 +42,7 @@ test.describe('account section (authed)', () => {
 		const cancelBtn = signedInPage.getByRole('button', { name: /^cancel$/i });
 		await expect(confirmBtn).toBeVisible();
 		await expect(signedInPage.getByText(/site data in each browser profile/)).toBeVisible();
+		await expect(signedInPage.getByText(/Clearing site data erases every player/)).toBeVisible();
 		await expect(cancelBtn).toBeVisible();
 
 		// Cancel collapses back to the entry-point state
@@ -69,6 +70,7 @@ test.describe('account section (authed)', () => {
 			return text;
 		});
 		await signedInPage.getByRole('button', { name: /yes, delete my account/i }).click();
+		expect(await message).toContain('Clearing site data erases every player');
 		expect(await message).toContain('clear Mankunku site data in this browser to remove local recordings');
 		await expect(signedInPage).toHaveURL(/\/settings$/);
 	});

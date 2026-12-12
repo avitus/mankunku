@@ -181,7 +181,7 @@ export const actions: Actions = {
 		try {
 			const { error } = await createAdminClient().rpc('admin_finish_user_deletion', { p_actor_id: actor.id, p_operation_id: operationId });
 			if (error) return fail(409, { error: 'Deletion is not confirmed. If the user is still listed, inspect their content and retry deletion.' });
-			return { success: true, message: 'Cloud account deletion confirmed. Local recordings remain on the player’s devices.' };
+			return { success: true, message: 'Account deletion confirmed. This check does not verify upload removal. Local recordings remain on the player’s devices.' };
 		} catch {
 			return fail(503, { error: 'Could not check deletion. Try again.' });
 		}
@@ -283,6 +283,11 @@ export const actions: Actions = {
 				? 'Deletion is incomplete. Retry to finish; new content and adoptions are blocked for this account.'
 				: 'The cloud account was deleted, but the action history could not be finalized. Use Check completion in Recent admin actions.' });
 		}
-		return { success: true, deletedUserId: userId, message: 'Cloud account and uploads deleted. Local recordings remain on the player’s devices.' };
+		return {
+			success: true, deletedUserId: userId,
+			message: deleteError
+				? `Account deleted. Upload cleanup could not be confirmed. Check storage for user ${userId}. Local recordings remain on the player’s devices.`
+				: 'Cloud account and uploads deleted. Local recordings remain on the player’s devices.'
+		};
 	}
 };

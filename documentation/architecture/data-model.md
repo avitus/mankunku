@@ -760,9 +760,13 @@ to observe the reset.
 Both reset prompts explain that reset also attempts to delete practice
 recordings locally and in cloud storage. Saved Freestyle takes have a
 separate local library. Players can delete them individually in Freestyle.
-Admin deletion confirms cloud removal only. It cannot clear IndexedDB in
+Admin completion verifies that the Auth account is gone. Verify upload
+cleanup separately if Storage failed. Admin deletion cannot clear IndexedDB in
 a player's browser. Remove local recordings by clearing Mankunku site data
-in each browser profile where the player recorded.
+in each browser profile where the player recorded. This clears every
+player’s Mankunku data in that profile. Confirm that all players have
+synced their practice and downloaded the recordings they want to keep
+before clearing site data.
 
 Keep the forward migration on an application rollback. Older clients reset
 practice by deleting the account’s daily summaries directly. The database
@@ -776,7 +780,9 @@ snapshot, the transaction aborts with SQLSTATE 40001. The check compares
 row versions within one statement, including replacements on the same
 date. Repeat the reset online to include that day.
 Current clients clear summaries through an owner-scoped RPC and deliver the
-report reset separately using its durable ID. Only the report reset has a
+report reset separately using its durable ID. The first summary cleanup
+deletes the rows present when it reaches the database, including scores
+synced while that request was delayed. Only the report reset has a
 durable retry. A failed summary cleanup must be repeated online. Replaying
 summary deletion when the report request eventually arrives could erase
 newer practice that has synced since the reset. An offline reset on an older client that never reached the server must be

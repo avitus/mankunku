@@ -27,8 +27,8 @@ for shape in new replacement; do
     if [[ $waiting == 1 ]]; then break; fi
     sleep 0.05
   done
-  echo 'COMMIT;' >&"${UPLOAD[1]}"
-  echo '\q' >&"${UPLOAD[1]}"
+  printf '%s\n' 'COMMIT;' '\q' >&"${UPLOAD[1]}"
+
   wait "$uploader"
   [[ $waiting == 1 ]]
   if wait "$deleter"; then echo 'Stale reset unexpectedly succeeded'; exit 1; fi
@@ -53,8 +53,8 @@ for attempt in {1..100}; do
   sleep 0.05
 done
 [[ $waiting == 1 ]]
-echo "UPDATE public.daily_summaries SET updated_at=clock_timestamp() WHERE user_id='$player';" >&"${UPDATER[1]}"
-echo '\q' >&"${UPDATER[1]}"
+printf '%s\n' "UPDATE public.daily_summaries SET updated_at=clock_timestamp() WHERE user_id='$player';" '\q' >&"${UPDATER[1]}"
+
 if wait "$updater"; then echo 'Contended update unexpectedly succeeded'; exit 1; fi
 grep -Fq '40001: Daily history is changing' "$log" || { cat "$log"; exit 1; }
 wait "$deleter"
