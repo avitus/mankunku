@@ -9,6 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { SENTRY_HOST, SENTRY_PROJECT_IDS, sentryDestinationProblem } from '../../../src/lib/util/sentry-destination';
 import { POST } from '../../../src/routes/api/monitoring/+server';
@@ -56,13 +57,33 @@ describe('Sentry destination', () => {
 		['a leading space', ` ${GOOD}`],
 		['a leading line break', `\n${GOOD}`],
 		['a line break inside the project id', GOOD.slice(0, -4) + '\n' + GOOD.slice(-4)],
-		['a tab inside the host', GOOD.replace('.ingest', '\t.ingest')]
+		['a tab inside the host', GOOD.replace('.ingest', '\t.ingest')],
+		// More that `new URL` repairs and the SDK's pattern does not read.
+		['a single slash after the scheme', GOOD.replace('https://', 'https:/')],
+		['backslashes after the scheme', GOOD.replace('https://', 'https:\\\\')],
+		['an upper-case scheme and host', GOOD.toUpperCase()],
+		['a path before the project id', GOOD.replace(`/${PROJECT}`, `/relay/${PROJECT}`)],
+		['a query after the project id', `${GOOD}?x=1`]
 	])('refuses %s', (_name, dsn) => {
 		expect(sentryDestinationProblem(dsn)).toEqual(expect.any(String));
 	});
 
 	it.each([' ', '\n'])('accepts trailing %j, which the SDK reads past', (tail) => {
 		expect(sentryDestinationProblem(GOOD + tail)).toBeNull();
+	});
+
+	it('accepts only what the installed SDK reads as this destination', () => {
+		// The rule is one anchored pattern, stricter than the SDK's own, so that
+		// nothing a URL parser would repair gets through. Checked against the
+		// parser the app ships: @sentry/core, as @sentry/sveltekit resolves it.
+		const fromKit = createRequire(createRequire(import.meta.url).resolve('@sentry/sveltekit'));
+		const { makeDsn } = fromKit('@sentry/core') as {
+			makeDsn(dsn: string): { protocol: string; host: string; projectId: string; publicKey: string } | undefined;
+		};
+		for (const dsn of [GOOD, `https://0123456789abcdef0123456789abcdef@${SENTRY_HOST}/${PROJECT}`, `${GOOD} `, `${GOOD}\n`]) {
+			expect(sentryDestinationProblem(dsn)).toBeNull();
+			expect(makeDsn(dsn)).toMatchObject({ protocol: 'https', host: SENTRY_HOST, projectId: PROJECT });
+		}
 	});
 
 	it('agrees with the tunnel: what the gate accepts is forwarded, what it refuses is not', async () => {

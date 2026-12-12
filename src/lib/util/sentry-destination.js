@@ -29,25 +29,15 @@ export const SENTRY_PROJECT_IDS = new Set(['4511259307081728']);
  * @returns {string | null}
  */
 export function sentryDestinationProblem(dsn) {
-	// `new URL` forgives what the SDK does not. It drops whitespace before the
-	// scheme and any tab or line break inside the string; the SDK's DSN pattern
-	// is anchored at the start and stops at a line break, so it would read no
-	// DSN, or half a project id. Whitespace after the value is harmless to both.
-	if (/^\s/.test(dsn) || /[\t\n\r]/.test(dsn.trimEnd())) {
-		return 'it has whitespace before or inside it';
-	}
-	let url;
-	try {
-		url = new URL(dsn);
-	} catch {
-		return 'it is not a URL';
-	}
-	if (url.protocol !== 'https:' || url.username === '') {
-		return 'it is not an https DSN with a public key';
-	}
-	if (url.hostname !== SENTRY_HOST) return `its host is not ${SENTRY_HOST}`;
-	if (!SENTRY_PROJECT_IDS.has(url.pathname.replace(/^\//, ''))) {
-		return 'its project is not one /api/monitoring forwards to';
-	}
+	// One anchored pattern over the raw string, and no URL parser: `new URL`
+	// repairs what the SDK cannot read (whitespace before the scheme, a tab or
+	// line break inside, `https:/` for `https://`, an upper-case host), and the
+	// string the SDKs are handed is the raw one. This is stricter than the
+	// SDK's own DSN pattern, so whatever passes here the SDK reads the same
+	// way. Whitespace after the value is harmless: the SDK reads past it.
+	const match = /^https:\/\/\w+@([\w.-]+)\/(\d+)\s*$/.exec(dsn);
+	if (!match) return 'it is not written as https://<public key>@<host>/<project id>';
+	if (match[1] !== SENTRY_HOST) return `its host is not ${SENTRY_HOST}`;
+	if (!SENTRY_PROJECT_IDS.has(match[2])) return 'its project is not one /api/monitoring forwards to';
 	return null;
 }
