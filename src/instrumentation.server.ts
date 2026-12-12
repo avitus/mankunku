@@ -8,7 +8,7 @@ import {
 import { deniedModulePath } from '$lib/server/sentry-module-path';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
-import { SENTRY_DSN } from '$lib/util/sentry-dsn';
+import { SENTRY_DSN, SENTRY_DSN_PROBLEM } from '$lib/util/sentry-dsn';
 
 // PM2 sets SENTRY_ENVIRONMENT on the deployed app. Builds and local previews
 // also use NODE_ENV=production and can fail before there is a request URL.
@@ -25,6 +25,10 @@ const SENTRY_ENVIRONMENT = process.env.SENTRY_ENVIRONMENT || 'development';
 // [ChildProcess]" (a 13-hour-old `vite dev`, 2026-09-10). One client per process —
 // to apply an edit to the options below in dev, restart the dev server.
 if (!Sentry.isInitialized()) {
+  if (SENTRY_DSN_PROBLEM !== null) {
+    // Said once, in the server log: the browser stays quiet about it.
+    console.warn(`[sentry] PUBLIC_SENTRY_DSN is not used because ${SENTRY_DSN_PROBLEM}; this build reports nowhere.`);
+  }
   Sentry.init({
     ...SENTRY_COMMON_OPTIONS,
     // '' and not undefined for "no DSN": the Node SDK reads

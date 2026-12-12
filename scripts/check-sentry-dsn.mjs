@@ -8,9 +8,10 @@
 //     which forwards to one destination and answers 400 to the rest, and the
 //     server SDK would report to whatever the setting named.
 // Either way the release would deploy and pass its health check unwatched.
-// The approved destination is the tunnel's own (src/lib/util/sentry-destination.ts).
+// The approved destination is the tunnel's own (src/lib/util/sentry-destination.js,
+// plain JavaScript so this runs on every Node the package allows).
 // Never prints the DSN.
-import { sentryDestinationProblem } from '../src/lib/util/sentry-destination.ts';
+import { sentryDestinationProblem } from '../src/lib/util/sentry-destination.js';
 
 const dsn = process.env.PUBLIC_SENTRY_DSN;
 if (!dsn) {

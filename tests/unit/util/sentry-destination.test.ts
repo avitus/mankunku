@@ -49,9 +49,20 @@ describe('Sentry destination', () => {
 		['a host that only ends like ours', `https://examplePublicKey@evil.example/${SENTRY_HOST}/${PROJECT}`],
 		['no public key', `https://${SENTRY_HOST}/${PROJECT}`],
 		['plain http', `http://examplePublicKey@${SENTRY_HOST}/${PROJECT}`],
-		['not a URL', 'production']
+		['not a URL', 'production'],
+		// `new URL` strips these and would pass them; the SDK's DSN pattern is
+		// anchored at the start and stops at a line break, so it reads no DSN
+		// or half a project id (CodeRabbit on PR #325).
+		['a leading space', ` ${GOOD}`],
+		['a leading line break', `\n${GOOD}`],
+		['a line break inside the project id', GOOD.slice(0, -4) + '\n' + GOOD.slice(-4)],
+		['a tab inside the host', GOOD.replace('.ingest', '\t.ingest')]
 	])('refuses %s', (_name, dsn) => {
 		expect(sentryDestinationProblem(dsn)).toEqual(expect.any(String));
+	});
+
+	it.each([' ', '\n'])('accepts trailing %j, which the SDK reads past', (tail) => {
+		expect(sentryDestinationProblem(GOOD + tail)).toBeNull();
 	});
 
 	it('agrees with the tunnel: what the gate accepts is forwarded, what it refuses is not', async () => {
@@ -80,6 +91,21 @@ describe('scripts/check-sentry-dsn.mjs, the build job\'s gate', () => {
 		expect(status).toBe(1);
 		expect(output).toContain('project');
 		expect(output).not.toContain('secretLookingKey');
+	});
+
+	it('stops a build whose DSN has a leading space', () => {
+		expect(gate(` ${GOOD}`).status).toBe(1);
+	});
+
+	it('loads with no TypeScript support: the lowest Node the package allows has none unflagged', () => {
+		// package.json allows Node 22.17, where importing a `.ts` file throws
+		// (CodeRabbit on PR #325), so the gate and what it imports are plain
+		// JavaScript all the way down.
+		const script = readFileSync(resolve(root, 'scripts/check-sentry-dsn.mjs'), 'utf8');
+		const imports = [...script.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+		expect(imports).toEqual(['../src/lib/util/sentry-destination.js']);
+		const module = readFileSync(resolve(root, 'src/lib/util/sentry-destination.js'), 'utf8');
+		expect(module).not.toMatch(/^import /m);
 	});
 
 	it('is what the build job runs before building', () => {

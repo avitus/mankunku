@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TRACES_SAMPLE_RATE } from '../../../src/lib/util/sentry-sampling';
+import { SENTRY_HOST, SENTRY_PROJECT_IDS } from '../../../src/lib/util/sentry-destination';
 
 const sentry = vi.hoisted(() => {
 	const state = { initialized: false };
@@ -117,8 +118,25 @@ describe('instrumentation.server', () => {
 	// outside harness building old commits reported into the production project
 	// (MANKUNKU-2C, MANKUNKU-21). It is the build's setting or nothing.
 	it('reports to the DSN the build was given', async () => {
+		const dsn = `https://examplePublicKey@${SENTRY_HOST}/${[...SENTRY_PROJECT_IDS][0]}`;
+		built.dsn = dsn;
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect((await initOptions()).dsn).toBe(dsn);
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	// CodeRabbit on PR #325: the server SDK sends directly, so a DSN for another
+	// project would have it report there while the browser's events are refused
+	// by /api/monitoring. Such a build reports nowhere and says so once.
+	it('reports nowhere, and says why, when the build was given a DSN for another project', async () => {
 		built.dsn = 'https://examplePublicKey@o0.ingest.sentry.io/0';
-		expect((await initOptions()).dsn).toBe('https://examplePublicKey@o0.ingest.sentry.io/0');
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect((await initOptions()).dsn).toBe('');
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(String(warn.mock.calls[0][0])).toContain('PUBLIC_SENTRY_DSN is not used');
+		expect(String(warn.mock.calls[0][0])).not.toContain('examplePublicKey');
+		warn.mockRestore();
 	});
 
 	// CodeRabbit on PR #325: the Node SDK reads `options.dsn ?? process.env.SENTRY_DSN`
