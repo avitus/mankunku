@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { guardFreestyleRecorder } from '$lib/audio/freestyle-take';
+import { describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { appendTakeChunk, clearFreestyleTakes, deleteTake, finishTake, listTakes, takeWav,
 	type FreestyleTake } from '$lib/persistence/freestyle-takes';
@@ -65,4 +66,19 @@ describe('Freestyle two-track takes', () => {
 		await expect(appendTakeChunk('other', setup, pcm)).rejects.toThrow();
 		expect(await listTakes('blues', 'other')).toEqual([]);
 	});
+});
+
+it.each(['preparation', 'transport start'])('prevents recording after verification loss at %s', phase => {
+	let verified = phase !== 'preparation';
+	const handle = { start: vi.fn(() => true), stop: vi.fn(async () => false) };
+	const notice = vi.fn();
+	const recorder = guardFreestyleRecorder(handle, () => verified, notice);
+	if (phase === 'preparation') expect(recorder).toBeNull();
+	else {
+		verified = false;
+		expect(recorder?.start(2)).toBe(false);
+	}
+	expect(handle.start).not.toHaveBeenCalled();
+	expect(handle.stop).toHaveBeenCalledExactlyOnceWith('partial');
+	expect(notice).toHaveBeenCalledOnce();
 });

@@ -13,7 +13,7 @@
 	import TuneChordChart from '$lib/components/tunes/TuneChordChart.svelte';
 	import SuggestionPickCard, { type PickEntry } from '$lib/components/tune-practice/SuggestionPickCard.svelte';
 	import FreestyleTakes from '$lib/components/tune-practice/FreestyleTakes.svelte';
-	import { prepareFreestyleTake, type FreestyleRecorder } from '$lib/audio/freestyle-take';
+	import { guardFreestyleRecorder, prepareFreestyleTake, type FreestyleRecorder } from '$lib/audio/freestyle-take';
 	import type { FreestyleTake } from '$lib/persistence/freestyle-takes';
 	import TunePracticeSetup from '$lib/components/tune-practice/TunePracticeSetup.svelte';
 	import { MissingPracticeSpotsError } from '$lib/tunes/practice-report';
@@ -576,6 +576,7 @@
 					const label = chorus?.role === 'head' ? 'Head' : 'Solo ' + (form?.choruses.filter(c => c.role === 'solo' && c.startBar <= i).length || 1);
 					bars.push(label + ' · Bar ' + freestyleDisplayBar(countInTicksNR + i * barTicksNR));
 				}
+				const owner = page.data.user?.id ?? null;
 				const handle = await prepareFreestyleTake(micCapture, band, {
 					tuneId: baseSheet.id, title: baseSheet.title, tempo: tunePractice.config.tempo,
 					concertKey: tunePractice.config.concertKey, instrument: settings.instrumentId,
@@ -591,7 +592,13 @@
 					}
 				});
 				if (!setupIsCurrent(generation)) { void handle.stop('partial'); return; }
-				recorder = handle;
+				recorder = guardFreestyleRecorder(handle,
+					() => takesAvailable && (page.data.user?.id ?? null) === owner,
+					() => {
+						recorder = null;
+						recording = false;
+						takeNotice = 'Session verification changed. Practice continues without recording.';
+					});
 			} catch {
 				if (!setupIsCurrent(generation)) return;
 				takeNotice = 'Recording unavailable. You can still play this session.';

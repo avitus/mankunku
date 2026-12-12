@@ -11,6 +11,22 @@ export interface FreestyleRecorder {
 	stop(status: FreestyleTake['status']): Promise<boolean>;
 }
 
+// Preparation and the transport start callback cross separate async boundaries.
+export function guardFreestyleRecorder(handle: FreestyleRecorder, verified: () => boolean,
+	onDenied: () => void): FreestyleRecorder | null {
+	function allowed(): boolean {
+		if (verified()) return true;
+		void handle.stop('partial');
+		onDenied();
+		return false;
+	}
+	if (!allowed()) return null;
+	return {
+		start: time => allowed() && handle.start(time),
+		stop: status => handle.stop(status)
+	};
+}
+
 /** Borrow tune practice's mic and band bus. The worklet's only output is silence. */
 export async function prepareFreestyleTake(mic: MicCapture, band: AudioNode, setup: Setup,
 	onFailure: () => void): Promise<FreestyleRecorder> {
