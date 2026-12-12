@@ -37,8 +37,8 @@ export function proposeNativeBalladReply(input: {
 	const source = previous?.previousColor;
 	if (!nativeBalladReplyEnabled(score) || !source || source.barIndex !== bar - 1 ||
 		(previous!.lastReplyBar !== null && bar - previous!.lastReplyBar < 3) ||
-		['active', 'resting'].includes(input.evidence) || plan.piano.maxAttacks === 0 || plan.piano.silenceReason ||
-		['active_soloist', 'dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
+		plan.piano.maxAttacks === 0 || plan.piano.silenceReason ||
+		['dense_soloist'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
 		plan.performanceEnergy?.phase !== 'solo_build' || ['release', 'leave_space'].includes(plan.intent) || ['release', 'leave_space'].includes(plan.phraseIntent) ||
 		bar === plan.phraseStartBar || info.isSectionFirstBar || info.isSectionFinalBar || info.isChorusFirstBar || info.isChorusFinalBar || info.isFinalBar ||
 		plan.terminalArrangement || plan.coordinatedAccent || plan.setupFor || plan.drums.allowFill || plan.responseOwner !== 'nobody' ||

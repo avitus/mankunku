@@ -65,7 +65,7 @@ function applySuspension(context: DecorationContext, state: DecorationState): vo
 		!backgroundHarmony && !arrival && !proposal && !nativeLatePad && !guideTones &&
 		ensemble.responseOwner === 'nobody' && !ensemble.coordinatedAccent && !info.isSectionFinalBar && !info.isFinalBar &&
 		['solo_build', 'solo_peak', 'solo_release'].includes(ensemble.performanceEnergy?.phase ?? '') &&
-		!['active_soloist', 'dense_soloist', 'under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
+		!['dense_soloist','under_response'].includes(ensemble.piano.rootlessTexture?.reason ?? '') &&
 		voicingTrace[0].decision.keyboardContraryMotion?.status !== 'changed' &&
 		(state.lastSuspensionBar === undefined || bar - state.lastSuspensionBar >= 3) &&
 		createRng(seedFrom(score.phraseId, score.bars[phraseStart].pianoPresenceSeed ?? 0, bar, 'suspension-cell')).chance(.7)) {

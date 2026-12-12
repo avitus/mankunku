@@ -94,7 +94,7 @@ export function buildChorusedForm(
 
 // ── ii-V-I-VI loop (the original mixer loop) ─────────────────
 
-const II_V_I_VI_LOOP: HarmonicSegment[] = [
+export const II_V_I_VI_LOOP: HarmonicSegment[] = [
 	{ chord: { root: 'D', quality: 'min7' }, scaleId: 'major.dorian', startOffset: [0, 1], duration: [1, 1] },
 	{ chord: { root: 'G', quality: '7' }, scaleId: 'major.mixolydian', startOffset: [1, 1], duration: [1, 1] },
 	{ chord: { root: 'C', quality: 'maj7' }, scaleId: 'major.ionian', startOffset: [2, 1], duration: [1, 1] },

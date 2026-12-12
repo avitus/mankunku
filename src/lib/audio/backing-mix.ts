@@ -151,7 +151,8 @@ export function voiceVelocity(base: number, trim: number): number {
 
 /** The drum kit splits into three sampler families, each with its own
  *  pan position (a kit is wide; one mono point-source is an amateur tell). */
-export type DrumFamily = 'kick' | 'snare' | 'cymbals';
+export const DRUM_FAMILIES = ['kick', 'snare', 'ride', 'cymbals'] as const;
+export type DrumFamily = (typeof DRUM_FAMILIES)[number];
 
 /** Stereo positions per backing source. Bass and kick anchor the center
  *  (low frequencies pull the image); comp sits slightly left like a
@@ -161,6 +162,7 @@ export const BACKING_PANS: Record<'bass' | 'comp' | DrumFamily, number> = {
 	comp: -0.2,
 	kick: 0,
 	snare: -0.1,
+	ride: 0.10,
 	cymbals: 0.25
 };
 
@@ -172,6 +174,7 @@ export const ROOM_SENDS: Record<'bass' | 'comp' | DrumFamily, number> = {
 	comp: 0.12,
 	kick: 0.02,
 	snare: 0.15,
+	ride: 0.12,
 	cymbals: 0.12
 };
 

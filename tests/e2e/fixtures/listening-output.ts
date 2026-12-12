@@ -6,7 +6,7 @@ import { OUTPUT_CEILING } from '../../../src/lib/audio/mixer-policy';
 /** Measure both channels after the listening Master. The desk's Backing meter precedes protection. */
 export async function observeListeningOutput(page: Page) {
  await page.addInitScript(ceiling => {
-  const state = { peak: 0, barPeaks: [] as number[] };
+  const state = { peak: 0, barPeaks: [] as number[], barPower: [] as { sum: number; windows: number }[] };
   Object.assign(window, { __listeningOutput: state });
   const connect = WaveShaperNode.prototype.connect;
   Object.defineProperty(WaveShaperNode.prototype, 'connect', {
@@ -24,13 +24,19 @@ export async function observeListeningOutput(page: Page) {
       const data = new Float32Array(meter.fftSize);
       setInterval(() => {
        meter.getFloatTimeDomainData(data);
-       let peak = 0;
-       for (const sample of data) peak = Math.max(peak, Math.abs(sample));
+       let peak = 0, sumSquares = 0;
+       for (const sample of data) {
+        peak = Math.max(peak, Math.abs(sample));
+        sumSquares += sample * sample;
+       }
        state.peak = Math.max(state.peak, peak);
        const position = document.querySelector('[data-testid="listening-position"]');
        const index = position?.getAttribute('data-bar-index');
        if (index && position?.querySelector('[data-testid="listening-status"]')?.textContent === 'Playing') {
         const bar = Number(index);
+        const power = state.barPower[bar] ??= { sum: 0, windows: 0 };
+        power.sum += sumSquares / data.length;
+        power.windows++;
         state.barPeaks[bar] = Math.max(state.barPeaks[bar] ?? 0, peak);
        }
       }, 75);

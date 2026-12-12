@@ -235,6 +235,10 @@ A uv-managed Python 3.12 project (own `pyproject.toml`/`uv.lock`/`.venv`) that t
 - **Commit style**: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`)
 - **Scoring weights**: pitch accuracy 60%, rhythm accuracy 40%
 
+## Musicality listening guides
+
+Track rhythm-section responses to the soloist under Musicality. Rotate new listening trials through Mankunku Blues, Rhythm Changes and Fly Me to the Moon as the passage warrants. Keep a matched pair on one tune. Highlight the exact bars, instrument and audible detail the listener should follow on `/musicality` and in the handoff. See `documentation/musicality/soloist-responsiveness.md`.
+
 ## Automated testing
 
 - Run browser tests with `npm run test:e2e -- <Playwright arguments>` or through

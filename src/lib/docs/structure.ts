@@ -125,6 +125,11 @@ export const DOC_TREE: DocSection[] = [
 				blurb: 'The complete musicality specification, implementation status, and evidence for piano, bass, drums and ensemble interaction.'
 			},
 			{
+				slug: 'musicality/soloist-responsiveness',
+				title: 'Soloist Responsiveness',
+				blurb: 'How the band listens to a solo and how to review a response by ear, bar and beat.'
+			},
+			{
 				slug: 'reference/scale-and-lick-catalog',
 				title: 'Scales & Lick Categories',
 				blurb:

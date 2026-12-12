@@ -22,7 +22,7 @@ export function sustainAcrossBar(
 		current.loopIndex !== next.loopIndex || (current.phrase4 && current.phrase4.barIndex === current.phrase4.lengthBars - 1) ||
 		current.isFinalBar || current.isChorusFinalBar || current.isSectionFinalBar ||
 		plan.coordinatedAccent || plan.setupFor || plan.terminalArrangement || plan.responseOwner !== 'nobody' ||
-		['active_soloist', 'dense_soloist', 'under_response'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
+		['dense_soloist','under_response'].includes(plan.piano.rootlessTexture?.reason ?? '') ||
 		!createRng(seedFrom(score.phraseId, current.pianoPresenceSeed ?? 0, bar, 'keyboard-sustain')).chance(.65)) return;
 
 	const event = events.at(-1);
@@ -80,4 +80,17 @@ export function commonToneAtBoundary(score: RollingBackingDefinition, bar: numbe
  const boundary=bar*4;
  const sides=[boundary-1e-7,boundary].map(beat=>score.harmony.find(h=>fractionToFloat(h.startOffset)*4<=beat && (fractionToFloat(h.startOffset)+fractionToFloat(h.duration))*4>beat));
  return sides.every(h=>h && CHORD_DEFINITIONS[h.chord.quality].intervals.some(i=>(pitchClassToNumber(h.chord.root)+i)%12===midi%12));
+}
+
+/** S8/P31, P36. State the new harmony beside the preceding top voice while shared notes ring. */
+export function connectedEntryNote(root: number, intervals: readonly number[], held: readonly number[], previousTop: number): number {
+ const heldClasses = new Set(held.map(note => note % 12));
+ const freshClasses = heldClasses.has(root)
+  ? intervals.map(interval => (root + interval) % 12).filter(pc => !heldClasses.has(pc))
+  : [root];
+ // When every chord tone already sounds, double the root in a free octave.
+ const allowed = freshClasses.length ? freshClasses : [root];
+ const candidates = Array.from({ length: 37 }, (_, index) => 48 + index)
+  .filter(note => allowed.includes(note % 12) && !held.includes(note));
+ return candidates.reduce((best, note) => Math.abs(note - previousTop) < Math.abs(best - previousTop) ? note : best);
 }

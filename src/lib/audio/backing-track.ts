@@ -1,3 +1,4 @@
+import { rideTimeFor } from './ride-time-mix';
 import { extendHarmonyTail } from '$lib/data/progressions';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createDrumMixer } from './drum-mixer';
@@ -144,6 +145,11 @@ let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
 
 let bus: ReturnType<typeof createBackingBus> | null = null;
+
+/** Borrow the post-fader stereo band signal for a tune recording. */
+export function getBackingRecordingOutput(): AudioNode | null {
+	return bus?.output ?? null;
+}
 let currentBackingVolume = getMixerLevels().backing;
 
 // Room ambience. The decoded IR is cached forever (AudioBuffers are
@@ -783,10 +789,7 @@ export function disposeBackingParts(): void {
 		listeningBass = null;
 	}
 	compInstrument?.stop();
-	if (drumMixer) {
-		for (const sampler of Object.values(drumMixer.samplers)) sampler.stop();
-		drumMixer.countoff?.stop();
-	}
+	drumMixer?.stop();
 	activeSchedule = null;
 }
 
@@ -895,7 +898,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 				}
 				break;
 			case 'drum':
-				keep(drumMixer?.trigger(hit.drum, hit.velocity, time, ownership().stopId));
+				keep(drumMixer?.trigger(hit.drum, hit.velocity, time, ownership().stopId, hit.rideTime));
 				break;
 		}
 	} } catch (error) { release(); throw error; }
@@ -997,12 +1000,12 @@ function playComp(time: number, event: CompEvent): void {
 }
 
 /** Dispatch a scheduled drum on the transport's audio clock. */
-function playDrum(time: number, event: DrumEvent): void {
-	drumMixer?.trigger(event.drum, event.velocity, time);
+function playDrum(time: number, event: DrumEvent, rideTime: boolean): void {
+	drumMixer?.trigger(event.drum, event.velocity, time, undefined, rideTime);
 }
 
 /** The harmony a phrase's backing follows and the bass, comp and drum events over it. */
-function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number) {
+function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number, loops = false) {
 	const beatsPerBar = phrase.timeSignature[0];
 	const quartersPerBar = quarterBeatsPerBar(phrase.timeSignature);
 	const harmony = phrase.writtenHarmonyOnly ? phrase.harmony : extendHarmonyToCoverMelody(
@@ -1013,7 +1016,7 @@ function generateFor(phrase: Phrase, options: PlaybackOptions, ppq: number) {
 	const generated = preparePhraseArrangement(phrase, harmony, style, {
 		phraseId: phrase.id, tempo: options.tempo, ppq, beatsPerBar, swing,
 		sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm,
-		ensemble: { soloFeatures: options.backingSoloFeatures }
+		ensemble: { soloFeatures: options.backingSoloFeatures }, ...(loops ? { formLoops: true as const } : {})
 	}, options.backingInstrument ?? currentInstrumentType ?? 'piano', options.backingPerformanceSeed ?? 0, options.swing);
 	return { harmony, generated };
 }
@@ -1037,11 +1040,12 @@ export async function prepareBackingSection(
 	await ensureDrums();
 	if (!isStillCurrent()) return null;
 	const { generated: { bassEvents, compEvents, drumEvents } } = generateFor(phrase, options, Tone.getTransport().PPQ);
+	const usesRideTime = rideTimeFor(drumEvents, options.backingStyle ?? 'swing', quarterBeatsPerBar(phrase.timeSignature));
 	return (tickOffset) => {
 		const parts = [
 			new Tone.Part(playBass, bassEvents),
 			new Tone.Part(playComp, compEvents),
-			new Tone.Part(playDrum, drumEvents)
+			new Tone.Part((time, event: DrumEvent) => playDrum(time, event, usesRideTime(event)), drumEvents)
 		];
 		for (const part of parts) {
 			part.start(`${tickOffset}i`);
@@ -1097,7 +1101,7 @@ export async function scheduleBackingTrack(
 	await ensureDrums();
 	if (!isStillCurrent()) return;
 
-	const { harmony, generated } = generateFor(phrase, options, ppq);
+	const { harmony, generated } = generateFor(phrase, options, ppq, loop);
 	const { bassEvents, compEvents, drumEvents } = generated;
 	if (transport.state === 'started' && tickOffset > transport.ticks) {
 		retireBackingParts(tickOffset, transport.ticks);
@@ -1169,7 +1173,9 @@ export async function scheduleBackingTrack(
 	setBackingTrackVolume(options.backingTrackVolume ?? getMixerLevels().backing);
 	applyMixGains();
 
-	drumPart = new Tone.Part(playDrum, scheduleBoundaryEvents(drumEvents, playDrum, boundary));
+	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
+	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event));
+	drumPart = new Tone.Part(playMixedDrum, scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
 	drumPart.start(`${tickOffset}i`);
 	drumPart.loop = loop;
 	if (loop) {

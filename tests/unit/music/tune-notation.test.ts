@@ -5,6 +5,7 @@ import type { Note } from '$lib/types/music';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import { tuneToAbc, tuneToAbcWithMap } from '$lib/music/tune-notation';
 import { chordDisplayModelFromText } from '$lib/music/chord-layout';
+import { trebleStaffOctaveShift } from '$lib/phrases/library-loader';
 import { MANKUNKU_BLUES } from '$lib/data/tunes/mankunku-blues';
 import { seg, section, sheet, simpleSheet } from '../../helpers/tune-fixtures';
 
@@ -23,6 +24,24 @@ function repeatsSheet(): Tune {
 }
 
 describe('tuneToAbc — headers', () => {
+	it('can engrave a melody an octave up with its sounding octave marked and its harmony intact', () => {
+		const tune = simpleSheet();
+		const source = structuredClone(tune);
+		const melodyOctaves = trebleStaffOctaveShift([60, 62]);
+		expect(melodyOctaves).toBe(1);
+		const centered = tuneToAbcWithMap(tune, undefined, { melodyOctaves });
+		const ordinary = tuneToAbcWithMap(tune);
+		expect(centered.abc).toContain('K:C clef=treble-8');
+		expect(centered.abc.match(/"[^"]+"/g)).toEqual(ordinary.abc.match(/"[^"]+"/g));
+		const noteTokens = (score: typeof centered) => score.noteAnchors.map(anchor =>
+			score.abc.slice(anchor.startChar, anchor.endChar));
+		expect(noteTokens(centered)).toEqual(noteTokens(ordinary).map(token => token.toLowerCase()));
+		expect(tune).toEqual(source);
+		expect(trebleStaffOctaveShift([])).toBe(0);
+		expect(trebleStaffOctaveShift([64, 71, 77])).toBe(0);
+		expect(trebleStaffOctaveShift([80, 83, 88])).toBe(-1);
+		expect(tuneToAbc(tune, undefined, { melodyOctaves: -1 })).toContain('K:C clef=treble+8');
+	});
  it('can omit masthead layout without changing anchored music', () => {
   const tune = { ...simpleSheet(), composer: 'Trad.', style: 'Swing' };
   const ordinary = tuneToAbcWithMap(tune);

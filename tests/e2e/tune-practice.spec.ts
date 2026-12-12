@@ -1,12 +1,14 @@
 import { openTuneSettings, setTuneTempo } from './fixtures/tune-setup';
 import type { Page } from '@playwright/test';
+import { renderSyntheticSax, syntheticSoloScore } from '../../src/lib/musicality/synthetic-sax';
+import { encodeWavMono16 } from '../../src/lib/audio/wav';
 import { threeLaneSheet } from '../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures/test';
 import { SAINTS_USER_TUNE, seedOnboardedAnonymous, seedStorage, seedTunes, seedUserLicks } from './fixtures/storage';
-import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
+import { audibleSample, installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 
 const autumnLeavesFixture = JSON.parse(
 	readFileSync(
@@ -463,6 +465,75 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({
 			timeout: 10_000
 		});
+	});
+
+	test('Freestyle records both stems, reopens a take and seeks to its bar', async ({ page, browserName }) => {
+		test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+			'Headless Linux Firefox lacks a full-duplex audio device.');
+		test.setTimeout(150_000);
+		await seedOnboardedAnonymous(page);
+		await seedTunes(page, [SAINTS_USER_TUNE]);
+		const micRate = 24000;
+		const mic = renderSyntheticSax(syntheticSoloScore, micRate);
+		await installAudioMock(page, { countGetUserMediaCalls: true, microphoneWav: encodeWavMono16(mic, micRate) });
+		await stubCdnInstrumentSamples(page, audibleSample());
+		await page.goto('/tunes/e2e-when-the-saints?licks=1');
+		await page.getByRole('combobox', { name: 'Practice mode' }).selectOption('freestyle');
+		const band = page.getByRole('switch', { name: /backing track/i });
+		if (await band.getAttribute('aria-checked') === 'false') await band.click();
+		await setTempoMax(page);
+		await page.getByLabel('Record this take on this device').check();
+		await startPracticeSession(page);
+		await expect(page.getByText('Recording take', { exact: true })).toBeVisible();
+		await expect(page.getByTestId('tune-chord-chart')).toBeVisible({ timeout: 60_000 });
+		await page.getByRole('button', { name: /^stop$/i }).click();
+		await page.getByText('Saved Freestyle takes (1)').click();
+		const player = page.locator('audio[controls]');
+		await expect(player).toHaveAttribute('src', /^blob:/);
+		await expect(page.getByRole('combobox', { name: 'Take', exact: true })).toContainText('Ended early');
+		for (const stem of ['Sax', 'Band']) {
+			const previous = await player.getAttribute('src');
+			await page.getByRole('combobox', { name: 'Listen to' }).selectOption(stem);
+			await expect(player).toHaveAttribute('src', /^blob:/);
+			await expect(player).not.toHaveAttribute('src', previous!);
+			const signal = await player.evaluate(async (el: HTMLAudioElement) => {
+				const response = await fetch(el.src);
+				const bytes = await response.arrayBuffer();
+				const pcm = new Int16Array(bytes, 44);
+				const sampleRate = new DataView(bytes).getUint32(24, true);
+				let maximum = 0;
+				for (const sample of pcm) maximum = Math.max(maximum, Math.abs(sample));
+				// Inspect the left channel of stable 100 ms windows. The mic stem
+				// must contain the changing solo even when the input starts before the count-in.
+				const pitches: number[] = [];
+				const block = 2 * Math.floor(sampleRate / 10);
+				for (let start = 0; start + block <= pcm.length; start += block) {
+					let crossings = 0;
+					for (let i = start + 2; i < start + block; i += 2) {
+						if (pcm[i - 2] <= 0 && pcm[i] > 0) crossings++;
+					}
+					if (crossings) pitches.push(Math.round(69 + 12 * Math.log2(crossings * 10 / 440)));
+				}
+				return { maximum, pitches };
+			});
+			expect(signal.maximum, stem + ' WAV has audible samples').toBeGreaterThan(32);
+			if (stem === 'Sax') {
+				const present = new Set(signal.pitches);
+				const expected = new Set(syntheticSoloScore.map(note => note.midi));
+				expect([...expected].filter(midi => present.has(midi)).length).toBeGreaterThanOrEqual(4);
+			}
+		}
+		await player.evaluate((el: HTMLAudioElement) => el.play());
+		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
+		await player.evaluate((el: HTMLAudioElement) => el.pause());
+		await page.getByRole('combobox', { name: 'Start at' }).selectOption({ index: 1 });
+		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(1);
+		expect(await page.evaluate(() => (window as Window & { __gumCount?: number }).__gumCount)).toBe(1);
+		await page.reload();
+		await page.getByText('Saved Freestyle takes (1)').click();
+		await expect(page.getByRole('link', { name: 'Download WAV' })).toBeVisible();
+		await page.getByRole('button', { name: 'Delete take' }).click();
+		await expect(page.getByText('Saved Freestyle takes (1)')).toHaveCount(0);
 	});
 
 	test('freestyle with the backing off does not claim the band was listening', async ({

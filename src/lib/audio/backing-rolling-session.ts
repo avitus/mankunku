@@ -10,6 +10,8 @@ export interface RollingSessionPort {
 	stop(): void;
 }
 export interface RollingSessionOptions {
+	/** A live exchange waits for the previous phrase before preparing even bar two. */
+	listenThroughBar?: boolean;
 	definition: RollingBackingDefinition;
 	startAudioTime: number;
 	observationSessionId: string;
@@ -21,6 +23,12 @@ export interface RollingSessionOptions {
 	releaseTailSeconds?: number;
  /** Opt-in, bounded by the finite form; reuses measurements already needed by the guard. */
  captureRenderTiming?: boolean;
+	/**
+	 * Called just before a bar is generated, with that bar's index and the take's
+	 * clock. A listener can hand `observe` an early reading of the bar still
+	 * sounding here, which is the last moment it can reach the bar being decided.
+	 */
+	beforeCommit?(barIndex: number, nowSeconds: number): void;
 	onCommit?(bar: RollingBackingBar): void;
 	onError?(reason: string): void;
 	onComplete?(): void;
@@ -31,6 +39,8 @@ export interface RollingObservationReceipt {
 	readonly receivedAtSeconds: number;
 	readonly nextBarAtReceipt: number;
 	readonly feature: SoloFeature;
+	/** An early reading of a bar that had not finished sounding. */
+	readonly provisional?: true;
 }
 export interface RollingRenderTiming {
  readonly barIndex: number;
@@ -71,6 +81,7 @@ export function createRollingSession(options: RollingSessionOptions) {
 	const receipts: RollingObservationReceipt[] = [];
  const renderTimings: RollingRenderTiming[] = [];
 	const seen = new Set<number>();
+	const seenEarly = new Set<number>();
 	function fail(reason: string): void {
 		if (status !== 'running') return;
 		status = 'failed'; error = reason;
@@ -84,6 +95,7 @@ export function createRollingSession(options: RollingSessionOptions) {
 			fail('deadline'); return;
 		}
 		try {
+			options.beforeCommit?.(nextBar, horizon.audioNow - options.startAudioTime);
 			const before = options.measureNow();
 			const bar = options.generate(definition, checkpoint, receipts.map((receipt) => receipt.feature));
 			const timing = { renderStartedAt: horizon.audioNow, renderElapsedSeconds: options.measureNow() - before };
@@ -110,19 +122,39 @@ export function createRollingSession(options: RollingSessionOptions) {
 			if (horizon.audioNow < formEnd + releaseTailSeconds) return;
 			status = 'complete'; renderer.stop(); options.onComplete?.(); return;
 		}
-		if (nextBar < definition.totalBars && options.startAudioTime + nextBar * barSeconds <= horizon.renderSafeFrom + 0.250) commit();
+		if (nextBar < definition.totalBars && options.startAudioTime + nextBar * barSeconds <= horizon.renderSafeFrom + (options.listenThroughBar ? 0.10 : 0.250)) commit();
 	}
 	return {
 		start(): void {
 			if (status !== 'ready') return;
 			status = 'running';
-			for (let n = 0; n < Math.min(2, definition.totalBars) && status === 'running'; n++) commit();
+			for (let n = 0; n < Math.min(options.listenThroughBar ? 1 : 2, definition.totalBars) && status === 'running'; n++) commit();
 		},
 		pump,
 		observe(window: SoloObservationWindow): boolean {
 			let receivedAtSeconds: number;
 			try { receivedAtSeconds = renderer.horizon().audioNow - options.startAudioTime; } catch { return false; }
 			const feature = window.feature;
+			if (window.provisional) {
+				// An early reading is of the bar sounding now and speaks only to the bar
+				// about to be decided. The bar's own window still arrives at the bar line.
+				const bar = window.barIndex;
+				if (status !== 'running' || window.sessionId !== options.observationSessionId || !feature ||
+					window.source !== 'microphone' || feature.source !== 'microphone' || window.status !== 'active' ||
+					!Number.isInteger(bar) || bar < 0 || bar !== nextBar - 1 || seenEarly.has(bar) || seen.has(bar) ||
+					!Number.isFinite(receivedAtSeconds) || !Number.isFinite(window.availableAtSeconds) ||
+					window.availableAtSeconds < bar * barSeconds || window.availableAtSeconds >= (bar + 1) * barSeconds ||
+					window.availableAtSeconds > receivedAtSeconds + 1e-6 ||
+					!(window.endSeconds > bar * barSeconds) || window.endSeconds > window.availableAtSeconds + 1e-6 ||
+					feature.barIndex !== bar + 1 || feature.barIndex >= definition.totalBars || feature.observedAtBar !== bar ||
+					!Number.isFinite(feature.confidence) || feature.confidence < 0.7 || feature.confidence > 1 ||
+					!Number.isFinite(feature.noteDensity) || feature.noteDensity < 0 || feature.noteDensity > 1 ||
+					!Number.isFinite(feature.restBeats) || feature.restBeats < 0) return false;
+				seenEarly.add(bar);
+				receipts.push(Object.freeze({ windowBar: bar, availableAtSeconds: window.availableAtSeconds,
+					receivedAtSeconds, nextBarAtReceipt: nextBar, feature: Object.freeze({ ...feature }), provisional: true as const }));
+				return true;
+			}
 			if (status !== 'running' || window.sessionId !== options.observationSessionId || !feature ||
 				window.source !== 'microphone' || feature.source !== 'microphone' ||
 				!Number.isInteger(window.barIndex) || window.barIndex < 0 || window.barIndex >= definition.totalBars || seen.has(window.barIndex) ||

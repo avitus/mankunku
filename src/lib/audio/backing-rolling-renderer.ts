@@ -1,4 +1,6 @@
 /** Append-only audio scheduling for the finite coordinated listening lab. */
+import type { BackingStyle } from '$lib/types/instruments';
+import { rideTimeFor } from './ride-time-mix';
 import type { BassEvent, CompEvent, DrumEvent } from './backing-generation';
 import type { RollingBackingBar } from './backing-rolling';
 import { buildSchedule, type BackingTrackSchedule } from './backing-track-schedule';
@@ -7,6 +9,7 @@ import { DRUM_FAMILY_BY_VOICE } from './sample-maps';
 import { MAX_ADAPTIVE_BARS } from './backing-performance-limits';
 
 export interface RollingBackingRendererOptions {
+	style?: BackingStyle;
 	sessionId: string;
 	tempo: number;
 	ppq: number;
@@ -308,7 +311,8 @@ export function createRollingBackingRenderer(
 		};
 		for (const event of copied.bassEvents) add(event.time, { kind: 'bass', midi: event.midi, velocity: event.velocity, duration: event.duration });
 		for (const event of copied.compEvents) add(event.time, { kind: 'comp', notes: event.notes, velocity: event.velocity, duration: event.duration });
-		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity });
+		const usesRideTime = rideTimeFor(copied.drumEvents, options.style ?? 'swing', 4);
+		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity, ...(usesRideTime(event) ? { rideTime: true } : {}) });
 		const prepared: { id?: number; hits?: readonly BackingHit[]; entry: typeof dispatches[number] }[] = [];
 		let activated = false;
 		const rollback = () => {

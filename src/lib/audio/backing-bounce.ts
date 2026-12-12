@@ -1,3 +1,4 @@
+import { rideTimeFor } from './ride-time-mix';
 import { createOutputProtection } from './output-protection';
 import { createDrumMixer } from './drum-mixer';
 import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
@@ -65,6 +66,22 @@ export function harmonyDurationBeats(phrase: Phrase): number {
 }
 
 export interface BounceParams {
+	motifInput?: 'tenor' | 'microphone';
+	exactMotifEcho?: boolean;
+	snareVariation?: number;
+	snareReplyTrial?: import('$lib/musicality/snare-reply-trial').ReplyTiming;
+	/** Fixed, matched Blues listening trial. */
+	drumSpaceTrial?: import('$lib/musicality/drum-space-trial').DrumSpaceCondition;
+	/** Blind comparison of a band that follows a recorded solo with the released band and a mismatched control. */
+	soloFollowTrial?: import('$lib/musicality/solo-follow-trial').SoloFollowCondition;
+	/** Play the graded section marks under review in place of the released two taps. */
+	sectionMarks?: 'graded';
+	/** Have the keyboard answer the recorded solo's phrase ends and stay in under its dense lines. Under review. */
+	soloistKeys?: true;
+	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
+	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
+	/** Listening guide with a written and audible sax chorus. */
+	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */
 	performanceEnergySeed?: number;
 	phrase: Phrase;
@@ -139,6 +156,7 @@ export function generateForBounce(params: BounceParams): GeneratedBacking {
 }
 
 export interface RenderOpts {
+	quartersPerBar?: number;
 	style?: BackingStyle;
 	tempo: number;
 	instrument: BackingInstrument;
@@ -167,6 +185,7 @@ export async function bounceBacking(
 		tempo: params.tempo,
 		instrument: params.instrument,
 		style: params.style,
+		quartersPerBar: quarterBeatsPerBar(params.phrase.timeSignature),
 		volume: params.volume,
 		mix: params.mix,
 		durationSeconds,
@@ -243,8 +262,9 @@ export async function renderEventsToWav(
 					comp.start({ note: midi, velocity: e.velocity, duration: e.duration, time });
 				}
 			}
+			const usesRideTime = rideTimeFor(generated.drumEvents, opts.style, opts.quartersPerBar ?? 4);
 			for (const e of generated.drumEvents) {
-				drums.trigger(e.drum, e.velocity, eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo));
+				drums.trigger(e.drum, e.velocity, eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo), undefined, usesRideTime(e));
 			}
 		},
 		{ duration: durationSeconds, sampleRate: BOUNCE_SAMPLE_RATE }

@@ -289,3 +289,19 @@ Blind comparison uses these same fixed Original and causal Coordinated players. 
 Choose Mankunku Blues in F-sharp, two solo choruses, 140 BPM, Coordinated Swing, then Straight. Listen through the full form, starting with the reserved arrival at human bar 5: piano can now catch the existing bass/drum downbeat with one short chord. Later selected arrivals retain space when the current silence or soloist priorities require it. The musician details distinguish planned admission from matching actual piano, bass and drum events.
 
 Compare the matched raw before/after full-tune recordings retained with the piano-arrivals milestone, at one common gain. Judge whether catches clarify the form or make it too heavy; avoid evaluating only the isolated hit. Bossa and Ballad remain native-pattern controls. A joint arrangement hit must not be mistaken for an independent piano call that invites another drummer reply. Human acceptance remains pending.
+
+### Hear the coordinated band against a synthetic solo
+
+Run `npm run test:sandbox -- unit tests/unit/audio/solo-listener.test.ts`. The sandbox's recovered `test-results/synthetic-solo` directory contains a mono sax WAV, the concert-pitch score and observation receipts, and three event files for the lab's **Render WAV from events JSON** control.
+
+The 24-second solo plays three passes of Dm7–G7–Cmaj7–A7♭9 at 120 BPM. Bars 2–3 carry eight attacks each. A concert A held through bars 5–6 moves from the fifth of Dm7 to the ninth of G7. Bars 7–8 are silent, and bars 9–10 each contain a pair of offbeat attacks. The listener receives trailing PCM windows. The score is the test's answer key and never enters the planner.
+
+| Event file | What the band receives |
+| --- | --- |
+| `neutral.json` | The same form, seed and rolling generator with solo cues withheld. |
+| `isolated.json` | Observations from the synthetic sax with an empty backing schedule, to isolate pitch and phrase detection. |
+| `with-schedule.json` | The same dry input, with the band's actual committed notes and drum transients available to its bleed filter. |
+
+Mix the same sax WAV from time zero with each render, keeping all levels fixed. Listen at 6–10 seconds for the response to the run. Inspect the status and attack counts in `with-backing-schedule.json` to see which cues the normal filter admitted. A separate backing-only control feeds a sustained pitch that matches the schedule. Freestyle's browser recording test also sends the solo through a virtual microphone and checks the pitches in the exported sax track.
+
+The [Musicality soloist example](/musicality#soloist-comparison) presents the three labelled mixes from checkpoint `94381cfc` on one bar clock. The bundled MP3 previews use the same encoding and gains. Their per-bar counts come from the three exported event lists, grouped by authored absolute beat; drum commentary and timekeeping are counted by event role. The isolated source-to-target links come from accepted session receipts. The [companion specification](/docs/musicality/soloist-responsiveness) sets out how these observations will be reviewed with real Freestyle takes.
