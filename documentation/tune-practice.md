@@ -144,6 +144,8 @@ Tune-practice takes are **not written into your progress history**. They don't m
 
 For a 4/4 Freestyle tune with backing on, select **Record this take on this device** before pressing **Start**. Use headphones to keep the band out of the sax microphone. Recording starts at the count-in. The microphone and stereo rhythm section share one timeline. The band plays its usual arrangement.
 
+Guest recordings belong to the current tab. Download any takes you want to keep before closing the tab or signing in. Signing in removes guest takes to protect your recordings on shared devices.
+
 Open **Saved Freestyle takes** after you finish, or return to the same tune in Freestyle. Select **Together**, **Sax** or **Band**, choose a chorus and chart bar, and optionally loop two bars. **Download WAV** exports the selected mix. **Download take details** exports the timing, chart markers, changes and settings alongside the audio. **Delete take** removes both tracks from this device. An interrupted take retains the last saved portion. Each recording is limited to 192 MiB (about eleven minutes at 48 kHz).
 
 Follow the written solo on the [Musicality listening desk](/musicality#soloist-example), or compare the [matched recorded responses](/musicality#soloist-comparison). The [soloist responsiveness specification](/docs/musicality/soloist-responsiveness) describes the planned connection between personal takes and the review desk.

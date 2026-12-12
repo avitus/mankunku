@@ -18,3 +18,4 @@ pg_dump -w -U supabase_admin --schema-only -n public -n private -n auth -n stora
   psql -w -Xq -v ON_ERROR_STOP=1 -U supabase_admin -d mankunku_admin_ci
 DB
 python3 tests/database/admin-content-races.py mankunku_admin_ci
+docker exec -i supabase_db_mankunku bash -s -- mankunku_admin_ci < tests/database/legacy-reset-race.sh

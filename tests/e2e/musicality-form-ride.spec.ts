@@ -20,7 +20,10 @@ test('plays the marked key arrival and bridge cymbal changes through the full gu
  }
  await page.getByTestId('listening-play').click();
  await expect(page.getByTestId('listening-status')).toHaveText('Playing',{timeout:90_000});
- await expect(page.getByTestId('listening-status')).toHaveText('Take complete',{timeout:210_000});
+ // Observe the full take in the page, as in the WebKit playback budget tests.
+ await page.waitForFunction(() => !document.querySelector('[data-testid="listening-stop"]'),
+  undefined, { polling: 250, timeout: 210_000 });
+ await expect(page.getByTestId('listening-status')).toHaveText('Take complete');
  await page.locator('details.take-notes > summary').click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByTestId('listening-export').click()]);
  const take=JSON.parse(await readFile((await download.path())!,'utf8')).playback;

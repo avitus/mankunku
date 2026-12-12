@@ -482,6 +482,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		const band = page.getByRole('switch', { name: /backing track/i });
 		if (await band.getAttribute('aria-checked') === 'false') await band.click();
 		await setTempoMax(page);
+		await expect(page.getByText(/Signing in removes guest takes/)).toBeVisible();
 		await page.getByLabel('Record this take on this device').check();
 		await startPracticeSession(page);
 		await expect(page.getByText('Recording take', { exact: true })).toBeVisible();

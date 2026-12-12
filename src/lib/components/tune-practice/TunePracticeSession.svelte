@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
 	import { firstBarNumber, isInPickupLeadIn } from '$lib/music/pickup';
 	import { jamChartAt, jamSheets } from '$lib/tunes/jam-sheets';
@@ -936,7 +937,12 @@
 				{/if}
 			</p>
 		{/if}
-		{#if canRecord}<label><input type="checkbox" bind:checked={recordTake} disabled={isLoading} /> Record this take on this device</label>{/if}
+		{#if canRecord}
+			<label><input type="checkbox" bind:checked={recordTake} disabled={isLoading} /> Record this take on this device</label>
+			{#if !page.data.user}
+				<p>Guest takes are temporary. Download them before signing in or closing this tab. Signing in removes guest takes.</p>
+			{/if}
+		{/if}
 		<TunePracticeSetup {previewSheet} {preview} markers={previewMarkers} {showKeyCenters} disabled={isLoading} />
 	{:else if tunePractice.phase === 'count-in' || tunePractice.phase === 'head' || tunePractice.phase === 'running' || tunePractice.phase === 'outro'}
 		{#if recording}<span class="tp-listen">Recording take</span>{/if}

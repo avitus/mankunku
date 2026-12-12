@@ -12,11 +12,14 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 		await assertDecisionClock(page);
 		if (style === 'bossa-nova') {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-			await page.screenshot({ path: `/tmp/musicality-listening-mobile-${browserName}.png`, fullPage: true });
 		}
 		const early = await exportTake(page);
 		expect(early.playback.provenance!.committedBars).toBeLessThan(52);
 		await expect(page.getByTestId('listening-status')).toContainText(/complete/i, { timeout: 65_000 });
+		// Full-page capture can stall WebKit during time-critical audio dispatch.
+		if (style === 'bossa-nova') {
+			await page.screenshot({ path: `/tmp/musicality-listening-mobile-${browserName}.png`, fullPage: true });
+		}
 		const { playback } = await exportTake(page);
 		assertCommittedPrefix(early.playback, playback);
 		assertActualFeedback(playback);

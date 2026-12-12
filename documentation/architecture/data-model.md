@@ -764,9 +764,14 @@ account, even if it was already empty. The legacy DELETE takes the same
 per-player lock as daily uploads before locking rows. When it leaves no
 summaries, the trigger uses the owner-checked cleanup RPC to advance the
 daily cutoff. A partial delete leaves both the cutoff and reports alone.
-Current clients clear summaries through
-an owner-scoped RPC and deliver the report reset separately using its durable
-ID. An offline reset on an older client that never reached the server must be
+If the DELETE removes all days visible to its original snapshot but a
+concurrent upload has added another day, the transaction aborts with
+SQLSTATE 40001. Repeat the reset online to include that day.
+Current clients clear summaries through an owner-scoped RPC and deliver the
+report reset separately using its durable ID. Only the report reset has a
+durable retry. A failed summary cleanup must be repeated online. Replaying
+summary deletion when the report request eventually arrives could erase
+newer practice that has synced since the reset. An offline reset on an older client that never reached the server must be
 repeated while online.
 
 Each cloud report includes at most 256 lick entries, 1,024 key entries and
