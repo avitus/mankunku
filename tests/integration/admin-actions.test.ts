@@ -152,7 +152,7 @@ describe('/admin deleteUser action', () => {
 
 		expect(mockAdminAuth.admin.getUserById).toHaveBeenCalledWith(TARGET_ID);
 		expect(mockAdminAuth.admin.deleteUser).toHaveBeenCalledWith(TARGET_ID);
-		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID });
+		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID, message: expect.stringContaining('Local recordings remain') });
 	});
 
 	it('reconciles a lost Auth response when the database confirms deletion completed', async () => {
@@ -171,7 +171,7 @@ describe('/admin deleteUser action', () => {
 		expect(rejected).toMatchObject({ status: 400 });
 
 		const result = await runDelete({ userId: TARGET_ID, confirm: TARGET_ID });
-		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID });
+		expect(result).toMatchObject({ success: true, deletedUserId: TARGET_ID, message: expect.stringContaining('Local recordings remain') });
 	});
 
 	it('fails 500 when the deletion itself fails', async () => {

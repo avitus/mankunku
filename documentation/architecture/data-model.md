@@ -760,6 +760,9 @@ to observe the reset.
 Both reset prompts explain that reset also attempts to delete practice
 recordings locally and in cloud storage. Saved Freestyle takes have a
 separate local library. Players can delete them individually in Freestyle.
+Admin deletion confirms cloud removal only. It cannot clear IndexedDB in
+a player's browser. Remove local recordings by clearing Mankunku site data
+in each browser profile where the player recorded.
 
 Keep the forward migration on an application rollback. Older clients reset
 practice by deleting the account’s daily summaries directly. The database
