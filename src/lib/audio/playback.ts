@@ -123,6 +123,7 @@ let endPhraseEventId: number | null = null;
 let currentScheduleId = 0;
 /** Monotonically increasing ID for cancelling stale loadInstrument calls. */
 let currentLoadId = 0;
+let transportMelodyId = 0;
 
 /** Web Audio nodes for jazz expression effects */
 let vibratoLfo: OscillatorNode | null = null;
@@ -458,10 +459,9 @@ export function isInstrumentLoaded(instrumentId?: string): boolean {
  * Routes to the correct velocity layer when using custom samples,
  * and applies per-note tuning corrections from the SFZ mapping.
  */
-function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void {
+function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }, stopId?: string) {
 	if (concertPlayer) {
-		concertPlayer.start({ note: event.midi, velocity: event.velocity, time: event.time, duration: event.duration });
-		return;
+		return concertPlayer.start({ stopId, note: event.midi, velocity: event.velocity, time: event.time, duration: event.duration });
 	}
 	shapeVibrato(event.time, event.duration, event.release);
 	if (activeSampleMap && samplerPiano && samplerForte) {
@@ -469,7 +469,8 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 		// timbre tracks musical intent and never flickers with gain jitter.
 		const sampler = event.layerVelocity > activeSampleMap.velocitySplit ? samplerForte : samplerPiano;
 		const tuneCorrection = getTuneCorrection(activeSampleMap, event.midi, event.layerVelocity);
-		sampler.start({
+		return sampler.start({
+			stopId,
 			note: event.midi,
 			velocity: event.velocity,
 			duration: event.duration,
@@ -479,7 +480,8 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 			lpfCutoffHz: event.cutoffHz
 		});
 	} else if (instrument) {
-		instrument.start({
+		return instrument.start({
+			stopId,
 			note: event.midi,
 			velocity: event.velocity,
 			duration: event.duration,
@@ -489,6 +491,38 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }): void 
 			lpfCutoffHz: event.cutoffHz
 		});
 	}
+}
+
+/** A written melody on a transport owned by another player. Stop only this part and its voices. */
+export function prepareTransportMelody(
+	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean, random = Math.random
+) {
+	const transport = Tone.getTransport();
+	const events = phraseToEvents(phrase, tempo, swing, transport.PPQ, {
+		tongueRepeats: loadedInstrumentId?.endsWith('-sax')
+	}, random);
+	const voiceGeneration = currentLoadId;
+	const takeId = ++transportMelodyId;
+	const voices: Array<() => void> = [];
+	let part: import('tone').Part<PlaybackEvent> | null = null;
+	return {
+		start() {
+			// The melody and backing each swing their own events.
+			transport.swing = 0;
+			part = new Tone.Part((time, event: PlaybackEvent) => {
+				if (!isCurrent() || voiceGeneration !== currentLoadId) return;
+				// smplr otherwise groups stop handles by MIDI pitch across takes.
+				const stop = startNote({ ...event, time }, `melody-${takeId}-${event.sourceIndex}`);
+				if (stop) voices.push(stop);
+			}, events);
+			part.start(0);
+		},
+		stop() {
+			part?.dispose();
+			part = null;
+			for (const stop of voices.splice(0)) stop();
+		}
+	};
 }
 
 /** Stop all ringing notes on the active instrument. */
@@ -505,11 +539,11 @@ function stopNotes(): void {
  * fluctuations to avoid the "machine gun" effect of identical velocities.
  *
  * @param baseVelocity - The original velocity (0-127)
- * @param range - Maximum deviation in either direction (default: 8)
+ * @param random - Jitter stream, held fixed across matched listening passes.
  * @returns Humanized velocity clamped to 1-127
  */
-function humanizeVelocity(baseVelocity: number, range: number = 8): number {
-	const deviation = (Math.random() - 0.5) * 2 * range;
+function humanizeVelocity(baseVelocity: number, random: () => number): number {
+	const deviation = (random() - 0.5) * 16;
 	return Math.max(1, Math.min(127, Math.round(baseVelocity + deviation)));
 }
 
@@ -523,7 +557,7 @@ function humanizeVelocity(baseVelocity: number, range: number = 8): number {
  * @param tempo - Current tempo in BPM (jitter scales inversely with tempo)
  * @returns Humanized tick value (never negative)
  */
-function humanizeTiming(ticks: number, ppq: number, tempo: number): number {
+function humanizeTiming(ticks: number, ppq: number, tempo: number, random: () => number): number {
 	// Base jitter of ~7ms, scaled by tempo: less jitter at fast tempos,
 	// more room at slow tempos. Reference tempo is 120 BPM.
 	const baseMs = 6;
@@ -532,7 +566,7 @@ function humanizeTiming(ticks: number, ppq: number, tempo: number): number {
 	// Convert ms to ticks: at `tempo` BPM, one beat = 60/tempo seconds = ppq ticks
 	const msPerTick = (60 / tempo / ppq) * 1000;
 	const maxDeviationTicks = Math.round(maxDeviationMs / msPerTick);
-	const deviation = (Math.random() - 0.5) * 2 * maxDeviationTicks;
+	const deviation = (random() - 0.5) * 2 * maxDeviationTicks;
 	return Math.max(0, Math.round(ticks + deviation));
 }
 
@@ -567,7 +601,8 @@ export function phraseToEvents(
 	tempo: number,
 	swing: number,
 	ppq: number,
-	{ performed = false, tongueRepeats = false }: Pick<PhrasePlaybackOpts, 'performed' | 'tongueRepeats'> = {}
+	{ performed = false, tongueRepeats = false }: Pick<PhrasePlaybackOpts, 'performed' | 'tongueRepeats'> = {},
+	random = Math.random
 ): PlaybackEvent[] {
 	// Rest-skip + tie-merge into sounding notes, then compute per-note musical
 	// expression (dynamics + articulation). The expression pass NEVER touches
@@ -584,7 +619,7 @@ export function phraseToEvents(
 		const rawBeats = fractionToFloat(s.offset) * 4;
 		const swungBeats = applySwingToBeats(rawBeats, swing);
 		const gridTicks = Math.round(swungBeats * ppq);
-		const ticks = performed ? gridTicks : humanizeTiming(gridTicks, ppq, tempo);
+		const ticks = performed ? gridTicks : humanizeTiming(gridTicks, ppq, tempo, random);
 		const notatedSeconds = fractionToFloat(s.duration) * 4 * (60 / tempo);
 
 		const prev = sounding[k - 1];
@@ -608,7 +643,7 @@ export function phraseToEvents(
 			time: `${ticks}i`,
 			midi: s.pitch,
 			duration: notatedSeconds * (performed ? 1 : e.durationScale),
-			velocity: humanizeVelocity(e.velocity), // gain jitter only — layer is fixed by layerVelocity
+			velocity: humanizeVelocity(e.velocity, random), // gain jitter only — layer is fixed by layerVelocity
 			layerVelocity: e.layerVelocity,
 			release: e.release,
 			cutoffHz: e.cutoffHz,
@@ -776,7 +811,7 @@ export interface PhrasePlaybackOpts {
 export const PHRASE_LEAD_IN_BARS = 1;
 
 let backingPerformanceSeed = 0;
-function newBackingPerformanceSeed(): number {
+export function newBackingPerformanceSeed(): number {
  return globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ?? Math.floor(Math.random() * 0x100000000);
 }
 

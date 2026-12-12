@@ -2,7 +2,7 @@
 
 The shared audio mixer is documented in the [Settings guide](./user-guide.md#setting-a-comfortable-listening-balance), [signal-path overview](./architecture/audio-pipeline.md#audio-routing-and-reference-levels), and [Audio API](./api-reference/audio.md#mixer-policyts-and-mixerts), with [reference measurements](../docs/maintenance/audio-mixer/README.md) captured before and after the November 17, 2026 change.
 
-Current contributor setup and framework references were reviewed on 2026-11-08. See the [maintenance audit](../docs/maintenance/2026-11-08-audit.md) for test exclusions, dependency risks and validation. Dated incident notes below preserve what happened at the time; current instructions live in the linked reference pages.
+See the [December 10 maintenance audit](../docs/maintenance/2026-12-10-audit.md) for current test exclusions, dependency findings and milestone status. The [player guide](./user-guide.md#find-a-line-from-a-recorded-solo) now covers searching, auditioning and saving Weimar excerpts. Dated incident notes below preserve what happened at the time; current instructions live in the linked reference pages.
 
 
 Mankunku is a jazz ear training web app built around **call and response**: the app plays a phrase, you play it back on your instrument, and it scores your pitch and rhythm accuracy. Three practice surfaces grow out of that loop — ear training on the day's key and scale, lick practice through all twelve keys over a generated rhythm section, and scored practice over the form of a real tune — with tricks (melodic devices drilled for fluency) riding the lick-practice engine.

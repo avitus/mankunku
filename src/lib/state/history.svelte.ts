@@ -1,19 +1,13 @@
 /**
  * Long-term progress history — daily aggregates persisted to localStorage.
  *
- * Daily summaries are a PURE DERIVATION of two source-of-truth tables:
- *   - `progress.sessions` (ear-training, capped at MAX_SESSIONS)
- *   - `lick-practice-sessions` (lick session log, capped at MAX_SESSIONS)
+ * Ear-training attempts come from progress.sessions. Lick practice writes
+ * cumulative reports per workout and progression. Each day's summary retains
+ * their identities and counters so another browser can merge its own reports
+ * even after the local detail log is pruned.
  *
- * Every write that affects either source calls `recomputeAllDailySummaries`,
- * which re-derives summaries for all dates present in the sources. The
- * persisted `daily-summaries` blob serves as a cache for past days whose
- * source rows have aged out of the MAX_SESSIONS window — those days survive
- * untouched until the cloud merge brings in newer data.
- *
- * Pure derivation means: replaying a write is a no-op, divergence is
- * self-correcting on the next recompute, and there is no per-attempt
- * mutation path that can race with the rebuild path.
+ * Legacy days can have more attempts than the retained sources identify.
+ * Their cached totals survive partial recomputes and cloud sync.
  */
 
 import type {
@@ -29,9 +23,11 @@ import type {
 import type { Grade } from '$lib/types/scoring';
 import type { ScaleType } from '$lib/tonality/tonality';
 import {
-	sumLickPracticeMinutes,
+	hasNewLickSlices, lickSlicesFromLog, lickSliceTotals, mergeLickSlices,
 	type LickPracticeSessionLogEntry
 } from '$lib/persistence/lick-practice-sessions';
+import { getActiveUidOrNull } from '$lib/persistence/namespace';
+import { getScopeGeneration } from '$lib/persistence/user-scope';
 import { save, load, remove } from '$lib/persistence/storage';
 import { scoreToGrade } from '$lib/scoring/grades';
 import { readPracticeTime, mergePracticeTime, practiceMinutesWithUncovered, availablePracticeMinutes } from '$lib/persistence/practice-time';
@@ -121,7 +117,9 @@ export function deriveDailySummary(
 	const dayLick = lickEntries.filter((e) => dateKey(e.timestamp) === date);
 
 	const earCount = dayEar.length;
-	const lickCount = dayLick.reduce((sum, e) => sum + e.report.totalAttempts, 0);
+	const lickSlices = mergeLickSlices(lickSlicesFromLog(dayLick));
+	const lick = lickSliceTotals(lickSlices);
+	const lickCount = lick.attempts;
 	const total = earCount + lickCount;
 
 	if (total === 0) return null;
@@ -175,13 +173,14 @@ export function deriveDailySummary(
 	const earMinutes =
 		dayEar.filter((s) => (s.source ?? 'ear-training') === 'ear-training').length *
 		EAR_MINUTES_PER_ATTEMPT;
-	const practiceMinutes = Math.round(earMinutes + sumLickPracticeMinutes(dayLick));
+	const practiceMinutes = Math.round(earMinutes + lick.minutes);
 
 	const summary: DailySummary = {
 		date,
 		sessionCount: total,
 		earTrainingSessions: earCount,
 		lickPracticeSessions: lickCount,
+		lickSlices: lickSlices.length ? lickSlices : undefined,
 		practiceMinutes,
 		avgOverall: overallSum / attemptCount,
 		avgPitch: pitchSum / attemptCount,
@@ -217,7 +216,9 @@ function loadHistory(): { summaries: DailySummary[]; meta: ProgressMeta } {
 	return { summaries: savedSummaries ?? [], meta: savedMeta ?? createDefaultMeta() };
 }
 
+const historyOwner = getActiveUidOrNull();
 const loaded = loadHistory();
+let resetRevision = 0;
 
 // ── Reactive state ───────────────────────────────────────────────
 
@@ -251,17 +252,36 @@ function saveAll(): void {
  * still carries the real count. Reset explicitly clears the cache, so
  * cached counters survive until an explicit reset.
  */
-function mergeWithExisting(existing: DailySummary | undefined, derived: DailySummary): DailySummary {
+function mergeWithExisting(
+	existing: DailySummary | undefined, derived: DailySummary, source: 'log' | 'cloud'
+): DailySummary {
 	if (!existing) return derived;
 	const ear = Math.max(
 		existing.earTrainingSessions ?? existing.sessionCount,
 		derived.earTrainingSessions ?? derived.sessionCount
 	);
 	const lick = Math.max(existing.lickPracticeSessions ?? 0, derived.lickPracticeSessions ?? 0);
-	const practiceTime = mergePracticeTime(
+	let practiceTime = mergePracticeTime(
 		readPracticeTime(existing.practiceTime, existing),
 		readPracticeTime(derived.practiceTime, derived)
 	);
+	const lickSlices = mergeLickSlices(existing.lickSlices, derived.lickSlices);
+	// A timed subset cannot replace a historical scalar covering more workouts.
+	// Once the identities cover that floor the recorded durations can correct it.
+	let legacy: DailySummary | undefined;
+	if (lickSlices.length) {
+		const totals = lickSliceTotals(lickSlices);
+		const coverage = Math.max(totals.complete ? totals.attempts : 0, practiceTime?.lickPracticeSessions ?? 0);
+		for (const day of source === 'cloud' ? [existing, derived] : [existing]) {
+			const missingLick = (day.lickPracticeSessions ?? 0) > coverage ||
+				((day.lickPracticeSessions ?? 0) === coverage && availablePracticeMinutes(day) !== undefined &&
+					day.practiceMinutes > (practiceTime?.minutes ?? totals.minutes));
+			if (!day.practiceTime && missingLick && (!legacy || day.practiceMinutes > legacy.practiceMinutes)) {
+				legacy = day;
+			}
+		}
+		if (legacy) practiceTime = undefined;
+	}
 	const existingUnavailable = availablePracticeMinutes(existing) === undefined;
 	const derivedUnavailable = availablePracticeMinutes(derived) === undefined;
 	// A pruned subset can coincidentally match the retired formula. It cannot
@@ -269,16 +289,21 @@ function mergeWithExisting(existing: DailySummary | undefined, derived: DailySum
 	const keepCachedTime = !existingUnavailable && derivedUnavailable &&
 		(derived.earTrainingSessions ?? derived.sessionCount) <= (existing.earTrainingSessions ?? existing.sessionCount) &&
 		(derived.lickPracticeSessions ?? 0) <= (existing.lickPracticeSessions ?? 0);
+	const fallbackMinutes = keepCachedTime ? existing.practiceMinutes : Math.max(existing.practiceMinutes, derived.practiceMinutes);
 	const merged: DailySummary = {
 		...derived,
+		lickSlices,
 		earTrainingSessions: ear,
 		lickPracticeSessions: lick,
 		sessionCount: ear + lick,
-		// Preserve time from pruned records here. correctPracticeMinutes replaces
+		// Preserve time from pruned records here. reconcileDailyActivity replaces
 		// this fallback when complete source logs can repair an inflated estimate.
-		practiceMinutes: practiceTime?.minutes ?? (keepCachedTime ? existing.practiceMinutes : Math.max(existing.practiceMinutes, derived.practiceMinutes)),
+		practiceMinutes: legacy ? Math.max(legacy.practiceMinutes, lickSliceTotals(lickSlices).minutes,
+			existing.practiceTime?.minutes ?? 0, derived.practiceTime?.minutes ?? 0) : practiceTime?.minutes ?? fallbackMinutes,
 		practiceTime,
-		practiceTimeUnavailable: existingUnavailable || (!keepCachedTime && derivedUnavailable),
+		practiceTimeUnavailable: legacy
+			? availablePracticeMinutes(legacy) === undefined
+			: existingUnavailable || (!keepCachedTime && derivedUnavailable),
 		// bestScore is a personal best — always the max of both sides, independent
 		// of which side has more attempts (a higher best can live on the side with
 		// fewer sessions).
@@ -314,46 +339,120 @@ function mergeWithExisting(existing: DailySummary | undefined, derived: DailySum
 		merged.grades = existing.grades;
 		merged.categories = existing.categories;
 	}
+	// Recover the ear-only portion from one complete day before adding the
+	// deduplicated workouts. Both devices may have pruned the ear details.
+	const attempts = lickSliceTotals(lickSlices).attempts;
+	if (ear > 0 && attempts >= lick && attempts > 0) {
+		for (const day of [derived, existing]) {
+			if (day.earTrainingSessions !== ear) continue;
+			const prior = day.lickSlices ?? [];
+			const priorCount = day.lickPracticeSessions ?? 0;
+			if (lickSliceTotals(prior).attempts !== priorCount) continue;
+			const earScores = { overall: day.avgOverall * day.sessionCount, pitch: day.avgPitch * day.sessionCount,
+				rhythm: day.avgRhythm * day.sessionCount, grades: { ...day.grades } };
+			if (!accumulateScores(earScores, prior, -1) || !accumulateScores(earScores, lickSlices, 1)) continue;
+			const total = ear + attempts;
+			merged.avgOverall = earScores.overall / total;
+			merged.avgPitch = earScores.pitch / total;
+			merged.avgRhythm = earScores.rhythm / total;
+			merged.grades = earScores.grades;
+			break;
+		}
+	}
 	return merged;
 }
 
+function accumulateScores(target: { overall: number; pitch: number; rhythm: number; grades: GradeDistribution },
+	slices: NonNullable<DailySummary['lickSlices']>, sign: 1 | -1): boolean {
+	for (const { scores } of slices) {
+		if (!scores?.grades) return false;
+		target.overall += sign * scores.overall;
+		target.pitch += sign * scores.pitch;
+		target.rhythm += sign * scores.rhythm;
+		for (const key of Object.keys(target.grades) as (keyof GradeDistribution)[]) target.grades[key] += sign * scores.grades[key];
+	}
+	return true;
+}
+
+/** Only replace historical aggregates when every attempt has a known score. */
+function combinedScores(slices: NonNullable<DailySummary['lickSlices']>, count: number,
+	ear: SessionResult[], earCount: number): Partial<DailySummary> {
+	if (!count || ear.length !== earCount || lickSliceTotals(slices).attempts !== count) return {};
+	const grades = emptyGrades();
+	let overall = 0, pitch = 0, rhythm = 0;
+	for (const { scores } of slices) {
+		if (!scores?.grades) return {};
+		overall += scores.overall;
+		pitch += scores.pitch;
+		rhythm += scores.rhythm;
+		for (const grade of Object.keys(grades) as (keyof GradeDistribution)[]) grades[grade] += scores.grades[grade];
+	}
+	for (const session of ear) {
+		overall += session.overall;
+		pitch += session.pitchAccuracy;
+		rhythm += session.rhythmAccuracy;
+		grades[gradeKey(session.grade)]++;
+	}
+	const total = earCount + count;
+	return { avgOverall: overall / total, avgPitch: pitch / total, avgRhythm: rhythm / total, grades };
+}
+
 /**
- * Start a correction only when retained logs cover both sources; thereafter
+ * Reconcile identified lick attempts and recorded time. Start a time
+ * correction only when retained evidence covers both sources, then
  * refresh each source independently when its own retained coverage is complete.
  * A capped log may contain just part of a day; it must never replace
  * the full day's time. Old lick reports without a duration cannot repair it.
  * Apply after cloud merging too, so a stale two-minutes-per-attempt estimate
  * cannot resurrect the inflated total on the next sync.
  */
-function correctPracticeMinutes(
+function reconcileDailyActivity(
 	summary: DailySummary,
 	earSessions: SessionResult[],
-	lickEntries: LickPracticeSessionLogEntry[]
+	lickEntries?: LickPracticeSessionLogEntry[]
 ): DailySummary {
 	let practiceTime = readPracticeTime(summary.practiceTime, summary);
-	const derived = deriveDailySummary(summary.date, earSessions, lickEntries);
-	if (derived) {
-		const earComplete = (derived.earTrainingSessions ?? 0) >= (summary.earTrainingSessions ?? summary.sessionCount);
-		const dayLick = lickEntries.filter((entry) => dateKey(entry.timestamp) === summary.date);
-		const lickComplete = (derived.lickPracticeSessions ?? 0) >= (summary.lickPracticeSessions ?? 0) &&
-			dayLick.every((entry) => Number.isFinite(entry.report.elapsedMinutes) && entry.report.elapsedMinutes >= 0);
-		if (practiceTime || (earComplete && lickComplete)) {
-			const earMinutes = earComplete
-				? earSessions.filter((s) => dateKey(s.timestamp) === summary.date && (s.source ?? 'ear-training') === 'ear-training').length * EAR_MINUTES_PER_ATTEMPT
-				: practiceTime!.earMinutes;
-			const lickMinutes = lickComplete ? sumLickPracticeMinutes(dayLick) : practiceTime!.lickMinutes;
-			practiceTime = {
-				minutes: Math.round(earMinutes + lickMinutes), earMinutes, lickMinutes,
-				earTrainingSessions: earComplete ? derived.earTrainingSessions ?? 0 : practiceTime!.earTrainingSessions,
-				lickPracticeSessions: lickComplete ? derived.lickPracticeSessions ?? 0 : practiceTime!.lickPracticeSessions
-			};
-		}
+	const dayEar = earSessions.filter(s => dateKey(s.timestamp) === summary.date);
+	const dayLick = lickEntries?.filter(entry => dateKey(entry.timestamp) === summary.date);
+	const slices = dayLick?.length
+		? mergeLickSlices(summary.lickSlices, lickSlicesFromLog(dayLick))
+		: summary.lickSlices ?? [];
+	const lick = lickSliceTotals(slices);
+	const lickCount = Math.max(summary.lickPracticeSessions ?? 0, lick.attempts);
+	const earCount = Math.max(dayEar.length, summary.earTrainingSessions ?? summary.sessionCount);
+	const earComplete = dayEar.length >= earCount;
+	const lickComplete = lick.attempts === lickCount && lick.complete;
+	if ((dayEar.length || lick.attempts) && (practiceTime || (earComplete && lickComplete))) {
+		const earMinutes = earComplete
+			? dayEar.filter(s => (s.source ?? 'ear-training') === 'ear-training').length * EAR_MINUTES_PER_ATTEMPT
+			: practiceTime!.earMinutes;
+		const lickMinutes = lickComplete
+			? Math.max(lick.minutes, practiceTime?.lickMinutes ?? 0)
+			: practiceTime!.lickMinutes;
+		practiceTime = {
+			minutes: Math.round(earMinutes + lickMinutes), earMinutes, lickMinutes,
+			earTrainingSessions: earComplete ? dayEar.length : practiceTime!.earTrainingSessions,
+			lickPracticeSessions: lickComplete ? lickCount : practiceTime!.lickPracticeSessions
+		};
 	}
-	return {
-		...summary, practiceTime,
-		practiceTimeUnavailable: practiceTime ? false : availablePracticeMinutes(summary) === undefined,
-		practiceMinutes: practiceTime ? practiceMinutesWithUncovered(practiceTime, summary) : summary.practiceMinutes
+	const merged = {
+		...summary,
+		...combinedScores(slices, lickCount, dayEar, earCount),
+		sessionCount: earCount + lickCount,
+		earTrainingSessions: earCount,
+		lickPracticeSessions: lickCount,
+		lickSlices: slices.length ? slices : undefined,
+		practiceTime,
+		practiceTimeUnavailable: practiceTime ? false : availablePracticeMinutes(summary) === undefined
 	};
+	if (practiceTime) {
+		const measured = practiceMinutesWithUncovered(practiceTime, merged);
+		if (!summary.practiceTime && slices.length && (availablePracticeMinutes(summary) ?? 0) > measured) {
+			return { ...merged, practiceTime: undefined, practiceMinutes: summary.practiceMinutes };
+		}
+		merged.practiceMinutes = measured;
+	}
+	return merged;
 }
 
 /**
@@ -395,7 +494,7 @@ export function recomputeAllDailySummaries(
 
 		const derived = deriveDailySummary(date, earSessions, lickEntries, snapshot);
 		if (derived === null) continue;
-		const merged = correctPracticeMinutes(mergeWithExisting(existing, derived), earSessions, lickEntries);
+		const merged = reconcileDailyActivity(mergeWithExisting(existing, derived, 'log'), earSessions);
 
 		if (existing) {
 			Object.assign(existing, merged);
@@ -450,7 +549,7 @@ export function recomputeDailySummary(
 
 	const derived = deriveDailySummary(date, earSessions, lickEntries, snapshot);
 	if (derived === null) return existing ?? null;
-	const merged = correctPracticeMinutes(mergeWithExisting(existing, derived), earSessions, lickEntries);
+	const merged = reconcileDailyActivity(mergeWithExisting(existing, derived, 'log'), earSessions);
 
 	if (existing) {
 		Object.assign(existing, merged);
@@ -517,6 +616,7 @@ function computeStreakInfo(dates: string[]): { longest: number; longestEndDate: 
  * Clear all aggregation data — called from resetProgress.
  */
 export function clearHistory(): void {
+	resetRevision++;
 	dailySummaries.length = 0;
 	summaryMap = new Map();
 	Object.assign(progressMeta, createDefaultMeta());
@@ -527,22 +627,10 @@ export function clearHistory(): void {
 // ── Cloud merge ────────────────────────────────────────────────
 
 /**
- * Reconcile cloud summaries with local. Summaries are a PURE derivation of the
- * source logs, so once sessions sync by union every device re-derives the same,
- * correct combined summary for any date whose source rows it still holds. This
- * reconcile therefore branches on whether THIS device can derive the date:
- *
- *  - DERIVABLE (source rows present locally): the fresh local re-derivation is
- *    authoritative — the cloud row is ignored, and the local summary is pushed
- *    (overwrite). This is what fixes the old clobber / undercount / equal-count
- *    deadlock: two devices' same-day activity both land in the unioned sources
- *    and are counted once, and the derivation always wins over a stale cloud row.
- *  - AGED-OUT (no local source rows to derive from): the day is finalized, so a
- *    per-counter MAX merge is safe and monotonic — the most-complete derivation
- *    ever recorded wins and can't be lowered.
- *
- * Returns the dates the cloud must be told about (derivable dates + local-only
- * days + aged-out local winners), for `syncAllDailySummariesToCloud`.
+ * Reconcile cached and cloud summaries. Lick workout identities form a union
+ * even when the devices practiced independently. Legacy counts remain a floor
+ * because a retained log may cover only part of a historical date.
+ * Return locally derivable dates, local-only dates and dates enriched by the merge.
  */
 export function reconcileCloudSummaries(cloudSummaries: DailySummary[]): DailySummary[] {
 	const earSessions = load<UserProgress>(PROGRESS_KEY)?.sessions ?? [];
@@ -557,26 +645,15 @@ export function reconcileCloudSummaries(cloudSummaries: DailySummary[]): DailySu
 
 	for (const cs of cloudSummaries) {
 		cloudDates.add(cs.date);
-		// Every cloud date — derivable OR aged-out — is MAX-merged into local, then
-		// (for derivable dates) pushed via the return filter below. We must NOT
-		// blindly overwrite a derivable date with the local re-derivation: session
-		// loads are capped at MAX_SESSIONS (100), so a boundary date whose older
-		// sessions aged out of the window re-derives to a PARTIAL, undercounted
-		// value locally. MAX-merge keeps whichever side is more complete — the
-		// unioned-sessions re-derivation still wins when it's the larger (the
-		// same-day dedup / deadlock fix), while a full cloud count is never lowered
-		// by a partial local one. Counters are monotonic; a real deletion goes
-		// through reset, which clears the cache both sides. Practice time is then
-		// corrected separately if the retained sources cover the entire day.
 		const existing = summaryMap.get(cs.date);
 		if (!existing) {
-			const corrected = correctPracticeMinutes(cs, earSessions, lickEntries);
+			const corrected = reconcileDailyActivity(cs, earSessions, lickEntries);
 			appendSummary(corrected);
 			if (corrected.practiceMinutes !== cs.practiceMinutes) localWinners.add(cs.date);
 			changed = true;
 			continue;
 		}
-		const merged = correctPracticeMinutes(mergeWithExisting(existing, cs), earSessions, lickEntries);
+		const merged = reconcileDailyActivity(mergeWithExisting(existing, cs, 'cloud'), earSessions, lickEntries);
 		Object.assign(existing, merged);
 		changed = true;
 		// Push when the merged result exceeds cloud on ANY counter — not just
@@ -597,6 +674,7 @@ export function reconcileCloudSummaries(cloudSummaries: DailySummary[]): DailySu
 			([scale, level]) => cs.scaleLevels?.[scale as ScaleType] !== level
 		);
 		if (
+			hasNewLickSlices(merged.lickSlices, cs.lickSlices) ||
 			merged.sessionCount > cs.sessionCount ||
 			(merged.earTrainingSessions ?? 0) > (cs.earTrainingSessions ?? 0) ||
 			(merged.lickPracticeSessions ?? 0) > (cs.lickPracticeSessions ?? 0) ||
@@ -630,20 +708,25 @@ export function reconcileCloudSummaries(cloudSummaries: DailySummary[]): DailySu
 }
 
 /**
- * Outbox flush handler: reconcile against the cloud and push local-authoritative
- * summaries. Throws when the cloud read fails (so it retries offline); the push
- * itself is best-effort (every session re-enqueues, so it self-heals).
+ * Hydration and outbox writes share one account-bound read/merge/push path.
+ * A failed read or write leaves the outbox intent available for retry.
  */
 export async function flushDailySummariesToCloud(
 	supabase: import('@supabase/supabase-js').SupabaseClient<import('$lib/supabase/types').Database>
 ): Promise<void> {
-	const { loadDailySummariesFromCloud, syncAllDailySummariesToCloud } = await import(
-		'$lib/persistence/sync'
-	);
-	const cloud = await loadDailySummariesFromCloud(supabase);
+	if (!historyOwner || getActiveUidOrNull() !== historyOwner) return;
+	const generation = getScopeGeneration();
+	const revision = resetRevision;
+	const current = () => generation === getScopeGeneration() && revision === resetRevision &&
+		getActiveUidOrNull() === historyOwner;
+	const { dailyUploadStartedAt, loadDailySummariesFromCloud, syncAllDailySummariesToCloud } = await import('$lib/persistence/sync');
+	const startedAt = await dailyUploadStartedAt(supabase);
+	if (!current()) return;
+	const cloud = await loadDailySummariesFromCloud(supabase, historyOwner);
+	if (!current()) return;
 	if (cloud == null) throw new Error('daily summaries load failed — deferring push');
 	const toPush = reconcileCloudSummaries(cloud);
-	if (toPush.length > 0) await syncAllDailySummariesToCloud(supabase, toPush);
+	if (toPush.length > 0) await syncAllDailySummariesToCloud(supabase, toPush, historyOwner, current, startedAt);
 }
 
 // ── Query functions ──────────────────────────────────────────────

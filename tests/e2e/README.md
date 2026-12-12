@@ -95,10 +95,8 @@ Linux container; a host virtual environment is insufficient. For ad-hoc browser 
 use the sandbox too; do not bypass the guard or launch host browsers.
 
 The `webServer` block builds and serves with `PLAYWRIGHT=1`, activating the
-test-user cookie branch in `src/hooks.server.ts`. The sandbox uses `CI=1`, so the
-existing Linux Firefox transport/audio skips and local-producer skips still
-apply. Linux WebKit is useful coverage, but does not claim native Safari parity.
-Real microphone/device checks require a separately arranged manual session.
+test-user cookie branch in `src/hooks.server.ts`. The sandbox uses `CI=1`, so
+Linux Firefox retains its transport and real-time audio skips.
 
 Smarter Testing also routes local browser batches through this sandbox:
 
@@ -113,16 +111,19 @@ Playwright directly, so CI needs no nested Docker daemon.
 
 CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis).
 
-## What's covered, what's not
+## Coverage
 
-Every page route is visited by at least one spec, and the server-only routes (the auth callback and logout, the sitemap) are covered in Vitest. Beyond page loads, the suite pins user-visible outcomes: written-pitch labels following the instrument setting, the tricks mastery ladder, lick-practice sessions (stack, lead-sheet row, reading pause, focus ramp, microphone refusal), the tune editor and chart entry, all five tune importers, tune practice, per-user storage isolation, the stub-cloud convergence between devices, the docs tree, the 404 page, and `/api/health`.
+The browser suite visits every page route. Vitest covers server-only routes such as the auth callback, logout and sitemap. Playwright also checks the running server’s health response at `/api/health`.
 
-E2E tests do **not** cover:
+| Area | Browser behavior |
+| --- | --- |
+| Navigation | The welcome tour highlights the available links on desktop and in the mobile menu. The suite also exercises the documentation tree, missing pages and mobile menu navigation. |
+| Ear training and lick practice | Instrument settings change the written pitch labels. Practice tests cover the tricks mastery ladder, key stack, lead sheet, reading pause, focus ramp, microphone refusal and take persistence. |
+| Lick and tune libraries | Tests cover recovery from an empty lick search, a delayed notation load before the first Steal action, filtered scores, tune editing, chart entry, all five tune importers and tune practice. |
+| Storage and sync | Two browser contexts share an in-memory cloud to exercise account isolation and cross-device convergence. |
+| Audio | The decoder checks every mapped drum and a sample from each shipped saxophone. Meter and full-tune checks use distinct audible fixtures for the remote bass, piano and organ banks, with the shipped drums and native playback graph. Separate real-bank diagnostics measure instrument selection and levels. Other cases check microphone signal separation and playback continuity. |
 
-- Audio algorithm correctness (pitch detection, segmentation, scoring). Vitest owns this — `tests/unit/audio/`, `tests/unit/scoring/`, and the recorded-take corpus in `tests/integration/pitch-replay.test.ts`.
-- Tone.js scheduling precision.
-- Live microphone input. `getUserMedia` and `MediaRecorder` are mocked on every engine (see Fixtures).
-- Real Supabase. The signed-in fixture supplies matching server and browser sessions and routes cloud requests to an in-memory store.
+Vitest and the recorded-take corpus cover pitch detection, segmentation and scoring algorithms. Browser microphone scenarios use synthetic input. Native recording checks can exercise the browser’s MediaRecorder on that input. Real microphone hardware, native Safari and a live Supabase instance require separate validation.
 
 ## Fixtures
 
@@ -173,7 +174,9 @@ The guard is automatic: every test that uses the fixture `test` fails on any une
 - Explicit `*.diagnostic.ts` files are selected only by the diagnostics config (see below). These include artifact producers and native sample assertions.
 - `backing-keyboard-level.diagnostic.ts` and `backing-keyboard-phrasing.diagnostic.ts` calibrate real CDN samples through explicit diagnostics; ordinary CI does not select them.
 - Native ownership cancellation, fixed bass/piano stems and rolling live-output checks run in normal CI with deterministic buffers/samples. Linux Firefox still skips real-time playback, and its offline context does not support the mid-render suspension used by the cancellation test.
-- `musicality-playback-budget.spec.ts` intentionally targets WebKit only.
+- `musicality-playback-budget.spec.ts` runs its eight full-tune timing cases on WebKit. `speaker-room.spec.ts` restricts native microphone and speaker measurements to Chromium.
+- `backing-render-audio.spec.ts` checks full WAV bounces and isolated stems on Chromium and WebKit. Firefox still runs the shipped-sample decoder.
+- The ear-training playback and replay cases in `ear-training-audio.spec.ts` run on Linux Firefox when the executor provides `MANKUNKU_TEST_AUDIO_SINK=1`. The standard sandbox has no output device. The soloist comparison in `musicality.spec.ts` uses the same condition for playback clock advancement. Seeking, mix changes, export and navigation still run on Firefox.
 
 ## Debugging tips
 
@@ -197,10 +200,11 @@ npm run test:sandbox -- diagnostics backing-pitched-timing --project=webkit
 npm run test:sandbox -- diagnostics musicality-native-audio --project=chromium
 npm run test:sandbox -- diagnostics backing-keyboard-level --project=chromium
 npm run test:sandbox -- diagnostics backing-keyboard-phrasing --project=chromium
+npm run test:sandbox -- diagnostics audio-mixer-reference --project=chromium
 ```
 
 Inputs must be repository-relative directories. Outputs are stored under the recovered sandbox artifacts; review generated files before replacing a committed fixture. The calibration/recording commands collect artifacts; the native bass-selection, pitched-timing and musicality-audio diagnostics assert behavior using real CDN recordings. All require explicit diagnostic selection, and all engines remain selectable. Linux Firefox real-time audio cases retain the documented device skip; offline bass-selection remains runnable. The normal backing-render regression now supplies audible deterministic CDN samples and asserts output over the whole form, including isolated stems.
 
-See the [maintenance audit](../../docs/maintenance/2026-11-13-audit.md) for the remaining platform skips and expected failures.
+The [December 10 browser inventory](../../docs/maintenance/2026-12-10-browser-exclusions.md) lists every affected spec and case group, including coverage through shared audio helpers and partial engine checks.
 
 The automatic console guard also watches additional tabs and popups in the test context. `console-errors.spec.ts` verifies that errors from a second tab are retained even after it closes.

@@ -28,9 +28,12 @@ test('both tune pages remember the last solo count across navigation and reload'
 	await count.press('Tab');
 	await page.getByRole('switch', { name: 'Lick Practice' }).click();
 
+	await expect(page).toHaveURL('/tunes/e2e-jam?licks=1');
 	const practiceCount = page.getByRole('spinbutton', { name: 'Choruses' });
+	await expect(practiceCount).toBeEnabled();
 	await expect(practiceCount).toHaveValue('3');
 	await practiceCount.press('ArrowUp');
+	await expect(practiceCount).toHaveValue('4');
 	await page.getByRole('switch', { name: 'Lick Practice', exact: true }).click();
 	await expect(page).toHaveURL(/\/tunes\/e2e-jam$/);
 	await expect(count).toHaveValue('4');

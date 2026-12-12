@@ -33,7 +33,7 @@ describe('full-tune listening player', () => {
 		expect(h.player.snapshot().musicalityRelease).toBeUndefined();
 		await h.player.start(params);
 		const release = h.player.snapshot().musicalityRelease;
-		expect(release).toEqual({ version: '0.33.1', engineRevision: 'bbea3856ddc3e8f61f20cb909048215e52215147', status: 'listening-preview' });
+		expect(release).toEqual({ version: '0.48.0', engineRevision: '475421cef9de3b07a4bfe2c2d5d958b36094e599', status: 'listening-preview' });
 		expect(Object.isFrozen(release)).toBe(true);
 		h.player.stop();
 		expect(h.player.snapshot().musicalityRelease).toBe(release);
@@ -61,7 +61,12 @@ describe('full-tune listening player', () => {
 	it('cancels stale loading and never starts its returned take', async () => {
 		const h = harness(); let resolve!: (take: PreparedListeningTake) => void;
 		vi.mocked(h.runtime.prepare).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
-		const pending = h.player.start(params); h.player.stop(); resolve(h.take); await pending;
+		const pending = h.player.start(params);
+		const signal = vi.mocked(h.runtime.prepare).mock.calls[0][2]!;
+		expect(signal.aborted).toBe(false);
+		h.player.stop();
+		expect(signal.aborted).toBe(true);
+		resolve(h.take); await pending;
 		expect(h.player.snapshot().status).toBe('stopped'); expect(h.take.start).not.toHaveBeenCalled();
 		expect(h.take.stop).toHaveBeenCalledOnce();
 	});

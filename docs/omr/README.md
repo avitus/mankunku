@@ -1,10 +1,11 @@
 # OMR subsystem (`omr/`)
 
-Maintenance status (2026-11-08): PDFium/Pillow and the optional model runtime were upgraded and tested in isolated Linux containers. The compatible Transformers 4.54 line still has outstanding security advisories; newer inference implementations failed the transcription-quality gate. See the [maintenance audit](../maintenance/2026-11-08-audit.md#packages-and-security). The default PDF/ABC runtime scans clean. Real-model tests remain opt-in and gated.
-
-Rechecked November 13 in a Linux Python 3.12 container: 469 tests passed, one real-model test was deselected, and Ruff passed. The default runtime still has no known advisories; the optional pinned Transformers runtime still has 16 reported advisory entries. See the [current audit](../maintenance/2026-11-13-audit.md). This run did not repeat gated model inference.
-
-
+The December 10 dependency audit found 13 advisories in Transformers 4.54.1,
+which only the optional LEGATO install uses. The default environment, including
+its development tools, scanned clean. A replacement model runtime must meet the
+Lady Bird transcription thresholds before its pin changes. See the
+[advisory inventory](../maintenance/2026-12-10-security.json) and the
+[model compatibility results](../maintenance/2026-11-08-audit.md#packages-and-security).
 
 Exported PDFs now use a direct SMuFL/vector reader in the browser before optical recognition. A `.omr.json` is optional; it is most relevant to scans and unsupported notation. See [PDF recognition and accuracy](pdf-import-accuracy.md) for the architecture, nine-chart evaluation command, measured results, and remaining scan limitations.
 
@@ -22,10 +23,7 @@ produced by `python -m omr transcribe`. Systems that pass alignment and quality
 checks bypass melody recognition; scanned chords are still read separately.
 Rejected or uncovered systems fall back to the vision reader. Nothing else
 in the app calls the Python subsystem.
-The intended engine — **LEGATO 2 — now has published artifacts but is not integrated here** (re-checked
-2026-11-08; see [legato2.md](legato2.md)); a clearly-labeled LEGATO **v1**
-backend exists for experimentation, with a hard limitation: **it transcribes
-no text, so chord symbols are absent from its output.**
+Upstream's v2.0 release includes the model and inference code. The local v2 backend is a stub. The optional v1 CLI can generate a melody attachment. It omits printed text, including chords. [Integration status and acceptance criteria](legato2.md)
 
 ## Architecture
 
@@ -154,6 +152,10 @@ uv run python -m omr transcribe chart.pdf --backend legato2  # exits 3: not inte
 uv run python -m omr transcribe chart.pdf --device cpu --beams 1 --pages 1
 uv run python -m omr benchmark --backend legato_v1
 ```
+
+Use `--pages 1,3` to transcribe selected pages in document order. Page numbers start
+at one. If any requested page is unavailable, the command exits with code 2
+before writing a transcription.
 
 Every run prints the engine identity to stderr:
 `omr 0.1.0 · backend=legato_v1 · model=guangyangmusic/legato@<rev> · device=cpu`.

@@ -196,13 +196,15 @@ const supabaseHandle: Handle = async ({ event, resolve }) => {
     // The client uses cookie-based session management via SvelteKit's cookie API.
     // `getAll` reads all cookies from the incoming request headers.
     // `setAll` writes cookies to the outgoing response headers with path '/'.
+    const authResponseHeaders: Record<string, string> = {};
     event.locals.supabase = createServerClient<Database>(
         PUBLIC_SUPABASE_URL,
         PUBLIC_SUPABASE_ANON_KEY,
         {
             cookies: {
                 getAll: () => event.cookies.getAll(),
-                setAll: (cookiesToSet) => {
+                setAll: (cookiesToSet, headers) => {
+                    Object.assign(authResponseHeaders, headers);
                     // Supabase's auth listener can fire asynchronously after the
                     // response is generated (e.g. INITIAL_SESSION emitted on a
                     // microtask after a route that never awaits any auth call).
@@ -311,13 +313,19 @@ const supabaseHandle: Handle = async ({ event, resolve }) => {
     // Resolve the request, filtering response headers to allow Supabase-specific
     // headers through SvelteKit's serialization layer. Without this filter,
     // these headers would be stripped from the response during SSR.
-    return resolve(event, {
+    const response = await resolve(event, {
         filterSerializedResponseHeaders(name) {
             // Allow 'content-range' (used by Supabase for paginated query responses)
             // and 'x-supabase-api-version' (used for API version negotiation)
             return name === 'content-range' || name === 'x-supabase-api-version';
         }
     });
+    // A route may set its own cache lifetime. A response carrying refreshed
+    // session cookies must use the SDK's private cache policy even on that route.
+    for (const [name, value] of Object.entries(authResponseHeaders)) {
+        response.headers.set(name, value);
+    }
+    return response;
 };
 
 /**
@@ -381,7 +389,10 @@ const authVerdictHandle: Handle = async ({ event, resolve }) =>
  * @returns The HTTP Response with security headers applied
  */
 const securityHeadersHandle: Handle = async ({ event, resolve }) => {
-    const response = await resolve(event);
+    const original = await resolve(event);
+    // Redirects and fetched responses can have immutable headers. Reuse the
+    // body stream and copy the metadata once for both response-header hooks.
+    const response = new Response(original.body, original);
 
     // Prevent MIME-type sniffing — browsers must respect the declared Content-Type
     response.headers.set('X-Content-Type-Options', 'nosniff');

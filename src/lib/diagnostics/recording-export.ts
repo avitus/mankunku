@@ -12,15 +12,11 @@
  * are unit-tested in Node.
  */
 
-import { encodeWavMono16 } from '$lib/audio/wav';
+import { decodeWavMono16, encodeWavMono16 } from '$lib/audio/wav';
 export { encodeWavMono16 } from '$lib/audio/wav';
-import { replayFromBlob } from '$lib/audio/replay';
-import {
-	segmentNotes,
-	resolveOnsets,
-	findReArticulations,
-	getMetronomeBleedOnsets
-} from '$lib/audio/note-segmenter';
+import { decodeRecordingBlob, replaySamples } from '$lib/audio/replay';
+import { segmentPerformance } from '$lib/audio/segment-performance';
+import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
 import {
 	describeCaptureAlignment,
@@ -150,6 +146,18 @@ export function scoringRecordingBlob(full: RecordingRecord): Blob {
 	return full.blob;
 }
 
+/** Keep microphone fixtures at capture rate. Historical listening mixes need one codec decode. */
+export async function loadScoringAudio(full: RecordingRecord, ctx?: BaseAudioContext) {
+	const blob = scoringRecordingBlob(full);
+	if (blob === full.scoringBlob) {
+		return { ...decodeWavMono16(await blob.arrayBuffer()), toWav: () => blob };
+	}
+	const buffer = await decodeRecordingBlob(blob, ctx);
+	const samples = buffer.getChannelData(0);
+	const sampleRate = buffer.sampleRate;
+	return { samples, sampleRate, toWav: () => new Blob([encodeWavMono16(samples, sampleRate)], { type: 'audio/wav' }) };
+}
+
 /**
  * Replay a saved recording's blob through the current detector and
  * segmenter, framed and bleed-matched the way its own scoring path did, weak
@@ -160,8 +168,9 @@ export function scoringRecordingBlob(full: RecordingRecord): Blob {
 export async function replayRecording(
 	full: RecordingRecord,
 	ctx?: BaseAudioContext
-): Promise<RecordingReplay> {
-	const raw = await replayFromBlob(scoringRecordingBlob(full), ctx);
+): Promise<RecordingReplay & { toWav(): Blob }> {
+	const audio = await loadScoringAudio(full, ctx);
+	const raw = await replaySamples(audio.samples, audio.sampleRate);
 	// Measured on the untrimmed replay: the live readings are stamped from the
 	// arm instant, the replay from the blob's first sample.
 	const timing = full.metadata?.captureTiming;
@@ -176,7 +185,6 @@ export async function replayRecording(
 	// hence the offset is added back on top of it.
 	const trimmed = diagnosticsReplayFrame(full.metadata?.source, raw);
 	const { readings, weakReadings, workletOnsets: onsets, duration } = trimmed;
-	const baseOnsets = resolveOnsets(onsets, readings);
 	// Reconstruct the bleed evidence the app scored against. Backing
 	// recordings store their transient onsets directly (the metronome is
 	// count-in only when backing plays, so the click grid would be false
@@ -195,20 +203,9 @@ export async function replayRecording(
 					full.metadata.metronomeGridOriginSeconds
 				)
 			: undefined);
-	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets);
-	const resolvedOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-	const segmented = segmentNotes(
-		readings,
-		resolvedOnsets,
-		duration,
-		undefined,
-		undefined,
-		undefined,
-		onsets,
-		bleedOnsets,
-		articulationOnsets,
-		weakReadings
-	);
+	const { detected: segmented, resolvedOnsets } = segmentPerformance({
+		readings, duration, workletOnsets: onsets, bleedOnsets, weakReadings
+	});
 	return {
 		readings,
 		weakReadings,
@@ -217,6 +214,7 @@ export async function replayRecording(
 		segmented,
 		duration,
 		sampleRate: raw.sampleRate,
+		toWav: audio.toWav,
 		trimOffset: trimmed.offset,
 		alignment
 	};
@@ -297,26 +295,6 @@ export function buildDiagnosticsPayload(
 		phrase: opts.phrase ?? null,
 		flag: opts.flag ?? null
 	};
-}
-
-/**
- * Decode a recording blob (webm/opus as the recorder saves it, or any format
- * the browser decodes) and re-encode it as the corpus's 16-bit mono WAV — the
- * UNTRIMMED capture, start to finish.
- */
-export async function decodeToWav(blob: Blob): Promise<ArrayBuffer> {
-	const AC =
-		globalThis.AudioContext ??
-		(globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-	if (!AC) throw new Error('AudioContext not available');
-	const ctx = new AC();
-	try {
-		const arrayBuffer = await blob.arrayBuffer();
-		const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
-		return encodeWavMono16(audioBuffer.getChannelData(0), audioBuffer.sampleRate);
-	} finally {
-		void ctx.close();
-	}
 }
 
 /**

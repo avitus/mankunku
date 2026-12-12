@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { LISTENING_SCENARIOS } from '../../src/lib/musicality/listening-scenarios';
 import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
@@ -120,7 +121,7 @@ test('keeps the current curated catalog within the unchanged full-tune listening
  await page.goto('/musicality?view=studio');
  const picker = page.getByTestId('listening-tune');
  await expect(picker.locator('optgroup[label="Built-in"] option')).toHaveText(['Mankunku Blues', 'Rhythm Changes']);
- await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(['Fly Me to the Moon', 'All the Things You Are']);
+ await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(LISTENING_SCENARIOS.map(entry => entry.tune.title));
  await picker.selectOption('ls-rhythm-changes');
  await expect(page.locator('.transport')).toContainText('128 bars');
  for (const solos of ['3', '4']) {

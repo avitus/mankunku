@@ -4,9 +4,9 @@
 
 | Technology | Version | Role |
 |---|---|---|
-| [SvelteKit](https://kit.svelte.dev) | ^3.2 | App framework (routing, SSR, adapters) |
-| [Svelte 5](https://svelte.dev) | ^5.57 | UI framework (runes mode for reactivity) |
-| [Vite](https://vitejs.dev) | ^8.3 | Build tool and dev server |
+| [SvelteKit](https://kit.svelte.dev) | ^3.5 | App framework (routing, SSR, adapters) |
+| [Svelte 5](https://svelte.dev) | ^5.60 | UI framework (runes mode for reactivity) |
+| [Vite](https://vitejs.dev) | ^8.4 | Build tool and dev server |
 | [TypeScript](https://typescriptlang.org) | ^6.0 | Type safety (strict mode) |
 | [Tailwind CSS](https://tailwindcss.com) | ^4.3 | Utility-first styling via `@tailwindcss/vite` |
 
@@ -15,7 +15,7 @@
 | Library | Version | Role |
 |---|---|---|
 | [Tone.js](https://tonejs.github.io) | ^15.1 | Transport scheduling, audio graph, synths (metronome) |
-| [smplr](https://github.com/danigb/smplr) | ^1.2 | SoundFont instrument playback (GM samples), drum + backing samplers |
+| [smplr](https://github.com/danigb/smplr) | ~1.2.1 | SoundFont instrument playback and drum and backing samplers. The bass calibration uses the 1.2 velocity response. Version 1.3 applies additional SFZ velocity curves and needs a new gain calibration. |
 | [Pitchy](https://github.com/ianprime0509/pitchy) | ^4.1 | McLeod Pitch Method — real-time pitch detection |
 
 ## Music Notation
@@ -28,7 +28,7 @@
 
 | Tool | Version | Role |
 |---|---|---|
-| [Vitest](https://vitest.dev) | ^4.1 | Unit testing (node environment) |
+| [Vitest](https://vitest.dev) | ^5.1 | Unit testing (node environment) |
 | [Playwright](https://playwright.dev) | ^1.65 | End-to-end browser testing |
 | [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | ^6.2 | IndexedDB polyfill for the node test environment (`vitest.setup.ts`) |
 
@@ -36,12 +36,12 @@
 
 | Library | Version | Role |
 |---|---|---|
-| [@supabase/supabase-js](https://supabase.com/docs/reference/javascript) + [@supabase/ssr](https://supabase.com/docs/guides/auth/server-side) | ^2.119 / ^0.12 | Auth + Postgres cloud sync; browser and per-request server clients (`src/lib/supabase/`) |
-| [@sentry/sveltekit](https://docs.sentry.io/platforms/javascript/guides/sveltekit/) | ^11.12 | Error monitoring, client replay tunnelled through `/api/monitoring`; source maps uploaded at build when a token is present. Traces are sampled at `TRACES_SAMPLE_RATE` (`$lib/util/sentry-sampling`, 0.1) on both sides — tracing every request spent the organisation's shared span quota by 2026-10-24. The tunnel hands Sentry's 429, `X-Sentry-Rate-Limits` and `Retry-After` back to the SDK so it backs off a limited category instead of retrying into it |
-| [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) | ^1.6 | The docs assistant (`/api/chat`) and lead-sheet PDF transcription (`/api/tune-parse`) |
+| [@supabase/supabase-js](https://supabase.com/docs/reference/javascript) + [@supabase/ssr](https://supabase.com/docs/guides/auth/server-side) | ^2.120 / ^0.12 | Auth + Postgres cloud sync; browser and per-request server clients (`src/lib/supabase/`) |
+| [@sentry/sveltekit](https://docs.sentry.io/platforms/javascript/guides/sveltekit/) | ^11.25 | Error monitoring, client replay tunnelled through `/api/monitoring`; source maps uploaded at build when a token is present. Traces are sampled at `TRACES_SAMPLE_RATE` (`$lib/util/sentry-sampling`, 0.1) on both sides — tracing every request spent the organisation's shared span quota by 2026-10-24. The tunnel hands Sentry's 429, `X-Sentry-Rate-Limits` and `Retry-After` back to the SDK so it backs off a limited category instead of retrying into it |
+| [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) | ^1.19 | The docs assistant (`/api/chat`) and lead-sheet PDF transcription (`/api/tune-parse`) |
 | [pdfjs-dist](https://mozilla.github.io/pdf.js/) | ^6.5 | Client-side PDF geometry + text-layer extraction for the PDF importer |
-| [driver.js](https://driverjs.com) | ^1.10 | Guided tours (`src/lib/tour/`) |
-| [marked](https://marked.js.org) + [sanitize-html](https://github.com/apostrophecms/sanitize-html) | ^18.1 / ^2.18 | In-app docs rendering (`src/lib/docs/`) |
+| [driver.js](https://driverjs.com) | ^1.14 | Guided tours (`src/lib/tour/`) |
+| [marked](https://marked.js.org) + [sanitize-html](https://github.com/apostrophecms/sanitize-html) | ^18.4 / ^2.18 | In-app docs rendering (`src/lib/docs/`) |
 
 **Node.** `.nvmrc` pins **26.5.1** (the configured CI/release runtime); `package.json` `engines` allows `>=22.17.0`. The `omr/` subsystem is a separate uv-managed **Python 3.12** project (its own `pyproject.toml` / `uv.lock` / `.venv`) that nothing in the app calls yet — see the OMR section of [AGENTS.md](../../AGENTS.md) and `docs/omr/README.md`.
 
@@ -109,9 +109,9 @@ The display serif **Fraunces** (variable font, weight 300–800, Latin subset, s
 - **SvelteKit configuration** — Lives in the `sveltekit({...})` plugin in `vite.config.ts`: Node adapter, runes for app files, the existing `$lib` alias, release version and server tracing. Adapter-node 6 uses Rolldown; the old Rollup empty-chunk warning wrapper and its tests have been removed. `src/env.ts` declares the two static public Supabase variables and the two private runtime secrets. Consumers use `$app/env/public`, `$app/env/private` and `$app/env` for environment flags.
 - **`tsconfig.json`** — Extends `$app/tsconfig` and includes source, tests and root configuration files. Strict mode enabled with bundler module resolution.
 - **`vite.config.ts`** — Registers Sentry, Tailwind, and SvelteKit plugins (source-map upload only when `SENTRY_AUTH_TOKEN` or `.env.sentry-build-plugin` is present and `PLAYWRIGHT` is not `1`). Also carries the **Vitest** config (there is no `vitest.config.ts`): `tests/unit/**` + `tests/integration/**`, `node` environment, `vitest.setup.ts` for the IndexedDB polyfill. `server.watch.ignored` excludes `.claude/worktrees/**`, **anchored at the config file's own path**: Claude Code worktrees are full checkouts nested under the root, and a `tsconfig.json` created or checked out in any of them fired `reloadOnTsconfigChange` in the parent's dev server (module graph invalidated, tab force-reloaded, Sentry re-initialised — 2026-09-10). The unanchored `**/.claude/worktrees/**` form would also blank the watcher of a dev server started *inside* a worktree, because watcher ignore patterns match absolute paths, including the worktree root.
-- **`src/instrumentation.server.ts`** — Server-side Sentry init. Production loads it once, via Node's `--import`; `npm run dev` loads it through `vite.ssrLoadModule` on every request, so any wipe of Vite's SSR module graph (a config/`.env` restart, an edit to the file or its import, any `tsconfig.json` add/change/unlink under the project root — worktrees under `.claude/worktrees/` included) evaluates it again in the same process. Sentry's `init` is not idempotent — each call stacks another `child_process` diagnostics-channel subscriber, another `uncaughtException`/`unhandledRejection`/`beforeExit` handler and, on macOS, a `sw_vers` spawn whose child carries every subscriber's `error` listener; that is where `MaxListenersExceededWarning: 11 error listeners added to [ChildProcess]` came from (2026-09-10) — so the call is guarded by `Sentry.isInitialized()`: one client per process, and an edit to the options in dev needs a dev-server restart. The environment is `production` whenever `NODE_ENV` is, which includes `vite preview` and Playwright's web server, so `beforeSend`/`beforeSendTransaction` file anything about a request to a loopback host under `development` — the server-side twin of the client's hostname check (MANKUNKU-1V: a PDF import on a dev machine filed as a production error). `beforeSend` also drops the Anthropic "Output blocked by content filtering policy" error, which Sentry's AI integration reports as unhandled even though `/api/tune-parse` retries on the baseline model and `/api/chat` shows it to the reader; every other Anthropic error is still reported. The predicates live in `src/lib/util/sentry-filters.ts`. Pinned by `tests/unit/server/instrumentation-server.test.ts`.
+- **`src/instrumentation.server.ts`** — Server-side Sentry init. Production loads it once, via Node's `--import`; `npm run dev` loads it through `vite.ssrLoadModule` on every request, so any wipe of Vite's SSR module graph (a config/`.env` restart, an edit to the file or its import, any `tsconfig.json` add/change/unlink under the project root — worktrees under `.claude/worktrees/` included) evaluates it again in the same process. Sentry's `init` is not idempotent — each call stacks another `child_process` diagnostics-channel subscriber, another `uncaughtException`/`unhandledRejection`/`beforeExit` handler and, on macOS, a `sw_vers` spawn whose child carries every subscriber's `error` listener; that is where `MaxListenersExceededWarning: 11 error listeners added to [ChildProcess]` came from (2026-09-10) — so the call is guarded by `Sentry.isInitialized()`: one client per process, and an edit to the options in dev needs a dev-server restart. PM2 sets `SENTRY_ENVIRONMENT=production` on the deployed server. Builds and previews default to development. For request events, `beforeSend`/`beforeSendTransaction` file anything about a request to a loopback host under `development` — the server-side twin of the client's hostname check (MANKUNKU-1V: a PDF import on a dev machine filed as a production error). `beforeSend` also drops the Anthropic "Output blocked by content filtering policy" error, which Sentry's AI integration reports as unhandled even though `/api/tune-parse` retries on the baseline model and `/api/chat` shows it to the reader; every other Anthropic error is still reported. The predicates live in `src/lib/util/sentry-filters.ts`. Pinned by `tests/unit/server/instrumentation-server.test.ts`.
 - **`playwright.config.ts`** — Regression tests in `tests/e2e`, across Chromium, Firefox and WebKit. A container-only boundary rejects host automation. Each local sandbox builds and previews its own snapshot on port 4173; only CI batches explicitly reuse a server. `playwright.diagnostics.config.ts` selects the separate `*.diagnostic.ts` recording tools, Chromium only, one worker.
-- **`src/hooks.server.ts`** — `handle` = Sentry's request handle → Supabase per-request client → security headers; `handleError` = `Sentry.handleErrorWithSentry(createServerErrorHandler())` (`src/lib/server/error-handler.ts`, unit-tested): silent on 4xx, one entry with the status, method + path (never the query string — the auth callback carries its exchange code there) and the stack for anything else. Sentry's wrapper skips capturing 4xx but still calls the handler for them, and its own fallback printed a full stack per route-less 404 — scanner probes filled PM2's error log to 320 MB by 2026-09-09 (`pm2-logrotate` on the droplet now caps the logs regardless — see "Deployment").
+- **`src/hooks.server.ts`** — `handle` = Sentry's request handle → Supabase per-request client → security headers; `handleError` = `Sentry.handleErrorWithSentry(createServerErrorHandler())` (`src/lib/server/error-handler.ts`, unit-tested): silent on 4xx, one entry with the status, method + path (never the query string — the auth callback carries its exchange code there) and the stack for anything else. Sentry's wrapper skips capturing 4xx but still calls the handler for them, and its own fallback printed a full stack per route-less 404 — scanner probes filled PM2's error log to 320 MB by 2026-09-09 (`pm2-logrotate` on the droplet now caps the logs regardless — see "Deployment"). When Supabase refreshes session cookies, the hook applies the SDK’s cache headers to the final response so shared caches cannot store the refreshed session.
 
 ### Telemetry compatibility
 

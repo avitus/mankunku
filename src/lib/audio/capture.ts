@@ -9,7 +9,7 @@
 import type { MicPermissionState } from '$lib/types/audio';
 import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import { initAudio } from './audio-context';
-import { releaseRoomGraph, roomCorrectionEnabled, roomStatus } from './room-scoring-state.svelte';
+import { beginPracticeRoom, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
 
 export interface MicCapture {
 	stream: MediaStream;
@@ -17,8 +17,6 @@ export interface MicCapture {
 	analyser: AnalyserNode;
 	context: AudioContext;
 }
-
-let capture: MicCapture | null = null;
 
 /**
  * Check current microphone permission without prompting.
@@ -39,17 +37,6 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 		// permissions.query not supported for mic in some browsers
 		return 'prompt';
 	}
-}
-
-/**
- * Request microphone access and set up the audio graph.
- * Returns the capture nodes needed for pitch and onset detection.
- */
-export async function startMicCapture(): Promise<MicCapture> {
-	if (capture) return capture;
-
-	capture = await openMicrophone();
-	return capture;
 }
 
 /** Open an independent microphone graph, owned by its caller. */
@@ -86,54 +73,21 @@ export function closeMicrophone(current: MicCapture): void {
 	current.source.disconnect();
 }
 
-/** Stop the shared capture used by the current recording surface. */
-export function stopMicCapture(): void {
-	if (!capture) return;
-	const current = capture;
-	capture = null;
-	closeMicrophone(current);
-}
-
 /** Attach a matching saved profile for scored practice. */
 export async function preparePracticeRoom(current: MicCapture, backing = false): Promise<void> {
+	beginPracticeRoom(current.source);
 	if (!roomCorrectionEnabled(backing)) {
 		void recordSpeakerCheck({ at: new Date().toISOString(), stage: 'practice', result: 'disabled', rate: current.context.sampleRate });
 		return;
 	}
 	try {
 		const { calibrateRoom } = await import('./room-calibration');
-		if (capture === current) await calibrateRoom(current, { mode: 'practice' });
+		if (current.stream.getAudioTracks()[0]?.readyState === 'live') await calibrateRoom(current, { mode: 'practice' });
 	} catch (error) {
 		console.warn('Speaker calibration unavailable', error);
-		if (capture === current) {
-			roomStatus.active = false;
+		if (current.stream.getAudioTracks()[0]?.readyState === 'live') {
+			setRoomActive(current.source, false);
 			void recordSpeakerCheck({ at: new Date().toISOString(), stage: 'practice', result: 'unavailable', rate: current.context.sampleRate });
 		}
 	}
-}
-
-/**
- * Get the current capture (null if not started).
- */
-export function getMicCapture(): MicCapture | null {
-	return capture;
-}
-
-/**
- * Read current input level (RMS) from the analyser. Returns 0-1.
- */
-export function getInputLevel(): number {
-	if (!capture) return 0;
-
-	const buffer = new Float32Array(capture.analyser.fftSize);
-	capture.analyser.getFloatTimeDomainData(buffer);
-
-	let sum = 0;
-	for (let i = 0; i < buffer.length; i++) {
-		sum += buffer[i] * buffer[i];
-	}
-	const rms = Math.sqrt(sum / buffer.length);
-
-	// Scale to roughly 0-1 (typical mic RMS is 0-0.3)
-	return Math.min(1, rms * 4);
 }

@@ -352,6 +352,7 @@ export function nsKey(key: string): string {
  */
 export function setActiveUid(uid: string | null): void {
 	const norm = uid && uid.length ? uid : ANON;
+	if (norm !== ANON && hasSessionStorage()) retireGuestLibrary();
 	_cachedUid = norm;
 	rawSet(ACTIVE_KEY, JSON.stringify(norm));
 }
@@ -400,6 +401,85 @@ export function clearNamespace(uid: string): boolean {
 // leftover anon data must never be adopted. Trust is proven by a per-tab
 // sessionStorage token set the first time THIS tab writes anon data — it dies
 // with the tab, so a fresh tab (a different person) never inherits it.
+
+const GUEST_TAKES_KEY = ROOT + '__guest-takes';
+interface GuestLibrary {
+	scope: string;
+	release(): void;
+}
+let guestScope: Promise<GuestLibrary> | undefined;
+
+async function guestLibraryHeld(token: string): Promise<boolean> {
+	const { held } = await navigator.locks.query();
+	return held?.some(lock => lock.name === 'mankunku-freestyle-takes:guest-' + token) ?? false;
+}
+
+/** A copied sessionStorage token is a candidate, not proof of ownership.
+ * The document holds its lock until navigation or sign-in. */
+async function claimGuestLibrary(): Promise<GuestLibrary> {
+	const stored = sessionStorage.getItem(GUEST_TAKES_KEY);
+	// Requesting a held lock can evict its owner from the back/forward cache.
+	// Query first, then use ifAvailable to cover concurrent claimants.
+	const candidate = stored && !(await guestLibraryHeld(stored)) ? stored : crypto.randomUUID();
+	return new Promise((resolve, reject) => {
+		function claim(token: string): void {
+			const scope = 'guest-' + token;
+			void navigator.locks.request('mankunku-freestyle-takes:' + scope, { ifAvailable: true }, lock => {
+				if (!lock) {
+					claim(crypto.randomUUID());
+					return;
+				}
+				sessionStorage.setItem(GUEST_TAKES_KEY, token);
+				return new Promise<void>(release => {
+					resolve({ scope, release });
+				});
+			}).catch(reject);
+		}
+		claim(candidate);
+	});
+}
+
+export async function recordingScope(uid: string): Promise<string> {
+	if (uid !== ANON) return uid;
+	guestScope ??= claimGuestLibrary();
+	return (await guestScope).scope;
+}
+
+function retireGuestLibrary(): void {
+	// A sign-in may arrive before this document has ever opened the library.
+	// Never delete a database on the strength of an inherited token alone.
+	try {
+		const token = sessionStorage.getItem(GUEST_TAKES_KEY);
+		if (!token && !guestScope) return;
+		const owned = guestScope;
+		guestScope = undefined;
+		sessionStorage.removeItem(GUEST_TAKES_KEY);
+		if (owned) {
+			void owned.then(({ scope, release }) => {
+				try {
+					indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope);
+					if (scope === 'guest-' + sessionStorage.getItem(GUEST_TAKES_KEY)) sessionStorage.removeItem(GUEST_TAKES_KEY);
+				} finally { release(); }
+			}).catch(() => {});
+		} else if (token) {
+			const name = 'mankunku-freestyle-takes:guest-' + token;
+			void guestLibraryHeld(token).then(async held => {
+				if (held) return;
+				await navigator.locks.request(name, { ifAvailable: true }, lock => {
+					if (lock) indexedDB.deleteDatabase(name);
+				});
+			}).catch(() => {});
+		}
+	} catch { /* Storage unavailable. */ }
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+	window.addEventListener('pagehide', event => {
+		if (event.persisted) return;
+		void guestScope?.then(library => library.release()).catch(() => {});
+		guestScope = undefined;
+	});
+}
 
 const ANON_TRUST_KEY = ROOT + '__anon-session';
 

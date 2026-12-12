@@ -32,6 +32,7 @@ import {
 	anonBucketNonEmpty,
 	clearNamespace
 } from './namespace';
+import { clearFreestyleTakes } from './freestyle-takes';
 import { clearAllRecordings } from './audio-store';
 import { clearAllTunePdfs } from './tune-pdf-store';
 import type { AuthVerdict } from './auth-verdict';
@@ -360,6 +361,11 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 		localCleanupComplete = false;
 	}
 	if (!(await clearAllTunePdfs(uid))) localCleanupComplete = false;
+	try {
+		await clearFreestyleTakes(uid);
+	} catch {
+		localCleanupComplete = false;
+	}
 	try {
 		if (typeof caches !== 'undefined') await caches.delete(SUPABASE_RUNTIME_CACHE);
 	} catch {

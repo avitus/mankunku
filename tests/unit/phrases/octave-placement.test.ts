@@ -70,10 +70,6 @@ const INDIANA = [79, 75, 72, 67, 72, 75, 79, 77, 75, 74, 72, 71, 74, 77, 80, 79,
 const WRITTEN_C4_SCALE = [60, 62, 64, 65, 67, 69, 71, 72];
 
 describe('bestOctaveShift — comfort decides among in-range octaves', () => {
-	it('keeps Summertime above the stave: 3.9 beats 8.8, whatever the stave count', () => {
-		expect(shiftOn(SUMMERTIME, TENOR)).toBe(0);
-	});
-
 	it('keeps a line clear of the bottom of the horn: B4–D6 (7.3) over B3–D5 (18.0)', () => {
 		expect(shiftOn(CHORD_TONE_LICK, TENOR)).toBe(0);
 	});

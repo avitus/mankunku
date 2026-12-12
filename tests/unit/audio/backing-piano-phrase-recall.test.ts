@@ -86,11 +86,18 @@ describe('actual piano motif recall across adjacent solo phrases', () => {
 		const plan = result.ensemblePlan.bars[0];
 		const info = { ...score.bars[24], ensemble: plan, intensity: plan.energy };
 		const reservation = { id: 'existing-reservation', targetBarIndex: 24, beatOffset: 0 as const, strength: 1, participants: ['bass', 'drums'] as const };
+		// Since 5 December 2026 a soloist who is merely heard playing or resting no longer stops the
+		// recall; only a dense line does, and that reaches the piano through the plan's texture.
+		const unheard = realizeRollingPiano(score, 24, info, timing, checkpoint.piano);
+		expect(unheard.trace.recall).toBeDefined();
 		for (const evidence of ['active', 'resting'] as const) {
 			const actual = realizeRollingPiano(score, 24, info, timing, checkpoint.piano, undefined, evidence);
-			expect(actual.trace.recall).toBeUndefined();
-			expect(actual.events.map(event => event.absBeat)).toEqual([99.5]);
+			expect(actual.trace.recall).toEqual(unheard.trace.recall);
+			expect(actual.events.map(event => event.absBeat)).toEqual(unheard.events.map(event => event.absBeat));
 		}
+		expect(realizeRollingPiano(score, 24, info, timing, checkpoint.piano, undefined, 'invalid').trace.recall).toBeUndefined();
+		const dense = { ...plan, piano: { ...plan.piano, rootlessTexture: { ...plan.piano.rootlessTexture!, reason: 'dense_soloist' as const } } };
+		expect(realizeRollingPiano(score, 24, { ...info, ensemble: dense }, timing, checkpoint.piano, undefined, 'active').trace.recall).toBeUndefined();
 		for (const ensemble of [
 			{ ...plan, piano: { ...plan.piano, maxAttacks: 0 as const } },
 			{ ...plan, phraseIntent: 'leave_space' as const },

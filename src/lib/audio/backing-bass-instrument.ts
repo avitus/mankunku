@@ -14,12 +14,13 @@ export const BACKING_BASS_SELECTION_GAIN = 7.74;
  */
 export async function loadBackingBass(context: BaseAudioContext, Bass: typeof Smolken,
 	options: SmolkenOptions & SmplrOptions & { loader: SampleLoader },
-	preparePreset?: (preset: SmplrPreset) => void): Promise<Smolken> {
+	preparePreset?: ((preset: SmplrPreset) => void) | 'generated'): Promise<Smolken> {
 	let recognized = false;
 	const loader: SampleLoader = {
+		/** Prepare the instrument’s source regions before smplr builds its matcher. */
 		load(preset, loadOptions) {
-			recognized = normalizeBackingBassPresetWithStatus(preset).recognized;
-			preparePreset?.(preset);
+			recognized = normalizeBackingBassPresetWithStatus(preset, preparePreset === 'generated').recognized;
+			if (typeof preparePreset === 'function') preparePreset(preset);
 			return typeof loadOptions === 'function'
 				? options.loader.load(preset, loadOptions)
 				: options.loader.load(preset, loadOptions);

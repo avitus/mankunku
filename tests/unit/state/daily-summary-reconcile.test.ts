@@ -335,6 +335,23 @@ describe('practice-time correction from complete source records', () => {
 		expect(history.allTimePracticeMinutes()).toBe(25);
 	});
 
+	it('preserves a legacy day while syncing richer identities for its retained subset', async () => {
+		const legacy = { ...oldSummary(), practiceMinutes: 87 };
+		const partial = lickEntry(2);
+		partial.report.elapsedMinutes = 3;
+		const history = await setupHistory({ lick: [partial] });
+		const [timed] = history.recomputeAllDailySummaries();
+		const prior = JSON.parse(JSON.stringify(timed)) as DailySummary;
+		history.reconcileCloudSummaries([legacy]);
+		expect(history.dailySummaries[0]).toMatchObject({ sessionCount: 120, practiceMinutes: 87 });
+		expect(history.allTimePracticeMinutes()).toBe(87);
+		localStorage.removeItem(LICK_KEY);
+		const olderSlice = { ...prior.lickSlices![0], attempts: 1 };
+		const [push] = history.reconcileCloudSummaries([{ ...legacy, lickSlices: [olderSlice] }]);
+		expect(push?.lickSlices).toEqual(prior.lickSlices);
+		expect(history.allTimePracticeMinutes()).toBe(87);
+	});
+
 	it('excludes unsupported time when some lick attempts have been pruned', async () => {
 		const history = await setupHistory({ lick: [lickEntry(100)], summaries: [oldSummary()] });
 		history.recomputeAllDailySummaries();
@@ -428,4 +445,43 @@ it('adds new ear practice after corrected lick history has been pruned', async (
 	history.recomputeAllDailySummaries();
 	expect(history.allTimePracticeMinutes()).toBe(26);
 	expect(history.dailySummaries[0].practiceTime?.earMinutes).toBe(0.5);
+});
+
+it('combines scores and grades once per workout across repeated syncs', async () => {
+	const day = (workout: string, score: number) => {
+		const grades = { perfect: score, great: 0, good: 0, fair: 0, tryAgain: 1 - score };
+		return makeSummary('2026-12-10', 1, {
+			earTrainingSessions: 0, lickPracticeSessions: 1, grades,
+			avgOverall: score, avgPitch: score, avgRhythm: score,
+			lickSlices: [{ workout, progression: 'blues', attempts: 1, minutes: 1,
+				scores: { overall: score, pitch: score, rhythm: score, grades } }]
+		});
+	};
+	const history = await setupHistory({ summaries: [day('a', 1)] });
+	for (const remote of [day('b', 0), day('b', 0), day('a', 1)]) {
+		history.reconcileCloudSummaries([remote]);
+		expect(history.dailySummaries[0]).toMatchObject({
+			sessionCount: 2, avgOverall: 0.5, avgPitch: 0.5, avgRhythm: 0.5,
+			grades: { perfect: 1, tryAgain: 1 }
+		});
+	}
+});
+
+it('retains the shared ear score once after the ear details have aged out', async () => {
+	const day = (workout: string, score: number) => {
+		const grades = { perfect: score, great: 0, good: 0, fair: 0, tryAgain: 1 - score };
+		const average = (0.5 + score) / 2;
+		return makeSummary('2026-12-11', 2, {
+			earTrainingSessions: 1, lickPracticeSessions: 1, grades: { ...grades, fair: 1 },
+			avgOverall: average, avgPitch: average, avgRhythm: average,
+			lickSlices: [{ workout, progression: 'blues', attempts: 1, minutes: 1,
+				scores: { overall: score, pitch: score, rhythm: score, grades } }]
+		});
+	};
+	const history = await setupHistory({ summaries: [day('a', 1)] });
+	history.reconcileCloudSummaries([day('b', 0)]);
+	expect(history.dailySummaries[0]).toMatchObject({
+		sessionCount: 3, avgOverall: 0.5, avgPitch: 0.5, avgRhythm: 0.5,
+		grades: { perfect: 1, fair: 1, tryAgain: 1 }
+	});
 });

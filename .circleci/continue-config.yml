@@ -4,6 +4,9 @@ version: 2.1
 # orb. Pipeline parameters below are set by that orb based on which files
 # changed in the push.
 parameters:
+  db-changed:
+    type: boolean
+    default: false
   nginx-changed:
     type: boolean
     default: false
@@ -12,6 +15,34 @@ parameters:
     default: false
 
 commands:
+  install-supabase-cli:
+    steps:
+      - run:
+          name: Install Supabase CLI
+          command: |
+            set -euo pipefail
+            # Pin a known-stable CLI version. Bump deliberately; releases
+            # at https://github.com/supabase/cli/releases.
+            SUPABASE_CLI_VERSION="2.111.0"
+            BASE_URL="https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}"
+            # Asset naming changed at v2.111.0: the checksums file is now a
+            # plain checksums.txt, and it only covers the VERSIONED tarball
+            # (the unversioned supabase_linux_amd64.tar.gz is an uncovered
+            # legacy alias). Both names below must match that release's
+            # actual assets or this step 404s and blocks every deploy.
+            TARBALL="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+            CHECKSUMS="checksums.txt"
+            TMP_DIR="$(mktemp -d)"
+            trap 'rm -rf "$TMP_DIR"' EXIT
+            # Download archive + checksums file from the same release tag,
+            # then verify the tarball against the published SHA256 before
+            # extracting. Aborts on mismatch via sha256sum -c's exit code.
+            curl -fsSL -o "$TMP_DIR/$TARBALL" "$BASE_URL/$TARBALL"
+            curl -fsSL -o "$TMP_DIR/$CHECKSUMS" "$BASE_URL/$CHECKSUMS"
+            (cd "$TMP_DIR" && grep " $TARBALL\$" "$CHECKSUMS" | sha256sum -c -)
+            sudo tar -xzf "$TMP_DIR/$TARBALL" -C /usr/local/bin supabase supabase-go
+            supabase --version
+
   serve-e2e-app:
     description: >-
       Install, build the app once and serve it on :4173 for every Playwright
@@ -191,10 +222,10 @@ jobs:
     # Playwright's official image bundles all three browsers preinstalled,
     # so no `npx playwright install` step is needed and there's no need to
     # apt-install browser deps. Tag matches the @playwright/test version
-    # package-lock.json resolves (1.65.0), matching package.json's ^1.65.0 range —
+    # package-lock.json resolves (1.65.2), matching package.json's ^1.65.2 range —
     # bump it with the lockfile, or the browsers won't match the runner.
     docker:
-      - image: mcr.microsoft.com/playwright:v1.65.0-noble
+      - image: mcr.microsoft.com/playwright:v1.65.2-noble
     # The pipeline's critical path. Each node builds the app once (~90s);
     # that duplication is deliberate. Reusing the `build` job's output
     # instead would serialize build → e2e and end up SLOWER, and `build`
@@ -228,7 +259,7 @@ jobs:
     # a sourcemapped build (tests/e2e/fixtures/circleci-coverage.ts), for the
     # spec files changes since the last analysis touched. Nothing waits on it.
     docker:
-      - image: mcr.microsoft.com/playwright:v1.65.0-noble
+      - image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - checkout
       - serve-e2e-app:
@@ -239,6 +270,21 @@ jobs:
             PLAYWRIGHT_REUSE_SERVER: '1'
           command: circleci testsuite run "e2e tests" --run-tests=none
 
+  db-test:
+    machine:
+      image: ubuntu-2404:current
+    steps:
+      - checkout
+      - install-supabase-cli
+      - run:
+          name: Test migrations and row access on a fresh database
+          command: |
+            supabase db start
+            supabase test db --local
+      - run:
+          name: Check admin safety and concurrent deletions
+          command: bash tests/database/run-admin-checks.sh
+
   db-migrate:
     docker:
       - image: cimg/base:current
@@ -247,31 +293,7 @@ jobs:
       - add_ssh_keys:
           fingerprints:
             - "SHA256:EE3+mp97fBRW+P32GUizJAnsX9lPkEeRrmuGudIFDqU"
-      - run:
-          name: Install Supabase CLI
-          command: |
-            set -euo pipefail
-            # Pin a known-stable CLI version. Bump deliberately; releases
-            # at https://github.com/supabase/cli/releases.
-            SUPABASE_CLI_VERSION="2.111.0"
-            BASE_URL="https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}"
-            # Asset naming changed at v2.111.0: the checksums file is now a
-            # plain checksums.txt, and it only covers the VERSIONED tarball
-            # (the unversioned supabase_linux_amd64.tar.gz is an uncovered
-            # legacy alias). Both names below must match that release's
-            # actual assets or this step 404s and blocks every deploy.
-            TARBALL="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
-            CHECKSUMS="checksums.txt"
-            TMP_DIR="$(mktemp -d)"
-            trap 'rm -rf "$TMP_DIR"' EXIT
-            # Download archive + checksums file from the same release tag,
-            # then verify the tarball against the published SHA256 before
-            # extracting. Aborts on mismatch via sha256sum -c's exit code.
-            curl -fsSL -o "$TMP_DIR/$TARBALL" "$BASE_URL/$TARBALL"
-            curl -fsSL -o "$TMP_DIR/$CHECKSUMS" "$BASE_URL/$CHECKSUMS"
-            (cd "$TMP_DIR" && grep " $TARBALL\$" "$CHECKSUMS" | sha256sum -c -)
-            sudo tar -xzf "$TMP_DIR/$TARBALL" -C /usr/local/bin supabase
-            supabase --version
+      - install-supabase-cli
       - run:
           name: Apply pending migrations
           environment:
@@ -473,6 +495,8 @@ workflows:
           filters:
             branches:
               only: main
+      - db-test:
+          filters: pipeline.git.branch == "main" or pipeline.parameters.db-changed
       - db-migrate:
           # Gate on `build` (not just `test`) so a failed build can't
           # leave the schema ahead of code that never shipped. Migrations
@@ -480,6 +504,7 @@ workflows:
           # waits on the migration in turn.
           requires:
             - build
+            - db-test
           filters:
             branches:
               only: main

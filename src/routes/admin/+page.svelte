@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { SITE_DATA_WARNING } from '$lib/persistence/site-data-warning';
 	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import '$lib/components/admin/AdminDesk.css';
@@ -16,6 +17,31 @@
 	let confirmTargetId = $state<string | null>(null);
 	let confirmText = $state('');
 	let deleting = $state(false);
+	let inspectingId = $state<string | null>(null);
+
+	/** Inspections are read-only. Keep the roster usable during a gateway outage. */
+	const inspectContent: SubmitFunction = ({ formData, formElement, cancel }) => {
+		if (inspectingId !== null) return cancel();
+		inspectingId = String(formData.get('userId'));
+		return async ({ result, update }) => {
+			try {
+				if (!formElement.isConnected) return;
+				if (result.type === 'error' && [502, 503, 504].includes(result.error.status)) {
+					await applyAction({
+						type: 'failure',
+						status: result.error.status,
+						location: page.url.href,
+						data: { error: 'Content inspection is temporarily unavailable. Try again.' }
+					});
+					return;
+				}
+				await update({ refreshAll: false });
+			} finally {
+				inspectingId = null;
+			}
+		};
+	};
+
 	let search = $state('');
 	let filter = $state('active');
 	let joinedBefore = $state('');
@@ -130,9 +156,9 @@
 							{#if !row.emailConfirmedAt}
 								<span class="rounded-full bg-[var(--color-bg-tertiary)] px-2 py-0.5 text-xs text-[var(--color-text-secondary)]">unconfirmed</span>
 							{/if}
-							<form method="POST" action="?/inspectUser" class="ml-auto" use:enhance>
+							<form method="POST" action="?/inspectUser" class="ml-auto" use:enhance={inspectContent}>
 								<input type="hidden" name="userId" value={row.id} />
-								<button class="admin-inspect">Inspect content <span aria-hidden="true">↗</span></button>
+								<button class="admin-inspect" disabled={inspectingId !== null}>{inspectingId === row.id ? 'Inspecting…' : 'Inspect content'} <span aria-hidden="true">↗</span></button>
 							</form>
 						</div>
 
@@ -199,7 +225,9 @@
 							>
 								<input type="hidden" name="userId" value={row.id} />
 								<label class="flex-1 text-xs text-[var(--color-text-secondary)]" for="confirm-{row.id}">
-									This permanently deletes the user, all their data, and their uploads.
+									This permanently deletes the account, cloud data and uploads.
+									Local recordings remain on the player's devices. To remove them,
+									the player must clear Mankunku site data in each browser profile. {SITE_DATA_WARNING}
 									Type <span class="font-medium select-all">{confirmPhrase(row)}</span> to confirm.
 								</label>
 								<input
@@ -252,6 +280,7 @@
 	{#if data.audit.length > 0}
 		<details class="admin-audit">
 			<summary class="cursor-pointer font-medium">Recent admin actions</summary>
+			<p class="mt-2 text-xs">Completed account deletion confirms the account is gone. It does not verify upload removal. Recordings saved on the player's devices remain there.</p>
 			<ul class="mt-3 space-y-3 text-xs text-[var(--color-text-secondary)]">
 				{#each data.audit as action (action.id)}
 					<li>{fmtDateTime(action.created_at)} · {action.action === 'remove_lick' ? 'Lick removal' : 'Account deletion'} · {action.status === 'completed' ? 'Completed' : 'Incomplete'}<br />By {data.users.find(u => u.id === action.actor_id)?.email ?? action.actor_id}<br />Target: {action.target_id}

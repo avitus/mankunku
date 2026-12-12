@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import { browserModule } from './fixtures/browser-module';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 import { backingKeyboardTrim } from '../../src/lib/audio/backing-keyboard-level';
+import { BACKING_BASE_TRIMS } from '../../src/lib/audio/backing-mix';
+import { backingOutputGain } from '../../src/lib/audio/backing-output';
 
 
 test('native bass recordings render through the production loader and gain chain, including Firefox', async ({ page, browserName }) => {
@@ -51,6 +53,13 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
   const gains: GainNode[] = [];
   const create = AudioContext.prototype.createGain;
   AudioContext.prototype.createGain = function () { const node = create.call(this); gains.push(node); return node; };
+  const connect = WaveShaperNode.prototype.connect;
+  WaveShaperNode.prototype.connect = function (this: WaveShaperNode, destination: AudioNode | AudioParam, ...args: number[]) {
+   if (this.context instanceof AudioContext && destination instanceof GainNode) {
+    Object.assign(window, { __protectedMaster: destination });
+   }
+   return Reflect.apply(connect, this, [destination, ...args]);
+  } as typeof connect;
   Object.assign(window, { __nativeGains: gains });
   const random = crypto.getRandomValues.bind(crypto);
   crypto.getRandomValues = ((array: ArrayBufferView<ArrayBuffer>) => {
@@ -62,13 +71,14 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
  await page.getByTestId('listening-style').selectOption('swing');
  await page.getByTestId('listening-keyboard').selectOption(keyboard);
  await page.getByTestId('listening-tempo').fill('140');
- await expect(page.getByRole('slider', { name: 'Bass volume' })).toHaveValue('1');
+ await expect(page.getByRole('slider', { name: 'Bass volume' })).toHaveAttribute('aria-valuetext', '0.0 dB');
  await page.getByTestId('listening-play').click();
  await expect.poll(async () => Number(await page.getByTestId('listening-position').getAttribute('data-bar-index')), { timeout: 240_000 }).toBeGreaterThanOrEqual(1);
  await expect.poll(async () => Number(await page.getByRole('meter', { name: `${keyboard === 'organ' ? 'Organ' : 'Piano'} audio signal` }).getAttribute('aria-valuenow')), { timeout: 15_000 }).toBeGreaterThan(-60);
- const signal = await page.evaluate(async (keyboardTrim) => {
-  const gains = (window as unknown as { __nativeGains: GainNode[] }).__nativeGains;
-  const sources = [0.05, keyboardTrim, 1.8, 10 ** (6 / 20)].map(trim => gains.find(node => Math.abs(node.gain.value - trim) < 1e-6));
+ const signal = await page.evaluate(async (busTrims) => {
+  const { __nativeGains: gains, __protectedMaster } = window as unknown as { __nativeGains: GainNode[]; __protectedMaster: GainNode };
+  const sources = busTrims.map(trim => gains.find(node => Math.abs(node.gain.value - trim) < 1e-6));
+  sources.push(__protectedMaster);
   if (sources.some(source => !source)) throw new Error('Missing actual instrument bus');
   const meters = sources.map(source => {
    const analyser = source!.context.createAnalyser(); analyser.fftSize = 2048;
@@ -88,14 +98,14 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
       const rms = Math.sqrt(sum / meter.data.length);
       meter.sum += sum; meter.count += meter.data.length; meter.windows++;
       if (rms > 0.0001) meter.active++;
-      (bars[bar] ??= [0,0,0])[index] = Math.max(bars[bar][index], rms);
+      (bars[bar] ??= meters.map(() => 0))[index] = Math.max(bars[bar][index], rms);
      }
      if (!document.querySelector('[data-testid="listening-stop"]')) { clearInterval(timer); resolve(); }
     }, 250);
    });
    return { meters: meters.map(m => ({ peak: m.peak, rms: Math.sqrt(m.sum / m.count), active: m.active / m.windows })), bars };
   } finally { for (const meter of meters) { meter.source.disconnect(meter.analyser); meter.analyser.disconnect(); } }
- }, backingKeyboardTrim(keyboard));
+ }, [BACKING_BASE_TRIMS.bass, backingKeyboardTrim(keyboard, 'swing'), BACKING_BASE_TRIMS.drums, backingOutputGain()]);
  console.log(`Native Swing ${keyboard} listening signal:`, JSON.stringify({meters:signal.meters, pianoBars:Object.values(signal.bars).filter(bar=>bar[1]>.0001).length, measuredBars:Object.keys(signal.bars).length}));
  await test.info().attach('native-signal', { body: JSON.stringify(signal, null, 2), contentType: 'application/json' });
  await page.locator('details.take-notes > summary').click();
@@ -111,11 +121,20 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
  expect(take.playback.elapsedBeats).toBe(208);
  expect(take.playback.provenance.committedBars).toBe(52);
  const generated = take.playback.generated as GeneratedBacking;
- for (const [field, card, label] of [['bassEvents','musician-bass','Buoyant walking'],['compEvents','musician-piano','Short chord → held answer'],['drumEvents','musician-drums','ghosted inner stroke']] as const) {
+ for (const [field, card, label] of [['bassEvents','musician-bass','Buoyant walking'],['drumEvents','musician-drums','ghosted inner stroke']] as const) {
   const expressed=generated[field].find(event=>event.expression);expect(expressed).toBeTruthy();
   await page.getByTestId('listening-review').fill(String(Math.floor(expressed!.absBeat/4)));
   await expect(page.getByTestId(card)).toContainText(label);
  }
+ // The current release splits held common tones from the same chord's released notes.
+ // The release 0.11 phrasing matrix covers the historical short-held keyboard expression.
+ const held = generated.compEvents.find(event => event.barLineSustain?.version === 2 &&
+  generated.compEvents.some(other => other.time === event.time && other !== event && other.duration < event.duration));
+ expect(held, 'the performed keyboard holds a common tone across the barline').toBeTruthy();
+ const simultaneous = generated.compEvents.filter(event => event.time === held!.time);
+ expect(new Set(simultaneous.flatMap(event => event.notes)).size).toBe(simultaneous.flatMap(event => event.notes).length);
+ await page.getByTestId('listening-review').fill(String(Math.floor(held!.absBeat / 4)));
+ await expect(page.getByTestId('musician-piano')).toContainText('separate held and released voices');
  const suspension = generated.ensembleDevelopment!.pianoVoicings!.find(voicing => voicing.decision.keyboardSuspension?.phase === 'suspension' && voicing.decision.keyboardSuspension.kind === '13-5');
  expect(suspension).toBeTruthy();
  await page.getByTestId('listening-review').fill(String(Math.floor(suspension!.absBeat / 4)));
@@ -132,15 +151,18 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
  expect(contrary).toBeTruthy();
  await page.getByTestId('listening-review').fill(String(Math.floor(contrary!.absBeat / 4)));
  await expect(page.getByTestId('musician-piano')).toContainText('Contrary inner voice');
- const connected = generated.ensembleDevelopment!.pianoVoicings!.filter(voicing => voicing.decision.keyboardLine?.status === 'connected');
- expect(connected.length).toBeGreaterThan(0);
+ // The review describes a connected top voice on a complete chord. A split
+ // attack is labeled separately because its held notes have their own release.
+ const connected = generated.ensembleDevelopment!.pianoVoicings!.find(voicing =>
+  voicing.decision.keyboardLine?.status === 'connected' && generated.compEvents.filter(event => event.time === voicing.time).length === 1);
+ expect(connected).toBeTruthy();
  const articulated = generated.ensembleDevelopment!.pianoVoicings!.filter(voicing => voicing.decision.keyboardArticulation);
  expect(articulated.length).toBeGreaterThan(0);
  for (const voicing of articulated) {
   expect(voicing.decision.keyboardArticulation!.instrument).toBe(keyboard);
   expect(generated.compEvents.some(event => event.time === voicing.time && event.duration === voicing.decision.keyboardArticulation!.durationSeconds)).toBe(true);
  }
- await page.getByTestId('listening-review').fill(String(Math.floor(connected[0].absBeat / 4)));
+ await page.getByTestId('listening-review').fill(String(Math.floor(connected!.absBeat / 4)));
  await expect(page.getByTestId('musician-piano')).toContainText('Connected top voice');
  const textured = generated.ensembleDevelopment!.pianoVoicings!.filter(voicing => voicing.decision.keyboardTexture);
  expect(textured.some(voicing => voicing.notes.length === 3)).toBe(true);
@@ -157,11 +179,17 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
  expect(answers.length, 'full take should actually play complementary keyboard answers').toBeGreaterThanOrEqual(2);
  for (const answer of answers) {
   const events = generated.compEvents.filter(event => Math.floor(event.absBeat / 4) === answer.barIndex);
-  expect(events).toHaveLength(2);
-  expect(events.map(event => event.absBeat % 4)).toEqual(answer.hits.map(hit => hit.b));
+  const attacks = [...new Set(events.map(event => event.absBeat))];
+  for (const beat of attacks) {
+   const group = events.filter(event => event.absBeat === beat);
+   expect(new Set(group.map(event => event.velocity)).size).toBe(1);
+   expect(new Set(group.flatMap(event => event.notes)).size).toBe(group.flatMap(event => event.notes).length);
+  }
+  expect(attacks).toHaveLength(2);
+  expect(attacks.map(beat => beat % 4)).toEqual(answer.hits.map(hit => hit.b));
   expect(answer.answerFigureId).toBeTruthy();
   expect(answer.answerFigureId).not.toBe(answer.sourceFigureId);
-  expect(Math.abs(events[0].velocity - events[1].velocity)).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(events[0].velocity - events.at(-1)!.velocity)).toBeGreaterThanOrEqual(8);
  }
  const setups = generated.ensembleDevelopment!.drumPhrases.filter(phrase => phrase.commentary.transform === 'setup');
  // Four intro bars precede the twelve-bar choruses. Their ten-bar body /
@@ -178,8 +206,9 @@ for (const keyboard of ['piano', 'organ'] as const) test(`Swing full tune produc
  expect(signal.meters[0].active, 'bass should retain measurable signal through the tune').toBeGreaterThan(.6);
  const measuredBars = Object.entries(signal.bars).filter(([bar]) => bar !== 'none');
  expect(measuredBars.filter(([,levels]) => levels[1] > .0001).length / measuredBars.length, 'ordinary accompaniment must reach the piano bus across most bars').toBeGreaterThan(.8);
- expect(signal.meters[3].peak, 'actual post-compressor Master output is silent').toBeGreaterThan(.005);
- expect(signal.meters[3].peak, 'default +6 dB Master output clips').toBeLessThan(1);
+ expect(signal.meters[3].peak, 'Post-compressor backing output is silent').toBeGreaterThan(.005);
+ expect(signal.meters[4].peak, 'Protected listening Master is silent').toBeGreaterThan(.005);
+ expect(signal.meters[4].peak, 'Protected listening Master clips').toBeLessThan(1);
  await expect(page.getByTestId('listening-mixer')).not.toContainText('Signal observed');
  // Reuse the loaded bank after a completed take and isolate bass in the
  // released renderer. A cold-session success must not hide a disconnected reuse.

@@ -1077,6 +1077,42 @@ describe('Reset Password Page — /auth/reset-password', () => {
 });
 
 describe('Server Hook — response shaping', () => {
+	it('preserves an immutable redirect when applying response headers', async () => {
+		const location = 'https://example.test/new-location';
+		const response = await handle({
+			event: { locals: {}, cookies: createMockCookies() },
+			resolve: async () => Response.redirect(location, 308)
+		} as never);
+		expect(response.status).toBe(308);
+		expect(response.headers.get('location')).toBe(location);
+		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+	});
+
+	it('MANKUNKU-9 marks a refreshed session private and tolerates late auth notifications', async () => {
+		const cookies = createMockCookies();
+		const event = { locals: {}, cookies };
+		const change = [{ name: 'session', value: 'fresh', options: { secure: true } }];
+		const headers = { 'Cache-Control': 'private, no-store', Expires: '0', Pragma: 'no-cache' };
+		/** Read the callback installed by the real auth hook. */
+		const adapter = () => vi.mocked(createServerClient).mock.calls[0][2].cookies.setAll!;
+		/** Simulate a session refresh before a route returns a cacheable response. */
+		const resolve = async () => {
+			await adapter()(change, headers);
+			return new Response('OK', { headers: { 'Cache-Control': 'public, max-age=3600' } });
+		};
+
+		const response = await handle({ event, resolve } as never);
+		expect(cookies.set).toHaveBeenCalledWith('session', 'fresh', { secure: true, path: '/' });
+		for (const [name, value] of Object.entries(headers)) {
+			expect(response.headers.get(name)).toBe(value);
+		}
+
+		// SvelteKit refuses cookie writes once the response has been generated.
+		cookies.set.mockImplementation(() => { throw new Error('Response already generated'); });
+		await adapter()(change, headers);
+		expect(cookies.set).toHaveBeenCalledTimes(2);
+	});
+
 	it('stamps the four security headers on every response', async () => {
 		mockSupabase.auth.getSession.mockResolvedValue({ data: { session: null } });
 		const event = { locals: {} as any, cookies: createMockCookies() };
@@ -1263,6 +1299,7 @@ describe('Server Hook — safeGetSession', () => {
 
 		await handle({ event, resolve } as any);
 
+		expect(event.locals.supabase).toBe(mockSupabase);
 		const result = await event.locals.safeGetSession();
 		expect(result.session).toEqual(mockSession);
 		expect(result.user).toEqual(mockUser);
@@ -1431,65 +1468,5 @@ describe('Server Hook — safeGetSession', () => {
 		const result = await event.locals.safeGetSession();
 		expect(result.user).toEqual(mockUser);
 		expect(result.degraded).toBe(false);
-	});
-});
-
-describe('Protected Route Access', () => {
-	// Smoke tests verifying that the hook properly handles both
-	// unauthenticated and authenticated request scenarios.
-
-	it('unauthenticated user can access /auth route', async () => {
-		mockSupabase.auth.getSession.mockResolvedValue({
-			data: { session: null }
-		});
-
-		const event = {
-			locals: {} as any,
-			cookies: createMockCookies()
-		};
-		const resolve = vi.fn(async () => new Response('OK'));
-
-		// The handle hook should not block unauthenticated access
-		const response = await handle({ event, resolve } as any);
-
-		expect(resolve).toHaveBeenCalled();
-		expect(response).toBeInstanceOf(Response);
-
-		// safeGetSession should be available and return null session/user
-		const { session, user } = await event.locals.safeGetSession();
-		expect(session).toBeNull();
-		expect(user).toBeNull();
-	});
-
-	it('authenticated session provides user data to routes', async () => {
-		const mockSession = {
-			access_token: 'valid-token',
-			user: { id: 'user-456', email: 'auth@example.com' }
-		};
-		const mockUser = { id: 'user-456', email: 'auth@example.com' };
-
-		mockSupabase.auth.getSession.mockResolvedValue({
-			data: { session: mockSession }
-		});
-		mockSupabase.auth.getUser.mockResolvedValue({
-			data: { user: mockUser },
-			error: null
-		});
-
-		const event = {
-			locals: {} as any,
-			cookies: createMockCookies()
-		};
-		const resolve = vi.fn(async () => new Response('OK'));
-
-		await handle({ event, resolve } as any);
-
-		// Supabase client should be attached to event.locals by the hook
-		expect(event.locals.supabase).toBeDefined();
-
-		// safeGetSession should return the verified session and user data
-		const { session, user } = await event.locals.safeGetSession();
-		expect(session).toEqual(mockSession);
-		expect(user).toEqual(mockUser);
 	});
 });

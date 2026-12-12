@@ -1,32 +1,54 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "./fixtures/test";
 import { createStubCloud, installStubCloud } from "./fixtures/stub-cloud";
 import { seedOnboardedAnonymous } from "./fixtures/storage";
-test("Chord browser renders native scores and selects supported progressions", async ({
-  page,
-}) => {
-  await seedOnboardedAnonymous(page);
-  await page.goto("/lickbrowser");
-  await expect(
-    page.getByRole("heading", { name: "Lick browser" }),
-  ).toBeVisible();
-  await expect(page.locator("article").first()).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("article svg").first()).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("lickbrowser.png"), fullPage: false });
-  const selector=page.getByLabel("Progression",{exact:true});
-  await expect(selector.locator('option')).toHaveCount(12);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await selector.selectOption('minor-vamp');
-  await expect(page.locator('article').first()).toBeVisible();
-  await expect(selector).toHaveValue('minor-vamp');
-  await expect(page.getByRole('alert')).toHaveCount(0);
+
+test('Changing artist and progression clears stale results and finds matching scores', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await page.goto('/lickbrowser');
+	const artist = page.getByLabel(/^Artist/);
+	const progression = page.getByLabel('Progression', { exact: true });
+	const results = page.locator('article');
+	await expect(results.first().locator('.abcjs-note').first()).toBeVisible({ timeout: 30_000 });
+
+	// The collection's Ornette Coleman solos have no major ii–V–I changes.
+	await artist.selectOption('Ornette Coleman');
+	await progression.selectOption('ii-V-I-major');
+	await expect(page.getByRole('status').filter({ hasText: '0 matching excerpts' })).toBeVisible();
+	await expect(page.getByText('No matching phrases.', { exact: false })).toBeVisible();
+	await expect(results).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+
+	await artist.selectOption('Art Pepper');
+	await page.getByRole('button', { name: 'Find licks' }).click();
+	await expect(results.first().getByRole('heading')).toContainText('Art Pepper');
+	await expect(results.first().locator('.abcjs-note').first()).toBeVisible();
+	await expect(results.filter({ hasNot: page.getByRole('heading', { name: /^Art Pepper — / }) })).toHaveCount(0);
+	await expect(page.getByText('No matching phrases.', { exact: false })).toHaveCount(0);
 });
 
 test('Steal adds a persistent personal lick and prevents duplicate copies',async({page})=>{
  await seedOnboardedAnonymous(page);
- await page.goto('/lickbrowser');
+ const manifest = JSON.parse(readFileSync('.svelte-kit/output/client/.vite/manifest.json', 'utf8'));
+ const chunk = manifest['node_modules/abcjs/index.js'].file;
+ const requested = Promise.withResolvers<void>();
+ const release = Promise.withResolvers<void>();
+ await page.route(`**/${chunk}`, async route => {
+  requested.resolve();
+  await release.promise;
+  await route.continue();
+ });
  const first=page.locator('article').first();
- await expect(first).toBeVisible({timeout:30000});
- await expect(first.locator('.abcjs-note').first()).toBeVisible();
+ try {
+  const collection = page.waitForResponse('**/data/weimar-licks.json');
+  await page.goto('/lickbrowser', { waitUntil: 'domcontentloaded' });
+  await Promise.all([requested.promise, collection.then(response => response.finished())]);
+  await expect(page.getByRole('status').filter({ hasText: 'Loading collection' })).toHaveAttribute('data-waiting-for-notation', 'true');
+  await expect(first).toHaveCount(0);
+ } finally {
+  release.resolve();
+ }
+ await expect(first.locator('.abcjs-note').first()).toBeVisible({timeout:30000});
  const name=await first.getByRole('heading').innerText();
  await first.getByRole('button',{name:'Steal',exact:true}).click();
  await expect(first.getByRole('button',{name:'Stolen',exact:true})).toBeDisabled();
@@ -149,4 +171,22 @@ test('A copy stolen on another device reads Stolen once its cloud licks arrive, 
  } finally {
   await contextB.close();
  }
+});
+
+// The quarter-triplet crossing ii -> V must split into tied glyphs. The
+// original defect put 4 1/3 beats in ii and 3 2/3 in V with false dotted glyphs.
+test('WJD 325-49 renders its barline tie and mixed triplets', async ({ page }) => {
+  await seedOnboardedAnonymous(page);
+  await page.goto('/lickbrowser');
+  await expect(page.locator('article').first()).toBeVisible({ timeout: 30000 });
+  await page.getByLabel(/^Artist/).selectOption('Miles Davis');
+  await page.getByRole('button', { name: 'Find licks', exact: true }).click();
+  const lick = page.locator('article').filter({ has: page.getByText('Ref: WJD 325-49', { exact: true }) });
+  for (let batch = 0; batch < 20 && await lick.count() === 0; batch++) {
+    await page.getByRole('button', { name: 'Show more', exact: true }).click();
+  }
+  await expect(lick.locator('.abcjs-note')).toHaveCount(22);
+  await expect(lick.locator('.abcjs-triplet')).toHaveCount(3);
+  await expect(lick.locator('.abcjs-slur')).toHaveCount(1);
+  await lick.screenshot({ path: test.info().outputPath('wjd-325-49-corrected.png') });
 });

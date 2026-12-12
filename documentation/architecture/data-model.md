@@ -746,12 +746,46 @@ deletion takes effect when the server first receives the request. The server
 retains the request ID so a delayed retry cannot repeat the deletion.
 Historical workouts without a generation belong to the initial generation.
 
+Daily scores use a separate upload timestamp. An invoker trigger checks
+ownership before the private reset lookup for inserts and updates. Trusted
+roles with BYPASSRLS retain maintenance access. A direct update that already
+holds a row lock fails with SQLSTATE 40001 if another transaction holds the
+player lock, avoiding a deadlock with a reset. The reset rejects batches
+started before the cutoff. A later batch from another device can still
+restore daily totals and workout score contributions from its local history.
+This does not restore the detailed admin reports. Discarding every older
+contribution would also affect offline practice on devices that have yet
+to observe the reset.
+
+Both reset prompts explain that reset also attempts to delete practice
+recordings locally and in cloud storage. Saved Freestyle takes have a
+separate local library. Players can delete them individually in Freestyle.
+Admin completion verifies that the Auth account is gone. Verify upload
+cleanup separately if Storage failed. Admin deletion cannot clear IndexedDB in
+a player's browser. Remove local recordings by clearing Mankunku site data
+in each browser profile where the player recorded. This clears every
+player’s Mankunku data in that profile. Confirm that all players have
+synced their practice and downloaded the recordings they want to keep
+before clearing site data.
+
 Keep the forward migration on an application rollback. Older clients reset
 practice by deleting the account’s daily summaries directly. The database
 applies a report reset when that request clears the summary table for that
-account, even if it was already empty. Current clients clear summaries through
-an owner-scoped RPC and deliver the report reset separately using its durable
-ID. An offline reset on an older client that never reached the server must be
+account, even if it was already empty. The legacy DELETE takes the same
+per-player lock as daily uploads before locking rows. When it leaves no
+summaries, the trigger uses the owner-checked cleanup RPC to advance the
+daily cutoff. A partial delete leaves both the cutoff and reports alone.
+If a concurrent write leaves a new or replaced day outside the DELETE
+snapshot, the transaction aborts with SQLSTATE 40001. The check compares
+row versions within one statement, including replacements on the same
+date. Repeat the reset online to include that day.
+Current clients clear summaries through an owner-scoped RPC and deliver the
+report reset separately using its durable ID. The first summary cleanup
+deletes the rows present when it reaches the database, including scores
+synced while that request was delayed. Only the report reset has a
+durable retry. A failed summary cleanup must be repeated online. Replaying
+summary deletion when the report request eventually arrives could erase
+newer practice that has synced since the reset. An offline reset on an older client that never reached the server must be
 repeated while online.
 
 Each cloud report includes at most 256 lick entries, 1,024 key entries and
@@ -806,7 +840,24 @@ hard delete/reinsert. Audit rows retain IDs, action and timestamps, not email,
 content or uploaded files. They are server-only and survive target deletion.
 The admin page shows recent actions plus every pending account removal.
 
+On a fresh Supabase project, Data API clients need explicit grants as well as
+row-level policies. The December 10 migration grants signed-in clients the
+operations used by sync and the community library. The admin roster can read its
+display columns across accounts, and the service role can update profile
+membership. Profile presentation edits retain their existing column grants.
+The community’s two owner-rights author views expose ID, display name and avatar
+for players with live shared content. Explicit grants allow signed-in readers
+to select from them. The security advisor flags both views because they must
+read author projections across accounts; the database tests check those grants
+and which authors appear.
+
 Database regression checks live in `tests/database/admin-content-safety.sql`
 (transactional fixtures with rollback) and `admin-content-races.py` (both orderings
 of concurrent adoption/account deletion and adoption/lick removal). Run them only
 against an isolated local database with the repository migrations applied.
+For the race checks, create an empty migrated database whose name starts with
+`mankunku_admin_`. In a Linux test container with Python, `psql` and the disposable
+database container’s network namespace, run
+`python3 tests/database/admin-content-races.py <database> --loopback`.
+It opens independent PostgreSQL sessions on 127.0.0.1 for the two transactions
+in each ordering.

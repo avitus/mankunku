@@ -1,7 +1,7 @@
 """LEGATO 2 placeholder; published artifacts are not yet integrated here.
 
 The official legato-2 model card now publishes weights and a segmenter.
-A matching reproducible source/runtime and corpus acceptance remain work.
+Upstream v2.0 provides inference code. Local runtime validation and corpus acceptance remain open.
 See docs/omr/legato2.md for the dated availability check and source links.
 """
 
@@ -13,7 +13,7 @@ from omr.models import BackendInfo, OMRResult, ScoreInput
 
 _BLOCKER_MESSAGE = (
     "LEGATO 2 is not integrated in this repository. Official artifacts are published at "
-    "huggingface.co/guangyangmusic/legato-2, but matching source/runtime and corpus "
+    "huggingface.co/guang-yang/legato-2, and local runtime validation and corpus "
     "acceptance are still required. See docs/omr/legato2.md. "
     "For experimentation use --backend legato_v1; it does not transcribe chord symbols."
 )
@@ -33,7 +33,7 @@ class Legato2Backend:
             device=None,
             details={
                 "status": "not_integrated",
-                "published_model_id": "guangyangmusic/legato-2",
+                "published_model_id": "guang-yang/legato-2",
                 "paper": "arXiv:2607.05769",
             },
         )

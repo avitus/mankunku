@@ -17,7 +17,7 @@
  * but is not listening to a line either — they are reading one. With the
  * optional count-in bar in front and the turnaround / inter-lick rest behind.
  *
- * `phaseCueAt` then answers two questions per animation frame: what phase am I
+ * `phaseCueAt` then answers two questions for a transport position: what phase am I
  * in, and how many beats until it changes. The second one is the point —
  * anticipation beats notification. A musician who is told "play in 2" keeps
  * the flow; one who is told "play" on the downbeat has already missed it.

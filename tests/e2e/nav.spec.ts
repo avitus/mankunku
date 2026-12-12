@@ -38,6 +38,20 @@ test.describe('global navigation', () => {
 		}
 	});
 
+	test('selecting a mobile menu link closes the menu and leaves the destination usable', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/');
+		const nav = page.getByRole('navigation').first();
+		const toggle = nav.getByRole('button', { name: 'Toggle menu' });
+		await toggle.click();
+		await nav.getByRole('link', { name: 'Tunes', exact: true }).click();
+		await expect(page).toHaveURL('/tunes');
+		await expect(nav.getByRole('link', { name: 'Tunes', exact: true })).toHaveCount(0);
+		await toggle.click();
+		await nav.getByRole('link', { name: 'Home', exact: true }).click();
+		await expect(page).toHaveURL('/');
+	});
+
 	test('Community and Add Licks no longer appear in the nav — they live on the type pages', async ({
 		page,
 		consoleCollector: _consoleCollector

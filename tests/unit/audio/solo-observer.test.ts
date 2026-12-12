@@ -241,3 +241,158 @@ describe('causal solo observation windows', () => {
 			.toEqual(ordinary.bassEvents.filter((event) => Number.isInteger(event.absBeat)).map((event) => event.absBeat));
 	});
 });
+
+describe('an early reading of the bar still sounding', () => {
+	const quietBar = { rms: 0.001, midi: null, clarity: 0 };
+
+	it('waits for half the bar, then reports a playing soloist to the very next bar', () => {
+		const observer = createSoloObserver(config);
+		feed(observer, 0.9);
+		expect(observer.preview(0.9)).toBeUndefined();
+		for (let index = 55; index <= 90; index++) observer.push(frame(index / 60));
+		const early = observer.preview(1.5)!;
+		expect(early).toMatchObject({ barIndex: 0, provisional: true, status: 'active', startSeconds: 0, endSeconds: 1.5,
+			availableAtSeconds: 1.5, attackCount: 1, registerCenter: 72 });
+		expect(early.feature).toMatchObject({ barIndex: 1, observedAtBar: 0, source: 'microphone', noteDensity: 1 / 8, restBeats: 0 });
+		expect(early.confidence).toBeGreaterThanOrEqual(0.9);
+		expect(Object.isFrozen(early) && Object.isFrozen(early.feature)).toBe(true);
+		// Nothing was published or stored: the bar still closes at the bar line, to the bar after next.
+		expect(observer.snapshot()).toEqual([]);
+		expect(observer.preview(1.5)).toEqual(early);
+	});
+
+	it('leaves the bar\'s own reading exactly as it would have been', () => {
+		const [asked, left] = [createSoloObserver(config), createSoloObserver(config)];
+		for (const observer of [asked, left]) {
+			for (let index = 0; index <= 20 * 120; index++) {
+				const time = index / 60, bar = Math.floor(time / 2);
+				observer.push(frame(time, { rms: bar % 3 === 0 ? 0.3 : 0.05, midi: 60 + bar % 5 * 3 + Math.floor(time * 2) % 2 }));
+				if (observer === asked && index % 120 === 95) observer.preview(time);
+			}
+		}
+		expect(asked.snapshot()).toEqual(left.snapshot());
+		expect(asked.snapshot().some(window => window.feature?.intensity !== undefined)).toBe(true);
+	});
+
+	it('claims only the notes heard so far', () => {
+		const observer = createSoloObserver(config);
+		feed(observer, 1.5, (time) => ({ midi: 72 + Math.floor(time / 0.25) % 2 }));
+		expect(observer.preview(1.5)).toMatchObject({ attackCount: 6, noteDensity: 6 / 8 });
+		for (let index = 91; index <= 121; index++) observer.push(frame(index / 60, { midi: 72 + Math.floor(index / 15) % 2 }));
+		expect(observer.snapshot()[0]).toMatchObject({ attackCount: 8, noteDensity: 1 });
+	});
+
+	it('says nothing about a rest, a soloist who has just stopped, or a note only just begun', () => {
+		const silent = createSoloObserver(config);
+		feed(silent, 1.5, () => quietBar);
+		expect(silent.preview(1.5)).toBeUndefined();
+		// One note on beat one, then quiet for more than a beat: this may be a breath before a pickup.
+		const stopped = createSoloObserver(config);
+		feed(stopped, 1.5, (time) => time < 0.5 ? {} : quietBar);
+		expect(stopped.preview(1.5)).toBeUndefined();
+		// Quiet for less than a beat after a full phrase is still a playing soloist.
+		const breathing = createSoloObserver(config);
+		feed(breathing, 1.5, (time) => time < 1.2 ? {} : quietBar);
+		expect(breathing.preview(1.5)).toMatchObject({ status: 'active' });
+		// A note that began a moment ago gives no level or register worth trusting.
+		const entering = createSoloObserver(config);
+		feed(entering, 1.5, (time) => time < 1.35 ? quietBar : {});
+		expect(entering.preview(1.5)).toBeUndefined();
+	});
+
+	it('reports where a phrase ended and on which note, only when asked to', () => {
+		const listening = { ...config, reportReleases: true as const };
+		// Two notes, the second stopping just after beat three (1.1 s), then quiet up to the reading at 1.5 s.
+		const phrase = (time: number) => time < 0.5 ? { midi: 65 } : time < 1.1 ? { midi: 62 } : quietBar;
+		const ended = createSoloObserver(listening);
+		feed(ended, 1.5, phrase);
+		const early = ended.preview(1.5)!;
+		expect(early).toMatchObject({ status: 'active', attackCount: 2 });
+		expect(early.feature!.release!.midi).toBe(62);
+		expect(early.feature!.release!.beat).toBeGreaterThan(2.1);
+		expect(early.feature!.release!.beat).toBeLessThan(2.3);
+		expect(Object.isFrozen(early.feature!.release)).toBe(true);
+		// The same playing without the request says what it always said: a playing soloist, no phrase end.
+		const unasked = createSoloObserver(config);
+		feed(unasked, 1.5, phrase);
+		expect(unasked.preview(1.5)!.feature).not.toHaveProperty('release');
+		expect(unasked.preview(1.5)!.feature).toEqual({ ...early.feature, release: undefined });
+
+		// A phrase that stopped more than a beat ago is still reported, and never as a rest.
+		const long = createSoloObserver(listening);
+		feed(long, 1.5, (time) => time < 0.5 ? { midi: 67 } : quietBar);
+		const stopped = long.preview(1.5)!;
+		expect(stopped.feature!.release).toMatchObject({ midi: 67 });
+		expect(stopped.feature!.release!.beat).toBeCloseTo(1, 0);
+		expect(stopped.feature!.restBeats).toBeLessThan(1);
+		expect(stopped.restBeats).toBeLessThan(1);
+
+		// A gap shorter than a breath is a space between notes.
+		const gap = createSoloObserver(listening);
+		feed(gap, 1.5, (time) => time < 1.35 ? {} : quietBar);
+		expect(gap.preview(1.5)!.feature).not.toHaveProperty('release');
+		// Still playing: no phrase end.
+		const playing = createSoloObserver(listening);
+		feed(playing, 1.5);
+		expect(playing.preview(1.5)!.feature).not.toHaveProperty('release');
+		// A bar with no note of its own has no phrase end to report, whatever was played before it.
+		const before = createSoloObserver(listening);
+		feed(before, 3.5, (time) => time < 1.5 ? {} : quietBar);
+		expect(before.preview(3.5)).toBeUndefined();
+		// The bar's own reading at the bar line never carries one.
+		for (let index = 91; index <= 121; index++) ended.push(frame(index / 60, quietBar));
+		expect(ended.snapshot()[0].feature).not.toHaveProperty('release');
+	});
+
+	it('says nothing without healthy, current input, past the bar line, or when no bar follows', () => {
+		const unavailable = createSoloObserver(config);
+		feed(unavailable, 1.5, (time) => time > 0.5 && time < 0.7 ? { inputAvailable: false } : {});
+		expect(unavailable.preview(1.5)).toBeUndefined();
+		const masked = createSoloObserver(config);
+		feed(masked, 1.5, () => ({ nearBackingTransient: true }));
+		expect(masked.preview(1.5)).toBeUndefined();
+		const stalled = createSoloObserver(config);
+		feed(stalled, 1.5);
+		expect(stalled.preview(1.5)).toBeDefined();
+		// The frames stopped 0.2 s ago, or the caller's clock is behind them.
+		expect(stalled.preview(1.7)).toBeUndefined();
+		expect(stalled.preview(1.4)).toBeUndefined();
+		expect(stalled.preview(2.0)).toBeUndefined();
+		expect(stalled.preview(Number.NaN)).toBeUndefined();
+		const last = createSoloObserver({ ...config, totalBars: 2 });
+		feed(last, 3.5);
+		expect(last.snapshot()).toHaveLength(1);
+		expect(last.preview(3.5)).toBeUndefined();
+		last.finish(4);
+		expect(last.preview(4)).toBeUndefined();
+	});
+
+	it('ranks the bar in the player\'s own range once that range is known', () => {
+		const play = (lastBar: Partial<SoloObservationFrame>, barsBefore: number) => {
+			const observer = createSoloObserver(config);
+			const until = barsBefore * 2 + 1.5;
+			feed(observer, until, (time) => time < barsBefore * 2 ? { rms: 0.05 + 0.01 * (Math.floor(time / 2) % 4), midi: 62 + Math.floor(time / 2) % 4 } : lastBar);
+			return { early: observer.preview(until), observer };
+		};
+		expect(play({ rms: 0.3, midi: 76 }, 6).early!.feature!.intensity).toBeUndefined();
+		const loud = play({ rms: 0.3, midi: 76 }, 8), soft = play({ rms: 0.012, midi: 55 }, 8);
+		expect(loud.early!.feature!.intensity).toBeGreaterThan(0.7);
+		expect(soft.early!.feature!.intensity).toBeLessThan(0.3);
+		// The bar carries on as it began, and its finished reading agrees with the early one.
+		for (const { early, observer } of [loud, soft]) {
+			for (let index = Math.round(17.5 * 60) + 1; index <= 18 * 60 + 1; index++) {
+				observer.push(frame(index / 60, early === loud.early ? { rms: 0.3, midi: 76 } : { rms: 0.012, midi: 55 }));
+			}
+			const finished = observer.snapshot()[8];
+			expect(finished.barIndex).toBe(8);
+			expect(finished.feature!.intensity).toBeCloseTo(early!.feature!.intensity!, 1);
+		}
+	});
+});
+
+it('waits for the latest input to become available before previewing', () => {
+	const observer = createSoloObserver(config);
+	feed(observer, 1.5, time => ({ availableAtSeconds: time + 0.02 }));
+	expect(observer.preview(1.5)).toBeUndefined();
+	expect(observer.preview(1.52)).toBeDefined();
+});

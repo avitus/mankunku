@@ -53,6 +53,10 @@ skips the upload. In production the runtime secrets come from
 `shared/runtime.env` on the server, loaded by `ecosystem.config.cjs` — never
 from `.env`.
 
+PM2 sets `SENTRY_ENVIRONMENT=production` when it starts the deployed server.
+Local builds and previews default to `development`, including errors captured
+before the first request.
+
 To pause registration measurement in production, set `OPENAI_ADS_CONVERSIONS_API_KEY=`
 in `shared/runtime.env`. An explicit empty value overrides any key inherited
 from the deployment shell. Use the release script’s PM2 delete-and-start

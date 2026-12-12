@@ -59,19 +59,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fractionToFloat } from '$lib/music/intervals';
 import type { Tune } from '$lib/types/tune';
-import { existsSync } from 'node:fs';
 import { CORPUS, resolveConcertSheet } from '../helpers/leadsheet-corpus';
-
-// Charts whose PDF fixture has been recorded (new corpus entries join the
-// suite as soon as their fixture lands — see the corpus manifest header).
-const CHARTS = CORPUS.filter((c) =>
-	existsSync(
-		new URL(`../fixtures/leadsheets/pdf-vs-musescore/${c.slug}.pdf-import.json`, import.meta.url)
-	)
-);
-
-
-
 
 const fixture = (name: string): string =>
 	fileURLToPath(new URL(`../fixtures/leadsheets/pdf-vs-musescore/${name}`, import.meta.url));
@@ -150,7 +138,7 @@ const strictEq = <T>(x: T, y: T): boolean => JSON.stringify(x) === JSON.stringif
 const samePitch = (x: [number, number, number], y: [number, number, number]): boolean =>
 	x[1] === y[1];
 
-describe.each(CHARTS)('$slug — PDF import vs MuseScore import', ({ slug, knownDefects, floors }) => {
+describe.each(CORPUS)('$slug — PDF import vs MuseScore import', ({ slug, knownDefects, floors }) => {
 	const { ref, pdf } = load(slug);
 	const defects = new Set(knownDefects);
 	const target = (id: string) => (defects.has(id) ? it.fails : it);
@@ -217,13 +205,7 @@ describe.each(CHARTS)('$slug — PDF import vs MuseScore import', ({ slug, known
 // route POST). The saved sheet is already concert pitch (the page applies
 // the written-Bb shift on save), so no transposition here.
 
-const OMR_CHARTS = CORPUS.filter(
-	(c) =>
-		c.omrFloors &&
-		existsSync(
-			new URL(`../fixtures/leadsheets/pdf-vs-musescore/${c.slug}.omr-import.json`, import.meta.url)
-		)
-);
+const OMR_CHARTS = CORPUS.filter((chart) => chart.omrFloors);
 
 function loadOmr(slug: string): { ref: Tune; omr: Tune } {
 	const ref = JSON.parse(readFileSync(fixture(`${slug}.musescore-import.json`), 'utf8')) as Tune;

@@ -83,12 +83,12 @@ async function seedSession(page: Page) {
  * silence, a second of D3, a second of silence, with the metadata an
  * ear-training take carries. Seed on the app origin before /progress mounts.
  */
-async function seedRecording(page: Page, uid: string) {
+async function seedRecording(page: Page, uid: string, microphone = false) {
 	const seedPage = await page.context().newPage();
 	await seedPage.goto('/robots.txt');
 	await seedPage.evaluate(
-		async ({ uid, sessionId, timestamp, blobSeconds }) => {
-			const rate = 44100;
+		async ({ uid, sessionId, timestamp, blobSeconds, microphone }) => {
+			const rate = microphone ? 32000 : 44100;
 			const samples = Math.round(blobSeconds * rate);
 			const wav = new DataView(new ArrayBuffer(44 + samples * 2));
 			const ascii = (at: number, s: string) => {
@@ -127,8 +127,10 @@ async function seedRecording(page: Page, uid: string) {
 					// The store's own shape: bytes + MIME type, never a Blob.
 					bytes: wav.buffer,
 					type: 'audio/wav',
+					...(microphone && { scoringBytes: wav.buffer, scoringType: 'audio/wav' }),
 					timestamp,
 					metadata: {
+						...(microphone && { scoringAudio: 'microphone' }),
 						phraseId: 'pfl-035_D',
 						phraseName: 'Third Walks Back to Root',
 						source: 'ear-training',
@@ -151,7 +153,7 @@ async function seedRecording(page: Page, uid: string) {
 				db.close();
 			}
 		},
-		{ uid, sessionId: SESSION_ID, timestamp: TIMESTAMP, blobSeconds: BLOB_SECONDS }
+		{ uid, sessionId: SESSION_ID, timestamp: TIMESTAMP, blobSeconds: BLOB_SECONDS, microphone }
 	);
 	await seedPage.close();
 }
@@ -212,7 +214,23 @@ adminTest.describe('progress — Flag Scoring Error', () => {
 		expect(bytes.readUInt16LE(22)).toBe(1);
 		expect(bytes.readUInt16LE(34)).toBe(16);
 		const rate = bytes.readUInt32LE(24);
+		expect(rate).toBe(exported.audio.sampleRate);
 		expect(bytes.readUInt32LE(40) / 2 / rate).toBeCloseTo(BLOB_SECONDS, 1);
+	});
+
+	adminTest('preserves the microphone WAV sample rate in both downloads', async ({ signedInPage: page }) => {
+		await seedRecording(page, ADMIN.id, true);
+		await page.getByRole('button', { name: 'Flag Scoring Error' }).click();
+		const downloads: Download[] = [];
+		page.on('download', file => downloads.push(file));
+		await page.getByRole('button', { name: 'Download export' }).click();
+		await expect.poll(() => downloads.length, { timeout: 30_000 }).toBe(2);
+		const json = downloads.find(file => file.suggestedFilename().endsWith('.json'))!;
+		const wav = downloads.find(file => file.suggestedFilename().endsWith('.wav'))!;
+		const report = JSON.parse(readFileSync(await json.path(), 'utf8'));
+		expect(report.audio.sampleRate).toBe(32000);
+		expect(report.detection.segmentedNotes.map((note: { midi: number }) => note.midi)).toEqual([50]);
+		expect(readFileSync(await wav.path()).readUInt32LE(24)).toBe(32000);
 	});
 
 	adminTest('cancel puts the form away without exporting', async ({ signedInPage: page }) => {

@@ -1,17 +1,26 @@
 """Exercise both orderings of adoption/removal on an isolated local database.
 
 Usage: python3 tests/database/admin-content-races.py mankunku_admin_<suffix>
-Requires the existing local Supabase Docker container and an already migrated,
-schema-only test database. This never connects to a hosted project.
+Inside a Linux container sharing the test database’s network, append --loopback
+to use psql directly on 127.0.0.1.
+Both modes require an already migrated, schema-only test database.
 """
+import argparse
 import subprocess
-import sys
 import time
 
-database = sys.argv[1] if len(sys.argv) == 2 else ''
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('database')
+parser.add_argument('--loopback', action='store_true')
+args = parser.parse_args()
+database = args.database
 if not database.startswith('mankunku_admin_'):
     raise SystemExit('Pass the name of an isolated mankunku_admin_* database.')
-cmd = ['docker', 'exec', '-i', 'supabase_db_mankunku', 'psql', '-X', '-qAt', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1']
+if args.loopback:
+    cmd = ['psql', '-h', '127.0.0.1']
+else:
+    cmd = ['docker', 'exec', '-i', 'supabase_db_mankunku', 'psql', '-h', '/var/run/postgresql']
+cmd += ['-w', '-X', '-qAt', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1']
 
 def sql(statement):
     return subprocess.run(cmd, input=statement, text=True, capture_output=True, check=True).stdout

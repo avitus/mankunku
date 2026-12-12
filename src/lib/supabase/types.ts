@@ -660,6 +660,7 @@ export type Database = {
           /** Estimated practice minutes */
           practice_minutes: number
           /** Source-derived minutes and per-source attempt coverage; legacy rows are null. */
+          lick_slices: Json | null
           practice_time: Json | null
           /** Obsolete estimate retained for audit, excluded from displayed duration. */
           practice_time_unavailable: boolean
@@ -697,6 +698,7 @@ export type Database = {
           ear_training_sessions?: number
           lick_practice_sessions?: number
           practice_minutes?: number
+          lick_slices?: Json | null
           practice_time?: Json | null
           practice_time_unavailable?: boolean
           avg_overall?: number
@@ -720,6 +722,7 @@ export type Database = {
           ear_training_sessions?: number
           lick_practice_sessions?: number
           practice_minutes?: number
+          lick_slices?: Json | null
           practice_time?: Json | null
           practice_time_unavailable?: boolean
           avg_overall?: number
@@ -1264,6 +1267,10 @@ export type Database = {
     Functions: {
       record_registration_conversion: {
         Args: { p_user_id: string; p_session_id: string; p_source_url: string; p_oppref?: string }
+        Returns: string
+      }
+      daily_upload_started_at: {
+        Args: never
         Returns: string
       }
       clear_daily_practice_summaries: {

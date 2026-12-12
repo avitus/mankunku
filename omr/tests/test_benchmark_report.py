@@ -77,7 +77,7 @@ def test_chart_without_chords_renders_na_and_stays_out_of_the_aggregate() -> Non
 
 def test_backend_note_and_missing_model_render_honestly() -> None:
     # LEGATO v1's "NOT LEGATO 2" note must head every report it produces;
-    # the unreleased stub has no model to name.
+    # the local v2 stub has no configured model.
     md = render_markdown(_results(), LegatoV1Backend().model_info())
     assert "> LEGATO v1 experimentation backend — NOT LEGATO 2" in md
     assert "guangyangmusic/legato@" in md

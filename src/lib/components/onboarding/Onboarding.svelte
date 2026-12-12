@@ -6,7 +6,7 @@
 		concertInstrumentLabel
 	} from '$lib/types/instruments';
 	import { settings, saveSettings } from '$lib/state/settings.svelte';
-	import { checkMicPermission, startMicCapture, stopMicCapture } from '$lib/audio/capture';
+	import { checkMicPermission, openMicrophone, closeMicrophone } from '$lib/audio/capture';
 	import type { SupabaseClient, Session, User } from '@supabase/supabase-js';
 	import type { Database } from '$lib/supabase/types';
 	import { loadProgressFromCloud } from '$lib/persistence/sync';
@@ -95,11 +95,12 @@
 		step = 'mic';
 	}
 
+	/** Release the permission probe as soon as the browser grants access. */
 	async function requestMic() {
 		micStatus = 'requesting';
 		try {
-			await startMicCapture();
-			stopMicCapture();
+			const capture = await openMicrophone();
+			closeMicrophone(capture);
 			micStatus = 'granted';
 			step = 'ready';
 		} catch {

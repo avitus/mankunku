@@ -408,6 +408,20 @@ mankunku/
 
 ## Implementation Phases
 
+### Implementation status on December 10, 2026
+
+| Phase | State in the application |
+| --- | --- |
+| 1. Foundation | Implemented with SvelteKit, Svelte, TypeScript and instrument definitions. Installation uses a web manifest. Page loads require a network connection. |
+| 2. Playback | Implemented. Practice plays instrument samples with a metronome or generated backing and displays engraved notation. |
+| 3. Microphone and detection | Implemented. Capture, pitch detection, onset detection and note segmentation feed live practice and recording. |
+| 4. Scoring and core loop | Implemented in Ear Training. Players hear a phrase, play it back and receive pitch and rhythm feedback. |
+| 5. Lick library and generation | Implemented with curated and generated phrases, personal licks, search, recording and a notation editor. The Weimar browser also supports progression-based searches. |
+| 6. Difficulty and progress | Implemented. Daily tonality, adaptive levels, session history and per-key lick progress have player-facing views. |
+| 7. Polish | Delivered in part. The app includes onboarding, instrument setup, themes, mobile layouts, an installable manifest and the expanded catalog. Offline page loading and guaranteed offline SoundFont playback are outside the current product. |
+
+The original phase descriptions below preserve the design targets. Current player behavior is documented in the [user guide](documentation/user-guide.md).
+
 ### Phase 1: Foundation
 - Scaffold SvelteKit + Svelte 5 + Tailwind CSS 4 + TypeScript
 - Configure PWA with @vite-pwa/sveltekit

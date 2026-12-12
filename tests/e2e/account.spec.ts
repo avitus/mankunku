@@ -41,12 +41,38 @@ test.describe('account section (authed)', () => {
 		});
 		const cancelBtn = signedInPage.getByRole('button', { name: /^cancel$/i });
 		await expect(confirmBtn).toBeVisible();
+		await expect(signedInPage.getByText(/site data in each browser profile/)).toBeVisible();
+		await expect(signedInPage.getByText(/Clearing site data erases every player/)).toBeVisible();
 		await expect(cancelBtn).toBeVisible();
 
 		// Cancel collapses back to the entry-point state
 		await cancelBtn.click();
 		await expect(confirmBtn).toHaveCount(0);
 		await expect(signedInPage.getByRole('button', { name: /^delete account$/i })).toBeVisible();
+	});
+
+	test('an ambiguous deletion error explains how to remove local recordings', async ({ signedInPage }) => {
+		await signedInPage.goto('/settings');
+		// Stub the response in-page so a deliberate 500 doesn't trigger the network error collector.
+		await signedInPage.evaluate(() => {
+			const original = window.fetch.bind(window);
+			window.fetch = async (input, init) => {
+				if (input === '/api/account' && init?.method === 'DELETE') {
+					return Response.json({ error: 'Failed to delete account. Please try again.' }, { status: 500 });
+				}
+				return original(input, init);
+			};
+		});
+		await signedInPage.getByRole('button', { name: /^delete account$/i }).click();
+		const message = signedInPage.waitForEvent('dialog').then(async dialog => {
+			const text = dialog.message();
+			await dialog.dismiss();
+			return text;
+		});
+		await signedInPage.getByRole('button', { name: /yes, delete my account/i }).click();
+		expect(await message).toContain('Clearing site data erases every player');
+		expect(await message).toContain('clear Mankunku site data in this browser to remove local recordings');
+		await expect(signedInPage).toHaveURL(/\/settings$/);
 	});
 
 	test('confirming deletion fires DELETE /api/account', async ({
@@ -71,7 +97,7 @@ test.describe('account section (authed)', () => {
 				await route.fulfill({
 					status: 200,
 					contentType: 'application/json',
-					body: JSON.stringify({ ok: true })
+					body: JSON.stringify({ success: true, deletedUserId: '00000000-0000-0000-0000-000000000001' })
 				});
 			} else {
 				await route.fallback();

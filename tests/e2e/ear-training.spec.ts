@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect, type ConsoleCollector } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
@@ -71,22 +72,30 @@ test.describe('ear-training: double-start guard', () => {
 		// locally so a CDN CORS hiccup can't fail it (see fixtures/audio.ts).
 		await stubCdnInstrumentSamples(page);
 
-		await page.goto('/ear-training', { waitUntil: 'networkidle' });
-		await expect(page.locator('main')).toBeVisible();
-
-		const playBtn = page.locator('[data-tour="play-button"]');
+		// A populated phrase can render before the transport and microphone modules arrive.
+		const manifest = JSON.parse(readFileSync('.svelte-kit/output/client/.vite/manifest.json', 'utf8'));
+		const chunk = manifest['src/lib/audio/onset-detector.ts'].file;
+		const requested = Promise.withResolvers<void>();
+		const release = Promise.withResolvers<void>();
+		await page.route(`**/${chunk}`, async route => {
+			requested.resolve();
+			await release.promise;
+			await route.continue();
+		});
+		const playBtn = page.getByRole('button', { name: 'Start practice' });
+		try {
+			await page.goto('/ear-training', { waitUntil: 'domcontentloaded' });
+			await requested.promise;
+			await expect(playBtn).toBeDisabled();
+		} finally {
+			release.resolve();
+		}
 		await expect(playBtn).toBeEnabled();
 
-		// Fire two synchronous clicks before the first handlePlay's first
-		// await yields. With the guard, click 1 sets starting=true and
-		// click 2 sees it synchronously and returns; only click 1 reaches
-		// getUserMedia (count=1). Without the guard, both invocations
-		// queue, both reach getUserMedia in parallel because micCapture is
-		// still null when the second runs (count=2).
-		await page.evaluate((): void => {
-			const btn = document.querySelector('[data-tour="play-button"]') as HTMLButtonElement;
-			btn.click();
-			btn.click();
+		// Dispatch both clicks in the same turn while the control still displays Start.
+		await playBtn.evaluate((button: HTMLButtonElement) => {
+			button.click();
+			button.click();
 		});
 
 		await expect

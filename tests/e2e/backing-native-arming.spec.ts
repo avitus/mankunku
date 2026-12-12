@@ -145,7 +145,11 @@ test('already armed audio keeps its exact onset through a 450 ms main-thread pau
 					await new Promise(resolve => setTimeout(resolve, Math.max(0, (target - context.currentTime - .35) * 1000)));
 					const pauseStart = context.currentTime;
 					const started = performance.now();
-					while (performance.now() - started < 450) { /* Deliberate regression stimulus, never production scheduling. */ }
+					// Under CPU contention the audio clock can advance less than 450 ms in
+					// 450 ms of wall time. Hold the main thread through the full note on both clocks.
+					while (performance.now() - started < 450 || context.currentTime <= target + .1) {
+						if (performance.now() - started > 3_000) throw new Error('Audio clock stalled during the native arming probe');
+					}
 					const pauseEnd = context.currentTime;
 					const measured = await new Promise<{ first: number; last: number; peak: number }>(resolve => {
 						probe.port.onmessage = event => resolve(event.data); probe.port.postMessage('read');

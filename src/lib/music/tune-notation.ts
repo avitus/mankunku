@@ -18,20 +18,14 @@ import {
 	placeEndingSection,
 	type EndingPlacement
 } from './ending-layout';
+import { approxToFraction, durationToAbc, prepareRhythmNotation, rhythmGroups } from './rhythm-notation';
 import { resolvePickupLength } from './pickup';
 import {
 	abcKeyField,
-	approxToFraction,
 	displayPitchClass,
-	durationToAbc,
-	getBeamGroupDuration,
-	getTripletBase,
 	initBarState,
-	mergeConsecutiveRests,
 	midiToAbcPitch,
 	resolveUseFlats,
-	sameDuration,
-	shorterFraction,
 	signatureAccidentalsFor,
 	spellingContextAt,
 	type KeySigMap,
@@ -55,14 +49,16 @@ export { placeEndingSection } from './ending-layout';
  * ABC generation for tunes — full song forms with chord symbols,
  * section labels, repeats/endings, and multi-system reflow.
  *
- * Reuses notation.ts's low-level primitives (bar-persistent accidental state,
- * duration mapping, rest merging, beam grouping) but owns its orchestration:
+ * Shares rhythm-notation.ts's bar splits, tuplets, gaps, rests and beams,
+ * and notation.ts's pitch spelling, but owns its orchestration:
  * unlike a lick, a tune is bar-structured (every bar renders, melody or
  * not), sections decorate barlines, and the body spans multiple lines. The
- * melody-only `phraseToAbc` path is untouched.
+ * melody-only `phraseToAbc` path uses the same rhythm plan.
  */
 
 export interface TuneAbcOptions {
+	/** Whole octaves added to printed melody pitches only. A single octave uses an octave clef. */
+	melodyOctaves?: number;
 	/** Keep adjacent source rests separately selectable in an editor. */
 	preserveRestBoundaries?: boolean;
 	/** Page UI owns the title, composer and style; omit their engraving space. */
@@ -138,6 +134,8 @@ export interface ChordSlotAnchor {
 
 interface DisplayElement {
 	note: Note;
+	/** Original attack position, so a generated tie cannot change enharmonic spelling. */
+	spellingOffset: number;
 	/**
 	 * Index into the flattened (notation-order) note array — for a merged
 	 * display rest, the FIRST stored element it covers. Null when the element
@@ -257,6 +255,8 @@ export function tuneToAbcWithMap(
 		? emptyMelodyBars(sheet)
 		: new Set<number>();
 
+	const melodyOctaves = options.melodyOctaves ?? 0;
+	const octaveClef = melodyOctaves === 1 ? ' clef=treble-8' : melodyOctaves === -1 ? ' clef=treble+8' : '';
 	const headerLines: string[] = [
 		`X:1`,
 		...(options.omitMasthead ? [] : [`T:${sheet.title}`]),
@@ -281,7 +281,7 @@ export function tuneToAbcWithMap(
 		// voice that only positions chord symbols — never draws rests — so
 		// mid-bar chords never force a melody note to split or stack.
 		`%%score (M H)`,
-		`K:${abcKeyField(displayKey, mode)}`,
+		`K:${abcKeyField(displayKey, mode)}${octaveClef}`,
 		`V:M`,
 		// The explicit stem= on H keeps abcjs's createVoice from splicing a
 		// forced stem-up into the MELODY (its two-real-voices convention,
@@ -363,7 +363,7 @@ export function tuneToAbcWithMap(
 			// any meter; shorter rests retain their ordinary duration glyph.
 			return `z${durationToAbc(duration, defaultLength)}`;
 		}
-		const midi = instrument ? concertToWritten(note.pitch, instrument) : note.pitch;
+		const midi = (instrument ? concertToWritten(note.pitch, instrument) : note.pitch) + 12 * melodyOctaves;
 		// The ONE enharmonic policy `phraseToAbc` and every note-name display
 		// use: explicit > key signature > the segment's declared scale >
 		// governing chord (judged at WRITTEN pitch, root read in the display
@@ -375,7 +375,7 @@ export function tuneToAbcWithMap(
 				displayKey,
 				mode,
 				harmony: el.harmony,
-				offset: fractionToFloat(note.offset),
+				offset: el.spellingOffset,
 				transpositionSemitones: instrument?.transpositionSemitones ?? 0,
 				explicit: note.spelling
 			})
@@ -679,145 +679,50 @@ export function tuneToAbcWithMap(
 		// at 0); the span begins after the |: / | / [n decorations above.
 		openBarSpan(secIdx, 0);
 
-		// ── Gap-fill: every bar renders, melody or not (invisible in this
-		// voice — visible rests come from the chord voice) ──────────────
-		const inputNotes: Note[] = [];
-		const inputSources: (number | null)[] = [];
-		// A pickup section's silent prefix is never engraved: the cursor
-		// opens where the printed bar does, stored rests inside the prefix
-		// (the editor writes the lead-in back as one) are dropped, and a rest
-		// straddling the boundary is clipped to the printed span.
-		let cursor = prefix;
-		for (let i = 0; i < sec.notes.length; i++) {
-			const n = sec.notes[i];
-			const off = fractionToFloat(n.offset);
-			const end = off + fractionToFloat(n.duration);
-			if (prefix > 0 && n.pitch === null && off < prefix - 1e-9) {
-				if (end > cursor + 1e-9) {
-					inputNotes.push({ pitch: null, duration: approxToFraction(end - cursor), offset: approxToFraction(cursor) });
-					inputSources.push(null);
-					cursor = end;
-				}
-				continue;
-			}
-			if (off > cursor + 1e-9) {
-				inputNotes.push({ pitch: null, duration: approxToFraction(off - cursor), offset: approxToFraction(cursor) });
-				inputSources.push(null);
-			}
-			inputNotes.push(n);
-			inputSources.push(flattenedNoteBase + i);
-			cursor = Math.max(cursor, off + fractionToFloat(n.duration));
-		}
-		if (sectionEnd > cursor + 1e-9) {
-			inputNotes.push({ pitch: null, duration: approxToFraction(sectionEnd - cursor), offset: approxToFraction(cursor) });
-			inputSources.push(null);
-		}
+		const { display, sourceMap, sourceEndMap } = prepareRhythmNotation(sec.notes, sheet.timeSignature, {
+			preserveRestBoundaries: options.preserveRestBoundaries, start: prefix, end: sectionEnd
+		});
+		const elements: DisplayElement[] = display.map((note, k) => ({
+			note,
+			spellingOffset: fractionToFloat(sourceMap[k] === null ? note.offset : sec.notes[sourceMap[k]!].offset),
+			sourceIndex: sourceMap[k] === null ? null : flattenedNoteBase + sourceMap[k]!,
+			sourceIndexEnd: sourceEndMap[k] === null ? null : flattenedNoteBase + sourceEndMap[k]!,
+			harmony: sec.harmony
+		}));
 		flattenedNoteBase += sec.notes.length;
 
-		const { display, sourceMap, sourceEndMap } = mergeConsecutiveRests(inputNotes, sheet.timeSignature, options.preserveRestBoundaries);
-		const elements: DisplayElement[] = display.map((note: Note, k: number): DisplayElement => {
-			// A merged display rest can cover several input elements — gaps
-			// (inputSources null) and stored rests interleaved. Anchor it to
-			// the stored elements it covers: first as the click/delete target,
-			// last to close the highlight range. All-gap coverage → unanchored.
-			const lo = sourceMap[k];
-			const hi = sourceEndMap[k];
-			let sourceIndex: number | null = null;
-			let sourceIndexEnd: number | null = null;
-			if (lo !== null && hi !== null) {
-				for (let s = lo; s <= hi; s++) {
-					const src = inputSources[s];
-					if (src !== null) {
-						if (sourceIndex === null) sourceIndex = src;
-						sourceIndexEnd = src;
-					}
-				}
-			}
-			return {
-				note,
-				sourceIndex,
-				sourceIndexEnd,
-				harmony: sec.harmony
-			};
-		});
-
-		// ── Bar-structured emission (mirrors the phrase loop's beam/triplet rules) ──
+		// Rhythm is shared; section bar spans and system layout stay tune-specific.
 		let barState = initBarState(keySigAccidentals);
 		let prevBar = 0;
-		let prevPosInBar = 0;
-		let prevDuration: Fraction = [1, 8];
-
-		for (let i = 0; i < elements.length; /* increment varies */) {
-			const el = elements[i];
-			const offset = fractionToFloat(el.note.offset);
-			const bar = Math.floor(offset / barDuration + 1e-9);
-			const posInBar = offset - bar * barDuration;
-
-			if (i > 0) {
-				if (bar > prevBar) {
-					tokens.push(' |');
-					closeBarSpan(tokens.length - 1);
-					// abcjs counts the anacrusis as bar 1; restamp so the next
-					// system prints the number the chart's reader expects.
-					if (secIdx === 0 && partial && prevBar === 0) tokens.push('[I:setbarnb 1]');
-					// lineColumn + bar: an inline-flowed section (a first ending
-					// continuing the body's line) enters mid-line, so breaks track
-					// the ABSOLUTE column, not the section-local bar. A partial
-					// first bar fills no column, and the step out of it never breaks.
-					if (bar > partial && (lineColumn + bar - partial) % barsPerLine === 0) {
-						flushLine(sectionBaseBars + bar);
-						openLine(sectionBaseBars + bar);
-						// A system this wrap opens is never the stacked [2]'s.
-						lastSystemIsStackedEnding = false;
-					} else {
-						tokens.push(' ');
-					}
-					barState = initBarState(keySigAccidentals);
-					openBarSpan(secIdx, bar);
+		for (const group of rhythmGroups(display, sheet.timeSignature)) {
+			const bar = group.bar;
+			if (bar > prevBar) {
+				tokens.push(' |');
+				closeBarSpan(tokens.length - 1);
+				// abcjs counts the anacrusis as bar 1; restamp so the next
+				// system prints the number the chart's reader expects.
+				if (secIdx === 0 && partial && prevBar === 0) tokens.push('[I:setbarnb 1]');
+				// lineColumn + bar: an inline-flowed section (a first ending
+				// continuing the body's line) enters mid-line, so breaks track
+				// the ABSOLUTE column, not the section-local bar. A partial
+				// first bar fills no column, and the step out of it never breaks.
+				if (bar > partial && (lineColumn + bar - partial) % barsPerLine === 0) {
+					flushLine(sectionBaseBars + bar);
+					openLine(sectionBaseBars + bar);
+					// A system this wrap opens is never the stacked [2]'s.
+					lastSystemIsStackedEnding = false;
 				} else {
-					const minDur = shorterFraction(el.note.duration, prevDuration);
-					const groupDur = getBeamGroupDuration(sheet.timeSignature, minDur);
-					const group = Math.floor(posInBar / groupDur + 1e-9);
-					const prevGroup = Math.floor(prevPosInBar / groupDur + 1e-9);
-					const beam = el.note.beamFromPrevious;
-					if (beam === 'break' || (beam !== 'join' && group !== prevGroup)) tokens.push(' ');
+					tokens.push(' ');
 				}
+				barState = initBarState(keySigAccidentals);
+				openBarSpan(secIdx, bar);
+			} else if (group.breakBeam) tokens.push(' ');
+			if (group.prefix) tokens.push(group.prefix);
+			for (let j = 0; j < group.durations.length; j++) {
+				if (j > 0 && elements[group.from + j].note.beamFromPrevious === 'break') tokens.push(' ');
+				emitElement(elements[group.from + j], group.durations[j], barState);
 			}
-
-			// Complete triplet group: 3 consecutive same-duration triplet notes
-			// or rests with contiguous offsets.
-			const tripBase = getTripletBase(el.note.duration);
-			if (tripBase !== null && i + 2 < elements.length &&
-				sameDuration(elements[i + 1].note.duration, el.note.duration) &&
-				sameDuration(elements[i + 2].note.duration, el.note.duration)) {
-
-				const tripDur = fractionToFloat(el.note.duration);
-				const off0 = fractionToFloat(elements[i].note.offset);
-				const off1 = fractionToFloat(elements[i + 1].note.offset);
-				const off2 = fractionToFloat(elements[i + 2].note.offset);
-
-				// A group never crosses a barline: the third member must start in
-				// the first one's bar, or its barline and bar anchor are lost.
-				if (Math.abs(off1 - off0 - tripDur) < 1e-9 && Math.abs(off2 - off1 - tripDur) < 1e-9 &&
-					Math.floor(off2 / barDuration + 1e-9) === bar) {
-					tokens.push('(3');
-					for (let j = 0; j < 3; j++) {
-						if (j > 0 && elements[i + j].note.beamFromPrevious === 'break') tokens.push(' ');
-						emitElement(elements[i + j], tripBase, barState);
-					}
-					prevBar = Math.floor(off2 / barDuration + 1e-9);
-					prevPosInBar = off2 - prevBar * barDuration;
-					prevDuration = elements[i + 2].note.duration;
-					i += 3;
-					continue;
-				}
-			}
-
-			emitElement(el, el.note.duration, barState);
 			prevBar = bar;
-			prevPosInBar = posInBar;
-			prevDuration = el.note.duration;
-			i += 1;
 		}
 
 		// ── Section close: barline decoration ────────────────────────────

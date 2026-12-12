@@ -12,11 +12,14 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 		await assertDecisionClock(page);
 		if (style === 'bossa-nova') {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-			await page.screenshot({ path: `/tmp/musicality-listening-mobile-${browserName}.png`, fullPage: true });
 		}
 		const early = await exportTake(page);
 		expect(early.playback.provenance!.committedBars).toBeLessThan(52);
 		await expect(page.getByTestId('listening-status')).toContainText(/complete/i, { timeout: 65_000 });
+		// Full-page capture can stall WebKit during time-critical audio dispatch.
+		if (style === 'bossa-nova') {
+			await page.screenshot({ path: `/tmp/musicality-listening-mobile-${browserName}.png`, fullPage: true });
+		}
 		const { playback } = await exportTake(page);
 		assertCommittedPrefix(early.playback, playback);
 		assertActualFeedback(playback);
@@ -44,7 +47,7 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 			expect(generated.ensembleDevelopment!.bassTurnarounds.every((decision) => decision.status === 'skipped' && decision.notes.length === 0)).toBe(true);
 		}
 		if (style === 'ballad') {
-			expect(generated.bassEvents.every((event) => event.absBeat % 2 === 0)).toBe(true);
+			expect(generated.bassEvents.every((event) => event.balladOutline ? event.absBeat % 4 === 3 : event.absBeat % 2 === 0)).toBe(true);
 			expect(generated.ensemblePlan!.bars.every((bar) => bar.energy <= 0.6)).toBe(true);
 			expect(generated.ensembleDevelopment!.pianoMotifs.every((decision) => decision.motifId === null)).toBe(true);
 			expect(generated.ensembleDevelopment!.bassTurnarounds.every((decision) => decision.status === 'skipped' && decision.notes.length === 0)).toBe(true);

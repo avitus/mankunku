@@ -8,7 +8,7 @@
  *
  * Safe to call from:
  *   - the live finishRecording() path in practice / lick-practice routes
- *   - the post-hoc rescore path (replayFromBlob → runScorePipeline)
+ *   - the post-hoc rescore path (microphone replay → runScorePipeline)
  *   - /diagnostics replay panel
  */
 
@@ -61,7 +61,7 @@ export interface ScorePipelineResult {
  * Run the scoring pipeline on pre-segmented notes.
  *
  * Always computes the unfiltered score from `detected`. If `bleedResult`
- * is provided, also computes the bleed-filtered score from `bleedResult.kept`
+ * is provided, scores the retained notes when filtering changed the sequence
  * and uses it for practice. The diagnostic log retains both scores.
  */
 export function runScorePipeline(inputs: ScorePipelineInputs): ScorePipelineResult {
@@ -101,14 +101,11 @@ export function runScorePipeline(inputs: ScorePipelineInputs): ScorePipelineResu
 		return { ...score, audioCheck };
 	};
 
-	const unfilteredScore = withAudioCheck(scoreAttempt(
-		phrase,
-		detected,
-		tempo,
-		transportSeconds,
-		swing,
-		octaveInsensitive
-	));
+	/** Check frame coverage against the latency estimated for this exact note list. */
+	const scoreNotes = (notes: DetectedNote[]) => withAudioCheck(
+		scoreAttempt(phrase, notes, tempo, transportSeconds, swing, octaveInsensitive)
+	);
+	const unfilteredScore = scoreNotes(detected);
 
 	let filteredScore: Score | null = null;
 	let filteredNotes: DetectedNote[] = detected;
@@ -116,14 +113,7 @@ export function runScorePipeline(inputs: ScorePipelineInputs): ScorePipelineResu
 
 	if (bleedResult) {
 		filteredNotes = bleedResult.kept;
-		filteredScore = withAudioCheck(scoreAttempt(
-			phrase,
-			filteredNotes,
-			tempo,
-			transportSeconds,
-			swing,
-			octaveInsensitive
-		));
+		filteredScore = bleedResult.filtered.length === 0 ? unfilteredScore : scoreNotes(filteredNotes);
 		bleedLog = {
 			totalNotes: detected.length,
 			keptNotes: bleedResult.kept.length,
