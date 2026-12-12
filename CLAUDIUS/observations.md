@@ -3402,3 +3402,11 @@ What surprised me: the specificity did not come from the new measure. Seven othe
 Open thought, not acted on: seven tiers now each own one evidence class and defer to each other by time windows. A tongue that sits between two classes (a small level dip and a moderate V) is found by neither. If such a take arrives, the answer may be corroboration across tiers at lower thresholds, which the envelope tier already does with three corroborators, and not an eighth tier.
 
 On process: a quarter of this session went to finding a test VM that worked. The prototype in numpy took minutes per question and the sandbox took minutes per run, so I asked every exploratory question offline and used the sandbox only for the real-pipeline numbers. That split was worth it.
+
+## 2026-12-12 — A reference corpus from one engraver hides the other engraver's habits
+
+The Silent Night chord bug was reported as a 3/4 problem. It was a Sibelius problem: the chord text starts left of its note, sometimes left of the barline. MuseScore left-aligns the symbol on the note, so the nine-chart release gate, all MuseScore exports, could never show it. Two Sibelius charts sat in `Leadsheets/PDF` with the same error in nine places, and their fixtures were already in the repo for the notation reader. Nobody had assembled chords from them.
+
+What I'd keep: when a geometric rule keys on one edge of a printed object, ask what each engraver anchors that object to. And when a fixture exists for one stage of a pipeline, run the next stage over it once; it costs a few lines and it found the bug in real data before I wrote the rule.
+
+The user's hypothesis was a fair reading of what they saw, and wrong. I checked it by looking for where the meter entered the arithmetic: it only scales the result, it does not choose the bar.

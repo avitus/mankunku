@@ -9,6 +9,8 @@ import { extractGlyphNotation } from '$lib/tunes/import/pdf-glyphs';
 import { readGlyphBars } from '$lib/tunes/import/pdf-glyph-rhythm';
 import { normalizeLegacyText } from '$lib/tunes/import/pdf-legacy-text';
 import { extractSystemTexts } from '$lib/tunes/import/pdf-text-chords';
+import { assembleClaudeDoc } from '$lib/tunes/import/pdf-system-assemble';
+import type { RecognizedBar } from '$lib/tunes/import/pdf-recognition';
 import type { SystemGeometry } from '$lib/tunes/import/pdf-geometry';
 function read(fixture: typeof donna) {
 	const d = JSON.parse(gunzipSync(Buffer.from(fixture.gzipBase64, 'base64')).toString());
@@ -93,4 +95,42 @@ it('reads the distinct TrueType legacy font while preserving within-bar accident
 		'Dm7',
 		'G7'
 	]);
+});
+
+/** Chords per bar, per line, as the uploader assembles them. */
+function chordsByLine(r: ReturnType<typeof read>): string[][] {
+	const blank: RecognizedBar = {
+		startRepeat: false,
+		endRepeat: false,
+		ending: null,
+		pickup: false,
+		melody: []
+	};
+	const doc = assembleClaudeDoc(
+		r.systems.map((geometry: SystemGeometry, i: number) => ({
+			geometry,
+			texts: r.texts[i],
+			model: { fifths: 0, bars: r.bars[i].map((b: RecognizedBar | null) => b ?? blank) }
+		})),
+		{ title: 'legacy', timeSignature: [4, 4] }
+	) as { systems: Array<{ bars: Array<{ chords: Array<[number, string]> }> }> };
+	return doc.systems.map((s) =>
+		s.bars.map((b) => b.chords.map(([beat, text]) => `${beat}:${text}`).join(' '))
+	);
+}
+it('files a Sibelius chord that overhangs its barline in the bar it opens (Silent Night, 2026-12-12)', () => {
+	// Do Nothing Till You Hear From Me prints eight bar-opening chords 4–37 px
+	// left of their barline; each used to become beat 4 of the bar before, and
+	// on the seventh line the error ran through every bar.
+	const lines = chordsByLine(read(nothing));
+	expect(lines[0]).toEqual(['', '0:Amaj7', '0:Em7 2:A7', '0:Dmaj7', '0:Dm7 2:G7']);
+	expect(lines[1]).toEqual(['0:Amaj7 2:F#7#5', '0:B7 2:E7', '0:Amaj7', '0:Bm7 2:E7']);
+	expect(lines[2]).toEqual(['0:Amaj7', '0:Em7 2:A7', '0:Dmaj7', '0:Dm7 2:G7']);
+	expect(lines[3]).toEqual(['0:Amaj7 2:F#7#5', '0:B7 2:E7', '0:Amaj7', '0:Gm7 2:C7']);
+	expect(lines[4]).toEqual(['0:Fmaj7', '0:Gm7 2:C7', '0:Fmaj7', '0:F7']);
+	expect(lines[5]).toEqual(['0:Amaj7', '0:F#m7', '0:B7', '0:E7']);
+	expect(lines[6]).toEqual(['0:Amaj7', '0:Em7 2:A7', '0:Dmaj7', '0:Dm7 2:G7']);
+	expect(lines[7]).toEqual(['0:Amaj7 2:F#7#5', '0:B7 2:E7', '0:Amaj7', '0:Bm7 2:E7']);
+	// Donna Lee: the C#°7 printed 5 px left of the last barline of its line.
+	expect(chordsByLine(read(donna))[6]).toEqual(['0:Gm7', '0:D7b9', '0:Gm7', '0:C#°7']);
 });

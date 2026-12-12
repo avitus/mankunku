@@ -6355,3 +6355,15 @@ Andy asked: upgrade Opus 4.8 to 5.5 and GPT Astra to 6.3. Fable 5.2 stays the pr
 - **GPT-6.3 Astra** is a model-ID swap per OpenAI's migration guide. `PDF_IMPORT_SYSTEM_MODEL=gpt-6.2-astra` no longer matches and would fall back to Fable.
 - **Live check:** one Fly Me to the Moon line through Opus 5.5 at medium took 3.7 s and matched the print, notes and ties. That is one clean line, not an accuracy evaluation.
 - **Not checked live:** GPT-6.3 Astra (no local OpenAI key).
+
+## 2026-12-12 — PDF import: bar-opening chords read as the last beat of the bar before
+
+Andy imported Silent Night Reharm (Bb), a 3/4 Sibelius chart, and chords meant for beat 1 appeared on beat 3 of the previous bar.
+
+- **Cause:** not the meter. The importer files a chord by the left edge of its text. Sibelius sets the symbol left of its note, so five bar-opening chords (Bm7, Dmaj7, G#7, G#ø7, Gm6) start 2–20 px before their barline at interline 20. Each was filed in the bar before and rounded to its last half beat.
+- **Same bug elsewhere:** Do Nothing Till You Hear From Me had eight such chords (one 37 px out, and on its seventh line the error ran through every bar) and Donna Lee one. Neither is in the nine-chart MuseScore corpus, which is why it went unseen.
+- **Fix:** `opensNextBar` in `pdf-system-assemble.ts`. A chord within 2.25 interlines of the barline and past the last half beat opens the next bar, unless a detected notehead of its own bar lies at or right of it, another chord already holds the next downbeat, or the bar ends the line.
+- **Evidence:** three new tests failed before the fix (two on Silent Night's measured numbers, one on the real Do Nothing and Donna Lee fixtures); four guard tests pin what must not move. The nine-chart corpus evaluation passes. Silent Night assembled from the real browser extraction puts every bar-opening chord on beat 1.
+- **Mid-bar chords stay as printed (Andy, 2026-12-12):** the four mid-bar chords (A7 three times, Bm7) are printed over the eighth note and import on the and of 2. I asked whether he meant beat 3; he chose to keep them as printed.
+- **Environment:** the `mankunku-tests` Colima VM's disk is full (102 images, 42 GB), so the sandbox ran on `mankunku-pdf-accuracy`. I deleted nothing there.
+- **Where it is:** on dev, pushed after release PR #324 merged, so it is not in that release and not on production. At Andy's request the push also carried the neighbor session's model upgrade (Opus 5.5 and GPT-6.3 Astra, cherry-picked from `claude/pdf-import-model-8677dc`), which sits under this commit.
