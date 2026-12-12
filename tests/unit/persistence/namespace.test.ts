@@ -199,7 +199,8 @@ it('isolates a copied guest token and only retires the claimed library on sign-i
 	const deleteDatabase = vi.fn();
 	const request = vi.fn(async (name: string, _options: unknown, claim: (lock: object | null) => unknown) =>
 		claim(name.endsWith('guest-parent') ? null : {}));
-	vi.stubGlobal('navigator', { locks: { request } });
+	const parent = 'mankunku-freestyle-takes:guest-parent';
+	vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held: [{ name: parent }] }) } });
 	vi.stubGlobal('indexedDB', { deleteDatabase });
 	vi.stubGlobal('sessionStorage', {
 		getItem: (key: string) => session.get(key) ?? null,
@@ -210,6 +211,7 @@ it('isolates a copied guest token and only retires the claimed library on sign-i
 		const { recordingScope } = await import('$lib/persistence/namespace');
 		const scope = await recordingScope('anon');
 		expect(scope).not.toBe('guest-parent');
+		expect(request.mock.calls.map(([name]) => name)).not.toContain(parent);
 		expect(await recordingScope('anon')).toBe(scope);
 		setActiveUid('signed-in');
 		await Promise.resolve();

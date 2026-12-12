@@ -368,7 +368,7 @@
 			window.location.href = '/auth';
 		} catch (err) {
 			console.warn('Account deletion error:', err);
-			alert('Failed to delete account. Please try again.');
+			alert('Deletion could not be confirmed. If your account is gone, clear Mankunku site data in this browser to remove local recordings.');
 		}
 	}
 
@@ -905,7 +905,8 @@
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
 										This will permanently delete your account and all associated
 										data including progress, recordings, and settings. This action
-										cannot be undone.
+										cannot be undone. Keep this tab open until deletion finishes. If
+										interrupted, clear Mankunku site data to remove local recordings.
 									</p>
 									<div class="flex gap-2">
 										<button

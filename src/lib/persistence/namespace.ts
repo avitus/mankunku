@@ -409,10 +409,18 @@ interface GuestLibrary {
 }
 let guestScope: Promise<GuestLibrary> | undefined;
 
+async function guestLibraryHeld(token: string): Promise<boolean> {
+	const { held } = await navigator.locks.query();
+	return held?.some(lock => lock.name === 'mankunku-freestyle-takes:guest-' + token) ?? false;
+}
+
 /** A copied sessionStorage token is a candidate, not proof of ownership.
  * The document holds its lock until navigation or sign-in. */
-function claimGuestLibrary(): Promise<GuestLibrary> {
-	const candidate = sessionStorage.getItem(GUEST_TAKES_KEY) ?? crypto.randomUUID();
+async function claimGuestLibrary(): Promise<GuestLibrary> {
+	const stored = sessionStorage.getItem(GUEST_TAKES_KEY);
+	// Requesting a held lock can evict its owner from the back/forward cache.
+	// Query first, then use ifAvailable to cover concurrent claimants.
+	const candidate = stored && !(await guestLibraryHeld(stored)) ? stored : crypto.randomUUID();
 	return new Promise((resolve, reject) => {
 		function claim(token: string): void {
 			const scope = 'guest-' + token;
@@ -455,15 +463,19 @@ function retireGuestLibrary(): void {
 			}).catch(() => {});
 		} else if (token) {
 			const name = 'mankunku-freestyle-takes:guest-' + token;
-			void navigator.locks.request(name, { ifAvailable: true }, lock => {
-				if (lock) indexedDB.deleteDatabase(name);
+			void guestLibraryHeld(token).then(async held => {
+				if (held) return;
+				await navigator.locks.request(name, { ifAvailable: true }, lock => {
+					if (lock) indexedDB.deleteDatabase(name);
+				});
 			}).catch(() => {});
 		}
 	} catch { /* Storage unavailable. */ }
 }
 
 if (typeof window !== 'undefined' && window.addEventListener) {
-	window.addEventListener('pagehide', () => {
+	window.addEventListener('pagehide', event => {
+		if (event.persisted) return;
 		void guestScope?.then(library => library.release()).catch(() => {});
 		guestScope = undefined;
 	});
