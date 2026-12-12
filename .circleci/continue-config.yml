@@ -290,6 +290,9 @@ jobs:
       - image: cimg/base:current
     steps:
       - checkout
+      - add_ssh_keys:
+          fingerprints:
+            - "SHA256:EE3+mp97fBRW+P32GUizJAnsX9lPkEeRrmuGudIFDqU"
       - install-supabase-cli
       - run:
           name: Apply pending migrations
@@ -297,6 +300,12 @@ jobs:
             SUPABASE_PROJECT_REF: ynzfliunzejusnlvpeey
           command: |
             set -euo pipefail
+            case "${PUBLIC_SUPABASE_URL:?Missing build backend}" in
+              https://api.mankunkujazz.com)
+                exec bash deploy/app/push-droplet-migrations.sh ;;
+              "https://${SUPABASE_PROJECT_REF}.supabase.co") ;;
+              *) echo "Unrecognized production database target" >&2; exit 1 ;;
+            esac
             # SUPABASE_ACCESS_TOKEN must be set in CircleCI env vars
             # (Project Settings → Environment Variables). Generate one
             # at https://supabase.com/dashboard/account/tokens — give it
