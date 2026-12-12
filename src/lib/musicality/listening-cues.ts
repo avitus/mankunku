@@ -3,6 +3,9 @@
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
+ // The piano answers the sax in the bar after a phrase ends, and stays light under the one busy line.
+ 'keys-answer': [cue(39, 'Sax ends on A♭'), cue(40, 'Piano answers'), cue(53, 'Sax ends on A'), cue(54, 'Piano answers'), cue(61, 'Sax ends on D'), cue(62, 'Piano answers'),
+  cue(76, 'Sax run begins'), cue(77, 'One soft chord', 80), cue(81, 'Sax ends on E'), cue(82, 'Piano answers'), cue(88, 'Sax ends on C'), cue(89, 'Piano answers')],
  // The graded section fills (`sectionMarks: 'graded'`), one guide per style. The fill grows with the change it leads into; a bar that already holds a bigger fill keeps it.
  'marks-swing': [cue(8, 'Two taps'), cue(16, 'Bigger fill'), cue(24, 'Bigger fill'), cue(32, 'Four taps'), cue(40, 'Two taps'), cue(48, 'Three taps'),
   cue(56, 'Three taps'), cue(64, 'Four taps'), cue(72, 'Bigger fill'), cue(80, 'Three taps'), cue(88, 'Bigger fill')],

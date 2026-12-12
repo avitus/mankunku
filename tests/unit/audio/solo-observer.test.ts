@@ -300,6 +300,50 @@ describe('an early reading of the bar still sounding', () => {
 		expect(entering.preview(1.5)).toBeUndefined();
 	});
 
+	it('reports where a phrase ended and on which note, only when asked to', () => {
+		const listening = { ...config, reportReleases: true as const };
+		// Two notes, the second stopping just after beat three (1.1 s), then quiet up to the reading at 1.5 s.
+		const phrase = (time: number) => time < 0.5 ? { midi: 65 } : time < 1.1 ? { midi: 62 } : quietBar;
+		const ended = createSoloObserver(listening);
+		feed(ended, 1.5, phrase);
+		const early = ended.preview(1.5)!;
+		expect(early).toMatchObject({ status: 'active', attackCount: 2 });
+		expect(early.feature!.release!.midi).toBe(62);
+		expect(early.feature!.release!.beat).toBeGreaterThan(2.1);
+		expect(early.feature!.release!.beat).toBeLessThan(2.3);
+		expect(Object.isFrozen(early.feature!.release)).toBe(true);
+		// The same playing without the request says what it always said: a playing soloist, no phrase end.
+		const unasked = createSoloObserver(config);
+		feed(unasked, 1.5, phrase);
+		expect(unasked.preview(1.5)!.feature).not.toHaveProperty('release');
+		expect(unasked.preview(1.5)!.feature).toEqual({ ...early.feature, release: undefined });
+
+		// A phrase that stopped more than a beat ago is still reported, and never as a rest.
+		const long = createSoloObserver(listening);
+		feed(long, 1.5, (time) => time < 0.5 ? { midi: 67 } : quietBar);
+		const stopped = long.preview(1.5)!;
+		expect(stopped.feature!.release).toMatchObject({ midi: 67 });
+		expect(stopped.feature!.release!.beat).toBeCloseTo(1, 0);
+		expect(stopped.feature!.restBeats).toBeLessThan(1);
+		expect(stopped.restBeats).toBeLessThan(1);
+
+		// A gap shorter than a breath is a space between notes.
+		const gap = createSoloObserver(listening);
+		feed(gap, 1.5, (time) => time < 1.35 ? {} : quietBar);
+		expect(gap.preview(1.5)!.feature).not.toHaveProperty('release');
+		// Still playing: no phrase end.
+		const playing = createSoloObserver(listening);
+		feed(playing, 1.5);
+		expect(playing.preview(1.5)!.feature).not.toHaveProperty('release');
+		// A bar with no note of its own has no phrase end to report, whatever was played before it.
+		const before = createSoloObserver(listening);
+		feed(before, 3.5, (time) => time < 1.5 ? {} : quietBar);
+		expect(before.preview(3.5)).toBeUndefined();
+		// The bar's own reading at the bar line never carries one.
+		for (let index = 91; index <= 121; index++) ended.push(frame(index / 60, quietBar));
+		expect(ended.snapshot()[0].feature).not.toHaveProperty('release');
+	});
+
 	it('says nothing without healthy, current input, past the bar line, or when no bar follows', () => {
 		const unavailable = createSoloObserver(config);
 		feed(unavailable, 1.5, (time) => time > 0.5 && time < 0.7 ? { inputAvailable: false } : {});

@@ -228,7 +228,8 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				ppq: transport.PPQ, beatsPerBar: 4, swing: resolveBackingSwing(params.swing, style, params.tempo),
 				sectionMap: params.phrase.sectionMap, performanceForm: params.phrase.performanceForm, ensemble: {},
 				...(terminalArrangement ? { terminalArrangement } : {}) },
-				{ ...releasedBackingOptions(params.instrument, params.performanceEnergySeed), ...(params.sectionMarks ? { sectionMarks: params.sectionMarks } : {}) });
+				{ ...releasedBackingOptions(params.instrument, params.performanceEnergySeed), ...(params.sectionMarks ? { sectionMarks: params.sectionMarks } : {}),
+					...(params.soloistKeys ? { soloistKeys: true as const } : {}) });
 			transport.stop(); transport.position = 0; transport.bpm.value = params.tempo;
 			const recordedChart = params.snareVariation !== undefined ? 'fly-snare-variation' : params.snareReplyTrial ? 'rhythm-reply' : undefined;
 			const trialModule = params.drumSpaceTrial || recordedChart ? await import('./drum-space-trial') : undefined;

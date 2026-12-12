@@ -90,6 +90,8 @@ export interface BounceParams {
 	soloFollowTrial?: import('$lib/musicality/solo-follow-trial').SoloFollowCondition;
 	/** Play the graded section marks under review in place of the released two taps. */
 	sectionMarks?: 'graded';
+	/** Have the keyboard answer the recorded solo's phrase ends and stay in under its dense lines. Under review. */
+	soloistKeys?: true;
 	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
 	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
 	/** Listening guide with a written and audible sax chorus. */

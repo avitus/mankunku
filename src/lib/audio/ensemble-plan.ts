@@ -77,6 +77,13 @@ export interface SoloFeature {
 	 * Optional: without it the band's energy follows the form alone.
 	 */
 	readonly intensity?: number;
+	/**
+	 * The soloist stopped inside the observed bar and has been silent since.
+	 * `beat` counts beats from that bar's downbeat to where the sound stopped and
+	 * `midi` is the last note heard, in concert pitch. Only an early reading of
+	 * the bar still sounding carries one.
+	 */
+	readonly release?: { readonly beat: number; readonly midi: number };
 }
 
 /**
@@ -268,6 +275,11 @@ export interface EnsembleMemory {
 export interface EnsembleWindowInput extends EnsemblePlanInput {
 	/** Actual preceding accepted silence, supplied by the one-bar rolling caller. */
 	readonly pianoSilentBars?: number;
+	/**
+	 * Under a dense solo line the piano keeps one light chord in the bar where
+	 * it would otherwise have played, in place of laying out.
+	 */
+	readonly soloistKeys?: true;
 	/** Every call receives the full known form, not a sliced list of bars. */
 	readonly startBar?: number;
 	readonly endBarExclusive?: number;
@@ -799,7 +811,8 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			reasons.push(`response:${responseWindow}:${owner}`);
 		}
 		if (dense) {
-			piano = boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
+			// A keyboard that listens keeps one chord under the line, in a sparse phrase too. The released one lays out.
+			piano = input.soloistKeys && accompanimentPolicy ? 1 : boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
 			commentary = 0;
 			pianoReason = drumReason = 'soloist_dense';
 			reasons.push('soloist_dense');
@@ -893,12 +906,13 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			? soloistEnergy(structuralEnergy, feature, i, recentBars.at(-1), ceiling, structuralEnding) : undefined;
 		const energy = followed ?? structuralEnergy;
 		if (followed !== undefined) reasons.push(structuralEnding ? 'energy:soloist_release' : 'energy:soloist');
-		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && !sparsePhrase && !dense && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
-			? owner !== 'nobody' && owner !== 'piano' ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
+		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && (dense ? !!input.soloistKeys : !sparsePhrase) && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
+			// The soloist is the foreground of a dense bar: the piano stays under the line as it does under a reply.
+			? dense || (owner !== 'nobody' && owner !== 'piano') ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
 		const backgroundHarmony = harmonicSupport !== undefined && harmonicSupport !== 'ordinary';
 		const rootlessTexture: EnsembleBarPlan['piano']['rootlessTexture'] = structuralPhase ? Object.freeze({
 			request: dense || backgroundHarmony ? 'two' : evidence === 'active' || structuralHead || structuralRelease ? 'three' : 'full',
-			reason: backgroundHarmony ? 'under_response' : dense ? 'dense_soloist' : evidence === 'active' ? 'active_soloist' : structuralHead ? 'melody_support'
+			reason: dense ? 'dense_soloist' : backgroundHarmony ? 'under_response' : evidence === 'active' ? 'active_soloist' : structuralHead ? 'melody_support'
 				: structuralRelease ? 'structural_release' : 'solo_development'
 		}) : undefined;
 		const plan: Draft = {

@@ -4,6 +4,7 @@ import { RHYTHM_REPLY } from './scenarios/rhythm-reply';
 import { BLUES_DRUM_SPACE } from './scenarios/blues-drum-space';
 import { BLUES_LISTENING_BAND, BLUES_SOLO_ARC, SOLO_ARC_CHORUSES } from './scenarios/blues-solo-arc';
 import { RHYTHM_LISTENING_BAND, RHYTHM_SOLO_SETUPS, SETUP_SOLO_CHORUSES } from './scenarios/rhythm-solo-setups';
+import { FLY_KEYS_ANSWER, FLY_LISTENING_BAND, KEYS_ANSWER_CHORUSES } from './scenarios/fly-keys-answer';
 import { SYNTHETIC_SAX_TUNE } from './scenarios/synthetic-sax';
 import { LISTENING_SCENARIOS } from './listening-scenarios';
 import { ALL_CURATED_TUNES } from '$lib/data/tunes';
@@ -118,11 +119,11 @@ function assertSupportedListeningArrangement(tune: Tune): void {
 }
 
 /** Charts played once through as a single solo pass, with no head on either side. */
-const SOLO_STUDIES: ReadonlySet<Tune> = new Set([FOUR_NOTE_EXCHANGE, BLUES_DRUM_SPACE, RHYTHM_REPLY, FLY_SNARE_VARIATION, BLUES_SOLO_ARC, RHYTHM_SOLO_SETUPS]);
+const SOLO_STUDIES: ReadonlySet<Tune> = new Set([FOUR_NOTE_EXCHANGE, BLUES_DRUM_SPACE, RHYTHM_REPLY, FLY_SNARE_VARIATION, BLUES_SOLO_ARC, RHYTHM_SOLO_SETUPS, FLY_KEYS_ANSWER]);
 
 /** Whole performances whose solo choruses are written out and recorded. The sax plays only those. */
 const RECORDED_SOLOS = new Map<Tune, readonly (readonly Note[])[]>([
-	[BLUES_LISTENING_BAND, SOLO_ARC_CHORUSES], [RHYTHM_LISTENING_BAND, SETUP_SOLO_CHORUSES]
+	[BLUES_LISTENING_BAND, SOLO_ARC_CHORUSES], [RHYTHM_LISTENING_BAND, SETUP_SOLO_CHORUSES], [FLY_LISTENING_BAND, KEYS_ANSWER_CHORUSES]
 ]);
 
 function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptions): ListeningTuneSession {

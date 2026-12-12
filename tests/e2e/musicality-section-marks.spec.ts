@@ -11,8 +11,8 @@ test('the section-fill guides show the graded fills in each style and compare th
 	await seedOnboardedAnonymous(page);
 	await stubCdnInstrumentSamples(page);
 	await page.setViewportSize({ width: 1280, height: 850 });
-	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	// A later guide is the one the desk opens first. This one loads from its own link.
+	await page.goto('/musicality#guide-marks-swing');
 	await expect(page.getByTestId('listening-tune')).toHaveValue('ls-rhythm-changes');
 	const guide = page.getByRole('region', { name: 'Section fills guide' });
 	await expect(guide).toContainText('Follow the drummer\'s fill at the end of each section.');

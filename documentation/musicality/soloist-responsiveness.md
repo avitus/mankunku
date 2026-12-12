@@ -83,9 +83,35 @@ The listening guide for the Blues below uses the same engine, so its chorus ends
 
 To render the tenor recording again after a change to the written solo, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium --grep "rhythm-solo-setups"` and copy the recovered WAV to `static/musicality/rhythm-solo-setups/tenor.wav`. The recording holds the two solo choruses. The player places it after the head.
 
+## Unreleased · The piano answers the sax at the end of a phrase
+
+On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-keys-answer) directly. The take is Fly Me to the Moon in C at 120 BPM: the head, two choruses of recorded tenor solo and the head again, 128 bars in a little over four minutes, written out four bars to a line. The trio plays the heads alone. Note names here are concert pitch.
+
+**Follow the piano in the bar after each sax phrase ends.** The sax solos from bar 33 to bar 96 and leaves a breath after every phrase: its last note stops by beat three, and it stays out until beat four of the next bar. Five times the piano answers in that breath, with one or two short chords at the top of the bar and the sax's last note on top.
+
+| Sax ends | Piano answers | What to hear |
+| --- | --- | --- |
+| bar 39, on A♭ (the G♯ of E7) | bar 40, beats one and two | A minor does not hold that note, so the piano puts the G below it on top |
+| bar 53, on A | bar 54, beats one and two | A on top of both chords |
+| bar 61, on D | bar 62, beat one and the "and" of two | D on top of both chords |
+| bar 81, on a high E | bar 82, beat one | E on top, after the run |
+| bar 88, on C | bar 89, beat one | C on top |
+
+The other nine breaths (bars 35, 43, 49, 57, 66, 70, 74, 85 and 92) are left alone. The piano never answers two breaths in a row, and it does not answer in the last bar of a section, where the drummer has the fill.
+
+**Then follow the piano under the run.** From bar 76 to bar 80 the sax plays eighth notes without a rest. From bar 77 the piano drops to one soft two-note chord on beat one of each bar. It stays that light in bar 81, where the run lands, and answers the high E in bar 82.
+
+**Hear the 0.48.0 band** plays the same recording to the band of 0.48.0. That band hears the sax too and follows its level, but its piano does not answer: it carries on comping through bars 40, 54, 62, 82 and 89, and it stops playing from bar 77 to bar 81. The two takes are the same notes up to bar 39. After the first answer the piano's voice leading has its own history, so its chords differ in other bars as well. **Hear the piano answer** returns to the first take.
+
+Questions for the listener: does the answer sound like a reply to the sax, or like an interruption? Is one answer in three the right amount? Is the answer too loud or too quiet beside the comping? Does the single soft chord hold the harmony under the run, or does the piano now sound too thin there?
+
+Known limits of this take. The band hears bar 68 as busier than it is (seven attacks for four written notes), so bar 69 gets the one soft chord as well. The sampled sax rings for about a third of a second after a held note, so the written phrases end on a one-beat note; a phrase that ends on a long note, or after beat three, is heard too late to answer at this tempo.
+
+To render the tenor recording again after a change to the written solo, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium --grep "fly-keys-answer"` and copy the recovered WAV to `static/musicality/fly-keys-answer/tenor.wav`.
+
 ## Unreleased · The section fill grows with the change it leads into
 
-On [/musicality](/musicality), select **Load latest guide** and press **Listen**, or open the [marked score](/musicality#guide-marks-swing) directly. There is no soloist on these takes. Each is a whole tune played by the trio, written out four bars to a line, and the only thing to follow is the drummer's short fill in the last bar of each section.
+Open the [marked score](/musicality#guide-marks-swing) and press **Listen**, or select **Load section fills guide** under **Detailed listening tools**. There is no soloist on these takes. Each is a whole tune played by the trio, written out four bars to a line, and the only thing to follow is the drummer's short fill in the last bar of each section.
 
 **Swing: Rhythm Changes, 160 BPM.** Listen to the snare at the end of bars 8 and 40: two soft taps on beat four, into a repeat of the A section. At the end of bars 48, 56 and 80 there are three taps, starting on the "and" of three, into and out of the bridge. At the end of bars 32 and 64 there are four taps across beats three and four, into the next chorus. Bars 16, 24, 72 and 88 already hold a bigger fill, so nothing is added there. **Hear the released band** plays the same take with the two-tap fill at every one of those bars.
 

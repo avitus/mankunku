@@ -14,12 +14,14 @@ export interface DrumSpaceDecision {
 }
 
 /** Measure the fixed recording during setup. Release each frame to the observer only after it sounds. */
-export async function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number, tempo: number = DRUM_SPACE_RECIPE.tempo) {
+export async function createDrySoloReader(pcm: Float32Array, sampleRate: number, sessionId: string, totalBars: number, tempo: number = DRUM_SPACE_RECIPE.tempo,
+	/** Have the early reading of a bar say where the sax stopped, and on which note. */
+	reportReleases = false) {
 	const size = 4096;
 	const frame = new Float32Array(size);
 	const detector = PitchDetector.forFloat32Array(size);
 	const stabilizer = createOctaveStabilizer();
-	const observer = createSoloObserver({ sessionId, tempo, beatsPerBar: 4, totalBars });
+	const observer = createSoloObserver({ sessionId, tempo, beatsPerBar: 4, totalBars, ...(reportReleases ? { reportReleases: true as const } : {}) });
 	const hop = Math.round(sampleRate / 60);
 	const frames: { time: number; rms: number; midi: number | null; clarity: number }[] = [];
 	for (let end = size; end <= pcm.length; end += hop) {
@@ -71,7 +73,7 @@ export function makeDrumSpace(bar: RollingBackingBar, windows: readonly SoloObse
 	return { played, decision };
 }
 
-export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply' | 'fly-snare-variation' | 'blues-solo-arc' | 'rhythm-solo-setups') {
+export async function prepareRecordedTenor(context: AudioContext, destination: AudioNode, chart: 'blues-drum-space' | 'rhythm-reply' | 'fly-snare-variation' | 'blues-solo-arc' | 'rhythm-solo-setups' | 'fly-keys-answer') {
 	const response = await fetch('/musicality/' + chart + '/tenor.wav');
 	if (!response.ok) throw new Error('The sax recording could not be loaded.');
 	const buffer = await context.decodeAudioData(await response.arrayBuffer());

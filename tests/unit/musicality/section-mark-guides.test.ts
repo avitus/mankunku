@@ -38,8 +38,9 @@ const snareBeats = (bar: RollingBackingBar, index: number) => bar.drumEvents.fil
 	.map(event => Number((event.absBeat - index * 4).toFixed(3)));
 
 describe('the section-mark listening guides', () => {
-	it('opens on the Swing guide, and offers one guide per style', () => {
-		expect(latestListeningGuide).toBe('marks-swing');
+	it('offers one guide per style, and is no longer the guide the desk opens first', () => {
+		expect(latestListeningGuide).not.toBe('marks-swing');
+		expect(Object.keys(listeningGuides)).toContain('marks-swing');
 		expect(IDS.map(id => SECTION_MARK_GUIDES[id].style).sort()).toEqual(Object.keys(BACKING_STYLES).sort());
 		expect(isSectionMarkGuide('soloist-setups')).toBe(false);
 		for (const id of IDS) expect(isSectionMarkGuide(id)).toBe(true);

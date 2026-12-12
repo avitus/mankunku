@@ -1,5 +1,6 @@
 import { SOLO_ARC_BARS, SOLO_ARC_RECIPE } from './scenarios/blues-solo-arc';
 import { SETUP_SOLO_BARS, SETUP_SOLO_RECIPE } from './scenarios/rhythm-solo-setups';
+import { KEYS_ANSWER_BARS, KEYS_ANSWER_RECIPE } from './scenarios/fly-keys-answer';
 import { createDrySoloReader, prepareRecordedTenor } from './drum-space-trial';
 import type { SoloObservationWindow } from '$lib/audio/solo-observer';
 
@@ -15,11 +16,17 @@ export type SoloFollowCondition = 'following' | 'form-only';
  */
 export const SOLO_FOLLOW_INPUT_GAIN = 4;
 
-/** The recorded solos a band can follow, by the listening guide that plays them. */
-export const FOLLOW_SOLOS = {
+/**
+ * The recorded solos a band can follow, by the listening guide that plays them.
+ * `releases` has the listener report where each phrase ends and on which note,
+ * for the piano to answer.
+ */
+export const FOLLOW_SOLOS: Readonly<Record<'keys-answer' | 'soloist-follow' | 'soloist-setups',
+	{ readonly chart: 'fly-keys-answer' | 'blues-solo-arc' | 'rhythm-solo-setups'; readonly tempo: number; readonly bars: number; readonly releases?: true }>> = {
+	'keys-answer': { chart: 'fly-keys-answer', tempo: KEYS_ANSWER_RECIPE.tempo, bars: KEYS_ANSWER_BARS, releases: true },
 	'soloist-follow': { chart: 'blues-solo-arc', tempo: SOLO_ARC_RECIPE.tempo, bars: SOLO_ARC_BARS },
 	'soloist-setups': { chart: 'rhythm-solo-setups', tempo: SETUP_SOLO_RECIPE.tempo, bars: SETUP_SOLO_BARS }
-} as const;
+};
 export type FollowSolo = keyof typeof FOLLOW_SOLOS;
 
 export interface SoloFollowHeard {
@@ -29,6 +36,8 @@ export interface SoloFollowHeard {
 	readonly intensity?: number;
 	/** Heard before the bar had finished, in time for the very next bar. */
 	readonly early?: true;
+	/** The sax stopped in this bar: the beat it stopped on and its last note, concert MIDI. */
+	readonly release?: { readonly beat: number; readonly midi: number };
 }
 
 /** Put the recorded solo where it sounds in a longer performance, with silence before it. */
@@ -47,10 +56,10 @@ export function placeSolo(pcm: Float32Array, sampleRate: number, tempo: number, 
  */
 export async function prepareSoloFollowTrial(context: AudioContext, destination: AudioNode, sessionId: string, bars: number,
 	condition: SoloFollowCondition, startBar = 0, solo: FollowSolo = 'soloist-follow') {
-	const { chart, tempo, bars: soloBars } = FOLLOW_SOLOS[solo];
+	const { chart, tempo, bars: soloBars, releases } = FOLLOW_SOLOS[solo];
 	const tenor = await prepareRecordedTenor(context, destination, chart);
 	const heard = tenor.buffer.getChannelData(0).map(sample => sample * SOLO_FOLLOW_INPUT_GAIN), rate = tenor.buffer.sampleRate;
-	const reader = await createDrySoloReader(placeSolo(heard, rate, tempo, startBar), rate, sessionId, bars, tempo);
+	const reader = await createDrySoloReader(placeSolo(heard, rate, tempo, startBar), rate, sessionId, bars, tempo, releases);
 	let delivered = 0;
 	const log: SoloFollowHeard[] = [];
 	return { ...tenor,
@@ -77,7 +86,8 @@ export async function prepareSoloFollowTrial(context: AudioContext, destination:
 			const window = reader.preview(seconds);
 			if (!window || window.barIndex < startBar || window.barIndex >= startBar + soloBars) return;
 			if (observe(window)) log.push({ barIndex: window.barIndex, status: window.status, noteDensity: window.noteDensity,
-				...(window.feature?.intensity !== undefined ? { intensity: window.feature.intensity } : {}), early: true });
+				...(window.feature?.intensity !== undefined ? { intensity: window.feature.intensity } : {}), early: true,
+				...(window.feature?.release ? { release: window.feature.release } : {}) });
 		},
 		heard: (): readonly SoloFollowHeard[] => [...log]
 	};

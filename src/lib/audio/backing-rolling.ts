@@ -24,6 +24,7 @@ import { buildBarInfos } from './backing-generation';
 import { developRhythm, displacedRhythm, rhythmAnswerOpportunity, validRhythmMemory, type RhythmMemory } from './backing-rhythm-memory';
 import { buildPerformanceForm, performanceBarContext, type PerformanceBarContext } from './performance-form';
 import { planPerformanceEnergy } from './performance-energy';
+import { proposeSoloistAnswer, soloistBreath, type SoloistBreathMemory } from './backing-keyboard-soloist-answer';
 import { prepareEnsembleBars, planEnsembleWindow, soloistDense, soloistTouch, type EnsembleBarContext, type EnsembleMemory, type EnsemblePlan, type SoloFeature } from './ensemble-plan';
 import { describeEnsemblePhraseTiming, restoreEnsembleTiming, type EnsemblePhraseTimingTrace } from './ensemble-timing';
 import type { BackingStyle } from '$lib/types/instruments';
@@ -57,6 +58,12 @@ export interface RollingBackingOptions {
  readonly sectionMarks?: true | 'graded';
  /** The form is played round and round, so its last bar leads back to its first. Read by the graded marks only. */
  readonly formLoops?: true;
+ /**
+  * The keyboard listens to the soloist's line. It answers the end of a phrase at the top of the next bar
+  * with the soloist's last note on top, and under a dense line it keeps one light chord in place of laying out.
+  * Swing and Straight, with a solo chorus.
+  */
+ readonly soloistKeys?: true;
  readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
@@ -168,6 +175,7 @@ export interface RollingBackingDefinition {
  readonly sectionMarksVersion?: 1 | 2;
  /** The last bar of the form leads back to its first section and is marked as the top of the form. */
  readonly sectionMarksWrap?: true;
+ readonly soloistKeysVersion?: 1;
  readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
@@ -221,6 +229,8 @@ export interface RollingBackingCheckpoint {
 	readonly pianoAnswer?: PianoAnswerMemory;
 	readonly pianoRecovery?: PianoRecoveryMemory;
 	readonly nativeBalladReply?: NativeBalladReplyMemory;
+	/** Whether the keyboard answered the soloist's last breath. Present only on a score whose keyboard listens for them. */
+	readonly soloistBreath?: SoloistBreathMemory;
 	readonly rhythmMemory?: RhythmMemory;
  readonly melodicMemory?: MelodicMemory;
 }
@@ -336,6 +346,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
   ...(options.sectionMarks === 'graded' && style.coordinatedStyle
     ? { sectionMarksVersion: 2 as const, ...(options.formLoops ? { sectionMarksWrap: true as const } : {}) }
     : options.sectionMarks === true && style.coordinatedStyle === 'swing' ? { sectionMarksVersion: 1 as const } : {}),
+  ...(options.soloistKeys && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo')
+    ? { soloistKeysVersion: 1 as const } : {}),
   ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
     ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
@@ -520,6 +532,8 @@ function validateCheckpoint(score: RollingBackingDefinition, checkpoint: Rolling
 	if (nativeBalladReplyEnabled(score)) validateNativeBalladReply(checkpoint.nativeBalladReply, score, checkpoint.nextBar,
 		checkpoint.piano.recentFigures, checkpoint.drums.previousCompOnsets);
 	else if (checkpoint.nativeBalladReply !== undefined) invalid();
+	const breath = checkpoint.soloistBreath;
+	if (score.soloistKeysVersion ? !breath || breath.version !== 1 || typeof breath.answered !== 'boolean' || Object.keys(breath).length !== 2 : breath !== undefined) invalid();
 	const answerPolicy = !!score.bars[0]?.performanceEnergy && (!score.style || score.style === 'swing' || score.style === 'straight');
 	if (pianoPhraseRecallEnabled(score)) validatePianoPhraseRecall(checkpoint.piano.phraseRecall, score, checkpoint.nextBar, checkpoint.piano.motif);
 	else if (checkpoint.piano.phraseRecall !== undefined) invalid();
@@ -597,7 +611,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		.reduce<SoloFeature | undefined>((latest, feature) => !latest || feature.barIndex > latest.barIndex ||
 			(feature.barIndex === latest.barIndex && feature.observedAtBar >= latest.observedAtBar) ? feature : latest, undefined);
 	let window = planEnsembleWindow({ phraseId: definition.phraseId, tempo: definition.tempo, bars: definition.bars,
-		startBar: bar, endBarExclusive: bar + 1, memory: checkpoint?.ensemble, ...(definition.pianoPresenceVersion ? { pianoSilentBars: checkpoint?.pianoPresence?.silentBars ?? 0 } : {}),
+		startBar: bar, endBarExclusive: bar + 1, memory: checkpoint?.ensemble, ...(definition.soloistKeysVersion ? { soloistKeys: true as const } : {}), ...(definition.pianoPresenceVersion ? { pianoSilentBars: checkpoint?.pianoPresence?.silentBars ?? 0 } : {}),
 		soloFeatures: latest ? [{ ...latest, barIndex: bar }] : [] });
  // A committed partial sustain needs a fresh harmonic entrance, even when
  // optional comping would otherwise leave space. Preserve foreground ownership.
@@ -698,8 +712,18 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 	// an accepted reply or supported keyboard breath reserves local commentary space below.
 	const echoOffsets = definition.keyboardDrumEchoVersion && !bass.memory.pendingLaunch && !bass.events.some(e => e.dominantRiff)
 		? keyboardDrumEchoOffsets(definition, bar, info, feedback, checkpoint?.piano, window.plan.trace[0].soloEvidence) : undefined;
+	// The soloist has stopped and nobody else has this bar: the keyboard may answer.
+	const breath = !!definition.soloistKeysVersion && soloistBreath(latest, bar);
+	const soloistAnswer = breath ? proposeSoloistAnswer({ phraseId: definition.phraseId, seed: definition.bars[bar].pianoPresenceSeed ?? 0, bar,
+		feature: latest, recentFigures: checkpoint?.piano.recentFigures ?? [], afterAnswer: checkpoint?.soloistBreath?.answered ?? false,
+		open: definition.bars[bar].role === 'solo' && feedback?.action !== 'yield' && ensemble.responseOwner === 'nobody' &&
+			!ensemble.coordinatedAccent && !ensemble.setupFor && !ensemble.drums.allowFill && !ensemble.terminalArrangement &&
+			!definition.bars[bar].returningMelodySpace && !definition.bars[bar].isFinalBar && !definition.bars[bar].isSectionFinalBar && !soloistDense(window.plan.trace[0]) &&
+			['ordinary', undefined].includes(ensemble.piano.harmonicSupport) &&
+			!checkpoint?.piano.crossBarReleaseTick && !checkpoint?.piano.commonToneNotes }) : undefined;
 	const pianoInfo = feedback?.action === 'yield'
 		? { ...info, ensemble: { ...ensemble, piano: { ...ensemble.piano, maxAttacks: feedback.effectiveMaxAttacks, ...(ensemble.piano.harmonicSupport ? { harmonicSupport: 'under_drums' as const, rootlessTexture: { request: 'two' as const, reason: 'under_response' as const } } : {}) } } }
+		: soloistAnswer ? { ...info, soloistAnswer }
 		: echoOffsets ? { ...info, drumEchoOffsets: echoOffsets } : info;
 	const answerPolicy = !!feedback && (!definition.style || definition.style === 'swing' || definition.style === 'straight');
 	let piano = realizeRollingPiano(definition, bar, pianoInfo, timing, checkpoint?.piano,
@@ -730,7 +754,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
   createRng(seedFrom(definition.phraseId, current.pianoPresenceSeed ?? 0, bar - phrase.barIndex, 'three-over-four')).chance(.45);
  const realizeDrums = (pianoResult: typeof piano) => {
 	 const compOnsets = pianoResult.events.map(event => event.absBeat - bar*4);
-   const drumEcho = pianoResult.trace.reason === 'drum_echo';
+   // The keyboard is making a statement of its own; the drummer keeps time under it.
+   const drumEcho = pianoResult.trace.reason === 'drum_echo' || pianoResult.trace.reason === 'soloist_answer';
    const openSolo = !drumEcho && definition.rideTripletVersion && solo && (!followsSolo || !rhythmAnswerOpportunity(answerSeed, bar)) && !pianoResult.answer && !bass.memory.pendingLaunch &&
     !soloistDense(window.plan.trace[0]);
 	 const planned = planDrumPhraseBar({
@@ -861,7 +886,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		}
 	}
 	const terminalAccepted = terminalDecision?.status === 'accepted';
- const sustained = !terminalAccepted && piano.trace.reason !== 'drum_echo' && piano.trace.reason !== 'drum_reply' && piano.trace.reason !== 'native_drum_reply' ? sustainAcrossBar(definition,bar,pianoInfo,piano.events,checkpoint?.piano.crossBarReleaseTick) : undefined;
+ const sustained = !terminalAccepted && piano.trace.reason !== 'soloist_answer' && piano.trace.reason !== 'drum_echo' && piano.trace.reason !== 'drum_reply' && piano.trace.reason !== 'native_drum_reply' ? sustainAcrossBar(definition,bar,pianoInfo,piano.events,checkpoint?.piano.crossBarReleaseTick) : undefined;
  if (sustained) {
   const held=sustained.at(-1)!;
   piano = {...piano, events:[...piano.events.slice(0,-1),...sustained],
@@ -881,7 +906,7 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 	let melodicMemory: MelodicMemory | undefined;
 	let rhythmMemory: RhythmMemory | undefined;
 	if (definition.rhythmMemoryVersion) {
-		const eligible = solo && piano.trace.reason !== 'drum_echo' && !terminalAccepted && recovery?.action !== 'space' && !drums.bar.cushioning && !ensemble.setupFor && !ensemble.coordinatedAccent &&
+		const eligible = solo && piano.trace.reason !== 'soloist_answer' && piano.trace.reason !== 'drum_echo' && !terminalAccepted && recovery?.action !== 'space' && !drums.bar.cushioning && !ensemble.setupFor && !ensemble.coordinatedAccent &&
 			!ensemble.terminalArrangement && !current.isChorusFinalBar && !ensemble.drums.allowFill &&
 			ensemble.responseOwner === 'nobody' && !piano.answer && !nativeReply && !bass.memory.pendingLaunch &&
 			!soloistDense(window.plan.trace[0]) &&
@@ -982,7 +1007,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		}
 	}
 	const contents: Omit<RollingBackingCheckpoint, 'checkpointId'> = { version: 1, sessionId: definition.sessionId, fingerprint: definition.fingerprint,
-		nextBar: bar + 1, ...(melodicMemory ? { melodicMemory } : {}), ...(rhythmMemory ? { rhythmMemory } : {}), ...(definition.pianoPresenceVersion ? { pianoPresence: { version: 1 as const, silentBars: piano.events.length ? 0 : (checkpoint?.pianoPresence?.silentBars ?? 0) + 1,
+		nextBar: bar + 1, ...(definition.soloistKeysVersion ? { soloistBreath: { version: 1 as const,
+			answered: breath ? piano.trace.reason === 'soloist_answer' : checkpoint?.soloistBreath?.answered ?? false } } : {}), ...(melodicMemory ? { melodicMemory } : {}), ...(rhythmMemory ? { rhythmMemory } : {}), ...(definition.pianoPresenceVersion ? { pianoPresence: { version: 1 as const, silentBars: piano.events.length ? 0 : (checkpoint?.pianoPresence?.silentBars ?? 0) + 1,
 			lastSoundingEndTick: piano.events.length ? Math.max(...piano.events.map(event => parseInt(event.time, 10) + event.duration * definition.tempo / 60 * definition.ppq)) : checkpoint?.pianoPresence?.lastSoundingEndTick ?? null } } : {}), ...(nativeBalladReplyEnabled(definition) ? { nativeBalladReply: advanceNativeBalladReplyMemory(definition, bar,
 			checkpoint?.nativeBalladReply, terminalAccepted ? null : captureNativeBalladColor(info, drums.bar, drumEvents), !!nativeReply) } : {}), ...(answerPolicy ? { pianoRecovery: { version: 1 as const, previousAnswer: piano.answer ? { barIndex: bar, attack: { ...piano.answer.attack, notes: [...piano.answer.attack.notes] } } : null }, pianoAnswer: { version: 1 as const, lastAnswerBar: piano.answer ? bar : checkpoint?.pianoAnswer?.lastAnswerBar ?? null } } : {}), ensemble: window.memory, piano: piano.memory, bass: bass.memory, drums: drums.memory, timing: timingTrace,
 		...(feedback ? { feedback: { version: 1 as const, previousDrumStatement: captureDrumStatement(drums.bar, drumEvents),

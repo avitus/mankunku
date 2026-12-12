@@ -9,7 +9,9 @@ for (const [chart, duration, tempo] of [['blues-drum-space', 24.5, 120], ['rhyth
 	// 36 bars at 132 BPM last 65.5 s; the long final note rings a little past them.
 	['blues-solo-arc', 66.5, 132],
 	// 64 bars at 168 BPM last 91.4 s.
-	['rhythm-solo-setups', 92.5, 168]] as const)
+	['rhythm-solo-setups', 92.5, 168],
+	// 64 bars at 120 BPM last 128 s.
+	['fly-keys-answer', 129, 120]] as const)
 test('capture the sampled ' + chart + ' solo on its audio clock', async ({ page }, info) => {
 	test.setTimeout(300_000);
 	await seedOnboardedAnonymous(page);

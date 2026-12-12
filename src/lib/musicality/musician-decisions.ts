@@ -954,6 +954,19 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 		bassCard.detail = `The upright plays ${bass.map(note => noteName(note.midi)).join('–')} on one, three and four.`;
 		bassCard.evidence.push('S12 · B3 · S13 · B15 · B27');
 	}
+	const saxAnswer = piano.filter(chord => chord.soloistAnswer);
+	if (motif?.reason === 'soloist_answer' && saxAnswer.length) {
+		const heard = saxAnswer[0].soloistAnswer!;
+		pianoCard.action = 'Answer the sax';
+		pianoCard.detail = `The sax stopped on ${noteName(heard.heardMidi)} in performed bar ${heard.fromBar + 1}. ` +
+			`${saxAnswer.length === 1 ? 'One chord answers' : 'Two short chords answer'} with ${noteName(heard.topMidi)} on top` +
+			`${heard.exact ? '.' : ', the nearest note this chord holds.'}`;
+		pianoCard.evidence.push(`Sax phrase ended at beat ${(heard.releaseBeat + 1).toFixed(1)} of bar ${heard.fromBar + 1}`);
+	}
+	if (plan?.piano.harmonicSupport === 'under_response' && plan.piano.rootlessTexture?.reason === 'dense_soloist' && piano.length) {
+		pianoCard.action = 'Stay light under the sax';
+		pianoCard.detail = 'One soft two-note chord keeps the harmony while the sax plays a busy line.';
+	}
 	if (motif?.reason === 'drum_echo' && sourceMatches && source?.hits.length === 2 && piano.length === 2 &&
 		source.hits.every(hit => piano.some(chord => chord.absBeat === hit.absBeat + beatsPerBar))) {
 		pianoCard.action = 'Echo the drummer’s rhythm';
