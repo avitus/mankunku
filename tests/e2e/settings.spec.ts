@@ -19,6 +19,7 @@ test.describe('settings persistence', () => {
 		await expect(help.getByRole('button', { name: 'Reset tour history' })).toBeVisible();
 		await help.getByText('Practice history', { exact: true }).click();
 		await help.getByRole('button', { name: 'Reset practice history' }).click();
+		await expect(help.getByText(/Saved Freestyle takes will remain/)).toBeVisible();
 		await help.getByRole('button', { name: 'Cancel' }).click();
 		await expect(help.getByRole('button', { name: 'Reset practice history' })).toBeVisible();
 	});

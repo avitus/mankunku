@@ -779,7 +779,7 @@
 							{#if showResetConfirm}
 								<div use:scrollIntoView>
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
-										This will erase all progress, scores, and session history. This cannot be undone.
+										This will permanently erase practice progress, scores and session history. Saved Freestyle takes will remain in this browser. To remove them, use Delete take in Freestyle.
 										{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
 									</p>
 									<div class="flex gap-2">
@@ -797,7 +797,7 @@
 											}}
 											class="rounded-lg bg-[var(--color-error)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-80 transition-opacity"
 										>
-											Yes, Reset Everything
+											Yes, Reset Practice History
 										</button>
 										<button
 											onclick={() => {
@@ -905,10 +905,11 @@
 							{#if showDeleteConfirm}
 								<div use:scrollIntoView>
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
-										This will permanently delete your account and all associated
-										data including progress, recordings, and settings. This action
-										cannot be undone. Keep this tab open until deletion finishes. If
-										interrupted, clear Mankunku site data to remove local recordings.
+										This permanently deletes your account and cloud data. Keep this tab open
+										until deletion finishes so this browser can remove local recordings.
+										To remove Freestyle takes from other browsers or devices, clear Mankunku
+										site data in each browser profile where you recorded. If deletion is
+										interrupted, clear site data here too.
 									</p>
 									<div class="flex gap-2">
 										<button

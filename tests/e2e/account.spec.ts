@@ -41,6 +41,7 @@ test.describe('account section (authed)', () => {
 		});
 		const cancelBtn = signedInPage.getByRole('button', { name: /^cancel$/i });
 		await expect(confirmBtn).toBeVisible();
+		await expect(signedInPage.getByText(/site data in each browser profile/)).toBeVisible();
 		await expect(cancelBtn).toBeVisible();
 
 		// Cancel collapses back to the entry-point state

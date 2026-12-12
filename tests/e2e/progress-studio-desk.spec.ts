@@ -67,6 +67,7 @@ test('overview survives keyboard view changes and cancelling reset preserves his
 	await page.getByRole('tab', { name: 'Progress', exact: true }).click();
 	await page.getByRole('button', { name: 'Reset Progress', exact: true }).click();
 	await expect(page.getByText('This will erase all progress. Are you sure?')).toBeVisible();
+	await expect(page.getByText(/Saved Freestyle takes will remain/)).toBeVisible();
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(page.getByText('This will erase all progress. Are you sure?')).not.toBeVisible();
 	await page.reload();

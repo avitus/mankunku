@@ -1029,7 +1029,7 @@
 			{#if cloudResetPending}<p role="status" class="text-sm">Cloud workout deletion is pending. Keep this device online to finish syncing.</p>{/if}
 			{#if showResetConfirm}
 				<p class="mb-2 text-sm text-[var(--color-error-text)]">
-					This will erase all progress. Are you sure?
+					This will erase all progress. Are you sure? Saved Freestyle takes will remain in this browser. To remove them, use Delete take in Freestyle.
 					{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
 				</p>
 				<div class="flex justify-center gap-2">
