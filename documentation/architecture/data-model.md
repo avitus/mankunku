@@ -746,7 +746,11 @@ deletion takes effect when the server first receives the request. The server
 retains the request ID so a delayed retry cannot repeat the deletion.
 Historical workouts without a generation belong to the initial generation.
 
-Daily scores use a separate upload timestamp. The reset rejects batches
+Daily scores use a separate upload timestamp. An invoker trigger checks
+ownership before the private reset lookup for inserts and updates. Trusted
+roles with BYPASSRLS retain maintenance access. A direct update that already
+holds a row lock fails with SQLSTATE 40001 if another transaction holds the
+player lock, avoiding a deadlock with a reset. The reset rejects batches
 started before the cutoff. A later batch from another device can still
 restore daily totals and workout score contributions from its local history.
 This does not restore the detailed admin reports. Discarding every older

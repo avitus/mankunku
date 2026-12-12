@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(15);
+SELECT plan(19);
 CREATE TEMP TABLE players AS SELECT gen_random_uuid() AS a, gen_random_uuid() AS b;
 INSERT INTO auth.users(id) SELECT a FROM players UNION ALL SELECT b FROM players;
 GRANT SELECT ON players TO authenticated;
@@ -75,5 +75,19 @@ UPDATE public.daily_summaries SET lick_slices='[{"workout":"b","progression":"bl
 SELECT ok((SELECT avg_overall=0.5 AND avg_pitch=0.5 AND avg_rhythm=0.5 AND session_count=2
   AND grades->>'perfect'='1' AND grades->>'tryAgain'='1' FROM public.daily_summaries WHERE date='2025-06-19'),
   'scores follow the union of independently recorded workouts');
+SELECT set_config('request.jwt.claim.sub', (SELECT b::text FROM players), true);
+SELECT throws_ok($$UPDATE public.daily_summaries SET updated_at=now()-interval '1 day'
+  WHERE date='2025-06-18'$$,'40001','Daily upload predates reset','direct updates respect the daily cutoff');
+SELECT set_config('request.jwt.claim.sub', (SELECT a::text FROM players), true);
+SELECT throws_ok($$INSERT INTO public.daily_summaries(user_id,date,updated_at)
+  SELECT b,'2025-06-21',now()-interval '1 day' FROM players$$,
+  '42501','Daily summary owner mismatch','ownership is checked before the reset cutoff');
+SELECT throws_ok($$UPDATE public.daily_summaries SET user_id=(SELECT b FROM players)
+  WHERE date='2025-06-18'$$,'42501','Daily summary owner mismatch','an update cannot change owner');
+RESET ROLE;
+SELECT lives_ok($$INSERT INTO public.daily_summaries(user_id,date)
+  SELECT a,'2025-06-22' FROM players UNION ALL SELECT b,'2025-06-22' FROM players$$,
+  'trusted maintenance can write for more than one owner');
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;
