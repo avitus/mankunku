@@ -149,6 +149,7 @@ export type DailyLickSlice = {
 	progression: string;
 	attempts: number;
 	minutes: number | null;
+	scores?: { overall: number; pitch: number; rhythm: number; grades: Record<keyof GradeDistribution, number> };
 };
 
 /** Compact daily summary — persists indefinitely, never pruned */

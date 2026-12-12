@@ -30,5 +30,5 @@ export const DELETE: RequestHandler = async ({ locals }) => {
 		return json({ error: 'Failed to delete account. Please try again.' }, { status: 500 });
 	}
 
-	return json({ success: true });
+	return json({ success: true, deletedUserId: user.id });
 };

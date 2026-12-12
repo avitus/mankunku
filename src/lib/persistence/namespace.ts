@@ -352,6 +352,9 @@ export function nsKey(key: string): string {
  */
 export function setActiveUid(uid: string | null): void {
 	const norm = uid && uid.length ? uid : ANON;
+	if (norm !== ANON && hasSessionStorage()) {
+		try { sessionStorage.removeItem(GUEST_TAKES_KEY); } catch { /* Storage unavailable. */ }
+	}
 	_cachedUid = norm;
 	rawSet(ACTIVE_KEY, JSON.stringify(norm));
 }
@@ -400,6 +403,16 @@ export function clearNamespace(uid: string): boolean {
 // leftover anon data must never be adopted. Trust is proven by a per-tab
 // sessionStorage token set the first time THIS tab writes anon data — it dies
 // with the tab, so a fresh tab (a different person) never inherits it.
+
+const GUEST_TAKES_KEY = ROOT + '__guest-takes';
+
+/** Guests share neither a recording library nor an account identifier across sessions. */
+export function recordingScope(uid: string): string {
+	if (uid !== ANON) return uid;
+	const token = sessionStorage.getItem(GUEST_TAKES_KEY) ?? crypto.randomUUID();
+	sessionStorage.setItem(GUEST_TAKES_KEY, token);
+	return 'guest-' + token;
+}
 
 const ANON_TRUST_KEY = ROOT + '__anon-session';
 

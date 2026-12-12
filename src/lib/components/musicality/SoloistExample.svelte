@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { mixAudio } from '$lib/audio/media-playback';
 	import { onDestroy } from 'svelte';
 	import { midiToNoteName } from '$lib/music/intervals';
 	import example from '$lib/musicality/soloist-example.json';
@@ -77,7 +78,7 @@
 		</label>
 	</div>
 	{#key version}
-		<audio bind:this={audio} controls preload="metadata" aria-label={versions[version]}
+		<audio use:mixAudio bind:this={audio} controls preload="metadata" aria-label={versions[version]}
 			src={'/musicality/soloist-v1/' + version + '.mp3'}
 			onloadedmetadata={event => {
 				event.currentTarget.currentTime = pendingSeek ?? 0;

@@ -55,8 +55,9 @@ export function placeSolo(pcm: Float32Array, sampleRate: number, tempo: number, 
  * handed only the bars of the solo.
  */
 export async function prepareSoloFollowTrial(context: AudioContext, destination: AudioNode, sessionId: string, bars: number,
-	condition: SoloFollowCondition, startBar = 0, solo: FollowSolo = 'soloist-follow') {
+	condition: SoloFollowCondition, startBar = 0, solo: FollowSolo = 'soloist-follow', playbackTempo = FOLLOW_SOLOS[solo].tempo) {
 	const { chart, tempo, bars: soloBars, releases } = FOLLOW_SOLOS[solo];
+	if (playbackTempo !== tempo) throw new Error(`This recorded sax guide requires ${tempo} BPM.`);
 	const tenor = await prepareRecordedTenor(context, destination, chart);
 	const heard = tenor.buffer.getChannelData(0).map(sample => sample * SOLO_FOLLOW_INPUT_GAIN), rate = tenor.buffer.sampleRate;
 	const reader = await createDrySoloReader(placeSolo(heard, rate, tempo, startBar), rate, sessionId, bars, tempo, releases);

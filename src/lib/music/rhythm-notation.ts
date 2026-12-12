@@ -370,6 +370,11 @@ export interface RhythmGroup {
  */
 export function rhythmGroups(notes: readonly Note[], meter: [number, number]): RhythmGroup[] {
 	const result: RhythmGroup[] = [];
+	const shortest = new Map<number, Fraction>();
+	for (const note of notes) {
+		const group = Math.floor(fractionToFloat(note.offset) * 2 + 1e-9);
+		shortest.set(group, shorterFraction(shortest.get(group) ?? note.duration, note.duration));
+	}
 	const barLength = meter[0] / meter[1];
 	for (let i = 0; i < notes.length;) {
 		const note = notes[i], at = fractionToFloat(note.offset);
@@ -379,7 +384,8 @@ export function rhythmGroups(notes: readonly Note[], meter: [number, number]): R
 		const triplet = getTripletBase(note.duration) !== null;
 		if (triplet) {
 			let end = at + fractionToFloat(note.duration);
-			while (j < notes.length) {
+			// abcjs accepts a single digit for the explicit tuplet count.
+			while (j < notes.length && j - i < 9) {
 				const next = notes[j], nextAt = fractionToFloat(next.offset), base = getTripletBase(next.duration);
 				// Close at a regular metrical span (three eighth triplets = one
 				// beat, three quarter triplets = two), not an arbitrary note count.
@@ -393,7 +399,7 @@ export function rhythmGroups(notes: readonly Note[], meter: [number, number]): R
 			}
 		}
 		const previous = notes[i - 1];
-		const beamLength = previous ? getBeamGroupDuration(meter, shorterFraction(note.duration, previous.duration)) : 0;
+		const beamLength = previous ? getBeamGroupDuration(meter, shortest.get(Math.floor(at * 2 + 1e-9))!) : 0;
 		const previousAt = previous ? fractionToFloat(previous.offset) : 0;
 		const sameBar = previous && Math.floor(previousAt / barLength + 1e-9) === bar;
 		const breakBeam = !!sameBar && (note.beamFromPrevious === 'break' || (note.beamFromPrevious !== 'join' &&

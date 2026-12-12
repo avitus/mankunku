@@ -496,7 +496,7 @@ workflows:
             branches:
               only: main
       - db-test:
-          filters: pipeline.parameters.db-changed
+          filters: pipeline.git.branch == "main" or pipeline.parameters.db-changed
       - db-migrate:
           # Gate on `build` (not just `test`) so a failed build can't
           # leave the schema ahead of code that never shipped. Migrations

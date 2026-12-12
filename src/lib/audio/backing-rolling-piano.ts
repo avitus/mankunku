@@ -238,7 +238,13 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 		// The soloist has stopped: answer at the top of the bar. Chords the bar
 		// already had from its middle on stay, so the harmony keeps its support.
 		if (soloistAnswer) {
-			hits = [...soloistAnswer.hits.map(hit => ({ ...hit })), ...hits.filter(hit => hit.b >= SOLOIST_ANSWER_POLICY.windowBeats)].slice(0, budget);
+			const support = hits.filter(hit => hit.b >= SOLOIST_ANSWER_POLICY.windowBeats).slice(0, budget);
+			const changesHarmony = score.harmony.some(segment => {
+				const offset = fractionToFloat(segment.startOffset) * 4 - bar * 4;
+				return offset >= SOLOIST_ANSWER_POLICY.windowBeats && offset < 4;
+			});
+			const reply = soloistAnswer.hits.slice(0, changesHarmony ? budget - support.length : budget);
+			hits = [...reply.map(hit => ({ ...hit })), ...support].slice(0, budget);
 			development = undefined; answerFigureId = undefined; transform = 'fallback'; shift = 0; reason = 'soloist_answer';
 			if (motif.sourceBar === bar) motif = { startBar: phraseStart, sourceId: null, shift: 0, repeat: false };
 		}

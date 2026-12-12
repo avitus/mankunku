@@ -173,3 +173,16 @@ it('cancels waiting and stalled samples immediately without starting another cod
 	expect(fetch).toHaveBeenCalledTimes(7);
 	expect(vi.getTimerCount()).toBe(0);
 });
+
+it('keeps stalled storage reads inside the six transfer limit and rejects the queue', async () => {
+	vi.useFakeTimers();
+	const bank = { ...preset, groups: [{ regions: Array.from({ length: 20 }, (_, i) => ({ sample: 'note-' + i })) }] };
+	const response = { status: 200, arrayBuffer: async () => new ArrayBuffer(1) };
+	const fetch = vi.fn(() => new Promise<typeof response>(() => {})).mockResolvedValueOnce(response);
+	const context = { decodeAudioData: async () => buffer } as unknown as BaseAudioContext;
+	const loader = createBackingSampleLoader(context, { fetch } as unknown as Storage);
+	const failed = expect(loader.load(bank)).rejects.toThrow(/No playable sample/);
+	await vi.advanceTimersByTimeAsync(15_000);
+	await failed;
+	expect(fetch).toHaveBeenCalledTimes(7);
+});

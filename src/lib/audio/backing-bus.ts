@@ -1,6 +1,6 @@
 import type { BackingInstrument, BackingStyle } from '$lib/types/instruments';
 import { backingKeyboardTrim } from './backing-keyboard-level';
-import { BACKING_BASE_TRIMS, BACKING_BUS_COMPRESSOR, BACKING_PANS, ROOM_RETURN_GAIN, ROOM_SENDS, type BackingMixLevels, type DrumFamily } from './backing-mix';
+import { BACKING_BASE_TRIMS, BACKING_BUS_COMPRESSOR, BACKING_PANS, DRUM_FAMILIES, ROOM_RETURN_GAIN, ROOM_SENDS, type BackingMixLevels, type DrumFamily } from './backing-mix';
 import { backingOutputGain, connectBackingOutput } from './backing-output';
 import { BACKING_INPUT_REFERENCE } from './mixer-policy';
 
@@ -25,7 +25,7 @@ export function createBackingBus(context: BaseAudioContext, destination: AudioNo
 	const drums = context.createGain();
 	drums.connect(input);
 	const pans = {} as Record<DrumFamily, StereoPannerNode>;
-	for (const family of ['kick', 'snare', 'cymbals'] as const) {
+	for (const family of DRUM_FAMILIES) {
 		const pan = context.createStereoPanner();
 		pan.pan.value = BACKING_PANS[family];
 		pan.connect(drums);
@@ -46,7 +46,7 @@ export function createBackingBus(context: BaseAudioContext, destination: AudioNo
 			node.buffer = impulse;
 			node.connect(room);
 			convolver = node;
-			for (const key of ['bass', 'comp', 'kick', 'snare', 'cymbals'] as const) {
+			for (const key of ['bass', 'comp', ...DRUM_FAMILIES] as const) {
 				const send = context.createGain();
 				taps[key].connect(send);
 				send.connect(node);

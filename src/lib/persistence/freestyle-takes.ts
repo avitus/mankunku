@@ -1,5 +1,5 @@
 import type { HarmonicSegment } from '$lib/types/music';
-import { getActiveUid } from './namespace';
+import { getActiveUid, recordingScope } from './namespace';
 import { wavHeader } from '$lib/audio/wav';
 
 export type TakeMix = 'Together' | 'Sax' | 'Band';
@@ -31,7 +31,7 @@ export interface FreestyleTake {
 	status: 'partial' | 'ended' | 'complete';
 }
 
-const database = (uid: string) => 'mankunku-freestyle-takes:' + uid;
+const database = (uid: string) => 'mankunku-freestyle-takes:' + recordingScope(uid);
 const maxTakeBytes = 192 * 1024 * 1024;
 const range = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
 
@@ -65,6 +65,10 @@ export function appendTakeChunk(uid: string, take: FreestyleTake, pcm: Int16Arra
 	if (take.frames * 6 > maxTakeBytes) throw new Error('Take size limit reached.');
 	return transaction(uid, ['takes', 'chunks'], 'readwrite', tx => {
 		const takes = tx.objectStore('takes');
+		// Account deletion and append serialize on the same stores across tabs.
+		// Chunk keys are arrays. A string key permanently retires this deleted UID.
+		const erased = tx.objectStore('chunks').get('account-deleted');
+		erased.onsuccess = () => { if (erased.result) tx.abort(); };
 		const previous = takes.get(take.id);
 		previous.onsuccess = () => {
 			const prefix: FreestyleTake | undefined = previous.result;
@@ -107,6 +111,7 @@ export function deleteTake(id: string, uid = getActiveUid()): Promise<void> {
 export function clearFreestyleTakes(uid: string): Promise<void> {
 	return transaction(uid, ['takes', 'chunks'], 'readwrite', tx => {
 		tx.objectStore('chunks').clear();
+		tx.objectStore('chunks').put(true, 'account-deleted');
 		tx.objectStore('takes').clear();
 	});
 }

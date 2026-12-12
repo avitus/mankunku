@@ -43,7 +43,7 @@ test('Steal adds a persistent personal lick and prevents duplicate copies',async
   const collection = page.waitForResponse('**/data/weimar-licks.json');
   await page.goto('/lickbrowser', { waitUntil: 'domcontentloaded' });
   await Promise.all([requested.promise, collection.then(response => response.finished())]);
-  await expect(page.getByRole('status').filter({ hasText: 'Loading collection' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading collection' })).toHaveAttribute('data-waiting-for-notation', 'true');
   await expect(first).toHaveCount(0);
  } finally {
   release.resolve();

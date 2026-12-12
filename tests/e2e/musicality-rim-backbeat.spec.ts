@@ -20,13 +20,13 @@ test('marks and plays a three-bar rim backbeat and its return during Rhythm Chan
  await expect(page.getByTestId('listening-cue').filter({ visible: true })).toContainText('Solo 1 · Bar 10');
  await page.getByTestId('listening-play').click();
  await expect(page.getByTestId('listening-status')).toHaveText('Playing', {timeout: 90_000});
+ await page.getByTestId('listening-score').screenshot({path: info.outputPath('marked-score.png')});
  for (const bar of [42, 43, 44, 58]) {
   await expect(page.locator(`[data-testid="musician-drums"][data-bar-index="${bar - 1}"]`))
    .toContainText('Mark two and four on the rim', {timeout: 155_000});
   await expect(label(bar)).toHaveText('Rim 2 & 4');
   if (bar === 42) {
    await expect(label(45)).toHaveText('Pair ends');
-   await page.getByTestId('listening-score').screenshot({path: info.outputPath('marked-score.png')});
   }
  }
  await expect(page.getByTestId('listening-status')).toHaveText('Take complete', {timeout: 80_000});

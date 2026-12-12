@@ -519,7 +519,7 @@
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
-{#if !detailed || blindTrial || variedGuide || exchangeGuide}
+{#if !detailed || blindTrial || variedGuide || exchangeGuide || followGuide || markGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
   guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : markGuide ? marksPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}

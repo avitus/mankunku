@@ -101,7 +101,7 @@ function barAccumulator(): BarAccumulator {
 }
 
 /** Octave aliases and the first eight harmonic partials, in either direction. */
-function matchesBacking(midi: number, backing: readonly number[]): boolean {
+export function matchesBacking(midi: number, backing: readonly number[]): boolean {
 	return backing.some((note) => {
 		const distance = Math.abs(midi - note);
 		for (let harmonic = 1; harmonic <= 8; harmonic++) {
@@ -376,11 +376,13 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 				// A promoted masked frame is support, never a new independent
 				// anchor: otherwise an uninterrupted mask could renew forever.
 				if (independentPitch) lastTrustedPitchTime = frame.timeSeconds;
+				if (observed.kind === 'pitched' && stable) heardPitch = candidate.midi;
 				if (observed.kind === 'pitched' && stable && lastPitch !== candidate.midi) {
 					bar.attacks = Math.min(128, bar.attacks + 1);
-					lastPitch = heardPitch = candidate.midi;
+					lastPitch = candidate.midi;
 				}
 			} else candidate = null;
+			if (observed.kind === 'backing_ambiguity') heardPitch = null;
 			previous = observed;
 			return completed;
 		},
@@ -400,7 +402,7 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 			const heard = cursor - startSeconds;
 			const policy = SOLO_OBSERVER_POLICY;
 			if (finished || barIndex + 1 >= config.totalBars || !Number.isFinite(availableAtSeconds) ||
-				availableAtSeconds + EPSILON < cursor || availableAtSeconds >= startSeconds + barSeconds ||
+				availableAtSeconds + EPSILON < lastAvailability || availableAtSeconds + EPSILON < cursor || availableAtSeconds >= startSeconds + barSeconds ||
 				availableAtSeconds - cursor > policy.maxFrameGapSeconds + EPSILON ||
 				heard + EPSILON < SOLO_EARLY_READING.minHeardShare * barSeconds) return undefined;
 			// The tests a closed bar passes, applied to the part of this bar that has sounded.
@@ -414,7 +416,7 @@ export function createSoloObserver(input: SoloObserverConfig): SoloObserver {
 			// The soloist stopped inside this bar and has stayed silent up to now. The run of quiet frames
 			// reaches the present by construction: any other frame resets it.
 			const releaseBeat = (cursor - quietRun - startSeconds) / beatSeconds;
-			const release = config.reportReleases && heardPitch !== null && releaseBeat > EPSILON &&
+			const release = config.reportReleases && previous?.kind === 'quiet' && heardPitch !== null && releaseBeat > EPSILON &&
 				quietRun + EPSILON >= SOLO_RELEASE_READING.breathSeconds
 				? Object.freeze({ beat: releaseBeat, midi: heardPitch }) : undefined;
 			// A soloist who has just stopped may be breathing before a pickup. Only a finished bar can call a rest.

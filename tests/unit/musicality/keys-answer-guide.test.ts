@@ -23,6 +23,9 @@ const rate = wav.readUInt32LE(24);
 const stem = Float32Array.from(new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2), n => n / 32768);
 const microphone = stem.map(sample => sample * SOLO_FOLLOW_INPUT_GAIN);
 
+// Each pass analyses the full recorded solo on the CI worker.
+const soloAnalysisTimeout = 60_000;
+
 async function hear(lead = 0.45, releases = true): Promise<SoloFeature[][]> {
 	const reader = await createDrySoloReader(placeSolo(microphone, rate, tempo, soloStart), rate, 'keys-answer', bars.length, tempo, releases);
 	const inSolo = (bar: number) => bar >= soloStart && bar < soloStart + KEYS_ANSWER_BARS;
@@ -122,7 +125,7 @@ describe('the piano-answer listening guide', () => {
 		schedule = await hear();
 		answering = take(seed, schedule);
 		before = take(seed, schedule, false);
-	});
+	}, soloAnalysisTimeout);
 
 	it('is the guide the desk opens first: Fly Me to the Moon with the recorded solo after the head', () => {
 		expect(latestListeningGuide).toBe('keys-answer');
@@ -140,7 +143,8 @@ describe('the piano-answer listening guide', () => {
 	});
 
 	it.each([0.45, 0.41])('hears all fourteen phrase ends on their written notes when the band commits %f s ahead', async lead => {
-		const heard = (lead === 0.45 ? schedule : await hear(lead)).at(-1)!.filter(feature => feature.release);
+		const pass = lead === 0.45 ? schedule : await hear(lead);
+		const heard = pass.at(-1)!.filter(feature => feature.release);
 		expect(heard.map(feature => [feature.observedAtBar + 1, feature.release!.midi])).toEqual(ends.map(end => [end.bar, end.pitch]));
 		for (const feature of heard) {
 			// The note is written to stop on beat three. The recording rings a little past it.
@@ -150,14 +154,14 @@ describe('the piano-answer listening guide', () => {
 			expect(feature.restBeats).toBeLessThan(1);
 		}
 		// The same breaths are answered either way.
-		expect(answerBars(take(seed, lead === 0.45 ? schedule : await hear(lead)))).toEqual(answerBars(answering));
-	});
+		expect(answerBars(take(seed, pass))).toEqual(answerBars(answering));
+	}, soloAnalysisTimeout);
 
 	it('hears no phrase end when the reader is not asked for them, and then the piano answers nothing', async () => {
 		const plain = await hear(0.45, false);
 		expect(plain.at(-1)!.some(feature => feature.release)).toBe(false);
 		expect(answerBars(take(seed, plain))).toEqual([]);
-	});
+	}, soloAnalysisTimeout);
 
 	it('answers five of the fourteen breaths, in the bars the guide cues, with the sax\'s note on top', () => {
 		expect(answerBars(answering)).toEqual([40, 54, 62, 82, 89]);

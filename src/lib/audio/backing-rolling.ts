@@ -448,11 +448,17 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 /** The chords of the first bars of a section, for telling a repeat of a section from a different one. */
 function sectionOpening(definition: RollingBackingDefinition, startBar: number, bars: number): string {
 	const from = (definition.bars[startBar].sourceBarIndex ?? startBar) * 4, to = from + bars * 4;
-	return JSON.stringify(definition.harmony.flatMap(segment => {
+	const spans: { start: number; end: number; chord: string }[] = [];
+	for (const segment of definition.harmony) {
 		const start = fractionToFloat(segment.startOffset) * 4, end = start + fractionToFloat(segment.duration) * 4;
-		return end <= from + 1e-8 || start >= to - 1e-8 ? []
-			: [[Math.max(start, from) - from, Math.min(end, to) - from, segment.chord.root, segment.chord.quality, segment.chord.bass ?? null]];
-	}));
+		if (end <= from + 1e-8 || start >= to - 1e-8) continue;
+		const chord = JSON.stringify([segment.chord.root, segment.chord.quality, segment.chord.bass ?? null]);
+		const previous = spans.at(-1);
+		if (previous?.chord === chord && Math.abs(previous.end - (start - from)) < 1e-8) {
+			previous.end = Math.min(end, to) - from;
+		} else spans.push({ start: Math.max(start, from) - from, end: Math.min(end, to) - from, chord });
+	}
+	return JSON.stringify(spans);
 }
 
 /**
@@ -1016,6 +1022,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 	const ticks = [...bass.events, ...piano.events, ...drumEvents].map((event) => parseInt(event.time, 10));
 	// The soloist's lead changes only how hard the committed notes are struck; memory keeps the unscaled part.
 	const touch = soloistTouch(ensemble);
+	const committedDrums = touch === 1 ? drumEvents : drumEvents.map(event => ({ ...event, velocity: Math.min(1, event.velocity * touch) }));
+	const compEvents = touch === 1 ? piano.events : piano.events.map(event => ({ ...event, velocity: Math.min(127, Math.max(1, Math.round(event.velocity * touch))) }));
 	const result: RollingBackingBar = freeze({ version: 1, sessionId: definition.sessionId, fromBar: bar, toBarExclusive: bar + 1,
 		loopIndex: definition.bars[bar].loopIndex, sourceBarIndex: definition.bars[bar].sourceBarIndex,
 		sourceChorusIndex: definition.bars[bar].sourceChorusIndex, sourceSectionIndex: definition.bars[bar].sourceSectionIndex,
@@ -1023,8 +1031,8 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
 		previousCheckpointId: checkpoint?.checkpointId ?? null,
 		checkpoint: { ...contents, checkpointId: checkpointId(contents) },
 		bassEvents: touch === 1 ? bass.events : bass.events.map(event => ({ ...event, velocity: Math.min(127, Math.max(1, Math.round(event.velocity * touch))) })),
-		compEvents: touch === 1 ? piano.events : piano.events.map(event => ({ ...event, velocity: Math.min(127, Math.max(1, Math.round(event.velocity * touch))) })),
-		drumEvents: touch === 1 ? drumEvents : drumEvents.map(event => ({ ...event, velocity: Math.min(1, event.velocity * touch) })),
+		compEvents,
+		drumEvents: committedDrums,
 		ensemblePlan: window.plan, ensembleTiming: [timingTrace],
 		ensembleDevelopment: { version: 1,
    ...(sentence && !terminalAccepted ? { musicalSentences: [{ ...sentence, barIndex: bar,
@@ -1035,9 +1043,9 @@ export function advanceRollingBacking(definition: RollingBackingDefinition, chec
      motifId: piano.trace.motifId, sourceFigureId: piano.trace.sourceFigureId,
      attacks: piano.events.map(({time,notes})=>({time,notes:[...notes]})) } } : {}),
     ...(!drumSentence && piano.voicingTrace?.some(v => v.decision.keyboardLine?.status === 'connected' && v.decision.keyboardLine.contour !== 'settle') ? { keyboardLine: piano.voicingTrace.filter(v => v.decision.keyboardLine?.status === 'connected' && v.decision.keyboardLine.contour !== 'settle').map(v => ({ time:v.time, notes:[...v.notes], targetMidi:v.decision.keyboardLine!.targetMidi })) } : {}),
-    ...(drumSentence && drums.bar.phraseLength === 8 && drumEvents.length ? { drums: { attacks: drumEvents.map(({time,drum,velocity})=>({time,drum,velocity})) } } : {})
-   }] } : {}), ...(nativeReply ? { nativeBalladReplies: [nativeReply] } : {}), ...(terminalDecision ? { terminalArrangements: [terminalDecision] } : {}), ...(recovery ? { pianoRecoveries: [{ ...recovery, acceptedAttacks: piano.events.map(event => ({ ...event, notes: [...event.notes] })) }] } : {}), ...(piano.answer ? { pianoAnswers: [piano.answer] } : {}), pianoMotifs: [piano.trace], bassTurnarounds: bass.trace,
-			...(feedback && !terminalAccepted ? { pianoFeedback: [{ ...feedback, acceptedAttacks: piano.events.map(({ time, absBeat, notes }) => ({ time, absBeat, notes: [...notes] })) }] } : {}),
+    ...(drumSentence && drums.bar.phraseLength === 8 && drumEvents.length ? { drums: { attacks: committedDrums.map(({time,drum,velocity})=>({time,drum,velocity})) } } : {})
+   }] } : {}), ...(nativeReply ? { nativeBalladReplies: [nativeReply] } : {}), ...(terminalDecision ? { terminalArrangements: [terminalDecision] } : {}), ...(recovery ? { pianoRecoveries: [{ ...recovery, acceptedAttacks: compEvents.map(event => ({ ...event, notes: [...event.notes] })) }] } : {}), ...(piano.answer ? { pianoAnswers: [{ ...piano.answer, attack: compEvents[0] }] } : {}), pianoMotifs: [piano.trace], bassTurnarounds: bass.trace,
+			...(feedback && !terminalAccepted ? { pianoFeedback: [{ ...feedback, acceptedAttacks: compEvents.map(({ time, absBeat, notes }) => ({ time, absBeat, notes: [...notes] })) }] } : {}),
 			...(bass.feelTrace ? { bassFeel: [bass.feelTrace] } : {}),
 			...(bass.continuationTrace?.length ? { bassContinuations: bass.continuationTrace } : {}),
 			...(!terminalAccepted && bass.delayedRootTrace ? { bassDelayedRoots: [bass.delayedRootTrace] } : {}),

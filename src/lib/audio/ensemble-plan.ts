@@ -252,6 +252,7 @@ export interface EnsembleMemory {
 		readonly pianoAttackBudget: number;
 		readonly drumCommentaryBudget: number;
 		readonly energy: number;
+		readonly following?: true;
 		readonly density: number;
 		readonly tension: number;
 		readonly fill: boolean;
@@ -441,7 +442,7 @@ function validateMemory(memory: EnsembleMemory, input: EnsemblePlanInput, finger
 	}
 	for (const [index, bar] of memory.recentBars.entries()) {
 		if (!bar || !keysAre(bar, ['barIndex', 'phraseStartBar', 'intent', 'responseOwner', 'pianoAttackBudget',
-			'drumCommentaryBudget', 'energy', 'density', 'tension', 'fill', 'setupTargetBar']) ||
+			'drumCommentaryBudget', 'energy', 'density', 'tension', 'fill', 'setupTargetBar', ...(bar.following === true ? ['following'] : [])]) ||
 			bar.barIndex !== next - memory.recentBars.length + index ||
 			!count(bar.phraseStartBar, bar.barIndex) || !isIntent(bar.intent) || !isOwner(bar.responseOwner) ||
 			!count(bar.pianoAttackBudget, 2) || !count(bar.drumCommentaryBudget, 3) || !unit(bar.energy) ||
@@ -516,7 +517,7 @@ function usableIntensity(feature: SoloFeature | undefined, barIndex: number): nu
 	const age = barIndex - feature.observedAtBar;
 	if (!Number.isFinite(intensity) || intensity < 0 || intensity > 1 || !Number.isFinite(feature.confidence) ||
 		feature.confidence < 0.7 || feature.confidence > 1 || !Number.isInteger(feature.observedAtBar) ||
-		age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
+		feature.observedAtBar < 0 || age < 0 || age > SOLO_INTENSITY_POLICY.maxAgeBars) return undefined;
 	return intensity;
 }
 
@@ -531,17 +532,21 @@ function setupChance(drive: number, [bottom, middle, top]: readonly [number, num
  * Returns undefined when there is no usable intensity, leaving the form's value.
  */
 function soloistEnergy(structural: number, feature: SoloFeature | undefined, barIndex: number,
-	previous: { readonly barIndex: number; readonly energy: number } | undefined, ceiling: number, handBack = false): number | undefined {
+	previous: { readonly barIndex: number; readonly energy: number; readonly following?: true } | undefined, ceiling: number, handBack = false): number | undefined {
 	const intensity = usableIntensity(feature, barIndex);
-	if (!feature || intensity === undefined) return undefined;
-	const age = barIndex - feature.observedAtBar;
 	const policy = SOLO_INTENSITY_POLICY;
 	const from = previous?.barIndex === barIndex - 1 ? previous.energy : structural;
-	if (handBack) {
+	if (handBack && (intensity !== undefined || previous?.following)) {
 		// An ending is the form's. It may only be reached from below in steps, never slowed on its way down.
 		const eased = from + policy.risePerBar;
 		return eased < structural ? clamp(eased, 0.2, ceiling) : undefined;
 	}
+	if (!feature || intensity === undefined) {
+		if (!previous?.following) return undefined;
+		const eased = clamp(structural, from - policy.fallPerBar, from + policy.risePerBar);
+		return eased === structural ? undefined : Math.min(eased, ceiling);
+	}
+	const age = barIndex - feature.observedAtBar;
 	const weight = policy.weight * (age <= 1 ? 1 : (policy.maxAgeBars + 1 - age) / policy.maxAgeBars);
 	// Playing at the middle of the player's own range leaves the form where it is.
 	// The top of the range asks for the ceiling and the bottom for the floor.
@@ -812,7 +817,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 		}
 		if (dense) {
 			// A keyboard that listens keeps one chord under the line, in a sparse phrase too. The released one lays out.
-			piano = input.soloistKeys && accompanimentPolicy ? 1 : boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
+			piano = bar.role === 'solo' && input.soloistKeys && accompanimentPolicy ? 1 : boundaryStrength >= 0.85 ? Math.min(piano, 1) as 0 | 1 : 0;
 			commentary = 0;
 			pianoReason = drumReason = 'soloist_dense';
 			reasons.push('soloist_dense');
@@ -906,7 +911,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 			? soloistEnergy(structuralEnergy, feature, i, recentBars.at(-1), ceiling, structuralEnding) : undefined;
 		const energy = followed ?? structuralEnergy;
 		if (followed !== undefined) reasons.push(structuralEnding ? 'energy:soloist_release' : 'energy:soloist');
-		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && (dense ? !!input.soloistKeys : !sparsePhrase) && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
+		const harmonicSupport: EnsembleBarPlan['piano']['harmonicSupport'] = accompanimentPolicy && (dense ? bar.role === 'solo' && !!input.soloistKeys : !sparsePhrase) && piano > 0 && !bar.returningMelodySpace && !bar.terminalArrangement
 			// The soloist is the foreground of a dense bar: the piano stays under the line as it does under a reply.
 			? dense || (owner !== 'nobody' && owner !== 'piano') ? 'under_response' : i === lastResponseBar + 1 ? 'after_response' : 'ordinary' : undefined;
 		const backgroundHarmony = harmonicSupport !== undefined && harmonicSupport !== 'ordinary';
@@ -971,6 +976,7 @@ export function planEnsembleWindow(input: EnsembleWindowInput): EnsembleWindowRe
 		recentBars.push({
 			barIndex: i, phraseStartBar, intent: plan.intent, responseOwner: owner,
 			pianoAttackBudget: piano, drumCommentaryBudget: commentary, energy,
+			...(followed !== undefined ? { following: true as const } : {}),
 			density: plan.density, tension: plan.tension, fill: allowFill,
 			setupTargetBar: plan.setupFor?.targetBarIndex ?? null
 		});

@@ -71,7 +71,7 @@ test.describe('account section (authed)', () => {
 				await route.fulfill({
 					status: 200,
 					contentType: 'application/json',
-					body: JSON.stringify({ ok: true })
+					body: JSON.stringify({ success: true, deletedUserId: '00000000-0000-0000-0000-000000000001' })
 				});
 			} else {
 				await route.fallback();

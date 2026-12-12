@@ -358,8 +358,9 @@
 			// readable by the next browser user.)
 			try {
 				const { wipeUserData } = await import('$lib/persistence/user-scope');
-				const { getActiveUid } = await import('$lib/persistence/namespace');
-				const { localCleanupComplete } = await wipeUserData(getActiveUid());
+				const { deletedUserId } = await response.json();
+				if (typeof deletedUserId !== 'string' || !deletedUserId) throw new Error('Missing deleted account');
+				const { localCleanupComplete } = await wipeUserData(deletedUserId);
 				if (!localCleanupComplete) throw new Error('Local cleanup incomplete');
 			} catch {
 				alert('Your account was deleted. This browser could still have saved practice data. To finish removing it, clear site data for Mankunku in your browser settings.');

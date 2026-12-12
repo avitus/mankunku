@@ -389,3 +389,10 @@ describe('an early reading of the bar still sounding', () => {
 		}
 	});
 });
+
+it('waits for the latest input to become available before previewing', () => {
+	const observer = createSoloObserver(config);
+	feed(observer, 1.5, time => ({ availableAtSeconds: time + 0.02 }));
+	expect(observer.preview(1.5)).toBeUndefined();
+	expect(observer.preview(1.52)).toBeDefined();
+});

@@ -17,6 +17,7 @@
  import type {Solo,Excerpt} from '$lib/lickbrowser/types';
  let corpus: Solo[]=$state.raw([]),results: Excerpt[]=$state.raw([]);
  let progression: ChordProgressionType=$state('ii-V-I-major-long');
+ let waitingForNotation = $state(false);
  let artist=$state(''),error=$state(''),loading=$state(true),limit=$state(10),speed=$state(1);
  const audition=createLickAudition();
  const artists=$derived([...new Set(corpus.map(s=>s.performer))].sort());
@@ -64,7 +65,13 @@
   // A ready engraver gives each card its actual height on first paint. If the
   // import fails, NotationDisplay owns the retry and the collection remains usable.
   const notation = abcjsLoader.load().catch(() => {});
-  Promise.all([collection, notation]).then(([solos]) => {
+  let gate: ReturnType<typeof setTimeout> | undefined;
+  collection.then(async solos => {
+   if (controller.signal.aborted) return;
+   waitingForNotation = true;
+   await Promise.race([notation, new Promise<void>(resolve => { gate = setTimeout(resolve, 2500); })]);
+   clearTimeout(gate);
+   waitingForNotation = false;
    if (controller.signal.aborted) return;
    corpus = solos;
    run();
@@ -73,7 +80,7 @@
   }).finally(() => {
    if (!controller.signal.aborted) loading = false;
   });
-  return () => { live = false; controller.abort(); };
+  return () => { live = false; clearTimeout(gate); controller.abort(); };
  });
  onDestroy(()=>audition.dispose());
 </script>
@@ -88,7 +95,7 @@
  {#if error || audition.state.error}<p role="alert">{error || audition.state.error}</p>{/if}
  {#if licksSyncFailed}<p role="alert">Your licks could not be checked against your account, so Steal is paused to avoid saving a second copy. <button type="button" onclick={()=>void checkPersonalLicks()}>Try again</button></p>{/if}
  <p role="status">{#if stolen}Added to your licks. <a href={`/licks/${stolen.id}`}>View lick</a>{/if}</p>
- <p role="status">{loading?'Loading collection…':`${results.length} matching excerpts`}</p>
+ <p role="status" data-waiting-for-notation={waitingForNotation}>{loading?'Loading collection…':`${results.length} matching excerpts`}</p>
  {#each displayed as {r,score,performance} (r.id)}
   <article><h2>{r.performer} — {r.title}</h2><p>Bar {r.bar}, beat {r.beat} · {Math.round(r.tempo)} BPM · {getInstrument().name}</p>
    <NotationDisplay tune={leadSheetTuneFor(score,Infinity).tune} tuneOptions={{...leadSheetAbcOptions(score,4),omitMasthead:true}} instrument={getInstrument()} variant="practice" frameless staffWidth={750}/>

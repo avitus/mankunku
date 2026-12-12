@@ -16,6 +16,7 @@
 		type RangeMarker
 	} from '$lib/components/notation/NotationDisplay.svelte';
 	import { fade } from 'svelte/transition';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { untrack } from 'svelte';
 	import { accuracyTierInfo } from '$lib/ui/score-colors';
 	import { keyStackLayout } from '$lib/ui/key-stack-layout';
@@ -197,12 +198,17 @@
 	});
 	// The notation wash follows each sheet's actual engraved bars. Chord-only
 	// rows size their cells by beats independently of the engraving density.
-	let sheetEdges = $state<Record<number, number[]>>({});
-	$effect(() => { void plannedKeys; sheetEdges = {}; });
+	const sheetEdges = new SvelteMap<PlannedKey, number[]>();
+	$effect(() => {
+		const visible = new Set(displayKeys);
+		untrack(() => {
+			for (const key of sheetEdges.keys()) if (!visible.has(key)) sheetEdges.delete(key);
+		});
+	});
 	/** Publish geometry only when it changes, avoiding reactive resize churn. */
-	function rememberEdges(index: number, edges: number[]): void {
-		if (JSON.stringify(sheetEdges[index]) !== JSON.stringify(edges)) {
-			sheetEdges = { ...sheetEdges, [index]: edges };
+	function rememberEdges(key: PlannedKey, edges: number[]): void {
+		if (JSON.stringify(sheetEdges.get(key)) !== JSON.stringify(edges)) {
+			sheetEdges.set(key, edges);
 		}
 	}
 
@@ -278,6 +284,7 @@
 	<div class="stack" bind:this={stack} style="transform: translateY({translateYpx}px);">
 		{#each displayKeys as pk, i (pk)}
 			{@const isCurrent = i === visualCurrentRow}
+			{@const edges = sheetEdges.get(pk)}
 			<!-- A projected focus take below the viewport is never seen before the
 			     next cycle starts: don't engrave it on the downbeat. -->
 			{@const sheet = i >= firstProjectedRow && i >= visualCurrentRow + VISIBLE_ROWS ? null : leadSheets[i]}
@@ -301,9 +308,9 @@
 					class:listening={isCurrent && (tab?.kind === 'listen' || tab?.kind === 'listen-in' || tab?.kind === 'read')}
 					style="--practice-phase: {isCurrent && (tab?.kind === 'listen' || tab?.kind === 'listen-in' || tab?.kind === 'read') ? 'var(--color-phase-listen)' : 'var(--color-phase-play)'};"
 				>
-						{#if sheet && isCurrent && activeBar >= 0 && sheetEdges[i]?.[activeBar + 1] !== undefined}
+						{#if sheet && isCurrent && activeBar >= 0 && edges?.[activeBar + 1] !== undefined}
 							<div class="notation-wash" aria-hidden="true"
-								style="left: {sheetEdges[i][activeBar] * 100}%; width: {(sheetEdges[i][activeBar + 1] - sheetEdges[i][activeBar]) * 100}%;"></div>
+								style="left: {edges[activeBar] * 100}%; width: {(edges[activeBar + 1] - edges[activeBar]) * 100}%;"></div>
 						{/if}
 						{#if sheet}
 							<!-- Lead-sheet row: the key being learned is under the floor, so
@@ -325,7 +332,7 @@
 									{instrument}
 									frameless
 									staffWidth={LEAD_STAFF_WIDTH}
-									onBarLayout={(edges) => rememberEdges(i, edges)}
+									onBarLayout={(edges) => rememberEdges(pk, edges)}
 									compactStaff
 									compactChordAccidentals={daily}
 									rangeMarkers={isCurrent ? activeMarkers : NO_MARKERS}

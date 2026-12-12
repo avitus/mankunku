@@ -446,3 +446,23 @@ it('adds new ear practice after corrected lick history has been pruned', async (
 	expect(history.allTimePracticeMinutes()).toBe(26);
 	expect(history.dailySummaries[0].practiceTime?.earMinutes).toBe(0.5);
 });
+
+it('combines scores and grades once per workout across repeated syncs', async () => {
+	const day = (workout: string, score: number) => {
+		const grades = { perfect: score, great: 0, good: 0, fair: 0, tryAgain: 1 - score };
+		return makeSummary('2026-12-10', 1, {
+			earTrainingSessions: 0, lickPracticeSessions: 1, grades,
+			avgOverall: score, avgPitch: score, avgRhythm: score,
+			lickSlices: [{ workout, progression: 'blues', attempts: 1, minutes: 1,
+				scores: { overall: score, pitch: score, rhythm: score, grades } }]
+		});
+	};
+	const history = await setupHistory({ summaries: [day('a', 1)] });
+	for (const remote of [day('b', 0), day('b', 0), day('a', 1)]) {
+		history.reconcileCloudSummaries([remote]);
+		expect(history.dailySummaries[0]).toMatchObject({
+			sessionCount: 2, avgOverall: 0.5, avgPitch: 0.5, avgRhythm: 0.5,
+			grades: { perfect: 1, tryAgain: 1 }
+		});
+	}
+});

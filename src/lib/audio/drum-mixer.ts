@@ -9,10 +9,18 @@ export const DRUM_VOICES = Object.keys(DRUM_ARTICULATIONS) as DrumVoice[];
 export function drumCalibration(voice: DrumVoice): number {
  return SAMPLE_CHANNEL_REFERENCE * BACKING_BASE_TRIMS[voice] ** 2;
 }
+interface DrumMixer {
+ samplers: Record<DrumVoice, Sampler>;
+ countoff: Sampler | undefined;
+ dispose(): void;
+ stop(): void;
+ trigger(voice: DrumVoice, velocity: number, time: number, stopId?: string, rideTime?: boolean): (() => void) | undefined;
+ setMix(mix: BackingMixLevels, immediate?: boolean): void;
+}
 /** Shared live/offline voice channels retain layers while permitting actual gain faders. */
 export async function createDrumMixer(context: BaseAudioContext, Instrument: typeof Sampler,
  buffers: Partial<Record<DrumBufferName, AudioBuffer>>, destinations: Record<DrumFamily, AudioNode>,
- scheduler: () => Scheduler, countDestination?: AudioNode) {
+ scheduler: () => Scheduler, countDestination?: AudioNode): Promise<DrumMixer> {
  const samplers = {} as Record<DrumVoice, Sampler>;
  const rideTimePlayers: Partial<Record<DrumVoice, Sampler>> = {};
  const rideTimeGains: GainNode[] = [];
@@ -55,13 +63,11 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
   await Promise.all([...Object.values(samplers), ...Object.values(rideTimePlayers), ...(countoff ? [countoff] : [])].map(s=>s.load));
   return { samplers, countoff, dispose,
   /** Select the articulation before gain faders, retaining cancellation for rolling hits. */
-  trigger(voice: DrumVoice, velocity: number, time: number, stopId?: string, rideTime = false) {
+  trigger(voice: DrumVoice, velocity: number, time: number, stopId?: string, rideTime = false): (() => void) | undefined {
    const note = drumBufferForVelocity(voice, velocity);
    if (!buffers[note]) return;
-   return this.samplerFor(voice, rideTime).start({ note, velocity: Math.round(voiceVelocity(velocity, 1) * 127), time, ...(stopId === undefined ? {} : { stopId }) });
-  },
-  samplerFor(voice: DrumVoice, rideTime = false) {
-   return rideTime ? rideTimePlayers[voice] ?? samplers[voice] : samplers[voice];
+   const player = rideTime ? rideTimePlayers[voice] ?? samplers[voice] : samplers[voice];
+   return player.start({ note, velocity: Math.round(voiceVelocity(velocity, 1) * 127), time, ...(stopId === undefined ? {} : { stopId }) });
   },
   stop() {
    for (const player of Object.values(samplers)) player.stop();

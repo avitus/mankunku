@@ -40,7 +40,10 @@ for(const style of ['swing','straight','bossa-nova','ballad'] as const)for(const
      expect(Math.min(...result.compEvents.map(e=>parseInt(e.time,10)))).toBeGreaterThanOrEqual(previous.piano.crossBarReleaseTick);
      expect(result.drumEvents.some(e=>e.role==='timekeeping')).toBe(true);
      // The breath keeps the drummer's commentary out. Only the two taps that mark a section end may sound in it.
-     expect(result.drumEvents.some(e=>e.role==='commentary')).toBe(!!result.ensembleDevelopment.drumPhrases[0]?.sectionMark);
+     const commentary = result.drumEvents.filter(e => e.role === 'commentary');
+     expect(commentary.map(e => [e.drum, e.absBeat - bar * 4])).toEqual(
+      result.ensembleDevelopment.drumPhrases[0]?.sectionMark ? [['snare', 3], ['snare', 3.5]] : []
+     );
      const cards=describeMusicianDecisions({...result,bassEvents:[...result.bassEvents],drumEvents:[...result.drumEvents],compEvents:[...precedingComp,...result.compEvents]},{barIndex:bar,ppq:score.ppq,beatsPerBar:4,style,orchestration:'coordinated'});
      expect(cards[1].action).toBe('Breathe over the held harmony');
     }

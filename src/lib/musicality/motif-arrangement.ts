@@ -10,7 +10,7 @@ export interface MotifAnswer {
 	pitches: number[];
 }
 
-function chordAt(score: RollingBackingDefinition, beat: number) {
+function chordAt(score: RollingBackingDefinition, beat: number): number[] {
 	const segment = score.harmony.findLast(s => 4 * s.startOffset[0] / s.startOffset[1] <= beat)!;
 	const root = pitchClassToNumber(segment.chord.root);
 	return CHORD_DEFINITIONS[segment.chord.quality].intervals.map(i => (root + i) % 12);
@@ -18,7 +18,7 @@ function chordAt(score: RollingBackingDefinition, beat: number) {
 
 const registers = { bass: { low: 28, middle: 44, high: 55 }, piano: { low: 55, middle: 69, high: 83 } };
 
-function register(pitches: number[], player: MotifPlayer) {
+function register(pitches: number[], player: MotifPlayer): number[] {
 	const { low, middle, high } = registers[player];
 	const min = Math.min(...pitches), max = Math.max(...pitches);
 	const shift = Math.round((middle - (min + max) / 2) / 12);
@@ -26,7 +26,7 @@ function register(pitches: number[], player: MotifPlayer) {
 	return pitches.map(p => p + 12 * octaves);
 }
 
-function voiceBelow(top: number, chord: number[]) {
+function voiceBelow(top: number, chord: number[]): number[] {
 	const lower: number[] = [];
 	// Prefer the third and seventh. Keep the harmony close enough for one hand.
 	for (const pc of [chord[1], chord.at(-1)!, ...chord]) {
@@ -39,7 +39,7 @@ function voiceBelow(top: number, chord: number[]) {
 
 /** Voice-lead the last attack from the third heard note. Keys favour the third,
  * bass the fifth, leaving beat four free for the approach to the next root. */
-function resolveEnding(pitches: number[], chord: number[], player: MotifPlayer) {
+function resolveEnding(pitches: number[], chord: number[], player: MotifPlayer): number {
 	const third = pitches[2];
 	const { low, high } = registers[player];
 	const target = chord[player === 'piano' ? 1 : 2];
@@ -53,7 +53,7 @@ function resolveEnding(pitches: number[], chord: number[], player: MotifPlayer) 
 
 /** Keep the walk and comp steady beneath the heard phrase. */
 export function arrangeExchangeBar(score: RollingBackingDefinition, bar: RollingBackingBar,
-	call?: { motif: HeardMotif; player: MotifPlayer }, exactEcho = false) {
+	call?: { motif: HeardMotif; player: MotifPlayer }, exactEcho = false): { bar: RollingBackingBar; answer?: MotifAnswer } {
 	const start = bar.fromBar * 4;
 	const beat = 60 / score.tempo;
 	const event = (offset: number, beats: number, velocity: number) => ({

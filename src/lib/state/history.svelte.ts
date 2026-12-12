@@ -273,7 +273,9 @@ function mergeWithExisting(
 		const totals = lickSliceTotals(lickSlices);
 		const coverage = Math.max(totals.complete ? totals.attempts : 0, practiceTime?.lickPracticeSessions ?? 0);
 		for (const day of source === 'cloud' ? [existing, derived] : [existing]) {
-			const missingLick = (day.lickPracticeSessions ?? 0) > coverage;
+			const missingLick = (day.lickPracticeSessions ?? 0) > coverage ||
+				((day.lickPracticeSessions ?? 0) === coverage && availablePracticeMinutes(day) !== undefined &&
+					day.practiceMinutes > (practiceTime?.minutes ?? totals.minutes));
 			if (!day.practiceTime && missingLick && (!legacy || day.practiceMinutes > legacy.practiceMinutes)) {
 				legacy = day;
 			}
@@ -296,7 +298,8 @@ function mergeWithExisting(
 		sessionCount: ear + lick,
 		// Preserve time from pruned records here. reconcileDailyActivity replaces
 		// this fallback when complete source logs can repair an inflated estimate.
-		practiceMinutes: legacy?.practiceMinutes ?? practiceTime?.minutes ?? fallbackMinutes,
+		practiceMinutes: legacy ? Math.max(legacy.practiceMinutes, lickSliceTotals(lickSlices).minutes,
+			existing.practiceTime?.minutes ?? 0, derived.practiceTime?.minutes ?? 0) : practiceTime?.minutes ?? fallbackMinutes,
 		practiceTime,
 		practiceTimeUnavailable: legacy
 			? availablePracticeMinutes(legacy) === undefined
@@ -339,6 +342,29 @@ function mergeWithExisting(
 	return merged;
 }
 
+/** Only replace historical aggregates when every attempt has a known score. */
+function combinedScores(slices: NonNullable<DailySummary['lickSlices']>, count: number,
+	ear: SessionResult[], earCount: number): Partial<DailySummary> {
+	if (!count || ear.length !== earCount || lickSliceTotals(slices).attempts !== count) return {};
+	const grades = emptyGrades();
+	let overall = 0, pitch = 0, rhythm = 0;
+	for (const { scores } of slices) {
+		if (!scores?.grades) return {};
+		overall += scores.overall;
+		pitch += scores.pitch;
+		rhythm += scores.rhythm;
+		for (const grade of Object.keys(grades) as (keyof GradeDistribution)[]) grades[grade] += scores.grades[grade];
+	}
+	for (const session of ear) {
+		overall += session.overall;
+		pitch += session.pitchAccuracy;
+		rhythm += session.rhythmAccuracy;
+		grades[gradeKey(session.grade)]++;
+	}
+	const total = earCount + count;
+	return { avgOverall: overall / total, avgPitch: pitch / total, avgRhythm: rhythm / total, grades };
+}
+
 /**
  * Reconcile identified lick attempts and recorded time. Start a time
  * correction only when retained evidence covers both sources, then
@@ -379,6 +405,7 @@ function reconcileDailyActivity(
 	}
 	const merged = {
 		...summary,
+		...combinedScores(slices, lickCount, dayEar, earCount),
 		sessionCount: earCount + lickCount,
 		earTrainingSessions: earCount,
 		lickPracticeSessions: lickCount,
@@ -386,7 +413,13 @@ function reconcileDailyActivity(
 		practiceTime,
 		practiceTimeUnavailable: practiceTime ? false : availablePracticeMinutes(summary) === undefined
 	};
-	if (practiceTime) merged.practiceMinutes = practiceMinutesWithUncovered(practiceTime, merged);
+	if (practiceTime) {
+		const measured = practiceMinutesWithUncovered(practiceTime, merged);
+		if (!summary.practiceTime && slices.length && (availablePracticeMinutes(summary) ?? 0) > measured) {
+			return { ...merged, practiceTime: undefined, practiceMinutes: summary.practiceMinutes };
+		}
+		merged.practiceMinutes = measured;
+	}
 	return merged;
 }
 

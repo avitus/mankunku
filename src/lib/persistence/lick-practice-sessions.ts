@@ -19,6 +19,7 @@ import type {
 	LickReport,
 	SessionReport
 } from '$lib/types/lick-practice';
+import { scoreToGrade } from '$lib/scoring/grades';
 import type { DailyLickSlice } from '$lib/types/progress';
 import { save, load } from './storage';
 import { MAX_SESSIONS } from './limits';
@@ -104,7 +105,7 @@ export function mergeLickSlices(...sources: (DailyLickSlice[] | undefined)[]): D
 			const prior = merged.get(key);
 			const minutes = Math.max(prior?.minutes ?? -1, slice.minutes ?? -1);
 			merged.set(key, {
-				...slice,
+				...(prior && (prior.attempts > slice.attempts || (prior.attempts === slice.attempts && prior.scores)) ? prior : slice),
 				attempts: Math.max(prior?.attempts ?? 0, slice.attempts),
 				minutes: minutes < 0 ? null : minutes
 			});
@@ -118,8 +119,23 @@ export function hasNewLickSlices(merged: DailyLickSlice[] = [], cloud: DailyLick
 	const remote = new Map(cloud.map(slice => [sliceKey(slice), slice]));
 	return merged.some(slice => {
 		const prior = remote.get(sliceKey(slice));
-		return !prior || slice.attempts > prior.attempts || (slice.minutes ?? -1) > (prior.minutes ?? -1);
+		return !prior || (!!slice.scores && !prior.scores) || slice.attempts > prior.attempts || (slice.minutes ?? -1) > (prior.minutes ?? -1);
 	});
+}
+
+function workoutScores(entry: LickPracticeSessionLogEntry): DailyLickSlice['scores'] {
+	const keys = entry.report.licks.flatMap(lick => lick.keys);
+	if (keys.length !== entry.report.totalAttempts) return undefined;
+	const grades = { perfect: 0, great: 0, good: 0, fair: 0, tryAgain: 0 };
+	let overall = 0, pitch = 0, rhythm = 0;
+	for (const key of keys) {
+		overall += key.score;
+		pitch += key.pitchAccuracy;
+		rhythm += key.rhythmAccuracy;
+		const grade = scoreToGrade(key.score);
+		grades[grade === 'try-again' ? 'tryAgain' : grade]++;
+	}
+	return { overall, pitch, rhythm, grades };
 }
 
 /** Project the retained report log onto its compact daily summary contributions. */
@@ -127,6 +143,7 @@ export function lickSlicesFromLog(entries: readonly LickPracticeSessionLogEntry[
 	return entries.filter(entry => entry.report.totalAttempts > 0).map(entry => ({
 		workout: baseSessionId(entry), progression: entry.progressionType,
 		attempts: entry.report.totalAttempts,
+		scores: workoutScores(entry),
 		minutes: Number.isFinite(entry.report.elapsedMinutes) && entry.report.elapsedMinutes >= 0 ? entry.report.elapsedMinutes : null
 	}));
 }

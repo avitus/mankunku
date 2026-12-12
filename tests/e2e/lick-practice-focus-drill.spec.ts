@@ -217,11 +217,16 @@ test.describe('lick-practice session flow', () => {
 					}
 				} else if (kind === 'play' && preparationAt !== null) {
 					observer.disconnect();
+					clearInterval(opacityTimer);
 					clearTimeout(deadline);
 					resolve({ openingTempos, rows, cues: [...cues], measuredSheet: measuredCount !== undefined, preparedForMs: performance.now() - preparationAt,
 						entranceText, recordedDuringPreparation, cueOverlapsSheet, cueOutsideRow, counts, fadedCounts });
 				}
 			}
+			const opacityTimer = setInterval(() => {
+				const numeral = document.querySelector('.phase-tab:is([data-kind="read"], [data-kind="play-in"]) .tab-count');
+				if (numeral && getComputedStyle(numeral).opacity !== '1') fadedCounts.push(numeral.textContent ?? '');
+			}, 40);
 			const observer = new MutationObserver(sample);
 			observer.observe(document.querySelector('.stack')!.closest('.viewport')!, {
 				subtree: true, childList: true, characterData: true,
@@ -229,6 +234,7 @@ test.describe('lick-practice session flow', () => {
 			});
 			const deadline = setTimeout(() => {
 				observer.disconnect();
+				clearInterval(opacityTimer);
 				reject(new Error(`The sheet did not enter play. Observed cues: ${[...cues]}`));
 			}, 15_000);
 			sample();

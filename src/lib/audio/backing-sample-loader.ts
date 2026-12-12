@@ -16,6 +16,7 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 	const decoded = new Map<string, Promise<AudioBuffer>>();
 	const waiting: Array<() => void> = [];
 	let active = 0;
+	let stalled = 0;
 	signal?.addEventListener('abort', () => {
 		for (const wake of waiting.splice(0)) wake();
 	}, { once: true });
@@ -25,12 +26,15 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 		// Start the per-file deadline only after admission. Different presets
 		// using this loader share capacity, including codec fallbacks and retries.
 		signal?.throwIfAborted();
+		if (stalled === MAX_ACTIVE_SAMPLES) throw new Error('Backing transfers stalled');
 		if (active < MAX_ACTIVE_SAMPLES) active++;
 		else {
 			await new Promise<void>(resolve => waiting.push(resolve));
+			if (stalled === MAX_ACTIVE_SAMPLES) throw new Error('Backing transfers stalled');
 			signal?.throwIfAborted();
 		}
 		const controller = new AbortController();
+		let timedOut = false;
 		let deadline: ReturnType<typeof setTimeout> | undefined;
 		let cancel: (() => void) | undefined;
 		const timeout = new Promise<never>((_, reject) => {
@@ -38,9 +42,17 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 				cancel = () => { controller.abort(); reject(signal.reason); };
 				signal.addEventListener('abort', cancel, { once: true });
 			}
-			deadline = setTimeout(() => { reject(new Error('Backing sample timed out')); controller.abort(); }, 15_000);
+			deadline = setTimeout(() => {
+				timedOut = true;
+				stalled++;
+				if (stalled === MAX_ACTIVE_SAMPLES) {
+					for (const wake of waiting.splice(0)) wake();
+				}
+				reject(new Error('Backing sample timed out'));
+				controller.abort();
+			}, 15_000);
 		});
-		return Promise.race([timeout, (async () => {
+		const transfer = (async () => {
 			const response = await (storage ? storage.fetch(url) : fetch(url, { signal: controller.signal }));
 			controller.signal.throwIfAborted(); // Storage.fetch cannot itself take an abort signal.
 			if (response.status < 200 || response.status >= 300) throw new Error(`Sample HTTP ${response.status}`);
@@ -49,12 +61,16 @@ export function createBackingSampleLoader(context: BaseAudioContext, storage?: S
 			const buffer = await context.decodeAudioData(bytes);
 			if (!buffer.length || !buffer.numberOfChannels) throw new Error('Empty decoded sample');
 			return buffer;
-		})()]).finally(() => {
-			clearTimeout(deadline);
-			if (cancel) signal?.removeEventListener('abort', cancel);
+		})().finally(() => {
+			// An uncancellable storage read still owns its slot after the caller times out.
+			if (timedOut) stalled--;
 			const next = waiting.shift();
 			if (next) next();
 			else active--;
+		});
+		return Promise.race([timeout, transfer]).finally(() => {
+			clearTimeout(deadline);
+			if (cancel) signal?.removeEventListener('abort', cancel);
 		});
 	}
 

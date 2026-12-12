@@ -95,8 +95,8 @@ export function createRollingSession(options: RollingSessionOptions) {
 			fail('deadline'); return;
 		}
 		try {
-			options.beforeCommit?.(nextBar, horizon.audioNow - options.startAudioTime);
 			const before = options.measureNow();
+			options.beforeCommit?.(nextBar, horizon.audioNow - options.startAudioTime);
 			const bar = options.generate(definition, checkpoint, receipts.map((receipt) => receipt.feature));
 			const timing = { renderStartedAt: horizon.audioNow, renderElapsedSeconds: options.measureNow() - before };
    const result = renderer.commit(bar, timing);
@@ -152,7 +152,7 @@ export function createRollingSession(options: RollingSessionOptions) {
 					!Number.isFinite(feature.restBeats) || feature.restBeats < 0) return false;
 				seenEarly.add(bar);
 				receipts.push(Object.freeze({ windowBar: bar, availableAtSeconds: window.availableAtSeconds,
-					receivedAtSeconds, nextBarAtReceipt: nextBar, feature: Object.freeze({ ...feature }), provisional: true as const }));
+					receivedAtSeconds, nextBarAtReceipt: nextBar, feature: Object.freeze({ ...feature, ...(feature.release && { release: Object.freeze({ ...feature.release }) }) }), provisional: true as const }));
 				return true;
 			}
 			if (status !== 'running' || window.sessionId !== options.observationSessionId || !feature ||
@@ -167,7 +167,7 @@ export function createRollingSession(options: RollingSessionOptions) {
 				!Number.isFinite(feature.restBeats) || feature.restBeats < 0) return false;
 			seen.add(window.barIndex);
 			receipts.push(Object.freeze({ windowBar: window.barIndex, availableAtSeconds: window.availableAtSeconds,
-				receivedAtSeconds, nextBarAtReceipt: nextBar, feature: Object.freeze({ ...feature }) }));
+				receivedAtSeconds, nextBarAtReceipt: nextBar, feature: Object.freeze({ ...feature, ...(feature.release && { release: Object.freeze({ ...feature.release }) }) }) }));
 			return true;
 		},
 		stop(): void {

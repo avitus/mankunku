@@ -62,6 +62,7 @@ describe('Freestyle two-track takes', () => {
 
 		await appendTakeChunk('other', setup, pcm);
 		await clearFreestyleTakes('other');
+		await expect(appendTakeChunk('other', setup, pcm)).rejects.toThrow();
 		expect(await listTakes('blues', 'other')).toEqual([]);
 	});
 });
