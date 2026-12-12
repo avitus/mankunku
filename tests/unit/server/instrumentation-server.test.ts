@@ -32,6 +32,7 @@ vi.mock('@sentry/sveltekit', () => ({
 const built = vi.hoisted(() => ({ dsn: undefined as string | undefined }));
 
 vi.mock('$app/env/public', () => ({
+	/** The build's DSN, read at access time so each test sets its own. */
 	get PUBLIC_SENTRY_DSN() {
 		return built.dsn;
 	}

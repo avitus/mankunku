@@ -5107,13 +5107,17 @@ describe('pitch replay regression: Up to the Seventh — a tongue that only damp
 	const path = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures', fixture + '.json');
 	const take = JSON.parse(readFileSync(path, 'utf8'));
 	const { tempo, transportSeconds, swing, backingBleedOnsets } = take.context;
+	/** The score the app would save for these notes against the take's phrase. */
 	const score = (detected: DetectedNote[], readings: PitchReading[]) => runScorePipeline({
 		detected, readings, phrase: take.phrase, tempo, transportSeconds, swing
 	}).chosen;
+	/** The take's WAV through the real detector, on the replay or the live clock. */
 	const replay = (live = false) => replayEarTrainingTake(
 		fixture + '.wav', transportSeconds, tempo, { live, bleedOnsets: backingBleedOnsets }
 	);
+	/** Amplitude ratio in decibels. */
 	const db = (x: number) => 20 * Math.log10(x);
+	/** Upper median of a list. */
 	const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 	it('the app saved one long D4 (3 of 4, 0.737)', () => {
@@ -5150,6 +5154,7 @@ describe('pitch replay regression: Up to the Seventh — a tongue that only damp
 	it('the level never dips across the repeat while the upper partials fall and come back', async () => {
 		const { trimmed } = await replay();
 		const inD = trimmed.readings.filter((r) => !r.warmup && r.midi === 62);
+		/** The D's confident readings in [from, to) seconds. */
 		const at = (from: number, to: number) => inD.filter((r) => r.time >= from && r.time < to);
 		const bright = at(0.65, 0.75);
 		const dark = at(0.93, 1.0);
@@ -5168,6 +5173,7 @@ describe('pitch replay regression: Up to the Seventh — a tongue that only damp
 		// The timbre-switch tier's band saw less than its floor.
 		expect(Math.max(...at(0.85, 1.25).map((r) => r.brightnessLift ?? 0))).toBeLessThan(4.25);
 		// The band above the 3rd partial: down by more than 12 dB, back by more than 9.
+		/** Median 1.5–5 kHz level of the readings, in dB. */
 		const level = (rs: PitchReading[]) => median(rs.map((r) => db(r.upperRms!)));
 		expect(level(bright) - level(dark)).toBeGreaterThan(12);
 		expect(level(back) - level(dark)).toBeGreaterThan(9);

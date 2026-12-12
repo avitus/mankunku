@@ -214,6 +214,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	// has gone.
 	let upstream: ReturnType<typeof client.messages.stream> | null = null;
 	const stream = new ReadableStream({
+		/** Relays the model's text deltas to the client and closes the stream when the reply ends. */
 		async start(controller) {
 			try {
 				upstream = client.messages.stream({

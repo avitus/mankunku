@@ -464,12 +464,14 @@ describe('assembleClaudeDoc', () => {
 		// G#ø7 and Gm6 on this chart, 2–20 px left of the line at interline 20).
 		type Doc = { systems: Array<{ bars: Array<{ chords: Array<[number, string]> }> }> };
 		const waltz = { title: 'Silent Night', timeSignature: [3, 4] as [number, number] };
+		/** A system's printed text holding only these chord symbols. */
 		const texts = (chords: Array<{ x: number; text: string }>) => ({
 			chords,
 			marks: [],
 			endings: [],
 			barNumber: null
 		});
+		/** A model reading of `n` empty bars in D major. */
 		const empty = (n: number) => ({ fifths: 2, bars: Array.from({ length: n }, () => bar()) });
 
 		it('opens the next bar on beat 1: the chart\'s fifth line', () => {

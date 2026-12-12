@@ -103,6 +103,11 @@ async function transcribeSystem({
 	tick
 }: TranscribeSystemArgs): Promise<SystemRecognitionResult> {
 	let lastFailure = 'unknown';
+	/**
+	 * One model read of the system on `model`: the first read when `feedback`
+	 * is null, else a re-read carrying the rhythm disagreements. Resolves null
+	 * (recording `lastFailure`) when the call or its JSON fails.
+	 */
 	const ask = async (
 		feedback: string | null,
 		model: string

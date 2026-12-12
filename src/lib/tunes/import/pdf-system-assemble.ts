@@ -67,6 +67,9 @@ function printedBeams(bar: ModelBar, events: NoteEvent[] | undefined, denominato
 	return marks.map(([i, beam]) => [notes[i][0], beam]);
 }
 
+/** How far left of a barline, in interlines, a chord's edge may sit and still open the next bar. */
+const CHORD_OVERHANG_INTERLINES = 2.25;
+
 /**
  * A chord symbol is filed by its LEFT edge, and a bar-opening chord can hang
  * a little to the left of the barline it follows: Sibelius sets the symbol
@@ -91,7 +94,6 @@ function printedBeams(bar: ModelBar, events: NoteEvent[] | undefined, denominato
  *    looks like);
  *  - the next bar is on the same line.
  */
-const CHORD_OVERHANG_INTERLINES = 2.25;
 function opensNextBar(
 	chordX: number,
 	barIdx: number,
@@ -113,6 +115,11 @@ function opensNextBar(
 	return !sys.texts.chords.some((other) => other.x > chordX && other.x < downbeatEnd);
 }
 
+/**
+ * Assembles the per-system model readings and their measured geometry into
+ * the bar-wise document `claudeJsonToTune` converts: chords and marks filed
+ * by position, endings and repeats placed, failed lines padded to empty bars.
+ */
 export function assembleClaudeDoc(systems: AssembleSystemInput[], meta: AssembleMeta): unknown {
 	const [tsNum] = meta.timeSignature;
 

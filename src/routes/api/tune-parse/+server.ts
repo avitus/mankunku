@@ -480,6 +480,7 @@ async function extractWholePdf({
 		| { ok: false; convErrors: string[] | null };
 
 	const startedAt = Date.now();
+	/** One whole-PDF extraction on `model`, converted and scored; a failed call or conversion is `ok: false`. */
 	const runExtraction = async (model: string): Promise<Attempt> => {
 		tick.attempt += 1;
 		let responseText: string;

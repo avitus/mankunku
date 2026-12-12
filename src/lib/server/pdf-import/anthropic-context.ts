@@ -7,6 +7,11 @@ import { ANTHROPIC_MODEL } from '$lib/server/anthropic';
 import { sanitizeRecognitionContext, screenPrintedHeading } from '$lib/tunes/import/pdf-recognition-screen';
 import type { SystemRecognitionResult } from '$lib/tunes/import/pdf-recognition';
 
+/**
+ * Reads one staff header crop: key signature, clef and meter, plus the printed
+ * heading (title, composer, style) when `first` marks the top system. Bounded
+ * to one minute; the first crop falls back to the baseline model once.
+ */
 export async function readPrintedContext(
 	client: Anthropic,
 	data: string,
@@ -15,6 +20,7 @@ export async function readPrintedContext(
 	first = false
 ): Promise<SystemRecognitionResult> {
 	const response = await withRecognitionDeadline(signal, 60_000, async (budgetSignal) => {
+		/** One streamed header read on `model`, counted through `onAttempt`. */
 		const read = (model: string) => {
 			onAttempt?.();
 			return client.messages
