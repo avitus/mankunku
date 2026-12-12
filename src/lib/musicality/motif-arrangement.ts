@@ -23,7 +23,10 @@ function register(pitches: number[], player: MotifPlayer): number[] {
 	const min = Math.min(...pitches), max = Math.max(...pitches);
 	const shift = Math.round((middle - (min + max) / 2) / 12);
 	const octaves = Math.max(Math.ceil((low - min) / 12), Math.min(shift, Math.floor((high - max) / 12)));
-	return pitches.map(p => p + 12 * octaves);
+	return pitches.map(p => {
+		const shifted = p + 12 * octaves;
+		return shifted > high ? shifted - 12 : shifted;
+	});
 }
 
 function voiceBelow(top: number, chord: number[]): number[] {

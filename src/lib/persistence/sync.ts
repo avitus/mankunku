@@ -457,10 +457,17 @@ export async function loadProgressFromCloud(
 //  Daily summary sync
 // ═════════════════════════════════════════════════════════════════════
 
+// One database-clock stamp covers the read and all writes of this flush.
+export async function dailyUploadStartedAt(supabase: SupabaseDB): Promise<string> {
+	const { data, error } = await supabase.rpc('daily_upload_started_at');
+	if (error || !data) throw new Error('Daily reset check failed — deferring push', { cause: error });
+	return data;
+}
+
 /** Encode the daily aggregate and its known source identities for the owner-scoped upsert. */
 function dailySummaryToRow(
 	userId: string,
-	s: DailySummary
+	s: DailySummary, startedAt: string
 ): Database['public']['Tables']['daily_summaries']['Insert'] {
 	const row: Database['public']['Tables']['daily_summaries']['Insert'] = {
 		user_id: userId,
@@ -478,7 +485,7 @@ function dailySummaryToRow(
 		notes_hit: s.notesHit,
 		grades: s.grades as unknown as Json,
 		categories: s.categories as unknown as Json,
-		updated_at: new Date().toISOString()
+		updated_at: startedAt
 	};
 	// Snapshot columns aren't derivable, so absent means "this device never
 	// knew", not "cleared" — an explicit null would ride the (user_id,date)
@@ -565,7 +572,7 @@ export async function syncDailySummaryToCloud(
 
 		const { error } = await supabase
 			.from('daily_summaries')
-			.upsert(dailySummaryToRow(userId, summary), {
+			.upsert(dailySummaryToRow(userId, summary, await dailyUploadStartedAt(supabase)), {
 				onConflict: 'user_id,date',
 				defaultToNull: false
 			});
@@ -586,7 +593,8 @@ export async function syncAllDailySummariesToCloud(
 	supabase: SupabaseDB,
 	summaries: DailySummary[],
 	expectedOwner?: string,
-	current: () => boolean = () => true
+	current: () => boolean = () => true,
+	startedAt?: string
 ): Promise<void> {
 	try {
 		if (summaries.length === 0) return;
@@ -598,9 +606,10 @@ export async function syncAllDailySummariesToCloud(
 		// payload, so batching a snapshot-less day with a snapshot-bearing one
 		// would fill the missing snapshot keys back in (null or DEFAULT) and
 		// erase stored values on the conflict update.
+		const stamp = startedAt ?? await dailyUploadStartedAt(supabase);
 		const groups = new Map<string, ReturnType<typeof dailySummaryToRow>[]>();
 		for (const s of summaries) {
-			const row = dailySummaryToRow(userId, s);
+			const row = dailySummaryToRow(userId, s, stamp);
 			const shape = Object.keys(row).sort().join(',');
 			const group = groups.get(shape);
 			if (group) group.push(row);

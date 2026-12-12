@@ -466,3 +466,22 @@ it('combines scores and grades once per workout across repeated syncs', async ()
 		});
 	}
 });
+
+it('retains the shared ear score once after the ear details have aged out', async () => {
+	const day = (workout: string, score: number) => {
+		const grades = { perfect: score, great: 0, good: 0, fair: 0, tryAgain: 1 - score };
+		const average = (0.5 + score) / 2;
+		return makeSummary('2026-12-11', 2, {
+			earTrainingSessions: 1, lickPracticeSessions: 1, grades: { ...grades, fair: 1 },
+			avgOverall: average, avgPitch: average, avgRhythm: average,
+			lickSlices: [{ workout, progression: 'blues', attempts: 1, minutes: 1,
+				scores: { overall: score, pitch: score, rhythm: score, grades } }]
+		});
+	};
+	const history = await setupHistory({ summaries: [day('a', 1)] });
+	history.reconcileCloudSummaries([day('b', 0)]);
+	expect(history.dailySummaries[0]).toMatchObject({
+		sessionCount: 3, avgOverall: 0.5, avgPitch: 0.5, avgRhythm: 0.5,
+		grades: { perfect: 1, fair: 1, tryAgain: 1 }
+	});
+});

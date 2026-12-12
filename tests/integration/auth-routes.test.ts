@@ -1088,7 +1088,7 @@ describe('Server Hook — response shaping', () => {
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
 	});
 
-	it('marks a refreshed session private and tolerates late auth notifications', async () => {
+	it('MANKUNKU-9 marks a refreshed session private and tolerates late auth notifications', async () => {
 		const cookies = createMockCookies();
 		const event = { locals: {}, cookies };
 		const change = [{ name: 'session', value: 'fresh', options: { secure: true } }];

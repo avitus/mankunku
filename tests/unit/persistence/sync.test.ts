@@ -114,6 +114,7 @@ function createMockSupabase(overrides: {
 			getUser: vi.fn().mockResolvedValue({ data: { user } })
 		},
 		from: fromFn,
+		rpc: vi.fn().mockResolvedValue({ data: new Date().toISOString(), error: null }),
 		storage: {
 			from: vi.fn().mockReturnValue({
 				upload: vi.fn().mockResolvedValue({ data: {}, error: null }),

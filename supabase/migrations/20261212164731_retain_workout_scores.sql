@@ -13,6 +13,7 @@ DECLARE
   timed boolean;
   prior_slices jsonb;
   legacy_minutes integer;
+  base_day public.daily_summaries%ROWTYPE := NEW;
   original_lick_count integer := NEW.lick_practice_sessions;
   original_minutes integer := NEW.practice_minutes;
   original_time jsonb := NEW.practice_time;
@@ -121,18 +122,38 @@ BEGIN
       (incoming->>'lickPracticeSessions')::integer);
     NEW.session_count := NEW.ear_training_sessions + NEW.lick_practice_sessions;
     IF TG_OP = 'UPDATE' THEN NEW.best_score := greatest(NEW.best_score, OLD.best_score); END IF;
-    IF NEW.ear_training_sessions = 0 AND known_attempts = NEW.lick_practice_sessions
+    IF TG_OP = 'UPDATE' AND OLD.ear_training_sessions > base_day.ear_training_sessions THEN
+      base_day := OLD;
+    END IF;
+    IF known_attempts = NEW.lick_practice_sessions
        AND known_attempts > 0 AND NOT EXISTS (
          SELECT FROM jsonb_array_elements(NEW.lick_slices) s WHERE s->'scores'->'grades' IS NULL
        ) THEN
-      SELECT sum((v->>'overall')::numeric) / known_attempts,
-             sum((v->>'pitch')::numeric) / known_attempts,
-             sum((v->>'rhythm')::numeric) / known_attempts,
-             jsonb_build_object('perfect',sum((v->'grades'->>'perfect')::integer),
-               'great',sum((v->'grades'->>'great')::integer),'good',sum((v->'grades'->>'good')::integer),
-               'fair',sum((v->'grades'->>'fair')::integer),'tryAgain',sum((v->'grades'->>'tryAgain')::integer))
-        INTO NEW.avg_overall, NEW.avg_pitch, NEW.avg_rhythm, NEW.grades
-        FROM (SELECT s->'scores' AS v FROM jsonb_array_elements(NEW.lick_slices) s) contributions;
+      -- Subtract the base day's workouts to retain its ear contribution once.
+      IF NEW.ear_training_sessions = 0 OR (
+          base_day.ear_training_sessions = NEW.ear_training_sessions AND
+          base_day.lick_practice_sessions = (SELECT coalesce(sum((s->>'attempts')::integer),0)
+            FROM jsonb_array_elements(base_day.lick_slices) s WHERE s->'scores'->'grades' IS NOT NULL)
+      ) THEN
+        IF NEW.ear_training_sessions = 0 THEN
+          base_day.session_count := 0;
+          base_day.lick_slices := NULL;
+          base_day.grades := '{}'::jsonb;
+        END IF;
+        WITH contributions AS (
+          SELECT s->'scores' v, 1 sign FROM jsonb_array_elements(NEW.lick_slices) s
+          UNION ALL
+          SELECT s->'scores', -1 FROM jsonb_array_elements(base_day.lick_slices) s
+        ), grade_counts AS (
+          SELECT k, coalesce((base_day.grades->>k)::integer,0) + sum(sign * (v->'grades'->>k)::integer) AS n
+          FROM contributions CROSS JOIN unnest(ARRAY['perfect','great','good','fair','tryAgain']) k GROUP BY k
+        )
+        SELECT (base_day.avg_overall * base_day.session_count + sum(sign * (v->>'overall')::numeric)) / NEW.session_count,
+               (base_day.avg_pitch * base_day.session_count + sum(sign * (v->>'pitch')::numeric)) / NEW.session_count,
+               (base_day.avg_rhythm * base_day.session_count + sum(sign * (v->>'rhythm')::numeric)) / NEW.session_count,
+               (SELECT jsonb_object_agg(k,n) FROM grade_counts)
+          INTO NEW.avg_overall, NEW.avg_pitch, NEW.avg_rhythm, NEW.grades FROM contributions;
+      END IF;
     END IF;
     IF timed AND known_attempts = NEW.lick_practice_sessions
        AND (incoming IS NOT NULL OR NEW.ear_training_sessions = 0) THEN
@@ -156,6 +177,10 @@ BEGIN
         NEW.practice_time_unavailable := OLD.practice_time_unavailable OR
           (OLD.session_count > 0 AND OLD.practice_minutes::bigint = OLD.session_count::bigint * 2);
       END IF;
+    END IF;
+    IF original_time IS NULL AND original_lick_count = known_attempts AND known_attempts > 0
+       AND NOT original_unavailable AND original_minutes > coalesce((incoming->>'earMinutes')::numeric, 0) + coalesce(known_minutes, 0) THEN
+      legacy_minutes := greatest(legacy_minutes, original_minutes);
     END IF;
     -- Equal counts alone cannot identify a previously unlabelled workout.
     IF TG_OP = 'UPDATE' AND OLD.practice_time IS NULL AND NOT OLD.practice_time_unavailable
@@ -185,6 +210,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Take the batch timestamp from the same clock as the reset fence.
+CREATE OR REPLACE FUNCTION public.daily_upload_started_at() RETURNS timestamptz
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$ SELECT clock_timestamp() $$;
+REVOKE ALL ON FUNCTION public.daily_upload_started_at() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.daily_upload_started_at() TO authenticated;
 
 -- A reset and an upload must serialize even when this account has no rows yet.
 CREATE TABLE private.daily_summary_resets (

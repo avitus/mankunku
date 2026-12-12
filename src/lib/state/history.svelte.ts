@@ -339,7 +339,39 @@ function mergeWithExisting(
 		merged.grades = existing.grades;
 		merged.categories = existing.categories;
 	}
+	// Recover the ear-only portion from one complete day before adding the
+	// deduplicated workouts. Both devices may have pruned the ear details.
+	const attempts = lickSliceTotals(lickSlices).attempts;
+	if (ear > 0 && attempts >= lick && attempts > 0) {
+		for (const day of [derived, existing]) {
+			if (day.earTrainingSessions !== ear) continue;
+			const prior = day.lickSlices ?? [];
+			const priorCount = day.lickPracticeSessions ?? 0;
+			if (lickSliceTotals(prior).attempts !== priorCount) continue;
+			const earScores = { overall: day.avgOverall * day.sessionCount, pitch: day.avgPitch * day.sessionCount,
+				rhythm: day.avgRhythm * day.sessionCount, grades: { ...day.grades } };
+			if (!accumulateScores(earScores, prior, -1) || !accumulateScores(earScores, lickSlices, 1)) continue;
+			const total = ear + attempts;
+			merged.avgOverall = earScores.overall / total;
+			merged.avgPitch = earScores.pitch / total;
+			merged.avgRhythm = earScores.rhythm / total;
+			merged.grades = earScores.grades;
+			break;
+		}
+	}
 	return merged;
+}
+
+function accumulateScores(target: { overall: number; pitch: number; rhythm: number; grades: GradeDistribution },
+	slices: NonNullable<DailySummary['lickSlices']>, sign: 1 | -1): boolean {
+	for (const { scores } of slices) {
+		if (!scores?.grades) return false;
+		target.overall += sign * scores.overall;
+		target.pitch += sign * scores.pitch;
+		target.rhythm += sign * scores.rhythm;
+		for (const key of Object.keys(target.grades) as (keyof GradeDistribution)[]) target.grades[key] += sign * scores.grades[key];
+	}
+	return true;
 }
 
 /** Only replace historical aggregates when every attempt has a known score. */
@@ -687,12 +719,14 @@ export async function flushDailySummariesToCloud(
 	const revision = resetRevision;
 	const current = () => generation === getScopeGeneration() && revision === resetRevision &&
 		getActiveUidOrNull() === historyOwner;
-	const { loadDailySummariesFromCloud, syncAllDailySummariesToCloud } = await import('$lib/persistence/sync');
+	const { dailyUploadStartedAt, loadDailySummariesFromCloud, syncAllDailySummariesToCloud } = await import('$lib/persistence/sync');
+	const startedAt = await dailyUploadStartedAt(supabase);
+	if (!current()) return;
 	const cloud = await loadDailySummariesFromCloud(supabase, historyOwner);
 	if (!current()) return;
 	if (cloud == null) throw new Error('daily summaries load failed — deferring push');
 	const toPush = reconcileCloudSummaries(cloud);
-	if (toPush.length > 0) await syncAllDailySummariesToCloud(supabase, toPush, historyOwner, current);
+	if (toPush.length > 0) await syncAllDailySummariesToCloud(supabase, toPush, historyOwner, current, startedAt);
 }
 
 // ── Query functions ──────────────────────────────────────────────

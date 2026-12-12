@@ -353,7 +353,12 @@ export function nsKey(key: string): string {
 export function setActiveUid(uid: string | null): void {
 	const norm = uid && uid.length ? uid : ANON;
 	if (norm !== ANON && hasSessionStorage()) {
-		try { sessionStorage.removeItem(GUEST_TAKES_KEY); } catch { /* Storage unavailable. */ }
+		try {
+			const token = sessionStorage.getItem(GUEST_TAKES_KEY);
+			if (token) indexedDB.deleteDatabase('mankunku-freestyle-takes:guest-' + token);
+			sessionStorage.removeItem(GUEST_TAKES_KEY);
+			guestScope = undefined;
+		} catch { /* Storage unavailable. */ }
 	}
 	_cachedUid = norm;
 	rawSet(ACTIVE_KEY, JSON.stringify(norm));
@@ -404,14 +409,21 @@ export function clearNamespace(uid: string): boolean {
 // sessionStorage token set the first time THIS tab writes anon data — it dies
 // with the tab, so a fresh tab (a different person) never inherits it.
 
+let guestScope: string | undefined;
 const GUEST_TAKES_KEY = ROOT + '__guest-takes';
 
 /** Guests share neither a recording library nor an account identifier across sessions. */
 export function recordingScope(uid: string): string {
 	if (uid !== ANON) return uid;
-	const token = sessionStorage.getItem(GUEST_TAKES_KEY) ?? crypto.randomUUID();
+	if (guestScope) return guestScope;
+	// A same-origin opener copies sessionStorage into the new tab. A reload
+	// keeps its own token so a saved guest take can still be exported.
+	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+	const inherited = window.opener && navigation?.type === 'navigate';
+	const token = (!inherited && sessionStorage.getItem(GUEST_TAKES_KEY)) || crypto.randomUUID();
 	sessionStorage.setItem(GUEST_TAKES_KEY, token);
-	return 'guest-' + token;
+	guestScope = 'guest-' + token;
+	return guestScope;
 }
 
 const ANON_TRUST_KEY = ROOT + '__anon-session';

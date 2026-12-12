@@ -1269,6 +1269,10 @@ export type Database = {
         Args: { p_user_id: string; p_session_id: string; p_source_url: string; p_oppref?: string }
         Returns: string
       }
+      daily_upload_started_at: {
+        Args: never
+        Returns: string
+      }
       clear_daily_practice_summaries: {
         Args: { p_user_id: string }
         Returns: undefined

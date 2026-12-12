@@ -381,6 +381,7 @@ export async function installStubCloud(
 			const url = new URL(route.request().url());
 			const path = url.pathname;
 
+			if (path === '/rest/v1/rpc/daily_upload_started_at') return await json(route, 200, new Date().toISOString());
 			if (path.startsWith('/rest/v1/')) {
 				const table = path.slice('/rest/v1/'.length).split('/')[0];
 				return await handleRest(route, cloud, table, url.searchParams);

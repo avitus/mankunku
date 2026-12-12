@@ -45,6 +45,20 @@ the import there with your original export, or make a fresh export from the
 production account that owns the licks. The import replaces the selected dev
 stores, so keep both exports if the books have diverged.
 
+If the only copy is hidden, open the original dev origin and inspect Local
+Storage in developer tools. Filter for keys ending in `:user-licks`. The key
+`mankunku:user-licks` belongs to the anonymous bucket. A key of the form
+`mankunku:u:<uid>:user-licks` identifies an account bucket. Check ownership
+and the stored titles before choosing a source. If several buckets contain
+licks, export each of your own books separately. Stop if ownership is uncertain.
+
+For this recovery only, run the export snippet on that dev origin after
+replacing its `const active = mankunkuActiveUid();` line with an explicit
+`const active = '<uid>';` using the verified account ID, or `const active = 'anon';`
+for the anonymous bucket. Save the JSON separately and verify the titles in
+`user-licks`. Use the original import snippet in the intended dev account.
+It resolves the destination independently.
+
 Anon-bucket caveat: if you import while anonymous and later sign into a dev
 account, the anon-adoption trust rule (`namespace.ts`) only carries the data
 across if this tab authored an anon write first — make any small change (e.g.

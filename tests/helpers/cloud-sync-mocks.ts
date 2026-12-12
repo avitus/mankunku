@@ -418,6 +418,10 @@ export function mockSupabaseFromCloud(cloud: MockCloud, opts: MockOptions = {}):
 
 	return {
 		auth: { getUser },
+		rpc: async (name: string) => {
+			if (name !== 'daily_upload_started_at') throw new Error('Unknown RPC ' + name);
+			return { data: new Date().toISOString(), error: null };
+		},
 		from: fromTable,
 		storage: { from: storageBucket }
 	};
