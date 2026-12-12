@@ -29,9 +29,18 @@ vi.mock('@sentry/sveltekit', () => ({
 	isInitialized: sentry.isInitialized
 }));
 
+const built = vi.hoisted(() => ({ dsn: undefined as string | undefined }));
+
+vi.mock('$app/env/public', () => ({
+	get PUBLIC_SENTRY_DSN() {
+		return built.dsn;
+	}
+}));
+
 beforeEach(() => {
 	vi.resetModules();
 	sentry.state.initialized = false;
+	built.dsn = undefined;
 	sentry.init.mockClear();
 	sentry.isInitialized.mockClear();
 });
@@ -39,6 +48,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 interface SentOptions {
+	dsn: string | undefined;
 	environment: string;
 	beforeSend(event: Record<string, unknown>, hint: unknown): Record<string, unknown> | null;
 	beforeSendTransaction(event: Record<string, unknown>): Record<string, unknown> | null;
@@ -100,6 +110,18 @@ describe('instrumentation.server', () => {
 		vi.resetModules();
 		await import('../../../src/instrumentation.server');
 		expect(sentry.init).toHaveBeenCalledTimes(1);
+	});
+
+	// 2026-12-12: the DSN was a literal here, the repository is public, and an
+	// outside harness building old commits reported into the production project
+	// (MANKUNKU-2C, MANKUNKU-21). It is the build's setting or nothing.
+	it('reports to the DSN the build was given', async () => {
+		built.dsn = 'https://examplePublicKey@o0.ingest.sentry.io/0';
+		expect((await initOptions()).dsn).toBe('https://examplePublicKey@o0.ingest.sentry.io/0');
+	});
+
+	it('reports nowhere when the build was given no DSN', async () => {
+		expect((await initOptions()).dsn).toBeUndefined();
 	});
 
 	// MANKUNKU-1V: `vite preview` (and Playwright's web server, which runs it) is

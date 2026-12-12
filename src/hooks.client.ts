@@ -12,6 +12,7 @@ import {
 import { isEmptyErrorEvent, isLocalHostname } from '$lib/util/sentry-filters';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
+import { SENTRY_DSN } from '$lib/util/sentry-dsn';
 import { withRouteDataRetry } from '$lib/util/route-data-fetch';
 import { serverReachable } from '$lib/util/server-reachable';
 import { documentSettled } from '$lib/util/document-settled';
@@ -51,7 +52,7 @@ const SENTRY_ENVIRONMENT = detectEnvironment();
 function startSentry(): void {
   Sentry.init({
     ...SENTRY_COMMON_OPTIONS,
-    dsn: 'https://a12d5e915778d470c90bf492a29f1bb4@o135479.ingest.us.sentry.io/4511259307081728',
+    dsn: SENTRY_DSN,
 
     // Tag events with the actual environment so dev sessions on localhost don't
     // pollute production. The SDK defaults to 'production' when this is unset,

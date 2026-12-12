@@ -204,6 +204,14 @@ jobs:
           paths:
             - node_modules
       - run:
+          name: Require the production Sentry DSN
+          # The DSN is inlined at build time and lives only in this project's
+          # environment variables, never in the repository. A build without
+          # it succeeds and reports nowhere, so stop here rather than deploy
+          # a release nobody is watching.
+          command: |
+            : "${PUBLIC_SENTRY_DSN:?Set PUBLIC_SENTRY_DSN in the CircleCI project settings}"
+      - run:
           name: Build SvelteKit app
           command: npm run build
       - persist_to_workspace:

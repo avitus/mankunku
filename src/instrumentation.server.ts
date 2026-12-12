@@ -8,6 +8,7 @@ import {
 import { deniedModulePath } from '$lib/server/sentry-module-path';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
+import { SENTRY_DSN } from '$lib/util/sentry-dsn';
 
 // PM2 sets SENTRY_ENVIRONMENT on the deployed app. Builds and local previews
 // also use NODE_ENV=production and can fail before there is a request URL.
@@ -26,7 +27,7 @@ const SENTRY_ENVIRONMENT = process.env.SENTRY_ENVIRONMENT || 'development';
 if (!Sentry.isInitialized()) {
   Sentry.init({
     ...SENTRY_COMMON_OPTIONS,
-    dsn: 'https://a12d5e915778d470c90bf492a29f1bb4@o135479.ingest.us.sentry.io/4511259307081728',
+    dsn: SENTRY_DSN,
 
     environment: SENTRY_ENVIRONMENT,
 

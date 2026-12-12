@@ -43,6 +43,7 @@ practice, tricks, record-a-lick, tune practice.
 | Variable | Read by | Without it |
 |---|---|---|
 | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` | Browser + server Supabase clients (`$app/env/public`, inlined at build) | Build fails — set placeholders at minimum |
+| `PUBLIC_SENTRY_DSN` | Both Sentry inits, through `src/lib/util/sentry-dsn.ts` (`$app/env/public`, inlined at build). Leave it empty locally | Sentry initialises and sends nothing. Production's value lives in the CircleCI project settings, and the `build` job fails without it |
 | `SUPABASE_SERVICE_ROLE_KEY` | `src/lib/supabase/admin.ts` — account deletion (`/api/account`) and the owner-only `/admin` page. Server-only; bypasses RLS | Account deletion answers 500; `/admin` reports its client unavailable |
 | `OPENAI_ADS_CONVERSIONS_API_KEY` | OpenAI Ads registration measurement. The server also needs `SUPABASE_SERVICE_ROLE_KEY` to claim a first sign-in and deliver the queued event. | Sign-in still succeeds. An empty ads key pauses measurement. A missing service-role key prevents claims and delivery. |
 | `ANTHROPIC_API_KEY` | `src/lib/server/anthropic.ts` — the docs assistant (`/api/chat`) and PDF tune import (`/api/tune-parse`). Server-only, read at runtime | Chat answers 503 "not configured"; PDF import offers manual entry or an OMR-only import |
