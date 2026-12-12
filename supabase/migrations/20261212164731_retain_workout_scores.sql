@@ -245,7 +245,9 @@ BEGIN
   SELECT cleared_at INTO cutoff FROM private.daily_summary_resets WHERE user_id = NEW.user_id;
   -- The app supplies the time it prepared the batch. SQL defaults use transaction time.
   IF statement_timestamp() <= cutoff OR (NEW.updated_at <> transaction_timestamp() AND NEW.updated_at <= cutoff) THEN
-    RETURN NULL;
+    -- Older writers can submit browser time. Reject explicitly so the outbox
+    -- retains its intent for a fresh reconciliation on an updated client.
+    RAISE EXCEPTION 'Daily upload predates reset' USING ERRCODE = '40001';
   END IF;
   RETURN NEW;
 END;

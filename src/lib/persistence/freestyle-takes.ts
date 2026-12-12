@@ -31,13 +31,13 @@ export interface FreestyleTake {
 	status: 'partial' | 'ended' | 'complete';
 }
 
-const database = (uid: string) => 'mankunku-freestyle-takes:' + recordingScope(uid);
 const maxTakeBytes = 192 * 1024 * 1024;
 const range = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
 
-function open(uid: string): Promise<IDBDatabase> {
+async function open(uid: string): Promise<IDBDatabase> {
+	const scope = await recordingScope(uid);
 	return new Promise((resolve, reject) => {
-		const request = indexedDB.open(database(uid), 1);
+		const request = indexedDB.open('mankunku-freestyle-takes:' + scope, 1);
 		request.onupgradeneeded = () => {
 			const takes = request.result.createObjectStore('takes', { keyPath: 'id' });
 			takes.createIndex('tune', 'tuneId');

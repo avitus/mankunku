@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(14);
+SELECT plan(15);
 CREATE TEMP TABLE players AS SELECT gen_random_uuid() AS a, gen_random_uuid() AS b;
 INSERT INTO auth.users(id) SELECT a FROM players UNION ALL SELECT b FROM players;
 GRANT SELECT ON players TO authenticated;
@@ -44,8 +44,8 @@ SELECT is((SELECT ARRAY[session_count,practice_minutes] FROM public.daily_summar
 -- Start with a legacy scalar covering many more attempts than the retained log.
 SELECT public.clear_daily_practice_summaries(auth.uid());
 SELECT is((SELECT count(*) FROM public.daily_summaries),0::bigint,'practice reset clears the account history');
-INSERT INTO public.daily_summaries(user_id,date,updated_at)
-VALUES(auth.uid(),'2025-06-17',now() - interval '1 day');
+SELECT throws_ok($$INSERT INTO public.daily_summaries(user_id,date,updated_at)
+VALUES(auth.uid(),'2025-06-17',now() - interval '1 day')$$,'40001','Daily upload predates reset','stale batches fail explicitly for retry');
 SELECT is((SELECT count(*) FROM public.daily_summaries),0::bigint,'a delayed pre-reset upload cannot restore a day');
 INSERT INTO public.daily_summaries(user_id,date,session_count,ear_training_sessions,lick_practice_sessions,practice_minutes)
 VALUES(auth.uid(),'2025-06-18',90,30,60,74);
