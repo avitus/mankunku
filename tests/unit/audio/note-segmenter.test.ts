@@ -1372,3 +1372,114 @@ describe('findReArticulations: a third-harmonic lock does not hide the tongue in
 		expect(findReArticulations(lockedPair({ flagged: false }), [0])).toEqual([]);
 	});
 });
+
+/**
+ * The damped-reed tier: a tongue that touches the reed without stopping the
+ * note (2026-12-12 Up to the Seventh). The fundamental holds, so no energy
+ * measure moves; the band above 1.5 kHz (`upperRms`) falls for the length of
+ * the touch and comes back when the tongue leaves.
+ */
+describe('findReArticulations: damped-reed tier', () => {
+	/**
+	 * A clean D4 run at 60 fps from 0.1 s. The upper band sits at -22 dB, falls
+	 * `depth` dB from `darkAt` and returns to `rebound` dB above the trough at
+	 * `backAt`; each change is smeared over one analysis window, as a window
+	 * level is. `troughRms` and `backRms` scale the full-band level through the
+	 * dark stretch and after it.
+	 */
+	function dampedRun(opts: {
+		darkAt?: number;
+		backAt?: number;
+		depth?: number;
+		rebound?: number;
+		troughRms?: number;
+		backRms?: number;
+		frames?: number;
+		anchor?: 'start' | 'end';
+		strip?: boolean;
+	} = {}): PitchReading[] {
+		const darkAt = opts.darkAt ?? 0.55;
+		const backAt = opts.backAt ?? 0.8;
+		const depth = opts.depth ?? 13.5;
+		const rebound = opts.rebound ?? 11.5;
+		const windowSeconds = 4096 / 44100;
+		const anchorShift = opts.anchor === 'end' ? windowSeconds : 0;
+		const out: PitchReading[] = [];
+		for (let i = 0; i < (opts.frames ?? 70); i++) {
+			const start = 0.1 + i / 60; // window start in audio time
+			const end = start + windowSeconds;
+			/** Share of the window past `t`. */
+			const past = (t: number) => Math.min(1, Math.max(0, (end - t) / windowSeconds));
+			const dark = past(darkAt);
+			const back = past(backAt);
+			const r: PitchReading = {
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: start + anchorShift,
+				frequency: 296.2,
+				rms: 0.5 * (1 + dark * ((opts.troughRms ?? 1.1) - 1)) * (1 + back * ((opts.backRms ?? 0.95) - 1)),
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				analysisWindowSeconds: windowSeconds
+			};
+			if (!opts.strip) r.upperRms = Math.pow(10, (-22 - dark * depth + back * rebound) / 20);
+			out.push(r);
+		}
+		return out;
+	}
+
+	it('splits where the upper partials come back', () => {
+		const onsets = findReArticulations(dampedRun(), []);
+		expect(onsets).toHaveLength(1);
+		// Stamped like a pitch change: the reading whose window is half new tone.
+		expect(onsets[0]).toBeGreaterThan(0.8 - 4096 / 44100);
+		expect(onsets[0]).toBeLessThan(0.8);
+	});
+
+	it('splits the same touch under the live window-end anchor, one window later', () => {
+		const start = findReArticulations(dampedRun(), []);
+		const end = findReArticulations(dampedRun({ anchor: 'end' }), []);
+		expect(end).toHaveLength(1);
+		expect(end[0]).toBeCloseTo(start[0] + 4096 / 44100, 6);
+	});
+
+	it('does NOT split a shallower dip — a held tone wanders that much', () => {
+		expect(findReArticulations(dampedRun({ depth: 8.5, rebound: 8.5 }), [])).toEqual([]);
+	});
+
+	it('does NOT split a tone that darkens and stays darker', () => {
+		expect(findReArticulations(dampedRun({ rebound: 6 }), [])).toEqual([]);
+	});
+
+	it('does NOT split a hairpin — the whole note got quieter, then louder', () => {
+		expect(findReArticulations(dampedRun({ troughRms: 0.7, backRms: 1 / 0.7 }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the tone comes back louder than it was — a swell', () => {
+		expect(findReArticulations(dampedRun({ backRms: 1.5 }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the tone comes back quieter — a release', () => {
+		expect(findReArticulations(dampedRun({ backRms: 0.7 }), [])).toEqual([]);
+	});
+
+	it('does NOT split while the note is still blooming after its attack', () => {
+		expect(findReArticulations(dampedRun({ darkAt: 0.12, backAt: 0.24 }), [])).toEqual([]);
+	});
+
+	it('defers to an onset the baseline already put there — one articulation, one onset', () => {
+		expect(findReArticulations(dampedRun(), [0.7])).toEqual([]);
+		expect(findReArticulations(dampedRun(), [0.85])).toEqual([]);
+	});
+
+	it('does NOT split at the run exit, where the tone that came back cannot be measured', () => {
+		expect(findReArticulations(dampedRun({ frames: 42 }), [])).toEqual([]);
+	});
+
+	it('ignores readings with no band level (pre-2026-12-12 diagnostic JSON)', () => {
+		expect(findReArticulations(dampedRun({ strip: true }), [])).toEqual([]);
+	});
+});

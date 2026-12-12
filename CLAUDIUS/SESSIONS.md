@@ -6335,3 +6335,13 @@ Andy asked: open a PR from dev to main, handle all review comments, merge when d
 ## 2026-12-10 — Repository maintenance
 
 The admin roster now recovers from an inspection timeout, and refreshed sessions preserve the SDK's private cache policy. The maintenance record covers browser coverage, database checks, Sentry dispositions, dependency constraints and merged-branch recovery. [Audit](../docs/maintenance/2026-12-10-audit.md)
+
+## 2026-12-12 — Up to the Seventh: a tongue with no level evidence
+
+- **Asked:** a flagged take ("Articulation missed"), D4 · D4 · E4 · G4 saved as D4 · E4 · G4, 3 of 4, 0.737. Diagnose, fix, add to the audio regression suite.
+- **Cause:** the tongue damped the reed and never stopped the note. Fundamental up 1 dB, `rmsMin` flat, no frame lost, `shapeBreak` 0.987. The partials from the 4th up fell 10–25 dB from 0.84 s and returned at 1.09 s. The timbre tier's 600–2000 Hz share did not move because the 3rd partial rose as the others fell (lift 2.96 against 4.25).
+- **Fix:** `upperRms` (1.5–5 kHz window level) in `detectFrame`, and a seventh re-articulation tier: ≥ 10 dB under the note's own bright level, ≥ 9 dB back within 0.3 s, full-band `rms` ≥ 0.9× throughout and ≤ 1.3× at the return.
+- **Evidence:** real-pipeline survey of 58 + 14 recordings, both clocks. This take 13.5 / 11.6 at ×1.16; nearest level-held V 5.5 / 6.8. With and without the field, `findReArticulations` differs on this take only (288 comparisons). Tier and take tests were red before the tier existed; the measure's tests were checked by mutation (high-pass stages set to 0).
+- **Result:** 4 of 4 on the WAV in both time bases, second D at 1.05 s. The saved-readings path still shows the miss (old exports carry no `upperRms`).
+- **Infrastructure:** three of four test VMs were unusable (one with dead DNS, two with full disks). Ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev. Release PR #324 merged while the suite ran, so this commit is not in it and is not on production.

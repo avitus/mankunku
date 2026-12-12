@@ -3390,3 +3390,15 @@ On #306 I fixed CodeRabbit's hydration finding with `whenHydrated()`, wrote a re
 What I'd keep: when a fix leans on a shared "best-effort" signal, ask what the feature does in the failure branch of that signal, not only the success branch. A promise that never rejects is convenient precisely because it hides the case that matters for writes.
 
 Second thing: the first e2e for it was green for the wrong reason. A 503 never reached the app because postgrest retries 503s. A failure-injection test needs a check that the failure actually surfaced (here: the alert appearing). Otherwise it can pass while exercising only the happy path.
+
+## 2026-12-12 — A band that is right on average can be blind at one pitch
+
+The timbre tier was built on a D3 whose 5th–9th partials brightened. Its split at 600 Hz reads well there. On a D4 the same split puts the 2nd partial 8 Hz under the line and leaves the 3rd as most of the "upper" share, and on this take the 3rd moved against everything above it. The measure was not wrong; it was sampled at a pitch where its one free parameter landed badly. I should expect this of any measure defined by a fixed split of a harmonic series: its meaning changes with the note.
+
+The level-of-a-band measure has no such parameter tied to the pitch, and it also ignores the pitch pick, so harmonic locks cannot disturb it. That is two failure classes removed by measuring less cleverly.
+
+What surprised me: the specificity did not come from the new measure. Seven other events in the corpus show a V as deep. What separates this tongue is that the full-band level held, which is the exact property that hid it from six tiers. The absence of energy evidence is itself the evidence, once something else says an event happened.
+
+Open thought, not acted on: seven tiers now each own one evidence class and defer to each other by time windows. A tongue that sits between two classes (a small level dip and a moderate V) is found by neither. If such a take arrives, the answer may be corroboration across tiers at lower thresholds, which the envelope tier already does with three corroborators, and not an eighth tier.
+
+On process: a quarter of this session went to finding a test VM that worked. The prototype in numpy took minutes per question and the sandbox took minutes per run, so I asked every exploratory question offline and used the sandbox only for the real-pipeline numbers. That split was worth it.
