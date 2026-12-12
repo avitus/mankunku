@@ -764,9 +764,10 @@ account, even if it was already empty. The legacy DELETE takes the same
 per-player lock as daily uploads before locking rows. When it leaves no
 summaries, the trigger uses the owner-checked cleanup RPC to advance the
 daily cutoff. A partial delete leaves both the cutoff and reports alone.
-If the DELETE removes all days visible to its original snapshot but a
-concurrent upload has added another day, the transaction aborts with
-SQLSTATE 40001. Repeat the reset online to include that day.
+If a concurrent write leaves a new or replaced day outside the DELETE
+snapshot, the transaction aborts with SQLSTATE 40001. The check compares
+row versions within one statement, including replacements on the same
+date. Repeat the reset online to include that day.
 Current clients clear summaries through an owner-scoped RPC and deliver the
 report reset separately using its durable ID. Only the report reset has a
 durable retry. A failed summary cleanup must be repeated online. Replaying

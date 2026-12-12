@@ -125,6 +125,7 @@ test('shows a pending reset until another tab acknowledges it', async ({ page, b
 	await expect(page.getByRole('button', { name: 'Reset Progress', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Reset Progress', exact: true }).click();
 	await expect(page.getByText(/try to delete cloud recordings and daily scores/)).toBeVisible();
+	await expect(page.getByText(/If you are offline, repeat the reset when connected/)).toBeVisible();
 	await expect(page.getByText(/sync old workouts back into daily scores/)).toBeVisible();
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 	const other = await page.context().newPage();
