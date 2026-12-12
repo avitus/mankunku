@@ -6367,3 +6367,12 @@ Andy imported Silent Night Reharm (Bb), a 3/4 Sibelius chart, and chords meant f
 - **Mid-bar chords stay as printed (Andy, 2026-12-12):** the four mid-bar chords (A7 three times, Bm7) are printed over the eighth note and import on the and of 2. I asked whether he meant beat 3; he chose to keep them as printed.
 - **Environment:** the `mankunku-tests` Colima VM's disk is full (102 images, 42 GB), so the sandbox ran on `mankunku-pdf-accuracy`. I deleted nothing there.
 - **Where it is:** on dev, pushed after release PR #324 merged, so it is not in that release and not on production. At Andy's request the push also carried the neighbor session's model upgrade (Opus 5.5 and GPT-6.3 Astra, cherry-picked from `claude/pdf-import-model-8677dc`), which sits under this commit.
+
+## 2026-12-12 — Deep Practice: near-misses count half toward the sheet
+
+- **Report (Andy):** in the recommended Deep Practice after Daily, the sheet arrives sooner than he wants; he is often close and only needs another try.
+- **Cause:** the 2026-10-13 bound counted every below-gold turn as one miss, so 93 · 92 · 94 brought the sheet exactly as 78 · 80 · 77 did.
+- **Decision (Andy's pick of three options):** a turn at `KEY_PROFICIENT_THRESHOLD` (0.90) or better counts half a miss; the sheet still comes at three. Three turns at 75–80% bring it as before, near-misses take six. Declined: a flat count of four (slows the 75–80% loop the rule exists for) and "improving turns are free" (a 94 after a 93 counts; a seesaw is hard to predict while playing).
+- **Left alone:** the under-50% and last-two-average triggers, the memory turn after every sheet triple, and the sheet/memory alternation until a gold once the count has been reached.
+- **Change:** `deepReveal` sums weighted misses (`DEEP_RESCUE_MISSES` 3, `DEEP_NEAR_MISS_WEIGHT` 0.5). Tests in `notation-reveal.test.ts` were red first: six near-misses in both Deep entries, a mixed run, the 0.899999 boundary, and the gold-reset sequence re-derived.
+- **Infrastructure:** every Colima VM was stopped; ran on `colima-mankunku-lick-library`.
