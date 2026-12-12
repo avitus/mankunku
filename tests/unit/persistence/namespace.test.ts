@@ -209,7 +209,12 @@ it('isolates a copied guest token and only retires the claimed library on sign-i
 	});
 	try {
 		const { recordingScope } = await import('$lib/persistence/namespace');
+		setActiveUid('first-sign-in');
+		await Promise.resolve();
+		expect(deleteDatabase).not.toHaveBeenCalled();
+		setActiveUid(null);
 		const scope = await recordingScope('anon');
+		expect([...session.values()]).not.toContain(scope.slice('guest-'.length));
 		expect(scope).not.toBe('guest-parent');
 		expect(request.mock.calls.map(([name]) => name)).not.toContain(parent);
 		expect(await recordingScope('anon')).toBe(scope);

@@ -530,7 +530,9 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await page.getByRole('combobox', { name: 'Start at' }).selectOption({ index: 1 });
 		await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(1);
 		expect(await page.evaluate(() => (window as Window & { __gumCount?: number }).__gumCount)).toBe(1);
+		expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes('__guest-takes')))).toEqual([]);
 		await page.reload();
+		expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes('__guest-takes')))).toEqual([]);
 		await page.getByText('Saved Freestyle takes (1)').click();
 		await expect(page.getByRole('link', { name: 'Download WAV' })).toBeVisible();
 		await page.getByRole('button', { name: 'Delete take' }).click();

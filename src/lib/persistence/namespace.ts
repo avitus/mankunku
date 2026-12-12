@@ -352,7 +352,7 @@ export function nsKey(key: string): string {
  */
 export function setActiveUid(uid: string | null): void {
 	const norm = uid && uid.length ? uid : ANON;
-	if (norm !== ANON && hasSessionStorage()) retireGuestLibrary();
+	if (norm !== ANON) retireGuestLibrary();
 	_cachedUid = norm;
 	rawSet(ACTIVE_KEY, JSON.stringify(norm));
 }
@@ -402,7 +402,21 @@ export function clearNamespace(uid: string): boolean {
 // sessionStorage token set the first time THIS tab writes anon data — it dies
 // with the tab, so a fresh tab (a different person) never inherits it.
 
-const GUEST_TAKES_KEY = ROOT + '__guest-takes';
+// New tabs can inherit a copy of sessionStorage. Never publish the live
+// library token there. Hand it off only as this document leaves, and
+// consume it synchronously at startup, before the recording UI is opened.
+const GUEST_RELOAD_KEY = ROOT + '__guest-takes-reload';
+function consumeGuestReload(): string | null {
+	if (typeof window === 'undefined') return null;
+	try {
+		const token = sessionStorage.getItem(GUEST_RELOAD_KEY);
+		sessionStorage.removeItem(GUEST_RELOAD_KEY);
+		sessionStorage.removeItem(ROOT + '__guest-takes');
+		const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+		return entry?.type === 'reload' ? token : null;
+	} catch { return null; }
+}
+let guestToken = consumeGuestReload();
 interface GuestLibrary {
 	scope: string;
 	release(): void;
@@ -417,7 +431,7 @@ async function guestLibraryHeld(token: string): Promise<boolean> {
 /** A copied sessionStorage token is a candidate, not proof of ownership.
  * The document holds its lock until navigation or sign-in. */
 async function claimGuestLibrary(): Promise<GuestLibrary> {
-	const stored = sessionStorage.getItem(GUEST_TAKES_KEY);
+	const stored = guestToken;
 	// Requesting a held lock can evict its owner from the back/forward cache.
 	// Query first, then use ifAvailable to cover concurrent claimants.
 	const candidate = stored && !(await guestLibraryHeld(stored)) ? stored : crypto.randomUUID();
@@ -429,7 +443,6 @@ async function claimGuestLibrary(): Promise<GuestLibrary> {
 					claim(crypto.randomUUID());
 					return;
 				}
-				sessionStorage.setItem(GUEST_TAKES_KEY, token);
 				return new Promise<void>(release => {
 					resolve({ scope, release });
 				});
@@ -441,41 +454,31 @@ async function claimGuestLibrary(): Promise<GuestLibrary> {
 
 export async function recordingScope(uid: string): Promise<string> {
 	if (uid !== ANON) return uid;
-	guestScope ??= claimGuestLibrary();
-	return (await guestScope).scope;
+	const pending = guestScope ??= claimGuestLibrary();
+	const { scope } = await pending;
+	if (guestScope !== pending) throw new Error('Guest recording session ended.');
+	guestToken = scope.slice('guest-'.length);
+	return scope;
 }
 
 function retireGuestLibrary(): void {
-	// A sign-in may arrive before this document has ever opened the library.
-	// Never delete a database on the strength of an inherited token alone.
-	try {
-		const token = sessionStorage.getItem(GUEST_TAKES_KEY);
-		if (!token && !guestScope) return;
-		const owned = guestScope;
-		guestScope = undefined;
-		sessionStorage.removeItem(GUEST_TAKES_KEY);
-		if (owned) {
-			void owned.then(({ scope, release }) => {
-				try {
-					indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope);
-					if (scope === 'guest-' + sessionStorage.getItem(GUEST_TAKES_KEY)) sessionStorage.removeItem(GUEST_TAKES_KEY);
-				} finally { release(); }
-			}).catch(() => {});
-		} else if (token) {
-			const name = 'mankunku-freestyle-takes:guest-' + token;
-			void guestLibraryHeld(token).then(async held => {
-				if (held) return;
-				await navigator.locks.request(name, { ifAvailable: true }, lock => {
-					if (lock) indexedDB.deleteDatabase(name);
-				});
-			}).catch(() => {});
-		}
-	} catch { /* Storage unavailable. */ }
+	// An unclaimed token must never authorize deleting another tab's takes.
+	const owned = guestScope;
+	guestScope = undefined;
+	guestToken = null;
+	void owned?.then(({ scope, release }) => {
+		try { indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope); }
+		finally { release(); }
+	}).catch(() => {});
 }
 
 if (typeof window !== 'undefined' && window.addEventListener) {
 	window.addEventListener('pagehide', event => {
 		if (event.persisted) return;
+		try {
+			if (guestToken) sessionStorage.setItem(GUEST_RELOAD_KEY, guestToken);
+		} catch { /* Unavailable storage ends the guest session. */ }
+		guestToken = null;
 		void guestScope?.then(library => library.release()).catch(() => {});
 		guestScope = undefined;
 	});
