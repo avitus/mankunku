@@ -760,7 +760,11 @@ separate local library. Players can delete them individually in Freestyle.
 Keep the forward migration on an application rollback. Older clients reset
 practice by deleting the account’s daily summaries directly. The database
 applies a report reset when that request clears the summary table for that
-account, even if it was already empty. Current clients clear summaries through
+account, even if it was already empty. The legacy DELETE takes the same
+per-player lock as daily uploads before locking rows. When it leaves no
+summaries, the trigger uses the owner-checked cleanup RPC to advance the
+daily cutoff. A partial delete leaves both the cutoff and reports alone.
+Current clients clear summaries through
 an owner-scoped RPC and deliver the report reset separately using its durable
 ID. An offline reset on an older client that never reached the server must be
 repeated while online.
