@@ -1,3 +1,4 @@
+import { audibleSample, stubCdnInstrumentSamples } from './fixtures/audio';
 import { readFile } from 'node:fs/promises';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
@@ -10,6 +11,11 @@ import { observeListeningOutput, expectAudibleListeningOutput } from './fixtures
 test('plays the marked key arrival and bridge cymbal changes through the full guide', async ({page}, info) => {
  requireRealtimeAudio(page);
  test.setTimeout(310_000);
+ // Use bounded PCM samples for the long organ take on Linux WebKit.
+ // Keep the real sampler, drum kit, output measurements and timing checks.
+ if (info.project.name === 'webkit' && process.platform === 'linux') {
+  await stubCdnInstrumentSamples(page, audibleSample(), audibleSample(1, 110), audibleSample(1, 330));
+ }
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);
  await page.goto('/musicality?view=studio');
