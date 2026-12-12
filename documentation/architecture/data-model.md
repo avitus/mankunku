@@ -746,6 +746,17 @@ deletion takes effect when the server first receives the request. The server
 retains the request ID so a delayed retry cannot repeat the deletion.
 Historical workouts without a generation belong to the initial generation.
 
+Daily scores use a separate upload timestamp. The reset rejects batches
+started before the cutoff. A later batch from another device can still
+restore daily totals and workout score contributions from its local history.
+This does not restore the detailed admin reports. Discarding every older
+contribution would also affect offline practice on devices that have yet
+to observe the reset.
+
+Both reset prompts explain that reset also attempts to delete practice
+recordings locally and in cloud storage. Saved Freestyle takes have a
+separate local library. Players can delete them individually in Freestyle.
+
 Keep the forward migration on an application rollback. Older clients reset
 practice by deleting the account’s daily summaries directly. The database
 applies a report reset when that request clears the summary table for that

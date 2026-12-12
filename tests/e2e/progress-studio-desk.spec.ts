@@ -66,10 +66,10 @@ test('overview survives keyboard view changes and cancelling reset preserves his
 	await expect(page.getByRole('link', { name: 'Start Lick Practice' })).toBeVisible();
 	await page.getByRole('tab', { name: 'Progress', exact: true }).click();
 	await page.getByRole('button', { name: 'Reset Progress', exact: true }).click();
-	await expect(page.getByText('This will erase all progress. Are you sure?')).toBeVisible();
-	await expect(page.getByText(/Saved Freestyle takes will remain/)).toBeVisible();
+	await expect(page.getByText('This will erase practice progress')).toBeVisible();
+	await expect(page.getByText(/deletes local practice recordings except saved Freestyle takes/)).toBeVisible();
 	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-	await expect(page.getByText('This will erase all progress. Are you sure?')).not.toBeVisible();
+	await expect(page.getByText('This will erase practice progress')).not.toBeVisible();
 	await page.reload();
 	await expect(total).toHaveText(/2h\s+Practice Time/);
 	await expect(page.getByRole('button', { name: 'Major proficiency trend' })).toContainText('Lv 18');
@@ -123,6 +123,10 @@ test('shows a pending reset until another tab acknowledges it', async ({ page, b
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	await page.goto('/progress');
 	await expect(page.getByRole('button', { name: 'Reset Progress', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Reset Progress', exact: true }).click();
+	await expect(page.getByText(/try to delete cloud copies of practice recordings/)).toBeVisible();
+	await expect(page.getByText(/sync old workouts back into daily scores/)).toBeVisible();
+	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 	const other = await page.context().newPage();
 	await other.goto('/robots.txt');
 	const key = 'mankunku:u:' + user.id + ':lick-report-reset/9ed57728-3945-414e-b238-83ca0ba96caa';

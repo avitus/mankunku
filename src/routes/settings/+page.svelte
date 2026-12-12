@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PracticeResetWarning from '$lib/components/PracticeResetWarning.svelte';
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
 	import TempoDial from '$lib/components/console/TempoDial.svelte';
 	import {
@@ -779,8 +780,7 @@
 							{#if showResetConfirm}
 								<div use:scrollIntoView>
 									<p class="mb-3 text-sm text-[var(--color-error-text)]">
-										This will permanently erase practice progress, scores and session history. Saved Freestyle takes will remain in this browser. To remove them, use Delete take in Freestyle.
-										{#if page.data.user}When this device syncs, it clears all workout reports then stored for this account, including reports from other devices.{/if}
+										<PracticeResetWarning signedIn={!!page.data.user} />
 									</p>
 									<div class="flex gap-2">
 										<button
