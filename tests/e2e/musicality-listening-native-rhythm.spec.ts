@@ -44,7 +44,7 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 			expect(generated.ensembleDevelopment!.bassTurnarounds.every((decision) => decision.status === 'skipped' && decision.notes.length === 0)).toBe(true);
 		}
 		if (style === 'ballad') {
-			expect(generated.bassEvents.every((event) => event.absBeat % 2 === 0)).toBe(true);
+			expect(generated.bassEvents.every((event) => event.balladOutline ? event.absBeat % 4 === 3 : event.absBeat % 2 === 0)).toBe(true);
 			expect(generated.ensemblePlan!.bars.every((bar) => bar.energy <= 0.6)).toBe(true);
 			expect(generated.ensembleDevelopment!.pianoMotifs.every((decision) => decision.motifId === null)).toBe(true);
 			expect(generated.ensembleDevelopment!.bassTurnarounds.every((decision) => decision.status === 'skipped' && decision.notes.length === 0)).toBe(true);

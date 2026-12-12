@@ -347,6 +347,8 @@
 	async function handleDeleteAccount() {
 		try {
 			const response = await fetch('/api/account', { method: 'DELETE' });
+			// The auth service may have committed deletion before the server lost its reply.
+			if (response.status >= 500) throw new Error('Account deletion unconfirmed');
 			if (!response.ok) {
 				const data = await response.json();
 				alert(data.error || 'Failed to delete account. Please try again.');

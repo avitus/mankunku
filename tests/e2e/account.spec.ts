@@ -49,6 +49,29 @@ test.describe('account section (authed)', () => {
 		await expect(signedInPage.getByRole('button', { name: /^delete account$/i })).toBeVisible();
 	});
 
+	test('an ambiguous deletion error explains how to remove local recordings', async ({ signedInPage }) => {
+		await signedInPage.goto('/settings');
+		// Stub the response in-page so a deliberate 500 doesn't trigger the network error collector.
+		await signedInPage.evaluate(() => {
+			const original = window.fetch.bind(window);
+			window.fetch = async (input, init) => {
+				if (input === '/api/account' && init?.method === 'DELETE') {
+					return Response.json({ error: 'Failed to delete account. Please try again.' }, { status: 500 });
+				}
+				return original(input, init);
+			};
+		});
+		await signedInPage.getByRole('button', { name: /^delete account$/i }).click();
+		const message = signedInPage.waitForEvent('dialog').then(async dialog => {
+			const text = dialog.message();
+			await dialog.dismiss();
+			return text;
+		});
+		await signedInPage.getByRole('button', { name: /yes, delete my account/i }).click();
+		expect(await message).toContain('clear Mankunku site data in this browser to remove local recordings');
+		await expect(signedInPage).toHaveURL(/\/settings$/);
+	});
+
 	test('confirming deletion fires DELETE /api/account', async ({
 		signedInPage,
 		consoleCollector: _consoleCollector

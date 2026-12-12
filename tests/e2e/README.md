@@ -176,7 +176,7 @@ The guard is automatic: every test that uses the fixture `test` fails on any une
 - Native ownership cancellation, fixed bass/piano stems and rolling live-output checks run in normal CI with deterministic buffers/samples. Linux Firefox still skips real-time playback, and its offline context does not support the mid-render suspension used by the cancellation test.
 - `musicality-playback-budget.spec.ts` runs its eight full-tune timing cases on WebKit. `speaker-room.spec.ts` restricts native microphone and speaker measurements to Chromium.
 - `backing-render-audio.spec.ts` checks full WAV bounces and isolated stems on Chromium and WebKit. Firefox still runs the shipped-sample decoder.
-- The ear-training playback and replay cases in `ear-training-audio.spec.ts` run on Linux Firefox when the executor provides `MANKUNKU_TEST_AUDIO_SINK=1`. The standard sandbox has no output device.
+- The ear-training playback and replay cases in `ear-training-audio.spec.ts` run on Linux Firefox when the executor provides `MANKUNKU_TEST_AUDIO_SINK=1`. The standard sandbox has no output device. The soloist comparison in `musicality.spec.ts` uses the same condition for playback clock advancement. Seeking, mix changes, export and navigation still run on Firefox.
 
 ## Debugging tips
 
