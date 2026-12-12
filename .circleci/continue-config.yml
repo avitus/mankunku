@@ -207,10 +207,11 @@ jobs:
           name: Require the production Sentry DSN
           # The DSN is inlined at build time and lives only in this project's
           # environment variables, never in the repository. A build without
-          # it succeeds and reports nowhere, so stop here rather than deploy
-          # a release nobody is watching.
-          command: |
-            : "${PUBLIC_SENTRY_DSN:?Set PUBLIC_SENTRY_DSN in the CircleCI project settings}"
+          # it succeeds and reports nowhere, and one whose DSN names another
+          # host or project loses every browser event to /api/monitoring's
+          # allow-list, so stop here rather than deploy a release nobody is
+          # watching. The script never prints the value.
+          command: node scripts/check-sentry-dsn.mjs
       - run:
           name: Build SvelteKit app
           command: npm run build

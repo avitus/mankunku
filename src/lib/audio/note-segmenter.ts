@@ -3894,7 +3894,10 @@ function findReArticulationsInSegment(
 				onsets.push(onset);
 				found.push(onset);
 			}
-			m = post;
+			// Resume where this tone came back, not at `post`: the brightest
+			// level in the return window can belong to a LATER touch, and
+			// stepping to it would pass over that touch's trough.
+			m = back;
 		}
 	}
 

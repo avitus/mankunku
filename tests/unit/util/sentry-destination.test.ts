@@ -1,0 +1,91 @@
+/**
+ * Where a build's Sentry DSN may point (CodeRabbit on PR #325). The DSN became
+ * a build setting on 2026-12-12 while `/api/monitoring` kept forwarding to one
+ * fixed host and project, so a DSN for anywhere else would build, deploy and
+ * pass its health check with every browser event refused by the tunnel and
+ * the server reporting to the other project. The build gate holds the setting
+ * to the tunnel's destination.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { SENTRY_HOST, SENTRY_PROJECT_IDS, sentryDestinationProblem } from '../../../src/lib/util/sentry-destination';
+import { POST } from '../../../src/routes/api/monitoring/+server';
+
+const root = resolve(__dirname, '../../..');
+const [PROJECT] = SENTRY_PROJECT_IDS;
+const GOOD = `https://examplePublicKey@${SENTRY_HOST}/${PROJECT}`;
+
+/** The gate's exit status and output for a build given `dsn`. */
+function gate(dsn: string | undefined): { status: number | null; output: string } {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	delete env.PUBLIC_SENTRY_DSN;
+	if (dsn !== undefined) env.PUBLIC_SENTRY_DSN = dsn;
+	const run = spawnSync(process.execPath, [resolve(root, 'scripts/check-sentry-dsn.mjs')], { env, encoding: 'utf8' });
+	return { status: run.status, output: run.stdout + run.stderr };
+}
+
+/** The tunnel's answer to an envelope addressed to `dsn`. */
+async function tunnel(dsn: string): Promise<number> {
+	const request = new Request('http://localhost/api/monitoring', {
+		method: 'POST',
+		body: JSON.stringify({ dsn }) + '\n{"type":"event"}\n{}'
+	});
+	const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+	const response = await POST({ request, fetch: fetchMock } as unknown as Parameters<typeof POST>[0]);
+	return response.status;
+}
+
+describe('Sentry destination', () => {
+	it('accepts any client key of the production project', () => {
+		expect(sentryDestinationProblem(GOOD)).toBeNull();
+		expect(sentryDestinationProblem(`https://anotherKey@${SENTRY_HOST}/${PROJECT}`)).toBeNull();
+	});
+
+	it.each([
+		['another project', `https://examplePublicKey@${SENTRY_HOST}/1`],
+		['another host', `https://examplePublicKey@o0.ingest.sentry.io/${PROJECT}`],
+		['a host that only ends like ours', `https://examplePublicKey@evil.example/${SENTRY_HOST}/${PROJECT}`],
+		['no public key', `https://${SENTRY_HOST}/${PROJECT}`],
+		['plain http', `http://examplePublicKey@${SENTRY_HOST}/${PROJECT}`],
+		['not a URL', 'production']
+	])('refuses %s', (_name, dsn) => {
+		expect(sentryDestinationProblem(dsn)).toEqual(expect.any(String));
+	});
+
+	it('agrees with the tunnel: what the gate accepts is forwarded, what it refuses is not', async () => {
+		expect(await tunnel(GOOD)).toBe(200);
+		for (const dsn of [`https://examplePublicKey@${SENTRY_HOST}/1`, `https://examplePublicKey@o0.ingest.sentry.io/${PROJECT}`]) {
+			expect(sentryDestinationProblem(dsn)).not.toBeNull();
+			expect(await tunnel(dsn)).toBe(400);
+		}
+	});
+});
+
+describe('scripts/check-sentry-dsn.mjs, the build job\'s gate', () => {
+	it('passes a DSN for the production project', () => {
+		expect(gate(GOOD).status).toBe(0);
+	});
+
+	it.each([undefined, ''])('stops a build given %j', (dsn) => {
+		const { status, output } = gate(dsn);
+		expect(status).toBe(1);
+		expect(output).toContain('Set PUBLIC_SENTRY_DSN');
+	});
+
+	it('stops a build whose DSN names another project, without printing the DSN', () => {
+		const dsn = `https://secretLookingKey@${SENTRY_HOST}/1`;
+		const { status, output } = gate(dsn);
+		expect(status).toBe(1);
+		expect(output).toContain('project');
+		expect(output).not.toContain('secretLookingKey');
+	});
+
+	it('is what the build job runs before building', () => {
+		const config = readFileSync(resolve(root, '.circleci/continue-config.yml'), 'utf8');
+		const gateAt = config.indexOf('node scripts/check-sentry-dsn.mjs');
+		expect(gateAt).toBeGreaterThan(-1);
+		expect(gateAt).toBeLessThan(config.indexOf('name: Build SvelteKit app'));
+	});
+});

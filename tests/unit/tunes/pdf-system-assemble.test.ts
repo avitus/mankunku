@@ -578,6 +578,37 @@ describe('assembleClaudeDoc', () => {
 			expect(doc.systems[0].bars[2].chords).toEqual([]);
 		});
 
+		it('keeps a chord over a note whose head estimate slipped a head-width left of its stem', () => {
+			// CodeRabbit on PR #325: a stem-side misread can put the head
+			// estimate a full head-width left of the note, and left of the
+			// chord printed over it. The stem still stands under the chord.
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 1000, 1600, 2200]),
+						texts: texts([
+							{ x: 420, text: 'E-7' },
+							{ x: 960, text: 'A7' } // 40 px left of the barline
+						]),
+						model: {
+							fifths: 0,
+							bars: [bar(), bar([[0, 3.5, 'G4'], [3.5, 0.5, 'A4']]), bar(), bar()]
+						},
+						noteEvents: [
+							{ x: 440, anchorX: 452, position: 4, kind: 'stemmed' },
+							{ x: 944, anchorX: 980, position: 5, kind: 'stemmed' }
+						]
+					}
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[1].chords).toEqual([
+				[0, 'E-7'],
+				[3.5, 'A7']
+			]);
+			expect(doc.systems[0].bars[2].chords).toEqual([]);
+		});
+
 		it('keeps a last-beat chord in a bar too narrow for the overhang to be told apart', () => {
 			// Eight interlines wide: beat 4 under a held note is printed two
 			// interlines from the barline, which is more than half a beat here.

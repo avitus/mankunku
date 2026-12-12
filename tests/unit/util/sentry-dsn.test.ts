@@ -47,10 +47,15 @@ describe('Sentry DSN', () => {
 		expect(await builtDsn(value)).toBeUndefined();
 	});
 
-	it.each(['src/hooks.client.ts', 'src/instrumentation.server.ts'])('%s takes its DSN from the build setting', (file) => {
+	// The server passes '' for "no DSN": the Node SDK falls back to the
+	// process's SENTRY_DSN when the option is undefined.
+	it.each([
+		['src/hooks.client.ts', 'SENTRY_DSN'],
+		['src/instrumentation.server.ts', "SENTRY_DSN ?? ''"]
+	])('%s takes its DSN from the build setting', (file, expected) => {
 		const source = readFileSync(join(root, file), 'utf8');
 		const dsns = [...source.matchAll(/\bdsn:\s*([^,\n]+)/g)].map((m) => m[1].trim());
-		expect(dsns).toEqual(['SENTRY_DSN']);
+		expect(dsns).toEqual([expected]);
 	});
 
 	it('appears nowhere in the source as a literal', () => {

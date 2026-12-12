@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOpenaiSystemRecognizer, OPENAI_SYSTEM_MODEL } from '$lib/server/pdf-import/openai-system';
+import { createOpenaiSystemRecognizer, openaiSystemConfigured, OPENAI_SYSTEM_MODEL } from '$lib/server/pdf-import/openai-system';
 import type { SystemRecognitionInput } from '$lib/tunes/import/pdf-recognition';
+
+const env = vi.hoisted(() => ({ selector: 'gpt-6.3-astra' as string | undefined }));
 
 vi.mock('$app/env/private', () => ({
 	ANTHROPIC_API_KEY: '', OPENAI_API_KEY: 'test-only',
-	PDF_IMPORT_SYSTEM_MODEL: 'gpt-6.3-astra'
+	/** The deployment's reader selector, read at access time so a test can change it. */
+	get PDF_IMPORT_SYSTEM_MODEL() {
+		return env.selector;
+	}
 }));
 
 const input: SystemRecognitionInput = {
@@ -25,7 +30,10 @@ function response(text: string) {
 	] };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	env.selector = 'gpt-6.3-astra';
+});
 
 describe('OpenAI cropped-staff reader', () => {
 	it('sends the selected crop and retains only the first header’s printed credit and marking', async () => {
@@ -80,6 +88,25 @@ describe('OpenAI cropped-staff reader', () => {
 		const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 		expect(body.input[0].content[0]).toMatchObject({ type: 'input_file', file_data: 'data:application/pdf;base64,cGRm' });
 		expect(body.store).toBe(false);
+	});
+
+	it('keeps OpenAI selected for a deployment still set to the previous Astra name', async () => {
+		// CodeRabbit on PR #325: the selector is an exact match, so renaming
+		// the model turned a deployment set to gpt-6.2-astra over to the
+		// Anthropic reader (or to no reader at all) without anyone choosing
+		// that. The old name keeps its provider and runs the current model.
+		env.selector = 'gpt-6.2-astra';
+		expect(openaiSystemConfigured()).toBe(true);
+		const fetchMock = vi.fn(async (_url: string, _options: RequestInit) =>
+			Response.json(response(JSON.stringify({ fifths: 1, clef: 'treble' }))));
+		vi.stubGlobal('fetch', fetchMock);
+		await recognize({ contextOnly: true });
+		expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).model).toBe(OPENAI_SYSTEM_MODEL);
+	});
+
+	it.each([undefined, '', 'claude-fable-5', 'gpt-6.3'])('does not select OpenAI when the selector is %j', (selector) => {
+		env.selector = selector;
+		expect(openaiSystemConfigured()).toBe(false);
 	});
 
 	it('returns a readable gateway error when the provider rejects the project key', async () => {

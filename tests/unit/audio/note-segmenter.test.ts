@@ -1482,4 +1482,31 @@ describe('findReArticulations: damped-reed tier', () => {
 	it('ignores readings with no band level (pre-2026-12-12 diagnostic JSON)', () => {
 		expect(findReArticulations(dampedRun({ strip: true }), [])).toEqual([]);
 	});
+
+	it('splits at each of two touches when the second falls inside the first one\'s return window', () => {
+		// CodeRabbit on PR #325: the brightest level after the first trough can
+		// belong to the return from a LATER touch. Resuming the scan there
+		// stepped over the second trough, so two tongues 0.22 s apart saved as
+		// one. Upper-band level by reading, the full-band level constant.
+		/** Upper-band level in dB of reading `i`: two dark stretches, a partial return between them. */
+		const levels = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? -24 : i <= 42 ? -35.5 : -22);
+		const readings: PitchReading[] = Array.from({ length: 70 }, (_, i) => ({
+			midiFloat: 62,
+			midi: 62,
+			cents: 0,
+			clarity: 0.99,
+			time: 0.1 + i / 60,
+			frequency: 296.2,
+			rms: 0.5,
+			hfRms: 0.04,
+			rmsMin: 0.45,
+			shapeBreak: 0.988,
+			upperRms: Math.pow(10, levels(i) / 20),
+			analysisWindowSeconds: 4096 / 44100
+		}));
+		const onsets = findReArticulations(readings, []);
+		expect(onsets).toHaveLength(2);
+		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
+		expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+	});
 });

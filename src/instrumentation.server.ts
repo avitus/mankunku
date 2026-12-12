@@ -27,7 +27,10 @@ const SENTRY_ENVIRONMENT = process.env.SENTRY_ENVIRONMENT || 'development';
 if (!Sentry.isInitialized()) {
   Sentry.init({
     ...SENTRY_COMMON_OPTIONS,
-    dsn: SENTRY_DSN,
+    // '' and not undefined for "no DSN": the Node SDK reads
+    // `options.dsn ?? process.env.SENTRY_DSN`, so an undefined option would let
+    // a SENTRY_DSN the process inherited decide where this build reports.
+    dsn: SENTRY_DSN ?? '',
 
     environment: SENTRY_ENVIRONMENT,
 

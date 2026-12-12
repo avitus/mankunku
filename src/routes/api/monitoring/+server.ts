@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { SENTRY_HOST, SENTRY_PROJECT_IDS } from '$lib/util/sentry-destination';
 
 /**
  * Sentry envelope tunnel — proxies client-side error/replay envelopes through
@@ -12,15 +13,14 @@ import type { RequestHandler } from './$types';
  * ingest endpoint.
  *
  * Security: the DSN and project id inside the envelope header are attacker-
- * controllable (anyone can POST here), so we validate them against hardcoded
- * allow-lists. Mismatched envelopes are rejected — this tunnel only forwards
+ * controllable (anyone can POST here), so we validate them against the fixed
+ * destination in `$lib/util/sentry-destination` (the build gate holds the
+ * build's own DSN to the same one). Mismatched envelopes are rejected — this tunnel only forwards
  * events to our own Sentry project, it is not an open relay.
  *
  * Reference: https://docs.sentry.io/platforms/javascript/troubleshooting/#using-the-tunnel-option
  */
 
-const SENTRY_HOST = 'o135479.ingest.us.sentry.io';
-const ALLOWED_PROJECT_IDS = new Set(['4511259307081728']);
 /** Upper bound on envelope size. Real Sentry envelopes are well under this;
  *  the cap stops an attacker from streaming arbitrary bytes into our process. */
 const MAX_ENVELOPE_SIZE_BYTES = 1_000_000;
@@ -78,6 +78,7 @@ async function readEnvelope(request: Request): Promise<string | Response> {
 	return new TextDecoder().decode(buffer);
 }
 
+/** Relays one Sentry envelope to the fixed destination; refuses any addressed elsewhere. */
 export const POST: RequestHandler = async ({ request, fetch }) => {
 	const read = await readEnvelope(request);
 	if (read instanceof Response) return read;
@@ -112,7 +113,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
 			return new Response('Invalid DSN host', { status: 400 });
 		}
 		projectId = dsn.pathname.replace(/^\//, '');
-		if (!ALLOWED_PROJECT_IDS.has(projectId)) {
+		if (!SENTRY_PROJECT_IDS.has(projectId)) {
 			return new Response('Invalid project id', { status: 400 });
 		}
 	} catch {

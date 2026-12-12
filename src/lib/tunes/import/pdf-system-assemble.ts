@@ -86,9 +86,11 @@ const CHORD_OVERHANG_INTERLINES = 2.25;
  *  - it is past the midpoint between the last beat and the barline, which
  *    keeps a last-beat chord over a held note in a bar only a few
  *    interlines wide;
- *  - no detected notehead of its own bar lies at or right of it (a chord is
+ *  - no detected note of its own bar lies at or right of it (a chord is
  *    printed at or left of its note: an anticipation over the last eighth
- *    stays);
+ *    stays). A note is placed by its head estimate or its stem, whichever
+ *    is farther right: the estimate can slip a head-width left on a
+ *    stem-side misread, and the stem cannot;
  *  - no other chord sits between it and the end of the next bar's first
  *    beat (that chord is the downbeat, so this one is the late change it
  *    looks like);
@@ -109,7 +111,7 @@ function opensNextBar(
 	const gap = barline - chordX;
 	const halfBeat = (barline - boundaries[barIdx] - pad) / (2 * tsNum);
 	if (gap > CHORD_OVERHANG_INTERLINES * il || gap > halfBeat) return false;
-	if (barEvents?.some((event) => event.x >= chordX - 0.3 * il)) return false;
+	if (barEvents?.some((event) => Math.max(event.x, event.anchorX) >= chordX - 0.3 * il)) return false;
 	const nextBeat = (boundaries[barIdx + 2] - barline - pad) / tsNum;
 	const downbeatEnd = barline + pad + 0.8 * nextBeat;
 	return !sys.texts.chords.some((other) => other.x > chordX && other.x < downbeatEnd);

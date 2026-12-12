@@ -10,9 +10,23 @@ import { withRecognitionDeadline } from './request-budget';
 
 export const OPENAI_SYSTEM_MODEL = 'gpt-6.3-astra';
 
+/**
+ * `PDF_IMPORT_SYSTEM_MODEL` values that choose the OpenAI reader. The setting
+ * lives in each deployment's runtime environment, which a release does not
+ * rewrite, so the name a model upgrade retires stays here: a deployment still
+ * set to it keeps its provider and runs `OPENAI_SYSTEM_MODEL`. Dropping it
+ * would hand that deployment's scores to the other reader, or leave it with
+ * none, without anyone choosing that.
+ */
+const OPENAI_SYSTEM_SELECTORS: ReadonlySet<string> = new Set([OPENAI_SYSTEM_MODEL, 'gpt-6.2-astra']);
+
 /** Explicitly opt in: an unrelated OpenAI key in the environment must never change the reader. */
 export function openaiSystemConfigured(): boolean {
-	return PDF_IMPORT_SYSTEM_MODEL === OPENAI_SYSTEM_MODEL && Boolean(OPENAI_API_KEY?.trim());
+	return (
+		typeof PDF_IMPORT_SYSTEM_MODEL === 'string' &&
+		OPENAI_SYSTEM_SELECTORS.has(PDF_IMPORT_SYSTEM_MODEL) &&
+		Boolean(OPENAI_API_KEY?.trim())
+	);
 }
 
 function instructions(input: SystemRecognitionInput): string {

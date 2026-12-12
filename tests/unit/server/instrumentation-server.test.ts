@@ -121,8 +121,13 @@ describe('instrumentation.server', () => {
 		expect((await initOptions()).dsn).toBe('https://examplePublicKey@o0.ingest.sentry.io/0');
 	});
 
-	it('reports nowhere when the build was given no DSN', async () => {
-		expect((await initOptions()).dsn).toBeUndefined();
+	// CodeRabbit on PR #325: the Node SDK reads `options.dsn ?? process.env.SENTRY_DSN`
+	// (@sentry/node-core sdk/index.js), so an undefined option hands the choice
+	// to whatever the process inherited. An empty string is the SDK's "no DSN"
+	// and stops the fallback.
+	it('reports nowhere when the build was given no DSN, whatever the process inherited', async () => {
+		vi.stubEnv('SENTRY_DSN', 'https://examplePublicKey@o0.ingest.sentry.io/1');
+		expect((await initOptions()).dsn).toBe('');
 	});
 
 	// MANKUNKU-1V: `vite preview` (and Playwright's web server, which runs it) is
