@@ -4,7 +4,7 @@ import type { SystemRecognitionInput } from '$lib/tunes/import/pdf-recognition';
 
 vi.mock('$app/env/private', () => ({
 	ANTHROPIC_API_KEY: '', OPENAI_API_KEY: 'test-only',
-	PDF_IMPORT_SYSTEM_MODEL: 'gpt-6.2-astra'
+	PDF_IMPORT_SYSTEM_MODEL: 'gpt-6.3-astra'
 }));
 
 const input: SystemRecognitionInput = {

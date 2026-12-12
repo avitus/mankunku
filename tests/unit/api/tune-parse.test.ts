@@ -590,7 +590,7 @@ describe('POST /api/tune-parse — extraction path', () => {
 		}
 	});
 
-	it('retries a whole-PDF extraction that died outright on the baseline model, without the thinking config', async () => {
+	it('retries a whole-PDF extraction that died outright on the baseline model, at medium effort', async () => {
 		const { POST } = await loadRoute({ base: 'claude-base', tune: 'claude-tune' });
 		mockCreate.mockRejectedValueOnce(new Error('output blocked')).mockResolvedValueOnce({
 			content: [
@@ -612,7 +612,7 @@ describe('POST /api/tune-parse — extraction path', () => {
 		expect(first.model).toBe('claude-tune');
 		expect(first.thinking).toEqual({ type: 'adaptive' });
 		expect(second.model).toBe('claude-base');
-		expect(second.thinking).toBeUndefined();
+		expect(second).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } });
 	});
 });
 
@@ -1004,11 +1004,10 @@ describe('POST /api/tune-parse — per-system mode', () => {
 		expect(mockCreate.mock.calls.map(([request]) => request.model)).toEqual(['claude-tune', 'claude-base']);
 	});
 
-	it('falls back to the baseline model, without the thinking config, when the tune model fails outright', async () => {
+	it('falls back to the baseline model, at medium effort, when the tune model fails outright', async () => {
 		// Fable's output filter blocks some well-known tunes as an explicit API
-		// error or an empty response; the retry has to reach a different model,
-		// and the thinking/effort fields are Fable-only — sending them to the
-		// baseline model is a 400 at the API.
+		// error or an empty response; the retry has to reach a different model.
+		// Medium keeps its feedback rereads inside their two-minute deadline.
 		const { POST } = await loadRoute({ base: 'claude-base', tune: 'claude-tune' });
 		mockCreate.mockRejectedValueOnce(new Error('output blocked')).mockResolvedValueOnce({
 			content: [
@@ -1023,10 +1022,24 @@ describe('POST /api/tune-parse — per-system mode', () => {
 		expect(mockCreate).toHaveBeenCalledTimes(2);
 		const [first, second] = mockCreate.mock.calls.map((c) => c[0]);
 		expect(first.model).toBe('claude-tune');
-		expect(first.thinking).toEqual({ type: 'adaptive' });
+		expect(first).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });
 		expect(second.model).toBe('claude-base');
-		expect(second.thinking).toBeUndefined();
-		expect(second.output_config).toBeUndefined();
+		expect(second).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } });
+	});
+
+	it('reads a later header on the baseline model with room for its thinking', async () => {
+		// Thinking counts toward max_tokens: the 1024 sized for a model that did
+		// not think would truncate the reading before its JSON.
+		const { POST } = await loadRoute({ base: 'claude-base', tune: 'claude-tune' });
+		mockCreate.mockResolvedValueOnce({
+			content: [{ type: 'text', text: JSON.stringify({ fifths: 1, clef: 'treble', timeSignature: null }) }]
+		});
+		const res = await POST(makeEvent({ system: { image: PNG_B64, barCount: 1,
+			timeSignature: [4, 4], contextOnly: true, first: false } }));
+		expect(res.status).toBe(200);
+		const [request] = mockCreate.mock.calls[0];
+		expect(request).toMatchObject({ model: 'claude-base', output_config: { effort: 'low' } });
+		expect(request.max_tokens).toBeGreaterThanOrEqual(4096);
 	});
 
 	it('429s the 61st system transcription in a minute from one user', async () => {

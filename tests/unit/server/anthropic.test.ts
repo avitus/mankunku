@@ -78,6 +78,7 @@ describe('isAnthropicConfigured / getAnthropicClient', () => {
 		const mod = await import('$lib/server/anthropic');
 		expect(typeof mod.ANTHROPIC_MODEL).toBe('string');
 		expect(mod.ANTHROPIC_MODEL.length).toBeGreaterThan(0);
-		expect(mod.ANTHROPIC_MAX_TOKENS).toBeGreaterThan(0);
+		// Thinking spends from this cap too; a reply-sized one cuts answers off.
+		expect(mod.ANTHROPIC_MAX_TOKENS).toBeGreaterThanOrEqual(4096);
 	});
 });

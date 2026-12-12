@@ -330,6 +330,23 @@ describe('POST /api/chat — what reaches the model', () => {
 	});
 });
 
+describe('POST /api/chat — what reaches the reader', () => {
+	it('explains a safety decline instead of leaving an empty reply', async () => {
+		const stream = vi.fn(() => ({
+			abort: vi.fn(),
+			/** A decline before any output: no text block, only the stop reason. */
+			async *[Symbol.asyncIterator]() {
+				yield { type: 'message_delta', delta: { stop_reason: 'refusal' } };
+			}
+		}));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { POST } = await importHandler(true, { stream });
+		const text = await (await POST(eventFor({ message: 'hi' }))).text();
+		expect(text).toContain('"type":"error"');
+		expect(text).toContain('declined');
+	});
+});
+
 describe('GET /api/chat — config probe', () => {
 	it('returns the configured model when the SDK is available', async () => {
 		const { GET } = await importHandler(true);

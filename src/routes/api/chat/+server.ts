@@ -219,6 +219,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 				upstream = client.messages.stream({
 					model: ANTHROPIC_MODEL,
 					max_tokens: ANTHROPIC_MAX_TOKENS,
+					// The model always thinks; low effort keeps the first words prompt.
+					output_config: { effort: 'low' },
 					system: systemBlocks,
 					messages
 				});
@@ -230,6 +232,9 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 					) {
 						const payload = JSON.stringify({ type: 'delta', text: event.delta.text });
 						controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+					} else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
+						// A safety decline is an ordinary 200 that can carry no text at all.
+						throw new Error('The assistant declined to answer that. Try rephrasing your question.');
 					}
 				}
 				controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));

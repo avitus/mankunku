@@ -30,8 +30,12 @@ export function isAnthropicConfigured(): boolean {
 	return getAnthropicClient() !== null;
 }
 
-/** Default Claude model used by the docs chat. Swap here to upgrade. */
-export const ANTHROPIC_MODEL = 'claude-opus-4-8';
+/**
+ * Model for the docs chat and the PDF reader's baseline passes. It always
+ * thinks, and thinking counts toward `max_tokens` although its text is never
+ * returned: size every cap for both, and set `effort` explicitly.
+ */
+export const ANTHROPIC_MODEL = 'claude-opus-5-5';
 
 /**
  * Model for tune PDF extraction. Music transcription is the hardest
@@ -41,8 +45,8 @@ export const ANTHROPIC_MODEL = 'claude-opus-4-8';
  */
 export const ANTHROPIC_TUNE_MODEL = 'claude-fable-5-2';
 
-/** Cap on output tokens per chat response — keeps costs predictable. */
-export const ANTHROPIC_MAX_TOKENS = 1024;
+/** Cap on thinking plus reply tokens per chat response — keeps costs predictable. */
+export const ANTHROPIC_MAX_TOKENS = 4096;
 
 /**
  * Cap on output tokens for the tune PDF extraction. Bar-wise transcription

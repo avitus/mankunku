@@ -21,7 +21,9 @@ export async function readPrintedContext(
 				.stream(
 					{
 						model,
-						max_tokens: first ? 4096 : 1024,
+						max_tokens: 4096,
+						// Reading one header needs little thought, and Opus always thinks.
+						...(model === ANTHROPIC_MODEL ? { output_config: { effort: 'low' as const } } : {}),
 						system: `Read only the staff HEADER in this crop. Return JSON {"fifths": integer|null, "clef":"treble"|"bass"|"alto"|"tenor"|null, "timeSignature":[numerator,denominator]|null}. Count only key-signature sharps/flats immediately following the clef, never accidentals before melody notes. Omitted key signature is null, NOT zero. Explicit cancellation naturals mean zero. No printed clef/meter means null. Do not transcribe notes or chords.${first ? ' The area above the first staff may contain a printed heading. Also return "heading":{"title":string|null,"composer":string|null,"style":string|null}. Copy only the printed tune title, composer credit and performance indication, including its metronome glyph and exact number if printed. Exclude instrument labels, page numbers, advertising and decorative lettering on the clef. Use null for absent fields.' : ''}`,
 						messages: [
 							{

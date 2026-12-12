@@ -6345,3 +6345,13 @@ The admin roster now recovers from an inspection timeout, and refreshed sessions
 - **Result:** 4 of 4 on the WAV in both time bases, second D at 1.05 s. The saved-readings path still shows the miss (old exports carry no `upperRms`).
 - **Infrastructure:** three of four test VMs were unusable (one with dead DNS, two with full disks). Ran on `colima-mankunku-lick-library`.
 - **Where it is:** on dev. Release PR #324 merged while the suite ran, so this commit is not in it and is not on production.
+
+## 2026-12-12 — Opus 5.5 and GPT-6.3 Astra
+
+Andy asked: upgrade Opus 4.8 to 5.5 and GPT Astra to 6.3. Fable 5.2 stays the primary PDF reader.
+
+- **Opus 5.5 always thinks, and thinking spends `max_tokens`.** The later-header cap (1024) and the docs-chat cap (1024) were sized for a model that did not think; both are 4096 now. Effort is explicit because its default is `medium`: low for headers and chat, medium for line fallbacks and rereads.
+- **Docs chat** shares `ANTHROPIC_MODEL`, so it moved too. It now explains a safety decline instead of leaving an empty reply.
+- **GPT-6.3 Astra** is a model-ID swap per OpenAI's migration guide. `PDF_IMPORT_SYSTEM_MODEL=gpt-6.2-astra` no longer matches and would fall back to Fable.
+- **Live check:** one Fly Me to the Moon line through Opus 5.5 at medium took 3.7 s and matched the print, notes and ties. That is one clean line, not an accuracy evaluation.
+- **Not checked live:** GPT-6.3 Astra (no local OpenAI key).

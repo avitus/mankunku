@@ -8,7 +8,7 @@ import { screenHarmonyReading } from '$lib/tunes/import/pdf-harmony-reading';
 import { parseRecognitionJson } from './recognition-json';
 import { withRecognitionDeadline } from './request-budget';
 
-export const OPENAI_SYSTEM_MODEL = 'gpt-6.2-astra';
+export const OPENAI_SYSTEM_MODEL = 'gpt-6.3-astra';
 
 /** Explicitly opt in: an unrelated OpenAI key in the environment must never change the reader. */
 export function openaiSystemConfigured(): boolean {

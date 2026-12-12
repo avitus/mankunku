@@ -1,4 +1,4 @@
-import { anthropicSystemModel } from '$lib/server/pdf-import/anthropic-score-model';
+import { anthropicSystemModel, transcriptionThinking } from '$lib/server/pdf-import/anthropic-score-model';
 import { OPENAI_SYSTEM_MODEL, openaiSystemConfigured, createOpenaiSystemRecognizer, readOpenaiPdf } from '$lib/server/pdf-import/openai-system';
 import { error, json } from '@sveltejs/kit';
 // Wide RequestHandler (chat-route precedent) so guard tests can hand-roll
@@ -316,20 +316,6 @@ function generateSheetId(): string {
 	return `sheet-${Date.now()}-${rand}`;
 }
 
-/**
- * Fable's thinking controls (the API rejects budget_tokens for this model:
- * adaptive thinking + output effort is the supported shape). The SDK types
- * both fields, so this is checked against them rather than cast — a wrong
- * effort level or thinking type is now a compile error, not a 400 at runtime.
- */
-const FABLE_THINKING = {
-	thinking: { type: 'adaptive' },
-	output_config: { effort: 'high' }
-} as const satisfies {
-	thinking: Anthropic.ThinkingConfigParam;
-	output_config: Anthropic.OutputConfig;
-};
-
 const SYSTEM_PROMPT = `You are a music COPYIST. Transcribe exactly what is PRINTED on the attached PDF chart.
 You may recognize the tune — that knowledge is a trap. Published charts appear in many keys and
 layouts; the ONLY authority is the ink on this page. Never "correct" anything toward the version
@@ -508,7 +494,7 @@ async function extractWholePdf({
 						{
 							model,
 							max_tokens: ANTHROPIC_TUNE_MAX_TOKENS,
-							...(model === anthropicSystemModel() ? FABLE_THINKING : {}),
+							...transcriptionThinking(model),
 							system: SYSTEM_PROMPT,
 							messages: [
 								{
