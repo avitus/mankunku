@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { mayAccessTakes } from '$lib/persistence/namespace';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
 	import { firstBarNumber, isInPickupLeadIn } from '$lib/music/pickup';
 	import { jamChartAt, jamSheets } from '$lib/tunes/jam-sheets';
@@ -138,7 +139,8 @@
 	let takeNotice = $state('');
 	let takeRevision = $state(0);
 	let recorder: FreestyleRecorder | null = null;
-	const canRecord = $derived(tunePractice.config.mode === 'freestyle' && tunePractice.config.backingTrackEnabled &&
+	const takesAvailable = $derived(typeof window !== 'undefined' && mayAccessTakes(page.data.degraded, page.data.user?.id ?? null));
+	const canRecord = $derived(takesAvailable && tunePractice.config.mode === 'freestyle' && tunePractice.config.backingTrackEnabled &&
 		baseSheet?.timeSignature[0] === 4 && baseSheet.timeSignature[1] === 4);
 
 	let currentWindow: OpenWindow | null = null;
@@ -1057,6 +1059,12 @@
 	{/if}
 	{#if takeNotice}<p role="status">{takeNotice}</p>{/if}
 	{#if baseSheet && tunePractice.config.mode === 'freestyle' && !isSessionRunning && !isLoading}
-		{#key baseSheet.id}<FreestyleTakes tuneId={baseSheet.id} revision={takeRevision} />{/key}
+		{#if takesAvailable}
+			{#key JSON.stringify([baseSheet.id, page.data.user?.id])}
+				<FreestyleTakes tuneId={baseSheet.id} revision={takeRevision} />
+			{/key}
+		{:else}
+			<p role="status">Freestyle recordings are unavailable until your session can be verified. Reconnect and reload to try again.</p>
+		{/if}
 	{/if}
 </div>

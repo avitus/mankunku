@@ -146,6 +146,8 @@ For a 4/4 Freestyle tune with backing on, select **Record this take on this devi
 
 Guest recordings are temporary. You can reopen them after a normal reload in the same tab. Download any takes you want to keep before leaving the page, closing the tab or signing in. Signing in ends guest access. Use separate browser profiles for privacy on a shared device.
 
+If session verification is unavailable, reconnect and reload before recording or opening takes. Delete guest takes in Freestyle before leaving. Losing access to a guest take does not guarantee that the browser erased its audio. Clearing Mankunku site data removes all players’ local data in that browser profile. First confirm that everyone has synced their practice and downloaded the recordings they need.
+
 Open **Saved Freestyle takes** after you finish, or return to the same tune in Freestyle. Select **Together**, **Sax** or **Band**, choose a chorus and chart bar, and optionally loop two bars. **Download WAV** exports the selected mix. **Download take details** exports the timing, chart markers, changes and settings alongside the audio. **Delete take** removes both tracks from this device. An interrupted take retains the last saved portion. Each recording is limited to 192 MiB (about eleven minutes at 48 kHz).
 
 Follow the written solo on the [Musicality listening desk](/musicality#soloist-example), or compare the [matched recorded responses](/musicality#soloist-comparison). The [soloist responsiveness specification](/docs/musicality/soloist-responsiveness) describes the planned connection between personal takes and the review desk.

@@ -452,6 +452,12 @@ async function claimGuestLibrary(): Promise<GuestLibrary> {
 	});
 }
 
+// An offline namespace is useful for progress but cannot verify who
+// should see private recordings. Only a confirmed matching scope qualifies.
+export function mayAccessTakes(degraded: boolean | undefined, verifiedUid: string | null): boolean {
+	return degraded === false && verifiedUid === getActiveUidOrNull();
+}
+
 export async function recordingScope(uid: string): Promise<string> {
 	if (uid !== ANON) return uid;
 	const pending = guestScope ??= claimGuestLibrary();

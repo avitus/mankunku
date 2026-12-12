@@ -194,6 +194,19 @@ describe('clearNamespace', () => {
 	});
 });
 
+it('requires a verified matching account or confirmed guest before exposing takes', async () => {
+	const { mayAccessTakes } = await import('$lib/persistence/namespace');
+	setActiveUid('previous');
+	expect(mayAccessTakes(true, null)).toBe(false);
+	expect(mayAccessTakes(false, null)).toBe(false);
+	expect(mayAccessTakes(false, 'other')).toBe(false);
+	expect(mayAccessTakes(false, 'previous')).toBe(true);
+	setActiveUid(null);
+	expect(mayAccessTakes(true, null)).toBe(false);
+	expect(mayAccessTakes(undefined, null)).toBe(false);
+	expect(mayAccessTakes(false, null)).toBe(true);
+});
+
 it('isolates a copied guest token and only retires the claimed library on sign-in', async () => {
 	const session = new Map([['mankunku:__guest-takes', 'parent']]);
 	const deleteDatabase = vi.fn();

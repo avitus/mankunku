@@ -111,7 +111,7 @@ export const load: LayoutLoad = async ({ data, depends, fetch }) => {
 		if (action === 'reload') {
 			// The loop guard declined the reload: skip hydration (it would run
 			// against in-memory state read from the previous namespace).
-			return { supabase, session, user, isAdmin, displayName };
+			return { supabase, session, user, isAdmin, displayName, degraded: data.degraded };
 		}
 	}
 
@@ -204,5 +204,5 @@ export const load: LayoutLoad = async ({ data, depends, fetch }) => {
 		runLocalTrickMigrations();
 	}
 
-	return { supabase, session, user, isAdmin, displayName };
+	return { supabase, session, user, isAdmin, displayName, degraded: data.degraded };
 };

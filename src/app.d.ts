@@ -23,6 +23,7 @@ declare global {
 			}>;
 		}
 		interface PageData {
+			degraded?: boolean;
 			session: Session | null;
 			user: User | null;
 			isAdmin: boolean;
