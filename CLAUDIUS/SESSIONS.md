@@ -6425,7 +6425,10 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Cause:** the letters were never removed from the engraving. `NotationDisplay` still draws them and the tune desk hides them with one rule scoped to `.tune-detail` (`session-desk.css`). `PrintableTune` clones the same systems outside that wrapper and styled the letters itself.
 - **Fix:** the print sheet hides them the same way (`PrintableTune.svelte`).
 - **Evidence:** the print e2e now asserts no visible key-center text on screen and under print media; red first (11 visible labels), then the whole `tune-key-centers` spec green on Chromium, Firefox and WebKit, before and after moving the commit onto dev.
-- **Left as is, for Andy to decide:** the letters are still drawn on three other sheets that sit outside `.tune-detail`: the tune-practice setup preview, the tune-practice session sheet and the import preview.
+- **Second step (Andy: "Yes, remove them"):** `NotationDisplay` no longer draws the letters at all, so every sheet is color-only by construction. Gone with them: `compactCenter`, the two hiding rules (tune desk, print) and the letter styles. The full key name stays on each highlight's `aria-label` and in the legend.
+- **A correction to what I told Andy first:** I said three other sheets still showed the letters. Only the import preview did (red test: 12 letters). The tune-practice setup preview and session sheet are mounted inside `.tune-detail` on the tune desk page, so the desk's rule already hid them. I read "no `.tune-detail` in the component" as "outside the wrapper" without checking where the component is mounted.
+- **Evidence, second step:** import-preview test red first, then the import-desk, key-center, tune-desk and tune-practice specs on all three engines: 126 passed, 14 skipped (the standing Linux Firefox audio skips), 1 flaky on WebKit (`Freestyle records both stems…`, an audio element `play()` NotSupportedError that passed on retry; the change does not touch it). `svelte-check` clean.
+- **Stale beyond this change:** `design-system.md`'s key-center section still describes rails below the staff; I corrected only its sentence about names.
 - **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
 
 ## 2026-12-12 — Community tune preview: the pickup bar is left out

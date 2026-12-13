@@ -260,11 +260,6 @@ export function keyCenterBarSpan(marker: RangeMarker, bar: number, barLength: nu
 	return { left: (start / barLength - bar) * 100, width: Math.max(0, (end - start) / barLength * 100) };
 }
 
-/** Engraved short form; assistive labels retain the full written key name. */
-export function compactCenter(label: string): string {
-	return label.replace(/ major$/, '').replace(/ minor$/, '-').replace(/ blues$/, ' bl.').replace(/^[A-G]b/, s => s[0] + '♭').replace('#', '♯');
-}
-
 /** Prefer the center covering most of a solo bar, then the primary analysis lane. */
 export function soloBarCenters(markers: RangeMarker[], barLength: number): Map<number, RangeMarker> {
 	const centers = new Map<number, RangeMarker>();

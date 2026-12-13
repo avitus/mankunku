@@ -62,8 +62,6 @@
 	.systems :global(.abcjs-staff path) { opacity:.65; }
 	.systems :global(.key-center-ink rect) { fill:currentColor; opacity:.34; }
 	.systems :global([data-treatment="staff-wash"] rect) { opacity:.23; }
-	/* Color alone names a key center, as on the tune desk (session-desk.css). */
-	.systems :global(.key-center-ink text) { display:none; }
 	.engraving { position:absolute; width:760px; max-width:100%; visibility:hidden; pointer-events:none; height:0; overflow:hidden; }
 	@media print {
 		:global(body:has(.print-preview)), :global(.grain-overlay:has(.print-preview)) { background:white !important; color:black; }

@@ -248,10 +248,8 @@ test('illustrated chart settings persist independently and print the written mel
 		return tint.bottom > staff.top && tint.top < staff.bottom;
 	})).toBe(true);
 	// The printed sheet names key centers by color alone, as the tune desk does (2026-12-12).
-	await expect(rows.locator('.key-center-ink text')).not.toHaveCount(0);
-	await expect(rows.locator('.key-center-ink text:visible')).toHaveCount(0);
+	await expect(rows.locator('.key-center-ink text')).toHaveCount(0);
 	await page.emulateMedia({ media:'print' });
-	await expect(rows.locator('.key-center-ink text:visible')).toHaveCount(0);
 	await expect(page.getByRole('navigation').first()).toBeHidden();
 	await expect(rows.last()).toBeVisible();
 	await expect(page.getByRole('button', { name:'Print', exact:true })).toBeHidden();

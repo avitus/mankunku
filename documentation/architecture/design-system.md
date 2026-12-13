@@ -790,8 +790,10 @@ The tune detail reference is MagicPath component `459518519676121088`, revision
 `472893533464973312`. Use the shared harmonic analysis and native Svelte notation;
 the prototype's illustrative score and playback data are not production inputs.
 
-- Show key centers as 2.5px muted rails below the staff, with compact names
-  (`G maj`, `A min`) at each span/system start. Chord-only rows show the first span wide enough for a label, including when a center begins late in the preceding bar. Minor rails are dashed. Retain
+- Show key centers as 2.5px muted rails below the staff. Color alone names a
+  center: no key letters are drawn on any sheet (tune desk, practice, import
+  preview, print) or chord-only row, and the full name stays on each highlight's
+  accessible label and in the legend. Minor rails are dashed. Retain
   partial-bar boundaries and separate lanes for overlapping centers; the normal
   layout reserves at least two lanes and grows by 18 units per additional lane,
   including inter-system separation and final SVG padding. The producer supplies

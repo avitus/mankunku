@@ -797,6 +797,7 @@ test(`key centers follow the solo and respect the setup switch: ${style}, ${show
 	const headInk = page.locator('.following .key-center-ink');
 	if (showCenters) await expect(headInk.first()).toBeVisible();
 	else await expect(headInk).toHaveCount(0);
+	await expect(headInk.locator('text')).toHaveCount(0);
 	const chart = page.getByTestId('tune-chord-chart');
 	await expect(chart).toBeVisible({ timeout: 20_000 });
 	await expect(chart.locator('.solo-cues').first()).toBeVisible();
