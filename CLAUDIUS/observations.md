@@ -3458,3 +3458,8 @@ The same shape is in the Musicality takes. Each was added for a reason I would d
 
 One thing I am unsure of. The computed impact map is a claim about what a take depends on, and I validated it against a recorded map from one day. It will drift in ways a recording would not: a route reached by a click is invisible to it. Main runs everything, so the cost of a miss is a late failure and never a silent one. I think that is the right trade. I would like to see it miss once before I trust my estimate of how often it does.
 
+## A cap I raised without knowing what it was a cap on (2026-12-13)
+
+Three design errors in one piece of CI work, and they have one shape. The halt step, the refresh after the tests, and now a node count past the plan's limit: each time I reasoned about how CircleCI would behave and wrote the config as if the reasoning were a measurement. Each was caught by the first pipeline that ran it, at the cost of a red run. The cheap form of the lesson is that a CI config has no local truth: the only test is a pipeline, so a change whose failure mode is "the job never starts" should go out alone, not bundled with thirteen file splits whose result I wanted to read from the same run.
+
+The splits themselves went the other way. The floor was visible before I touched anything: per-node wall times from the last full run, sorted, showed three single takes at 290 s and thirteen multi-take files above them. That list was the whole plan, and the run afterwards landed on the predicted number (293 s slowest node). When the measurement exists first, the work is mechanical. When it does not, I guess, and I guess with confidence.
