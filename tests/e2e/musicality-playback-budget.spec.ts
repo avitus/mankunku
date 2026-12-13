@@ -10,7 +10,8 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 // are 15–30 ms pauses a few times a take (bars ~22, ~39, ~48), not slow music:
 // CI's nine stopped takes of 2026-11-12 each had 335–381 ms of lead left. A bar
 // is therefore held to the lead it left, not to a 25 ms generation time.
-for (const seed of [243, 7, 9, 256]) for (const keyboard of ['piano', 'organ'] as const)
+// Seeds 9 and 256 are in musicality-playback-budget-late-seeds.spec.ts.
+for (const seed of [243, 7]) for (const keyboard of ['piano', 'organ'] as const)
 test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, browserName }) => {
  test.skip(browserName !== 'webkit', 'WebKit-specific budget regression; other engines have full-tune coverage.');
  requireRealtimeAudio(page);

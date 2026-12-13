@@ -701,8 +701,11 @@ experimental:
     test:
       key: unit-tests-parallelism
       min: 1
-      max: 3
-      target: 1m
+      # 6 nodes at 30s since 2026-12-13 (3 at 1m before): a full run is 12
+      # test-minutes and three nodes took 72-96 s each. The floor is one
+      # file, pitch-replay, at 75 s.
+      max: 6
+      target: 30s
     e2e:
       key: e2e-tests-parallelism
       min: 1
@@ -728,5 +731,9 @@ experimental:
       # nodes and took 12.6-13.7 minutes (pipelines 1562, 1563), as if the
       # suite's timings were unknown. Without one the job scales with the
       # share of the suite that is selected, and these specs are alike enough
-      # in length for that to be a fair measure: all of them, 30 nodes.
-      max: 30
+      # in length for that to be a fair measure: all of them, 40 nodes.
+      #
+      # 40, not 30, since 2026-12-13: a full run in both engines is 360
+      # test-minutes, WebKit's the longer half, and each engine has one
+      # worker, so a node takes as long as its WebKit takes do.
+      max: 40

@@ -162,7 +162,14 @@ options:
     - src/app.html
     - static/musicality/**
     - static/samples/**
-  dynamic-test-splitting: true
+  # No dynamic test splitting: the nodes split the files evenly by their
+  # recorded times instead. The shared queue hands out batches sized in
+  # minutes, and this suite's recorded minutes mean two different things:
+  # a branch plays each take once, in Chromium, and main plays it twice, with
+  # one worker for each engine. On the first full run (pipeline 1566) half
+  # the nodes were handed one spec and the rest three or more, 3 minutes
+  # against 19. An even split does not care what a minute is worth.
+  dynamic-test-splitting: false
   # As for "e2e tests": Playwright already retries a failed test twice in CI.
   max-auto-rerun: 1
 ---

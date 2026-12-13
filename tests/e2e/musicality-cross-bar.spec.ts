@@ -6,7 +6,8 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import { readFile } from 'node:fs/promises';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-for (const keyboard of ['piano','organ'] as const) test(`0.18 full Rhythm Changes carries ${keyboard} across bridge bar lines`, async ({page}, info) => {
+// The organ take is in musicality-cross-bar-organ.spec.ts.
+for (const keyboard of ['piano'] as ('piano'|'organ')[]) test(`0.18 full Rhythm Changes carries ${keyboard} across bridge bar lines`, async ({page}, info) => {
  requireRealtimeAudio(page); test.setTimeout(340_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page); await page.goto('/musicality?view=studio');
