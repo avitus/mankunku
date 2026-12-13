@@ -739,10 +739,16 @@ experimental:
       # share of the suite that is selected, and these specs are alike enough
       # in length for that to be a fair measure.
       #
-      # 90: a node for each spec file on a full run (83 files). Each engine
-      # has one worker, so a node takes as long as its WebKit takes do, and
-      # two files on a node is two files' takes end to end: at 40 nodes the
-      # full run took 13.6 minutes while its one-file nodes finished in 3-5
-      # (pipeline 1568). A branch run uses the share its selection needs.
-      # Raise this when the suite passes 90 files.
-      max: 90
+      # 80: as near a node for each spec file on a full run as the plan
+      # allows (83 files). Each engine has one worker, so a node takes as
+      # long as its WebKit takes do, and two files on a node is two files'
+      # takes end to end: at 40 nodes the full run took 13.6 minutes while
+      # its one-file nodes finished in 3-5 (pipeline 1568). A branch run
+      # uses the share its selection needs.
+      #
+      # Never above 80: CircleCI refuses the job outright ("Job failed due
+      # to excessive parallelism", no node starts) and the pipeline is red.
+      # 83 was refused on pipeline 1572 (2026-12-13); 70 ran on 1569. With
+      # more files than nodes the even split by recorded time pairs the
+      # short files, so the long takes still get a node each.
+      max: 80
