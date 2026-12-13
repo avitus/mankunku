@@ -621,6 +621,9 @@ workflows:
       - e2e-realtime:
           requires:
             - list-e2e-realtime-tests
+            # EXPERIMENT (2026-12-13, one pipeline): refresh first, to see
+            # whether this job's selection then reads the refreshed data.
+            - e2e-realtime-analysis
       # Impact data is refreshed on dev as well as main: see test-suites.yml.
       - unit-analysis:
           requires:
@@ -635,8 +638,6 @@ workflows:
             branches:
               only: [main, dev]
       - e2e-realtime-analysis:
-          requires:
-            - e2e-realtime
           filters:
             branches:
               only: [main, dev]
