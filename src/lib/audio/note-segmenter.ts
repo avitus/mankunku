@@ -2664,9 +2664,9 @@ const TIMBRE_MAX_SWELL = 1.3;
  *      far above the trough and stays (the same median). A tone that
  *      darkens and stays darker is a decay.
  *   3. UPPER_MIN_SUSTAIN — the full-band level never falls: the lowest `rms`
- *      at the trough and the `rms` where the tone came back both hold this
- *      share of the level at the bright point before, and the tone does not
- *      come back more than TIMBRE_MAX_SWELL louder. A hairpin darkens and
+ *      from the trough to the return and the `rms` where the tone came back
+ *      both hold this share of the level at the bright point before, and the
+ *      tone does not come back more than TIMBRE_MAX_SWELL louder. A hairpin darkens and
  *      brightens because the whole note got quieter and louder; a tongue
  *      with a level dip is the envelope tier's.
  * plus the shape tier's settle gate from the run start, no reading gap from
@@ -3864,10 +3864,12 @@ function findReArticulationsInSegment(
 			}
 
 			// The note held its level through the touch and came back no
-			// quieter and not swelling.
+			// quieter and not swelling. The lowest level is read all the way
+			// from the trough to the return: a sag between the two is a note
+			// that did not hold, whatever both ends read.
 			const preRms = around(levelRms, pre);
 			let troughRms = Infinity;
-			for (let k = from; k <= to; k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
+			for (let k = from; k <= Math.max(to, post); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
 			const sustain = preRms > 0 ? around(levelRms, post) / preRms : 0;
 			if (
 				preRms <= 0 ||

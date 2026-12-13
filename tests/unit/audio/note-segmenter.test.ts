@@ -1447,7 +1447,8 @@ describe('findReArticulations: damped-reed tier', () => {
 	});
 
 	it('does NOT split a shallower dip — a held tone wanders that much', () => {
-		expect(findReArticulations(dampedRun({ depth: 8.5, rebound: 8.5 }), [])).toEqual([]);
+		// 9.5 dB back clears the rebound gate, so the dip gate alone refuses.
+		expect(findReArticulations(dampedRun({ depth: 9.5, rebound: 9.5 }), [])).toEqual([]);
 	});
 
 	it('does NOT split a tone that darkens and stays darker', () => {
@@ -1481,6 +1482,36 @@ describe('findReArticulations: damped-reed tier', () => {
 
 	it('ignores readings with no band level (pre-2026-12-12 diagnostic JSON)', () => {
 		expect(findReArticulations(dampedRun({ strip: true }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the level sags between the trough and the return', () => {
+		// CodeRabbit on PR #325: the level was read for three readings either
+		// side of the trough and again where the tone came back, so a sag
+		// between the two passed both. A note whose level falls while it is
+		// dark did not hold its level: that is the envelope tier's evidence.
+		/** Upper-band level in dB of reading `i`: dark from 27, part-way back at 37, back at 41. */
+		const upper = (i: number) => (i <= 26 ? -22 : i <= 36 ? -35.5 : i <= 40 ? -27 : -22);
+		/** Full-band level of reading `i`, halved through the second half of the dark stretch. */
+		const sagging = (i: number) => (i >= 31 && i <= 40 ? 0.5 : 1);
+		/** Seventy 60 fps readings of a clean D4 from 0.1 s with these band and full levels. */
+		const run = (level: (i: number) => number): PitchReading[] =>
+			Array.from({ length: 70 }, (_, i) => ({
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: 0.1 + i / 60,
+				frequency: 296.2,
+				rms: 0.5 * level(i),
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				upperRms: Math.pow(10, upper(i) / 20),
+				analysisWindowSeconds: 4096 / 44100
+			}));
+		// The same touch on a level that holds is one articulation.
+		expect(findReArticulations(run(() => 1), [])).toHaveLength(1);
+		expect(findReArticulations(run(sagging), [])).toEqual([]);
 	});
 
 	it('splits at each of two touches when the second falls inside the first one\'s return window', () => {
