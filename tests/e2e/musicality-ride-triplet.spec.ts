@@ -35,4 +35,3 @@ test('carries the ride triplet through two full Swing solos', async ({ page }, i
   .toEqual([17,30].flatMap(bar => [0, 2/3, 4/3].map(offset => bar*4+offset)));
  await info.attach('ride-triplet-take', { path, contentType: 'application/json' });
 });
-// Selection probe for pipeline ordering, 2026-12-13. Removed in the next commit.

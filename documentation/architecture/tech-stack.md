@@ -139,7 +139,7 @@ suite). Both run through CircleCI Smarter Testing (`.circleci/test-suites.yml`):
 the `list-*-tests` jobs pick the test files (only those a change reaches, on
 branches) and size the next job by dynamic parallelism, files are split
 dynamically, and failed files re-run automatically; the analysis jobs
-refresh the impact data on `main` and `dev`, after the tests have passed. `e2e-realtime` holds the tests that play a
+refresh the impact data on `main` and `dev`, beside the tests. `e2e-realtime` holds the tests that play a
 take on the real audio clock: a branch runs only those a change reaches, in Chromium, and `main` runs all of
 them in Chromium and WebKit. Two path-filtered workflows sit beside it: `nginx-deploy`
 fires only on `main` and only when a change lands under `nginx/`, `deploy/nginx/` or

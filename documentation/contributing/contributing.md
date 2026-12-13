@@ -254,7 +254,7 @@ CI on `musicality`, deliberately remove the setup workflow's `unless` guard.
 | `test` | every eligible push, after `list-unit-tests` | `circleci testsuite run "unit tests"` (Vitest), then `npm run test:deploy` on the first node |
 | `e2e` | every eligible push, after `list-e2e-tests`, in parallel with `test` | Playwright on all three engines; each node builds and serves the app once, then runs the spec files dynamic splitting hands it |
 | `e2e-realtime` | every eligible push | The tests that play a take on the real audio clock: on a branch only those a change reaches, in Chromium; on `main` all of them, in Chromium and WebKit |
-| `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, after the tests pass | Refresh the test-impact data |
+| `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, beside the tests | Refresh the test-impact data |
 | `build` | `main`, after `test` | `npm run build` |
 | `db-migrate` | `main`, after `build` | `supabase db push --linked` against production |
 | `deploy` | `main`, after `build` + `db-migrate` + `e2e` | Atomic release on the server, then verifies the public `/api/health` reports this commit |

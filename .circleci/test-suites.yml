@@ -8,7 +8,8 @@
 # data was last refreshed. It is refreshed on main AND on dev (the *-analysis
 # jobs), since 2026-12-12: refreshed on main alone, dev's files always
 # differed from the stored ones somewhere on a full-test-run path, and every
-# dev push from 2026-11-15 on ran all 172 e2e specs.
+# dev push from 2026-11-15 on ran all 172 e2e specs. The refresh jobs run
+# beside the tests, not after them: continue-config.yml, unit-analysis.
 name: unit tests
 # The same files as vite.config.ts's test.include. Not `vitest list`: on
 # CircleCI its output failed to parse ("cannot mix newline and space

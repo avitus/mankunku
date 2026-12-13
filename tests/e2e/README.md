@@ -109,7 +109,7 @@ private container paths) and the sourcemap flag, then copies the result files
 back for the CLI. Inside CircleCI or an existing Mankunku sandbox it invokes
 Playwright directly, so CI needs no nested Docker daemon.
 
-CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis). The impact data is refreshed on `main` and `dev`, each time after the tests have passed.
+CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis). The impact data is refreshed on `main` and `dev`, by jobs that run beside the tests.
 
 ### Real-time audio tests
 

@@ -200,11 +200,17 @@ jobs:
 
   unit-analysis:
     # Refreshes the unit-test impact data on main and dev, for the test files
-    # that changes since the last analysis touched. Nothing waits on it. It
-    # runs after `test` has passed: selection compares a change with the data
-    # stored here, so refreshing it before or beside the tests would let a
-    # push find nothing changed and skip the very tests it reaches, and a
-    # failed change is selected again on the next push because nothing was
+    # that changes since the last analysis touched. Nothing waits on it, and
+    # it must not wait on `test` either. A refresh that starts after its
+    # suite's tests have reported is taken for a rerun ("Detected rerun,
+    # skipping previously successful test atoms") and analyses nothing: on
+    # pipelines 1560-1564 the three refresh jobs each required their test job
+    # and left most atoms unrefreshed, 26 real-time specs among them, which
+    # were then selected as new on every push. Running beside the tests is
+    # safe: a pipeline's tests select against the data the pipeline before
+    # it left, not against what this job writes (pipeline 1565 refreshed
+    # first, on purpose, and its tests still selected the changed spec). A
+    # test that fails is selected again on the next push whatever was
     # refreshed. The flag is explicit: on a branch the default is no analysis.
     docker:
       - image: cimg/node:26.5.1
@@ -370,10 +376,10 @@ jobs:
           destination: test-results
 
   e2e-realtime-analysis:
-    # Refreshes the real-time suite's impact data on main and dev, after its
-    # tests have passed (see unit-analysis for why after). No browser: the
-    # suite's `analysis` command builds the app with sourcemaps and reads the
-    # map off the build (scripts/e2e-realtime-impact.mjs).
+    # Refreshes the real-time suite's impact data on main and dev, beside its
+    # tests (see unit-analysis for why not after). No browser: the suite's
+    # `analysis` command builds the app with sourcemaps and reads the map off
+    # the build (scripts/e2e-realtime-impact.mjs).
     docker:
       - image: cimg/node:26.5.1
     steps:
@@ -393,7 +399,7 @@ jobs:
     # Refreshes the e2e impact data on main and dev: Chromium coverage per
     # test, from a sourcemapped build (tests/e2e/fixtures/circleci-coverage.ts),
     # for the spec files changes since the last analysis touched. Nothing
-    # waits on it, and it runs after `e2e` has passed (see unit-analysis).
+    # waits on it, and it runs beside `e2e` (see unit-analysis).
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
@@ -621,19 +627,14 @@ workflows:
       - e2e-realtime:
           requires:
             - list-e2e-realtime-tests
-            # EXPERIMENT (2026-12-13, one pipeline): refresh first, to see
-            # whether this job's selection then reads the refreshed data.
-            - e2e-realtime-analysis
       # Impact data is refreshed on dev as well as main: see test-suites.yml.
+      # The three refresh jobs run BESIDE the tests, never after them
+      # (`requires`): see unit-analysis.
       - unit-analysis:
-          requires:
-            - test
           filters:
             branches:
               only: [main, dev]
       - e2e-analysis:
-          requires:
-            - e2e
           filters:
             branches:
               only: [main, dev]
