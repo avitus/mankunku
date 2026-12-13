@@ -29,6 +29,7 @@ import { seg, section, sheet } from '../../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Tune } from '$lib/types/tune';
+import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
 
 /** A recorded MuseScore import from the lead-sheet corpus, as the app stores it. */
 function corpusTune(slug: string): Tune {
@@ -1096,5 +1097,53 @@ describe('omitted solo sections retain the actual performed form', () => {
 		expect(built.performanceForm.totalBars).toBe(playHead ? 6 : 0);
 		expect(built.performanceForm.choruses.map(c => c.role)).toEqual(playHead ? ['head'] : []);
 		expect(built.performanceForm.totalBars).toBe(built.phraseBars);
+	});
+});
+
+
+describe('tonic blues region windows — 2026-12-12', () => {
+	const flat = flattenTune(NOSTALGIA_CHANGES);
+	const detect = (f: FlattenedTune) => detectProgressions(f, NOSTALGIA_CHANGES).filter((d) => d.type === 'blues');
+	const lick = (lickId: string, category: LickSuggestion['category'], lengthBars: number, det: DetectedProgression): LickSuggestion => ({
+		...mkSuggestion(lickId),
+		category,
+		lengthBars,
+		targetKey: 'F',
+		insertionOffset: det.startOffset,
+		insertionBar: det.startBar,
+		masteryTier: 'known'
+	});
+
+	it('opens one window per region for a blues lick, not one per chord', () => {
+		const plan = buildSessionPlan(
+			planDeps({
+				flat,
+				notationFlat: flat,
+				detect,
+				match: (det) => ({ suggestions: [lick('two-bar-blues', 'blues', 2, det)], uncategorized: [] })
+			})
+		);
+		expect(plan.map((ip) => [ip.progressionType, ip.playbackBarRange, ip.suggestions.map((s) => s.lickId)])).toEqual([
+			['blues', { start: 0, endExclusive: 4 }, ['two-bar-blues']],
+			['blues', { start: 6, endExclusive: 8 }, ['two-bar-blues']]
+		]);
+	});
+
+	it('keeps a single-chord lick to the chord it was written for', () => {
+		// A dominant line's sixth is the major seventh of the bVII7, so the
+		// region never lends a Mixolydian lick its neighbour's half bars.
+		const plan = buildSessionPlan(
+			planDeps({
+				flat,
+				notationFlat: flat,
+				detect,
+				match: (det) => ({ suggestions: [lick('one-bar-dominant', 'dominant-chord', 1, det)], uncategorized: [] })
+			})
+		);
+		// The regions still show as bare blues bands; they name no lick.
+		expect(plan.map((ip) => [ip.progressionType, ip.suggestions.length])).toEqual([
+			['blues', 0],
+			['blues', 0]
+		]);
 	});
 });

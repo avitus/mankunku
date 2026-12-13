@@ -523,3 +523,10 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Sentry DSN destination:** `$lib/util/sentry-destination.js` is the one allow-list (tunnel, `sentry-dsn.ts`, and the build job's `scripts/check-sentry-dsn.mjs`). Plain JS because Node 22.17 cannot import `.ts`. The rule is one anchored pattern over the raw string; do not bring back `new URL`, which repairs what the SDK cannot read.
 - **Still open for Andy:** disabling the previous Sentry client key (conditions are on PR #325), and a token-based admission limit for docs chat.
 - **Release procedure additions:** a branch with no open PR gets no CircleCI pipeline; CodeRabbit auto-pauses after several fix commits, so later heads need `@coderabbitai review`; when increments skip files "as similar to previous changes", one `@coderabbitai full review` restores whole-diff coverage; read every review BODY for Architecture / Additional / Nitpick sections, which have no threads and which the checker does not count.
+
+## Blues region for a vamp tonic (2026-12-12)
+
+- **Decided with Andy:** the blues rule in tune practice is chord-level. The tonic blues scale goes over the tune-key I7 and a returning bVII7 neighbour (`tonicBluesRegions` in `progression-detector.ts`); there is no tune-wide "this is a blues" licence, because a substituted blues (Nostalgia in Times Square bars 5–6, 9–11) has bars where the scale clashes.
+- **Open, Andy's call:** whether the region also absorbs the IV7 bars of a plain blues. It would change Mankunku Blues' windows.
+- **Found, not fixed:** a descending ii-V chain rails each next ii as a "minor arrival" key centre (Dm7 G7 → Cm7).
+- **Reading a user's tune from production:** `npx supabase db query --read-only --linked --project-ref …` from the main checkout; the CLI refuses agent runs without `--read-only`. When the Colima test profile is stopped, `MANKUNKU_DOCKER_CONTEXT=desktop-linux` points the sandbox runner at Docker Desktop.

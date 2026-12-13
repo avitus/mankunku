@@ -8,6 +8,7 @@ import { analyzeHarmony } from '$lib/tunes/harmonic-analysis';
 import { flattenTune } from '$lib/tunes/flatten';
 import { harmonicSegmentFromSymbol } from '$lib/tunes/segment-from-symbol';
 import { section, sheet, seg, threeLaneSheet } from '../../helpers/tune-fixtures';
+import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
 const autumn = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/autumn-in-new-york.json', 'utf8')));
 
 describe('key-center chart evidence', () => {
@@ -144,5 +145,14 @@ describe('key-center chart evidence', () => {
 		expect(display.markers.every(m => m.timeRange?.start === 1)).toBe(true);
 		expect(display.readings[0].rangeLabel).toBe('Bar 1, beat 1 → Bar 2 end');
 		expect(tuneKeyCenters(tune, INSTRUMENTS.concert, { solo: true }).markers).toEqual(display.markers);
+	});
+});
+
+
+describe('a vamp blues shows its tonic — 2026-12-12', () => {
+	it('rails the I7 bVII7 bars as the written blues key on tenor', () => {
+		const display = tuneKeyCenters(NOSTALGIA_CHANGES, INSTRUMENTS['tenor-sax']);
+		const blues = display.markers.filter(m => m.keyCenter?.label === 'G blues').map(m => m.timeRange);
+		expect(blues).toEqual([{ start: 0, end: 4 }, { start: 6, end: 8 }]);
 	});
 });

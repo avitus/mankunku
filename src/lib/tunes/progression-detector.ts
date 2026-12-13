@@ -5,14 +5,20 @@ import type { FlattenedTune } from './flatten';
 import { addFractions, compareFractions, fractionToFloat, subtractFractions } from '$lib/music/intervals';
 import { pitchClassInterval, transposePitchClass } from '$lib/music/transposition';
 import { scaleDegreeOf, type ScaleDegree } from '$lib/music/scale-degree';
-import { PROGRESSION_SHAPES, type ProgressionShape, type ShapeSlot } from '$lib/data/progression-shapes';
+import {
+	DOMINANT_QUALITIES,
+	PROGRESSION_SHAPES,
+	type ProgressionShape,
+	type ShapeSlot
+} from '$lib/data/progression-shapes';
 
 /**
  * Runtime detection of known chord-progression shapes (`PROGRESSION_SHAPES`)
  * inside a flattened tune's harmony. Timeline-agnostic: pass the notation-order
  * flatten for chart annotations or the `expandRepeats` flatten for playback
  * scheduling — segment indices in the results refer to whichever `harmony`
- * array was scanned.
+ * array was scanned. One detection is not a table shape: a tonic blues region
+ * (`tonicBluesRegions`, inside `detectProgressions`).
  */
 
 export interface DetectedSlot {
@@ -77,6 +83,15 @@ export const SHAPE_PRIORITY: Record<ChordProgressionType, number> = {
 	'minor-vamp': 4,
 	'dominant-vamp': 4
 };
+
+/** Semitones from the tonic up to the bVII, the blues tonic's neighbour chord. */
+const BLUES_NEIGHBOUR_OFFSET = 10;
+/** A bVII7 held longer than this is somewhere the tune went, not a neighbour. */
+const BLUES_NEIGHBOUR_MAX_BARS = 1;
+/** The single-chord `blues` shape's own minimum, kept for the region. */
+const BLUES_REGION_MIN_BARS = 1;
+/** Template offset of the `blues` template's only chord. */
+const BLUES_TEMPLATE_OFFSET: Fraction = [0, 1];
 
 function segEnd(seg: HarmonicSegment): Fraction {
 	return addFractions(seg.startOffset, seg.duration);
@@ -236,6 +251,89 @@ export function detectProgressions(
 		? PROGRESSION_SHAPES.filter((s) => types.includes(s.type))
 		: PROGRESSION_SHAPES;
 
+	/**
+	 * The tonic area of a blues whose I7 is a vamp (2026-12-12, a chart that
+	 * writes F7 Eb7 in every tonic bar): a stretch that starts on the tune-key
+	 * I7 and alternates with its bVII7 neighbour. The tonic's blues scale fits
+	 * both chords — over the bVII7 it is that chord's 9, 11, 5, 13 and root —
+	 * so the stretch is ONE `blues` detection, where the single-chord shape
+	 * finds nothing because no I7 lasts a bar. The slot table cannot say
+	 * "these two chords, any number of times", hence a pass of its own.
+	 *
+	 * The neighbour has to come back to the I7 at least once: I7 bVII7 moving
+	 * on is a descending line, not a vamp. A trailing neighbour belongs to an
+	 * established vamp. Nothing here wraps the form, and a region with no
+	 * neighbour in it is left to the single-chord shape. Those detections
+	 * stay beside the region (a bar-long I7 inside it is still a place for a
+	 * one-bar dominant lick); the region is the longer window and wins the
+	 * overlap for a blues lick.
+	 */
+	const tonicBluesRegions = (): DetectedProgression[] => {
+		interface Run {
+			segmentIndices: number[];
+			chord: HarmonicSegment['chord'];
+			start: Fraction;
+			end: Fraction;
+		}
+		const runs: Run[] = [];
+		for (let pos = 0; pos < order.length; pos++) {
+			const segment = harmony[order[pos]];
+			const run = runs[runs.length - 1];
+			if (run && !isRunHead(pos)) {
+				run.segmentIndices.push(order[pos]);
+				run.end = segEnd(segment);
+			} else {
+				runs.push({
+					segmentIndices: [order[pos]],
+					chord: segment.chord,
+					start: segment.startOffset,
+					end: segEnd(segment)
+				});
+			}
+		}
+		const bars = (from: Fraction, to: Fraction): number =>
+			(fractionToFloat(to) - fractionToFloat(from)) / barFloat;
+		const isTonic = (run: Run): boolean =>
+			run.chord.root === tune.key && DOMINANT_QUALITIES.includes(run.chord.quality);
+		const isNeighbour = (run: Run): boolean =>
+			pitchClassInterval(tune.key, run.chord.root) === BLUES_NEIGHBOUR_OFFSET &&
+			DOMINANT_QUALITIES.includes(run.chord.quality) &&
+			bars(run.start, run.end) <= BLUES_NEIGHBOUR_MAX_BARS + EPSILON;
+
+		const regions: DetectedProgression[] = [];
+		for (let first = 0; first < runs.length; first++) {
+			if (!isTonic(runs[first])) continue;
+			let last = first;
+			let returned = false;
+			while (last + 1 < runs.length && compareFractions(runs[last].end, runs[last + 1].start) === 0) {
+				const next = runs[last + 1];
+				const afterTonic = isTonic(runs[last]);
+				if (isTonic(next)) returned ||= !afterTonic;
+				else if (!(afterTonic && isNeighbour(next))) break;
+				last++;
+			}
+			const startOffset = runs[first].start;
+			const end = runs[last].end;
+			if (returned && bars(startOffset, end) >= BLUES_REGION_MIN_BARS - EPSILON) {
+				const segmentIndices = runs.slice(first, last + 1).flatMap((run) => run.segmentIndices);
+				regions.push({
+					type: 'blues',
+					slots: [{ templateOffset: BLUES_TEMPLATE_OFFSET, segmentIndices, startOffset }],
+					segmentIndices,
+					localKey: tune.key,
+					tuneKeyDegree: scaleDegreeOf(tune.key, tune.key),
+					startOffset,
+					duration: subtractFractions(end, startOffset),
+					startBar: Math.floor(fractionToFloat(startOffset) / barFloat + EPSILON),
+					endBarExclusive: Math.ceil(fractionToFloat(end) / barFloat - EPSILON),
+					wrapsAround: false
+				});
+			}
+			first = last;
+		}
+		return regions;
+	};
+
 	const results: DetectedProgression[] = [];
 	for (const shape of shapes) {
 		for (let start = 0; start < order.length; start++) {
@@ -244,12 +342,15 @@ export function detectProgressions(
 			if (det) results.push(det);
 		}
 	}
+	if (!types || types.includes('blues')) results.push(...tonicBluesRegions());
 
 	return results.sort(
 		(a, b) =>
 			compareFractions(a.startOffset, b.startOffset) ||
 			SHAPE_PRIORITY[a.type] - SHAPE_PRIORITY[b.type] ||
-			a.type.localeCompare(b.type)
+			a.type.localeCompare(b.type) ||
+			// Same start and type: a blues region before the I7 bar it opens on.
+			compareFractions(b.duration, a.duration)
 	);
 }
 

@@ -109,7 +109,9 @@ progression detections, cornerstone candidates, reserved segment indices,
 ### Cornerstone reservation
 
 - Reuse existing named multi-chord detections (ii–V, ii–V–I, turnarounds and
-  extended turnarounds), plus existing blues detections. Stationary vamps are
+  extended turnarounds), plus existing blues detections (since 2026-12-12 these
+  include a tonic blues region, the I7 with its returning bVII7 neighbour; see
+  tune-system.md). Stationary vamps are
   not barriers to a larger diatonic region.
 - Add an analysis-only m7–V7–minor-tonic reservation. Require the correct roots,
   qualities and contiguous chord runs, including the arrival. Retain its distinct

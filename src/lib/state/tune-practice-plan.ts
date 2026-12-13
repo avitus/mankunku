@@ -261,8 +261,19 @@ function roleWindowsFor(
 		const slot = det.slots.find((sl) => compareFractions(sl.templateOffset, alignment) === 0) ?? null;
 		if (group.kind === 'chord') {
 			if (!slot) continue;
-			const last = flat.harmony[slot.segmentIndices[slot.segmentIndices.length - 1]];
-			const runEnd = addFractions(last.startOffset, last.duration);
+			// The chord the lick aligns to, and no further: a tonic blues
+			// region's one slot also holds the bVII7 neighbours, and a
+			// Mixolydian line's sixth is that chord's major seventh.
+			const head = flat.harmony[slot.segmentIndices[0]];
+			const chordIndices: number[] = [];
+			let runEnd = slot.startOffset;
+			for (const index of slot.segmentIndices) {
+				const segment = flat.harmony[index];
+				if (segment.chord.root !== head.chord.root || segment.chord.quality !== head.chord.quality ||
+					compareFractions(segment.startOffset, runEnd) !== 0) break;
+				chordIndices.push(index);
+				runEnd = addFractions(segment.startOffset, segment.duration);
+			}
 			const runBars = (fractionToFloat(runEnd) - fractionToFloat(slot.startOffset)) / barWholeNotes;
 			const fitting = group.suggestions.filter((s) => s.lengthBars <= runBars + EPSILON);
 			if (fitting.length === 0) continue;
@@ -273,7 +284,7 @@ function roleWindowsFor(
 				bandName: band?.name ?? PROGRESSION_TEMPLATES[det.type].shortName,
 				start: slot.startOffset,
 				end: runEnd,
-				segmentIndices: [...slot.segmentIndices],
+				segmentIndices: chordIndices,
 				suggestions: fitting,
 				uncategorizedCount
 			});

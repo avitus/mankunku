@@ -6403,3 +6403,16 @@ Andy asked: open a PR from dev to main, handle every review comment, merge when 
 - **Scope:** the same component draws lick-practice chord rows. Chords there change on the beat, where the two rules agree; the lick bar-width e2e still counts 2 · 2 · 4.
 - **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
 - **Where it is:** on dev, pushed after release PR #325 merged (`147fd673`), so it is not in that release and not on production.
+
+## 2026-12-12 — A blues whose tonic is a vamp (Nostalgia in Times Square)
+
+Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-written) of Nostalgia in Times Square. He asked whether that is a standard rule, noted that "it's a blues, so a blues lick can go anywhere", and asked how the progression identifier should treat it. Then: build it.
+
+- **The harmony answer:** the course's rule is chord-level and standard: the tonic blues scale over the tonic area, and I7 bVII7 is a tonic area (over the bVII7 the scale is its 9, 11, 5, 13 and root). "Anywhere in a blues" holds for plain I7–IV7–V7 changes only. Here bars 5–6 (written Bb-7 Eb7) put the scale's D natural against both chords, and bars 9–11 are three ii-Vs in three keys. So no tune-wide licence.
+- **What the detector did:** on the production chart (read-only query), nothing on bars 1–4 and 7–8, no window and no key centre, because the `blues` shape needs the tune-key I7 for a whole bar and every F7 here is half a bar.
+- **Built:** `tonicBluesRegions` in `progression-detector.ts`: the tune-key I7 alternating with a bVII7 neighbour of at most a bar, the neighbour returning at least once, a bar or more in total, no wrap. Emitted as an ordinary `blues` detection with one slot. `roleWindowsFor` now sizes a single-chord role by the slot's leading same-chord run, so a dominant lick does not take the neighbour's bars.
+- **Checked on the real chart:** G blues windows and key-centre rails on printed bars 1–4 and 7–8, in both passes of the repeat; the ii-V windows are unchanged.
+- **A deviation from what I proposed:** I told Andy "each chord at most a bar". Only the neighbour is capped; a long I7 inside a vamp is still the tonic.
+- **Left open (Andy's call):** whether the region should also absorb the IV7 bars of a plain blues. It would change Mankunku Blues' windows, so it is not in this change.
+- **Found, not fixed:** bars 9–10 rail as "D minor" and "C minor" arrivals on tenor (Dm7 G7 → Cm7 read as ii–V–i), though each minor chord is the next ii of a descending chain.
+- **Not verified:** nothing in a browser, and nothing by ear.
