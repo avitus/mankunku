@@ -367,6 +367,16 @@ Implementation decisions for this increment:
   retain each analytical explanation. Stationary chords alone and unsupported
   symbols do not establish a new center. Minor arrivals describe a destination,
   not a broad minor-scale region. Blues has its own explicit label.
+- A chain of ii–Vs is not a row of minor destinations (2026-12-12, written
+  E-7 A7 | D-7 G7 | C-7 F7). When a minor arrival's last chord opens an
+  unresolved short ii–V that points at a key the tune never establishes, the
+  rail shows the major key each ii–V points to; the minor reading stays in the
+  display model under that ii–V's key (`nextIiV` in `key-centers.ts`). Left
+  alone: a next ii–V that resolves, or one that points at the tune's key or at
+  a key with a compatible major region, where the minor chord is a tonicized ii
+  (Rhythm Changes bars 3-4). Display only: cornerstones and practice windows
+  are unchanged. One chord a bar is not covered, because an unresolved long
+  ii–V is not a detected shape.
 - Name an implied progression center explicitly when its tonic is absent; a
   ii–V can suggest its destination before the arrival appears in the chart.
 - Key colors follow the written tonic; text labels and reading details do not

@@ -8,7 +8,7 @@ import { keyLabel, keyLabelLong } from '$lib/music/notation';
 import { isInPickupLeadIn } from '$lib/music/pickup';
 import { chordEvidence } from '$lib/music/chord-evidence';
 import { progressionMode, PROGRESSION_TEMPLATES } from '$lib/data/progressions';
-import { analyzeHarmony } from './harmonic-analysis';
+import { analyzeHarmony, type Cornerstone } from './harmonic-analysis';
 import { flattenTune } from './flatten';
 import { soloPlaybackFlat } from './solo-form';
 
@@ -136,16 +136,41 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 		add(transition.to, 'major', transition.leadInIndices,
 			`V/${transition.dominant.targetDegree} leads into the incoming major key.`);
 	}
+	/**
+	 * The unresolved ii–V a minor arrival's last chord opens. In a chain of
+	 * ii–Vs (E-7 A7 | D-7 G7 | C-7 F7) each one lands on a minor chord that is
+	 * the ii of the next, and that one moves on in turn: the chord passes
+	 * through, the tune does not arrive there, so the rail shows the major key
+	 * each ii–V points to (2026-12-12). Two cases are left alone. A next ii–V
+	 * that RESOLVES: in a iii–VI–ii–V–I the ii belongs to the home key and the
+	 * VI7 tonicizes it. And a next ii–V that points at the tune's key or at a
+	 * key the tune establishes with a tonic chord: Rhythm Changes bars 3-4
+	 * (D-7 G7 | C-7 F7, then F-7 Bb7) never resolve, yet C-7 is the ii of Bb.
+	 */
+	const establishedKeys = new Set<PitchClass>([tune.key, ...analysis.compatibleMajorRegions.map(region => region.key)]);
+	function nextIiV(arrival: Cornerstone) {
+		if (arrival.kind !== 'minor-arrival') return undefined;
+		const landing = arrival.segmentIndices.find(index => flat.harmony[index].chord.root === arrival.localKey);
+		for (const other of analysis.cornerstones) {
+			if (other.kind !== 'progression' || other.detection.type !== 'ii-V-I-major' ||
+				other.detection.segmentIndices[0] !== landing || establishedKeys.has(other.detection.localKey)) continue;
+			const resolves = other.detection.segmentIndices.some(index =>
+				flat.harmony[index].chord.root === other.detection.localKey);
+			if (!resolves) return other.detection;
+		}
+	}
 	for (const cornerstone of analysis.cornerstones) {
 		const key = cornerstone.kind === 'minor-arrival' ? cornerstone.localKey : cornerstone.detection.localKey;
 		const context = appliedContext(key, cornerstone.segmentIndices);
 		const explanation = context ? ` Brief tonicization within ${keyLabelLong(concertKeyToWritten(context.key, instrument), 'major')} (V/${context.event.targetDegree}).` : '';
 		if (cornerstone.kind === 'minor-arrival') {
 			const transition = analysis.majorKeyTransitions.find(t => t.arrival === cornerstone);
+			const chained = transition || context ? undefined : nextIiV(cornerstone);
 			const reason = transition
 				? `Minor arrival across a key change. The approach belongs to ${keyLabelLong(concertKeyToWritten(transition.from, instrument), 'major')} and V/${transition.dominant.targetDegree} introduces ${keyLabelLong(concertKeyToWritten(transition.to, instrument), 'major')}.`
+				: chained ? 'Passing minor chord: this ii–V lands on the ii of the next ii–V, not on a destination.'
 				: 'Minor arrival: ii–V–i. A local destination, not one minor scale over every chord.' + explanation;
-			add(key, 'minor', cornerstone.segmentIndices, reason, transition?.to ?? context?.key);
+			add(key, 'minor', cornerstone.segmentIndices, reason, transition?.to ?? context?.key ?? chained?.localKey);
 		} else {
 			const detection = cornerstone.detection;
 			const hasTonic = detection.segmentIndices.some(i => flat.harmony[i].chord.root === detection.localKey);
@@ -159,14 +184,16 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 			const borrowedApproach = detection.type === 'ii-V-I-minor' && !hasTonic &&
 				analysis.borrowedMajorApproaches.some(a => a.key === key && detection.segmentIndices.every(i => a.segmentIndices.includes(i)));
 			const transition = minorArrival && analysis.majorKeyTransitions.find(t => t.arrival === minorArrival);
+			// The chord it lands on is the next ii–V's ii: this reading keeps the rail.
+			const chained = !!minorArrival && !transition && !context && !!nextIiV(minorArrival);
 			let resolution = '';
-			if (minorArrival) resolution = ' The following tonic confirms a minor arrival.';
+			if (minorArrival) resolution = chained ? ' It lands on the ii of the next ii–V.' : ' The following tonic confirms a minor arrival.';
 			if (borrowedApproach) resolution = ' The following tonic confirms a major arrival.';
 			const turnaround = detection.type === 'ii-V-I-minor' && analysis.majorTurnarounds.find(t =>
 				t.segmentIndices[0] === detection.segmentIndices[0] &&
 				detection.segmentIndices.every(i => t.segmentIndices.includes(i) || t.resolutionIndices.includes(i)));
 			if (turnaround) resolution = ' The minor approach functions as a turnaround to vi of the governing major key.';
-			const parentKey = context?.key ?? transition?.to ?? (turnaround ? turnaround.key : undefined) ?? (minorArrival || borrowedApproach ? key : undefined);
+			const parentKey = context?.key ?? transition?.to ?? (turnaround ? turnaround.key : undefined) ?? ((minorArrival && !chained) || borrowedApproach ? key : undefined);
 			add(detection.localKey, detection.type === 'blues' ? 'blues' : progressionMode(detection.type), detection.segmentIndices,
 				`${PROGRESSION_TEMPLATES[detection.type].shortName}: ${hasTonic ? 'local progression center with a tonic chord' : 'implied progression center; the tonic is not present in this span'}. Cornerstone priority is retained for practice.` + explanation + resolution, parentKey);
 		}

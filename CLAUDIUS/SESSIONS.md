@@ -6414,5 +6414,7 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Checked on the real chart:** G blues windows and key-centre rails on printed bars 1–4 and 7–8, in both passes of the repeat; the ii-V windows are unchanged.
 - **A deviation from what I proposed:** I told Andy "each chord at most a bar". Only the neighbour is capped; a long I7 inside a vamp is still the tonic.
 - **IV7 bars (Andy's decision, same day): left out.** Absorbing the IV7 bars of a plain blues would merge several of Mankunku Blues' windows into one.
-- **Found, not fixed:** bars 9–10 rail as "D minor" and "C minor" arrivals on tenor (Dm7 G7 → Cm7 read as ii–V–i), though each minor chord is the next ii of a descending chain.
+- **Chain of ii-Vs (second request, same day):** bars 9–10 railed as "D minor" and "C minor" on tenor, because Dm7 G7 → Cm7 reads as a ii–V–i. Andy: "that was bothering me". The rail now shows D, C and Bb major there (`nextIiV` in `key-centers.ts`); the minor reading stays in the display model.
+- **Two wrong forms first:** "the landing chord is the ii of any following ii-V" also relabelled the iii–VI–ii–V in Rhythm Changes, Green Dolphin Street and There Will Never Be Another You as major, and "…of an unresolved ii-V" still caught Rhythm Changes bars 3–4, which go on to F-7 Bb7. A before/after survey of all 15 stored charts caught both. The rule that shipped adds: the next ii-V points at a key the tune never establishes. Survey after it: no stored chart changes.
+- **Limit:** a chain at one chord a bar is not covered; an unresolved long ii-V is not a detected shape.
 - **Not verified:** nothing in a browser, and nothing by ear.
