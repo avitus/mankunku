@@ -6504,4 +6504,17 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 
 - **What each run taught:** 1561: three workers buy nothing, because WebKit is 54% of a node's test time on one worker. 1562: precompression was two thirds of each node's build (50 s → 16 s); a second WebKit worker is faster and broke `speaker-room.spec.ts` three attempts out of three. 1563: at 40 nodes one node ran `tune-practice.spec.ts` alone for 7.2 min and set the job's length; the real-time job is sized at 10 nodes whatever its `target`.
 - **Next changes:** `tune-practice` split into three files and `tune-jam`, `tune-jam-endings`, `tune-pdf-import` into two each (three subagents, bodies sliced from HEAD by script and compared byte for byte; sandbox: 125 passed, 1 flaky, 24 skipped across the nine files, the flaky one the WebKit Freestyle take that also flaked on CI before the split). Real-time job sized without a `target`.
+- **Later runs:**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1564 | tune spec files split (4 → 9) | 6.6 | 5.9 (26 specs) | 1.9 |
+| 1565 | experiment: refresh before tests | 5.9 | 6.0 (27 specs) | 2.1 |
+| 1566 | FULL run, as main runs | 5.1 | 19.9 (59 specs, both engines, 30 nodes) | 1.9 |
+| 1567 | real-time files split (7 → 17), even split, unit on 6 nodes | 6.5 | 5.7 (17 specs) | 1.7 |
+
+- **A second design error of mine, found on 1564:** refresh jobs that `require` their test job are taken for a rerun and analyse nothing ("Detected rerun, skipping previously successful test atoms"). I had put them after the tests to avoid a race I had only reasoned about. Pipeline 1565 tested the race directly, refresh first: the tests still selected against the previous pipeline's data. So the refresh jobs run beside the tests, as main's always did, and my ordering argument was wrong on both counts.
+- **Why e2e is still 5-6.5 min on dev and not ~4:** the shared queue sizes its batches from timings recorded on main ("Fetched previous timings for 145 atoms" on every dev run, unchanged after nine new files ran on dev). Main's timings still hold the Musicality files at 5-20 min each, so the estimate of the suite is four times too high and real batches are four times too big. It corrects after the first run on main; judge main by its second.
+- **Why the full run's real-time job took 19.9 min:** each engine has one worker in a two-engine run, so a file's takes play one after another (eight takes: eleven minutes), and the queue's batches were sized from Chromium-only minutes. Hence the file splits and the even split.
+- **Known and left:** `musicality-extended-fill` on WebKit times out on its first attempt and passes on retry, in 1566 and in the pre-change run 1558 alike (521 s against 189 in Chromium). It is the longest single item on main's path. `record-lick` (Chromium) and `musicality.spec.ts:95` (Chromium) flake about one run in three.
 
