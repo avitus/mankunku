@@ -6413,6 +6413,6 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Built:** `tonicBluesRegions` in `progression-detector.ts`: the tune-key I7 alternating with a bVII7 neighbour of at most a bar, the neighbour returning at least once, a bar or more in total, no wrap. Emitted as an ordinary `blues` detection with one slot. `roleWindowsFor` now sizes a single-chord role by the slot's leading same-chord run, so a dominant lick does not take the neighbour's bars.
 - **Checked on the real chart:** G blues windows and key-centre rails on printed bars 1–4 and 7–8, in both passes of the repeat; the ii-V windows are unchanged.
 - **A deviation from what I proposed:** I told Andy "each chord at most a bar". Only the neighbour is capped; a long I7 inside a vamp is still the tonic.
-- **Left open (Andy's call):** whether the region should also absorb the IV7 bars of a plain blues. It would change Mankunku Blues' windows, so it is not in this change.
+- **IV7 bars (Andy's decision, same day): left out.** Absorbing the IV7 bars of a plain blues would merge several of Mankunku Blues' windows into one.
 - **Found, not fixed:** bars 9–10 rail as "D minor" and "C minor" arrivals on tenor (Dm7 G7 → Cm7 read as ii–V–i), though each minor chord is the next ii of a descending chain.
 - **Not verified:** nothing in a browser, and nothing by ear.

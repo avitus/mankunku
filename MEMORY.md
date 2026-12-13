@@ -527,6 +527,6 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 ## Blues region for a vamp tonic (2026-12-12)
 
 - **Decided with Andy:** the blues rule in tune practice is chord-level. The tonic blues scale goes over the tune-key I7 and a returning bVII7 neighbour (`tonicBluesRegions` in `progression-detector.ts`); there is no tune-wide "this is a blues" licence, because a substituted blues (Nostalgia in Times Square bars 5–6, 9–11) has bars where the scale clashes.
-- **Open, Andy's call:** whether the region also absorbs the IV7 bars of a plain blues. It would change Mankunku Blues' windows.
+- **Decided (Andy, 2026-12-12): the IV7 bars stay out of the region.** Absorbing them would merge several of Mankunku Blues' windows into one long blues window. Don't add IV7 without a new ask.
 - **Found, not fixed:** a descending ii-V chain rails each next ii as a "minor arrival" key centre (Dm7 G7 → Cm7).
 - **Reading a user's tune from production:** `npx supabase db query --read-only --linked --project-ref …` from the main checkout; the CLI refuses agent runs without `--read-only`. When the Colima test profile is stopped, `MANKUNKU_DOCKER_CONTEXT=desktop-linux` points the sandbox runner at Docker Desktop.
