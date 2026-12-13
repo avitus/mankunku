@@ -273,7 +273,7 @@ GitHub-style calendar heatmap of the last ~53 weeks, colored by average overall 
 
 **Path:** `src/lib/components/progress/TrendChart.svelte`
 
-Line chart of Tonal Mastery (average proficiency across 12 scales + 12 keys, 0-100 scale) over a selectable period (1w/1m/3m/6m/1y/all). Auto-scales the Y axis to the data with a floor.
+Line chart of Tonal Mastery (average proficiency across 12 scales + 12 keys, 0-100 scale) over a selectable period (1w/1m/3m/6m/1y/all). Opens on the shortest period that holds all the data (`defaultTrendPeriod` in `src/lib/ui/trend-period.ts`); the player's pick replaces it until the page reloads. Auto-scales the Y axis to the data with a floor.
 
 | Prop | Type | Description |
 |---|---|---|

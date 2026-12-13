@@ -530,3 +530,8 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Decided (Andy, 2026-12-12): the IV7 bars stay out of the region.** Absorbing them would merge several of Mankunku Blues' windows into one long blues window. Don't add IV7 without a new ask.
 - **Fixed the same day (Andy: "that was bothering me"):** a descending ii-V chain no longer rails each next ii as a minor key; it shows the major key each ii-V points to (`nextIiV` in `key-centers.ts`). The rule is narrow on purpose: only when the next ii-V is unresolved AND points at a key the tune never establishes. Two wider forms relabelled the iii-VI-ii-V in Rhythm Changes, Green Dolphin Street and There Will Never Be Another You as major; survey every stored chart's rail before and after any key-centre change.
 - **Reading a user's tune from production:** `npx supabase db query --read-only --linked --project-ref …` from the main checkout; the CLI refuses agent runs without `--read-only`. When the Colima test profile is stopped, `MANKUNKU_DOCKER_CONTEXT=desktop-linux` points the sandbox runner at Docker Desktop.
+
+## 2026-12-12 — Tonal Mastery chart default period
+
+- The chart on /progress opens on the shortest period that holds all the plottable data (`defaultTrendPeriod` in `src/lib/ui/trend-period.ts`), All past a year, 3M with no data. Andy's ask, 2026-12-12; the "shortest that fits" reading is mine, chosen because All groups by month.
+- The default is derived, not stored: the player's pick replaces it until the page reloads.

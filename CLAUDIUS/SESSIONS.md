@@ -6436,3 +6436,12 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Left alone:** the tune desk, practice and the editor still number a pickup as bar 0; the preview's bar total already excluded it (`printedBarCount`). A chord written only over the pickup bar does not appear in the preview.
 - **Evidence:** the test that pinned bar 0 was replaced by two (pickup-only section; pickup as the first bar of a labelled section), both red first. Type check clean; full unit suite 662 files green. No e2e run: the browser spec only counts eight bars on a tune with no pickup.
 - **Infrastructure:** every Colima VM but `mankunku-lick-library` was stopped; ran there.
+
+## 2026-12-12 — Tonal Mastery chart opens on the period that holds all the data
+
+- **Asked (Andy):** the Tonal Mastery graph's period selector on /progress "should default to whatever is needed to display all the available data".
+- **Before:** it opened on 3M whatever the history. A year of progress showed its last three months; a first week showed one weekly point and "Only 1 data point in this period".
+- **Reading I took:** the shortest period whose window reaches the first plottable point (the first day with a mastery snapshot), All past a year. Not a fixed All: All groups by month, so a new player would see one point.
+- **Change:** `src/lib/ui/trend-period.ts` (`trendPeriodStart`, `firstMasteryDate`, `defaultTrendPeriod`); `TrendChart` derives the period from it until the player picks one, so it follows summaries that arrive from the cloud after mount. Nothing persisted: a pick lasts until reload.
+- **Tests:** unit boundaries for every period, red before the module existed; two e2e cases (first week opens on 1W, more than a year on All) that fail on the old default.
+- **Infrastructure:** ran on `colima-mankunku-lick-library` again.

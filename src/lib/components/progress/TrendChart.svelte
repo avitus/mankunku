@@ -1,10 +1,12 @@
 <script lang="ts">
 	import type { DailySummary } from '$lib/types/progress';
 	import { localDateStr } from '$lib/state/history.svelte';
-
-	type Period = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
-
-	let period = $state<Period>('3m');
+	import {
+		defaultTrendPeriod,
+		firstMasteryDate,
+		trendPeriodStart,
+		type TrendPeriod
+	} from '$lib/ui/trend-period';
 
 	interface Props {
 		summaries: DailySummary[];
@@ -12,24 +14,16 @@
 	}
 	let { summaries, studio = false }: Props = $props();
 
-	// Period date ranges
-	function getStartDate(p: Period): string {
-		if (p === 'all' && summaries.length > 0) {
-			return summaries[0].date;
-		}
-		const d = new Date();
-		switch (p) {
-			case '1w': d.setDate(d.getDate() - 7); break;
-			case '1m': d.setMonth(d.getMonth() - 1); break;
-			case '3m': d.setMonth(d.getMonth() - 3); break;
-			case '6m': d.setMonth(d.getMonth() - 6); break;
-			case '1y': d.setFullYear(d.getFullYear() - 1); break;
-			case 'all': return '2000-01-01';
-		}
-		return localDateStr(d);
-	}
+	const today = new Date();
+	const todayStr = localDateStr(today);
 
-	const todayStr = localDateStr(new Date());
+	// Until the player picks a period the chart shows the shortest one that
+	// holds all the data. Derived, not set once: the summaries can arrive from
+	// the cloud after the chart has mounted.
+	let chosenPeriod = $state<TrendPeriod | null>(null);
+	const period = $derived(
+		chosenPeriod ?? defaultTrendPeriod(firstMasteryDate(summaries), today)
+	);
 
 	// Single series: Tonal Mastery (avg proficiency across 12 scales + 12 keys,
 	// 0-100). Pitch/rhythm complexity used to be plotted alongside it, but they
@@ -53,7 +47,7 @@
 	}
 
 	const dataPoints = $derived.by(() => {
-		const start = getStartDate(period);
+		const start = trendPeriodStart(period, today);
 
 		// Walk every summary in chronological order — including those before the
 		// visible period — to forward-fill the most recent mastery snapshot.
@@ -64,7 +58,7 @@
 
 		for (const s of summaries) {
 			if (s.tonalMastery != null) lastMastery = s.tonalMastery;
-			if (s.date < start || s.date > todayStr) continue;
+			if ((start !== null && s.date < start) || s.date > todayStr) continue;
 			if (lastMastery == null) continue; // pre-dates the first snapshot
 			filled.push({ date: s.date, mastery: lastMastery });
 		}
@@ -144,7 +138,7 @@
 			.join(' ')
 	);
 
-	const periods: { value: Period; label: string }[] = [
+	const periods: { value: TrendPeriod; label: string }[] = [
 		{ value: '1w', label: '1W' },
 		{ value: '1m', label: '1M' },
 		{ value: '3m', label: '3M' },
@@ -160,7 +154,7 @@
 		<div class="range-selector flex gap-1">
 			{#each periods as p}
 				<button
-					onclick={() => { period = p.value; }}
+					onclick={() => { chosenPeriod = p.value; }}
 					aria-pressed={period === p.value}
 					class="rounded px-2 py-0.5 text-xs transition-colors {period === p.value
 						? 'bg-[var(--color-accent)] text-white'
