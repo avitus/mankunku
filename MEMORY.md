@@ -533,5 +533,5 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 
 ## 2026-12-12 — Tonal Mastery chart default period
 
-- The chart on /progress opens on the shortest period that holds all the plottable data (`defaultTrendPeriod` in `src/lib/ui/trend-period.ts`), All past a year, 3M with no data. Andy's ask, 2026-12-12; the "shortest that fits" reading is mine, chosen because All groups by month.
+- The chart on /progress opens on the shortest period that holds all the plottable data (`defaultTrendPeriod` in `src/lib/ui/trend-period.ts`), All past a year, 3M with no data. Andy's ask, 2026-12-12. I offered shortest fit or always All; he chose shortest fit the same day (All groups by month, so a short history would show one point).
 - The default is derived, not stored: the player's pick replaces it until the page reloads.
