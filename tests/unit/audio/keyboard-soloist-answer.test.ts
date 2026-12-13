@@ -154,6 +154,38 @@ describe('the piano answers the end of a phrase', () => {
 	});
 });
 
+describe('the answer level can be set for a listening lab', () => {
+	const ends = (i: number) => inSolo(i - 1) ? [ended(i, heardAt(i))] : [];
+	const withoutVelocity = (bar: RollingBackingBar) => JSON.stringify([bar.bassEvents, bar.compEvents.map(event => ({ ...event, velocity: 0 })), bar.drumEvents]);
+
+	it('moves only how hard the answer chords are struck', () => {
+		for (const lift of [0, 16]) {
+			const played = take(ends, { soloistKeys: true, soloistAnswerLift: lift });
+			expect(answered(played)).toEqual(answerBars);
+			expect(played.map(withoutVelocity)).toEqual(everyBar.map(withoutVelocity));
+			let moved = 0;
+			for (const [i, bar] of played.entries()) for (const [n, chord] of bar.compEvents.entries()) {
+				const built = everyBar[i].compEvents[n];
+				if (!chord.soloistAnswer) { expect(chord.velocity).toBe(built.velocity); continue; }
+				// No answer chord in this take is struck hard enough to reach the top of the range.
+				expect(built.velocity).toBeLessThan(127 - 16);
+				expect(chord.velocity).toBe(built.velocity - SOLOIST_ANSWER_POLICY.lift + lift);
+				moved++;
+			}
+			expect(moved).toBeGreaterThan(6);
+		}
+	});
+
+	it('is the built level when omitted or set to it, and is ignored without the listening keyboard', () => {
+		expect(take(ends, { soloistKeys: true, soloistAnswerLift: SOLOIST_ANSWER_POLICY.lift }).map(notes)).toEqual(everyBar.map(notes));
+		expect(take(ends, { soloistAnswerLift: 16 }).map(notes)).toEqual(take(ends).map(notes));
+	});
+
+	it('refuses a level that is not a whole number from 0 to 24', () => {
+		for (const lift of [-1, 25, 2.5, Number.NaN]) expect(() => take(() => [], { soloistKeys: true, soloistAnswerLift: lift })).toThrow('whole number from 0 to 24');
+	});
+});
+
 describe('the released band is unchanged', () => {
 	it('ignores a reported phrase end unless the keyboard was asked to listen for it', () => {
 		const told = take(i => inSolo(i - 1) ? [ended(i, heardAt(i))] : []);
