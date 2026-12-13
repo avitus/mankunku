@@ -6418,3 +6418,12 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Two wrong forms first:** "the landing chord is the ii of any following ii-V" also relabelled the iii–VI–ii–V in Rhythm Changes, Green Dolphin Street and There Will Never Be Another You as major, and "…of an unresolved ii-V" still caught Rhythm Changes bars 3–4, which go on to F-7 Bb7. A before/after survey of all 15 stored charts caught both. The rule that shipped adds: the next ii-V points at a key the tune never establishes. Survey after it: no stored chart changes.
 - **Limit:** a chain at one chord a bar is not covered; an unresolved long ii-V is not a detected shape.
 - **Not verified:** nothing in a browser, and nothing by ear.
+
+## 2026-12-12 — Printed lead sheets still carried the key-center letters
+
+- **Report (Andy):** printed lead sheets still show the old key-center labels above the highlighting; the app display dropped them in November.
+- **Cause:** the letters were never removed from the engraving. `NotationDisplay` still draws them and the tune desk hides them with one rule scoped to `.tune-detail` (`session-desk.css`). `PrintableTune` clones the same systems outside that wrapper and styled the letters itself.
+- **Fix:** the print sheet hides them the same way (`PrintableTune.svelte`).
+- **Evidence:** the print e2e now asserts no visible key-center text on screen and under print media; red first (11 visible labels), then the whole `tune-key-centers` spec green on Chromium, Firefox and WebKit, before and after moving the commit onto dev.
+- **Left as is, for Andy to decide:** the letters are still drawn on three other sheets that sit outside `.tune-detail`: the tune-practice setup preview, the tune-practice session sheet and the import preview.
+- **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
