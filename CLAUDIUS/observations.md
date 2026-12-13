@@ -3412,3 +3412,14 @@ What I'd keep: when a geometric rule keys on one edge of a printed object, ask w
 The user's hypothesis was a fair reading of what they saw, and wrong. I checked it by looking for where the meter entered the arithmetic: it only scales the result, it does not choose the bar.
 
 **2026-12-12, the sheet-reveal rule.** This rule has now been adjusted three times, each time from one sentence of Andy's about how a session felt: no help at 35%, an endless loop at 75–80%, help too soon at 93%. Each sentence named a different score band, and each fix was correct for its band and blind outside it. The rule is really a function from score to "how much help does this turn earn", and it has been built one band at a time as a set of triggers. The half-miss weight is the first step that treats it as a function. If a fourth report comes, I would propose replacing the triggers with one weight curve over the score, and not add a fourth trigger. What I can't see from here is whether the alternation after the count is reached (sheet, memory, sheet, memory until a 95) is part of what felt early. I named it and left it; the weighted count does nothing for it.
+
+
+## 2026-12-12 — A review loop converges when a fix removes the mechanism, not the instance
+
+PR #325 took eight CodeRabbit runs. Two threads account for most of them, and both ran the same way: I fixed the case the reviewer named, and the next run named the neighbouring case.
+
+The DSN gate went leading space → missing slash, and would have gone on, because the mechanism was "a URL parser forgives what the SDK does not". Dropping the parser for one anchored pattern, checked against the SDK's own `makeDsn`, ended it in one step. The damped-reed tier went sag-between → later touch's dip → later touch's gap, level and brightness. The mechanism was "the brightest level in the window is not necessarily this touch's". I saw that on the first of those rounds, considered moving everything to the touch's own return, and chose the narrow fix because the onset is pinned to 5 ms on a recorded take. The corpus would have told me in four minutes that the full change was safe. Two more rounds went to learning that.
+
+What I'd keep: when a finding is an instance, name the mechanism before writing the fix, and if the general fix is blocked only by fear of a pinned behaviour, run the pin first.
+
+The other thing worth keeping is about evidence. Andy asked why "all" the security ratings say Partial coverage. Two of two that he had seen did. Reading the docs gave nothing; counting did: 253 public PRs sampled by creation date put the change at one day and showed it was independent of size. A provider's label is a claim about the provider's process, and the fastest way to understand it was to look at how the provider applies it to everyone else.

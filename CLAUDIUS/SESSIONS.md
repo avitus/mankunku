@@ -6376,3 +6376,20 @@ Andy imported Silent Night Reharm (Bb), a 3/4 Sibelius chart, and chords meant f
 - **Left alone:** the under-50% and last-two-average triggers, the memory turn after every sheet triple, and the sheet/memory alternation until a gold once the count has been reached.
 - **Change:** `deepReveal` sums weighted misses (`DEEP_RESCUE_MISSES` 3, `DEEP_NEAR_MISS_WEIGHT` 0.5). Tests in `notation-reveal.test.ts` were red first: six near-misses in both Deep entries, a mixed run, the 0.899999 boundary, and the gold-reset sequence re-derived.
 - **Infrastructure:** every Colima VM was stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Release PR #325 (dev → main): damped-reed tier, build-time Sentry DSN, model upgrades, PDF chords
+
+Andy asked: open a PR from dev to main, handle every review comment, merge when done.
+
+- **Merged:** PR #325 as `147fd673` (head `cb51e7e0`), eight CodeRabbit runs, 14 inline threads all fixed and resolved, 12 body-only findings each answered on the PR (6 fixed or documented, 6 kept with the reason).
+- **Before opening:** dev's five commits had started no CircleCI pipeline (the project builds a branch only while it has an open PR; opening #325 started one). Docstring coverage of the diff was 17 of 34; documented to 34 of 34 first.
+- **Fixes the review produced:**
+  - Sentry: the server init passes `''` for no DSN (the Node SDK falls back to the process's `SENTRY_DSN` on undefined). `PUBLIC_SENTRY_DSN` is held to the tunnel's own host and project by `scripts/check-sentry-dsn.mjs` in the build job and by `sentry-dsn.ts` where it is consumed (`$lib/util/sentry-destination.js`, plain JS so Node 22.17 loads it; one anchored pattern, no URL parser).
+  - PDF import: `gpt-6.2-astra` still selects the OpenAI reader and runs 6.3. A note counts as under a chord by its stem as well as its head estimate.
+  - Damped-reed tier: the scan resumes at the onset, and each touch is judged at its own return (the first level 9 dB above the trough) for rebound, level, continuity and onset. The 2026-12-12 take still reads 4 of 4 at 1.05 s; both corpora replay unchanged.
+  - Docs chat: a `max_tokens` stop is an error event, not `done` with an empty answer; a refusal carries `retract` and the panel drops the partial reply (`$lib/docs/chat-events.ts`).
+- **Coverage:** incremental rounds skipped four documentation files as "similar to previous changes", so I requested one full review; it processed all 42 text files. CodeRabbit auto-paused after that many commits, so the last two heads each needed `@coderabbitai review`.
+- **"Partial coverage" on the security-architecture rating:** Andy authorized the merge with it, then asked why every rating has it. It is CodeRabbit-wide since about 2026-12-10: 0 of 177 sampled public ratings before, 74 of 76 after, at any PR size. Its docs do not define it or say how to clear it. AGENTS.md now says to report it and not hold a merge for it (Andy's decision).
+- **Left with Andy:** when to disable the previous Sentry client key (the new build must be live with events arriving, no release embedding the old key still wanted for rollback, older tabs reloaded or their gap accepted); whether docs chat and header reads want a token-based admission limit; main's non-blocking `unit-analysis` job failed on #324's merge.
+- **My slips:** a reply named the previous head because `git add -A . ':!test-results'` errors on an ignored path and broke the `&&` chain before the commit (corrected on the PR within minutes). I missed two architecture findings in one review body because I filtered the body for the file list; found them on the pre-merge pass and answered them.
+- **Infrastructure:** all Colima VMs were stopped; ran on `colima-mankunku-lick-library`.
