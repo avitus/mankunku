@@ -6485,3 +6485,11 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Pushed:** db7af2aa on dev. Sandbox evidence: 665 unit files, 10,220 passed, 40 expected failures; svelte-check clean; the two split specs in Chromium and WebKit, 8 passed in 23.7 min on the 2-CPU sandbox; `audio-mixer.spec.ts` through each suite's own run command (real-time suite: 5 Chromium tests; e2e suite: 12 passed, the take skipped in all three engines); four of the new unit tests red under two deliberate mutations.
 - **Not verified: anything on CircleCI.** The push started no pipeline (dev builds only while a PR is open) and `circleci run trigger --branch dev` returned 403 for the CLI's browser login. I did not open a PR to get a run: that is Andy's call. Unproven until a pipeline runs: the `e2e-scope` and `halt-unless-selected` steps, the hosted analysis writing the new impact key, three workers on a CI node (the step prints `nproc` and the cgroup limit), and whether `full-e2e=true` reaches the continuation config. The first pipeline is a full one in both suites; the second shows the gain.
 
+## 2026-12-13 — The first pipeline was slower: my halt step stopped 13 of 14 nodes
+
+- **What happened:** Andy had me open draft PR #326 to start CI. Pipeline 1560: `e2e` 80.1 min, `e2e-realtime` 85.2 min, both green. Before my change `e2e` was 37 min. He asked "What is going on!?".
+- **Cause:** the `halt-unless-selected` step I added ran `circleci testsuite list-tests` on every node. In a parallel job it prints the atoms on one node only. The other 13 read an empty list and halted, and one node ran all 172 specs (79 min); the real-time job the same, one node for 59 specs.
+- **Why I did not catch it:** the step could not run locally, and I pushed it with the estimate "about 5 minutes" in my report before any pipeline had run. I had flagged it as unproven. I should not have shipped an unproven step whose only benefit was a minute and a half on runs that select nothing.
+- **Fix:** step removed, with a comment where it was. Node limits retuned from the run's own numbers: e2e without takes is 110 test-minutes, real-time Chromium 164.
+- **What the bad run did prove:** the continuation config compiles; `e2e-scope` works; the real-time impact refresh runs hosted in 1.5 min; unit and e2e refresh run on dev; nodes report a cgroup quota of 8 CPUs.
+

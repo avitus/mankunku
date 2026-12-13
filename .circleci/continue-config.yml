@@ -50,25 +50,6 @@ commands:
             # Evidence for the worker counts below (PLAYWRIGHT_WORKERS).
             echo "CPUs: $(nproc 2>/dev/null || echo unknown); cgroup cpu.max: $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo unknown)"
 
-  halt-unless-selected:
-    description: >-
-      End the job, green, when the change selects no test of the suite, before
-      it installs and builds anything. Most pushes select no real-time test.
-    parameters:
-      suite:
-        type: string
-    steps:
-      - run:
-          name: Stop early when no test is selected
-          command: |
-            selected="$(circleci testsuite list-tests "<< parameters.suite >>" --analyze-tests=none --run-tests="$E2E_RUN_TESTS")"
-            if printf '%s\n' "$selected" | grep -q '\.spec\.ts$'; then
-              echo "Selected $(printf '%s\n' "$selected" | grep -c '\.spec\.ts$') spec file(s)."
-            else
-              echo "No test of \"<< parameters.suite >>\" is selected for this change."
-              circleci-agent step halt
-            fi
-
   install-supabase-cli:
     steps:
       - run:
@@ -312,8 +293,10 @@ jobs:
     steps:
       - checkout
       - e2e-scope
-      - halt-unless-selected:
-          suite: e2e tests
+      # No early exit when nothing is selected: in a parallel job `circleci
+      # testsuite list-tests` answers on one node only, so a step that halted
+      # on an empty list stopped 13 of 14 nodes and left one to run all 172
+      # specs alone (80 min, pipeline 1560, 2026-12-13).
       - serve-e2e-app
       - run:
           name: Run Playwright E2E (all browsers, split by file)
@@ -353,8 +336,6 @@ jobs:
     steps:
       - checkout
       - e2e-scope
-      - halt-unless-selected:
-          suite: e2e realtime tests
       - serve-e2e-app
       - run:
           name: Run the real-time audio tests
@@ -706,17 +687,22 @@ experimental:
       # 14, not 10, since the Musicality merge (2026-11-12) more than doubled
       # e2e test time (88 → 217 min across nodes); at 10 the job sat at ~16 min
       # even with the listening spec split into balanced files.
-      max: 14
-      # Test time per node, which three workers get through in a third of it.
-      # 6m, not 3m, since 2026-12-12: a node spends ~1.5 min installing and
-      # building before its first test, so a small selection spread over
-      # one-minute nodes paid more for the builds than for the tests.
-      target: 6m
+      # 24 since 2026-12-13. Without the real-time tests a full run is 110
+      # test-minutes, and a node gets through its share at about 1.5 tests at
+      # a time, not 3: WebKit runs one at a time and each batch starts
+      # Playwright again (one node alone took 79 minutes for all of it,
+      # pipeline 1560).
+      max: 24
+      # Test time per node. A node spends ~1.5 min installing and building
+      # before its first test, so much less than this a node pays more for
+      # builds than for tests.
+      target: 4m
     e2e-realtime:
       key: e2e-realtime-tests-parallelism
       min: 1
-      # A full run in both engines was 347 test-minutes on 2026-12-12: at 20
-      # nodes of two workers, under nine minutes of takes a node.
-      max: 20
-      # Two workers: about four minutes of wall clock a node.
-      target: 8m
+      # A full Chromium run is 164 test-minutes (pipeline 1560) and a run in
+      # both engines about twice that. The longest single take is 4.75
+      # minutes, which no number of nodes shortens.
+      max: 30
+      # Two workers: about three minutes of wall clock a node.
+      target: 6m
