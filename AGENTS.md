@@ -40,6 +40,15 @@ CodeRabbit can return `success` with **"Review completed with incomplete coverag
   passed" while a coverage or tool warning remains unresolved. A later edit that
   removes a warning from the walkthrough is not evidence that the gap was closed;
   inspect review submissions and comment edit history when records disagree.
+- The `Partial coverage` label on CodeRabbit's **Security architecture risk**
+  rating is that rating's own disclosure, not incomplete file coverage. Since
+  2026-12-10 CodeRabbit prints it on nearly every pull request, whatever the
+  size ("This rating uses incomplete evidence for …"); a full re-review does not
+  clear it and no setting is documented for it. Report the label and the
+  evidence it names, and disposition the section's findings like any others,
+  but do not hold a merge for it or ask for an exception. File coverage is
+  decided by the check run's summary and the file accounting above. Owner's
+  decision, 2026-12-12 (PR #325).
 
 Incident: PR #303's green final check retained an incomplete-coverage warning
 because a recording JSON exceeded CodeRabbit's per-file size limit; the later
