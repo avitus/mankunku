@@ -434,17 +434,34 @@ describe('multiple report choices', () => {
 		expect(buildNextSteps(inputFor(report)).map(step => step.action?.lickId)).toEqual(['same', 'other']);
 	});
 
-	it('offers three distinct targets, preferring another lick before a second key', () => {
+	// Andy, 2026-12-12: a short Daily session (2–3 licks) filled its spare cards
+	// with a second key of a lick already recommended. The focus drill re-admits
+	// that lick's other keys worst first, so the second card repeated the first.
+	it('offers each lick once, on its weakest key, and leaves spare slots empty', () => {
 		const report = makeReport([
 			makeLickReport({ lickId: 'a', keys: [{ key: 'C', score: .5 }, { key: 'F', score: .6 }, { key: 'Bb', score: .7 }] }),
 			makeLickReport({ lickId: 'b', keys: [{ key: 'C', score: .8 }] })
 		]);
 		const choices = buildNextSteps(inputFor(report));
 		expect(choices.map(step => [step.action?.lickId, step.action?.focusKey])).toEqual([
-			['a', 'C'], ['b', 'C'], ['a', 'F']
+			['a', 'C'], ['b', 'C']
 		]);
 		expect(choices[0]).toEqual(buildNextStep(inputFor(report)));
 		expect(choices[1].focus).toMatchObject({ typicalScore: .8, sessions: 1, weakSessions: 1 });
+	});
+
+	it('offers a single card when only one lick has weak keys', () => {
+		const report = makeReport([
+			makeLickReport({ lickId: 'a', keys: [{ key: 'C', score: .5 }, { key: 'F', score: .6 }] }),
+			makeLickReport({ lickId: 'healthy', keys: [{ key: 'C', score: .99 }] })
+		]);
+		expect(buildNextSteps(inputFor(report)).map(step => [step.action?.lickId, step.action?.focusKey]))
+			.toEqual([['a', 'C']]);
+	});
+
+	it('stops at three cards when more than three licks have a weak key', () => {
+		const report = reportFor([.5, .6, .7, .8], ['a', 'b', 'c', 'd']);
+		expect(buildNextSteps(inputFor(report)).map(step => step.action?.lickId)).toEqual(['a', 'b', 'c']);
 	});
 
 	it('never pads choices with a healthy key or a completed follow-up', () => {

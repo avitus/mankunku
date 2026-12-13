@@ -6445,3 +6445,13 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Change:** `src/lib/ui/trend-period.ts` (`trendPeriodStart`, `firstMasteryDate`, `defaultTrendPeriod`); `TrendChart` derives the period from it until the player picks one, so it follows summaries that arrive from the cloud after mount. Nothing persisted: a pick lasts until reload.
 - **Tests:** unit boundaries for every period, red before the module existed; two e2e cases (first week opens on 1W, more than a year on All) that fail on the old default.
 - **Infrastructure:** ran on `colima-mankunku-lick-library` again.
+
+## 2026-12-12 — Daily report: one Deep Practice card per lick
+
+- **Report (Andy):** after a Daily session of two or three licks, the recommended Deep Practice sometimes shows two cards for two keys of the same lick. The second is pointless, since the drill reaches that lick's second-worst key anyway. Empty slots are fine.
+- **Cause:** deliberate padding, not a bug. `buildNextSteps` placed distinct licks first, then filled spare slots with further keys of licks already offered (the 2026-11-10 three-card redesign; its test was named "preferring another lick before a second key").
+- **Change:** one card per lick, on its weakest qualifying key, capped at `MAX_NEXT_STEPS` (3). The per-lick filter also covers the lick/key repeated across Daily progression slices, so the separate dedupe went.
+- **Tests:** two were red first (two licks → two cards, not three; one weak lick → one card). The cap test passed on arrival, so I removed the cap once to watch it fail. Full unit suite 10142 passed, 40 expected failures; type check clean.
+- **Docs:** user guide (which still said "a single Next card"), state reference, state-machines reference.
+- **Infrastructure:** Docker Desktop was down; ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev. Not on production.

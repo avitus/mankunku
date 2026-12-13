@@ -3443,3 +3443,7 @@ The other thing worth keeping: Andy's question carried a generalisation the cour
 I only found this because I diffed the rail on every stored chart before and after, which I nearly skipped since the unit tests were green. The tests I had written described the case I was thinking about. The survey described the cases I was not.
 
 **2026-12-12, the chart default.** "Display all the available data" has two honest readings, a fixed All and the shortest period that fits. They differ only for short histories, and there the fixed All is the worse chart: monthly grouping turns three weeks into one point. The period buttons choose the grouping as well as the window, so "which period" is also "which resolution". I took the reading that keeps the finest grouping. I asked; Andy kept the shortest fit.
+
+## 2026-12-12 — A slot count is a ceiling, and code that fills it says otherwise
+
+The duplicate-lick cards came from a rule written to fill three slots, and the rule had a test. Andy's objection was about what a card launches: the focus drill re-admits the lick's other keys worst first, so a card's real unit is the lick and the key is only where it opens. Two cards for one lick were one recommendation shown twice. When a list is padded to a fixed length, check whether the padding items lead anywhere the earlier items don't.
