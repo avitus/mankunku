@@ -6427,3 +6427,12 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Evidence:** the print e2e now asserts no visible key-center text on screen and under print media; red first (11 visible labels), then the whole `tune-key-centers` spec green on Chromium, Firefox and WebKit, before and after moving the commit onto dev.
 - **Left as is, for Andy to decide:** the letters are still drawn on three other sheets that sit outside `.tune-detail`: the tune-practice setup preview, the tune-practice session sheet and the import preview.
 - **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Community tune preview: the pickup bar is left out
+
+- **Report (Andy):** on /tunes/community the opening-changes preview showed a bar 0 whenever the tune has a pickup. "Simply omit the pickup bar in the preview."
+- **Cause:** `communityPreviewBars` walked every bar of every section and numbered from `firstBarNumber`, so a pickup took the first of the eight slots as bar 0, usually with no chord in it.
+- **Change:** when `resolvePickupLength(tune, 0)` finds a pickup, the first bar of the first section is skipped. The preview is the first eight full bars, numbered from 1. A labelled section that opens on the pickup carries its label on bar 1.
+- **Left alone:** the tune desk, practice and the editor still number a pickup as bar 0; the preview's bar total already excluded it (`printedBarCount`). A chord written only over the pickup bar does not appear in the preview.
+- **Evidence:** the test that pinned bar 0 was replaced by two (pickup-only section; pickup as the first bar of a labelled section), both red first. Type check clean; full unit suite 662 files green. No e2e run: the browser spec only counts eight bars on a tune with no pickup.
+- **Infrastructure:** every Colima VM but `mankunku-lick-library` was stopped; ran there.
