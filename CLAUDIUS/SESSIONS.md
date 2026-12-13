@@ -6517,4 +6517,15 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Why e2e is still 5-6.5 min on dev and not ~4:** the shared queue sizes its batches from timings recorded on main ("Fetched previous timings for 145 atoms" on every dev run, unchanged after nine new files ran on dev). Main's timings still hold the Musicality files at 5-20 min each, so the estimate of the suite is four times too high and real batches are four times too big. It corrects after the first run on main; judge main by its second.
 - **Why the full run's real-time job took 19.9 min:** each engine has one worker in a two-engine run, so a file's takes play one after another (eight takes: eleven minutes), and the queue's batches were sized from Chromium-only minutes. Hence the file splits and the even split.
 - **Known and left:** `musicality-extended-fill` on WebKit times out on its first attempt and passes on retry, in 1566 and in the pre-change run 1558 alike (521 s against 189 in Chromium). It is the longest single item on main's path. `record-lick` (Chromium) and `musicality.spec.ts:95` (Chromium) flake about one run in three.
+- **Final runs:**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1568 | FULL run: real-time files split, even split, 40 nodes | 5.4 | 13.6 | 2.7 (2 nodes) |
+| 1569 | FULL run: one real-time file to a node (70), playback-budget one seed a file | 6.6 | 10.3 (8 without the extended-fill retry) | 1.6 |
+| 1570 | ordinary push, e2e on 60 nodes, real-time gate closed | 4.8 | 0.6 (nothing selected) | 1.7 |
+
+- **Where it ended:** an ordinary push that runs every e2e spec is 4.8 minutes, against 37.5 on pipeline 1558. Main's gate (everything, both engines) is about 10 minutes, about 8 when `musicality-extended-fill` does not time out on WebKit.
+- **What I would still do, and did not:** split the dozen real-time files that hold one piano and one organ take (5.3–7 min on a node each); that is the floor under main's 8 minutes. And look at why WebKit's extended-fill take sometimes fails to finish in 210 s.
+- **Infrastructure:** sandbox on `colima-mankunku-tests`. Five subagents did the file splits from line slices of HEAD with byte-for-byte checks; I ran the sandbox validation.
 
