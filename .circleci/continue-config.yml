@@ -712,14 +712,20 @@ experimental:
       # 14, not 10, since the Musicality merge (2026-11-12) more than doubled
       # e2e test time (88 → 217 min across nodes); at 10 the job sat at ~16 min
       # even with the listening spec split into balanced files.
-      # 40 since 2026-12-13. Without the real-time tests a full run is 110
+      # 60 since 2026-12-13. Without the real-time tests a full run is 115
       # test-minutes, 59 of them WebKit's, and a node finishes when its
-      # WebKit tests do (one worker). At 24 nodes the job took 6.7-9.3 min.
-      max: 40
+      # WebKit tests do (one worker). At 24 nodes the job took 6.7-9.3 min
+      # and at 40, 5.1-6.6: the shared queue sizes its batches from the
+      # suite's recorded time divided by the nodes, and the time recorded on
+      # main still counts the Musicality files at 5-20 minutes each, so real
+      # batches came out at five minutes. More nodes make smaller batches
+      # now, and after main has run this layout the target below holds the
+      # count near 57.
+      max: 60
       # Test time per node. A node spends about a minute installing and
       # building before its first test, so much less than this a node pays
       # more for builds than for tests.
-      target: 3m
+      target: 2m
     e2e-realtime:
       key: e2e-realtime-tests-parallelism
       min: 1
