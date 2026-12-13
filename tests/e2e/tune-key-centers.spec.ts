@@ -126,7 +126,7 @@ test('Autumn Leaves follows the minor cadences through the endings and the final
 		Array.from(bar.querySelectorAll('[data-key-center]'), el => el.getAttribute('data-key-center')).join(', ')
 	))).toEqual([
 		...Array(4).fill('A major'), ...Array(11).fill('F# minor'),
-		...Array(4).fill('A major'), ...Array(8).fill('F# minor')
+		...Array(4).fill('A major'), 'F# minor', 'F# minor', 'E major', 'D major', ...Array(4).fill('F# minor')
 	]);
 });
 

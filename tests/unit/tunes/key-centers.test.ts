@@ -17,11 +17,14 @@ describe('relative major and minor centers', () => {
 	it('follows the minor cadences across both endings and the closing descent in Autumn Leaves', () => {
 		const display = tuneKeyCenters(leaves, INSTRUMENTS['tenor-sax']);
 		expect(display.markers.map(m => [m.keyCenter!.label, m.timeRange!.start, m.timeRange!.end])).toEqual([
-			['A major', 1, 5], ['F# minor', 5, 16], ['A major', 16, 20], ['F# minor', 20, 28]
+			['A major', 1, 5], ['F# minor', 5, 16], ['A major', 16, 20], ['F# minor', 20, 22],
+			['E major', 22, 23], ['D major', 23, 24], ['F# minor', 24, 28]
 		]);
 		expect(display.readings.find(r => r.label === 'A major' && r.start === 5))
 			.toMatchObject({ contextKey: 'E', visits: [1, 2] });
-		expect(display.readings.find(r => r.label === 'E minor' && r.start === 22)).toMatchObject({ contextKey: 'E' });
+		expect(display.readings.find(r => r.label === 'E minor' && r.start === 22)).toMatchObject({ contextKey: 'C' });
+		expect(display.readings.find(r => r.label === 'F# minor' && r.start === 22)).toMatchObject({ contextKey: 'D' });
+		expect(display.legend.map(item => item.label)).not.toContain('E minor');
 		const flat = flattenTune(leaves, { expandRepeats: true });
 		const analysis = analyzeHarmony(flat, leaves, { cyclic: false });
 		const passing = analysis.cornerstones.find(c => c.kind === 'minor-arrival' && c.localKey === 'D');
@@ -40,13 +43,15 @@ describe('relative major and minor centers', () => {
 			expect(display.markers.some(m => m.keyCenter?.label === 'E minor' && m.timeRange?.start === 22)).toBe(true);
 		}
 	});
-	it('keeps the local minor arrival when the home cadence never returns', () => {
+	it('recognizes both short ii–Vs without requiring another home cadence', () => {
 		const tune = structuredClone(leaves);
 		const part = tune.sections.at(-1)!;
 		part.harmony = part.harmony.filter(c => c.startOffset[0] / c.startOffset[1] < 12);
 		part.bars = 12;
 		const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax']);
-		expect(display.markers.find(m => m.keyCenter?.label === 'E minor')?.timeRange).toEqual({ start: 22, end: 23.75 });
+		expect(display.markers.slice(-2).map(m => [m.keyCenter!.label, m.timeRange])).toEqual([
+			['E major', { start: 22, end: 23 }], ['D major', { start: 23, end: 24 }]
+		]);
 	});
 });
 

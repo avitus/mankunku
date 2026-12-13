@@ -35,6 +35,8 @@ export type TunePracticeStrictness = 'guided' | 'standard' | 'solo';
 export type TunePracticePhase = 'setup' | 'count-in' | 'head' | 'running' | 'outro' | 'complete';
 
 export interface InsertionPoint {
+	/** Zero-based solo pass for a Suggest plan, excluding the head. */
+	soloIndex?: number;
 	/** Uses the closing chart on a melody-free session’s last solo. */
 	closingPass?: boolean;
 	id: string;
@@ -100,6 +102,8 @@ export interface InsertionResult {
 }
 
 export interface BuildPlanDeps {
+	/** Enable alternating cadence choices in Suggest mode, including a separately planned final pass. */
+	suggestSoloOffset?: number;
 	/** Setup inventory: retain overlapping fitting alternatives before window selection. */
 	includeAlternatives?: boolean;
 	/** Playback-order flatten (expandRepeats), with provenance. */
@@ -462,35 +466,51 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
 		compareFractions(a.start, b.start) ||
 		a.det.type.localeCompare(b.det.type) ||
 		a.bandType.localeCompare(b.bandType);
-	const used = new Set<number>();
-	const kept: CandidateWindow[] = [];
-	/** Greedily claim disjoint segment sets in ranked order. */
-	const place = (candidates: CandidateWindow[]): void => {
-		for (const w of [...candidates].sort(rank)) {
-			if (w.segmentIndices.some((i) => used.has(i))) continue;
-			for (const i of w.segmentIndices) used.add(i);
-			kept.push(w);
-		}
-	};
-	// Preserve lick-aware choices WITHIN cornerstones, but even a bare cornerstone
-	// is placed before any broad region. Its full reservation survives those choices.
+	// Preserve cornerstone priority, including bare reservations, on every pass.
 	const inCornerstone = (w: CandidateWindow): boolean => w.det.type !== 'major-region' &&
 		w.segmentIndices.some((index) => reserved.has(index));
-	if (deps.includeAlternatives) kept.push(...filled);
-	else {
-		place(filled.filter(inCornerstone));
-		place(bare.filter(inCornerstone));
-		place(filled.filter((w) => !inCornerstone(w)));
-		place(bare.filter((w) => !inCornerstone(w)));
+	const ranked = [
+		...filled.filter(inCornerstone).sort(rank),
+		...bare.filter(inCornerstone).sort(rank),
+		...filled.filter(w => !inCornerstone(w)).sort(rank),
+		...bare.filter(w => !inCornerstone(w)).sort(rank)
+	];
+	function selectWindows(preferred: CandidateWindow[] = []): CandidateWindow[] {
+		const used = new Set<number>();
+		const selected: CandidateWindow[] = [];
+		for (const w of [...preferred, ...ranked]) {
+			if (w.segmentIndices.some(i => used.has(i))) continue;
+			for (const i of w.segmentIndices) used.add(i);
+			selected.push(w);
+		}
+		return selected;
 	}
-	kept.sort(
-		(a, b) =>
-			compareFractions(a.start, b.start) ||
-			targetPriority(a.det.type) - targetPriority(b.det.type) ||
-			a.det.type.localeCompare(b.det.type)
-	);
 
-	const points = kept.map((w, i) => {
+	const primary = deps.includeAlternatives ? filled : selectWindows();
+	const count = normalizeChoruses(deps.choruses);
+	const alternate: CandidateWindow[] = [];
+	if (!deps.includeAlternatives && deps.suggestSoloOffset !== undefined && (count > 1 || deps.suggestSoloOffset % 2)) {
+		// A resolved minor i can be the next short ii. Only exchange full
+		// phrases that share this occurrence, never a standalone chord role.
+		for (const cadence of primary) {
+			const det = cadence.det;
+			if ((det.type !== 'ii-V-I-minor-long' && det.type !== 'ii-V-I-minor') ||
+				cadence.bandType !== det.type || !hasReadyLick(cadence) || det.wrapsAround ||
+				!det.slots[2] || compareFractions(cadence.start, det.startOffset) !== 0) continue;
+			const tonic = det.slots[2].segmentIndices[0];
+			const approach = filled.find(w => w.bandType === 'ii-V-I-major' && w.det.type === 'ii-V-I-major' &&
+				w.det.slots[0].segmentIndices[0] === tonic && w.segmentIndices[0] === tonic && hasReadyLick(w));
+			if (!approach || primary.some(other => other !== cadence && hasReadyLick(other) &&
+				other.segmentIndices.some(i => approach.segmentIndices.includes(i)))) continue;
+			alternate.push(approach);
+		}
+	}
+	const chronological = (a: CandidateWindow, b: CandidateWindow) =>
+		compareFractions(a.start, b.start) ||
+		targetPriority(a.det.type) - targetPriority(b.det.type) ||
+		a.det.type.localeCompare(b.det.type);
+
+	function toPoint(w: CandidateWindow, i: number, kept: CandidateWindow[]): InsertionPoint {
 		const det = w.det;
 		const openTick = leadTicks + ticksOf(w.start);
 		// No region or tagged-cadence lead-out: it would capture the next cornerstone's first beat.
@@ -579,17 +599,23 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
 			openTick,
 			closeTick
 		};
-	});
+	}
+	const primaryPoints = primary.sort(chronological).map(toPoint);
+	const alternatePoints = alternate.length ? selectWindows(alternate).sort(chronological).map(toPoint) : primaryPoints;
 	const chorusBars = flat.totalBars - soloStartBar;
-	return Array.from({ length: normalizeChoruses(deps.choruses) }, (_, chorus) => {
+	let nextId = 0;
+	return Array.from({ length: count }, (_, chorus) => {
+		const soloIndex = (deps.suggestSoloOffset ?? 0) + chorus;
+		const points = soloIndex % 2 ? alternatePoints : primaryPoints;
 		const bars = chorus * chorusBars;
 		// A skipped head is absent from the practice timeline, including the
 		// relative offsets used to align suggestions inside their windows.
 		const offsetBars = bars - (head?.mode === 'skip' ? head.bars : 0);
 		const shift = multiplyFraction([timeSignature[0], timeSignature[1]], offsetBars);
-		return points.map((ip, i) => ({
+		return points.map(ip => ({
 			...ip,
-			id: `ip-${chorus * points.length + i}`,
+			...(deps.suggestSoloOffset !== undefined && { soloIndex }),
+			id: `ip-${nextId++}`,
 			startOffset: addFractions(ip.startOffset, shift),
 			playbackBarRange: {
 				start: ip.playbackBarRange.start + offsetBars,

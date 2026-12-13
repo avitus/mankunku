@@ -340,7 +340,7 @@ export function previewSessionPlan(sheet: Tune, playHead: boolean, choruses = 1)
 	const seenMarker = new Set<string>();
 	for (const ip of plan) {
 		if (!!ip.closingPass !== (audioPlan.closingStartBar === 0 && audioPlan.separateClosingChart)) continue;
-		if (seenMarker.has(ip.markerKey)) continue;
+		if ((ip.soloIndex ?? 0) > 0 || seenMarker.has(ip.markerKey)) continue;
 		seenMarker.add(ip.markerKey);
 		const lickName = suggestedWindowLabel(ip, pickedSuggestion[ip.id]);
 		markers.push({
@@ -416,6 +416,7 @@ function prepareTunePracticeSession(sheet: Tune, config: TunePracticeConfig, ppq
 		: { ownBookOnly: true };
 	const planDeps: BuildPlanDeps = {
 		includeAlternatives: inventory,
+		suggestSoloOffset: mode === 'suggest' && !inventory ? 0 : undefined,
 		countInBars,
 		pickupBars,
 		flat,
@@ -454,6 +455,7 @@ function prepareTunePracticeSession(sheet: Tune, config: TunePracticeConfig, ppq
 		const closingTick = (countInBars + closingStart) * transposed.timeSignature[0] * 4 / transposed.timeSignature[1] * ppq;
 		plan = plan.filter(ip => ip.openTick < closingTick);
 		const lastSolo = buildSessionPlan({ ...planDeps, flat: closingFlat, notationFlat: flattenTune(closingSheet),
+			suggestSoloOffset: planDeps.suggestSoloOffset === undefined ? undefined : choruses - 1,
 			pickupBars: closingPickupBars, choruses: 1, head: { bars: closingStart, mode: 'shift' },
 			detect: f => detectProgressions(f, closingSheet),
 			harmonicAnalysis: { ...planDeps.harmonicAnalysis!, key: closingSheet.key,

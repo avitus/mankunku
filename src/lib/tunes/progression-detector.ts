@@ -55,6 +55,8 @@ export interface DetectedProgression {
 export interface DetectOptions {
 	/** Treat the form as looping so trailing slots may resolve at offset 0. Default true. */
 	cyclic?: boolean;
+	/** The chart can show one-bar ii–Vs whose changes fall off the half-bar practice grid. */
+	allowUnevenIiV?: boolean;
 	/** Restrict detection to a subset of shapes. Default: all. */
 	types?: readonly ChordProgressionType[];
 }
@@ -133,6 +135,7 @@ export function detectProgressions(
 	const matchShapeAt = (shape: ProgressionShape, start: number): DetectedProgression | null => {
 		let pos = start;
 		let wrapped = false;
+		let uneven = false;
 		let localTonic: PitchClass | null = null;
 		let prevEnd: Fraction | null = null;
 		const slotRecords: DetectedSlot[] = [];
@@ -211,9 +214,12 @@ export function detectProgressions(
 
 			const runBars =
 				(fractionToFloat(runEnd) - fractionToFloat(first.startOffset)) / barFloat;
-			if (
+			const exceedsMaximum = slot.maxBars !== undefined && runBars > slot.maxBars + EPSILON;
+			if (exceedsMaximum && options.allowUnevenIiV && shape.type === 'ii-V-I-major' && runBars <= 0.75 + EPSILON) {
+				uneven = true;
+			} else if (
 				(slot.minBars !== undefined && runBars < slot.minBars - EPSILON) ||
-				(slot.maxBars !== undefined && runBars > slot.maxBars + EPSILON) ||
+				exceedsMaximum ||
 				(slot.maxBarsExclusive !== undefined && runBars >= slot.maxBarsExclusive - EPSILON)
 			) {
 				outcome = fail();
@@ -221,6 +227,10 @@ export function detectProgressions(
 				return null;
 			}
 
+			if (uneven && slotRecords.length === 1) {
+				const pairBars = (fractionToFloat(runEnd) - fractionToFloat(slotRecords[0].startOffset)) / barFloat;
+				if (wrapped || Math.abs(pairBars - 1) > EPSILON) return null;
+			}
 			slotRecords.push({
 				templateOffset: slot.templateOffset,
 				segmentIndices,

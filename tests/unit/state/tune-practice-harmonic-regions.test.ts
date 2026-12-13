@@ -41,6 +41,45 @@ beforeEach(() => {
 	tunePractice.config.choruses = 1; tunePractice.config.tempo = 120;
 });
 
+describe('a minor tonic that starts a new ii–V', () => {
+	const leaves = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/autumn-leaves.musescore-import.json', 'utf8')));
+	const long = makePhrase({ id: 'minor-cadence', name: 'Minor cadence', category: 'ii-V-I-minor',
+		harmony: [seg('D', 'min7b5', [0, 1], [1, 1]), seg('G', '7b9', [1, 1], [1, 1]), seg('C', 'min7', [2, 1], [1, 1])],
+		difficulty: { level: 20, pitchComplexity: 20, rhythmComplexity: 20, lengthBars: 3 } });
+	const short = makePhrase({ id: 'short-major', name: 'Short approach', category: 'short-ii-V-I-major',
+		harmony: [seg('D', 'min7', [0, 1], [1, 2]), seg('G', '7', [1, 2], [1, 2]), seg('C', 'maj7', [1, 1], [1, 1])],
+		difficulty: { level: 20, pitchComplexity: 20, rhythmComplexity: 20, lengthBars: 2 } });
+	const practiced = { passCount: 1, currentTempo: 240, lastPracticedAt: 1 };
+	beforeEach(() => {
+		saveUserLick(long);
+		saveUserLick(short);
+		saveLickPracticeProgress({ [long.id]: { E: practiced }, [short.id]: { D: practiced } });
+		initTunePractice(leaves);
+		Object.assign(tunePractice.config, { mode: 'suggest', playHead: false, playOutro: false, tempo: 120, choruses: 3 });
+	});
+	const atPivot = () => tunePractice.plan.filter(p => [20, 22].includes(p.notationLabelBar) && p.suggestions.length);
+
+	it('shows both options in setup and scores one appropriate window per solo', () => {
+		const preview = previewSessionPlan(leaves, false, 3);
+		expect(preview.fittingLicks.map(lick => lick.id)).toEqual(expect.arrayContaining([long.id, short.id]));
+		expect(preview.markers.filter(m => [20, 22].includes(m.labelBar)).map(m => m.labelBar)).toEqual([20]);
+		startTunePracticeSession(leaves, 480);
+		const pivots = atPivot();
+		expect(pivots.map(p => p.notationLabelBar)).toEqual([20, 22, 20]);
+		expect(pivots.map(p => expectedForSuggestion(p, p.suggestions[0])?.phrase.key)).toEqual(['E', 'D', 'E']);
+		expect(pivots.map(p => suggestionNameFor(p))).toEqual([preview.markers.find(m => m.labelBar === 20)!.lickName,
+			'Short approach · E', preview.markers.find(m => m.labelBar === 20)!.lickName]);
+		expect(new Set(tunePractice.plan.map(p => p.id)).size).toBe(tunePractice.plan.length);
+		expect(tunePractice.plan.every((p, i, plan) => !i || plan[i - 1].closeTick <= p.openTick)).toBe(true);
+	});
+
+	it('repeats the ready option when the other is below session tempo', () => {
+		saveLickPracticeProgress({ [long.id]: { E: { ...practiced, currentTempo: 60 } }, [short.id]: { D: practiced } });
+		startTunePracticeSession(leaves, 480);
+		expect(atPivot().map(p => p.notationLabelBar)).toEqual([22, 22, 22]);
+	});
+});
+
 describe('live major-region sessions', () => {
 	it('starts solo windows after the entire repeated opening head and Solo break', () => {
 		const tune = sheet({ sections: [
