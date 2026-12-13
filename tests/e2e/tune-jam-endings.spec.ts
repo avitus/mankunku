@@ -3,22 +3,7 @@ import { MANKUNKU_BLUES } from '../../src/lib/data/tunes/mankunku-blues';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedTunes, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
-import type { Tune } from '../../src/lib/types/tune';
-
-const endings: Tune = {
-	id: 'jam-endings', title: 'Jam Endings', key: 'C', timeSignature: [4, 4], tags: [], source: 'user',
-	sections: [
-		{ label: 'Body', bars: 2, repeatStart: true,
-			notes: [{ pitch: 60, offset: [0, 1], duration: [1, 1] }],
-			harmony: [{ chord: { root: 'C', quality: 'maj7' }, startOffset: [0, 1], duration: [2, 1], scaleId: 'major.ionian' }] },
-		{ label: 'Turnaround', bars: 1, ending: 1, repeatEnd: true,
-			notes: [{ pitch: 67, offset: [0, 1], duration: [1, 1] }],
-			harmony: [{ chord: { root: 'G', quality: '7' }, startOffset: [0, 1], duration: [1, 1], scaleId: 'major.mixolydian' }] },
-		{ label: 'Finish', bars: 2, ending: 2,
-			notes: [{ pitch: 65, offset: [0, 1], duration: [2, 1] }],
-			harmony: [{ chord: { root: 'F', quality: 'maj7' }, startOffset: [0, 1], duration: [2, 1], scaleId: 'major.ionian' }] }
-	]
-};
+import { endings } from './fixtures/tune-jam-endings';
 
 test('a saved PDF opens with both written endings visible on the tune desk', async ({ page }) => {
 	await seedOnboardedAnonymous(page);
@@ -48,7 +33,8 @@ test('a saved PDF opens with both written endings visible on the tune desk', asy
 	await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-for (const practice of [false, true]) {
+// The lick-practice half (practice = true) is in tune-jam-endings-lick-practice.spec.ts.
+for (const practice of [false]) {
 	for (const head of [true, false]) {
 		test(`${practice ? 'lick practice' : 'tune desk'} resolves endings with ${head ? 'head and outro' : 'solos only'}`, async ({ page, browserName }, info) => {
 			test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
@@ -106,30 +92,8 @@ for (const practice of [false, true]) {
 	}
 }
 
-test('a headless tune without alternate endings keeps cues on the last solo', async ({ page, browserName }) => {
-	test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
-		'Linux Firefox has no audio device for Tone.start');
-	await seedOnboardedAnonymous(page);
-	await seedTunes(page, [{ ...endings, sections: [{ ...endings.sections[0], repeatStart: undefined }] }]);
-	await seedStorage(page, { 'tune-practice-choruses': 2 });
-	await installAudioMock(page);
-	await stubCdnInstrumentSamples(page);
-	await page.goto('/tunes/jam-endings?licks=1');
-
-	await page.getByRole('switch', { name: 'Head' }).click();
-	await page.getByRole('switch', { name: 'Outro', exact: true }).click();
-
-	await setTuneTempo(page, 180);
-
-	await page.getByRole('button', { name: 'Play', exact: true }).click();
-	const chart = page.getByTestId('tune-chord-chart');
-	await expect(chart.locator('.solo-cues [data-marker-id]').first()).toBeVisible({ timeout: 30_000 });
-	await expect(page.getByRole('region', { name: 'Solo chord chart, solo 2 of 2' })).toBeVisible({ timeout: 10_000 });
-	await expect(chart.locator('.solo-cues [data-marker-id]').first()).toBeVisible();
-	await page.getByRole('button', { name: 'Stop', exact: true }).click();
-});
-
-for (const practice of [false, true]) {
+// The lick-practice half (practice = true) is in tune-jam-endings-lick-practice.spec.ts.
+for (const practice of [false]) {
 	test(`${practice ? 'lick practice' : 'tune desk'} fits either blues ending beside bars 9 and 10`, async ({ page, browserName }, info) => {
 		test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Linux Firefox has no audio device for Tone.start');

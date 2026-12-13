@@ -132,6 +132,10 @@ git commit --allow-empty -m 'test: full e2e run [full e2e]' && git push origin H
 
 Until then an organ-only or WebKit-only regression in a take is not seen: 22 specs play the organ only in their WebKit run.
 
+### Keep spec files small
+
+CI hands whole spec FILES to its nodes, each node runs two workers, and WebKit gets one of them. A file's tests therefore run at most two at a time, and a serial `describe` one at a time per browser. One long file sets the length of the whole job however many nodes there are: `tune-practice.spec.ts` kept a node busy for 7.2 minutes while most of the other 39 finished in under two (pipeline 1563, 2026-12-13). It is now three files, and `tune-jam`, `tune-jam-endings` and `tune-pdf-import` two each, with their shared constants and helpers in `fixtures/`. When a file's tests add up to more than about three minutes, add a new file rather than growing it.
+
 A new real-time test must call `requireRealtimeAudio`, or it runs on every push in the `e2e` job. Keep one take to a test: two takes played back to back in one test set the floor under the whole job (`musicality-keys-answer.spec.ts` was nine and a half minutes until its two bands became two tests).
 
 ## Coverage

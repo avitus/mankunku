@@ -850,7 +850,7 @@ Browser command inside the container:
 
 ```sh
 circleci testsuite run 'e2e tests' --local --run-tests=all \
-  -t '^(tune-harmonic-regions|tune-practice-setup|tune-practice|tune-wrap-label|tune-jam-endings)\.spec\.ts$'
+  -t '^(tune-harmonic-regions|tune-practice-setup|tune-practice|tune-practice-freestyle|tune-practice-autumn-leaves|tune-wrap-label|tune-jam-endings|tune-jam-endings-lick-practice)\.spec\.ts$'
 ```
 
 ### PR #300 review follow-up

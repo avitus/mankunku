@@ -721,6 +721,10 @@ experimental:
       # A full Chromium run is 164 test-minutes (pipeline 1560) and a run in
       # both engines about twice that. The longest single take is 4.75
       # minutes, which no number of nodes shortens.
+      #
+      # No `target`: with one, three full runs on dev were each given 10
+      # nodes and took 12.6-13.7 minutes (pipelines 1562, 1563), as if the
+      # suite's timings were unknown. Without one the job scales with the
+      # share of the suite that is selected, and these specs are alike enough
+      # in length for that to be a fair measure: all of them, 30 nodes.
       max: 30
-      # Two workers: about three minutes of wall clock a node.
-      target: 6m

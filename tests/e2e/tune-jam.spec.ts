@@ -2,22 +2,7 @@ import { setTuneTempo } from './fixtures/tune-setup';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedTunes } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
-
-const jamTune = {
-	id: 'e2e-jam', title: 'Jam Form', key: 'C', timeSignature: [4, 4], tags: [], source: 'user',
-	sections: [{ label: 'A', bars: 2,
-		notes: [{ pitch: 60, offset: [0, 1], duration: [1, 1] }, { pitch: 64, offset: [1, 1], duration: [1, 1] }],
-		harmony: [{ chord: { root: 'C', quality: 'maj7' }, scaleId: 'major.ionian', startOffset: [0, 1], duration: [2, 1] }]
-	}]
-};
-
-/** Chords only; bar 1 changes on beat 3 and again on the and of 4. */
-const chord = (root: string, quality: string, startOffset: number[], duration: number[]) =>
-	({ chord: { root, quality }, scaleId: 'major.mixolydian', startOffset, duration });
-const anticipationTune = { id: 'e2e-anticipation', title: 'Anticipated Chord', key: 'F', timeSignature: [4, 4],
-	tags: [], source: 'user', sections: [{ label: 'A', bars: 2, notes: [], harmony: [
-		chord('Bb', 'min7', [0, 1], [1, 2]), chord('Eb', '7', [1, 2], [3, 8]), chord('F', 'maj6', [7, 8], [9, 8])
-	] }] };
+import { anticipationTune, jamTune } from './fixtures/tune-jam';
 
 test.beforeEach(async ({ page }) => {
 	await seedOnboardedAnonymous(page);
@@ -66,7 +51,8 @@ test('both tune pages remember the last solo count across navigation and reload'
 	await expect(count).toHaveValue('4');
 });
 
-for (const practice of [false, true]) {
+// The lick-practice half (practice = true) is in tune-jam-lick-practice.spec.ts.
+for (const practice of [false]) {
 	test(`${practice ? 'lick practice' : 'tune desk'} keeps later solo bars visible on a phone`, async ({ page, browserName }) => {
 		test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Linux Firefox has no audio device for Tone.start');

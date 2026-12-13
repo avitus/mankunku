@@ -6492,4 +6492,16 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Why I did not catch it:** the step could not run locally, and I pushed it with the estimate "about 5 minutes" in my report before any pipeline had run. I had flagged it as unproven. I should not have shipped an unproven step whose only benefit was a minute and a half on runs that select nothing.
 - **Fix:** step removed, with a comment where it was. Node limits retuned from the run's own numbers: e2e without takes is 110 test-minutes, real-time Chromium 164.
 - **What the bad run did prove:** the continuation config compiles; `e2e-scope` works; the real-time impact refresh runs hosted in 1.5 min; unit and e2e refresh run on dev; nodes report a cgroup quota of 8 CPUs.
+- **Runs after the fix (all on dev, draft PR #326):**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1558 (before) | | 37.5 min, 14 nodes | in e2e | 2.1 |
+| 1560 | first version, halt bug | 80.1 | 85.2 | 2.2 |
+| 1561 | halt removed, 3 workers, 24 nodes | 9.3 | 7.1 (26 specs, 13 nodes) | 2.0 |
+| 1562 | no precompress, 4 workers with 2 WebKit | 6.7, FAILED | 12.6 (59 specs, 10 nodes) | 2.0 |
+| 1563 | 2 workers, 40 nodes | 8.0 | 13.7 (59 specs, 10 nodes) | 1.9 |
+
+- **What each run taught:** 1561: three workers buy nothing, because WebKit is 54% of a node's test time on one worker. 1562: precompression was two thirds of each node's build (50 s → 16 s); a second WebKit worker is faster and broke `speaker-room.spec.ts` three attempts out of three. 1563: at 40 nodes one node ran `tune-practice.spec.ts` alone for 7.2 min and set the job's length; the real-time job is sized at 10 nodes whatever its `target`.
+- **Next changes:** `tune-practice` split into three files and `tune-jam`, `tune-jam-endings`, `tune-pdf-import` into two each (three subagents, bodies sliced from HEAD by script and compared byte for byte; sandbox: 125 passed, 1 flaky, 24 skipped across the nine files, the flaky one the WebKit Freestyle take that also flaked on CI before the split). Real-time job sized without a `target`.
 
