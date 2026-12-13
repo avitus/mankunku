@@ -3,11 +3,11 @@
 Living implementation plan. Started 2026-11-07 (Pacific). Update the milestone
 status, decisions, acceptance cases and remaining limitations as work lands.
 
-The current increment compares every bar of the production arrangement of
-[All the Things You Are](./all-the-things-harmonic-audit.md) with the key-center
-display. G major now spans chorus bars 14–20, and A♭ major returns at bar 24 and carries
-through the descending line and the final turnaround in bar 36. Autumn remains a reference for distinguishing
-a tonicization from a change of governing key.
+The current increment uses *Autumn Leaves* to distinguish a confirmed
+minor cadence from its overlapping relative-major collection. The earlier
+[All the Things You Are audit](./all-the-things-harmonic-audit.md) covers
+major-key continuity, including the turnaround to vi. *Autumn in New York*
+remains the reference for applied dominants.
 
 ## Purpose
 
@@ -706,6 +706,41 @@ cadence. The Linux sandbox passed 1,185 unit tests across 85 files and all
 39 key-center browser checks across Chromium, Firefox and WebKit. On the
 engraved tenor review chart, the B♭ rail ends inside the final double barline.
 
+## Relative major and minor in Autumn Leaves
+
+Use printed bar numbers, with the pickup excluded and both alternate endings
+counted. The written B♭ tenor chart has four governing spans.
+
+| Printed bars | Center | Evidence |
+| --- | --- | --- |
+| 1–4 | A major | Bm7–E7–Amaj7 establishes A. Dmaj7 is IV. |
+| 5–15 | F♯ minor | G♯ø7 opens iiø–V–i. Both endings resolve to F♯m, and the B section repeats the cadence. |
+| 16–19 | A major | Bm7 starts the returning major cadence after the held F♯m. |
+| 20–27 | F♯ minor | The two F♯-minor cadences surround a brief descent through Em7. |
+
+For each performed occurrence, check the written half-diminished chord,
+dominant guide tones and minor tonic against a complete minor iiø–V–i
+detection. A long cadence establishes minor from iiø through the tonic.
+For a short approach require a tonic held longer than one bar, preserving
+the brief turnaround to vi. Where the relative major also fits, keep its
+evidence and give the confirmed minor cadence the visible highlight. Split
+the reading before projecting repeats so each visit retains its own context.
+
+In bars 22–23, F♯m7 also begins F♯m7–B7–Em7. Em7–A7 leads directly to
+the next G♯ø7. Carry the governing minor center across this two-bar
+sequence only with a confirmed cadence in the same minor key on either
+side. Require contiguous harmony within the section, a minor seventh a
+whole step below the tonic, and its following dominant a fourth higher.
+A missing return leaves the local minor arrival visible. Keep the overlapping
+progression and reservations for practice. These chart decisions provide
+no additional scale-based lick eligibility.
+
+The baseline regression reproduced the overlapping highlights. The updated
+tenor chart shows one governing center on each of the 27 printed bars.
+The Linux sandbox passed 1,259 unit tests across 88 files and all 45
+key-center browser checks across Chromium, Firefox and WebKit. The
+TypeScript/Svelte check was clean.
+
 ## Later milestones
 
 Reconciled December 10 against dev. The shared analysis and chart overlays are in the release branch. The latest three dev commits concern audio capture, error diagnostics and engraving. They add no new harmonic-region classifications. The initial key-center and phrase-ranking implementations still need musician feedback.
@@ -716,7 +751,7 @@ Reconciled December 10 against dev. The shared analysis and chart overlays are i
 | Key-center highlighting | Initial implementation validated | Shared chart/setup overlays, written-key labels, overlapping readings, repeat provenance and inspectable reasons; human musical acceptance remains |
 | Phrase-aware ranking | Initial implementation validated | Actual-chord support at strong beats, held notes, immediate stepwise resolutions and endings; listening calibration and richer phrasing remain |
 | Ambiguity and tonic-free regions | Pending | Competing major/modal/relative-minor readings, contextual evidence across boundaries, user correction |
-| Minor regions | Pending | Natural/harmonic/melodic minor and their changing sixth/seventh; avoid treating minor as one fixed collection |
+| Minor regions | Confirmed cadences and brief descending sequences implemented | Evaluate less explicit minor regions and changing sixth and seventh degrees before expanding lick eligibility |
 | Controlled chromaticism | Implemented for brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
 | Broader cornerstone vocabulary | Pending | Backdoor cadences, substitutions and other evidenced forms; add explicit identities and timing rules |
 | Analysis explanations | Structured reasons implemented | Key-center evidence, implied destinations, subordinate tonicizations and chart visits remain in the model; compact user-facing inspection and optional overrides remain |

@@ -6,6 +6,7 @@ import { pitchClassInterval, transposePitchClass } from '$lib/music/transpositio
 import { DOMINANT_QUALITIES, MINOR_TONIC_QUALITIES } from '$lib/data/progression-shapes';
 import { detectProgressions, type DetectedProgression } from './progression-detector';
 import { borrowedMajorApproaches, majorContinuations, majorTurnarounds, type MajorTurnaround, type BorrowedMajorApproach, type MajorContinuation } from './phrase-continuity';
+import { minorCenters, type MinorCenter } from './minor-centers';
 import type { FlattenedTune } from './flatten';
 import { augmentedKeyTransitions, contextualMajorRegions, majorKeyTransitions, type ContextualMajorRegion, type MajorKeyTransition } from './tonal-centers';
 
@@ -45,6 +46,7 @@ export interface HarmonicAnalysis {
 	contextualMajorRegions: ContextualMajorRegion[];
 	majorKeyTransitions: MajorKeyTransition[];
 	majorContinuations: MajorContinuation[];
+	minorCenters: MinorCenter[];
 	majorTurnarounds: MajorTurnaround[];
 	borrowedMajorApproaches: BorrowedMajorApproach[];
 	/** Practice candidates after cornerstone reservation; competing keys can overlap. */
@@ -138,7 +140,7 @@ export function analyzeHarmony(
 	options: { cyclic?: boolean; reservationScope?: 'cyclic' | 'form' } = {}
 ): HarmonicAnalysis {
 	const empty: HarmonicAnalysis = {
-		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [], contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], majorTurnarounds: [], borrowedMajorApproaches: [], majorRegions: [], issues: []
+		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [], contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], minorCenters: [], majorTurnarounds: [], borrowedMajorApproaches: [], majorRegions: [], issues: []
 	};
 	const [beats, unit] = tune.timeSignature;
 	if (!Number.isSafeInteger(beats) || beats <= 0 || !Number.isSafeInteger(unit) || unit <= 0 ||
@@ -219,6 +221,7 @@ export function analyzeHarmony(
 	return { progressions, cornerstones, reservedSegmentIndices: order.filter((index) => reserved.has(index)),
 		compatibleMajorRegions, majorRegions,
 		contextualMajorRegions: continuations,
+		minorCenters: minorCenters(flat, order, evidence, cornerstones, beats / unit),
 		borrowedMajorApproaches: borrowedMajorApproaches(flat, order, evidence, compatibleMajorRegions, sectionBoundaries),
 		majorTurnarounds: majorTurnarounds(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit, formEnd, cyclic),
 		majorContinuations: majorContinuations(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit),

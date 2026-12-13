@@ -12,6 +12,44 @@ import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
 import { RHYTHM_CHANGES } from '$lib/data/tunes';
 const autumn = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/autumn-in-new-york.json', 'utf8')));
 
+describe('relative major and minor centers', () => {
+	const leaves = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/autumn-leaves.musescore-import.json', 'utf8')));
+	it('follows the minor cadences across both endings and the closing descent in Autumn Leaves', () => {
+		const display = tuneKeyCenters(leaves, INSTRUMENTS['tenor-sax']);
+		expect(display.markers.map(m => [m.keyCenter!.label, m.timeRange!.start, m.timeRange!.end])).toEqual([
+			['A major', 1, 5], ['F# minor', 5, 16], ['A major', 16, 20], ['F# minor', 20, 28]
+		]);
+		expect(display.readings.find(r => r.label === 'A major' && r.start === 5))
+			.toMatchObject({ contextKey: 'E', visits: [1, 2] });
+		expect(display.readings.find(r => r.label === 'E minor' && r.start === 22)).toMatchObject({ contextKey: 'E' });
+		const flat = flattenTune(leaves, { expandRepeats: true });
+		const analysis = analyzeHarmony(flat, leaves, { cyclic: false });
+		const passing = analysis.cornerstones.find(c => c.kind === 'minor-arrival' && c.localKey === 'D');
+		expect(passing).toBeDefined();
+		expect(analysis.reservedSegmentIndices).toEqual(expect.arrayContaining(passing!.segmentIndices));
+	});
+	it('requires a connected descent even when the same minor cadence returns', () => {
+		for (const interruption of ['gap', 'unknown', 'different dominant']) {
+			const tune = structuredClone(leaves);
+			const changes = tune.sections.at(-1)!.harmony;
+			const link = changes.findIndex(c => c.startOffset[0] / c.startOffset[1] === 11.75);
+			if (interruption === 'gap') changes[link - 1].duration = [1, 2];
+			if (interruption === 'unknown') changes[link].symbol = '???';
+			if (interruption === 'different dominant') changes[link] = harmonicSegmentFromSymbol('Db7', [47, 4], [1, 4])!;
+			const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax']);
+			expect(display.markers.some(m => m.keyCenter?.label === 'E minor' && m.timeRange?.start === 22)).toBe(true);
+		}
+	});
+	it('keeps the local minor arrival when the home cadence never returns', () => {
+		const tune = structuredClone(leaves);
+		const part = tune.sections.at(-1)!;
+		part.harmony = part.harmony.filter(c => c.startOffset[0] / c.startOffset[1] < 12);
+		part.bars = 12;
+		const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax']);
+		expect(display.markers.find(m => m.keyCenter?.label === 'E minor')?.timeRange).toEqual({ start: 22, end: 23.75 });
+	});
+});
+
 describe('key-center chart evidence', () => {
 	it('exposes all three overlapping lanes as stable layout capacity', () => {
 		const display = tuneKeyCenters(threeLaneSheet(), INSTRUMENTS.concert);

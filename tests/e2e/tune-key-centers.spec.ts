@@ -114,6 +114,22 @@ test('freestyle keeps key centers without adding insertion windows', async ({ pa
 	await expect(page.locator('.tp-insertion-status')).toContainText('No insertion windows');
 });
 
+test('Autumn Leaves follows the minor cadences through the endings and the final descent', async ({ page }) => {
+	const leaves = JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/autumn-leaves.musescore-import.json', 'utf8'));
+	// Omit the melody-only pickup so printed bar 1 starts the chord chart.
+	await seedTunes(page, [{ ...leaves, id: 'relative-centers', source: 'user', tags: [],
+		sections: leaves.sections.slice(1).map((part: object) => ({ ...part, notes: [] })) }]);
+	await page.goto('/tunes/relative-centers');
+	const bars = page.getByTestId('tune-chord-chart').locator('[data-bar]');
+	await expect(bars).toHaveCount(27);
+	await expect.poll(() => bars.evaluateAll(elements => elements.map(bar =>
+		Array.from(bar.querySelectorAll('[data-key-center]'), el => el.getAttribute('data-key-center')).join(', ')
+	))).toEqual([
+		...Array(4).fill('A major'), ...Array(11).fill('F# minor'),
+		...Array(4).fill('A major'), ...Array(8).fill('F# minor')
+	]);
+});
+
 test('All the Things You Are shows local centers beyond its key signature', async ({ page }) => {
 	const allThings = JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/all-the-things-you-are.musescore-import.json', 'utf8'));
 	// Use the chord chart to check each bar of the descending return in tenor pitch.

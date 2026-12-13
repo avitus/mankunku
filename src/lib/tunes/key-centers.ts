@@ -3,7 +3,7 @@ import type { PitchClass } from '$lib/types/music';
 import type { InstrumentConfig } from '$lib/types/instruments';
 import type { RangeMarker } from '$lib/components/notation/NotationDisplay.svelte';
 import { fractionToFloat } from '$lib/music/intervals';
-import { concertKeyToWritten } from '$lib/music/transposition';
+import { concertKeyToWritten, transposePitchClass } from '$lib/music/transposition';
 import { keyLabel, keyLabelLong } from '$lib/music/notation';
 import { isInPickupLeadIn } from '$lib/music/pickup';
 import { chordEvidence } from '$lib/music/chord-evidence';
@@ -69,13 +69,19 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 			sourceMap[entry.barOffset + bar] = { bar: base + bar, visit, section: entry.sourceSection };
 		}
 	}
+	const minorByIndex = new Map<number, PitchClass>();
+	for (const center of analysis.minorCenters) {
+		for (const index of center.segmentIndices) minorByIndex.set(index, center.key);
+	}
 	/** Project one evidenced interpretation, retaining its separate functional explanation. */
-	function add(key: PitchClass, mode: KeyCenterReading['mode'], indices: number[], reason: string, contextKey?: PitchClass): void {
+	function add(key: PitchClass, mode: KeyCenterReading['mode'], indices: number[], reason: string, parent?: PitchClass): void {
 		if (indices.some(i => !chordEvidence(flat.harmony[i]))) return;
 		const written = concertKeyToWritten(key, instrument);
 		const label = mode === 'blues' ? `${keyLabel(written)} blues` : keyLabelLong(written, mode);
 		let piece: KeyCenterReading | undefined;
 		for (const index of indices) {
+			const minor = minorByIndex.get(index);
+			const contextKey = parent ?? (mode === 'major' && minor && transposePitchClass(minor, 3) === key ? minor : undefined);
 			const segment = flat.harmony[index];
 			const from = fractionToFloat(segment.startOffset);
 			const to = from + fractionToFloat(segment.duration);
@@ -85,7 +91,7 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 				const start = source.bar * barLength + Math.max(0, from - bar * barLength);
 				const end = source.bar * barLength + Math.min(barLength, to - bar * barLength);
 				const repeated = (counts.get(source.section) ?? 0) > 1;
-				if (piece && Math.abs(piece.end - start) < 1e-8 && piece.visits[0] === source.visit) {
+				if (piece && piece.contextKey === contextKey && Math.abs(piece.end - start) < 1e-8 && piece.visits[0] === source.visit) {
 					piece.end = end;
 					piece.repeated ||= repeated;
 				} else {
@@ -102,6 +108,10 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 				event.segmentIndices.every(index => indices.includes(index)));
 			if (event && indices.every(index => region.segmentIndices.includes(index))) return { key: region.key, event };
 		}
+	}
+	for (const center of analysis.minorCenters) {
+		if (center.excursion.length) add(center.key, 'minor', center.excursion,
+			'The descending ii–V sequence returns directly to the same minor cadence.');
 	}
 	for (const region of analysis.compatibleMajorRegions) {
 		const applied = appliedContext(region.key, region.segmentIndices);
@@ -162,9 +172,15 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 	for (const cornerstone of analysis.cornerstones) {
 		const key = cornerstone.kind === 'minor-arrival' ? cornerstone.localKey : cornerstone.detection.localKey;
 		const context = appliedContext(key, cornerstone.segmentIndices);
+		const passing = analysis.minorCenters.find(center => center.key !== key &&
+			cornerstone.segmentIndices.every(i => center.excursion.includes(i)));
 		const explanation = context ? ` Brief tonicization within ${keyLabelLong(concertKeyToWritten(context.key, instrument), 'major')} (V/${context.event.targetDegree}).` : '';
 		if (cornerstone.kind === 'minor-arrival') {
 			const transition = analysis.majorKeyTransitions.find(t => t.arrival === cornerstone);
+			if (passing) {
+				add(key, 'minor', cornerstone.segmentIndices, 'Brief minor arrival between two cadences in the governing minor key.', passing.key);
+				continue;
+			}
 			const chained = transition || context ? undefined : nextIiV(cornerstone);
 			const reason = transition
 				? `Minor arrival across a key change. The approach belongs to ${keyLabelLong(concertKeyToWritten(transition.from, instrument), 'major')} and V/${transition.dominant.targetDegree} introduces ${keyLabelLong(concertKeyToWritten(transition.to, instrument), 'major')}.`
@@ -193,7 +209,7 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 				t.segmentIndices[0] === detection.segmentIndices[0] &&
 				detection.segmentIndices.every(i => t.segmentIndices.includes(i) || t.resolutionIndices.includes(i)));
 			if (turnaround) resolution = ' The minor approach functions as a turnaround to vi of the governing major key.';
-			const parentKey = context?.key ?? transition?.to ?? (turnaround ? turnaround.key : undefined) ?? ((minorArrival && !chained) || borrowedApproach ? key : undefined);
+			const parentKey = passing?.key ?? context?.key ?? transition?.to ?? (turnaround ? turnaround.key : undefined) ?? ((minorArrival && !chained) || borrowedApproach ? key : undefined);
 			add(detection.localKey, detection.type === 'blues' ? 'blues' : progressionMode(detection.type), detection.segmentIndices,
 				`${PROGRESSION_TEMPLATES[detection.type].shortName}: ${hasTonic ? 'local progression center with a tonic chord' : 'implied progression center; the tonic is not present in this span'}. Cornerstone priority is retained for practice.` + explanation + resolution, parentKey);
 		}
