@@ -26,7 +26,8 @@ test('settings omits the retired arrangement selector for returning devices', as
 
 // Exercise the actual tune desk and bundled instrument samples, not the lab's
 // rolling transport. Observe native starts without replacing clock or audio.
-for (const [style, keyboard] of [['swing','piano'],['straight','organ'],['bossa-nova','piano'],['ballad','organ']] as const)
+// The Bossa and ballad takes are in accompaniment-release-bossa-ballad.spec.ts.
+for (const [style, keyboard] of [['swing','piano'],['straight','organ']] as ['swing'|'straight'|'bossa-nova'|'ballad','piano'|'organ'][])
 test(`normal ${style} ${keyboard} completes a whole Blues with continuous native audio`, async ({ page }, info) => {
  requireRealtimeAudio(page);
  test.setTimeout(150_000);

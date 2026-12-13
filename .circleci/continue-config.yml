@@ -739,9 +739,10 @@ experimental:
       # share of the suite that is selected, and these specs are alike enough
       # in length for that to be a fair measure.
       #
-      # 72: a node for each spec file on a full run (70 files). Each engine
+      # 90: a node for each spec file on a full run (83 files). Each engine
       # has one worker, so a node takes as long as its WebKit takes do, and
       # two files on a node is two files' takes end to end: at 40 nodes the
       # full run took 13.6 minutes while its one-file nodes finished in 3-5
       # (pipeline 1568). A branch run uses the share its selection needs.
-      max: 72
+      # Raise this when the suite passes 90 files.
+      max: 90

@@ -14,8 +14,8 @@ function chooseNextArc(seed:number){
   return original(array);
  };
 }
-// The piano takes on arc 10 and on the initial arc are in musicality-common-tones-arcs.spec.ts.
-for (const [keyboard,choice] of [['piano',3],['organ',3]] as ['piano'|'organ',3|10|'initial'][]) test(`0.19 full Blues connects changed harmony with ${keyboard}, arc ${choice}`, async ({page}, info) => {
+// One take per file. The others: musicality-common-tones-organ.spec.ts (organ, arc 3), musicality-common-tones-arcs.spec.ts (piano, arc 10), musicality-common-tones-initial-arc.spec.ts (piano, initial arc).
+for (const [keyboard,choice] of [['piano',3]] as ['piano'|'organ',3|10|'initial'][]) test(`0.19 full Blues connects changed harmony with ${keyboard}, arc ${choice}`, async ({page}, info) => {
  const seed=choice==='initial'?10:choice;
  requireRealtimeAudio(page); test.setTimeout(340_000);
  await observeListeningOutput(page);

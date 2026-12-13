@@ -1,9 +1,9 @@
 /**
- * The piano takes on arc 10 and on the initial arc of the common-tone check.
- * These takes were one file, musicality-common-tones.spec.ts, until
- * 2026-12-13. CI hands whole spec files to its nodes and a browser plays a
- * file's takes one after another, so that file kept a node busy for 7 minutes.
- * Add a new file rather than growing one.
+ * The piano take on arc 10 of the common-tone check. The four takes of that
+ * check were one file, musicality-common-tones.spec.ts, until 2026-12-13. CI
+ * hands whole spec files to its nodes and a browser plays a file's takes one
+ * after another, so that file kept a node busy for 7 minutes. Add a new file
+ * rather than growing one.
  */
 import { observeListeningOutput, expectAudibleListeningOutput } from './fixtures/listening-output';
 import { test, expect } from './fixtures/test';
@@ -21,8 +21,8 @@ function chooseNextArc(seed:number){
   return original(array);
  };
 }
-// The piano and organ takes on arc 3 are in musicality-common-tones.spec.ts.
-for (const [keyboard,choice] of [['piano',10],['piano','initial']] as ['piano'|'organ',3|10|'initial'][]) test(`0.19 full Blues connects changed harmony with ${keyboard}, arc ${choice}`, async ({page}, info) => {
+// One take per file. The others: musicality-common-tones.spec.ts (piano, arc 3), musicality-common-tones-organ.spec.ts (organ, arc 3), musicality-common-tones-initial-arc.spec.ts (piano, initial arc).
+for (const [keyboard,choice] of [['piano',10]] as ['piano'|'organ',3|10|'initial'][]) test(`0.19 full Blues connects changed harmony with ${keyboard}, arc ${choice}`, async ({page}, info) => {
  const seed=choice==='initial'?10:choice;
  requireRealtimeAudio(page); test.setTimeout(340_000);
  await observeListeningOutput(page);

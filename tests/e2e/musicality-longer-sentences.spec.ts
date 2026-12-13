@@ -7,7 +7,8 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 
-for(const keyboard of ['piano','organ'] as const)test(`0.17 full Blues develops longer sentences with ${keyboard}`,async({page})=>{
+// The organ take is in musicality-longer-sentences-organ.spec.ts.
+for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.17 full Blues develops longer sentences with ${keyboard}`,async({page})=>{
  requireRealtimeAudio(page);test.setTimeout(240_000);
  await observeListeningOutput(page);
  await seedOnboardedAnonymous(page);await page.goto('/musicality?view=studio');

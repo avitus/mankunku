@@ -14,7 +14,8 @@ import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
 // One style per file. The others: musicality-ensemble-continuity.spec.ts, musicality-ensemble-continuity-straight.spec.ts, musicality-ensemble-continuity-bossa.spec.ts.
 for (const style of ['ballad']) {
- for (const keyboard of ['piano', 'organ']) {
+ // The ballad organ take is in musicality-ensemble-continuity-ballad-organ.spec.ts.
+ for (const keyboard of ['piano']) {
   test(`${style} ${keyboard} delivers every scheduled passage to the listening buses`, async ({ page }) => {
    requireRealtimeAudio(page);
    test.setTimeout(240_000);

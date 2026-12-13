@@ -12,7 +12,8 @@ const examples = [
  { preset: 'ballad', style: 'ballad', card: 'bass', bar: 37, source: [58,65,58,65,57], reply: [36,42,38,46,41] }
 ] as const;
 
-for (const example of examples) {
+// The ballad take is in musicality-native-handoff-ballad.spec.ts.
+for (const example of examples.slice(0, 1)) {
  test(`completes the ${example.style} melodic handoff in a full Blues`, async ({ page }, info) => {
   requireRealtimeAudio(page);
   test.setTimeout(320_000);

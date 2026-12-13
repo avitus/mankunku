@@ -12,7 +12,7 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-// One style per file. The others: musicality-ensemble-continuity.spec.ts, musicality-ensemble-continuity-straight.spec.ts, musicality-ensemble-continuity-ballad.spec.ts.
+// One style per file. The others: musicality-ensemble-continuity.spec.ts, musicality-ensemble-continuity-straight.spec.ts, musicality-ensemble-continuity-ballad.spec.ts, musicality-ensemble-continuity-ballad-organ.spec.ts.
 for (const style of ['bossa-nova']) {
  for (const keyboard of ['piano', 'organ']) {
   test(`${style} ${keyboard} delivers every scheduled passage to the listening buses`, async ({ page }) => {

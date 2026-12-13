@@ -212,7 +212,8 @@ const terminalEvidence: MusicalityEvidence[] = [
 	{ ...test('backing-bossa-terminal-integration'), revision: 'musicality' },
 	{ kind: 'test', path: 'tests/unit/musicality/listening-ending.test.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-terminal.spec.ts', revision: 'musicality' },
-	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal.spec.ts', revision: 'musicality' }
+	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal.spec.ts', revision: 'musicality' },
+	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal-f-sharp.spec.ts', revision: 'musicality' }
 ];
 const bassDevelopmentEvidence: MusicalityEvidence[] = [
 	{ ...source('backing-bass-turnaround'), revision: PIANO_BASS_DEVELOPMENT_REVISION },
@@ -273,6 +274,7 @@ const reciprocalFeedbackEvidence: MusicalityEvidence[] = [
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-lifecycle.spec.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-replies.spec.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-returns.spec.ts', revision: 'musicality' },
+	{ kind: 'test', path: 'tests/e2e/musicality-listening-drum-returns.spec.ts', revision: 'musicality' },
 	...['backing-ensemble-feedback', 'backing-rolling', 'backing-generation', 'backing-rolling-take'].map(file => ({ ...source(file), revision: 'musicality' })),
 	...['backing-drum-piano-feedback', 'backing-drum-piano-feedback-integration', 'backing-development-immutability'].map(file => ({ ...test(file), revision: 'musicality' })),
 	{ kind: 'source', path: 'src/lib/musicality/musician-decisions.ts', revision: 'musicality' },
