@@ -177,12 +177,26 @@ jobs:
           # single-threaded (10+ min locally for the full suite), so it is
           # unit-analysis's job, not this one's: build and deploy wait on
           # this job.
-          command: circleci testsuite run "unit tests" --analyze-tests=none
-      - run:
-          name: Test the atomic-release deploy script
-          # Once per job, not once per parallel node.
+          #
+          # The atomic-release deploy-script test runs beside the suite, once
+          # per job (first node). After the suite it added its 19 s to the
+          # node that sets the job's length.
           command: |
-            if [ "${CIRCLE_NODE_INDEX:-0}" = 0 ]; then npm run test:deploy; fi
+            deploy_pid=""
+            if [ "${CIRCLE_NODE_INDEX:-0}" = 0 ]; then
+              npm run test:deploy > /tmp/test-deploy.log 2>&1 &
+              deploy_pid=$!
+            fi
+            status=0
+            circleci testsuite run "unit tests" --analyze-tests=none || status=$?
+            if [ -n "$deploy_pid" ]; then
+              deploy_status=0
+              wait "$deploy_pid" || deploy_status=$?
+              echo "--- npm run test:deploy (exit $deploy_status) ---"
+              cat /tmp/test-deploy.log
+              if [ "$deploy_status" != 0 ]; then status=1; fi
+            fi
+            exit "$status"
 
   unit-analysis:
     # Refreshes the unit-test impact data on main and dev, for the test files
@@ -307,15 +321,17 @@ jobs:
           # off the deploy path, hence --analyze-tests=none even on main.
           environment:
             PLAYWRIGHT_REUSE_SERVER: '1'
-            # Four workers, two of them WebKit, on a node whose cgroup quota is
-            # 8 CPUs (the `Decide the e2e scope` step prints it). WebKit's
-            # tests are over half of a node's test time, so one WebKit worker
-            # left the others idle half the run. The real-time tests are not
-            # in this job, so nothing here measures playback timing. If WebKit
-            # clicks start timing out on "stable", put WebKit back to 1
-            # (playwright.config.ts has the 2026-10-22 history).
-            PLAYWRIGHT_WORKERS: '4'
-            PLAYWRIGHT_WEBKIT_WORKERS: '2'
+            # Two workers, one of them WebKit: the runner's default, stated
+            # here because two other counts were tried on 2026-12-13 and
+            # neither is worth having. WebKit's tests take about three times
+            # Chromium's and are 54% of a node's test time, on one worker, so
+            # a node finishes when its WebKit tests do. Three workers left the
+            # third idle and bought nothing (pipeline 1561). Four with two
+            # WebKit were faster, and `speaker-room.spec.ts` (Chromium, echo
+            # cancellation against the audio clock) then failed all three
+            # attempts (pipeline 1562). Speed comes from more nodes and
+            # smaller spec files, not from more browsers on a node.
+            PLAYWRIGHT_WORKERS: '2'
           command: circleci testsuite run "e2e tests" --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
       - store_artifacts:
           # Surface the HTML report and any captured traces/videos/screenshots
@@ -691,16 +707,14 @@ experimental:
       # 14, not 10, since the Musicality merge (2026-11-12) more than doubled
       # e2e test time (88 → 217 min across nodes); at 10 the job sat at ~16 min
       # even with the listening spec split into balanced files.
-      # 24 since 2026-12-13. Without the real-time tests a full run is 110
-      # test-minutes, and a node gets through its share at about 1.5 tests at
-      # a time, not 3: WebKit runs one at a time and each batch starts
-      # Playwright again (one node alone took 79 minutes for all of it,
-      # pipeline 1560).
-      max: 24
-      # Test time per node. A node spends ~1.5 min installing and building
-      # before its first test, so much less than this a node pays more for
-      # builds than for tests.
-      target: 4m
+      # 40 since 2026-12-13. Without the real-time tests a full run is 110
+      # test-minutes, 59 of them WebKit's, and a node finishes when its
+      # WebKit tests do (one worker). At 24 nodes the job took 6.7-9.3 min.
+      max: 40
+      # Test time per node. A node spends about a minute installing and
+      # building before its first test, so much less than this a node pays
+      # more for builds than for tests.
+      target: 3m
     e2e-realtime:
       key: e2e-realtime-tests-parallelism
       min: 1

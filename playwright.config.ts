@@ -121,12 +121,15 @@ export default defineConfig({
 			// workers and never at one (2026-10-22). The other workers keep
 			// running Chromium and Firefox beside it.
 			//
-			// That stall was measured in the 2-CPU sandbox. A CI node reports a
-			// quota of 8 CPUs, and there WebKit is the slow lane: its tests take
-			// about three times Chromium's and are over half of a node's test
-			// time, so at one WebKit worker the other workers sit idle for half
-			// the run (pipeline 1561, 2026-12-13). CI's e2e job may therefore
-			// name a second WebKit worker; everywhere else it stays at one.
+			//
+			// A CI node reports a quota of 8 CPUs, and there WebKit is the slow
+			// lane: its tests take about three times Chromium's and are 54% of
+			// a node's test time. A second WebKit worker (four workers in all)
+			// was tried on 2026-12-13 and made the job faster, but
+			// speaker-room.spec.ts, a Chromium test of echo cancellation
+			// against the audio clock, then failed all three attempts
+			// (pipeline 1562). PLAYWRIGHT_WEBKIT_WORKERS is the knob that trial
+			// used; nothing sets it.
 			workers: webkitWorkers,
 			use: {
 				...devices['Desktop Safari']
