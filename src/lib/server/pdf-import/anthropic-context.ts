@@ -7,6 +7,11 @@ import { ANTHROPIC_MODEL } from '$lib/server/anthropic';
 import { sanitizeRecognitionContext, screenPrintedHeading } from '$lib/tunes/import/pdf-recognition-screen';
 import type { SystemRecognitionResult } from '$lib/tunes/import/pdf-recognition';
 
+/**
+ * Reads one staff header crop: key signature, clef and meter, plus the printed
+ * heading (title, composer, style) when `first` marks the top system. Bounded
+ * to one minute; the first crop falls back to the baseline model once.
+ */
 export async function readPrintedContext(
 	client: Anthropic,
 	data: string,
@@ -15,13 +20,16 @@ export async function readPrintedContext(
 	first = false
 ): Promise<SystemRecognitionResult> {
 	const response = await withRecognitionDeadline(signal, 60_000, async (budgetSignal) => {
+		/** One streamed header read on `model`, counted through `onAttempt`. */
 		const read = (model: string) => {
 			onAttempt?.();
 			return client.messages
 				.stream(
 					{
 						model,
-						max_tokens: first ? 4096 : 1024,
+						max_tokens: 4096,
+						// Reading one header needs little thought, and Opus always thinks.
+						...(model === ANTHROPIC_MODEL ? { output_config: { effort: 'low' as const } } : {}),
 						system: `Read only the staff HEADER in this crop. Return JSON {"fifths": integer|null, "clef":"treble"|"bass"|"alto"|"tenor"|null, "timeSignature":[numerator,denominator]|null}. Count only key-signature sharps/flats immediately following the clef, never accidentals before melody notes. Omitted key signature is null, NOT zero. Explicit cancellation naturals mean zero. No printed clef/meter means null. Do not transcribe notes or chords.${first ? ' The area above the first staff may contain a printed heading. Also return "heading":{"title":string|null,"composer":string|null,"style":string|null}. Copy only the printed tune title, composer credit and performance indication, including its metronome glyph and exact number if printed. Exclude instrument labels, page numbers, advertising and decorative lettering on the clef. Use null for absent fields.' : ''}`,
 						messages: [
 							{

@@ -330,6 +330,75 @@ describe('POST /api/chat — what reaches the model', () => {
 	});
 });
 
+describe('POST /api/chat — what reaches the reader', () => {
+	it('explains a safety decline instead of leaving an empty reply', async () => {
+		const stream = vi.fn(() => ({
+			abort: vi.fn(),
+			/** A decline before any output: no text block, only the stop reason. */
+			async *[Symbol.asyncIterator]() {
+				yield { type: 'message_delta', delta: { stop_reason: 'refusal' } };
+			}
+		}));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { POST } = await importHandler(true, { stream });
+		const text = await (await POST(eventFor({ message: 'hi' }))).text();
+		expect(text).toContain('"type":"error"');
+		expect(text).toContain('declined');
+	});
+
+	/** The SSE events a reply made of these model stream events reaches the reader as. */
+	async function eventsFor(modelEvents: unknown[]): Promise<Array<Record<string, unknown>>> {
+		const stream = vi.fn(() => ({
+			abort: vi.fn(),
+			/** The model's stream, replayed. */
+			async *[Symbol.asyncIterator]() {
+				yield* modelEvents;
+			}
+		}));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { POST } = await importHandler(true, { stream });
+		const text = await (await POST(eventFor({ message: 'hi' }))).text();
+		return text
+			.split('\n\n')
+			.filter((chunk) => chunk.startsWith('data: '))
+			.map((chunk) => JSON.parse(chunk.slice('data: '.length)));
+	}
+	/** A streamed piece of reply text. */
+	const delta = (text: string) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text } });
+	/** The model's closing event with this stop reason. */
+	const stop = (stop_reason: string) => ({ type: 'message_delta', delta: { stop_reason } });
+
+	// CodeRabbit on PR #325. Anthropic's guidance is to discard what was
+	// streamed before a refusal; the reader needs to be told to.
+	it('tells the reader to drop the text streamed before a decline', async () => {
+		const events = await eventsFor([delta('Here is how'), stop('refusal')]);
+		expect(events.at(-1)).toMatchObject({ type: 'error', retract: true });
+		expect(events.some((e) => e.type === 'done')).toBe(false);
+	});
+
+	// Thinking counts toward max_tokens, so a reply can end before its first
+	// word. That used to reach the reader as `done` with an empty answer.
+	it('reports a reply that ran out of tokens before any text, instead of an empty answer', async () => {
+		const events = await eventsFor([stop('max_tokens')]);
+		expect(events).toHaveLength(1);
+		expect(events[0]).toMatchObject({ type: 'error', message: expect.stringContaining('ran out of room') });
+		expect(events[0].retract).toBeUndefined();
+	});
+
+	it('keeps the text of a reply cut off at the token limit and says it was cut off', async () => {
+		const events = await eventsFor([delta('Start with the ii-V'), stop('max_tokens')]);
+		expect(events[0]).toEqual({ type: 'delta', text: 'Start with the ii-V' });
+		expect(events.at(-1)).toMatchObject({ type: 'error', message: expect.stringContaining('cut off') });
+		expect(events.at(-1)?.retract).toBeUndefined();
+		expect(events.some((e) => e.type === 'done')).toBe(false);
+	});
+
+	it('ends an ordinary reply with done', async () => {
+		const events = await eventsFor([delta('Dorian.'), stop('end_turn')]);
+		expect(events).toEqual([{ type: 'delta', text: 'Dorian.' }, { type: 'done' }]);
+	});
+});
+
 describe('GET /api/chat — config probe', () => {
 	it('returns the configured model when the SDK is available', async () => {
 		const { GET } = await importHandler(true);

@@ -9,8 +9,9 @@
  * scrolls); the same rule in both directions, so the sheet withdraws once
  * the EWMA recovers; a never attempted key never reveals (first pass by
  * ear). Deep practice also rescues any key after one first attempt below 50%
- * or two consecutive attempts averaging below 70%, and always after three
- * below-gold turns since the last gold result; trick rows never.
+ * or two consecutive attempts averaging below 70%, and always once the
+ * below-gold turns since the last gold result add up to three misses (a turn
+ * at 90% or better counts as half a miss); trick rows never.
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -158,9 +159,10 @@ describe('deep practice rescue for any unlocked key', () => {
 	it.each([
 		[false, 'continuous', 0.75],
 		[true, 'continuous', 0.8],
-		[false, 'call-response', 0.949999],
+		// Just under the proficient line: a full miss, not a near-miss.
+		[false, 'call-response', 0.899999],
 		[true, 'call-response', 0.78]
-	] as const)('reveals after three below-gold attempts (recommended=%s, mode=%s, score=%s)', (recommended, mode, score) => {
+	] as const)('reveals after three attempts below the proficient line (recommended=%s, mode=%s, score=%s)', (recommended, mode, score) => {
 		const lick = makeLick('C', 'below-gold');
 		setUnlockedCount(lick.id, 12);
 		seedRolling(lick.id, { C: 0.98 });
@@ -185,11 +187,42 @@ describe('deep practice rescue for any unlocked key', () => {
 		startSingleLickSession(lick, { focusKey: 'C' });
 		for (const [score, reveal] of [
 			[0.8, false], [0.8, false], [0.95, false],
-			[0.8, false], [0.9, false], [0.94, true], [0.94, false], [0.95, false]
+			[0.8, false], [0.9, false], [0.94, false], [0.8, true], [0.94, false], [0.95, false]
 		] as const) {
 			recordKeyAttempt(makeScore(score));
 			advanceSingleLickRound();
 			expect(getPlannedKeysForLick(0)[0].reveal).toBe(reveal);
+		}
+	});
+
+	// Andy, 2026-12-12: three turns just under gold brought the sheet when
+	// he was close and needed another try. A turn at the proficient line
+	// (90%) or better now counts as half a miss, so six of them bring it.
+	it.each([false, true])('counts a near-miss as half a miss: six bring the sheet (recommended=%s)', (recommended) => {
+		const lick = makeLick('C', 'near-miss');
+		setUnlockedCount(lick.id, 12);
+		seedRolling(lick.id, { C: 0.98 });
+		startSingleLickSession(lick, recommended ? { focusKey: 'C' } : undefined);
+		for (const [score, reveal] of [
+			[0.9, false], [0.94, false], [0.949999, false], [0.92, false], [0.9, false], [0.93, true]
+		] as const) {
+			lickPractice.currentKeyIndex = lickPractice.plan[0].keys.indexOf('C');
+			recordKeyAttempt(makeScore(score));
+			advanceSingleLickRound();
+			expect(getPlannedKeysForLick(0).find(row => row.key === 'C')?.reveal, `after ${score}`).toBe(reveal);
+		}
+		expect(getPlannedKeysForLick(0).find(row => row.key === 'C')?.passes).toBe(LEAD_SHEET_PASSES);
+	});
+
+	it('adds near-misses and full misses together', () => {
+		const lick = makeLick('C', 'mixed-misses');
+		setUnlockedCount(lick.id, 12);
+		startSingleLickSession(lick, { focusKey: 'C' });
+		// 1 + ½ + ½ = 2, then a full miss reaches three.
+		for (const [score, reveal] of [[0.8, false], [0.92, false], [0.91, false], [0.85, true]] as const) {
+			recordKeyAttempt(makeScore(score));
+			advanceSingleLickRound();
+			expect(getPlannedKeysForLick(0)[0].reveal, `after ${score}`).toBe(reveal);
 		}
 	});
 

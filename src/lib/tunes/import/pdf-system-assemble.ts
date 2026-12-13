@@ -67,6 +67,61 @@ function printedBeams(bar: ModelBar, events: NoteEvent[] | undefined, denominato
 	return marks.map(([i, beam]) => [notes[i][0], beam]);
 }
 
+/** How far left of a barline, in interlines, a chord's edge may sit and still open the next bar. */
+const CHORD_OVERHANG_INTERLINES = 2.25;
+
+/**
+ * A chord symbol is filed by its LEFT edge, and a bar-opening chord can hang
+ * a little to the left of the barline it follows: Sibelius sets the symbol
+ * left of its note, and the first note sits about 1.5 interlines inside the
+ * bar. Read by the edge alone such a chord became the last beat of the bar
+ * BEFORE (Silent Night, 2026-12-12: Bm7, Dmaj7, G#7, G#ø7 and Gm6, 2–20 px
+ * left of the line at interline 20; Do Nothing Till You Hear From Me has
+ * eight more, out to 37 px).
+ *
+ * The chord opens the next bar when all of these hold:
+ *  - its edge is within `CHORD_OVERHANG_INTERLINES` of the barline. A note
+ *    or rest on the bar's last beat needs its own width plus clearance, so
+ *    its left edge, and the chord over it, sits farther out than that;
+ *  - it is past the midpoint between the last beat and the barline, which
+ *    keeps a last-beat chord over a held note in a bar only a few
+ *    interlines wide;
+ *  - no detected note of its own bar lies at or right of it (a chord is
+ *    printed at or left of its note: an anticipation over the last eighth
+ *    stays). A note is placed by its head estimate or its stem, whichever
+ *    is farther right: the estimate can slip a head-width left on a
+ *    stem-side misread, and the stem cannot;
+ *  - no other chord sits between it and the end of the next bar's first
+ *    beat (that chord is the downbeat, so this one is the late change it
+ *    looks like);
+ *  - the next bar is on the same line.
+ */
+function opensNextBar(
+	chordX: number,
+	barIdx: number,
+	boundaries: number[],
+	sys: AssembleSystemInput,
+	barEvents: NoteEvent[] | undefined,
+	tsNum: number
+): boolean {
+	if (barIdx + 2 >= boundaries.length) return false;
+	const il = sys.geometry.interline;
+	const pad = 0.75 * il;
+	const barline = boundaries[barIdx + 1];
+	const gap = barline - chordX;
+	const halfBeat = (barline - boundaries[barIdx] - pad) / (2 * tsNum);
+	if (gap > CHORD_OVERHANG_INTERLINES * il || gap > halfBeat) return false;
+	if (barEvents?.some((event) => Math.max(event.x, event.anchorX) >= chordX - 0.3 * il)) return false;
+	const nextBeat = (boundaries[barIdx + 2] - barline - pad) / tsNum;
+	const downbeatEnd = barline + pad + 0.8 * nextBeat;
+	return !sys.texts.chords.some((other) => other.x > chordX && other.x < downbeatEnd);
+}
+
+/**
+ * Assembles the per-system model readings and their measured geometry into
+ * the bar-wise document `claudeJsonToTune` converts: chords and marks filed
+ * by position, endings and repeats placed, failed lines padded to empty bars.
+ */
 export function assembleClaudeDoc(systems: AssembleSystemInput[], meta: AssembleMeta): unknown {
 	const [tsNum] = meta.timeSignature;
 
@@ -98,6 +153,7 @@ export function assembleClaudeDoc(systems: AssembleSystemInput[], meta: Assemble
 		// earlier or later (interpolation noise cannot distinguish 2.4 from 2.6, but
 		// no jazz chart splits a bar 1/2.5).
 		const contentPad = 0.75 * sys.geometry.interline;
+		const eventsPerBar = sys.noteEvents ? eventsByBar(sys.noteEvents, sys.geometry) : null;
 		const rawByBar = new Map<number, Array<{ raw: number; x: number; text: string }>>();
 		for (const chord of sys.texts.chords) {
 			if (boundaries.length < 2) continue;
@@ -110,6 +166,7 @@ export function assembleClaudeDoc(systems: AssembleSystemInput[], meta: Assemble
 				}
 				barIdx = b;
 			}
+			if (opensNextBar(chord.x, barIdx, boundaries, sys, eventsPerBar?.[barIdx], tsNum)) barIdx++;
 			const start = boundaries[barIdx] + contentPad;
 			const width = boundaries[barIdx + 1] - start;
 			const raw = width > 0 ? Math.max(0, ((chord.x - start) / width) * tsNum) : 0;
@@ -122,7 +179,6 @@ export function assembleClaudeDoc(systems: AssembleSystemInput[], meta: Assemble
 		// printed at the x of the note ON its beat, which resolves the
 		// beat-3-vs-4 cases interpolation cannot. Otherwise the
 		// interpolation + musical-convention rules apply.
-		const eventsPerBar = sys.noteEvents ? eventsByBar(sys.noteEvents, sys.geometry) : null;
 		const anchorBeat = (barIdx: number, chordX: number): number | null => {
 			const barEvents = eventsPerBar?.[barIdx];
 			if (!barEvents || barEvents.length === 0) return null;

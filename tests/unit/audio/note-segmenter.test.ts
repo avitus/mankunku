@@ -1372,3 +1372,262 @@ describe('findReArticulations: a third-harmonic lock does not hide the tongue in
 		expect(findReArticulations(lockedPair({ flagged: false }), [0])).toEqual([]);
 	});
 });
+
+/**
+ * The damped-reed tier: a tongue that touches the reed without stopping the
+ * note (2026-12-12 Up to the Seventh). The fundamental holds, so no energy
+ * measure moves; the band above 1.5 kHz (`upperRms`) falls for the length of
+ * the touch and comes back when the tongue leaves.
+ */
+describe('findReArticulations: damped-reed tier', () => {
+	/**
+	 * A clean D4 run at 60 fps from 0.1 s. The upper band sits at -22 dB, falls
+	 * `depth` dB from `darkAt` and returns to `rebound` dB above the trough at
+	 * `backAt`; each change is smeared over one analysis window, as a window
+	 * level is. `troughRms` and `backRms` scale the full-band level through the
+	 * dark stretch and after it.
+	 */
+	function dampedRun(opts: {
+		darkAt?: number;
+		backAt?: number;
+		depth?: number;
+		rebound?: number;
+		troughRms?: number;
+		backRms?: number;
+		frames?: number;
+		anchor?: 'start' | 'end';
+		strip?: boolean;
+	} = {}): PitchReading[] {
+		const darkAt = opts.darkAt ?? 0.55;
+		const backAt = opts.backAt ?? 0.8;
+		const depth = opts.depth ?? 13.5;
+		const rebound = opts.rebound ?? 11.5;
+		const windowSeconds = 4096 / 44100;
+		const anchorShift = opts.anchor === 'end' ? windowSeconds : 0;
+		const out: PitchReading[] = [];
+		for (let i = 0; i < (opts.frames ?? 70); i++) {
+			const start = 0.1 + i / 60; // window start in audio time
+			const end = start + windowSeconds;
+			/** Share of the window past `t`. */
+			const past = (t: number) => Math.min(1, Math.max(0, (end - t) / windowSeconds));
+			const dark = past(darkAt);
+			const back = past(backAt);
+			const r: PitchReading = {
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: start + anchorShift,
+				frequency: 296.2,
+				rms: 0.5 * (1 + dark * ((opts.troughRms ?? 1.1) - 1)) * (1 + back * ((opts.backRms ?? 0.95) - 1)),
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				analysisWindowSeconds: windowSeconds
+			};
+			if (!opts.strip) r.upperRms = Math.pow(10, (-22 - dark * depth + back * rebound) / 20);
+			out.push(r);
+		}
+		return out;
+	}
+
+	it('splits where the upper partials come back', () => {
+		const onsets = findReArticulations(dampedRun(), []);
+		expect(onsets).toHaveLength(1);
+		// Stamped like a pitch change: the reading whose window is half new tone.
+		expect(onsets[0]).toBeGreaterThan(0.8 - 4096 / 44100);
+		expect(onsets[0]).toBeLessThan(0.8);
+	});
+
+	it('splits the same touch under the live window-end anchor, one window later', () => {
+		const start = findReArticulations(dampedRun(), []);
+		const end = findReArticulations(dampedRun({ anchor: 'end' }), []);
+		expect(end).toHaveLength(1);
+		expect(end[0]).toBeCloseTo(start[0] + 4096 / 44100, 6);
+	});
+
+	it('does NOT split a shallower dip — a held tone wanders that much', () => {
+		// 9.5 dB back clears the rebound gate, so the dip gate alone refuses.
+		expect(findReArticulations(dampedRun({ depth: 9.5, rebound: 9.5 }), [])).toEqual([]);
+	});
+
+	it('does NOT split a tone that darkens and stays darker', () => {
+		expect(findReArticulations(dampedRun({ rebound: 6 }), [])).toEqual([]);
+	});
+
+	it('does NOT split a hairpin — the whole note got quieter, then louder', () => {
+		expect(findReArticulations(dampedRun({ troughRms: 0.7, backRms: 1 / 0.7 }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the tone comes back louder than it was — a swell', () => {
+		expect(findReArticulations(dampedRun({ backRms: 1.5 }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the tone comes back quieter — a release', () => {
+		expect(findReArticulations(dampedRun({ backRms: 0.7 }), [])).toEqual([]);
+	});
+
+	it('does NOT split while the note is still blooming after its attack', () => {
+		expect(findReArticulations(dampedRun({ darkAt: 0.12, backAt: 0.24 }), [])).toEqual([]);
+	});
+
+	it('defers to an onset the baseline already put there — one articulation, one onset', () => {
+		expect(findReArticulations(dampedRun(), [0.7])).toEqual([]);
+		expect(findReArticulations(dampedRun(), [0.85])).toEqual([]);
+	});
+
+	it('does NOT split at the run exit, where the tone that came back cannot be measured', () => {
+		expect(findReArticulations(dampedRun({ frames: 42 }), [])).toEqual([]);
+	});
+
+	it('ignores readings with no band level (pre-2026-12-12 diagnostic JSON)', () => {
+		expect(findReArticulations(dampedRun({ strip: true }), [])).toEqual([]);
+	});
+
+	it('does NOT split when the level sags between the trough and the return', () => {
+		// CodeRabbit on PR #325: the level was read for three readings either
+		// side of the trough and again where the tone came back, so a sag
+		// between the two passed both. A note whose level falls while it is
+		// dark did not hold its level: that is the envelope tier's evidence.
+		/** Upper-band level in dB of reading `i`: dark from 27, part-way back at 37, back at 41. */
+		const upper = (i: number) => (i <= 26 ? -22 : i <= 36 ? -35.5 : i <= 40 ? -27 : -22);
+		/** Full-band level of reading `i`, halved through the second half of the dark stretch. */
+		const sagging = (i: number) => (i >= 31 && i <= 40 ? 0.5 : 1);
+		/** Seventy 60 fps readings of a clean D4 from 0.1 s with these band and full levels. */
+		const run = (level: (i: number) => number): PitchReading[] =>
+			Array.from({ length: 70 }, (_, i) => ({
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: 0.1 + i / 60,
+				frequency: 296.2,
+				rms: 0.5 * level(i),
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				upperRms: Math.pow(10, upper(i) / 20),
+				analysisWindowSeconds: 4096 / 44100
+			}));
+		// The same touch on a level that holds is one articulation.
+		expect(findReArticulations(run(() => 1), [])).toHaveLength(1);
+		expect(findReArticulations(run(sagging), [])).toEqual([]);
+	});
+
+	it('keeps the first of two touches when only the second one\'s level dips', () => {
+		// CodeRabbit on PR #325: the brightest level after the first trough sits
+		// past the second touch, so reading the level all the way to it charged
+		// the first touch with the second one's dip. The level is read to where
+		// THIS touch's tone came back. The second touch, whose level fell, is
+		// the envelope tier's and gets no onset here.
+		/** Upper-band level in dB of reading `i`: two dark stretches, a partial return between them. */
+		const upper = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? -24 : i <= 42 ? -35.5 : -22);
+		const readings: PitchReading[] = Array.from({ length: 70 }, (_, i) => ({
+			midiFloat: 62,
+			midi: 62,
+			cents: 0,
+			clarity: 0.99,
+			time: 0.1 + i / 60,
+			frequency: 296.2,
+			rms: i >= 37 && i <= 40 ? 0.25 : 0.5,
+			hfRms: 0.04,
+			rmsMin: 0.45,
+			shapeBreak: 0.988,
+			upperRms: Math.pow(10, upper(i) / 20),
+			analysisWindowSeconds: 4096 / 44100
+		}));
+		const onsets = findReArticulations(readings, []);
+		expect(onsets).toHaveLength(1);
+		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
+	});
+
+	describe('a first touch is judged at its own return, whatever a later touch does (CodeRabbit on PR #325)', () => {
+		/**
+		 * Seventy 60 fps readings of a clean D4 from 0.1 s. `upper` is the
+		 * band level in dB by reading, `rms` the full-band level, and readings
+		 * from `lateFrom` on arrive `lateBy` seconds late (a reading gap).
+		 */
+		function touches(opts: {
+			upper: (i: number) => number;
+			rms?: (i: number) => number;
+			lateFrom?: number;
+			lateBy?: number;
+		}): PitchReading[] {
+			return Array.from({ length: 70 }, (_, i) => ({
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: 0.1 + i / 60 + (opts.lateFrom !== undefined && i >= opts.lateFrom ? (opts.lateBy ?? 0) : 0),
+				frequency: 296.2,
+				rms: opts.rms ? opts.rms(i) : 0.5,
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				upperRms: Math.pow(10, opts.upper(i) / 20),
+				analysisWindowSeconds: 4096 / 44100
+			}));
+		}
+		/** Two dark stretches (27–29, 37–42) with a partial return to `between` dB and a final level of `after` dB. */
+		const twoTouches = (between: number, after: number) => (i: number) =>
+			i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? between : i <= 42 ? -35.5 : after;
+		const first = 0.1 + 30 / 60;
+
+		it('keeps its onset when the level stays down after the second touch', () => {
+			// The return level was read at the brightest point in the window,
+			// index 43, where the note had dropped to half.
+			const onsets = findReArticulations(
+				touches({ upper: twoTouches(-24, -22), rms: (i) => (i >= 37 ? 0.25 : 0.5) }),
+				[]
+			);
+			expect(onsets).toHaveLength(1);
+			expect(onsets[0]).toBeCloseTo(first, 6);
+		});
+
+		it('keeps its onset when readings stop for a moment after it came back', () => {
+			// The continuity check ran on to the later bright point and found
+			// the 83 ms hole between readings 37 and 38.
+			/** Upper-band level in dB of reading `i`: dark at 27–29 and again at 36–38. */
+			const upper = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 35 ? -24 : i <= 38 ? -35.5 : -22);
+			const onsets = findReArticulations(touches({ upper, lateFrom: 38, lateBy: 4 / 60 }), []);
+			expect(onsets.some((o) => Math.abs(o - first) < 1e-6)).toBe(true);
+		});
+
+		it('is placed half-way up its own return, not half-way up a later, brighter one', () => {
+			// A 9.5 dB return, then a second touch that comes back 23.5 dB.
+			// Half of 23.5 put the first onset at the SECOND return and the
+			// scan then stepped past the second trough: one onset for two.
+			const onsets = findReArticulations(touches({ upper: twoTouches(-26, -12) }), []);
+			expect(onsets).toHaveLength(2);
+			expect(onsets[0]).toBeCloseTo(first, 6);
+			expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+		});
+	});
+
+	it('splits at each of two touches when the second falls inside the first one\'s return window', () => {
+		// CodeRabbit on PR #325: the brightest level after the first trough can
+		// belong to the return from a LATER touch. Resuming the scan there
+		// stepped over the second trough, so two tongues 0.22 s apart saved as
+		// one. Upper-band level by reading, the full-band level constant.
+		/** Upper-band level in dB of reading `i`: two dark stretches, a partial return between them. */
+		const levels = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? -24 : i <= 42 ? -35.5 : -22);
+		const readings: PitchReading[] = Array.from({ length: 70 }, (_, i) => ({
+			midiFloat: 62,
+			midi: 62,
+			cents: 0,
+			clarity: 0.99,
+			time: 0.1 + i / 60,
+			frequency: 296.2,
+			rms: 0.5,
+			hfRms: 0.04,
+			rmsMin: 0.45,
+			shapeBreak: 0.988,
+			upperRms: Math.pow(10, levels(i) / 20),
+			analysisWindowSeconds: 4096 / 44100
+		}));
+		const onsets = findReArticulations(readings, []);
+		expect(onsets).toHaveLength(2);
+		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
+		expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+	});
+});

@@ -213,12 +213,17 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	// navigation). Without this we keep consuming tokens long after the user
 	// has gone.
 	let upstream: ReturnType<typeof client.messages.stream> | null = null;
+	let sentText = false;
+	let retract = false;
 	const stream = new ReadableStream({
+		/** Relays the model's text deltas to the client and closes the stream when the reply ends. */
 		async start(controller) {
 			try {
 				upstream = client.messages.stream({
 					model: ANTHROPIC_MODEL,
 					max_tokens: ANTHROPIC_MAX_TOKENS,
+					// The model always thinks; low effort keeps the first words prompt.
+					output_config: { effort: 'low' },
 					system: systemBlocks,
 					messages
 				});
@@ -230,6 +235,22 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 					) {
 						const payload = JSON.stringify({ type: 'delta', text: event.delta.text });
 						controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+						sentText = true;
+					} else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
+						// A safety decline is an ordinary 200 that can carry no text at
+						// all. Text streamed before it is to be discarded, so the reader
+						// is told to drop it rather than show it and send it back.
+						retract = true;
+						throw new Error('The assistant declined to answer that. Try rephrasing your question.');
+					} else if (event.type === 'message_delta' && event.delta.stop_reason === 'max_tokens') {
+						// Thinking counts toward the cap, so the reply can end before
+						// its first word, or part-way through. Neither is a finished
+						// answer.
+						throw new Error(
+							sentText
+								? 'The answer was cut off at the length limit. Ask for the rest, or a narrower question.'
+								: 'The assistant ran out of room before it could answer. Try a shorter or more specific question.'
+						);
 					}
 				}
 				controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
@@ -237,7 +258,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 				console.error('[chat] stream error:', err);
 				const message =
 					err instanceof Error ? err.message : 'Unknown error generating response.';
-				const payload = JSON.stringify({ type: 'error', message });
+				const payload = JSON.stringify({ type: 'error', message, ...(retract ? { retract: true } : {}) });
 				controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
 			} finally {
 				controller.close();

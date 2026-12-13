@@ -2639,6 +2639,78 @@ const TIMBRE_PERSIST_FRAMES = 2;
 const TIMBRE_PERSIST_GUARD = 0.01;
 const TIMBRE_MAX_SWELL = 1.3;
 
+/**
+ * Damped-reed re-articulation tier — for a tongue that touches the reed
+ * without stopping the note.
+ *
+ * The 2026-12-12 Up to the Seventh take tongued a repeated D4 so that nothing
+ * the six tiers above read moved. The fundamental held (it grew about 1 dB),
+ * so `rms` and the `rmsMin` floor never dipped, no frame was lost, the pitch
+ * did not wobble and `shapeBreak` stayed at its 0.987 baseline. The take
+ * saved one 1.16 s D4, 3 of 4. What the tongue did is damp the reed: from
+ * 0.84 s the partials from the 4th up fell 10–25 dB, stayed down for a
+ * quarter of a second and came back inside 40 ms at 1.09 s. The timbre-switch
+ * tier reads the share of the harmonic energy under 2 kHz carried from 600 Hz
+ * up, and on a D4 that band cannot see it: the 2nd partial sits under the
+ * split and the 3rd ROSE 3 dB as the rest fell, so the largest
+ * `brightnessLift` across the repeat was 2.96 dB.
+ *
+ * `upperRms` (pitch-frame.ts) is the window's 1.5–5 kHz level. The tier reads
+ * a V in it on a note whose level holds:
+ *   1. UPPER_DIP_DB — the level at the trough sits this far under the
+ *      brightest level the note sustained in the UPPER_PRE_WINDOW before it
+ *      (a median of UPPER_SMOOTH_FRAMES readings).
+ *   2. UPPER_REBOUND_DB — and within UPPER_POST_WINDOW it comes back this
+ *      far above the trough and stays (the same median). A tone that
+ *      darkens and stays darker is a decay. The return is the FIRST such
+ *      level, and rules 3 on are read there: a brighter level later in the
+ *      window can belong to another touch.
+ *   3. UPPER_MIN_SUSTAIN — the full-band level never falls: the lowest `rms`
+ *      from the trough to the return and the `rms` at the return both hold
+ *      this share of the level at the bright point before, and the tone
+ *      does not come back more than TIMBRE_MAX_SWELL louder. A hairpin
+ *      darkens and brightens because the whole note got quieter and louder;
+ *      a tongue with a level dip is the envelope tier's.
+ * plus the shape tier's settle gate from the run start, no reading gap from
+ * the bright point to the return (the gap tiers own that evidence), and it
+ * defers to any onset within SHAPE_SETTLE_TIME either side. The onset is the
+ * first reading whose level is half-way back, which is the reading whose
+ * window is half new tone — where a pitch change would be stamped.
+ *
+ * Replayed across both corpora (58 ear-training and lick-practice takes, 14
+ * recorder takes, both time bases), the deepest Vs. `back` is each V's full
+ * depth to the brightest level after it and the ratios were read there, as
+ * the first form of the rule did; the return a touch is now judged at comes
+ * no later, and both corpora segment the same under either reading:
+ *
+ *   on a note that held its level
+ *     this tongue ........................... dip 13.5, back 11.6  (×1.16, ×1.08)
+ *     Climb to Five's G3 (2026-07-30) ....... dip 5.5, back 6.8    (×0.91, ×1.13)
+ *     Blue Note Climb's C4 (2026-08-11) ..... dip 5.4, back 6.2    (×1.03, ×1.27)
+ *   on a note whose level fell (dip ≥ 10, back ≥ 9)
+ *     four tongues the tiers above find ..... ×0.24–0.46 at the trough
+ *     Sonny Stitt's Bb3 release (12.65 s) ... ×0.47, back at ×0.69
+ *   Dexter Gordon's Bb3 (4.97 s) ............ dip 7.2, back 7.1    (×0.82)
+ * UPPER_DIP_DB and UPPER_REBOUND_DB sit between this tongue and Dexter
+ * Gordon's Bb3, the deepest V it must not split, and UPPER_MIN_SUSTAIN
+ * between the two groups. Climb to Five's is a legato tongue the shape tier
+ * finds. No take in either corpus needs the swell bound; it is there for a
+ * note that speaks bright, settles and then crescendos.
+ *
+ * No click suppression, as for the timbre switch: the band's top is
+ * `bandRmsMin`'s low-pass, an octave under the hi-hat's corner, and a click
+ * can only add energy for one window, which a 5-reading median outlasts
+ * only when it also outweighs the horn's own upper partials.
+ */
+const UPPER_DIP_DB = 10;
+const UPPER_REBOUND_DB = 9;
+const UPPER_PRE_WINDOW = 0.5;
+const UPPER_POST_WINDOW = 0.3;
+const UPPER_GUARD = 0.05;
+const UPPER_SMOOTH_FRAMES = 5;
+const UPPER_TROUGH_FRAMES = 3;
+const UPPER_MIN_SUSTAIN = 0.9;
+
 /** Mean RMS over readings[from, to), clamped to bounds; 0 if the range is empty. */
 function meanRms(readings: PitchReading[], from: number, to: number): number {
 	const lo = Math.max(0, from);
@@ -2674,7 +2746,7 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
 
 /**
  * Detect re-articulations (tongued repeats of the same pitch) within same-MIDI
- * runs of the pitch readings, through six evidence tiers.
+ * runs of the pitch readings, through seven evidence tiers.
  *
  * Returns extra onset times (relative to recording start) that the worklet
  * missed. These are meant to be merged into the baseline onset list AND
@@ -2716,7 +2788,10 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  *      held energy (SHAPE_*); its settle gate sees every earlier onset.
  *   6. Timbre switch. A `brightnessLift` whose brighter tone lasts on a note
  *      that held its energy without swelling (TIMBRE_*), on the shape tier's
- *      clean, settled runs; last, so it defers to every onset found above.
+ *      clean, settled runs; it defers to every onset found above.
+ *   7. Damped reed. The 1.5–5 kHz level (`upperRms`) falls from the note's own
+ *      bright level and comes back while the full-band level never dips
+ *      (UPPER_*); last, so it defers to every onset found above.
  * Each run's onsets from all tiers are merged, sorted and deduped within
  * RE_ARTICULATION_MIN_INTERVAL; runs are concatenated in time order.
  * `bleedOnsets` (scheduled click times) feed tier 1's click rule and the click
@@ -3735,6 +3810,101 @@ function findReArticulationsInSegment(
 
 				onsets.push(t);
 			}
+		}
+	}
+
+	// Damped-reed pass — see the UPPER_* block comment. After every other
+	// tier, so it defers to each onset they found in this run. Gated on
+	// `upperRms` being present: readings restored from pre-2026-12-12
+	// diagnostic JSON skip it.
+	const lit = stable.filter((r) => r.upperRms != null && r.upperRms > 0);
+	if (lit.length >= RE_ARTICULATION_PRE_CONTEXT_FRAMES + 4) {
+		const found = [...onsets, ...sortedBaseOnsets];
+		const level = lit.map((r) => 20 * Math.log10(r.upperRms!));
+		const levelRms = lit.map((r) => r.rms);
+		const half = (UPPER_SMOOTH_FRAMES - 1) / 2;
+		/** Median of the UPPER_SMOOTH_FRAMES values centred on `k`. */
+		const around = (xs: number[], k: number): number => median(xs.slice(k - half, k + half + 1));
+		let m = 0;
+		while (m < lit.length) {
+			const t = lit[m].time;
+			const from = Math.max(0, m - UPPER_TROUGH_FRAMES);
+			const to = Math.min(lit.length - 1, m + UPPER_TROUGH_FRAMES);
+			// A trough: the lowest level for UPPER_TROUGH_FRAMES either side
+			// (the first of equals), on a tone that has settled.
+			let trough = t >= segStart + SHAPE_SETTLE_TIME;
+			for (let k = from; trough && k <= to; k++) {
+				if (level[k] < level[m] || (level[k] === level[m] && k < m)) trough = false;
+			}
+			if (!trough) {
+				m++;
+				continue;
+			}
+
+			// The brightest the note sat before the trough, and where the tone
+			// came back after it: the FIRST level UPPER_REBOUND_DB above the
+			// trough (a median, so it stayed there). Everything about this
+			// touch is measured at that return and not at the brightest level
+			// in the window, which can sit past a later touch: that touch's
+			// level, gaps and brightness are its own. A median needs all its
+			// readings, so neither point sits at the edge of the run: past its
+			// last full median there is no telling a tone that came back from
+			// the run's exit.
+			let pre = -1;
+			let ret = -1;
+			for (let k = half; k < m; k++) {
+				const tk = lit[k].time;
+				if (tk < segStart + SHAPE_EDGE_GUARD || tk < t - UPPER_PRE_WINDOW || tk > t - UPPER_GUARD) continue;
+				if (pre === -1 || around(level, k) > around(level, pre)) pre = k;
+			}
+			for (let k = m + 1; k < lit.length - half && ret === -1; k++) {
+				const tk = lit[k].time;
+				if (tk < t + UPPER_GUARD) continue;
+				if (tk > t + UPPER_POST_WINDOW) break;
+				if (around(level, k) - level[m] >= UPPER_REBOUND_DB) ret = k;
+			}
+			if (pre === -1 || ret === -1 || around(level, pre) - level[m] < UPPER_DIP_DB) {
+				m++;
+				continue;
+			}
+			const rebound = around(level, ret) - level[m];
+
+			// The note held its level through the touch and came back no
+			// quieter and not swelling. The lowest level is read all the way
+			// from the trough to the return: a sag between the two is a note
+			// that did not hold, whatever both ends read.
+			const preRms = around(levelRms, pre);
+			let troughRms = Infinity;
+			for (let k = from; k <= Math.max(to, ret); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
+			const sustain = preRms > 0 ? around(levelRms, ret) / preRms : 0;
+			if (
+				preRms <= 0 ||
+				troughRms < preRms * UPPER_MIN_SUSTAIN ||
+				sustain < UPPER_MIN_SUSTAIN ||
+				sustain > TIMBRE_MAX_SWELL
+			) {
+				m++;
+				continue;
+			}
+
+			// A reading gap between the bright point and the return is the gap
+			// tiers' evidence.
+			let gapped = false;
+			for (let k = pre + 1; k <= ret && !gapped; k++) {
+				gapped = lit[k].time - lit[k - 1].time >= READING_GAP_SPLIT_THRESHOLD;
+			}
+
+			// Half-way back: the reading whose window is half new tone.
+			let back = m + 1;
+			while (back < ret && level[back] < level[m] + rebound / 2) back++;
+			const onset = lit[back].time;
+			if (!gapped && !found.some((o) => Math.abs(o - onset) < SHAPE_SETTLE_TIME)) {
+				onsets.push(onset);
+				found.push(onset);
+			}
+			// Resume where this tone came back, so a later touch inside the
+			// return window gets its own turn.
+			m = back;
 		}
 	}
 

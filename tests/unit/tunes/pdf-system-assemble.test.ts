@@ -457,6 +457,192 @@ describe('assembleClaudeDoc', () => {
 		]);
 	});
 
+	describe('a chord printed across the barline it opens (Silent Night, 2026-12-12)', () => {
+		// Sibelius hangs a bar-opening chord symbol to the left of its note, so
+		// its left edge can sit a little before the barline. Filed by left edge
+		// alone it became the LAST beat of the bar before (Bm7, Dmaj7, G#7,
+		// G#ø7 and Gm6 on this chart, 2–20 px left of the line at interline 20).
+		type Doc = { systems: Array<{ bars: Array<{ chords: Array<[number, string]> }> }> };
+		const waltz = { title: 'Silent Night', timeSignature: [3, 4] as [number, number] };
+		/** A system's printed text holding only these chord symbols. */
+		const texts = (chords: Array<{ x: number; text: string }>) => ({
+			chords,
+			marks: [],
+			endings: [],
+			barNumber: null
+		});
+		/** A model reading of `n` empty bars in D major. */
+		const empty = (n: number) => ({ fifths: 2, bars: Array.from({ length: n }, () => bar()) });
+
+		it('opens the next bar on beat 1: the chart\'s fifth line', () => {
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: { ...geometry([838, 1462, 1883, 2303]), firstBarLeft: 300 },
+						texts: texts([
+							{ x: 323, text: 'Em7/A' },
+							{ x: 854, text: 'A7' },
+							{ x: 1442, text: 'G#ø7' }, // 20 px left of the barline at 1462
+							{ x: 1874, text: 'Gm6' } // 9 px left of the barline at 1883
+						]),
+						model: empty(4)
+					}
+				],
+				waltz
+			) as Doc;
+			expect(doc.systems[0].bars.map((b) => b.chords)).toEqual([
+				[[0, 'Em7/A']],
+				[[0, 'A7']],
+				[[0, 'G#ø7']],
+				[[0, 'Gm6']]
+			]);
+		});
+
+		it('leaves the mid-bar chord of the bar before where it was: the third line', () => {
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: { ...geometry([787, 1354, 1920, 2303]), firstBarLeft: 300 },
+						texts: texts([
+							{ x: 312, text: 'Gmaj7' },
+							{ x: 794, text: 'Em' },
+							{ x: 1055, text: 'A7' },
+							{ x: 1377, text: 'Dmaj7' },
+							{ x: 1918, text: 'G#7' } // 2 px left of the barline at 1920
+						]),
+						model: empty(4)
+					}
+				],
+				waltz
+			) as Doc;
+			expect(doc.systems[0].bars.map((b) => b.chords)).toEqual([
+				[[0, 'Gmaj7']],
+				[
+					[0, 'Em'],
+					[1.5, 'A7']
+				],
+				[[0, 'Dmaj7']],
+				[[0, 'G#7']]
+			]);
+		});
+
+		it('keeps a late chord in its bar when the next bar has a downbeat chord of its own', () => {
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 1000, 1600, 2200]),
+						texts: texts([
+							{ x: 420, text: 'E-7' },
+							{ x: 975, text: 'A7' }, // 25 px left of the barline
+							{ x: 1010, text: 'DΔ7' }
+						]),
+						model: empty(4)
+					}
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[1].chords).toEqual([
+				[0, 'E-7'],
+				[3, 'A7']
+			]);
+			expect(doc.systems[0].bars[2].chords).toEqual([[0, 'DΔ7']]);
+		});
+
+		it('keeps a chord printed over a note of its own bar', () => {
+			// An anticipation on the and of 4: the chord sits over the last
+			// eighth, whose head is still inside this bar.
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 1000, 1600, 2200]),
+						texts: texts([
+							{ x: 420, text: 'E-7' },
+							{ x: 960, text: 'A7' } // 40 px left of the barline
+						]),
+						model: {
+							fifths: 0,
+							bars: [bar(), bar([[0, 3.5, 'G4'], [3.5, 0.5, 'A4']]), bar(), bar()]
+						},
+						noteEvents: [
+							{ x: 440, anchorX: 452, position: 4, kind: 'stemmed' },
+							{ x: 968, anchorX: 980, position: 5, kind: 'stemmed' }
+						]
+					}
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[1].chords).toEqual([
+				[0, 'E-7'],
+				[3.5, 'A7']
+			]);
+			expect(doc.systems[0].bars[2].chords).toEqual([]);
+		});
+
+		it('keeps a chord over a note whose head estimate slipped a head-width left of its stem', () => {
+			// CodeRabbit on PR #325: a stem-side misread can put the head
+			// estimate a full head-width left of the note, and left of the
+			// chord printed over it. The stem still stands under the chord.
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 1000, 1600, 2200]),
+						texts: texts([
+							{ x: 420, text: 'E-7' },
+							{ x: 960, text: 'A7' } // 40 px left of the barline
+						]),
+						model: {
+							fifths: 0,
+							bars: [bar(), bar([[0, 3.5, 'G4'], [3.5, 0.5, 'A4']]), bar(), bar()]
+						},
+						noteEvents: [
+							{ x: 440, anchorX: 452, position: 4, kind: 'stemmed' },
+							{ x: 944, anchorX: 980, position: 5, kind: 'stemmed' }
+						]
+					}
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[1].chords).toEqual([
+				[0, 'E-7'],
+				[3.5, 'A7']
+			]);
+			expect(doc.systems[0].bars[2].chords).toEqual([]);
+		});
+
+		it('keeps a last-beat chord in a bar too narrow for the overhang to be told apart', () => {
+			// Eight interlines wide: beat 4 under a held note is printed two
+			// interlines from the barline, which is more than half a beat here.
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 700, 860, 1160]),
+						texts: texts([{ x: 820, text: 'A7' }]),
+						model: empty(4)
+					}
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[2].chords).toEqual([[3, 'A7']]);
+			expect(doc.systems[0].bars[3].chords).toEqual([]);
+		});
+
+		it('never carries a chord past the end of its line', () => {
+			const doc = assembleClaudeDoc(
+				[
+					{
+						geometry: geometry([400, 1000, 1600]),
+						texts: texts([{ x: 1590, text: 'A7' }]),
+						model: empty(3)
+					},
+					{ geometry: geometry([400, 1000, 1600]), texts: texts([]), model: empty(3) }
+				],
+				meta
+			) as Doc;
+			expect(doc.systems[0].bars[2].chords).toEqual([[3.5, 'A7']]);
+			expect(doc.systems[1].bars[0].chords).toEqual([]);
+		});
+	});
+
 	it('produces a doc the strict converter accepts end to end', () => {
 		const systems: AssembleSystemInput[] = [
 			{

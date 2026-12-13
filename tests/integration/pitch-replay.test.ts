@@ -5080,3 +5080,119 @@ describe('pitch replay regression: Climb to Five — written D repeat (2026-11-2
 		expect(result.overall).toBeCloseTo(live ? 0.9820 : 0.9949, 4);
 	});
 });
+
+describe('pitch replay regression: Up to the Seventh — a tongue that only damps the reed (concert A, 2026-12-12)', () => {
+	// Ear training, tenor, 100 BPM over the backing track. The line is
+	// D4 · D4 · E4 · G4, a quarter note each; Andy flagged "Articulation
+	// missed". The app saved D4 · E4 · G4: one 1.16 s D, 3 of 4, 0.737 "good".
+	//
+	// Nothing an energy tier reads moved. Across the repeat the fundamental
+	// holds (it GROWS about 1 dB), so `rms` and the `rmsMin` floor never dip,
+	// no frame is lost, the pitch does not wobble and cycle-to-cycle shape
+	// stays at 0.987. What the tongue did is damp the reed: from 0.84 s the
+	// partials from the 4th up fall 10–25 dB, sit there for a quarter of a
+	// second, and come back inside 40 ms at 1.09 s. The timbre-switch tier
+	// measures the share of the harmonic energy under 2 kHz carried from
+	// 600 Hz up, and on a D4 that band is blind to this: the 2nd partial
+	// (592 Hz) sits under the split, and the 3rd (888 Hz) RISES 3 dB as the
+	// rest collapse and falls back as they return, so the largest
+	// `brightnessLift` across the repeat is 2.96 dB against a 4.25 floor.
+	//
+	// `upperRms` (pitch-frame.ts) is the window's 1.5–5 kHz level, read with
+	// no reference to the pitch pick, and the damped-reed tier splits where
+	// that level falls from the note's own bright level and comes back while
+	// the full-band level never dips. See the UPPER_* block in
+	// note-segmenter.ts for the corpus margins.
+	const fixture = 'recordings/2026-12-12-up-to-the-seventh';
+	const path = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures', fixture + '.json');
+	const take = JSON.parse(readFileSync(path, 'utf8'));
+	const { tempo, transportSeconds, swing, backingBleedOnsets } = take.context;
+	/** The score the app would save for these notes against the take's phrase. */
+	const score = (detected: DetectedNote[], readings: PitchReading[]) => runScorePipeline({
+		detected, readings, phrase: take.phrase, tempo, transportSeconds, swing
+	}).chosen;
+	/** The take's WAV through the real detector, on the replay or the live clock. */
+	const replay = (live = false) => replayEarTrainingTake(
+		fixture + '.wav', transportSeconds, tempo, { live, bleedOnsets: backingBleedOnsets }
+	);
+	/** Amplitude ratio in decibels. */
+	const db = (x: number) => 20 * Math.log10(x);
+	/** Upper median of a list. */
+	const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+	it('the app saved one long D4 (3 of 4, 0.737)', () => {
+		expect(take.flag.note).toMatch(/articulation missed/i);
+		expect(take.scoring.savedDetectedNotes.map((n: DetectedNote) => n.midi)).toEqual([62, 64, 67]);
+		expect(take.scoring.savedDetectedNotes[0].duration).toBeCloseTo(1.156, 3);
+		expect(take.scoring.savedScore.notesHit).toBe(3);
+		expect(take.scoring.savedScore.noteResults[1].missed).toBe(true);
+		expect(take.scoring.savedScore.overall).toBeCloseTo(0.737, 3);
+	});
+
+	it('the saved readings reproduce the saved detection and score: they predate the band measure', () => {
+		// The export's readings carry no `upperRms`, so this path can only
+		// show the miss.
+		const { readings, rawWorkletOnsets, weakReadings } = take.detection;
+		expect(readings.some((r: PitchReading) => r.upperRms != null)).toBe(false);
+		const { detected, articulationOnsets } = segmentPerformance({
+			readings,
+			duration: take.audio.duration,
+			workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets,
+			weakReadings
+		});
+		expect(articulationOnsets).toEqual([]);
+		expect(detected).toEqual(take.scoring.savedDetectedNotes);
+		expect(score(detected, readings)).toEqual(take.scoring.savedScore);
+	});
+
+	it('trims the pre-armed lead-in back to the performance', async () => {
+		const { trimmed } = await replay();
+		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds, 3);
+	});
+
+	it('the level never dips across the repeat while the upper partials fall and come back', async () => {
+		const { trimmed } = await replay();
+		const inD = trimmed.readings.filter((r) => !r.warmup && r.midi === 62);
+		/** The D's confident readings in [from, to) seconds. */
+		const at = (from: number, to: number) => inD.filter((r) => r.time >= from && r.time < to);
+		const bright = at(0.65, 0.75);
+		const dark = at(0.93, 1.0);
+		const back = at(1.2, 1.3);
+		expect(bright.length).toBeGreaterThanOrEqual(5);
+		expect(dark.length).toBeGreaterThanOrEqual(4);
+		expect(back.length).toBeGreaterThanOrEqual(5);
+		// No energy evidence: through the dark stretch the window level and
+		// its floor both sit ABOVE the bright stretch before it.
+		expect(median(dark.map((r) => r.rms)) / median(bright.map((r) => r.rms))).toBeGreaterThan(1.1);
+		expect(Math.min(...at(0.75, 1.3).map((r) => r.rmsMin!)) / median(bright.map((r) => r.rmsMin!))).toBeGreaterThan(0.95);
+		// No reading lost, no shape break.
+		const times = at(0.5, 1.45).map((r) => r.time);
+		expect(Math.max(...times.slice(1).map((t, i) => t - times[i]))).toBeLessThan(0.02);
+		expect(Math.min(...at(0.65, 1.4).map((r) => r.shapeBreak!))).toBeGreaterThan(0.975);
+		// The timbre-switch tier's band saw less than its floor.
+		expect(Math.max(...at(0.85, 1.25).map((r) => r.brightnessLift ?? 0))).toBeLessThan(4.25);
+		// The band above the 3rd partial: down by more than 12 dB, back by more than 9.
+		/** Median 1.5–5 kHz level of the readings, in dB. */
+		const level = (rs: PitchReading[]) => median(rs.map((r) => db(r.upperRms!)));
+		expect(level(bright) - level(dark)).toBeGreaterThan(12);
+		expect(level(back) - level(dark)).toBeGreaterThan(9);
+	});
+
+	it.each([false, true])('scores both Ds from the WAV (live clock %s)', async (live) => {
+		const { trimmed, articulationOnsets, detected } = await replay(live);
+		const shift = live ? 4096 / 44100 : 0;
+		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds + shift, 3);
+		expect(detected.map((n) => n.midi)).toEqual([62, 62, 64, 67]);
+		// One re-articulation, where the upper partials come back: the first
+		// reading whose window is half new tone. The trim re-origins both time
+		// bases on the first performance reading, so the stamp is the same.
+		expect(articulationOnsets).toHaveLength(1);
+		expect(articulationOnsets[0]).toBeCloseTo(1.05, 2);
+		expect(detected[1].onsetTime).toBeCloseTo(1.05, 2);
+		const result = score(detected, trimmed.readings);
+		expect(result).toMatchObject({ notesHit: 4, extrasCharged: 0, pitchAccuracy: 1 });
+		expect(result.noteResults.some((nr) => nr.missed || nr.extra)).toBe(false);
+		expect(result.overall).toBeGreaterThan(0.9);
+	});
+});

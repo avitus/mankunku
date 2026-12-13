@@ -242,7 +242,7 @@ Set in the CircleCI project settings (none of these live in the repo):
 | `SUPABASE_ACCESS_TOKEN` | Lets `db-migrate` run `supabase link` + `supabase db push --linked` — no database password needed |
 | `PRODUCTION_URL` | *(optional)* Base URL for the public health check; defaults to `https://mankunkujazz.com` |
 
-The `build` job — and the `e2e` job, which builds and serves the app once per node — also need `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` in the environment, since they are inlined at build time. The SSH key is attached via `add_ssh_keys` using the fingerprint registered for the deploy jobs.
+The `build` job — and the `e2e` job, which builds and serves the app once per node — also need `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` in the environment, since they are inlined at build time. The `build` job also requires `PUBLIC_SENTRY_DSN`, the Sentry DSN production reports to: it is inlined at build time too and is deliberately absent from the repository, so a clone built without it sends no events anywhere. The job also refuses a DSN for any host or project other than the one `/api/monitoring` forwards to (`scripts/check-sentry-dsn.mjs`). The SSH key is attached via `add_ssh_keys` using the fingerprint registered for the deploy jobs.
 
 **Manual nginx deploy.** Copy `nginx/mankunku.conf` to the server (e.g. `/tmp/mankunku.nginx.staged`) and run:
 

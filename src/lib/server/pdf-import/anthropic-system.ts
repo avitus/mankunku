@@ -1,4 +1,4 @@
-import { anthropicSystemModel } from './anthropic-score-model';
+import { anthropicSystemModel, transcriptionThinking } from './anthropic-score-model';
 import { withRecognitionDeadline } from './request-budget';
 import { parseRecognitionJson } from './recognition-json';
 /** Anthropic adapter for the provider-neutral system recognition contract. */
@@ -37,14 +37,6 @@ type SystemRequestBody = { system: SystemRecognitionInput };
 interface WorkTick {
 	attempt: number;
 }
-
-const FABLE_THINKING = {
-	thinking: { type: 'adaptive' },
-	output_config: { effort: 'high' }
-} as const satisfies {
-	thinking: Anthropic.ThinkingConfigParam;
-	output_config: Anthropic.OutputConfig;
-};
 
 const SYSTEM_MODE_PROMPT = `You are a music COPYIST. The attached image is ONE SYSTEM (one printed line)
 of a lead sheet. The bar count is known and given — your only job is to transcribe what is printed
@@ -111,6 +103,11 @@ async function transcribeSystem({
 	tick
 }: TranscribeSystemArgs): Promise<SystemRecognitionResult> {
 	let lastFailure = 'unknown';
+	/**
+	 * One model read of the system on `model`: the first read when `feedback`
+	 * is null, else a re-read carrying the rhythm disagreements. Resolves null
+	 * (recording `lastFailure`) when the call or its JSON fails.
+	 */
 	const ask = async (
 		feedback: string | null,
 		model: string
@@ -133,10 +130,10 @@ async function transcribeSystem({
 							{
 								model,
 								max_tokens: ANTHROPIC_TUNE_MAX_TOKENS,
-								// Fable thinks adaptively; high effort buys transcription
-								// accuracy, and the 32k ceiling keeps dense-system JSON
-								// clear of truncation under the thinking tokens.
-								...(model === anthropicSystemModel() ? FABLE_THINKING : {}),
+								// Both models think adaptively; the 32k ceiling keeps
+								// dense-system JSON clear of truncation under the
+								// thinking tokens.
+								...transcriptionThinking(model),
 								system: SYSTEM_MODE_PROMPT,
 								messages: [
 									{

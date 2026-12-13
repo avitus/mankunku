@@ -195,8 +195,17 @@ const PASS_THRESHOLD = KEY_PROFICIENT_THRESHOLD;
  */
 const MASTERY_THRESHOLD = 0.95;
 
-/** Every completed below-gold turn moves a Deep key closer to sheet support. */
-const DEEP_RESCUE_ATTEMPTS = 3;
+/**
+ * Every completed below-gold turn moves a Deep key closer to sheet support:
+ * the sheet comes once the misses since the key's last gold add up to this.
+ * A turn below the proficient line is one miss; a near-miss — proficient
+ * (`KEY_PROFICIENT_THRESHOLD`) but short of gold — is
+ * `DEEP_NEAR_MISS_WEIGHT` of one, so three turns at 75–80% still bring the
+ * sheet and it takes six at 90% or better (Andy, 2026-12-12: three close
+ * turns brought it when he only needed another try).
+ */
+const DEEP_RESCUE_MISSES = 3;
+const DEEP_NEAR_MISS_WEIGHT = 0.5;
 
 /** A key within the plan (may cross lick boundaries when looking ahead). */
 export interface PlannedKey {
@@ -1591,9 +1600,13 @@ function deepReveal(
 	const recent = keyAttempts.slice(lastClear + 1);
 	const latestTwo = recent.slice(-2);
 	// Bound memory retries even when scores plateau above the early
-	// rescue thresholds. A triple always yields one memory turn before
-	// these thresholds can restore support.
-	const struggling = recent.length >= DEEP_RESCUE_ATTEMPTS || (latestTwo.length === 1
+	// rescue thresholds; a near-miss counts for less, never for nothing.
+	// A triple always yields one memory turn before these thresholds can
+	// restore support.
+	const misses = recent.reduce(
+		(sum, attempt) => sum + (attempt.score >= KEY_PROFICIENT_THRESHOLD ? DEEP_NEAR_MISS_WEIGHT : 1), 0
+	);
+	const struggling = misses >= DEEP_RESCUE_MISSES || (latestTwo.length === 1
 		? latestTwo[0].score < 0.5
 		: latestTwo.length === 2 && (latestTwo[0].score + latestTwo[1].score) / 2 < 0.7);
 	return lastClear >= 0 || struggling ? struggling : baseline;

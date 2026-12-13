@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { renderMarkdown } from '$lib/docs/markdown';
+	import { applyChatEvent } from '$lib/docs/chat-events';
 
 	interface ChatMessage {
 		role: 'user' | 'assistant';
@@ -55,6 +56,7 @@
 		});
 	}
 
+	/** Send the typed (or suggested) question and stream the reply into a new assistant message. */
 	async function sendMessage(text?: string) {
 		const message = (text ?? input).trim();
 		if (!message || isStreaming) return;
@@ -102,14 +104,8 @@
 					if (dataLine) {
 						try {
 							const event = JSON.parse(dataLine.slice('data: '.length));
-							if (event.type === 'delta' && typeof event.text === 'string') {
-								messages[assistantIdx].content += event.text;
-								scrollToBottom();
-							} else if (event.type === 'error') {
-								messages[assistantIdx].content +=
-									(messages[assistantIdx].content ? '\n\n' : '') +
-									`_Error: ${event.message}_`;
-							}
+							messages[assistantIdx].content = applyChatEvent(messages[assistantIdx].content, event);
+							if (event.type === 'delta') scrollToBottom();
 						} catch {
 							/* ignore malformed event */
 						}

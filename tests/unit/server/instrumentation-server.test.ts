@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TRACES_SAMPLE_RATE } from '../../../src/lib/util/sentry-sampling';
+import { SENTRY_HOST, SENTRY_PROJECT_IDS } from '../../../src/lib/util/sentry-destination';
 
 const sentry = vi.hoisted(() => {
 	const state = { initialized: false };
@@ -29,9 +30,19 @@ vi.mock('@sentry/sveltekit', () => ({
 	isInitialized: sentry.isInitialized
 }));
 
+const built = vi.hoisted(() => ({ dsn: undefined as string | undefined }));
+
+vi.mock('$app/env/public', () => ({
+	/** The build's DSN, read at access time so each test sets its own. */
+	get PUBLIC_SENTRY_DSN() {
+		return built.dsn;
+	}
+}));
+
 beforeEach(() => {
 	vi.resetModules();
 	sentry.state.initialized = false;
+	built.dsn = undefined;
 	sentry.init.mockClear();
 	sentry.isInitialized.mockClear();
 });
@@ -39,6 +50,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 interface SentOptions {
+	dsn: string | undefined;
 	environment: string;
 	beforeSend(event: Record<string, unknown>, hint: unknown): Record<string, unknown> | null;
 	beforeSendTransaction(event: Record<string, unknown>): Record<string, unknown> | null;
@@ -100,6 +112,40 @@ describe('instrumentation.server', () => {
 		vi.resetModules();
 		await import('../../../src/instrumentation.server');
 		expect(sentry.init).toHaveBeenCalledTimes(1);
+	});
+
+	// 2026-12-12: the DSN was a literal here, the repository is public, and an
+	// outside harness building old commits reported into the production project
+	// (MANKUNKU-2C, MANKUNKU-21). It is the build's setting or nothing.
+	it('reports to the DSN the build was given', async () => {
+		const dsn = `https://examplePublicKey@${SENTRY_HOST}/${[...SENTRY_PROJECT_IDS][0]}`;
+		built.dsn = dsn;
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect((await initOptions()).dsn).toBe(dsn);
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	// CodeRabbit on PR #325: the server SDK sends directly, so a DSN for another
+	// project would have it report there while the browser's events are refused
+	// by /api/monitoring. Such a build reports nowhere and says so once.
+	it('reports nowhere, and says why, when the build was given a DSN for another project', async () => {
+		built.dsn = 'https://examplePublicKey@o0.ingest.sentry.io/0';
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect((await initOptions()).dsn).toBe('');
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(String(warn.mock.calls[0][0])).toContain('PUBLIC_SENTRY_DSN is not used');
+		expect(String(warn.mock.calls[0][0])).not.toContain('examplePublicKey');
+		warn.mockRestore();
+	});
+
+	// CodeRabbit on PR #325: the Node SDK reads `options.dsn ?? process.env.SENTRY_DSN`
+	// (@sentry/node-core sdk/index.js), so an undefined option hands the choice
+	// to whatever the process inherited. An empty string is the SDK's "no DSN"
+	// and stops the fallback.
+	it('reports nowhere when the build was given no DSN, whatever the process inherited', async () => {
+		vi.stubEnv('SENTRY_DSN', 'https://examplePublicKey@o0.ingest.sentry.io/1');
+		expect((await initOptions()).dsn).toBe('');
 	});
 
 	// MANKUNKU-1V: `vite preview` (and Playwright's web server, which runs it) is

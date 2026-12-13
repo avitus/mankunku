@@ -6335,3 +6335,44 @@ Andy asked: open a PR from dev to main, handle all review comments, merge when d
 ## 2026-12-10 — Repository maintenance
 
 The admin roster now recovers from an inspection timeout, and refreshed sessions preserve the SDK's private cache policy. The maintenance record covers browser coverage, database checks, Sentry dispositions, dependency constraints and merged-branch recovery. [Audit](../docs/maintenance/2026-12-10-audit.md)
+
+## 2026-12-12 — Up to the Seventh: a tongue with no level evidence
+
+- **Asked:** a flagged take ("Articulation missed"), D4 · D4 · E4 · G4 saved as D4 · E4 · G4, 3 of 4, 0.737. Diagnose, fix, add to the audio regression suite.
+- **Cause:** the tongue damped the reed and never stopped the note. Fundamental up 1 dB, `rmsMin` flat, no frame lost, `shapeBreak` 0.987. The partials from the 4th up fell 10–25 dB from 0.84 s and returned at 1.09 s. The timbre tier's 600–2000 Hz share did not move because the 3rd partial rose as the others fell (lift 2.96 against 4.25).
+- **Fix:** `upperRms` (1.5–5 kHz window level) in `detectFrame`, and a seventh re-articulation tier: ≥ 10 dB under the note's own bright level, ≥ 9 dB back within 0.3 s, full-band `rms` ≥ 0.9× throughout and ≤ 1.3× at the return.
+- **Evidence:** real-pipeline survey of 58 + 14 recordings, both clocks. This take 13.5 / 11.6 at ×1.16; nearest level-held V 5.5 / 6.8. With and without the field, `findReArticulations` differs on this take only (288 comparisons). Tier and take tests were red before the tier existed; the measure's tests were checked by mutation (high-pass stages set to 0).
+- **Result:** 4 of 4 on the WAV in both time bases, second D at 1.05 s. The saved-readings path still shows the miss (old exports carry no `upperRms`).
+- **Infrastructure:** three of four test VMs were unusable (one with dead DNS, two with full disks). Ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev. Release PR #324 merged while the suite ran, so this commit is not in it and is not on production.
+
+## 2026-12-12 — Opus 5.5 and GPT-6.3 Astra
+
+Andy asked: upgrade Opus 4.8 to 5.5 and GPT Astra to 6.3. Fable 5.2 stays the primary PDF reader.
+
+- **Opus 5.5 always thinks, and thinking spends `max_tokens`.** The later-header cap (1024) and the docs-chat cap (1024) were sized for a model that did not think; both are 4096 now. Effort is explicit because its default is `medium`: low for headers and chat, medium for line fallbacks and rereads.
+- **Docs chat** shares `ANTHROPIC_MODEL`, so it moved too. It now explains a safety decline instead of leaving an empty reply.
+- **GPT-6.3 Astra** is a model-ID swap per OpenAI's migration guide. `PDF_IMPORT_SYSTEM_MODEL=gpt-6.2-astra` no longer matches and would fall back to Fable.
+- **Live check:** one Fly Me to the Moon line through Opus 5.5 at medium took 3.7 s and matched the print, notes and ties. That is one clean line, not an accuracy evaluation.
+- **Not checked live:** GPT-6.3 Astra (no local OpenAI key).
+
+## 2026-12-12 — PDF import: bar-opening chords read as the last beat of the bar before
+
+Andy imported Silent Night Reharm (Bb), a 3/4 Sibelius chart, and chords meant for beat 1 appeared on beat 3 of the previous bar.
+
+- **Cause:** not the meter. The importer files a chord by the left edge of its text. Sibelius sets the symbol left of its note, so five bar-opening chords (Bm7, Dmaj7, G#7, G#ø7, Gm6) start 2–20 px before their barline at interline 20. Each was filed in the bar before and rounded to its last half beat.
+- **Same bug elsewhere:** Do Nothing Till You Hear From Me had eight such chords (one 37 px out, and on its seventh line the error ran through every bar) and Donna Lee one. Neither is in the nine-chart MuseScore corpus, which is why it went unseen.
+- **Fix:** `opensNextBar` in `pdf-system-assemble.ts`. A chord within 2.25 interlines of the barline and past the last half beat opens the next bar, unless a detected notehead of its own bar lies at or right of it, another chord already holds the next downbeat, or the bar ends the line.
+- **Evidence:** three new tests failed before the fix (two on Silent Night's measured numbers, one on the real Do Nothing and Donna Lee fixtures); four guard tests pin what must not move. The nine-chart corpus evaluation passes. Silent Night assembled from the real browser extraction puts every bar-opening chord on beat 1.
+- **Mid-bar chords stay as printed (Andy, 2026-12-12):** the four mid-bar chords (A7 three times, Bm7) are printed over the eighth note and import on the and of 2. I asked whether he meant beat 3; he chose to keep them as printed.
+- **Environment:** the `mankunku-tests` Colima VM's disk is full (102 images, 42 GB), so the sandbox ran on `mankunku-pdf-accuracy`. I deleted nothing there.
+- **Where it is:** on dev, pushed after release PR #324 merged, so it is not in that release and not on production. At Andy's request the push also carried the neighbor session's model upgrade (Opus 5.5 and GPT-6.3 Astra, cherry-picked from `claude/pdf-import-model-8677dc`), which sits under this commit.
+
+## 2026-12-12 — Deep Practice: near-misses count half toward the sheet
+
+- **Report (Andy):** in the recommended Deep Practice after Daily, the sheet arrives sooner than he wants; he is often close and only needs another try.
+- **Cause:** the 2026-10-13 bound counted every below-gold turn as one miss, so 93 · 92 · 94 brought the sheet exactly as 78 · 80 · 77 did.
+- **Decision (Andy's pick of three options):** a turn at `KEY_PROFICIENT_THRESHOLD` (0.90) or better counts half a miss; the sheet still comes at three. Three turns at 75–80% bring it as before, near-misses take six. Declined: a flat count of four (slows the 75–80% loop the rule exists for) and "improving turns are free" (a 94 after a 93 counts; a seesaw is hard to predict while playing).
+- **Left alone:** the under-50% and last-two-average triggers, the memory turn after every sheet triple, and the sheet/memory alternation until a gold once the count has been reached.
+- **Change:** `deepReveal` sums weighted misses (`DEEP_RESCUE_MISSES` 3, `DEEP_NEAR_MISS_WEIGHT` 0.5). Tests in `notation-reveal.test.ts` were red first: six near-misses in both Deep entries, a mixed run, the 0.899999 boundary, and the gold-reset sequence re-derived.
+- **Infrastructure:** every Colima VM was stopped; ran on `colima-mankunku-lick-library`.

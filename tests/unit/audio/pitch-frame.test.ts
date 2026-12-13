@@ -10,6 +10,7 @@ import {
 	WEAK_CLARITY_FLOOR,
 	measureShapeBreak,
 	measureTimbre,
+	measureUpperBandRms,
 	isOctaveUpLock,
 	isTwelfthUpLock,
 } from '$lib/audio/pitch-frame';
@@ -926,5 +927,82 @@ describe('isOctaveUpLock above 370 Hz — a lock at the top of the lower registe
 		const lock = detectFrame(lockedAb3(), 0, makeMockDetector(415.3, 0.9) as any, null, { sampleRate });
 		expect(lock.reading!.midi).toBe(68);
 		expect(lock.reading!.octaveUp).toBe(true);
+	});
+});
+
+/**
+ * The upper-partial level: what a tongue that only damps the reed moves
+ * (2026-12-12 Up to the Seventh). Read from the band, not from the pitch pick.
+ */
+describe('measureUpperBandRms', () => {
+	const sampleRate = 44100;
+	const f0 = 296.2; // D4, the take's pitch
+
+	/** A D4 whose partials from the 4th up (1.18 kHz and above) are scaled by `upper`. */
+	function d4(upper: number, extra?: (i: number) => number): Float32Array {
+		const amps = [0.75, 0.2, 0.15, 0.2, 0.07, 0.1, 0.1, 0.04, 0.08, 0.03];
+		const buf = new Float32Array(4096);
+		for (let i = 0; i < buf.length; i++) {
+			const t = i / sampleRate;
+			let s = 0;
+			amps.forEach((a, k) => {
+				const f = f0 * (k + 1);
+				s += (f >= 1000 ? a * upper : a) * Math.sin(2 * Math.PI * f * t);
+			});
+			buf[i] = 0.5 * s + (extra?.(i) ?? 0);
+		}
+		return buf;
+	}
+
+	it('reads the partials above 1.5 kHz and none of the fundamental', () => {
+		const tone = new Float32Array(4096);
+		const withPartial = new Float32Array(4096);
+		for (let i = 0; i < tone.length; i++) {
+			const t = i / sampleRate;
+			tone[i] = 0.5 * Math.sin(2 * Math.PI * f0 * t);
+			withPartial[i] = tone[i] + 0.05 * Math.sin(2 * Math.PI * 2400 * t);
+		}
+		// A half-scale fundamental alone leaves the band 60 dB down.
+		expect(measureUpperBandRms(tone, sampleRate)!).toBeLessThan(0.0005);
+		// A 2.4 kHz partial at 0.05 reads near its own RMS: the skirts of the
+		// two cascades meet mid-band and cost it about 3 dB.
+		const level = measureUpperBandRms(withPartial, sampleRate)!;
+		expect(level).toBeGreaterThan((0.05 / Math.SQRT2) * 0.65);
+		expect(level).toBeLessThan((0.05 / Math.SQRT2) * 0.85);
+	});
+
+	it('falls with the upper partials while the low ones hold', () => {
+		const bright = measureUpperBandRms(d4(1), sampleRate)!;
+		const damped = measureUpperBandRms(d4(0.1), sampleRate)!;
+		// The 4th partial and up fell 20 dB; the 3rd (888 Hz) held, under the band.
+		expect(20 * Math.log10(bright / damped)).toBeGreaterThan(15);
+	});
+
+	it('a ride burst above the band adds almost nothing', () => {
+		const clean = measureUpperBandRms(d4(0.1), sampleRate)!;
+		const ridden = measureUpperBandRms(
+			d4(0.1, (i) => 0.1 * Math.sin((2 * Math.PI * 8000 * i) / sampleRate)),
+			sampleRate
+		)!;
+		expect(ridden).toBeLessThan(clean * 1.1);
+	});
+
+	it('returns null on a window too short to settle the filters', () => {
+		expect(measureUpperBandRms(new Float32Array(128), sampleRate)).toBeNull();
+	});
+
+	it('detectFrame stamps the level on confident readings only', () => {
+		const confident = detectFrame(d4(1), 0, makeMockDetector(f0, 0.95) as any, null, { sampleRate });
+		expect(confident.reading!.upperRms).toBeCloseTo(measureUpperBandRms(d4(1), sampleRate)!, 10);
+		const weak = detectFrame(d4(1), 0, makeMockDetector(f0, 0.7) as any, null, { sampleRate });
+		expect(weak.reading).toBeNull();
+		expect(weak.weakReading!.upperRms).toBeUndefined();
+	});
+
+	it('reads the same level under either window anchor', () => {
+		const det = makeMockDetector(f0, 0.95);
+		const fromStart = detectFrame(d4(0.4), 1.0, det as any, null, { sampleRate }).reading!;
+		const fromEnd = detectFrame(d4(0.4), 1.1, det as any, null, { sampleRate, windowAnchor: 'end' }).reading!;
+		expect(fromEnd.upperRms).toBe(fromStart.upperRms);
 	});
 });

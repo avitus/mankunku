@@ -80,6 +80,18 @@ export interface PitchReading {
 	 */
 	bandRmsMin?: number;
 	/**
+	 * RMS of the window's UPPER_BAND_HP_HZ–5000 Hz band: the level of the
+	 * upper partials, read from the band with no reference to the pitch pick
+	 * (see `measureUpperBandRms`). A tongue that touches the reed without
+	 * stopping the note damps exactly these and leaves the fundamental alone,
+	 * so `rms`, `rmsMin` and `bandRmsMin` — all carried by the low partials —
+	 * never move: the 2026-12-12 Up to the Seventh D4 fell 13 dB here for a
+	 * quarter of a second while its full-band level rose. Optional so readings
+	 * restored from pre-2026-12-12 diagnostic JSON (which lack it) simply skip
+	 * the segmenter's damped-reed pass.
+	 */
+	upperRms?: number;
+	/**
 	 * Lowest short-time period-to-period waveform similarity inside the
 	 * analysis window (0–1; ~0.99 on a steady reed tone). See
 	 * `measureShapeBreak`. This is the only reading-level signal that sees a
@@ -287,6 +299,52 @@ function measureBandRmsMin(buffer: Float32Array, sampleRate: number): number | n
 	}
 	if (minSpanEnergy === Infinity) return null;
 	return Math.sqrt(minSpanEnergy / (RMS_MIN_SPAN_BLOCKS * RMS_MIN_BLOCK_SIZE));
+}
+
+/**
+ * `upperRms` band (see the field doc and `measureUpperBandRms`).
+ *
+ * The high-pass sits above the low partials that carry a reed note's level
+ * and cascades three times, so a fundamental two octaves under it is 80 dB
+ * down and cannot hold the band up while the partials above are damped. On
+ * the 2026-12-12 D4 (296 Hz) the 3rd partial ROSE 3 dB through the touch;
+ * at 888 Hz it reads 28 dB down here. The measured dip is the same with the
+ * corner at 1.5 kHz or 2 kHz (13.4 dB) and shallower at 1 kHz (10.1 dB,
+ * the 3rd partial leaking in). The top is `bandRmsMin`'s low-pass, an
+ * octave under the hi-hat's corner, for the same reason: a click can add
+ * nothing here.
+ */
+const UPPER_BAND_HP_HZ = 1500;
+const UPPER_BAND_HP_STAGES = 3;
+
+/** Scratch for the band-passed copy `measureUpperBandRms` filters in place. */
+let upperScratch = new Float32Array(0);
+
+/**
+ * RMS of the UPPER_BAND_HP_HZ–BAND_RMS_LP_HZ band of `buffer`: the level of
+ * the upper partials over the whole window. The first block is dropped while
+ * the filters settle from zero state, as in `measureBandRmsMin`. The two
+ * cascades' skirts meet mid-band, so a partial there reads about 3 dB under
+ * its own RMS; the segmenter only ever compares the level with itself.
+ * Returns null when nothing is left after the settling block.
+ */
+export function measureUpperBandRms(buffer: Float32Array, sampleRate: number): number | null {
+	const len = buffer.length;
+	if (len <= RMS_MIN_BLOCK_SIZE) return null;
+	if (upperScratch.length < len) upperScratch = new Float32Array(len);
+	const work = upperScratch;
+	work.set(buffer.subarray(0, len));
+
+	for (let s = 0; s < UPPER_BAND_HP_STAGES; s++) {
+		biquadInPlace(work, len, sampleRate, UPPER_BAND_HP_HZ, 'hp');
+	}
+	for (let s = 0; s < BAND_RMS_LP_STAGES; s++) {
+		biquadInPlace(work, len, sampleRate, BAND_RMS_LP_HZ, 'lp');
+	}
+
+	let energy = 0;
+	for (let i = RMS_MIN_BLOCK_SIZE; i < len; i++) energy += work[i] * work[i];
+	return Math.sqrt(energy / (len - RMS_MIN_BLOCK_SIZE));
 }
 
 /**
@@ -1241,6 +1299,8 @@ export function detectFrame(
 	reading.analysisWindowSeconds = buffer.length / opts.sampleRate;
 	const bandRmsMin = measureBandRmsMin(buffer, opts.sampleRate);
 	if (bandRmsMin !== null) reading.bandRmsMin = bandRmsMin;
+	const upperRms = measureUpperBandRms(buffer, opts.sampleRate);
+	if (upperRms !== null) reading.upperRms = upperRms;
 	const shape = measureShapeBreak(buffer, frequency, opts.sampleRate);
 	if (shape) {
 		reading.shapeBreak = shape.value;
