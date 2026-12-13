@@ -13,8 +13,62 @@ parameters:
   omr-changed:
     type: boolean
     default: false
+  # Set by hand, never by the path filter (declared in config.yml too):
+  #   circleci run trigger --branch dev --parameter full-e2e=true
+  # runs the branch's e2e jobs as main runs them. See the `e2e-scope` command.
+  full-e2e:
+    type: boolean
+    default: false
 
 commands:
+  e2e-scope:
+    description: >-
+      Decide how much of the two e2e suites this run covers and say so to the
+      steps after it. A full run is every spec, with the real-time tests in
+      Chromium and WebKit: main, a run triggered with the `full-e2e` pipeline
+      parameter, or a head commit whose message holds `[full e2e]`. Any other
+      run is the specs the change reaches, with the real-time tests in
+      Chromium alone. A WebKit-only or organ-only regression in a take (22
+      specs play the organ on WebKit) therefore shows on main, or in a full
+      run asked for before a release, not on each push.
+    steps:
+      - run:
+          name: Decide the e2e scope
+          command: |
+            full=false
+            if [ "${CIRCLE_BRANCH:-}" = main ] || [ "<< pipeline.parameters.full-e2e >>" = true ]; then full=true; fi
+            # The Playwright image has no git; main and the parameter still decide there.
+            if { git log -1 --pretty=%B 2>/dev/null || true; } | grep -qF '[full e2e]'; then full=true; fi
+            if [ "$full" = true ]; then
+              echo 'export E2E_RUN_TESTS=all' >> "$BASH_ENV"
+              echo 'export E2E_REALTIME_PROJECTS="--project=chromium --project=webkit"' >> "$BASH_ENV"
+            else
+              echo 'export E2E_RUN_TESTS=impacted' >> "$BASH_ENV"
+              echo 'export E2E_REALTIME_PROJECTS="--project=chromium"' >> "$BASH_ENV"
+            fi
+            echo "Full e2e run: $full"
+            # Evidence for the worker counts below (PLAYWRIGHT_WORKERS).
+            echo "CPUs: $(nproc 2>/dev/null || echo unknown); cgroup cpu.max: $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo unknown)"
+
+  halt-unless-selected:
+    description: >-
+      End the job, green, when the change selects no test of the suite, before
+      it installs and builds anything. Most pushes select no real-time test.
+    parameters:
+      suite:
+        type: string
+    steps:
+      - run:
+          name: Stop early when no test is selected
+          command: |
+            selected="$(circleci testsuite list-tests "<< parameters.suite >>" --analyze-tests=none --run-tests="$E2E_RUN_TESTS")"
+            if printf '%s\n' "$selected" | grep -q '\.spec\.ts$'; then
+              echo "Selected $(printf '%s\n' "$selected" | grep -c '\.spec\.ts$') spec file(s)."
+            else
+              echo "No test of \"<< parameters.suite >>\" is selected for this change."
+              circleci-agent step halt
+            fi
+
   install-supabase-cli:
     steps:
       - run:
@@ -103,8 +157,18 @@ jobs:
       - image: cimg/base:current
     steps:
       - checkout
+      - e2e-scope
       # Same flags as the e2e job's run, so the selection matches.
-      - run: circleci testsuite list-tests "e2e tests" --key=e2e-tests-parallelism --analyze-tests=none
+      - run: circleci testsuite list-tests "e2e tests" --key=e2e-tests-parallelism --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
+
+  list-e2e-realtime-tests:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - checkout
+      - e2e-scope
+      # Same flags as the e2e-realtime job's run, so the selection matches.
+      - run: circleci testsuite list-tests "e2e realtime tests" --key=e2e-realtime-tests-parallelism --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
 
   test:
     docker:
@@ -130,8 +194,8 @@ jobs:
           # JUnit report, uploaded by the suite's store-test-results option.
           # Impact analysis collects coverage after every test and runs
           # single-threaded (10+ min locally for the full suite), so it is
-          # unit-analysis's job on main, not this one's: build and deploy
-          # wait on this job.
+          # unit-analysis's job, not this one's: build and deploy wait on
+          # this job.
           command: circleci testsuite run "unit tests" --analyze-tests=none
       - run:
           name: Test the atomic-release deploy script
@@ -140,8 +204,13 @@ jobs:
             if [ "${CIRCLE_NODE_INDEX:-0}" = 0 ]; then npm run test:deploy; fi
 
   unit-analysis:
-    # Refreshes the unit-test impact data on main, for the test files that
-    # changes since the last analysis touched. Nothing waits on it.
+    # Refreshes the unit-test impact data on main and dev, for the test files
+    # that changes since the last analysis touched. Nothing waits on it. It
+    # runs after `test` has passed: selection compares a change with the data
+    # stored here, so refreshing it before or beside the tests would let a
+    # push find nothing changed and skip the very tests it reaches, and a
+    # failed change is selected again on the next push because nothing was
+    # refreshed. The flag is explicit: on a branch the default is no analysis.
     docker:
       - image: cimg/node:26.5.1
     steps:
@@ -155,7 +224,7 @@ jobs:
           command: npm ci
       - run:
           name: Analyze impacted unit tests
-          command: circleci testsuite run "unit tests" --run-tests=none
+          command: circleci testsuite run "unit tests" --run-tests=none --analyze-tests=impacted
 
   omr-test:
     # Hermetic OMR (Python) suite only: `uv sync --frozen` installs the base
@@ -235,14 +304,16 @@ jobs:
     # bump it with the lockfile, or the browsers won't match the runner.
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
-    # The pipeline's critical path. Each node builds the app once (~90s);
-    # that duplication is deliberate. Reusing the `build` job's output
-    # instead would serialize build → e2e and end up SLOWER, and `build`
-    # only runs on main anyway. Dynamic parallelism sizes the job; this is
-    # the fallback.
+    # Each node builds the app once (~90s); that duplication is deliberate.
+    # Reusing the `build` job's output instead would serialize build → e2e
+    # and end up SLOWER, and `build` only runs on main anyway. Dynamic
+    # parallelism sizes the job; this is the fallback.
     parallelism: 6
     steps:
       - checkout
+      - e2e-scope
+      - halt-unless-selected:
+          suite: e2e tests
       - serve-e2e-app
       - run:
           name: Run Playwright E2E (all browsers, split by file)
@@ -253,7 +324,12 @@ jobs:
           # off the deploy path, hence --analyze-tests=none even on main.
           environment:
             PLAYWRIGHT_REUSE_SERVER: '1'
-          command: circleci testsuite run "e2e tests" --analyze-tests=none
+            # Three workers on a node the API reports as `large` (4 vCPU):
+            # two until 2026-12-12. WebKit stays at one (playwright.config.ts).
+            # The real-time tests are not in this job, so nothing here
+            # measures playback timing.
+            PLAYWRIGHT_WORKERS: '3'
+          command: circleci testsuite run "e2e tests" --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
       - store_artifacts:
           # Surface the HTML report and any captured traces/videos/screenshots
           # — the Firefox console-error capture is the whole point of this job.
@@ -263,10 +339,60 @@ jobs:
           path: test-results
           destination: test-results
 
+  e2e-realtime:
+    # The tests that play a take on the real audio clock: the "e2e realtime
+    # tests" suite. On a branch they run only when a file they depend on
+    # changed, in Chromium; on main (and in a `full-e2e` run) all of them
+    # run, in Chromium and WebKit, and deploy waits for them. Two workers, as
+    # these tests always had: they measure playback timing, and a third
+    # worker would compete for the CPU the audio clock needs.
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.65.2-noble
+    # Used only when dynamic parallelism cannot size the job.
+    parallelism: 6
+    steps:
+      - checkout
+      - e2e-scope
+      - halt-unless-selected:
+          suite: e2e realtime tests
+      - serve-e2e-app
+      - run:
+          name: Run the real-time audio tests
+          environment:
+            PLAYWRIGHT_REUSE_SERVER: '1'
+          command: circleci testsuite run "e2e realtime tests" --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
+      - store_artifacts:
+          path: playwright-report
+          destination: playwright-report
+      - store_artifacts:
+          path: test-results
+          destination: test-results
+
+  e2e-realtime-analysis:
+    # Refreshes the real-time suite's impact data on main and dev, after its
+    # tests have passed (see unit-analysis for why after). No browser: the
+    # suite's `analysis` command builds the app with sourcemaps and reads the
+    # map off the build (scripts/e2e-realtime-impact.mjs).
+    docker:
+      - image: cimg/node:26.5.1
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - deps-v1-{{ checksum "package-lock.json" }}
+            - deps-v1-
+      - run:
+          name: Install dependencies
+          command: npm ci
+      - run:
+          name: Map the real-time tests to the files they depend on
+          command: circleci testsuite run "e2e realtime tests" --run-tests=none --analyze-tests=impacted
+
   e2e-analysis:
-    # Refreshes the e2e impact data on main: Chromium coverage per test, from
-    # a sourcemapped build (tests/e2e/fixtures/circleci-coverage.ts), for the
-    # spec files changes since the last analysis touched. Nothing waits on it.
+    # Refreshes the e2e impact data on main and dev: Chromium coverage per
+    # test, from a sourcemapped build (tests/e2e/fixtures/circleci-coverage.ts),
+    # for the spec files changes since the last analysis touched. Nothing
+    # waits on it, and it runs after `e2e` has passed (see unit-analysis).
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
@@ -277,7 +403,7 @@ jobs:
           name: Analyze impacted e2e tests
           environment:
             PLAYWRIGHT_REUSE_SERVER: '1'
-          command: circleci testsuite run "e2e tests" --run-tests=none
+          command: circleci testsuite run "e2e tests" --run-tests=none --analyze-tests=impacted
 
   db-test:
     machine:
@@ -490,14 +616,29 @@ workflows:
           # on `test` so feedback comes faster; both jobs run in parallel.
           requires:
             - list-e2e-tests
+      - list-e2e-realtime-tests
+      - e2e-realtime:
+          requires:
+            - list-e2e-realtime-tests
+      # Impact data is refreshed on dev as well as main: see test-suites.yml.
       - unit-analysis:
+          requires:
+            - test
           filters:
             branches:
-              only: main
+              only: [main, dev]
       - e2e-analysis:
+          requires:
+            - e2e
           filters:
             branches:
-              only: main
+              only: [main, dev]
+      - e2e-realtime-analysis:
+          requires:
+            - e2e-realtime
+          filters:
+            branches:
+              only: [main, dev]
       - build:
           requires:
             - test
@@ -521,11 +662,13 @@ workflows:
           # db-migrate already implies build; listing both is redundant
           # but keeps the dependency graph self-explanatory at a glance.
           # E2E gates deploy too — a Firefox/WebKit regression should not
-          # ship to production.
+          # ship to production. On main e2e-realtime runs every real-time
+          # test in Chromium and WebKit.
           requires:
             - build
             - db-migrate
             - e2e
+            - e2e-realtime
           filters:
             branches:
               only: main
@@ -564,4 +707,16 @@ experimental:
       # e2e test time (88 → 217 min across nodes); at 10 the job sat at ~16 min
       # even with the listening spec split into balanced files.
       max: 14
-      target: 3m
+      # Test time per node, which three workers get through in a third of it.
+      # 6m, not 3m, since 2026-12-12: a node spends ~1.5 min installing and
+      # building before its first test, so a small selection spread over
+      # one-minute nodes paid more for the builds than for the tests.
+      target: 6m
+    e2e-realtime:
+      key: e2e-realtime-tests-parallelism
+      min: 1
+      # A full run in both engines was 347 test-minutes on 2026-12-12: at 20
+      # nodes of two workers, under nine minutes of takes a node.
+      max: 20
+      # Two workers: about four minutes of wall clock a node.
+      target: 8m

@@ -6473,3 +6473,13 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Seen, not checked:** the runner resets coverage before each test, so code that runs only in a `beforeAll` may be missing from a file's impact map.
 - **Infrastructure:** ran on `colima-mankunku-lick-library`, beside another session's e2e run.
 
+## 2026-12-12 — Shortening the test cycle: e2e was 37 minutes
+
+- **Ask (Andy):** "What can we do to speed up the tests?", then "Implement all 5 options. I want to shorten the testing cycle as much as possible."
+- **Measured first.** Unit job 2 min. E2E job 36–37 min on 14 nodes, up from 6 in October: 470 test-minutes a run, 347 of them Musicality takes on the real audio clock (Chromium and WebKit; Firefox already skipped in CI). E2E used about 500k credits in 30 days. No dev run had been under 10 minutes since 2026-11-15: impact selection chose all 172 specs every time. A segmenter-only commit maps to 57 specs, none Musicality, and still ran everything.
+- **Cause of the full runs:** selection compares file hashes with those stored at the last analysis; analysis ran on main only; dev always differed on a full-test-run path. CircleCI's docs give the cure for a long-lived branch: analyse there too.
+- **Changes:** analysis on dev (after the tests, not beside them); a real-time suite and job with their own narrow full-run paths and a computed impact map; WebKit takes on main and on `full-e2e` runs only; three workers in the `e2e` job; the two two-take guide tests split into one test a take; a job that selects nothing halts before installing.
+- **What I did not do in option 2:** shorten any single take. The other long tests are one full take each, and playing the take to the end is what they check (the WebKit late-take spikes were at bars 22, 39 and 48). Cutting them is a call about which witnesses matter, and that is Andy's.
+- **Cost stated to Andy and accepted:** organ and WebKit takes are no longer seen on each push.
+- **Verified locally:** selection probes (above, in MEMORY.md); build-tooling unit tests in the sandbox; the split specs in the sandbox on Chromium and WebKit. CI results follow in the next entry.
+

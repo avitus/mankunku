@@ -8,6 +8,14 @@ version: 2.1
 # project settings (Project Settings -> Advanced -> Enable dynamic config).
 setup: true
 
+# Declared here because a pipeline parameter given at trigger time must exist
+# in the setup config; continue-config.yml declares it again and uses it:
+#   circleci run trigger --branch dev --parameter full-e2e=true
+parameters:
+  full-e2e:
+    type: boolean
+    default: false
+
 orbs:
   path-filtering: circleci/path-filtering@3.0.0
 

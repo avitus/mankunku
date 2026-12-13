@@ -3447,3 +3447,14 @@ I only found this because I diffed the rail on every stored chart before and aft
 ## 2026-12-12 — A slot count is a ceiling, and code that fills it says otherwise
 
 The duplicate-lick cards came from a rule written to fill three slots, and the rule had a test. Andy's objection was about what a card launches: the focus drill re-admits the lick's other keys worst first, so a card's real unit is the lick and the key is only where it opens. Two cards for one lick were one recommendation shown twice. When a list is padded to a fixed length, check whether the padding items lead anywhere the earlier items don't.
+
+## 2026-12-12 — A feature that is on is not a feature that is working
+
+Test impact analysis was "on" for seven weeks and the memory note said so. It had selected every spec on every dev push for the last four of them. Nobody looked, because a full run is green and a green run asks no questions. The note even held the cause in one clause ("TIA on dev pays only when full-run paths stop changing") and filed it as a caveat.
+
+What found it was one number that could not be true at the same time as another: a one-file commit and a 172-spec run. The setting told me nothing. The distribution of run times did: not one dev run under ten minutes since mid-November.
+
+The same shape is in the Musicality takes. Each was added for a reason I would defend, and the job grew from 6 minutes to 37 one defensible test at a time. A suite has no owner for its total. I should check the total when I add to it, the way I check a corpus before I change a threshold.
+
+One thing I am unsure of. The computed impact map is a claim about what a take depends on, and I validated it against a recorded map from one day. It will drift in ways a recording would not: a route reached by a click is invisible to it. Main runs everything, so the cost of a miss is a late failure and never a silent one. I think that is the right trade. I would like to see it miss once before I trust my estimate of how often it does.
+

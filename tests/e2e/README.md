@@ -109,7 +109,30 @@ private container paths) and the sourcemap flag, then copies the result files
 back for the CLI. Inside CircleCI or an existing Mankunku sandbox it invokes
 Playwright directly, so CI needs no nested Docker daemon.
 
-CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis).
+CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis). The impact data is refreshed on `main` and `dev`, each time after the tests have passed.
+
+### Real-time audio tests
+
+A test that plays a take on the real audio clock calls `requireRealtimeAudio(page)` first (`fixtures/realtime-audio.ts`). Those tests are a suite of their own, `e2e realtime tests`, run by the `e2e-realtime` job:
+
+| Run | Which real-time tests | Engines |
+|---|---|---|
+| A push to a branch | Only the specs the change reaches | Chromium |
+| `main`, before deploy | All | Chromium and WebKit |
+| A full run on a branch | All | Chromium and WebKit |
+
+The `e2e` job sets `E2E_REALTIME=skip`, so the same tests skip there. A local `npm run test:e2e` sets nothing and runs every test; `E2E_REALTIME=skip npm run test:e2e` leaves the takes out.
+
+Ask for a full run on a branch before a release, either way:
+
+```sh
+circleci run trigger --branch dev --parameter full-e2e=true
+git commit --allow-empty -m 'test: full e2e run [full e2e]' && git push origin HEAD:dev
+```
+
+Until then an organ-only or WebKit-only regression in a take is not seen: 22 specs play the organ only in their WebKit run.
+
+A new real-time test must call `requireRealtimeAudio`, or it runs on every push in the `e2e` job. Keep one take to a test: two takes played back to back in one test set the floor under the whole job (`musicality-keys-answer.spec.ts` was nine and a half minutes until its two bands became two tests).
 
 ## Coverage
 

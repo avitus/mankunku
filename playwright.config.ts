@@ -29,6 +29,9 @@ export default defineConfig({
 	fullyParallel: true,
 	forbidOnly: isCI,
 	retries: isCI ? 2 : 0,
+	// Every run goes through scripts/test-sandbox.mjs, which passes --workers
+	// itself: two, or PLAYWRIGHT_WORKERS (three in CI's e2e job). This is
+	// only the value a direct invocation inside the sandbox would get.
 	workers: isCI ? 2 : undefined,
 	reporter: isCI
 		? [
@@ -43,7 +46,7 @@ export default defineConfig({
 	// parallel on one machine (plus abcjs SVG re-renders on every lead-sheet
 	// state change), individually-instant assertions intermittently exceed 5s
 	// under full-suite CPU contention. Local retries are 0, so a single slow
-	// poll fails the run — the CI boxes run 2 workers and never hit this.
+	// poll fails the run — the CI boxes run 2–3 workers and never hit this.
 	expect: { timeout: 10_000 },
 
 	use: {
@@ -105,11 +108,11 @@ export default defineConfig({
 		},
 		{
 			name: 'webkit',
-			// One WebKit at a time. On the 2-CPU boxes (CI, the sandbox) WebKit
-			// stops delivering requestAnimationFrame for seconds when a second
+			// One WebKit at a time. In CI and the 2-CPU sandbox WebKit stops
+			// delivering requestAnimationFrame for seconds when a second
 			// WebKit shares the CPUs, and every click waits two frames for
 			// "stable": tricks.spec.ts timed out on every attempt at two WebKit
-			// workers and never at one (2026-10-22). The other worker keeps
+			// workers and never at one (2026-10-22). The other workers keep
 			// running Chromium and Firefox beside it.
 			workers: 1,
 			use: {

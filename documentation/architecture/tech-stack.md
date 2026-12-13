@@ -130,16 +130,18 @@ Mankunku is a **local-first installable web app** with optional cloud sync:
 
 CI (CircleCI) is a dynamic setup pipeline: `.circleci/config.yml` path-filters into
 `.circleci/continue-config.yml`. The job graph is `test` → `build` → `db-migrate`,
-with `deploy` requiring `build`, `db-migrate` **and** `e2e`; `e2e` waits only on
-its `list-e2e-tests` job, so it runs in parallel with `test` rather than after it.
-Only `build`, `db-migrate`, `deploy` and the non-blocking `unit-analysis` /
-`e2e-analysis` jobs are branch-filtered to `main` — `test` and `e2e` run on every
+with `deploy` requiring `build`, `db-migrate`, `e2e` **and** `e2e-realtime`; each e2e job
+waits only on its `list-*-tests` job, so it runs in parallel with `test` rather than after it.
+`build`, `db-migrate` and `deploy` are branch-filtered to `main`, and the non-blocking
+analysis jobs to `main` and `dev` — `test`, `e2e` and `e2e-realtime` run on every
 push to every branch (`test` also runs `npm run test:deploy`, the release-script
 suite). Both run through CircleCI Smarter Testing (`.circleci/test-suites.yml`):
 the `list-*-tests` jobs pick the test files (only those a change reaches, on
 branches) and size the next job by dynamic parallelism, files are split
-dynamically, and failed files re-run automatically; the two analysis jobs
-refresh the impact data on `main`. Two path-filtered workflows sit beside it: `nginx-deploy`
+dynamically, and failed files re-run automatically; the analysis jobs
+refresh the impact data on `main` and `dev`, after the tests have passed. `e2e-realtime` holds the tests that play a
+take on the real audio clock: a branch runs only those a change reaches, in Chromium, and `main` runs all of
+them in Chromium and WebKit. Two path-filtered workflows sit beside it: `nginx-deploy`
 fires only on `main` and only when a change lands under `nginx/`, `deploy/nginx/` or
 `.circleci/` (deliberately *not* `deploy/app/`), and `omr` runs the hermetic Python suite
 (`omr-test`: `uv sync --frozen`, ruff, pytest — no model downloads) when `omr/` or

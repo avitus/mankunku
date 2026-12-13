@@ -97,6 +97,16 @@ describe('Test sandbox snapshot and invocation', () => {
 			'xvfb-run', '-a', 'npx', 'playwright', 'test', '--workers=2', '--grep', pattern
 		]);
 	});
+	it('runs two workers unless PLAYWRIGHT_WORKERS names another count, and refuses anything but a count', () => {
+		expect(testCommand('e2e', [])).toContain('--workers=2');
+		expect(testCommand('e2e', [], {})).toContain('--workers=2');
+		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '' })).toContain('--workers=2');
+		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '3' })).toContain('--workers=3');
+		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '3' })).not.toContain('--workers=2');
+		for (const value of ['0', '-1', '50%', '3; rm -rf /', '100', ' 3']) {
+			expect(() => testCommand('e2e', [], { PLAYWRIGHT_WORKERS: value }), value).toThrow('PLAYWRIGHT_WORKERS');
+		}
+	});
 	it('selects artifact producers only through the isolated diagnostics config', () => {
 		expect(testCommand('diagnostics', ['record-omr-fixtures'])).toEqual([
 			'xvfb-run', '-a', 'npx', 'playwright', 'test', '--config=playwright.diagnostics.config.ts', 'record-omr-fixtures'
