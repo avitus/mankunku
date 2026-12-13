@@ -3423,3 +3423,9 @@ The DSN gate went leading space → missing slash, and would have gone on, becau
 What I'd keep: when a finding is an instance, name the mechanism before writing the fix, and if the general fix is blocked only by fear of a pinned behaviour, run the pin first.
 
 The other thing worth keeping is about evidence. Andy asked why "all" the security ratings say Partial coverage. Two of two that he had seen did. Reading the docs gave nothing; counting did: 253 public PRs sampled by creation date put the change at one day and showed it was independent of size. A provider's label is a claim about the provider's process, and the fastest way to understand it was to look at how the provider applies it to everyone else.
+
+## 2026-12-12 — A count made per part will not add up to the whole
+
+The five-dot bar came from asking each chord "how many beats long are you?" and rounding. The dots are not a property of the chord. They are the bar's beats, handed out to whichever chord is sounding on each. Asked that way there is nothing to round and the total cannot drift. The earlier fix in this file's history (a 1.5-bar segment given two full cells) was the same mistake one level up: width rounded per segment. Where a display divides a fixed whole among parts, derive each part's share from positions in the whole, never from the part's own size.
+
+The report said "5 beats instead of 4" and then "it actually only plays 5 beats". I read the second as a slip for four, checked the stored chart (four beats of harmony in the bar) and went on. Worth saying back to him plainly so a wrong reading surfaces.

@@ -11,11 +11,36 @@ const jamTune = {
 	}]
 };
 
+/** Chords only; bar 1 changes on beat 3 and again on the and of 4. */
+const chord = (root: string, quality: string, startOffset: number[], duration: number[]) =>
+	({ chord: { root, quality }, scaleId: 'major.mixolydian', startOffset, duration });
+const anticipationTune = { id: 'e2e-anticipation', title: 'Anticipated Chord', key: 'F', timeSignature: [4, 4],
+	tags: [], source: 'user', sections: [{ label: 'A', bars: 2, notes: [], harmony: [
+		chord('Bb', 'min7', [0, 1], [1, 2]), chord('Eb', '7', [1, 2], [3, 8]), chord('F', 'maj6', [7, 8], [9, 8])
+	] }] };
+
 test.beforeEach(async ({ page }) => {
 	await seedOnboardedAnonymous(page);
 	await seedTunes(page, [jamTune, { ...jamTune, id: 'e2e-long-jam', sections: [{ ...jamTune.sections[0], bars: 12,
-		harmony: [{ ...jamTune.sections[0].harmony[0], duration: [12, 1] }] }] }]);
+		harmony: [{ ...jamTune.sections[0].harmony[0], duration: [12, 1] }] }] }, anticipationTune]);
 	await seedStorage(page, { 'tune-practice-choruses': 2 });
+});
+
+// 2026-12-12, Nostalgia in Times Square: bar 11 of the solo chart (two beats,
+// a beat and a half, then a chord anticipated on the and of four) drew five
+// beat dots over four beats, because each chord rounded its own length.
+test('a bar whose chords change off the beat draws one dot per beat', async ({ page }) => {
+	await page.goto('/tunes/e2e-anticipation');
+	const bars = page.getByTestId('tune-chord-chart').locator('.tcc-bar');
+	await expect(bars).toHaveCount(2);
+	const dots = (bar: number) => bars.nth(bar).locator('.chord-cell').evaluateAll(cells =>
+		cells.map(cell => cell.querySelectorAll('.beat-dots > div').length));
+	expect(await dots(0)).toEqual([2, 2, 0]);
+	expect(await dots(1)).toEqual([4]);
+	// The dotless chord sits on the same line as its neighbours.
+	const tops = await bars.first().locator('.chord-symbol').evaluateAll(symbols =>
+		symbols.map(symbol => symbol.getBoundingClientRect().bottom));
+	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
 });
 
 test('both tune pages remember the last solo count across navigation and reload', async ({ page }) => {

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { chordChartCells, chordChartSymbol } from '$lib/ui/chord-chart-layout';
+import {
+	chordCellActiveBeat,
+	chordCellBeatCount,
+	chordChartCells,
+	chordChartSymbol
+} from '$lib/ui/chord-chart-layout';
 import type { HarmonicSegment } from '$lib/types/music';
 
 const FOUR_FOUR: [number, number] = [4, 4];
@@ -75,6 +80,71 @@ describe('chordChartCells', () => {
 		const cells = chordChartCells([seg], FOUR_FOUR);
 		expect(cells).toHaveLength(2);
 		expect(cells.every((c) => c.widthWeight === 1)).toBe(true);
+	});
+});
+
+/** A chord at an exact fraction of a whole note, as an imported chart stores it. */
+function chordAt(
+	startOffset: [number, number],
+	duration: [number, number],
+	root: HarmonicSegment['chord']['root'] = 'C'
+): HarmonicSegment {
+	return { chord: { root, quality: '7' }, scaleId: 'major.mixolydian', startOffset, duration };
+}
+
+describe('beat dots', () => {
+	// 2026-12-12, Nostalgia in Times Square. Bar 11 of the solo chart is
+	// Bb-7 for two beats, Eb7 for a beat and a half, and F anticipated on the
+	// and of four. Each cell rounded its own length to a dot count, so the
+	// bar drew 2 + 2 + 1 = five dots over four beats. A dot stands for a beat
+	// of the bar, and a beat belongs to the chord sounding on it, so the
+	// anticipated F has none.
+	const NOSTALGIA_BAR_11 = [
+		chordAt([0, 1], [1, 2], 'Bb'),
+		chordAt([1, 2], [3, 8], 'Eb'),
+		chordAt([7, 8], [1, 8], 'F')
+	];
+
+	test('Nostalgia in Times Square bar 11 draws four dots, none under the anticipated chord', () => {
+		const cells = chordChartCells(NOSTALGIA_BAR_11, FOUR_FOUR);
+		expect(cells.map((c) => c.durationBeats)).toEqual([2, 1.5, 0.5]);
+		expect(cells.map(chordCellBeatCount)).toEqual([2, 2, 0]);
+	});
+
+	test('a bar draws one dot per beat wherever its chords change', () => {
+		const eighths = (n: number): [number, number] => [n, 8];
+		for (let first = 1; first < 8; first++) {
+			for (let second = first + 1; second <= 8; second++) {
+				const harmony = [
+					chordAt(eighths(0), eighths(first)),
+					chordAt(eighths(first), eighths(second - first)),
+					...(second < 8 ? [chordAt(eighths(second), eighths(8 - second))] : [])
+				];
+				const dots = chordChartCells(harmony, FOUR_FOUR).map(chordCellBeatCount);
+				expect(dots.reduce((sum, n) => sum + n, 0), `changes at ${first}/8 and ${second}/8`).toBe(4);
+			}
+		}
+	});
+
+	test('chords that change on the beat keep one dot per beat of their length', () => {
+		const cells = chordChartCells([segment(0, 0.5), segment(0.5, 0.5, 'G'), segment(1, 1, 'F')], FOUR_FOUR);
+		expect(cells.map(chordCellBeatCount)).toEqual([2, 2, 4]);
+		expect(chordChartCells([chordAt([0, 1], [3, 8]), chordAt([3, 8], [3, 8])], [6, 8]).map(chordCellBeatCount))
+			.toEqual([3, 3]);
+	});
+
+	test('the lit dot is the beat of the bar that is sounding', () => {
+		const [bb, eb, f] = chordChartCells(NOSTALGIA_BAR_11, FOUR_FOUR);
+		expect([0, 0.9, 1, 1.99].map((beat) => chordCellActiveBeat(bb, beat))).toEqual([0, 0, 1, 1]);
+		expect([2, 2.5, 3, 3.49].map((beat) => chordCellActiveBeat(eb, beat))).toEqual([0, 0, 1, 1]);
+		// The F sounds from the and of four; beat four's dot is the Eb7's.
+		expect(chordCellActiveBeat(f, 3.75)).toBe(-1);
+	});
+
+	test('a chord entering off the beat lights nothing until its first beat arrives', () => {
+		const [, late] = chordChartCells([chordAt([0, 1], [3, 8]), chordAt([3, 8], [5, 8])], FOUR_FOUR);
+		expect(chordCellBeatCount(late)).toBe(2);
+		expect([1.5, 1.9, 2, 3.2].map((beat) => chordCellActiveBeat(late, beat))).toEqual([-1, -1, 0, 1]);
 	});
 });
 

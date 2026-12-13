@@ -6393,3 +6393,13 @@ Andy asked: open a PR from dev to main, handle every review comment, merge when 
 - **Left with Andy:** when to disable the previous Sentry client key (the new build must be live with events arriving, no release embedding the old key still wanted for rollback, older tabs reloaded or their gap accepted); whether docs chat and header reads want a token-based admission limit; main's non-blocking `unit-analysis` job failed on #324's merge.
 - **My slips:** a reply named the previous head because `git add -A . ':!test-results'` errors on an ignored path and broke the `&&` chain before the commit (corrected on the PR within minutes). I missed two architecture findings in one review body because I filtered the body for the file list; found them on the pre-merge pass and answered them.
 - **Infrastructure:** all Colima VMs were stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Solo chord chart: five beat dots in a four-beat bar
+
+- **Report (Andy):** Nostalgia in Times Square on production, bar 11 during solos shows five beats; the band plays four.
+- **Cause:** the solo chart draws beat dots per chord cell, and each cell rounded its own length (`Math.round(durationBeats)` in `ChordChart.svelte`). Bar 11 is Bb-7 for two beats, Eb7 for a beat and a half, and F anticipated on the and of four: 2 + 2 + 1 = 5. Read from the production row (read-only query); the stored chart is right, so nothing in the import or the playback changes.
+- **Fix:** `chordCellBeatCount` in `ui/chord-chart-layout.ts` counts the beats that fall inside the cell, so a bar's cells add up to its beats (2 + 2 + 0 here). `chordCellActiveBeat` lights the dot of the beat sounding, in the cell that holds it, so beat four's dot stays lit while the anticipated F takes the cell highlight. A dotless cell keeps the row's height, so its symbol stays on the line.
+- **Evidence:** unit tests red first on the old rounding ([2, 2, 1]), including every pair of eighth-note change points in a 4/4 bar summing to four; a browser test renders the bar on the tune desk and counts the dots.
+- **Scope:** the same component draws lick-practice chord rows. Chords there change on the beat, where the two rules agree; the lick bar-width e2e still counts 2 · 2 · 4.
+- **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev, pushed after release PR #325 merged (`147fd673`), so it is not in that release and not on production.
