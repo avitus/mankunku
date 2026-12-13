@@ -6458,3 +6458,18 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Docs:** user guide (which still said "a single Next card"), state reference, state-machines reference.
 - **Infrastructure:** Docker Desktop was down; ran on `colima-mankunku-lick-library`.
 - **Where it is:** on dev. Not on production.
+
+## 2026-12-12 — unit-analysis red on main: recorded-solo tests under call-count coverage
+
+- **Report (from the release session):** `unit-analysis` failed on the merges of PR #324 and PR #325 (jobs 5806, 5866), every failure a 60 s timeout.
+- **What the logs show:** four files, not one: `solo-follow-trial` (8 tests), `solo-listener` (1–2), and the `beforeAll` hooks of `keys-answer-guide` (60 s) and `solo-setups-trial` (120 s). Each job ran the whole 9-minute analysis three times (auto-rerun) before failing, 27–28 minutes.
+- **Why now:** the heavy tests were written between 2026-12-05 and 2026-12-11. The one main analysis in that time before #324 (job 5659) analysed 0 atoms; #324 analysed 393 and #325 417, these files among them for the first time.
+- **Cause:** CircleCI's collector starts precise coverage with `callCount: true`, and V8 runs no optimized code in that mode. Measured in the sandbox on the same tests: 0.42 s → 8.3 s, 0.50 s → 9.3 s, 3.0 s → 59.7 s, about 20×. These tests read a whole recorded solo through the pitch detector, 5–10 s each without coverage.
+- **Fix:** the four files join pitch-replay and recorder-baseline: `--exclude` on the suite's `analysis` command and an `include: true` rule each. No test changed. A longer timeout was the alternative; at 20× it adds over half an hour to each analysis that reaches them, and three of the files set their own timeouts. Making the tests share one reading would change tests written this week and still need the longer timeout.
+- **Cost:** none new on branches. These atoms had no impact data, so they were already selected on every build (134 s of the `test` job's 764 s on job 5868).
+- **Guard:** `circleci-analysis-exclusions.test.ts` (excluded files exist; each has its include rule). Red on a mutated config, three of three.
+- **Evidence:** the analysis command with the six exclusions, whole suite, in the sandbox: 657 files passed in 648 s, slowest test 31.6 s (`blues-drum-space`). Full unit suite: 663 files, 10,165 passed. `circleci testsuite doctor "unit tests"`: all checks passed, with Vitest routed into the sandbox by an `npx` shim.
+- **Not verified:** the hosted job. It runs on main only, so it stays red until the next dev→main merge, and only that build shows whether the impact data is written.
+- **Seen, not checked:** the runner resets coverage before each test, so code that runs only in a `beforeAll` may be missing from a file's impact map.
+- **Infrastructure:** ran on `colima-mankunku-lick-library`, beside another session's e2e run.
+

@@ -11,12 +11,23 @@ name: unit tests
 discover: find tests/unit tests/integration -name '*.test.ts' | sort
 run: npx vitest run --reporter=default --reporter=junit --outputFile.junit="<< outputs.junit >>" << test.atoms >>
 # Single pass over every atom: vite.config.ts swaps in CircleCI's coverage
-# runner/reporter when CIRCLECI_COVERAGE is set. The two recorded-audio corpora
-# are left out of impact collection: pitch replay takes over 10 min under
-# coverage, and the recorder baseline repeatedly exceeds its 120 s timeout.
-# Both still run in normal validation on every change, explicitly selected
-# below rather than relying on an absent impact map.
-analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts << test.atoms >>
+# runner/reporter when CIRCLECI_COVERAGE is set. That runner counts calls, and
+# V8 runs no optimized code while it does, so sample-by-sample audio code is
+# about 20x slower (measured in the sandbox: a 0.4 s pitch-detection test took
+# 8.3 s, a 3.0 s one 59.7 s). The files that read whole recordings through the
+# detector are therefore left out of impact collection:
+#   - pitch replay takes over 10 min under coverage, and the recorder baseline
+#     repeatedly exceeds its 120 s timeout;
+#   - the four recorded-solo files analyse a whole saxophone solo in most of
+#     their tests (5-10 s each, about 110 s of such work between them). Ten
+#     tests and two hooks hit the 60 s analysis timeout and failed main's
+#     unit-analysis twice, 2026-12-12. At the measured ratio a longer timeout
+#     would add over half an hour to every analysis that reaches them.
+# Every file left out still runs in normal validation on every change,
+# explicitly selected below rather than relying on an absent impact map.
+# The two lists are kept the same by
+# tests/unit/build/circleci-analysis-exclusions.test.ts.
+analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
 options:
   store-test-results: true
   test-impact-analysis: true
@@ -40,6 +51,14 @@ options:
     - test-atom: tests/integration/pitch-replay.test.ts
       include: true
     - test-atom: tests/integration/recorder-baseline.test.ts
+      include: true
+    - test-atom: tests/unit/audio/solo-listener.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/keys-answer-guide.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/solo-follow-trial.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/solo-setups-trial.test.ts
       include: true
   dynamic-test-splitting: true
   max-auto-rerun: 2
