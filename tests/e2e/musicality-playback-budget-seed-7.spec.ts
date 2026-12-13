@@ -1,9 +1,9 @@
 /**
- * Seeds 9 and 256 of the WebKit playback-budget takes. These takes were one
- * file, musicality-playback-budget.spec.ts, until 2026-12-13. CI hands whole
- * spec files to its nodes and a browser plays a file's takes one after
- * another, so that file kept a node busy for 8 minutes. Add a new file rather
- * than growing one.
+ * Seed 7 of the WebKit playback-budget takes. These takes were one file,
+ * musicality-playback-budget.spec.ts, until 2026-12-13. CI hands whole spec
+ * files to its nodes and WebKit plays a file's takes one after another, so
+ * that file kept a node busy for 8 minutes, and two seeds to a file still
+ * kept one for 7 on a full run. One seed to a file; add a file for a new seed.
  */
 import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 import { test, expect } from './fixtures/test';
@@ -17,8 +17,8 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 // are 15–30 ms pauses a few times a take (bars ~22, ~39, ~48), not slow music:
 // CI's nine stopped takes of 2026-11-12 each had 335–381 ms of lead left. A bar
 // is therefore held to the lead it left, not to a 25 ms generation time.
-// Seeds 243 and 7 are in musicality-playback-budget.spec.ts.
-for (const seed of [9, 256]) for (const keyboard of ['piano', 'organ'] as const)
+// Seed 243 in musicality-playback-budget.spec.ts, 9 in musicality-playback-budget-seed-9.spec.ts, 256 in musicality-playback-budget-seed-256.spec.ts.
+for (const seed of [7]) for (const keyboard of ['piano', 'organ'] as const)
 test(`completes 52-bar ${keyboard} take with seed ${seed}`, async ({ page, browserName }) => {
  test.skip(browserName !== 'webkit', 'WebKit-specific budget regression; other engines have full-tune coverage.');
  requireRealtimeAudio(page);

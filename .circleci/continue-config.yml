@@ -731,9 +731,11 @@ experimental:
       # nodes and took 12.6-13.7 minutes (pipelines 1562, 1563), as if the
       # suite's timings were unknown. Without one the job scales with the
       # share of the suite that is selected, and these specs are alike enough
-      # in length for that to be a fair measure: all of them, 40 nodes.
+      # in length for that to be a fair measure.
       #
-      # 40, not 30, since 2026-12-13: a full run in both engines is 360
-      # test-minutes, WebKit's the longer half, and each engine has one
-      # worker, so a node takes as long as its WebKit takes do.
-      max: 40
+      # 72: a node for each spec file on a full run (70 files). Each engine
+      # has one worker, so a node takes as long as its WebKit takes do, and
+      # two files on a node is two files' takes end to end: at 40 nodes the
+      # full run took 13.6 minutes while its one-file nodes finished in 3-5
+      # (pipeline 1568). A branch run uses the share its selection needs.
+      max: 72
