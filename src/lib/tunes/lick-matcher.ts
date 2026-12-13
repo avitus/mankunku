@@ -70,6 +70,8 @@ export interface LickSuggestion {
 	phraseFit?: PhraseFit | null;
 	/** Explicit tag authorizes a tonic-major line across the whole cadence. */
 	placement?: 'progression';
+	/** A named static major line can move within this much of its assigned harmony. */
+	flexibleDuration?: Fraction;
 	/** Availability is separate from harmonic fit, so setup can explain exclusions. */
 	readiness?: { keyReady: boolean; tempoReady: boolean; practicedTempo: number };
 	lickId: string;
@@ -267,8 +269,8 @@ export function suggestLicksForProgression(
 		// one chord a bar, has no place over a half-bar ii-V, whatever its
 		// category or tags say. A substitution plays a lick over a chord it was
 		// not written for by design, so the rule does not judge that path.
-		const wholeProgression = type === 'ii-V-I-major-long' && progTags.includes(type) &&
-			isRegionMajorLick(lick, progTags);
+		const majorLine = isRegionMajorLick(lick, progTags);
+		const wholeProgression = type === 'ii-V-I-major-long' && progTags.includes(type) && majorLine;
 		const soundingBars = wholeProgression ? soundingLengthBars(lick, deps.timeSignature) : null;
 		if (wholeProgression && (soundingBars === null ||
 			soundingBars * barFloat > fractionToFloat(detected.duration) + EPSILON)) continue;
@@ -301,7 +303,10 @@ export function suggestLicksForProgression(
 			enableSubstitutions
 		);
 
+		const majorWindow = wholeProgression || lick.category === 'major-chord' || type === 'major-vamp';
+		const flexible = majorWindow && majorLine && !substitution && hasStaticMajorHarmony(lick);
 		suggestions.push({
+			...(flexible ? { flexibleDuration: detected.duration } : {}),
 			...(wholeProgression ? { placement: 'progression' as const } : {}),
 			lickId: lick.id,
 			lickName: lick.name,
@@ -511,6 +516,17 @@ function isRegionMajorLick(lick: Phrase, tags: ChordProgressionType[]): boolean 
 	return tonic !== undefined && chordEvidence(tonic)?.majorTonic === true;
 }
 
+/** Even a line on one root can depend on a change of chord quality. */
+function hasStaticMajorHarmony(lick: Phrase): boolean {
+	const [first] = lick.harmony;
+	return lick.harmony.every(segment =>
+		chordEvidence(segment)?.majorTonic === true &&
+		segment.chord.quality === first.chord.quality &&
+		segment.chord.bass === first.chord.bass &&
+		segment.symbol === first.symbol
+	);
+}
+
 /** Sounding length includes authored pickup time, but excludes trailing rest padding. */
 function soundingLengthBars(lick: Phrase, meter: [number, number]): number | null {
 	if (lick.timeSignature[0] !== meter[0] || lick.timeSignature[1] !== meter[1]) return null;
@@ -548,6 +564,7 @@ export function suggestLicksForMajorRegion(
 		if (lengthBars === null || lengthBars * barLength > available + EPSILON) continue;
 		suggestions.push({
 			lickId: lick.id, lickName: lick.name, category: lick.category,
+			...(hasStaticMajorHarmony(lick) ? { flexibleDuration: region.duration } : {}),
 			targetKey: region.key, insertionOffset: region.startOffset,
 			insertionBar: Math.floor(fractionToFloat(region.startOffset) / barLength + EPSILON),
 			templateAlignmentOffset: [0, 1],

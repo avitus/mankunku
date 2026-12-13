@@ -603,6 +603,8 @@ export function trickForSuggestion(
 /** One answer a window accepts: the lick's window-aligned phrase, or its trick. */
 export interface WindowCandidate {
 	lickName: string;
+	/** Available harmony from window open, excluding any capture lead-out. */
+	flexibleDuration?: Fraction;
 	/** The transposed, window-aligned phrase; null when the lick could not be resolved. */
 	phrase: Phrase | null;
 	/** Non-null when the candidate is a trick — scored via Fluency, not the phrase. */
@@ -632,6 +634,9 @@ export function candidatesForWindow(ip: InsertionPoint, cueLevel: CueLevel): Win
 	return windowCandidates(ip.suggestions, tunePractice.pickedSuggestion[ip.id], cueLevel).map(
 		(s) => ({
 			lickName: s.lickName,
+			flexibleDuration: cueLevel === 'lick' && s.flexibleDuration
+				? (compareFractions(s.flexibleDuration, ip.duration) < 0 ? s.flexibleDuration : ip.duration)
+				: undefined,
 			phrase: expectedForSuggestion(ip, s)?.phrase ?? null,
 			trickInfo: trickForSuggestion(ip, s)
 		})

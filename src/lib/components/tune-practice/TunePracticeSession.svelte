@@ -58,7 +58,7 @@
 	} from '$lib/state/tune-practice-plan';
 	import { createFreestyleRecognizer } from '$lib/matching/freestyle';
 	import type { FreestyleBook } from '$lib/matching/book-index';
-	import { runScorePipeline } from '$lib/scoring/score-pipeline';
+	import { scoreTuneLick } from '$lib/scoring/tune-lick';
 	import { scoreFluency } from '$lib/scoring/fluency';
 	import { segmentPerformance } from '$lib/audio/segment-performance';
 	import { resolveOnsets, segmentNotes } from '$lib/audio/note-segmenter';
@@ -787,7 +787,7 @@
 		const scoreCandidate = (candidate: WindowCandidate): Score | null => {
 			if (candidate.trickInfo) {
 				// Trick windows judge FLUENCY (conformance to the device's formula),
-				// not exact reproduction — route around runScorePipeline.
+				// not exact reproduction — route around lick scoring.
 				let played = bleedResult?.kept ?? detected;
 				// The window opens at the progression start but the trick is aligned
 				// to a later bar; Fluency slots start at 0, so played onsets must be
@@ -805,7 +805,7 @@
 				});
 			}
 			if (!candidate.phrase) return null;
-			return runScorePipeline({
+			return scoreTuneLick({
 				detected,
 				phrase: candidate.phrase,
 				tempo,
@@ -814,7 +814,7 @@
 				bleedResult,
 				octaveInsensitive: knobs.octaveInsensitive,
 				readings: rebased
-			}).chosen;
+			}, candidate.flexibleDuration);
 		};
 		// One take, every accepted answer: the best match is the window's result,
 		// so a Standard/Solo player is graded on the lick they chose to play.

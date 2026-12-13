@@ -75,7 +75,17 @@ describe('explicit major vocabulary over long ii–V–I', () => {
 		const short = { ...major, notes: makePhrase().notes };
 		const point = plan(deps([short]))[0];
 		expect(point.duration).toEqual([3, 1]);
+		expect(point.suggestions[0].flexibleDuration).toEqual([3, 1]);
 		expect(point.closeTick - point.openTick).toBe(3 * 4 * 480);
+	});
+
+	it('keeps a same-root change of quality fixed even when tagged for the entire cadence', () => {
+		const changing = { ...major, harmony: [
+			seg('C', 'maj7', [0, 1], [1, 1]), seg('C', '7', [1, 1], [1, 1])
+		] };
+		const suggestion = suggestLicksForProgression(cadence, deps([changing])).suggestions[0];
+		expect(suggestion.placement).toBe('progression');
+		expect(suggestion.flexibleDuration).toBeUndefined();
 	});
 
 	it('keeps a pickup inside the cadence and preserves the authored onset', () => {
