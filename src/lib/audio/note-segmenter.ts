@@ -2662,13 +2662,15 @@ const TIMBRE_MAX_SWELL = 1.3;
  *      (a median of UPPER_SMOOTH_FRAMES readings).
  *   2. UPPER_REBOUND_DB — and within UPPER_POST_WINDOW it comes back this
  *      far above the trough and stays (the same median). A tone that
- *      darkens and stays darker is a decay.
+ *      darkens and stays darker is a decay. The return is the FIRST such
+ *      level, and rules 3 on are read there: a brighter level later in the
+ *      window can belong to another touch.
  *   3. UPPER_MIN_SUSTAIN — the full-band level never falls: the lowest `rms`
- *      from the trough to where this touch's tone first came back, and the
- *      `rms` at the brightest point after it, both hold this share of the level at the bright point before, and the
- *      tone does not come back more than TIMBRE_MAX_SWELL louder. A hairpin darkens and
- *      brightens because the whole note got quieter and louder; a tongue
- *      with a level dip is the envelope tier's.
+ *      from the trough to the return and the `rms` at the return both hold
+ *      this share of the level at the bright point before, and the tone
+ *      does not come back more than TIMBRE_MAX_SWELL louder. A hairpin
+ *      darkens and brightens because the whole note got quieter and louder;
+ *      a tongue with a level dip is the envelope tier's.
  * plus the shape tier's settle gate from the run start, no reading gap from
  * the bright point to the return (the gap tiers own that evidence), and it
  * defers to any onset within SHAPE_SETTLE_TIME either side. The onset is the
@@ -2676,7 +2678,10 @@ const TIMBRE_MAX_SWELL = 1.3;
  * window is half new tone — where a pitch change would be stamped.
  *
  * Replayed across both corpora (58 ear-training and lick-practice takes, 14
- * recorder takes, both time bases), the deepest Vs:
+ * recorder takes, both time bases), the deepest Vs. `back` is each V's full
+ * depth to the brightest level after it and the ratios were read there, as
+ * the first form of the rule did; the return a touch is now judged at comes
+ * no later, and both corpora segment the same under either reading:
  *
  *   on a note that held its level
  *     this tongue ........................... dip 13.5, back 11.6  (×1.16, ×1.08)
@@ -3836,52 +3841,42 @@ function findReArticulationsInSegment(
 				continue;
 			}
 
-			// The brightest the note sat before the trough and after it. A
-			// median needs all its readings, so neither point sits at the edge
-			// of the run: past its last full median there is no telling a tone
-			// that came back from the run's exit.
+			// The brightest the note sat before the trough, and where the tone
+			// came back after it: the FIRST level UPPER_REBOUND_DB above the
+			// trough (a median, so it stayed there). Everything about this
+			// touch is measured at that return and not at the brightest level
+			// in the window, which can sit past a later touch: that touch's
+			// level, gaps and brightness are its own. A median needs all its
+			// readings, so neither point sits at the edge of the run: past its
+			// last full median there is no telling a tone that came back from
+			// the run's exit.
 			let pre = -1;
-			let post = -1;
+			let ret = -1;
 			for (let k = half; k < m; k++) {
 				const tk = lit[k].time;
 				if (tk < segStart + SHAPE_EDGE_GUARD || tk < t - UPPER_PRE_WINDOW || tk > t - UPPER_GUARD) continue;
 				if (pre === -1 || around(level, k) > around(level, pre)) pre = k;
 			}
-			for (let k = m + 1; k < lit.length - half; k++) {
+			for (let k = m + 1; k < lit.length - half && ret === -1; k++) {
 				const tk = lit[k].time;
 				if (tk < t + UPPER_GUARD) continue;
 				if (tk > t + UPPER_POST_WINDOW) break;
-				if (post === -1 || around(level, k) > around(level, post)) post = k;
+				if (around(level, k) - level[m] >= UPPER_REBOUND_DB) ret = k;
 			}
-			if (pre === -1 || post === -1) {
+			if (pre === -1 || ret === -1 || around(level, pre) - level[m] < UPPER_DIP_DB) {
 				m++;
 				continue;
 			}
-			const rebound = around(level, post) - level[m];
-			if (around(level, pre) - level[m] < UPPER_DIP_DB || rebound < UPPER_REBOUND_DB) {
-				m++;
-				continue;
-			}
+			const rebound = around(level, ret) - level[m];
 
 			// The note held its level through the touch and came back no
 			// quieter and not swelling. The lowest level is read all the way
-			// from the trough to where THIS touch's tone came back: a sag
-			// between the two is a note that did not hold, whatever both ends
-			// read. That point is the first level UPPER_REBOUND_DB above the
-			// trough, never `post`: the brightest level in the window can sit
-			// past a later touch, whose own dip is not this one's.
+			// from the trough to the return: a sag between the two is a note
+			// that did not hold, whatever both ends read.
 			const preRms = around(levelRms, pre);
-			let recovered = post;
-			for (let k = m + 1; k < post; k++) {
-				if (lit[k].time < t + UPPER_GUARD) continue;
-				if (around(level, k) - level[m] >= UPPER_REBOUND_DB) {
-					recovered = k;
-					break;
-				}
-			}
 			let troughRms = Infinity;
-			for (let k = from; k <= Math.max(to, recovered); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
-			const sustain = preRms > 0 ? around(levelRms, post) / preRms : 0;
+			for (let k = from; k <= Math.max(to, ret); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
+			const sustain = preRms > 0 ? around(levelRms, ret) / preRms : 0;
 			if (
 				preRms <= 0 ||
 				troughRms < preRms * UPPER_MIN_SUSTAIN ||
@@ -3895,21 +3890,20 @@ function findReArticulationsInSegment(
 			// A reading gap between the bright point and the return is the gap
 			// tiers' evidence.
 			let gapped = false;
-			for (let k = pre + 1; k <= post && !gapped; k++) {
+			for (let k = pre + 1; k <= ret && !gapped; k++) {
 				gapped = lit[k].time - lit[k - 1].time >= READING_GAP_SPLIT_THRESHOLD;
 			}
 
 			// Half-way back: the reading whose window is half new tone.
 			let back = m + 1;
-			while (back < post && level[back] < level[m] + rebound / 2) back++;
+			while (back < ret && level[back] < level[m] + rebound / 2) back++;
 			const onset = lit[back].time;
 			if (!gapped && !found.some((o) => Math.abs(o - onset) < SHAPE_SETTLE_TIME)) {
 				onsets.push(onset);
 				found.push(onset);
 			}
-			// Resume where this tone came back, not at `post`: the brightest
-			// level in the return window can belong to a LATER touch, and
-			// stepping to it would pass over that touch's trough.
+			// Resume where this tone came back, so a later touch inside the
+			// return window gets its own turn.
 			m = back;
 		}
 	}

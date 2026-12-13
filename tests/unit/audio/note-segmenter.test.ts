@@ -1541,6 +1541,69 @@ describe('findReArticulations: damped-reed tier', () => {
 		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
 	});
 
+	describe('a first touch is judged at its own return, whatever a later touch does (CodeRabbit on PR #325)', () => {
+		/**
+		 * Seventy 60 fps readings of a clean D4 from 0.1 s. `upper` is the
+		 * band level in dB by reading, `rms` the full-band level, and readings
+		 * from `lateFrom` on arrive `lateBy` seconds late (a reading gap).
+		 */
+		function touches(opts: {
+			upper: (i: number) => number;
+			rms?: (i: number) => number;
+			lateFrom?: number;
+			lateBy?: number;
+		}): PitchReading[] {
+			return Array.from({ length: 70 }, (_, i) => ({
+				midiFloat: 62,
+				midi: 62,
+				cents: 0,
+				clarity: 0.99,
+				time: 0.1 + i / 60 + (opts.lateFrom !== undefined && i >= opts.lateFrom ? (opts.lateBy ?? 0) : 0),
+				frequency: 296.2,
+				rms: opts.rms ? opts.rms(i) : 0.5,
+				hfRms: 0.04,
+				rmsMin: 0.45,
+				shapeBreak: 0.988,
+				upperRms: Math.pow(10, opts.upper(i) / 20),
+				analysisWindowSeconds: 4096 / 44100
+			}));
+		}
+		/** Two dark stretches (27–29, 37–42) with a partial return to `between` dB and a final level of `after` dB. */
+		const twoTouches = (between: number, after: number) => (i: number) =>
+			i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? between : i <= 42 ? -35.5 : after;
+		const first = 0.1 + 30 / 60;
+
+		it('keeps its onset when the level stays down after the second touch', () => {
+			// The return level was read at the brightest point in the window,
+			// index 43, where the note had dropped to half.
+			const onsets = findReArticulations(
+				touches({ upper: twoTouches(-24, -22), rms: (i) => (i >= 37 ? 0.25 : 0.5) }),
+				[]
+			);
+			expect(onsets).toHaveLength(1);
+			expect(onsets[0]).toBeCloseTo(first, 6);
+		});
+
+		it('keeps its onset when readings stop for a moment after it came back', () => {
+			// The continuity check ran on to the later bright point and found
+			// the 83 ms hole between readings 37 and 38.
+			/** Upper-band level in dB of reading `i`: dark at 27–29 and again at 36–38. */
+			const upper = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 35 ? -24 : i <= 38 ? -35.5 : -22);
+			const onsets = findReArticulations(touches({ upper, lateFrom: 38, lateBy: 4 / 60 }), []);
+			expect(onsets.some((o) => Math.abs(o - first) < 1e-6)).toBe(true);
+		});
+
+		it('is placed half-way up its own return, not half-way up a later, brighter one', () => {
+			// A 9.5 dB return, then a second touch that comes back 23.5 dB.
+			// Half of 23.5 put the first onset at the SECOND return and the
+			// scan then stepped past the second trough: one onset for two.
+			const onsets = findReArticulations(touches({ upper: twoTouches(-26, -12) }), []);
+			expect(onsets).toHaveLength(2);
+			expect(onsets[0]).toBeCloseTo(first, 6);
+			expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+		});
+	});
+
 	it('splits at each of two touches when the second falls inside the first one\'s return window', () => {
 		// CodeRabbit on PR #325: the brightest level after the first trough can
 		// belong to the return from a LATER touch. Resuming the scan there
