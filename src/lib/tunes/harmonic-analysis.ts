@@ -137,7 +137,7 @@ function validTimeline(harmony: HarmonicSegment[], order: number[], formEnd: Fra
 export function analyzeHarmony(
 	flat: FlattenedTune,
 	tune: Pick<Tune, 'key' | 'timeSignature'>,
-	options: { cyclic?: boolean; reservationScope?: 'cyclic' | 'form' } = {}
+	options: { cyclic?: boolean; reservationScope?: 'cyclic' | 'form'; allowUnevenIiV?: boolean } = {}
 ): HarmonicAnalysis {
 	const empty: HarmonicAnalysis = {
 		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [], contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], minorCenters: [], majorTurnarounds: [], borrowedMajorApproaches: [], majorRegions: [], issues: []
@@ -152,7 +152,7 @@ export function analyzeHarmony(
 		compareFractions(flat.harmony[a].startOffset, flat.harmony[b].startOffset) || a - b);
 	if (!validTimeline(flat.harmony, order, formEnd)) return { ...empty, issues: ['invalid-timeline'] };
 	const cyclic = options.cyclic ?? true;
-	const progressions = detectProgressions(flat, tune, { cyclic });
+	const progressions = detectProgressions(flat, tune, { cyclic, allowUnevenIiV: options.allowUnevenIiV });
 	const cornerstones: Cornerstone[] = progressions
 		.filter((detection) => detection.slots.length > 1 || detection.type === 'blues')
 		.map((detection) => ({ kind: 'progression', detection,
@@ -221,7 +221,7 @@ export function analyzeHarmony(
 	return { progressions, cornerstones, reservedSegmentIndices: order.filter((index) => reserved.has(index)),
 		compatibleMajorRegions, majorRegions,
 		contextualMajorRegions: continuations,
-		minorCenters: minorCenters(flat, order, evidence, cornerstones, beats / unit),
+		minorCenters: minorCenters(flat, evidence, cornerstones, beats / unit),
 		borrowedMajorApproaches: borrowedMajorApproaches(flat, order, evidence, compatibleMajorRegions, sectionBoundaries),
 		majorTurnarounds: majorTurnarounds(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit, formEnd, cyclic),
 		majorContinuations: majorContinuations(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit),

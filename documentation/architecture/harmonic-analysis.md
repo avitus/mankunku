@@ -709,14 +709,17 @@ engraved tenor review chart, the B♭ rail ends inside the final double barline.
 ## Relative major and minor in Autumn Leaves
 
 Use printed bar numbers, with the pickup excluded and both alternate endings
-counted. The written B♭ tenor chart has four governing spans.
+counted. The written B♭ tenor chart gives each short ii–V its own highlight.
 
 | Printed bars | Center | Evidence |
 | --- | --- | --- |
 | 1–4 | A major | Bm7–E7–Amaj7 establishes A. Dmaj7 is IV. |
 | 5–15 | F♯ minor | G♯ø7 opens iiø–V–i. Both endings resolve to F♯m, and the B section repeats the cadence. |
 | 16–19 | A major | Bm7 starts the returning major cadence after the held F♯m. |
-| 20–27 | F♯ minor | The two F♯-minor cadences surround a brief descent through Em7. |
+| 20–21 | F♯ minor | G♯ø7–C♯7♭9 points to the tonic at the start of bar 22. |
+| 22 | E major | F♯m7–B7 is a short ii–V pointing to E. |
+| 23 | D major | Em7–A7 is the next short ii–V, with A7 on beat 4. |
+| 24–27 | F♯ minor | G♯ø7–C♯7♭9–F♯m confirms the return. |
 
 For each performed occurrence, check the written half-diminished chord,
 dominant guide tones and minor tonic against a complete minor iiø–V–i
@@ -726,20 +729,54 @@ the brief turnaround to vi. Where the relative major also fits, keep its
 evidence and give the confirmed minor cadence the visible highlight. Split
 the reading before projecting repeats so each visit retains its own context.
 
-In bars 22–23, F♯m7 also begins F♯m7–B7–Em7. Em7–A7 leads directly to
-the next G♯ø7. Carry the governing minor center across this two-bar
-sequence only with a confirmed cadence in the same minor key on either
-side. Require contiguous harmony within the section, a minor seventh a
-whole step below the tonic, and its following dominant a fourth higher.
-A missing return leaves the local minor arrival visible. Keep the overlapping
-progression and reservations for practice. These chart decisions provide
-no additional scale-based lick eligibility.
+### Consecutive short ii–Vs take display priority
 
-The baseline regression reproduced the overlapping highlights. The updated
-tenor chart shows one governing center on each of the 27 printed bars.
-The Linux sandbox passed 1,259 unit tests across 88 files and all 45
-key-center browser checks across Chromium, Firefox and WebKit. The
-TypeScript/Svelte check was clean.
+At bar 22, F♯m7 resolves the preceding minor cadence and starts the next
+ii–V. The chart gives that shared chord to the new ii–V. The Em7 at bar 23
+likewise launches its own ii–V. Both major labels describe the implied
+destinations. Keep the F♯-minor resolution and the brief E-minor arrival
+available as overlapping evidence.
+
+Use the existing chain test for unresolved short ii–Vs. The next pair must
+have written chord evidence, and its target must be outside the tune's
+established keys. The following major tonic, an established parent key, or
+an incomplete second pair can instead support a local minor arrival.
+The chain stands on its own even if the final minor cadence is omitted.
+
+For key-center display, a short major ii–V may also divide a complete bar
+unevenly, with each chord lasting between a quarter and three quarters of
+the bar. Use the written change time. Practice matching keeps its existing
+half-bar timing constraints. The bar-23 highlight alone grants no new
+lick placement over the one-beat dominant.
+
+### A shared resolution and entrance in Suggest mode
+
+Printed bar 22 serves two roles. F♯m7 completes G♯ø7–C♯7♭9–F♯m7
+and begins F♯m7–B7. The E-major chart highlight identifies the new short
+ii–V. Setup offers ready material for both readings and shows the first
+solo's planned cue.
+
+When a selected minor iiø–V–i and a short major ii–V have ready phrases
+starting on their respective ii chords, match the minor tonic and the new
+ii by performed segment identity. Use the usual longest-ready choice on
+the first solo. Give the short approach priority on even-numbered solos
+when doing so preserves the other ready windows. Recompute disjoint windows
+and their scoring boundaries for that pass, then rotate individual licks
+across the resulting plan. The head does not count. A separately planned
+last solo uses its position in the session.
+
+A sole eligible reading can be used on every pass. Tempo, proficiency,
+and whole-phrase fit still govern eligibility. During practice, show only
+the current solo's cues. Each window has its own scoring identity and uses
+the selected lick in its target key. Points and Freestyle keep their existing
+selection rules.
+
+The original three-solo plan started all three phrases at printed bar 20.
+The regression now checks 20, 22, 20, both alternatives in setup, target
+keys for scoring, disjoint captures and the single-ready fallback. The
+sandbox passed 1,262 unit tests, 45 key-center browser checks and the
+TypeScript/Svelte check. A three-solo Chromium check with silent test
+samples verified the cue changes on the shared passage.
 
 ## Later milestones
 
@@ -751,7 +788,7 @@ Reconciled December 10 against dev. The shared analysis and chart overlays are i
 | Key-center highlighting | Initial implementation validated | Shared chart/setup overlays, written-key labels, overlapping readings, repeat provenance and inspectable reasons; human musical acceptance remains |
 | Phrase-aware ranking | Initial implementation validated | Actual-chord support at strong beats, held notes, immediate stepwise resolutions and endings; listening calibration and richer phrasing remain |
 | Ambiguity and tonic-free regions | Pending | Competing major/modal/relative-minor readings, contextual evidence across boundaries, user correction |
-| Minor regions | Confirmed cadences and brief descending sequences implemented | Evaluate less explicit minor regions and changing sixth and seventh degrees before expanding lick eligibility |
+| Minor regions | Confirmed cadences and short ii–V priority implemented | Evaluate less explicit minor regions and changing sixth and seventh degrees before expanding lick eligibility |
 | Controlled chromaticism | Implemented for brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
 | Broader cornerstone vocabulary | Pending | Backdoor cadences, substitutions and other evidenced forms; add explicit identities and timing rules |
 | Analysis explanations | Structured reasons implemented | Key-center evidence, implied destinations, subordinate tonicizations and chart visits remain in the model; compact user-facing inspection and optional overrides remain |

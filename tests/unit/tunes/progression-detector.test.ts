@@ -698,7 +698,20 @@ describe('unresolved ii-V — 2026-09-17, Autumn Leaves bars 22-23', () => {
 		]);
 	});
 
-	it('Autumn Leaves: bar 22 becomes a short ii-V-I in D; bar 23 stays silent (¾-bar ii)', () => {
+	it('accepts an uneven one-bar pair in either direction and rejects longer or incomplete pairs', () => {
+		const pairs = (ii: number, dominant: number) => {
+			const tune = sheet({ sections: [section({ bars: 2, harmony: [
+				seg('D', 'min7', [0, 1], [ii, 4]), seg('G', '7', [ii, 4], [dominant, 4])
+			] })] });
+			return byType(detect(tune, { allowUnevenIiV: true, cyclic: false }), 'ii-V-I-major');
+		};
+		expect(pairs(1, 3)).toHaveLength(1);
+		expect(pairs(3, 1)).toHaveLength(1);
+		expect(pairs(3, 2)).toHaveLength(0);
+		expect(pairs(4, 1)).toHaveLength(0);
+	});
+
+	it('Autumn Leaves keeps the half-bar practice grid and charts both short ii–Vs', () => {
 		const tune = corpus('autumn-leaves');
 		const dets = detect(tune);
 		const shorts = byType(dets, 'ii-V-I-major');
@@ -707,7 +720,9 @@ describe('unresolved ii-V — 2026-09-17, Autumn Leaves bars 22-23', () => {
 		]);
 		// The ¾-bar D-7 in bar 23 exceeds the short shape's half-bar ii, as before.
 		expect(dets.filter((d) => d.startBar === 23)).toHaveLength(0);
-		// Nothing else about the chart changes.
+		const chart = byType(detect(tune, { allowUnevenIiV: true }), 'ii-V-I-major');
+		expect(chart.map(d => [d.localKey, d.startBar, d.endBarExclusive])).toEqual([['D', 22, 23], ['C', 23, 24]]);
+		expect(chart[1].slots[1].startOffset).toEqual([95, 4]);
 		expect(byType(dets, 'ii-V-I-major-long').map((d) => d.startBar)).toEqual([1, 16]);
 		expect(byType(dets, 'ii-V-I-minor-long').map((d) => d.startBar)).toEqual([5, 12, 20, 24]);
 	});
