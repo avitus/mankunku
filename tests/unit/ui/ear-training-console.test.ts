@@ -20,6 +20,28 @@ function score(overall: number): Score {
 }
 
 describe('Ear Training console', () => {
+	it('celebrates the scale that advanced even after the next phrase starts', () => {
+		const { body } = render(EarTrainingConsole, { props: {
+			...base, practising: true, phase: 'listen',
+			levelSignal: { dir: 'up', scaleName: 'Dorian', level: 47 },
+			tuningAlert: { direction: 'sharp', cents: 13 }
+		} });
+		expect(body).toContain('Level up');
+		expect(body).toContain('Dorian ');
+		expect(body).toContain('Level 47');
+		expect(body).toContain('Consistently sharp · check your tuning');
+		expect(body).toContain('aria-label="Pause practice"');
+	});
+
+	it('keeps level decreases text-only', () => {
+		const { body } = render(EarTrainingConsole, { props: {
+			...base, levelSignal: { dir: 'down', scaleName: 'Dorian', level: 46 }
+		} });
+		expect(body).toContain('↓ Dorian · Lv 46');
+		expect(body).not.toContain('<canvas');
+		expect(body).not.toContain('Level up');
+	});
+
 	it.each(['listen', 'play', 'next'] as const)('keeps the quote out of the live %s phase', (phase) => {
 		const { body } = render(EarTrainingConsole, {props: {...base, practising: true, phase, score: score(.89)}});
 		expect(body).not.toContain('What we play is life');
@@ -72,7 +94,7 @@ describe('Ear Training console', () => {
 		const { body } = render(EarTrainingConsole, {props: {...base, score: score(overall)}});
 		expect(body).toMatch(new RegExp(`class="overall[^\"]*"[^>]*color: var\\(--accuracy-${tier}\\)`));
 		expect(body).toContain(`${Math.round(overall * 100)}<`);
-		expect(body).toContain(`<span class="sr-only">${grade}</span>`);
+		expect(body).toMatch(new RegExp(`<span class="sr-only[^"]*">${grade}</span>`));
 		expect(body).not.toContain('et-medal');
 		// Pitch and rhythm carry their own actual tier, not the overall colour.
 		expect(body).toContain('color: var(--accuracy-gold)');

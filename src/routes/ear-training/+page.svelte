@@ -30,6 +30,7 @@
 	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
+	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
 	import { loadBackingInstruments, getActiveSchedule } from '$lib/audio/backing-track';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import type { PlaybackOptions } from '$lib/types/audio';
@@ -178,19 +179,16 @@
 	}
 
 	/**
-	 * Transient, very subtle acknowledgement of a level change. Set when the
-	 * current scale's proficiency level moves during recordAttempt(), then
-	 * cleared after the fade-out completes. Carries the scale name + the level
-	 * actually reached so the cue reads e.g. "↑ Dorian · Lv 47". Lives in its
-	 * own reserved-height slot so it never reflows the page.
+	 * Snapshot the scale and level reached during recordAttempt() so the
+	 * feedback survives the transition to the next phrase.
 	 */
 	let levelSignal = $state<{ dir: 'up' | 'down'; scaleName: string; level: number } | null>(null);
 	let levelSignalTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function showLevelSignal(dir: 'up' | 'down', scaleName: string, level: number) {
+	function showLevelSignal(dir: 'up' | 'down', scaleName: string, level: number): void {
 		clearTimeout(levelSignalTimer);
 		levelSignal = { dir, scaleName, level };
-		levelSignalTimer = setTimeout(() => { levelSignal = null; }, 2200);
+		levelSignalTimer = setTimeout(() => { levelSignal = null; }, LEVEL_SIGNAL_MS);
 	}
 
 	const isActive = $derived(

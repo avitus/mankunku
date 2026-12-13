@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { LEVEL_SIGNAL_MS, levelFireworks } from '$lib/ui/level-fireworks';
 	import SpeakerLed from './SpeakerLed.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import TuningNotice from '$lib/components/practice/TuningNotice.svelte';
@@ -41,7 +43,7 @@
 	const phaseLabel = $derived({ready: 'Ready', loading: 'Loading', listen: 'Listen', play: 'Play', next: 'Next', paused: 'Paused', error: 'Unavailable'}[phase]);
 </script>
 
-<!-- Approved MagicPath revision 475789895378542592. No demo controls or scores. -->
+<!-- MagicPath level-up design 482686086259294209. No demo controls or scores. -->
 <div class="studio-desk ear-console" class:practising>
 	<header class="studio-page-heading">
 		<h1>Ear training<span aria-hidden="true">.</span></h1>
@@ -93,7 +95,24 @@
 			</div>
 			<div class="feedback" role="status" aria-atomic="true">
 				{#if message}<p>{message}</p>{/if}
-				{#if levelSignal}<span class="level-signal" class:is-up={levelSignal.dir === 'up'}>{levelSignal.dir === 'up' ? '↑' : '↓'} {levelSignal.scaleName} · Lv {levelSignal.level}</span>{/if}
+				{#if levelSignal?.dir === 'up'}
+					{#key levelSignal}
+						<div class="level-up" style:--duration="{LEVEL_SIGNAL_MS}ms">
+							{#if !prefersReducedMotion.current}
+								<canvas width="736" height="160" aria-hidden="true" {@attach levelFireworks}></canvas>
+							{/if}
+							<div class="promotion">
+								<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M10 17V4M4 10l6-6 6 6" />
+								</svg>
+								<span class="sr-only">Level up. </span>
+								<span>{levelSignal.scaleName} <span class="separator">·</span> <strong>Level {levelSignal.level}</strong></span>
+							</div>
+						</div>
+					{/key}
+				{:else if levelSignal}
+					<span class="level-signal">↓ {levelSignal.scaleName} · Lv {levelSignal.level}</span>
+				{/if}
 			</div>
 			<!-- The one-line sharp/flat reminder stays up while playing (2026-10-15: a
 			     run centred 14 ¢ sharp earned it on 18 of 52 takes and the player saw
@@ -136,7 +155,7 @@
 	.phase i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 	.phase[data-phase='listen'] { color: color-mix(in srgb, var(--color-phase-listen) 55%, var(--studio-text)); }
 	.phase[data-phase='play'] { color: color-mix(in srgb, var(--color-phase-play) 55%, var(--studio-text)); }
-	.transport-row { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 40px; max-width: 770px; margin: 24px auto 14px; }
+	.transport-row { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 40px; max-width: 770px; margin: 24px auto 0; }
 	.transport { display: flex; align-items: center; flex-direction: column; gap: 17px; }
 	.play-button { height: 104px; width: 104px; padding: 27px; border: 1px solid var(--color-brass-soft); border-radius: 50%; background: radial-gradient(ellipse at 35% 20%, #438d9a, #236776 80%); box-shadow: 0 0 0 5px var(--studio-well), 0 0 0 6px var(--color-brass), 0 7px 14px #0005, inset 0 1px 1px #ffffff40; color: white; cursor: pointer; }
 	.play-button svg { width: 100%; height: 100%; fill: currentColor; }
@@ -150,9 +169,42 @@
 	.score-values small { font-size: .52em; margin-left: 2px; }
 	.overall { border-inline-end: 1px solid color-mix(in srgb, var(--studio-text) 9%, transparent); }
 	.overall dd { font-size: clamp(30px, 3.5vw, 42px); }
-	.feedback { min-height: 32px; color: var(--studio-muted); text-align: center; font-size: 12px; }
+	.feedback { min-height: 80px; display: grid; place-items: center; color: var(--studio-muted); text-align: center; font-size: 12px; }
 	.level-signal { display: block; font-size: 11px; }
-	.level-signal.is-up { color: var(--color-brass); }
+	.level-up {
+		width: min(100%, 368px);
+		position: relative;
+		container-type: inline-size;
+		display: grid;
+		place-items: center;
+		color: #ffda92;
+		pointer-events: none;
+	}
+	.level-up canvas { position: absolute; width: 100%; height: auto; }
+	:global(.light) .level-up { color: #73501c; }
+	:global(.light) .level-up canvas { filter: brightness(.55) saturate(1.6); }
+	.promotion {
+		display: flex;
+		align-items: center;
+		gap: 1.25cqw;
+		max-width: 54cqw;
+		font: 500 max(12px, 3.8cqw)/1.3 Arial, sans-serif;
+		text-wrap: balance;
+	}
+	.promotion svg { width: 4.7cqw; flex: none; }
+	.promotion strong { white-space: nowrap; }
+	@container (max-width: 320px) {
+		.promotion .separator { display: none; }
+		.promotion strong { display: block; }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.promotion { animation: level-up var(--duration) linear both; }
+	}
+	@keyframes level-up {
+		0% { opacity: 0; transform: translateY(6px); }
+		6%, 86% { opacity: 1; transform: translateY(0); }
+		100% { opacity: 0; }
+	}
 	.quote-slot { height: 136px; display: grid; place-items: center; overflow: auto; }
 	.quote-slot figure { max-width: 620px; margin: auto; padding: 12px 18px; text-align: center; }
 	.quote-slot blockquote { font: italic 17px/1.5 var(--font-display); color: var(--studio-muted); }
@@ -172,7 +224,7 @@
 		.session-time [role='timer'] { font: 14px Arial, Helvetica, sans-serif; margin: 0; }
 		.status-strip { position: static; width: fit-content; margin: 12px 0 18px; }
 		.session-time.concealed { display: none; }
-		.transport-row { grid-template-columns: 1fr; gap: 23px; margin: 28px auto 18px; }
+		.transport-row { grid-template-columns: 1fr; gap: 23px; margin: 28px auto 0; }
 		.play-button { width: 88px; height: 88px; padding: 23px; }
 		.score { width: 100%; padding: 16px; }
 		.quote-slot { height: 192px; }
