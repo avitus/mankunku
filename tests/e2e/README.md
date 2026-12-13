@@ -123,7 +123,7 @@ A test that plays a take on the real audio clock calls `requireRealtimeAudio(pag
 
 The `e2e` job sets `E2E_REALTIME=skip`, so the same tests skip there. A local `npm run test:e2e` sets nothing and runs every test; `E2E_REALTIME=skip npm run test:e2e` leaves the takes out.
 
-Ask for a full run on a branch before a release, either way:
+Ask for a full run on the release PR's final head before merging, either way (CircleCI builds `dev` only while a PR is open; the trigger command needs a token allowed to start pipelines, the commit marker needs none):
 
 ```sh
 circleci run trigger --branch dev --parameter full-e2e=true
