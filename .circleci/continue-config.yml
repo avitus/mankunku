@@ -307,11 +307,15 @@ jobs:
           # off the deploy path, hence --analyze-tests=none even on main.
           environment:
             PLAYWRIGHT_REUSE_SERVER: '1'
-            # Three workers on a node the API reports as `large` (4 vCPU):
-            # two until 2026-12-12. WebKit stays at one (playwright.config.ts).
-            # The real-time tests are not in this job, so nothing here
-            # measures playback timing.
-            PLAYWRIGHT_WORKERS: '3'
+            # Four workers, two of them WebKit, on a node whose cgroup quota is
+            # 8 CPUs (the `Decide the e2e scope` step prints it). WebKit's
+            # tests are over half of a node's test time, so one WebKit worker
+            # left the others idle half the run. The real-time tests are not
+            # in this job, so nothing here measures playback timing. If WebKit
+            # clicks start timing out on "stable", put WebKit back to 1
+            # (playwright.config.ts has the 2026-10-22 history).
+            PLAYWRIGHT_WORKERS: '4'
+            PLAYWRIGHT_WEBKIT_WORKERS: '2'
           command: circleci testsuite run "e2e tests" --analyze-tests=none --run-tests="$E2E_RUN_TESTS"
       - store_artifacts:
           # Surface the HTML report and any captured traces/videos/screenshots

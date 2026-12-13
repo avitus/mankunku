@@ -10,6 +10,12 @@ const BASE_URL = `http://localhost:${PORT}`;
 
 const isCI = !!process.env.CI;
 
+// WebKit workers: one, unless PLAYWRIGHT_WEBKIT_WORKERS names another count
+// (see the webkit project below).
+const webkitWorkers = /^[1-9]$/.test(process.env.PLAYWRIGHT_WEBKIT_WORKERS ?? '')
+	? Number(process.env.PLAYWRIGHT_WEBKIT_WORKERS)
+	: 1;
+
 // `circleci testsuite run "e2e tests"` (.circleci/test-suites.yml) sets the
 // JUnit path it reads results from; the junit reporter picks the file up from
 // this same variable. Unset, nothing changes.
@@ -114,7 +120,14 @@ export default defineConfig({
 			// "stable": tricks.spec.ts timed out on every attempt at two WebKit
 			// workers and never at one (2026-10-22). The other workers keep
 			// running Chromium and Firefox beside it.
-			workers: 1,
+			//
+			// That stall was measured in the 2-CPU sandbox. A CI node reports a
+			// quota of 8 CPUs, and there WebKit is the slow lane: its tests take
+			// about three times Chromium's and are over half of a node's test
+			// time, so at one WebKit worker the other workers sit idle for half
+			// the run (pipeline 1561, 2026-12-13). CI's e2e job may therefore
+			// name a second WebKit worker; everywhere else it stays at one.
+			workers: webkitWorkers,
 			use: {
 				...devices['Desktop Safari']
 				// WebKit ignores fake-media browser flags. Audio-dependent specs
