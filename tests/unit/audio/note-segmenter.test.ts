@@ -1514,6 +1514,33 @@ describe('findReArticulations: damped-reed tier', () => {
 		expect(findReArticulations(run(sagging), [])).toEqual([]);
 	});
 
+	it('keeps the first of two touches when only the second one\'s level dips', () => {
+		// CodeRabbit on PR #325: the brightest level after the first trough sits
+		// past the second touch, so reading the level all the way to it charged
+		// the first touch with the second one's dip. The level is read to where
+		// THIS touch's tone came back. The second touch, whose level fell, is
+		// the envelope tier's and gets no onset here.
+		/** Upper-band level in dB of reading `i`: two dark stretches, a partial return between them. */
+		const upper = (i: number) => (i <= 26 ? -22 : i <= 29 ? -35.5 : i <= 36 ? -24 : i <= 42 ? -35.5 : -22);
+		const readings: PitchReading[] = Array.from({ length: 70 }, (_, i) => ({
+			midiFloat: 62,
+			midi: 62,
+			cents: 0,
+			clarity: 0.99,
+			time: 0.1 + i / 60,
+			frequency: 296.2,
+			rms: i >= 37 && i <= 40 ? 0.25 : 0.5,
+			hfRms: 0.04,
+			rmsMin: 0.45,
+			shapeBreak: 0.988,
+			upperRms: Math.pow(10, upper(i) / 20),
+			analysisWindowSeconds: 4096 / 44100
+		}));
+		const onsets = findReArticulations(readings, []);
+		expect(onsets).toHaveLength(1);
+		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
+	});
+
 	it('splits at each of two touches when the second falls inside the first one\'s return window', () => {
 		// CodeRabbit on PR #325: the brightest level after the first trough can
 		// belong to the return from a LATER touch. Resuming the scan there
