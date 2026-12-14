@@ -62,9 +62,18 @@ export function createSignalMonitor(sources: Partial<Record<Instrument, AudioNod
 			for (const [instrument, tap] of taps) {
 				if (tap.source.context.state !== 'running') continue;
 				try {
-					tap.analyser.getFloatTimeDomainData(tap.samples);
+					const { samples } = tap;
+					tap.analyser.getFloatTimeDomainData(samples);
 					let peak = 0;
-					for (const sample of tap.samples) { if (!Number.isFinite(sample)) throw new Error('Invalid PCM'); peak = Math.max(peak, Math.abs(sample)); }
+					// By index, never for…of: the typed-array iterator allocates for every
+					// sample. The desk reads five taps of 2048 samples 25 times a second,
+					// and in Chromium that loop alone made 517 MB of garbage in a
+					// three-minute take, a third of everything the page allocated (2026-12-13).
+					for (let index = 0; index < samples.length; index++) {
+						const sample = samples[index];
+						if (!Number.isFinite(sample)) throw new Error('Invalid PCM');
+						peak = Math.max(peak, Math.abs(sample));
+					}
 					tap.peakSoFar = Math.max(tap.peakSoFar, peak);
 					snapshot[instrument] = Object.freeze({ peak, peakSoFar: tap.peakSoFar });
 				} catch { /* Missing measurement is not evidence of silence. */ }

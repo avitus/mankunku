@@ -69,3 +69,24 @@ it('measures Master independently of the instrument taps, including master mute'
  monitor.dispose();
  expect(master.disconnect).toHaveBeenCalledExactlyOnceWith(master.analyser);
 });
+
+// 2026-12-13: the listening desk reads five taps of 2048 samples 25 times a
+// second. Scanned with for…of, each sample went through the typed-array
+// iterator, which allocates: 517 MB of garbage in a three-minute take in
+// Chromium, a third of everything the page allocated while it played.
+it('scans each window by index, never through the typed-array iterator', () => {
+ const TypedArray = Object.getPrototypeOf(Float32Array.prototype) as { [Symbol.iterator]: () => IterableIterator<number> };
+ const iterate = TypedArray[Symbol.iterator];
+ let iterations = 0;
+ TypedArray[Symbol.iterator] = function (this: Float32Array) { iterations++; return iterate.call(this); };
+ try {
+  const bass = source([0, -.25, .1]), drums = source([.5]);
+  const monitor = createSignalMonitor({ bass: bass.node, drums: drums.node })!;
+  expect(monitor.read()).toEqual({ bass: { peak: .25, peakSoFar: .25 }, comp: null, drums: { peak: .5, peakSoFar: .5 } });
+  // The last sample of a window counts as much as the first.
+  const edge = Array<number>(2048).fill(0); edge[2047] = -.75;
+  bass.setSamples(edge);
+  expect(monitor.read()?.bass).toEqual({ peak: .75, peakSoFar: .75 });
+  expect(iterations).toBe(0);
+ } finally { TypedArray[Symbol.iterator] = iterate; }
+});
