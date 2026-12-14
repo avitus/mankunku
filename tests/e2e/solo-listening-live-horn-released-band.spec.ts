@@ -12,6 +12,9 @@ test('a live horn gets the released band when the piano is asked not to answer',
 	await page.getByTestId('lab-answering').uncheck();
 	await expect(page.getByTestId('lab-answer-lift')).toBeDisabled();
 	const released = await playLiveHornTake(page, 'lab-adapt', 12);
+	console.log(`horn heard in bars ${released.heardBars.map(bar => bar + 1).join(', ')}`);
+	// Every check below is an absence, which a horn that never sounded would pass too.
+	expect(released.heardBars.length).toBeGreaterThanOrEqual(4);
 	expect(released.definition.soloistKeysVersion).toBeUndefined();
 	expect(released.definition.soloistAnswerLift).toBeUndefined();
 	expect(released.ends).toEqual([]);

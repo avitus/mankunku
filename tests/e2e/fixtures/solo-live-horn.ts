@@ -14,7 +14,9 @@ import { stubCdnInstrumentSamples } from './audio';
  * schedule as one unit. Each take is its own test in its own file now, so a
  * full run plays them side by side. Each still plays whole and is judged as
  * before; the released band's take opens a fresh page instead of following
- * the answering one.
+ * the answering one, so it checks for itself that the horn was heard (the
+ * answering take used to show that before it began). What the split no longer
+ * plays is the second take on a page that has already answered one.
  */
 
 /** The C sharp above the treble staff's middle line. */
@@ -24,7 +26,7 @@ export const HORN = 73;
 export interface Receipt {
 	windowBar: number;
 	provisional?: true;
-	feature: { barIndex: number; release?: { beat: number; midi: number } };
+	feature: { barIndex: number; source: string; noteDensity: number; release?: { beat: number; midi: number } };
 }
 
 /** One piano chord of the exported take. */
@@ -34,9 +36,14 @@ export interface Chord {
 	soloistAnswer?: { fromBar: number; heardMidi: number; topMidi: number; exact: boolean };
 }
 
-/** What a take leaves to judge: its definition, the phrase ends heard and the piano's chords. */
+/**
+ * What a take leaves to judge: its definition, the bars in which the listener
+ * heard the horn play, the phrase ends heard and the piano's chords.
+ */
 export interface LiveHornTake {
 	definition: { soloistKeysVersion?: 1; soloistAnswerLift?: number; totalBars: number };
+	/** Zero-based bars with a microphone reading that holds notes, each once. */
+	heardBars: number[];
 	ends: Receipt[];
 	chords: Chord[];
 }
@@ -107,7 +114,10 @@ export async function playLiveHornTake(page: Page, button: 'lab-adapt' | 'lab-ad
 	await page.getByRole('button', { name: 'Export events JSON' }).click();
 	const data = JSON.parse(await readFile((await (await pending).path())!, 'utf8'));
 	expect(data.rollingTake.session.status).toBe('complete');
+	const receipts = data.rollingTake.session.receipts as Receipt[];
 	return { definition: data.rollingTake.definition as LiveHornTake['definition'],
-		ends: (data.rollingTake.session.receipts as Receipt[]).filter(receipt => receipt.feature.release),
+		heardBars: [...new Set(receipts.filter(receipt => receipt.feature.source === 'microphone' && receipt.feature.noteDensity > 0)
+			.map(receipt => receipt.windowBar))],
+		ends: receipts.filter(receipt => receipt.feature.release),
 		chords: data.compEvents as Chord[] };
 }

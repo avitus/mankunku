@@ -661,6 +661,22 @@ describe('soloCueVisible', () => {
 		expect(soloCueVisible({ ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(33), currentBar: 31 })).toBe(false);
 	});
 
+	it('counts the bar before from the count-in it is given: two bars above 150 BPM, one by default', () => {
+		// The same first-bar window behind a two-bar count-in opens two bars of ticks later.
+		const twoBarCount = { barTicks: BAR, countInTicks: 2 * BAR, soloIndex: 1, activeSoloIndex: 0, openTick: (32 + 2) * BAR };
+		expect(soloCueVisible({ ...twoBarCount, currentBar: 30 })).toBe(false);
+		expect(soloCueVisible({ ...twoBarCount, currentBar: 31 })).toBe(true);
+		// Read with one bar of count-in, those ticks are a window in the second bar.
+		expect(soloCueVisible({ ...twoBarCount, countInTicks: BAR, currentBar: 31 })).toBe(false);
+		expect(soloCueVisible({ barTicks: BAR, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(32), currentBar: 31 })).toBe(true);
+	});
+
+	it('looks as far ahead as it is asked to, and no further without bar ticks', () => {
+		const secondBar = { ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(33), currentBar: 31 };
+		expect(soloCueVisible({ ...secondBar, aheadBars: 2 })).toBe(true);
+		expect(soloCueVisible({ ...secondBar, barTicks: 0 })).toBe(false);
+	});
+
 	it('never shows a solo that has already been played', () => {
 		expect(soloCueVisible({ ...base, soloIndex: 0, activeSoloIndex: 1, openTick: opensAt(0), currentBar: 32 })).toBe(false);
 	});

@@ -767,10 +767,14 @@ last solo uses its position in the session.
 
 A sole eligible reading can be used on every pass. Tempo, proficiency,
 and whole-phrase fit still govern eligibility. During practice, show only
-the current solo's cues, and from the bar before a solo begins the cue of a
-window that opens in its first bar. Each window has its own scoring identity and uses
-the selected lick in its target key. Points and Freestyle keep their existing
-selection rules.
+the current solo's cues. One cue comes a bar early (`soloCueVisible`): a
+window that opens in the first bar of the next solo shows from the last bar
+of the solo before it, so it is not first named on its own downbeat. The
+first solo after a head and a last solo drawn on its own closing chart get
+no early cue, and where the sounding solo's band over the same bars is still
+on the chart, that band's name stays until it clears. Each window has its
+own scoring identity and uses the selected lick in its target key. Points
+and Freestyle keep their existing selection rules.
 
 The original three-solo plan started all three phrases at printed bar 20.
 The regression now checks 20, 22, 20, both alternatives in setup, target
