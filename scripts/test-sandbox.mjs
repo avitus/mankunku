@@ -35,8 +35,9 @@ export function playwrightVersion(lock) {
 
 /** Playwright workers for a browser run: two, the count the 2-CPU sandbox
  * container holds, unless PLAYWRIGHT_WORKERS names another. CI's `e2e` job
- * sets three on its 4-vCPU nodes (2026-12-12); the real-time audio job keeps
- * two, because its tests measure playback timing.
+ * sets two as well: three on a 4-vCPU node left the third idle (pipeline
+ * 1561). The real-time audio job takes this default, because its tests
+ * measure playback timing.
  * @param {Record<string, string | undefined>} env
  */
 export function playwrightWorkers(env) {

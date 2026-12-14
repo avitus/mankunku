@@ -36,7 +36,7 @@ export default defineConfig({
 	forbidOnly: isCI,
 	retries: isCI ? 2 : 0,
 	// Every run goes through scripts/test-sandbox.mjs, which passes --workers
-	// itself: two, or PLAYWRIGHT_WORKERS (three in CI's e2e job). This is
+	// itself: two, or PLAYWRIGHT_WORKERS (CI's e2e job sets two as well). This is
 	// only the value a direct invocation inside the sandbox would get.
 	workers: isCI ? 2 : undefined,
 	reporter: isCI
@@ -52,7 +52,7 @@ export default defineConfig({
 	// parallel on one machine (plus abcjs SVG re-renders on every lead-sheet
 	// state change), individually-instant assertions intermittently exceed 5s
 	// under full-suite CPU contention. Local retries are 0, so a single slow
-	// poll fails the run — the CI boxes run 2–3 workers and never hit this.
+	// poll fails the run — the CI boxes run two workers and never hit this.
 	expect: { timeout: 10_000 },
 
 	use: {

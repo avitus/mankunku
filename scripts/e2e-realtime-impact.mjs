@@ -86,7 +86,10 @@ export function gotoTargets(source) {
 	const paths = new Set();
 	let computed = false;
 	// Comments mention goto() too ("Call BEFORE page.goto()"); they open nothing.
-	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+	// A block comment opens at a line start or after white space: the `/*` in
+	// a route glob ('**/samples/*.ogg') sits inside a string, and read as a
+	// comment it would swallow every goto() down to the next `*/`.
+	const code = source.replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 	for (const match of code.matchAll(/\.goto\(\s*([^)]*)/g)) {
 		const literal = match[1].match(/^(['"])(\/[^'"]*)\1\s*(?:,|$)/);
 		if (literal) paths.add(literal[2].replace(/[?#].*$/, '') || '/');

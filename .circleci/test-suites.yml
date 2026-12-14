@@ -28,12 +28,15 @@ run: npx vitest run --reporter=default --reporter=junit --outputFile.junit="<< o
 #     their tests (5-10 s each, about 110 s of such work between them). Ten
 #     tests and two hooks hit the 60 s analysis timeout and failed main's
 #     unit-analysis twice, 2026-12-12. At the measured ratio a longer timeout
-#     would add over half an hour to every analysis that reaches them.
+#     would add over half an hour to every analysis that reaches them;
+#   - tune-practice-window reads one recorded take through the detector. It
+#     is listed by the rule, not because it timed out: no analysis time was
+#     measured for it.
 # Every file left out still runs in normal validation on every change,
 # explicitly selected below rather than relying on an absent impact map.
 # The two lists are kept the same by
 # tests/unit/build/circleci-analysis-exclusions.test.ts.
-analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
+analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/integration/tune-practice-window.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
 options:
   store-test-results: true
   test-impact-analysis: true
@@ -54,9 +57,16 @@ options:
     # The reporter runs in a child process, outside the unit coverage map.
     - test-atom: tests/unit/build/circleci-e2e-reporter.test.ts
       include: true
+    # Reads the e2e specs, their fixtures and this file with fs. No impact
+    # map names those, and a spec that drops out of the real-time suite
+    # should fail on the branch that drops it, not on main.
+    - test-atom: tests/unit/build/e2e-realtime-impact.test.ts
+      include: true
     - test-atom: tests/integration/pitch-replay.test.ts
       include: true
     - test-atom: tests/integration/recorder-baseline.test.ts
+      include: true
+    - test-atom: tests/integration/tune-practice-window.test.ts
       include: true
     - test-atom: tests/unit/audio/solo-listener.test.ts
       include: true

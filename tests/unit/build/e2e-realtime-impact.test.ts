@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	browserSources,
@@ -49,6 +49,11 @@ describe('reading a test source', () => {
 	it('reports a goto whose target is worked out at run time', () => {
 		expect(gotoTargets('await page.goto(`/tunes/${id}`);').computed).toBe(true);
 		expect(gotoTargets('await page.goto(url);').computed).toBe(true);
+	});
+
+	it('keeps a goto() that sits between a route glob and a later comment', () => {
+		const source = "await page.route('**/samples/tenor-sax/*.ogg', stub);\nawait page.goto('/musicality');\n/** After. */\nawait page.goto('/settings');";
+		expect(gotoTargets(source)).toEqual({ paths: ['/musicality', '/settings'], computed: false });
 	});
 
 	it('follows a real spec into its fixtures and the app modules it imports', () => {
@@ -141,6 +146,23 @@ describe('the "e2e realtime tests" suite', () => {
 		}
 		expect(atoms).toContain('musicality-keys-answer.spec.ts');
 		expect(atoms).not.toContain('smoke.spec.ts');
+	});
+
+	it('misses no spec that reaches the guard through a fixture, since discovery reads spec files alone', () => {
+		// 2026-12-14: musicality-listening-native-rhythm.spec.ts called only
+		// playToBar, which calls the guard. "e2e tests" skipped its three takes
+		// and this suite never listed the file, so they ran in no CI job.
+		const fixtures = readdirSync('tests/e2e/fixtures').filter((file) => file.endsWith('.ts'));
+		const guarded = fixtures.flatMap((file) =>
+			[...readFileSync(`tests/e2e/fixtures/${file}`, 'utf8').matchAll(/^export (?:async )?function (\w+)\([\s\S]*?^}/gm)]
+				.filter((match) => match[1] !== 'requireRealtimeAudio' && match[0].includes('requireRealtimeAudio('))
+				.map((match) => match[1]));
+		expect(guarded).toContain('playToBar');
+		const specs = readdirSync('tests/e2e', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.spec.ts'));
+		expect(specs.length).toBeGreaterThan(atoms.length);
+		const missed = specs.filter((spec) => !atoms.includes(spec) &&
+			guarded.some((name) => new RegExp(`\\b${name}\\(`).test(readFileSync(`tests/e2e/${spec}`, 'utf8'))));
+		expect(missed).toEqual([]);
 	});
 
 	it('is the only place those tests run in CI: "e2e tests" skips them when it runs and when it analyses', () => {
