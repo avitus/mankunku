@@ -13,21 +13,40 @@ const BOUNDED_PERIODS = ['1w', '1m', '3m', '6m', '1y'] as const satisfies readon
 const EMPTY_DEFAULT: TrendPeriod = '3m';
 
 /**
+ * `today` moved back a number of calendar months, on the same day of the
+ * month or, where the target month is shorter, on its last day: a month back
+ * from 31 March is 28 February (29 in a leap year). `setMonth` alone keeps the
+ * 31 and overflows to 3 March, which is LATER than the date a month back and
+ * hid a first data point from the period that should have held it.
+ */
+function monthsBack(today: Date, months: number): Date {
+	const d = new Date(today);
+	const day = d.getDate();
+	d.setDate(1);
+	d.setMonth(d.getMonth() - months);
+	d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+	return d;
+}
+
+/**
  * First local date (YYYY-MM-DD) a period shows, counted back from `today` on
  * the calendar. The period includes that date. `null` for All, which has no
  * lower bound.
  */
 export function trendPeriodStart(period: TrendPeriod, today: Date): string | null {
-	const d = new Date(today);
 	switch (period) {
-		case '1w': d.setDate(d.getDate() - 7); break;
-		case '1m': d.setMonth(d.getMonth() - 1); break;
-		case '3m': d.setMonth(d.getMonth() - 3); break;
-		case '6m': d.setMonth(d.getMonth() - 6); break;
-		case '1y': d.setFullYear(d.getFullYear() - 1); break;
+		case '1w': {
+			const d = new Date(today);
+			d.setDate(d.getDate() - 7);
+			return localDateStr(d);
+		}
+		case '1m': return localDateStr(monthsBack(today, 1));
+		case '3m': return localDateStr(monthsBack(today, 3));
+		case '6m': return localDateStr(monthsBack(today, 6));
+		// Twelve months, so 29 February goes back to 28 February, not 1 March.
+		case '1y': return localDateStr(monthsBack(today, 12));
 		case 'all': return null;
 	}
-	return localDateStr(d);
 }
 
 /**

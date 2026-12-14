@@ -18,6 +18,26 @@ describe('trendPeriodStart', () => {
 		expect(trendPeriodStart('1y', TODAY)).toBe('2025-07-19');
 	});
 
+	it('lands on the last day of a shorter month, never in the month after it', () => {
+		// setMonth() kept the 31 and overflowed: a month back from 31 March
+		// read 3 March, so history starting 28 February opened on 3M.
+		const march31 = new Date(2026, 2, 31, 12);
+		expect(trendPeriodStart('1m', march31)).toBe('2026-02-28');
+		expect(trendPeriodStart('3m', new Date(2026, 4, 31, 12))).toBe('2026-02-28');
+		expect(trendPeriodStart('6m', new Date(2026, 7, 31, 12))).toBe('2026-02-28');
+		expect(trendPeriodStart('1m', new Date(2028, 2, 31, 12))).toBe('2028-02-29');
+		expect(trendPeriodStart('1m', new Date(2026, 11, 31, 12))).toBe('2026-11-30');
+		expect(trendPeriodStart('3m', new Date(2026, 0, 31, 12))).toBe('2025-10-31');
+		expect(defaultTrendPeriod('2026-02-28', march31)).toBe('1m');
+	});
+
+	it('takes a year back from 29 February to 28 February', () => {
+		const leapDay = new Date(2028, 1, 29, 12);
+		expect(trendPeriodStart('1y', leapDay)).toBe('2027-02-28');
+		expect(defaultTrendPeriod('2027-02-28', leapDay)).toBe('1y');
+		expect(defaultTrendPeriod('2027-02-27', leapDay)).toBe('all');
+	});
+
 	it('gives All no lower bound', () => {
 		expect(trendPeriodStart('all', TODAY)).toBeNull();
 	});
