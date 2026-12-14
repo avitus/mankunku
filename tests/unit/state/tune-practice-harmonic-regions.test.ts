@@ -57,6 +57,7 @@ describe('a minor tonic that starts a new ii–V', () => {
 		initTunePractice(leaves);
 		Object.assign(tunePractice.config, { mode: 'suggest', playHead: false, playOutro: false, tempo: 120, choruses: 3 });
 	});
+	/** Planned windows with suggestions at the pivot, bars 20 and 22. */
 	const atPivot = () => tunePractice.plan.filter(p => [20, 22].includes(p.notationLabelBar) && p.suggestions.length);
 
 	it('shows both options in setup and scores one appropriate window per solo', () => {

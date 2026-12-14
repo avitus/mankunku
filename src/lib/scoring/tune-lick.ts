@@ -51,6 +51,7 @@ export function scoreTuneLick(inputs: ScorePipelineInputs, flexibleDuration?: Fr
 	if (room <= 0) return runScorePipeline(inputs).chosen;
 
 	const played = inputs.bleedFilterEnabled === false ? inputs.detected : inputs.bleedResult?.kept ?? inputs.detected;
+	/** Seconds from the window's start to a beat position, with the swing applied. */
 	const onset = (position: number) => applySwingToBeats(position, swing) * beat;
 	// The transport callback and pitch analyser can together precede the stamped
 	// attack by ~200 ms. Keep the allowance smaller than a displaced eighth.

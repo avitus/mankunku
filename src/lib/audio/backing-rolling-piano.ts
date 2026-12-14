@@ -82,6 +82,7 @@ export function realizeRollingBalladReply(score: RollingBackingDefinition, bar: 
 	return realizePianoCandidate(score, bar, info, timing, previous, undefined, undefined, true);
 }
 
+/** Realize one bar of piano as a pure candidate: its events, the memory they would leave and the decision trace. Nothing is committed here. */
 function realizePianoCandidate(score: RollingBackingDefinition, bar: number, info: BarInfo,
 	timing: EnsembleTiming, previous?: RollingPianoMemory, answerContext?: { feedback: Omit<PianoFeedbackDecision, 'acceptedAttacks'>; previous?: PianoAnswerMemory },
 	motifOverride?: RollingPianoMemory['motif'], nativeLatePad = false, bassEvents?: readonly BassEvent[]): { answer?: PianoAnswerDecision; events: CompEvent[]; memory: RollingPianoMemory; trace: CompMotifDecision; voicingTrace?: readonly CoordinatedPianoVoicing[] } {
@@ -366,6 +367,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 		if (seventh && quartalVoicing(chord.root, chord.quality).length) options.push({ value: quartalVoicing, weight: (bias.quartal ?? 1) });
 		return voicingRng.weighted(options);
 	};
+	/** Prepare one hit without emitting it: its chord, tick, release and voicing. Undefined when no chord sounds there, it has no room, or the voicing is empty. */
 	const prepare = (hit: CompHitSpec) => {
 		const answering = answers(hit);
 		const protectedGesture = answering || backgroundHarmony || !!arrival || !!proposal || nativeLatePad || ensemble.responseOwner !== 'nobody' ||

@@ -23,6 +23,7 @@ export function levelFireworks(canvas: HTMLCanvasElement): (() => void) | void {
 	ctx.globalCompositeOperation = 'lighter';
 	ctx.lineCap = 'round';
 
+	/** Draw one line with the given width and colour; the opacity is clamped to 0–1. */
 	const stroke = ([x, y]: Point, [endX, endY]: Point, width: number, color: string, alpha: number): void => {
 		ctx.beginPath();
 		ctx.moveTo(x, y);
@@ -34,6 +35,7 @@ export function levelFireworks(canvas: HTMLCanvasElement): (() => void) | void {
 	};
 
 	const start = performance.now();
+	/** Paint one frame: each burst's rising trail before it opens, then its halo and sparks. */
 	const draw = (now: number): void => {
 		const elapsed = now - start;
 		ctx.clearRect(0, 0, 368, 80);
@@ -41,7 +43,7 @@ export function levelFireworks(canvas: HTMLCanvasElement): (() => void) | void {
 			const age = elapsed - at;
 			if (age < -235 || age >= 900) continue;
 			if (age < 0) {
-				// A short curved trail rises into each burst.
+				/** A short curved trail rises into each burst: its point at progress `t`. */
 				const trail = (t: number): Point => [
 					x + (x < 184 ? 10 : -10) * (1 - t),
 					y + 29 * (1 - t) * (1 - .52 * t)
@@ -67,7 +69,7 @@ export function levelFireworks(canvas: HTMLCanvasElement): (() => void) | void {
 				const angle = i * 2 * Math.PI / count + at * .073;
 				const reach = radius * (.94 + .06 * Math.sin(i * 78)) * (i % 2 ? .71 : 1);
 				const progress = Math.min(1, t * (1 + .16 * Math.sin(i * 16)));
-				// Drag slows the radial motion while gravity bends the tips down.
+				/** Drag slows the radial motion while gravity bends the tips down. */
 				const position = (u: number): Point => {
 					const distance = reach * (1 - Math.exp(-4.6 * u));
 					return [x + Math.cos(angle) * distance, y + Math.sin(angle) * distance + 12 * u * u];

@@ -145,6 +145,7 @@ describe('buildDiagnosticsPayload', () => {
 
 	it('distinguishes backing evidence from verified speaker reduction on a lick take', () => {
 		const md: RecordingMetadata = { ...metadata(), source: 'lick-practice', backingBleedOnsets: [0, .5] };
+		/** The diagnostics context built from the metadata as it stands. */
 		const context = () => buildDiagnosticsPayload(summary(md), replay(), { instrument: INSTRUMENT }).context;
 		expect(context().backingTrackUsed).toBe(true);
 		expect(context().speakerReduction).toBeUndefined();

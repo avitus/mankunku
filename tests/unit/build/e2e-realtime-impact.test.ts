@@ -126,9 +126,11 @@ describe('the sources a route can load', () => {
 
 describe('the "e2e realtime tests" suite', () => {
 	const suites = readFileSync('.circleci/test-suites.yml', 'utf8').split(/^---$/m);
+	/** The suite document with this name, or '' when there is none. */
 	const named = (name: string): string => suites.find((suite) => new RegExp(`^name: ${name}$`, 'm').test(suite)) ?? '';
 	const realtime = named('e2e realtime tests');
 	const e2e = named('e2e tests');
+	/** A top-level field of a suite document, or '' when it is absent. */
 	const field = (suite: string, key: string): string => suite.match(new RegExp(`^${key}: (.*)$`, 'm'))?.[1] ?? '';
 	const atoms = execSync(field(realtime, 'discover'), { encoding: 'utf8' }).trim().split('\n');
 

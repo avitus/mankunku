@@ -129,7 +129,9 @@ describe('a named major lick inside a three-bar solo window', () => {
 		] });
 		const played = detectedFromPhrase(pickup, 0.09);
 		const pair = [played[0], played[2]];
+		/** The two played notes, `shift` beats later. */
 		const at = (shift: number) => pair.map(n => ({ ...n, onsetTime: n.onsetTime + shift * beat }));
+		/** Score the shifted pair against the pickup lick in a three-bar window. */
 		const score = (shift: number) => scoreTuneLick({ ...inputs, phrase: pickup, detected: at(shift) }, [3, 1]);
 		expect(score(8).overall).toBeCloseTo(1);
 		expect(score(-1).overall).toBeLessThan(0.9);

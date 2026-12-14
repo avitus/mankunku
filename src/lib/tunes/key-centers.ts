@@ -110,6 +110,7 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 			if (event && indices.every(index => region.segmentIndices.includes(index))) return { key: region.key, event };
 		}
 	}
+	const establishedKeys = new Set<PitchClass>([tune.key, ...analysis.compatibleMajorRegions.map(region => region.key)]);
 	/**
 	 * The unresolved ii–V a minor arrival's last chord opens. In a chain of
 	 * ii–Vs (E-7 A7 | D-7 G7 | C-7 F7) each one lands on a minor chord that is
@@ -121,7 +122,6 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 	 * key the tune establishes with a tonic chord: Rhythm Changes bars 3-4
 	 * (D-7 G7 | C-7 F7, then F-7 Bb7) never resolve, yet C-7 is the ii of Bb.
 	 */
-	const establishedKeys = new Set<PitchClass>([tune.key, ...analysis.compatibleMajorRegions.map(region => region.key)]);
 	function nextIiV(arrival: Cornerstone) {
 		if (arrival.kind !== 'minor-arrival') return undefined;
 		const landing = arrival.segmentIndices.find(index => flat.harmony[index].chord.root === arrival.localKey);

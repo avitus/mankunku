@@ -699,6 +699,7 @@ describe('unresolved ii-V — 2026-09-17, Autumn Leaves bars 22-23', () => {
 	});
 
 	it('accepts an uneven one-bar pair in either direction and rejects longer or incomplete pairs', () => {
+		/** Major ii–V detections for a D-7 of `ii` quarter notes and then a G7 of `dominant`. */
 		const pairs = (ii: number, dominant: number) => {
 			const tune = sheet({ sections: [section({ bars: 2, harmony: [
 				seg('D', 'min7', [0, 1], [ii, 4]), seg('G', '7', [ii, 4], [dominant, 4])
@@ -745,6 +746,7 @@ describe('tonic blues region — 2026-12-12, a blues whose I7 is a two-chord vam
 			]
 		});
 	}
+	/** Each blues detection as [segment indices, start bar, end bar]. */
 	const summary = (dets: DetectedProgression[]) =>
 		byType(dets, 'blues').map((d) => [d.segmentIndices, d.startBar, d.endBarExclusive]);
 

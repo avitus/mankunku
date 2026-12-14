@@ -23,6 +23,7 @@ export function ndjson(...lines: unknown[]): string {
 	return lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
 }
 
+/** The route's NDJSON reply for one system: a heartbeat, then a result of `barCount` bars in the printed meter. */
 export function transcribedSystem(barCount: number, printedMeter: [number, number] = [4, 4]): string {
 	return ndjson(
 		{ type: 'progress', elapsedMs: 3_000, attempt: 1 },

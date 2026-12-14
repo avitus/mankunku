@@ -12,7 +12,7 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import { readFile } from 'node:fs/promises';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-// Control only the user-facing arc draw; restore native randomness afterwards.
+/** Control only the user-facing arc draw; restore native randomness afterwards. */
 function chooseNextArc(seed:number){
  const original=crypto.getRandomValues.bind(crypto);
  crypto.getRandomValues=function<T extends ArrayBufferView<ArrayBuffer>>(array:T):T {
@@ -77,6 +77,7 @@ for (const [keyboard,choice] of [['organ',3]] as ['piano'|'organ',3|10|'initial'
  if (seed === 3) {
   expect(evidence.walkingTrio).toBe(true);
   for (const bar of [31,32,34]) {
+   /** True for an event inside this one-based bar. */
    const inBar = (e:{absBeat:number}) => Math.floor(e.absBeat/4) === bar-1;
    expect(generated.bassEvents.some(e => inBar(e) && e.walkingGateBefore && e.duration < e.walkingGateBefore)).toBe(true);
    expect(generated.compEvents.some(e => inBar(e) && e.walkingOffbeatLift && e.absBeat % 1 === .5)).toBe(true);

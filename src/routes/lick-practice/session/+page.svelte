@@ -1777,11 +1777,13 @@
 		goto('/lick-practice');
 	}
 
-	// Page-local session state outlives the prior session's stopAll; clear it
-	// before any reactive read can render stale UI between the start call
-	// (which sets phase to 'count-in') and startLick (which writes fresh
-	// values). Every restart-in-place path must run this in full — a missed
-	// field leaves the new session animating against the old session's ticks.
+	/**
+	 * Page-local session state outlives the prior session's stopAll; clear it
+	 * before any reactive read can render stale UI between the start call
+	 * (which sets phase to 'count-in') and startLick (which writes fresh
+	 * values). Every restart-in-place path must run this in full — a missed
+	 * field leaves the new session animating against the old session's ticks.
+	 */
 	function resetPageLocalSessionState(): void {
 		sessionExtras = [];
 		plannedKeysForLick = [];

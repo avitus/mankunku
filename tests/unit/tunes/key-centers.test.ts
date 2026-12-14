@@ -207,6 +207,7 @@ describe('a chain of ii-Vs is not a row of minor keys — 2026-12-12', () => {
 	// chord, and each of those is the ii of the next ii-V, not somewhere the
 	// tune arrives. The rail read "D minor", "C minor" where a player reads
 	// ii-V in D, in C, in Bb.
+	/** The key-center rail as [label, start, end] rows. */
 	const rail = (tune: Parameters<typeof tuneKeyCenters>[0], instrument = INSTRUMENTS['tenor-sax']) =>
 		tuneKeyCenters(tune, instrument).markers.map(m => [m.keyCenter!.label, m.timeRange!.start, m.timeRange!.end]);
 

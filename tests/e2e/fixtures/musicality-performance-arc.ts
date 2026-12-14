@@ -44,10 +44,12 @@ export async function observeAudio(page: Page): Promise<void> {
 	});
 }
 
+/** How many sources the page has started and how often it asked for the microphone. */
 export async function audioCounts(page: Page) {
 	return page.evaluate(() => (window as unknown as { __arcAudio: { starts: number; microphoneCalls: number } }).__arcAudio);
 }
 
+/** Open the take notes if they are closed, download the take from the listening desk and parse it. */
 export async function exportTake(page: Page): Promise<Take> {
 	const notes = page.locator('details.take-notes');
 	if (!(await notes.evaluate(element => (element as HTMLDetailsElement).open))) await notes.locator('summary').click({ timeout: 3000 });
@@ -60,11 +62,13 @@ export async function exportTake(page: Page): Promise<Take> {
 	return JSON.parse(await readFile(path, 'utf8')) as Take;
 }
 
+/** The zero-based bar the desk reports as sounding, or -1 when it reports none. */
 export async function soundingBar(page: Page): Promise<number> {
 	const value = await page.getByTestId('listening-position').getAttribute('data-bar-index');
 	return value ? Number(value) : -1;
 }
 
+/** Assert that the arc is on the bar that is sounding, inside the form, and that `pass` is its current step. */
 export async function assertArcFollowsSoundingBar(page: Page, totalBars: number, pass: string) {
 	// Atomic DOM read avoids comparing opposite sides of a real bar boundary.
 	const position = await page.evaluate(() => ({

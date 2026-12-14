@@ -19,6 +19,7 @@ import type { PitchClass } from '$lib/types/music';
 async function presetFor(notesToLoad?: { notes: number[]; fallback: 'nearest' }): Promise<SmplrPreset> {
 	let seen: SmplrPreset | undefined;
 	const loader: SampleLoader = { load: async (preset) => { seen = preset; return new Map(); } };
+	/** A stub audio node that accepts any connection. */
 	const node = () => ({ gain: { value: 0 }, pan: { value: 0 }, connect: <T>(to: T) => to, disconnect() {} });
 	const context = { currentTime: 0, destination: node(), createGain: node, createStereoPanner: node } as unknown as AudioContext;
 	const piano = new SplendidGrandPiano(context, { loader, ...(notesToLoad ? { notesToLoad } : {}) });
@@ -27,7 +28,9 @@ async function presetFor(notesToLoad?: { notes: number[]; fallback: 'nearest' })
 	return seen;
 }
 
+/** Every sample file a preset names. */
 const files = (preset: SmplrPreset) => new Set(preset.groups.flatMap(group => group.regions.map(region => region.sample)));
+/** The regions of one layer that cover a key. */
 const regionFor = (preset: SmplrPreset, layer: number, key: number) => {
 	const matches = preset.groups[layer].regions.filter(region => {
 		const [low, high] = region.keyRange ?? [region.key ?? -1, region.key ?? -1];

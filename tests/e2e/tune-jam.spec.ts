@@ -18,6 +18,7 @@ test('a bar whose chords change off the beat draws one dot per beat', async ({ p
 	await page.goto('/tunes/e2e-anticipation');
 	const bars = page.getByTestId('tune-chord-chart').locator('.tcc-bar');
 	await expect(bars).toHaveCount(2);
+	/** How many beat dots each chord cell of a bar draws. */
 	const dots = (bar: number) => bars.nth(bar).locator('.chord-cell').evaluateAll(cells =>
 		cells.map(cell => cell.querySelectorAll('.beat-dots > div').length));
 	expect(await dots(0)).toEqual([2, 2, 0]);

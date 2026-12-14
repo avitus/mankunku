@@ -43,6 +43,7 @@ for (const example of examples.slice(1)) {
   expectEveryBarCommittedWithLead(take, 52);
   expect(take.provenance.dispatches.every((d: RollingBackingDispatch) => d.status === 'played')).toBe(true);
   const generated: GeneratedBacking = take.generated;
+  /** True for a beat inside the example's one-based bar. */
   const inBar = (beat: number) => Math.floor(beat/4) === example.bar-1;
   const keyboard = generated.compEvents.find(e => inBar(e.absBeat) && e.keyboardAnswer)?.keyboardAnswer;
   const bass = generated.bassEvents.find(e => inBar(e.absBeat) && e.melodicReply);

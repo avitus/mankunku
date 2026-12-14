@@ -15,8 +15,11 @@ export interface MinorCenter {
 export function minorCenters(flat: FlattenedTune, evidence: (ChordEvidence | null)[],
 	cornerstones: Cornerstone[], barLength: number): MinorCenter[] {
 	const harmony = flat.harmony;
+	/** A chord's start, in whole notes. */
 	const offset = (i: number) => fractionToFloat(harmony[i].startOffset);
+	/** Where a chord ends, as a fraction of a whole note. */
 	const endOf = (i: number) => addFractions(harmony[i].startOffset, harmony[i].duration);
+	/** True when the chord at `i` is known and holds every one of these intervals above its root. */
 	const hasTones = (i: number, intervals: number[]) => {
 		const chord = evidence[i];
 		return chord && intervals.every(step => chord.pitchClasses.includes(transposePitchClass(chord.root, step)));

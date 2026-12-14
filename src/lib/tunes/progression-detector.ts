@@ -103,6 +103,7 @@ function sameChord(a: HarmonicSegment, b: HarmonicSegment): boolean {
 	return a.chord.root === b.chord.root && a.chord.quality === b.chord.quality;
 }
 
+/** Detect every progression shape in a flattened tune's harmony, overlaps included, sorted by start. `cyclic` lets a match wrap from the end of the form to its top. */
 export function detectProgressions(
 	flat: FlattenedTune,
 	tune: Pick<Tune, 'key' | 'timeSignature'>,
@@ -132,6 +133,7 @@ export function detectProgressions(
 		return !(sameChord(prev, here) && contiguous(prev, here));
 	};
 
+	/** Match one shape with its first slot at scan position `start`; null when a required slot fails. */
 	const matchShapeAt = (shape: ProgressionShape, start: number): DetectedProgression | null => {
 		let pos = start;
 		let wrapped = false;
@@ -301,10 +303,13 @@ export function detectProgressions(
 				});
 			}
 		}
+		/** Length of a span, in bars. */
 		const bars = (from: Fraction, to: Fraction): number =>
 			(fractionToFloat(to) - fractionToFloat(from)) / barFloat;
+		/** True for a dominant chord on the tune's key: the blues tonic. */
 		const isTonic = (run: Run): boolean =>
 			run.chord.root === tune.key && DOMINANT_QUALITIES.includes(run.chord.quality);
+		/** True for a bVII7 held no longer than a bar: the tonic's neighbour chord. */
 		const isNeighbour = (run: Run): boolean =>
 			pitchClassInterval(tune.key, run.chord.root) === BLUES_NEIGHBOUR_OFFSET &&
 			DOMINANT_QUALITIES.includes(run.chord.quality) &&

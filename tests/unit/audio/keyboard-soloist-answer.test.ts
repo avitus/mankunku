@@ -155,7 +155,9 @@ describe('the piano answers the end of a phrase', () => {
 });
 
 describe('the answer level can be set for a listening lab', () => {
+	/** A phrase end heard at bar `i` when the bar before it is in the solo; none otherwise. */
 	const ends = (i: number) => inSolo(i - 1) ? [ended(i, heardAt(i))] : [];
+	/** A bar's events with every piano velocity zeroed, so two takes compare on notes and timing alone. */
 	const withoutVelocity = (bar: RollingBackingBar) => JSON.stringify([bar.bassEvents, bar.compEvents.map(event => ({ ...event, velocity: 0 })), bar.drumEvents]);
 
 	it('moves only how hard the answer chords are struck', () => {

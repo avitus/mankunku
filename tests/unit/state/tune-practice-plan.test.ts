@@ -1103,7 +1103,9 @@ describe('omitted solo sections retain the actual performed form', () => {
 
 describe('tonic blues region windows — 2026-12-12', () => {
 	const flat = flattenTune(NOSTALGIA_CHANGES);
+	/** The blues detections of a flattened Nostalgia chart. */
 	const detect = (f: FlattenedTune) => detectProgressions(f, NOSTALGIA_CHANGES).filter((d) => d.type === 'blues');
+	/** A known lick suggestion in F, aligned to the start of a detection. */
 	const lick = (lickId: string, category: LickSuggestion['category'], lengthBars: number, det: DetectedProgression): LickSuggestion => ({
 		...mkSuggestion(lickId),
 		category,

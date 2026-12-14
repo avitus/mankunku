@@ -328,6 +328,7 @@
 		}
 	}
 
+	/** Stop the take: close the listener, keep the rolling take for export and invalidate any start still in flight. */
 	function stop(): void {
 		if (soloListener) {
 			const windows = soloListener.stop();
@@ -385,6 +386,7 @@
 		if (!wasListening) await restartIfPlaying();
 	}
 
+	/** Start a pass that listens to the microphone, or stop the one that is listening. `adapt` lets the band respond; `loopCount` repeats the form. */
 	async function listenToPass(adapt = false, loopCount = 1): Promise<void> {
 		if (listening) { stop(); return; }
 		stop();
@@ -408,6 +410,7 @@
 		await start();
 	}
 
+	/** Drop a capture in progress when the mix changes, and any bounce made from the old mix. */
 	function cancelCaptureForMixChange(): void {
 		// The schedule reference belongs to one fixed audible take.
 		if (listening) {

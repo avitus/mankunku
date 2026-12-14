@@ -55,6 +55,7 @@ export function createSignalMonitor(sources: Partial<Record<Instrument, AudioNod
 		taps.clear();
 	};
 	return {
+		/** Each tap's peak over its current analyser window, with its running peak; null once disposed or no longer current. */
 		read() {
 			if (disposed) return null;
 			if (!isCurrent()) { dispose(); return null; }

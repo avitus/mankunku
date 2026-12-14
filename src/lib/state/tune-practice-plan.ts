@@ -475,6 +475,7 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
 		...filled.filter(w => !inCornerstone(w)).sort(rank),
 		...bare.filter(w => !inCornerstone(w)).sort(rank)
 	];
+	/** Take windows in order, `preferred` first and then by rank, skipping any that shares a segment with one already taken. */
 	function selectWindows(preferred: CandidateWindow[] = []): CandidateWindow[] {
 		const used = new Set<number>();
 		const selected: CandidateWindow[] = [];
@@ -505,11 +506,13 @@ export function buildSessionPlan(deps: BuildPlanDeps): InsertionPoint[] {
 			alternate.push(approach);
 		}
 	}
+	/** Order windows by start, then by target priority and type, so equal starts sort the same way every time. */
 	const chronological = (a: CandidateWindow, b: CandidateWindow) =>
 		compareFractions(a.start, b.start) ||
 		targetPriority(a.det.type) - targetPriority(b.det.type) ||
 		a.det.type.localeCompare(b.det.type);
 
+	/** Build a window's insertion point: its transport ticks, notation anchors and suggestions. */
 	function toPoint(w: CandidateWindow, i: number, kept: CandidateWindow[]): InsertionPoint {
 		const det = w.det;
 		const openTick = leadTicks + ticksOf(w.start);

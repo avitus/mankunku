@@ -112,6 +112,7 @@ describe('beat dots', () => {
 	});
 
 	test('a bar draws one dot per beat wherever its chords change', () => {
+		/** `n` eighth notes as a fraction. */
 		const eighths = (n: number): [number, number] => [n, 8];
 		for (let first = 1; first < 8; first++) {
 			for (let second = first + 1; second <= 8; second++) {

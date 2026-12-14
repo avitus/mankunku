@@ -251,6 +251,7 @@ function readBuild() {
  * @returns {Set<string>}
  */
 export function browserSources(chunks, routeFiles) {
+	/** True for a route node chunk: SvelteKit emits one per layout and page. */
 	const isNode = (/** @type {string} */ file) => file.includes(`${IMMUTABLE}/nodes/`);
 	const queue = [];
 	for (const [file, chunk] of chunks) {

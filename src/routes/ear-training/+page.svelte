@@ -185,6 +185,7 @@
 	let levelSignal = $state<{ dir: 'up' | 'down'; scaleName: string; level: number } | null>(null);
 	let levelSignalTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** Show the level signal for `LEVEL_SIGNAL_MS`, replacing one still on screen. */
 	function showLevelSignal(dir: 'up' | 'down', scaleName: string, level: number): void {
 		clearTimeout(levelSignalTimer);
 		levelSignal = { dir, scaleName, level };

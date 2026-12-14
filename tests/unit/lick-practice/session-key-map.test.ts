@@ -22,7 +22,12 @@ describe('session key map rendering', () => {
 		const { body } = render(SessionKeyMap, { props: {
 			report, progress: {}, plan: [], instrument: INSTRUMENTS['tenor-sax'], steps: [],
 			extras: [{ take: 'line · D · Round 2', pitch: 'B4', seconds: 10.344, counted: true }],
-			onstart() {}, ondone() {}, onreset() {}
+			/** Never called: the render is static. */
+			onstart() {},
+			/** Never called: the render is static. */
+			ondone() {},
+			/** Never called: the render is static. */
+			onreset() {}
 		} });
 		expect(body).toContain('line · D · Round 2');
 		expect(body).toContain('B4');
