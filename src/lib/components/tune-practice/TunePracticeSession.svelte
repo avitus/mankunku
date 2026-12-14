@@ -54,6 +54,7 @@
 		bestCandidateResult,
 		insertionLabel,
 		insertionMarkerCleared,
+		soloCueVisible,
 		indexResultsByInsertion
 	} from '$lib/state/tune-practice-plan';
 	import { createFreestyleRecognizer } from '$lib/matching/freestyle';
@@ -244,7 +245,14 @@
 		const byKey = new Map<string, RangeMarker>();
 		const annotated = showAnnotations ? tunePractice.plan : [];
 		annotated.forEach((ip, i) => {
-			if (ip.soloIndex !== undefined && ip.soloIndex !== activeSoloIndex) return;
+			if (!soloCueVisible({
+				soloIndex: ip.soloIndex,
+				activeSoloIndex,
+				openTick: ip.openTick,
+				barTicks: barTicksNR,
+				countInTicks: countInTicksNR,
+				currentBar
+			})) return;
 			if (!!ip.closingPass !== !!(closingChart && audioPlan?.separateClosingChart && audioPlan?.outroStartBar === null)) return;
 			const result = resultByInsertion.get(ip.id);
 			// Clear a played insertion shortly after its window passes (~1 bar past

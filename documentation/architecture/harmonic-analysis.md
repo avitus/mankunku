@@ -767,7 +767,8 @@ last solo uses its position in the session.
 
 A sole eligible reading can be used on every pass. Tempo, proficiency,
 and whole-phrase fit still govern eligibility. During practice, show only
-the current solo's cues. Each window has its own scoring identity and uses
+the current solo's cues, and from the bar before a solo begins the cue of a
+window that opens in its first bar. Each window has its own scoring identity and uses
 the selected lick in its target key. Points and Freestyle keep their existing
 selection rules.
 

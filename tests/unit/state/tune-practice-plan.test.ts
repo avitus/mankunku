@@ -13,6 +13,7 @@ import {
 	headBarsForFlat,
 	indexResultsByInsertion,
 	insertionMarkerCleared,
+	soloCueVisible,
 	notationBarForPlaybackBar,
 	playheadChartBar,
 	soloPassPickupBars,
@@ -628,6 +629,40 @@ describe('playheadChartBar', () => {
 		const plain = sheet({ sections: [section({ bars: 2, notes: [{ pitch: 60, offset: [0, 1], duration: [2, 1] }] })] });
 		const plainFlat = flattenTune(plain, { expandRepeats: true });
 		expect(at(0.2, plain, plainFlat)).toBe(0);
+	});
+});
+
+describe('soloCueVisible', () => {
+	// 4/4 at ppq 480: 1920 ticks a bar, one bar of count-in. A 32-bar form, so
+	// solo 0 is session bars 0-31 and solo 1 opens on bar 32.
+	const BAR = 1920;
+	/** The session tick a window opening on a zero-based session bar opens at. */
+	const opensAt = (bar: number): number => (bar + 1) * BAR;
+	const base = { barTicks: BAR, countInTicks: BAR };
+
+	it('shows every window of the sounding solo, and a window that belongs to no solo', () => {
+		expect(soloCueVisible({ ...base, soloIndex: 0, activeSoloIndex: 0, openTick: opensAt(19), currentBar: 0 })).toBe(true);
+		expect(soloCueVisible({ ...base, soloIndex: undefined, activeSoloIndex: 2, openTick: opensAt(19), currentBar: 70 })).toBe(true);
+	});
+
+	it('hides the next solo\'s windows while this one sounds, since the same bars can hold a different window', () => {
+		// Solo 1's window at printed bar 22 (session bar 53), seen from solo 0.
+		for (const currentBar of [0, 19, 30, 31]) {
+			expect(soloCueVisible({ ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(53), currentBar })).toBe(false);
+		}
+		expect(soloCueVisible({ ...base, soloIndex: 2, activeSoloIndex: 0, openTick: opensAt(64), currentBar: 31 })).toBe(false);
+	});
+
+	it('names a window in the next solo\'s first bar from the bar before, not on its downbeat', () => {
+		const firstBar = { ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(32) };
+		expect(soloCueVisible({ ...firstBar, currentBar: 30 })).toBe(false);
+		expect(soloCueVisible({ ...firstBar, currentBar: 31 })).toBe(true);
+		// A window in the next solo's second bar waits for that solo.
+		expect(soloCueVisible({ ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(33), currentBar: 31 })).toBe(false);
+	});
+
+	it('never shows a solo that has already been played', () => {
+		expect(soloCueVisible({ ...base, soloIndex: 0, activeSoloIndex: 1, openTick: opensAt(0), currentBar: 32 })).toBe(false);
 	});
 });
 

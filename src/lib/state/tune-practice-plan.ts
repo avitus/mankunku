@@ -1253,6 +1253,33 @@ export function indexResultsByInsertion(
 }
 
 /**
+ * Whether a planned window's cue belongs on the chart now. A window that
+ * belongs to no particular solo always does. Otherwise only the sounding
+ * solo's windows do, because the same printed bars can hold a different
+ * window on the next solo, with one exception: a window of the NEXT solo
+ * that opens within `aheadBars` (default one) of the sounding bar. Without
+ * it a window in a solo's first bar was named on the downbeat it opened on.
+ *
+ * `openTick` is an absolute session tick behind `countInTicks` of count-in
+ * (default one bar), as in `insertionMarkerCleared`.
+ */
+export function soloCueVisible(args: {
+	soloIndex: number | undefined;
+	activeSoloIndex: number;
+	openTick: number;
+	barTicks: number;
+	currentBar: number;
+	countInTicks?: number;
+	aheadBars?: number;
+}): boolean {
+	if (args.soloIndex === undefined || args.soloIndex === args.activeSoloIndex) return true;
+	if (args.soloIndex !== args.activeSoloIndex + 1 || args.barTicks <= 0) return false;
+	const countInTicks = args.countInTicks ?? args.barTicks;
+	const openBar = Math.floor((args.openTick - countInTicks) / args.barTicks);
+	return openBar - args.currentBar <= (args.aheadBars ?? 1);
+}
+
+/**
  * Whether a played insertion's chart band has aged out — cleared shortly after
  * its scoring window passes so the chart behind the playhead stays clean.
  *
