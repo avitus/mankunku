@@ -1009,6 +1009,8 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 }
 
 export interface RollingBackingPlaybackOptions extends Omit<RollingBackingRendererOptions, 'startAudioTime'> {
+	/** Optional take-local listening gain after the compressor, including the room return. */
+	bandMonitor?: GainNode;
 	/** Omit to anchor after all asynchronous sample readiness checks. */
 	startAudioTime?: number;
 	isCurrent(): boolean;
@@ -1069,11 +1071,30 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 	});
 	if (startAudioTime <= renderer.horizon().renderSafeFrom) throw new Error('Rolling playback start is inside the scheduling horizon.');
 	disposeBackingParts();
+	const monitor = options.bandMonitor;
+	const compressor = busCompressor;
+	const output = backingOutput;
+	if (monitor && compressor && output) {
+		// Connect the new route before detaching the normal output. A rejected
+		// cross-context connection must leave the shared band audible.
+		monitor.connect(output);
+		compressor.connect(monitor);
+		compressor.disconnect(output);
+	}
+	let monitorConnected = !!monitor;
 	activeRollingPlayback = renderer;
 	applyMixGains();
 	const stop = renderer.stop;
 	return Object.assign(renderer, { ownsOutput, stop() {
 		stop();
+		// disposeBackingParts clears the owner before calling stop. Restore the
+		// original route once, before a replacement take can attach its monitor.
+		if (monitorConnected && monitor && compressor && output) {
+			monitorConnected = false;
+			compressor.connect(output);
+			compressor.disconnect(monitor);
+			monitor.disconnect();
+		}
 		// A request can be cancelled before its stop handler runs. Releasing
 		// this physical owner may clear its index even then, never a successor's.
 		if (ownsOutput()) activeSchedule = null;

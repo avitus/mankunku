@@ -1,5 +1,6 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
+ import { GUIDE_MIXES, type GuideMix } from '$lib/musicality/guide-monitor';
  import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
  import { FOUR_NOTE_EXCHANGE, bluesCallNotes, EXCHANGE_TEMPO, EXCHANGE_SWING, type CallVersion } from '$lib/musicality/blues-call';
  import { mixAudio } from '$lib/audio/media-playback';
@@ -79,6 +80,11 @@
  const followGuide = $derived(selectedExample === 'soloist-follow' || setupGuide || keysGuide);
  /** Which band the soloist-following guide plays: the one that hears the sax, or the released one. */
  let bandListens = $state(true);
+ let guideMix = $state<GuideMix>('mix');
+ function selectGuideMix(mix: GuideMix) {
+  if (guideMix === mix || (snapshot.status === 'playing' && !player.setGuideMix(mix))) return;
+  guideMix = mix;
+ }
  /** The graded section fills, one guide per style. */
  const markGuide = $derived(selectedExample && isSectionMarkGuide(selectedExample) ? selectedExample : null);
  /** Which band a section-fill guide plays: the one with the graded fills, or the released one. */
@@ -267,7 +273,15 @@
  const reviewExtent = $derived(takeSession ? getListeningReviewExtent(snapshot, takeSession.bars.length) : null);
  const selectedReviewBar = $derived(!detailed ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
- const cues = $derived(exchangeGuide && micTake ? [] : selectedExample ? listeningGuides[selectedExample] : []);
+ const cues = $derived.by(() => {
+  if (!selectedExample || (exchangeGuide && micTake)) return [];
+  const marked = listeningGuides[selectedExample];
+  if (!followGuide || bandListens) return marked;
+  // Keep the same comparison points without attributing replies to the control take.
+  return marked.map(cue => ({ ...cue, note: cue.note.startsWith('Sax ') ? cue.note
+   : keysGuide ? (cue.first === 77 ? 'Piano rests' : 'Hear the piano')
+   : setupGuide ? 'Hear the drums' : 'Hear the trio' }));
+ });
  const performedBar = $derived((displayBarIndex ?? -1) + 1);
  const upcomingCue = $derived(cues.find(cue => cue.last >= performedBar));
  const previousCue = $derived(cues.find(cue => cue.last === performedBar - 1));
@@ -298,7 +312,7 @@
  const performanceArc = $derived(decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
  function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
- function clearTake() { clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
+ function clearTake() { guideMix = 'mix'; clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  function changeTune() {
   if (tuneId === FOUR_NOTE_EXCHANGE.id) { loadReleaseExample('four-note-exchange'); return; }
@@ -360,7 +374,7 @@
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : keysGuide ? KEYS_ANSWER_RECIPE.swing : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
-   ...(endingSupported && ending === 'hold-release' ? { ending } : {}) });
+   ...(endingSupported && ending === 'hold-release' ? { ending } : {}) }, guideMix);
  }
  function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
   if (!takeSession || (page.data.user?.id ?? null) !== getLastUserId() || takeScope !== JSON.stringify([getLastUserId(), getScopeGeneration()])) return false;
@@ -473,10 +487,31 @@
   {#if snapshot.generated}<button class="release-example" disabled={busy} onclick={playNewVariation}>Play new variation</button>{/if}
  </section>
 {/snippet}
+{#snippet guideMonitor()}
+ <div class="guide-monitor" class:live={snapshot.status === 'playing'}>
+  <div class="monitor-options" role="group" aria-label="Solo chorus mix">
+   {#each Object.keys(GUIDE_MIXES) as name}
+    {@const mix = name as GuideMix}
+    <button type="button" disabled={snapshot.status === 'loading'} aria-pressed={mix === guideMix}
+     onclick={() => selectGuideMix(mix)}>{GUIDE_MIXES[mix]}</button>
+   {/each}
+  </div>
+  {#if snapshot.status === 'playing' && snapshot.barIndex !== null}
+   {@const number = snapshot.barIndex + 1}
+   {@const cue = cues.find(item => item.last >= number)}
+   <span>Bar {number}{#if bandListens && cue} · {cue.first > number ? `Next at ${cue.first} · ` : ''}{cue.note}{/if}</span>
+  {:else}
+  <span>{guideMix === 'sax' ? 'Sax during solos. The trio plays both heads.'
+   : guideMix === 'band' ? 'The sax is muted in your mix. The band keeps its cues.'
+   : 'Switch during the solo to hear each side of the exchange.'}</span>
+  {/if}
+ </div>
+{/snippet}
 {#snippet followPanel()}
  <section class="variation-panel" aria-label="Soloist-following guide">
   {#if keysGuide}
   <strong>Follow the piano in the bar after each sax phrase ends.</strong>
+  {#if bandListens}<p>Choose Band only in bar 75 to hear the soft chords in bars 77–81. Return to Full mix for the reply in bar 82.</p>{/if}
   <p>The sax solos from bar 33 to bar 96 and leaves a breath after every phrase. Five times the piano answers in that breath, with one or two short chords at the top of the next bar and the sax's last note on top: bars 40, 54, 62, 82 and 89. In bar 39 the sax ends on A♭, the G♯ of the E7 chord. The A minor chord in bar 40 does not hold that note, so the piano puts the G below it on top. The other nine breaths are left alone, and the piano never answers two breaths in a row.</p>
   <p>From bar 76 to bar 80 the sax plays a run of eighth notes. From bar 77 the piano drops to one soft two-note chord a bar, which keeps the harmony under the run. It stays that light in bar 81, where the run lands on a high E, and answers that E in bar 82. The band also hears bar 68 as busier than it is, so bar 69 gets one soft chord too.</p>
   <p>The 0.48.0 band hears the same sax and follows its level, but its piano does not answer a breath: it carries on comping through bars 40, 54, 62, 82 and 89. Under the run it stops playing from bar 77 to bar 81.</p>
@@ -488,6 +523,7 @@
   <p>The released band marks every section end too, but it reads only the form, so the mark does not change with the sax. Where the sax drives into bars 49 and 81 it plays the two soft taps and no crash. It plays a snare figure in bar 60 under the last quiet notes. Both bands set up bar 89; the band that follows plays the bigger fill.</p>
   {:else}
   <strong>Follow the piano and bass under the sax solo.</strong>
+  <p>Switch to Band only in bar 26. Hear the trio settle, then lift again from bar 39. Catch the drum fill in bar 48.</p>
   <p>The sax solos from bar 13. At bar 25 it drops to a whisper, and in bar 26 the piano and bass come down with it. At bar 37 it starts to climb. They rise a step a bar, and by bar 39 they have lifted again and stay up into the head at bar 49. The released band reads only the form: it stays at its loudest through bars 27–38 and winds down from bar 40, whatever the sax plays. The drummer follows too, and marks the end of every chorus: a fill in bar 12, two soft taps in bars 24 and 36 under the firm chorus and the whisper, and at the top of the climb a half-bar fill in bar 48 that leads to a crash on the head at bar 49. The released band plays the two soft taps in bars 24 and 48 whatever the sax does, and a three-stroke set-up in bar 36 under the whisper.</p>
   {/if}
   <p role="status" data-testid="follow-band">{keysGuide ? (bandListens ? 'This piano answers the sax.' : 'This is the 0.48.0 band. Its piano does not answer the sax.')
@@ -523,6 +559,7 @@
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
+  monitorPanel={followGuide ? guideMonitor : undefined}
   guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : markGuide ? marksPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
@@ -545,11 +582,12 @@
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
 </section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-three-over-four" onclick={() => loadReleaseExample('three-over-four')} disabled={busy}>Load 0.41 Straight listening guide ↗</button></div>
+   {#if followGuide}{@render guideMonitor()}{/if}
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
     {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={() => play()} disabled={!admission.ok||!!endingUnavailable||!!tempoUnavailable}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
-    <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · Rhythm section only</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
+    <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · {followGuide ? 'Trio with sax solo' : 'Rhythm section only'}</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
     <span class="tempo-readout">{tempo}<small>BPM</small></span>
    </section>
    {#if shownSession}<div class="form-strip" aria-label="Complete performance">{#each shownSession.phrase.performanceForm.choruses as pass}<div class:current={bar?.context.chorusIndex===pass.index} style:flex-grow={pass.endBarExclusive-pass.startBar}><span>{passName(pass.index)}</span><small>{pass.endBarExclusive-pass.startBar} bars</small></div>{/each}</div>{/if}
@@ -636,6 +674,14 @@
 {/if}
 
 <style>
+ .guide-monitor { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 0; color:#c1ccd6; font:13px/1.4 system-ui,sans-serif; }
+ .guide-monitor.live { position:sticky; top:0; z-index:5; background:var(--color-bg); font-variant-numeric:tabular-nums; }
+ .monitor-options { display:flex; padding:3px; background:#0b1521; border:1px solid #465768; border-radius:7px; }
+ .monitor-options button { min-height:34px; border:0; padding:5px 12px; color:#d6e0e9; background:transparent; border-radius:4px; cursor:pointer; font:600 13px/1.3 system-ui,sans-serif; }
+ .monitor-options button[aria-pressed=true] { color:#142130; background:#d9b67e; }
+ .monitor-options button:focus-visible { outline:2px solid white; outline-offset:1px; }
+ .monitor-options button:disabled { opacity:.6; cursor:default; }
+ @media (max-width: 430px) { .monitor-options button { padding-inline:8px; } }
  .variation-panel { margin-bottom: 16px; padding: 8px 14px; border-left: 3px solid var(--color-brass); background: var(--color-bg-secondary); }
  .variation-panel p { margin: 4px 0; }
 

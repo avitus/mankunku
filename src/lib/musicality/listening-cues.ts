@@ -5,7 +5,7 @@ export type ListeningCue = ReturnType<typeof cue>;
 export const listeningGuides = {
  // The piano answers the sax in the bar after a phrase ends, and stays light under the one busy line.
  'keys-answer': [cue(39, 'Sax ends on A♭'), cue(40, 'Piano answers'), cue(53, 'Sax ends on A'), cue(54, 'Piano answers'), cue(61, 'Sax ends on D'), cue(62, 'Piano answers'),
-  cue(76, 'Sax run begins'), cue(77, 'One soft chord', 80), cue(81, 'Sax ends on E'), cue(82, 'Piano answers'), cue(88, 'Sax ends on C'), cue(89, 'Piano answers')],
+  cue(75, 'Hear the trio'), cue(76, 'Sax run begins'), cue(77, 'One soft chord', 80), cue(81, 'Sax ends on E'), cue(82, 'Piano answers'), cue(88, 'Sax ends on C'), cue(89, 'Piano answers')],
  // The graded section fills (`sectionMarks: 'graded'`), one guide per style. The fill grows with the change it leads into; a bar that already holds a bigger fill keeps it.
  'marks-swing': [cue(8, 'Two taps'), cue(16, 'Bigger fill'), cue(24, 'Bigger fill'), cue(32, 'Four taps'), cue(40, 'Two taps'), cue(48, 'Three taps'),
   cue(56, 'Three taps'), cue(64, 'Four taps'), cue(72, 'Bigger fill'), cue(80, 'Three taps'), cue(88, 'Bigger fill')],
@@ -19,7 +19,7 @@ export const listeningGuides = {
   cue(61, 'Sax stops', 63), cue(64, 'Two soft taps'), cue(72, 'Two soft taps'), cue(79, 'Sax drives'), cue(80, 'Half-bar fill'), cue(81, 'Crash'),
   cue(87, 'Harder still'), cue(88, 'Fill again'), cue(89, 'Crash'), cue(95, 'Sax winds down'), cue(96, 'Two soft taps'),
   cue(104, 'Two soft taps'), cue(112, 'Ride and kick'), cue(120, 'Two soft taps')],
- 'soloist-follow': [cue(25, 'Sax whispers'), cue(26, 'Band comes down', 36), cue(37, 'Sax climbs', 38), cue(39, 'Band lifts too', 48)],
+ 'soloist-follow': [cue(25, 'Sax whispers'), cue(26, 'Band comes down', 36), cue(37, 'Sax climbs', 38), cue(39, 'Band lifts too', 47), cue(48, 'Drum fill')],
  'four-note-exchange': [cue(2, 'Sax call'), cue(3, 'Piano answer'), cue(4, 'Sax repeats'), cue(5, 'Bass answer')],
  'fly-snare-variation': [cue(2, 'First breath'), cue(4, 'Second breath'), cue(6, 'Third breath'), cue(8, 'Last breath')],
  'rhythm-reply': [cue(2, 'Sax run'), cue(3, 'Run ends'), cue(4, 'One bar later')],

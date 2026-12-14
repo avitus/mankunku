@@ -196,3 +196,11 @@ it('preserves historical Original notes when new Musicality feedback is saved', 
  expect(readListeningFeedback(storage)).toEqual([current,historical]);
  expect(current.settings.mode).toBe('coordinated');
 });
+
+it('preserves the monitor selection on a guide and rejects unknown mix names', () => {
+ const source = input();
+ source.playback.monitoring = { adjusted: true, guideMix: 'band', mix: { ...DEFAULT_BACKING_MIX } };
+ const saved = createListeningFeedback(source, options);
+ expect(restoreListeningFeedback(serializeListeningFeedback(saved))?.monitoring?.guideMix).toBe('band');
+ expect(restoreListeningFeedback(JSON.stringify({ ...saved, monitoring: { ...saved.monitoring, guideMix: 'invalid' } }))).toBeNull();
+});

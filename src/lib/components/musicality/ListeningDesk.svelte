@@ -13,6 +13,7 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
+   monitorPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
    shownSession: ListeningTuneSession | null;
@@ -36,7 +37,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { monitorPanel, guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -72,6 +73,7 @@
 {#if unavailable}<p class="alert" role="status">{unavailable}</p>{/if}
 {#if guidePanel}{@render guidePanel()}{/if}
 {#if trialPanel}{@render trialPanel()}{/if}
+{#if monitorPanel}{@render monitorPanel()}{/if}
 <div class="workspace" data-start-audio-time={snapshot.startAudioTime} data-playback-status={snapshot.status}>
   <div class="score">
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}

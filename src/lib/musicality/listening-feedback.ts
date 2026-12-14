@@ -1,3 +1,4 @@
+import { GUIDE_MIXES } from './guide-monitor';
 import { SNARE_VARIATIONS } from './snare-reply-trial';
 import type { ListeningSnapshot, ListeningMonitor } from './listening-player';
 import type { ListeningTuneSession } from './listening-tunes';
@@ -73,7 +74,8 @@ function isFeedback(value: unknown): value is ListeningFeedback {
 		(value.completion === 'complete' && value.reachedBars !== value.totalBars) ||
 		!['promising', 'needs-work', 'unsure'].includes(String(value.verdict)) || !text(value.note, 2000, true) ||
 		!Array.isArray(value.marks) || value.marks.length > 50) return false;
-	if (value.monitoring !== undefined && (!object(value.monitoring) || typeof value.monitoring.adjusted !== 'boolean' || !object(value.monitoring.mix) || archivedMixKeys.some(key => { const level = (value.monitoring as {mix: Record<string, unknown>}).mix[key]; return !(key === 'master' && level === undefined) && !within(level, 3); }))) return false;
+	if (value.monitoring !== undefined && (!object(value.monitoring) || typeof value.monitoring.adjusted !== 'boolean' ||
+		(value.monitoring.guideMix !== undefined && (typeof value.monitoring.guideMix !== 'string' || !Object.hasOwn(GUIDE_MIXES, value.monitoring.guideMix))) || !object(value.monitoring.mix) || archivedMixKeys.some(key => { const level = (value.monitoring as {mix: Record<string, unknown>}).mix[key]; return !(key === 'master' && level === undefined) && !within(level, 3); }))) return false;
 	const settings = value.settings;
 	if (settings.snareVariation !== undefined && !integer(settings.snareVariation, 0, SNARE_VARIATIONS - 1)) return false;
 	if (settings.performanceEnergySeed !== undefined && !integer(settings.performanceEnergySeed, 0, 0xffffffff)) return false;
@@ -112,7 +114,8 @@ export function createListeningFeedback(input: ListeningFeedbackInput, options: 
 		version: 1, id: options.id ?? crypto.randomUUID(), createdAt: options.createdAt ?? new Date().toISOString(),
 		buildVersion: input.buildVersion,
 		...(playback.musicalityRelease !== undefined ? { musicalityRelease: { ...playback.musicalityRelease } } : {}),
-		...(playback.monitoring ? { monitoring: { adjusted: playback.monitoring.adjusted, mix: Object.fromEntries(mixKeys.map(key => [key, playback.monitoring!.mix[key]])) as unknown as BackingMixLevels } } : {}),
+		...(playback.monitoring ? { monitoring: { adjusted: playback.monitoring.adjusted,
+			...(playback.monitoring.guideMix ? { guideMix: playback.monitoring.guideMix } : {}), mix: Object.fromEntries(mixKeys.map(key => [key, playback.monitoring!.mix[key]])) as unknown as BackingMixLevels } } : {}),
 		tune: { id: session.tune.id, title: session.tune.title },
 		settings: { ...(params.snareVariation === undefined ? {} : { snareVariation: params.snareVariation }),
 			...(params.performanceEnergySeed === undefined ? {} : { performanceEnergySeed: params.performanceEnergySeed }), style: params.style, mode: params.orchestration ?? 'coordinated', tempo: params.tempo, key: params.phrase.key, soloChoruses: session.soloChoruses,

@@ -626,6 +626,25 @@ describe('rolling playback browser wrapper', () => {
 		expect(playback.snapshot().status).toBe('stopped');
 	});
 
+	it('restores a guide monitor once before another take claims the band output', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		await mod.loadBackingInstruments('piano');
+		const monitor = fakeGain();
+		const options = { sessionId: 'guide', tempo: 120, ppq: 480, totalBars: 4, isCurrent: () => true };
+		const first = await mod.createRollingBackingPlayback({ ...options, bandMonitor: monitor as unknown as GainNode });
+		const compressor = compressors.at(-1)!;
+		const output = mod.getBackingRecordingOutput();
+		expect(compressor.connect).toHaveBeenLastCalledWith(monitor);
+		expect(monitor.connect).toHaveBeenCalledWith(output);
+		const second = await mod.createRollingBackingPlayback(options);
+		expect(monitor.disconnect).toHaveBeenCalledOnce();
+		expect(compressor.connect).toHaveBeenLastCalledWith(output);
+		first.stop();
+		expect(monitor.disconnect).toHaveBeenCalledOnce();
+		expect(second.ownsOutput()).toBe(true);
+		second.stop();
+	});
+
 	it('does not let a superseded setup clear an existing schedule', async () => {
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');

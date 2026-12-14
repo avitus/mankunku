@@ -12,6 +12,31 @@ function harness() {
 	const onChange = vi.fn(); const player = createListeningPlayer({ onChange }, runtime);
 	return { player, runtime, take, onChange, advance(time: number) { now = time; tick?.(); }, tick: () => tick };
 }
+it('switches the guide mix during the same take and keeps independent fader changes', async () => {
+	const h = harness();
+	const setGuideMix = vi.fn(() => true);
+	Object.assign(h.take, { setGuideMix, setMix: () => true });
+	const guide = { ...params, soloFollowTrial: 'following' as const, mix: { ...DEFAULT_BACKING_MIX } };
+	await h.player.start(guide, 'sax');
+	expect(setGuideMix).toHaveBeenCalledWith('sax');
+	h.advance(13);
+	const { elapsedBeats, generated } = h.player.snapshot();
+	expect(h.player.setGuideMix('band')).toBe(true);
+	const mix = { ...DEFAULT_BACKING_MIX, bass: .7 };
+	h.player.setMix(mix);
+	expect(h.player.snapshot().monitoring).toEqual({ guideMix: 'band', mix, adjusted: true });
+	expect(h.player.setGuideMix('mix')).toBe(true);
+	expect(h.player.snapshot().monitoring).toEqual({ guideMix: 'mix', mix, adjusted: true });
+	expect(h.player.snapshot().generated).toBe(generated);
+	expect(h.player.snapshot().elapsedBeats).toBe(elapsedBeats);
+	expect(h.take.start).toHaveBeenCalledOnce();
+	h.player.stop();
+	expect(h.player.setGuideMix('band')).toBe(false);
+	await h.player.start(params);
+	expect(h.player.setGuideMix('sax')).toBe(false);
+	expect(h.player.snapshot().monitoring).toBeUndefined();
+});
+
 describe('full-tune listening player', () => {
 	it('retains observed output evidence for export and clears it for a failed new take', async () => {
 		const h = harness();

@@ -1,3 +1,4 @@
+import { createGuideMonitor, type GuideMix } from './guide-monitor';
 import { createRng } from '$lib/audio/generation-rng';
 import { placeSnareReply, varySnareReplies } from './snare-reply-trial';
 import type { DrumSpaceDecision } from './drum-space-trial';
@@ -33,7 +34,7 @@ export interface CausalListeningProvenance extends ListeningTakeExtent {
 }
 export type ListeningTakeProvenance = CausalListeningProvenance | (ListeningTakeExtent & { readonly engine: 'fixed' });
 
-export interface ListeningMonitor { readonly mix: BackingMixLevels; readonly adjusted: boolean }
+export interface ListeningMonitor { readonly mix: BackingMixLevels; readonly adjusted: boolean; readonly guideMix?: GuideMix }
 
 export type ListeningStatus = 'idle' | 'loading' | 'playing' | 'stopped' | 'completed' | 'error';
 export interface ListeningSnapshot {
@@ -68,6 +69,7 @@ export interface PreparedListeningTake {
 	/** Releases only this take's scheduled parts/voices, never a newer owner's graph. */
 	stop(): void;
 	/** Returns false when this take no longer owns the output. Never changes generation. */
+	setGuideMix?(mix: GuideMix): boolean;
 	setMix?(mix: BackingMixLevels): boolean;
 	readOutputSignal?(): BackingSignalSnapshot | null;
 	/** Read committed evidence only. Generation is driven by the independent audio scheduler pump. */
@@ -102,15 +104,20 @@ export function createListeningPlayer(
 	return {
 		snapshot: () => state,
 		recording: () => state.status === 'completed' ? recording : undefined,
+		setGuideMix(guideMix: GuideMix): boolean {
+			if (disposed || state.status !== 'playing' || !state.params?.soloFollowTrial || !take?.setGuideMix?.(guideMix)) return false;
+			publish({ monitoring: { mix: state.monitoring?.mix ?? state.params.mix, guideMix, adjusted: true } });
+			return true;
+		},
 		setMix(input: BackingMixLevels): boolean {
 			if (disposed || state.status !== 'playing' || !state.params || !take?.setMix) return false;
 			const mix = normalizeBackingMix(input);
 			if (!take.setMix(mix)) return false;
 			const changed = Object.keys(mix).some(key => mix[key as keyof BackingMixLevels] !== state.params!.mix[key as keyof BackingMixLevels]);
-			publish({ monitoring: { mix, adjusted: state.monitoring?.adjusted === true || changed } });
+			publish({ monitoring: { ...state.monitoring, mix, adjusted: state.monitoring?.adjusted === true || changed } });
 			return true;
 		},
-		async start(input: BounceParams): Promise<void> {
+		async start(input: BounceParams, guideMix: GuideMix = 'mix'): Promise<void> {
 			if (disposed) return;
 			const id = ++request;
 			recording = undefined;
@@ -130,7 +137,12 @@ export function createListeningPlayer(
 				take = prepared;
 				recording = prepared.recording;
 				prepared.start();
-				publish({ status: 'playing', params, generated: prepared.generated, ppq: prepared.ppq,
+				if (params.soloFollowTrial && guideMix !== 'mix' && !prepared.setGuideMix?.(guideMix)) {
+					throw new Error('The listening mix could not be selected.');
+				}
+				publish({ status: 'playing', params,
+					...(params.soloFollowTrial && guideMix !== 'mix' ? { monitoring: { mix: params.mix, guideMix, adjusted: true } } : {}),
+					generated: prepared.generated, ppq: prepared.ppq,
 					musicalityRelease: CURRENT_MUSICALITY_RELEASE,
 					startAudioTime: prepared.startAudioTime, durationBeats,
 					provenance: prepared.progress ? undefined : { engine: 'fixed', totalBars: Math.ceil(durationBeats / params.phrase.timeSignature[0]),
@@ -236,9 +248,11 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			if (!current()) return null;
 			const trial = trialModule && params.drumSpaceTrial && await trialModule.prepareBluesTrial(context, audio.getMelodyGain(), definition.sessionId, definition.totalBars);
 			if (!current()) return null;
-			const follow = params.soloFollowTrial ? await (await import('./solo-follow-trial')).prepareSoloFollowTrial(
-				context, audio.getMelodyGain(), definition.sessionId, definition.totalBars, params.soloFollowTrial,
-				params.phrase.performanceForm.choruses.find(pass => pass.role === 'solo')?.startBar ?? 0, params.soloFollowSolo) : undefined;
+			const monitor = params.soloFollowTrial ? createGuideMonitor(context) : undefined;
+			const soloPasses = params.phrase.performanceForm.choruses.filter(pass => pass.role === 'solo');
+			const follow = params.soloFollowTrial && monitor ? await (await import('./solo-follow-trial')).prepareSoloFollowTrial(
+				context, monitor.sax, definition.sessionId, definition.totalBars, params.soloFollowTrial,
+				soloPasses[0]?.startBar ?? 0, params.soloFollowSolo) : undefined;
 			if (!current()) return null;
 			let melody: { start(time: number): void; stop(): void } | undefined = recordedChart && trialModule
 				? await trialModule.prepareRecordedTenor(context, audio.getMelodyGain(), recordedChart) : trial || follow;
@@ -257,7 +271,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			}
 			let playbackError: string | null = null;
 			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current, params.exactMotifEcho);
-			const playback = await backing.createRollingBackingPlayback({ sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
+			const playback = await backing.createRollingBackingPlayback({ bandMonitor: monitor?.band, sessionId: definition.sessionId, style: definition.style, tempo: params.tempo,
 				ppq: definition.ppq, totalBars: definition.totalBars, isCurrent: current,
 				onUnderrun: reason => { playbackError = `Audio scheduling stopped: ${reason}`; } }).catch(error => { exchange?.stop(); throw error; });
 			if (!current()) { exchange?.stop(); playback.stop(); return null; }
@@ -294,6 +308,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					session.start();
 					if (session.snapshot().status !== 'running') throw new Error(playbackError ?? 'The causal take could not start.');
 					exchange?.start(playback.startAudioTime);
+					monitor?.sax.connect(audio.getMelodyGain());
 					melody?.start(playback.startAudioTime);
 					transport.start(playback.startAudioTime);
 					timer = setInterval(() => {
@@ -320,9 +335,16 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 							fingerprint: definition.fingerprint, totalBars: definition.totalBars, committedBars,
 							committedThroughTick: snapshot.committedThroughTick, sessionStatus: state.status, ...(state.renderTimings ? {renderTimings:state.renderTimings} : {}), dispatches: snapshot.dispatches }) };
 				},
+				setGuideMix(mix) {
+					if (!monitor || !current() || !playback.ownsOutput() || !soloPasses.length) return false;
+					const barTime = (bar: number) => playback.startAudioTime + bar * 240 / params.tempo;
+					monitor.select(mix, barTime(soloPasses[0].startBar), barTime(soloPasses.at(-1)!.endBarExclusive));
+					return true;
+				},
 				setMix(mix) { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
 				stop() {
 					exchange?.stop();
+					monitor?.sax.disconnect();
 					melody?.stop();
 					const owned = playback.ownsOutput(); signal?.dispose(); clearPump(); session.stop(); if (owned) { transport.stop(); backing.setBackingMix(previousMix, { persist: false }); } }
 			};
