@@ -137,21 +137,24 @@ export default defineConfig({
 				// rely on the in-page MediaRecorder/getUserMedia mock from
 				// tests/e2e/fixtures/audio.ts, which works across all engines.
 				//
-				// Linux WebKit's memory monitor is off. It measures the page
-				// process every 30 s and, from 1.5 GB up, runs a critical memory
-				// release each time (MemoryPressureHandler's Strict policy: half
-				// of min(3 GB, RAM), whatever the container's limit). A listening
-				// take's process sits at 1.45–1.85 GB, so a three-minute take gets
-				// about six of those releases, and now and then one never
-				// returns: the page's main thread parks on a condition for good
-				// while the audio threads play on, the status stays "Playing"
-				// and every evaluate hangs. musicality-extended-fill.spec.ts
-				// timed out that way on three of four full CI runs (pipelines
-				// 1558, 1566, 1569), at a different bar each time, and in the
-				// sandbox on 5 of 8 takes played beside a Chromium take; with
-				// the monitor off, on none of 10 (2026-12-13). The cost: nothing
-				// trims the process, which ends such a take near 1.85 GB where
-				// the monitor held it near 1.55. An environment replaces the
+				// Linux WebKit's memory monitor is off. It reads the page process
+				// every 30 s and runs a memory release each time: an ordinary one
+				// from 1 GB, a critical one from 1.5 GB (MemoryPressureHandler's
+				// Conservative and Strict policies: a third and a half of
+				// min(3 GB, RAM), whatever the container's limit). Now and then a
+				// critical release never returns: the page's main thread parks on
+				// a condition for good while the audio threads play on, the status
+				// stays "Playing" and every evaluate hangs. Shown in the sandbox on
+				// WebKit piano takes (1.45 GB at the first note): 5 of 8 stopped
+				// with the monitor on, none of 7 with it off (2026-12-13).
+				// musicality-extended-fill.spec.ts timed out that way on three of
+				// four full CI runs (pipelines 1558, 1566, 1569) at bars 85, 104
+				// and 104 of 108. Its WebKit take plays organ, which reaches 1.5 GB
+				// only about bar 80 when nothing checks it, and that take has not
+				// been made to stop outside CI, so the link is its shape, its
+				// place in the take and the full run since. The cost: nothing
+				// trims the process (an organ take ends near 1.55 GB where the
+				// monitor held it under 1.45). An environment replaces the
 				// inherited one, hence the spread. tests/e2e/README.md has the
 				// evidence; playwright-webkit-memory-monitor.test.ts keeps this.
 				launchOptions: {

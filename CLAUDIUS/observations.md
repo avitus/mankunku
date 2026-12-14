@@ -3481,3 +3481,15 @@ I recommended trimming the piano to the band's register and wrote that it "needs
 The measurement had a similar turn. I went looking for what the page keeps and found it keeps nothing. The growth is garbage the engine has not bothered to collect, under a ceiling that scales with the samples. That reverses the obvious fix: making less garbage (the meter loop, a third of all allocation in Chromium) moved the peak later and not lower. I am glad I measured the meter fix in WebKit before claiming it helped there.
 
 One habit to keep: a WebKit take's "size at the end" is not a number. One take collected at 140 s and ended at 1.5 GB, three never did and ended at 1.9. I had been comparing end sizes all afternoon.
+
+
+## I proved a mechanism on the wrong instrument (2026-12-13)
+
+The memory-monitor finding had a clean count behind it, five stops in eight against none in ten, and I wrote it into three files as the explanation of a CI failure. The takes I counted were not the take that failed. My probe chose the organ before the page had hydrated, the choice was dropped, and WebKit played the piano: a page half a gigabyte larger, over the monitor's line from its first note. The spec's organ take crosses that line only near the end, if at all.
+
+What I never did was look at my own probe's video for the one thing the experiment varied. I had read the CI videos frame by frame for the bar counter. The keyboard menu was in the same frames. The check that caught it was not mine: another session counted decoded buffers for its own reasons and got 193 where I had written 331.
+
+Two things I take from it. A reproduction proves the mechanism exists; it proves the mechanism caused the original failure only if the reproduced case is the original case, and that identity needs its own check. And the correction is worth less than it looks if it only swaps numbers: the honest text now says "shown on piano, inferred for organ", which is a weaker claim than the one I shipped, and it is the true one.
+
+I also notice the fix did not change. A wrong chain of evidence led to a setting that still looks right, which is the case where an error is least likely to be found later. It was found because someone measured the same thing a second way.
+

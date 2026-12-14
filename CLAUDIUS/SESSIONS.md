@@ -6557,3 +6557,18 @@ Side session of the test-cycle work. The brief: measure what the Musicality list
 - **Checks.** Unit suite 667 files / 10,241 passed / 40 expected failures; type check clean; `musicality-extended-fill`, `musicality-ensemble-colors`, `musicality-desk` and `backing-mixer` on Chromium and WebKit.
 - **Not explained.** One of six WebKit takes on the trimmed bank stopped with "Unable to play" 104 s in, after a 9-second page stall, in a container that had just run 25 other tests; the VM's memory-pressure counter rose in that window. Three takes run alone afterwards completed with the counter flat. I cannot show what filled the container, or that the whole bank would have stopped there too.
 - **Left for Andy:** the organ bank could be trimmed the same way (about 50 MiB, estimated); piano FF, the bass forte layer and capped piano tails are his to decide. Fractional velocities (74.7 for bass) may fall between smplr's integer layers: read from its matcher, not confirmed in PCM.
+
+
+## 2026-12-13 (late) — The WebKit stop: my evidence was a piano take
+
+Andy: "Yes, correct them", after the memory side session reported that my README figures fit neither WebKit take; then "Do not stop until this and your child session are complete and pushed to dev".
+
+- **What was wrong.** Every WebKit video from my probe shows the keyboard at "Piano". The probe chose organ straight after `goto`; the page had not hydrated, the select took the value and the app never heard it. So "5 of 8 stopped, none of 10", "1.45–1.85 GB" and "331 buffers in both engines" described WebKit piano takes. The CI failure videos show "Organ". The side session's count (organ: 193 buffers, 191 MiB) is what exposed it.
+- **Re-measured, the spec's organ take on the project's own page (sandbox, beside Chromium).** Monitor off, 3 takes: 0.96–0.98 GB at the first note, 1.5 GB by about bar 80, 1.47–1.58 GB at the end. Monitor on, 3 takes: saws at 1.2–1.43 GB (peak at bar 77), none stopped.
+- **On a CI node (pipeline 1578, a temporary probe, removed).** A WebKit launched by hand inside the Chromium test, organ confirmed: 1.0–1.2 GB with the monitor on, none of 4 stopped; 1.05–1.32 GB off. That page runs 0.2–0.3 GB smaller than the project's own, for a reason I did not find, so it does not stand for the spec.
+- **WebKit source (WTF, main):** the footprint the monitor reads is plain resident size from `/proc/self/statm`. Conservative from 0.33 × min(3 GB, RAM) calls a non-critical release on every 30 s firing; Strict from 0.5 calls the critical one. So an organ take with the monitor on gets ordinary releases from its first note and a critical one only if it passes 1.5 GB.
+- **What the evidence now is.** Shown: on piano takes the monitor stops the page (5 of 8 against 0 of 7). Inferred: the CI organ stops are the same thing. For it: the same frozen page; the stops at bars 85, 104 and 104 sit just past the bar where the unchecked organ process reaches 1.5 GB; the sandbox with the monitor on peaks 65 MB short of the line; pipeline 1575 passed first time. Against it: I never saw an organ take stop, and I do not know that the CI process passed 1.5 GB with the monitor on.
+- **Texts corrected:** the README's Debugging-tips bullet, the AGENTS.md passage, the comment in `playwright.config.ts`. The setting itself is unchanged.
+- **Noise I did not chase:** with two Chromium piano takes side by side on the sandbox's two CPUs, both pages failed to answer an evaluate for 10 s at the same bar while the other session was using the same VM.
+- **The side session** pushed the level-meter fix and the listening desk's piano trim (590 → 350 MiB decoded per piano take) as `8d2bac76` and `d093b8a5`.
+
