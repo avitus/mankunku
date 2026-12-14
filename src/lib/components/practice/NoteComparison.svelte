@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { NoteResult, TimingDiagnostics } from '$lib/types/scoring';
 	import type { Fraction, HarmonicSegment, Mode, PitchClass } from '$lib/types/music';
-	import { midiToDisplayName, resolveUseFlats, spellingContextAt } from '$lib/music/notation';
-	import { fractionToFloat } from '$lib/music/intervals';
+	import { midiToDisplayName } from '$lib/music/notation';
 	import { accuracyTier } from '$lib/ui/score-colors';
 	import { rhythmFeedback } from '$lib/ui/rhythm-feedback';
+	import { extraDetections, reportNoteName } from '$lib/ui/extra-detections';
+	import ExtraDetections from './ExtraDetections.svelte';
 
 	interface Props {
 		noteResults: NoteResult[];
@@ -54,20 +55,17 @@
 	 * the same chord as the note it answered.
 	 */
 	function displayNote(midi: number, offset: Fraction): string {
-		const written = midi + transpositionSemitones;
-		if (!displayKey) return midiToDisplayName(written, true);
-		const ctx = spellingContextAt({
+		if (!displayKey) return midiToDisplayName(midi + transpositionSemitones, true);
+		return reportNoteName(midi, offset, {
 			displayKey: displayKey as PitchClass,
 			harmony,
-			offset: fractionToFloat(offset),
 			transpositionSemitones,
 			scaleId: displayScaleId,
 			mode: displayMode
 		});
-		return midiToDisplayName(written, resolveUseFlats(written, ctx));
 	}
 
-	// Filter to only show matched and missed notes (not extras)
+	const extras = $derived(extraDetections(noteResults, timing, displayNote));
 	// Keep the original index: timing offsets include extras even though the
 	// comparison grid does not. Filtering first would shift later offsets.
 	const displayResults = $derived(noteResults.map((result, index) => ({ result, index })).filter(({ result }) => !result.extra));
@@ -107,6 +105,8 @@
 		return 'var(--color-error)';
 	});
 </script>
+
+<ExtraDetections {extras} />
 
 {#if displayResults.length > 0}
 	<div class="space-y-1">

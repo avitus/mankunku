@@ -28,6 +28,12 @@ function scoreFor(expected: number, played: number, overall: number): Score {
 
 test('lick-practice key chips refresh the score and both note columns', async ({ page }) => {
 	const scores = [scoreFor(60, 60, 0.96), scoreFor(65, 64, 0.60), null];
+	const second = scores[1]!;
+	const extra = { ...second.noteResults[0], extra: true, pitchScore: 0, rhythmScore: 0,
+		detected: { ...second.noteResults[0].detected!, midi: 57, onsetTime: 1.12 } };
+	second.noteResults.push({ ...extra, charged: true }, { ...extra, detected: { ...extra.detected, onsetTime: 2.25 } });
+	second.extrasCharged = 1;
+	second.timing.perNoteOffsetMs.push(null, null);
 	const keys: LickPracticeSessionLogEntry['report']['licks'][number]['keys'] = [
 		{ key: 'C', score: 0.96, pitchAccuracy: 0.96, rhythmAccuracy: 0.96, passed: true, sessionId: 'key-c' },
 		{ key: 'F', score: 0.60, pitchAccuracy: 0.60, rhythmAccuracy: 0.60, passed: false, sessionId: 'key-f' },
@@ -96,6 +102,15 @@ test('lick-practice key chips refresh the score and both note columns', async ({
 		await expect(detail.getByText(first ? 'Perfect' : 'Fair', { exact: true })).toBeVisible();
 		await expect(detail.getByText(first ? '96%' : '60%', { exact: true })).toHaveCount(5);
 		await expect(detail.getByText(first ? '1/1 notes hit' : '0/1 notes hit')).toBeVisible();
+		const extras = detail.getByRole('region', { name: 'Extra detections' });
+		if (first) await expect(extras).toHaveCount(0);
+		else {
+			await expect(extras).toContainText('1 counted · 1 ignored');
+			await expect(extras.getByText('1.12s')).toBeVisible();
+			await expect(extras.getByText('2.25s')).toBeHidden();
+			await extras.getByText('Ignored detections (1)').click();
+			await expect(extras.getByText('2.25s')).toBeVisible();
+		}
 		await expect(detail.locator('span.font-mono').filter({ hasText: /^[A-G][#b]?\d$/ }))
 			.toHaveText(first ? ['D5', 'D5'] : ['G5', 'F#5']);
 	}

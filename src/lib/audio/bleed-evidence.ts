@@ -15,6 +15,17 @@
 import type { BackingTrackSchedule } from './backing-track-schedule';
 import { getMetronomeBleedOnsets } from './note-segmenter';
 
+/**
+ * buildSchedule converts *all* ticks using the current phrase tempo. Tone's
+ * elapsed seconds include earlier tempos. Anchor both clocks to the same
+ * window downbeat, keeping the scheduler lead used by the bleed detector.
+ */
+export function backingWindowSeconds(
+	openTick: number, ppq: number, tempo: number, transportSeconds: number, downbeatSeconds: number
+): number {
+	return openTick * 60 / (ppq * tempo) + (transportSeconds - downbeatSeconds);
+}
+
 export interface BleedEvidenceContext {
 	/** The schedule captured for this recording window, if backing was scheduled. */
 	schedule: BackingTrackSchedule | null;

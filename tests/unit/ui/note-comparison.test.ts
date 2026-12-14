@@ -16,10 +16,33 @@ const timing: TimingDiagnostics = {
 };
 
 describe('musician-facing note comparison', () => {
+	it('shows counted and ignored detections at their original take times in written and concert pitch', () => {
+		const extra = { ...note(0), extra: true, pitchScore: 0, detected: { ...note().detected!, midi: 57, onsetTime: 10.12 } };
+		const noteResults = [note(), { ...extra, charged: true as const }, { ...extra, detected: { ...extra.detected, midi: 52, onsetTime: 11.37 } }];
+		for (const diagnostic of [false, true]) {
+			const { body } = render(NoteComparison, { props: { noteResults, diagnostic,
+				transpositionSemitones: diagnostic ? 0 : 14, displayKey: diagnostic ? undefined : 'D',
+				timing: { ...timing, latencyCorrectionMs: 224, perNoteOffsetMs: [0, null, null] } } });
+			const text = body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+			expect(text).toContain('1 counted · 1 ignored');
+			expect(text).toContain('zero to both pitch and rhythm');
+			expect(text).toContain(diagnostic ? 'A3 10.34s Counted' : 'B4 10.34s Counted');
+			expect(text).toContain(diagnostic ? 'E3 11.59s Ignored' : 'F#4 11.59s Ignored');
+		}
+	});
+
+	it('does not invent penalties or timestamps on an older score', () => {
+		const { body } = render(NoteComparison, { props: { noteResults: [{ ...note(), extra: true }] } });
+		expect(body).toContain('0 counted · 1 ignored');
+		expect(body).not.toContain('0.00s');
+		expect(body).not.toContain('Note Comparison');
+	});
+
 	it('replaces numeric timing diagnostics with independent musical feedback', () => {
 		const noteResults = Array.from({ length: 4 }, (_, i) => note(.4, i));
 		const { body } = render(NoteComparison, { props: { noteResults, timing, tempo: 120 } });
 		expect(body).toContain('Steady pulse.');
+		expect(body).not.toContain('Extra detections');
 		for (const label of ['Offset', 'Bias:', 'Spread:', 'Latency correction:', 'You’ve got the rhythm.']) {
 			expect(body).not.toContain(label);
 		}

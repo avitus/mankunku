@@ -17,6 +17,18 @@ function html(licks: LickReport[], progress: LickPracticeProgress = {}, steps: N
 }
 
 describe('session key map rendering', () => {
+	it('identifies the take for a counted extra on a repeated key', () => {
+		const report = { licks: [lick('line', ['C', 'C'])], totalAttempts: 2, totalPassed: 0, overallAverage: .8, elapsedMinutes: 1 };
+		const { body } = render(SessionKeyMap, { props: {
+			report, progress: {}, plan: [], instrument: INSTRUMENTS['tenor-sax'], steps: [],
+			extras: [{ take: 'line · D · Round 2', pitch: 'B4', seconds: 10.344, counted: true }],
+			onstart() {}, ondone() {}, onreset() {}
+		} });
+		expect(body).toContain('line · D · Round 2');
+		expect(body).toContain('B4');
+		expect(body).toContain('10.34s');
+		expect(body).toContain('1 counted · 0 ignored');
+	});
 	it.each([
 		[.98, 'gold', true], [.95, 'gold', true], [.949, 'silver', true],
 		[.88, 'silver', true], [.85, 'silver', true], [.849, 'bronze', true],

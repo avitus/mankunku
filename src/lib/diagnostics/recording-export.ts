@@ -28,7 +28,7 @@ import type { DetectedNote } from '$lib/types/audio';
 import type { Phrase } from '$lib/types/music';
 import type { Score, BleedFilterLog } from '$lib/types/scoring';
 import type { BackingTrackLog } from '$lib/audio/backing-track';
-import type { RecordingRecord, RecordingSummary } from '$lib/persistence/audio-store';
+import type { RecordingMetadata, RecordingRecord, RecordingSummary } from '$lib/persistence/audio-store';
 
 /** A saved recording replayed through the current detector in its own scoring frame. */
 export interface RecordingReplay {
@@ -98,6 +98,7 @@ export interface DiagnosticsExport {
 		tempo: number | null;
 		swing: number | null;
 		backingTrackUsed: boolean;
+		speakerReduction?: RecordingMetadata['speakerReduction'];
 		metronomeEnabled: boolean | null;
 		metronomeDenominator?: number;
 		/** Transport seconds at a known click downbeat after a meter or tempo change. */
@@ -244,7 +245,9 @@ export function buildDiagnosticsPayload(
 			concertKey: md?.key ?? null,
 			tempo: md?.tempo ?? null,
 			swing: md?.swing ?? null,
-			backingTrackUsed: md?.backingTrackLog != null,
+			// Lick practice saves per-window backing evidence instead of the full session log.
+			backingTrackUsed: md?.backingTrackLog != null || md?.backingBleedOnsets != null,
+			speakerReduction: md?.speakerReduction,
 			// Needed to reconstruct the metronome click grid offline — half of
 			// these investigations turn on whether a candidate onset sits under
 			// a click. Null on pre-2026-08-01 captures.

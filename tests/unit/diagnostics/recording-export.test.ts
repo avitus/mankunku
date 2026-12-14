@@ -142,6 +142,15 @@ describe('buildDiagnosticsPayload', () => {
 		expect(buildDiagnosticsPayload(summary({...metadata(),metronomeDenominator:8}),replay(),{instrument:INSTRUMENT}).context.metronomeDenominator).toBe(8);
 		expect(buildDiagnosticsPayload(summary(),replay(),{instrument:INSTRUMENT}).context.metronomeDenominator).toBeUndefined();
 	});
+
+	it('distinguishes backing evidence from verified speaker reduction on a lick take', () => {
+		const md: RecordingMetadata = { ...metadata(), source: 'lick-practice', backingBleedOnsets: [0, .5] };
+		const context = () => buildDiagnosticsPayload(summary(md), replay(), { instrument: INSTRUMENT }).context;
+		expect(context().backingTrackUsed).toBe(true);
+		expect(context().speakerReduction).toBeUndefined();
+		md.speakerReduction = { atOpen: true, atClose: false };
+		expect(context().speakerReduction).toEqual({ atOpen: true, atClose: false });
+	});
 	it('tolerates a recording saved without metadata', () => {
 		const payload = buildDiagnosticsPayload(summary(null), replay(), { instrument: INSTRUMENT });
 		expect(payload.context.phraseId).toBeNull();
