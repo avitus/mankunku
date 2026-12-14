@@ -6573,3 +6573,15 @@ Andy: "Yes, correct them", after the memory side session reported that my README
 - **The side session** pushed the level-meter fix and the listening desk's piano trim (590 → 350 MiB decoded per piano take) as `8d2bac76` and `d093b8a5`.
 - **Pipeline 1580, FULL run on `ee7a48c8`** (the corrections on top of the piano trim): e2e 7.3 min (1733 passed, 1 flaky in Chromium, `record-lick.spec.ts:25`, 0 failed), e2e-realtime 6.0 (80 nodes, 294 passed, 0 flaky), unit 1.8. `musicality-extended-fill` on WebKit passed first time in 198 s. That is two full runs out of two with the monitor off, against one of four with it on. The trimmed piano bank met WebKit on CI here for the first time and every take passed.
 
+
+
+## 2026-12-14 — The listening desk's organ, trimmed like its piano
+
+Andy: "Yes, trim organ", to the question the piano trim left open. Same side session as the 2026-12-13 memory work.
+
+- **The change.** `compRange: 'generated'` now trims either keyboard. The desk's organ loads through smplr's `notesToLoad` for keys 45–84 with `fallback: 'nearest'`: 40 of the MusyngKite bank's 88 files (one a key), 42 MiB decoded in place of 93. Other pages load the whole bank and replace a trimmed organ, as with the piano. `GENERATED_PIANO_NOTES` became `GENERATED_COMP_NOTES`, since both banks take it.
+- **How smplr's organ differs from its piano.** The SoundFont plugin decodes for itself and hands the core the whole preset with only the trimmed buffers; the core filters the preset a second time from the same option. Without that second filter it would ask an empty base URL for the other 48 files. So the test plays notes through the real library over a stand-in context: every key 45–84 sounds its own file at 0 cents in both banks, a key past either end sounds the end key's file retuned by the distance, and without the fallback those keys are silent.
+- **The register guard** now runs the rolling band for organ as well as piano (both curated tunes, four keys, four styles): every keyboard note inside 45–84. Narrowing the range to 48–80 turned all eight rows and the two decode counts red.
+- **Measured** (sandbox, one take per engine, the real CDN bank): 145 buffers / 140 MiB, was 193 / 191. Chromium 384 MB at the first note and 444 at the end (was 440 and 511). WebKit 926 at the first note, peak 1,433, end 1,364 (whole bank: 963, about 1,500 by bar 80, 1,470–1,580 at the end). Both takes ran to the last bar with no alert and no memory pressure.
+- **Checks.** Unit suite 668 files / 10,265 passed / 40 expected failures; type check clean; e2e on both engines as listed in the commit.
+- **Still open:** the one WebKit piano take that stopped under container memory pressure on 2026-12-13; piano FF, bass forte and tail caps are Andy's to decide. Nothing here measures real Safari or an iPhone.

@@ -553,3 +553,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **How to measure:** a temporary spec reading `/proc/<pid>/status` and `smaps` from the test process, one browser at a time; compare first-note sizes and peaks, because the end size swings 0.4 GB with whether a full collection ran. Probe and report: side-session notes folder `listening-memory-probe/`.
 - **Andy's decisions:** piano range trim approved 2026-12-13. Not decided: organ trim, piano FF, bass forte, capped piano tails.
 - Linux only. Real Safari and iPhone were not measured.
+
+
+## Listening desk organ trim (2026-12-14)
+
+- **Both desk keyboards are trimmed.** `compRange: 'generated'` passes `GENERATED_COMP_NOTES` (keys 45–84, formerly `GENERATED_PIANO_NOTES`) with `fallback: 'nearest'` to the piano and to the organ. Organ: 40 of 88 files, 42 MiB in place of 93. An organ take is 145 buffers / 140 MiB (was 193 / 191).
+- **smplr's organ path:** the SoundFont plugin decodes for itself and returns the whole preset; the core filters it again from the same option. `backing-organ-range.test.ts` plays every key through the real library, so read it before a smplr upgrade.
+- **Measured, one take each:** Chromium 384 → 444 MB (was 440 → 511); WebKit 926 MB at the first note, peak 1,433 (was 963, about 1,500–1,580).
+- **Andy's decisions:** organ trim approved 2026-12-14. Not decided: piano FF, bass forte, capped piano tails.
+- Linux only. Real Safari and iPhone were not measured.

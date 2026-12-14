@@ -36,7 +36,8 @@ vi.mock('smplr', () => {
 			const preset: SmplrPreset = { samples: { baseUrl: 'https://samples.example', formats: state.formats },
 				groups: [{ regions: state.sampleNames.map(sample => ({ sample })) }] };
 			// The organ's SoundFont fetches for itself; only the sampled banks take the loader.
-			this.load = !options.loader ? Promise.resolve() : options.loader.load(preset).then((buffers) => state.holdIndex === index
+			const loaded: Promise<unknown> = options.loader ? options.loader.load(preset) : Promise.resolve();
+			this.load = loaded.then((buffers) => state.holdIndex === index
 				? new Promise((resolve) => { state.release = () => resolve(buffers); }) : buffers);
 		}
 	}
@@ -117,13 +118,13 @@ describe('live pitched readiness', () => {
 
 	it('loads the listening desk piano for the band\'s register and the whole bank for ordinary playback', async () => {
 		const backing = await import('$lib/audio/backing-track');
-		const { GENERATED_PIANO_NOTES } = await import('$lib/audio/backing-piano-samples');
+		const { GENERATED_COMP_NOTES } = await import('$lib/audio/backing-piano-samples');
 		state.playable = true;
 		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
 		expect(state.created).toHaveLength(2);
 		const deskPiano = state.created[1];
 		// Nearest, never silence: a note past the range plays its neighbour's file.
-		expect(deskPiano.notesToLoad).toEqual({ notes: [...GENERATED_PIANO_NOTES], fallback: 'nearest' });
+		expect(deskPiano.notesToLoad).toEqual({ notes: [...GENERATED_COMP_NOTES], fallback: 'nearest' });
 		// The same request again keeps the bank it has.
 		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
 		expect(state.created).toHaveLength(2);
@@ -155,16 +156,46 @@ describe('live pitched readiness', () => {
 		backing.disposeBackingTrack();
 	});
 
-	it('leaves the organ bank as it is when the desk asks for the band\'s register', async () => {
+	it('loads the listening desk organ for the band\'s register and the whole bank for ordinary playback', async () => {
 		const backing = await import('$lib/audio/backing-track');
+		const { GENERATED_COMP_NOTES } = await import('$lib/audio/backing-piano-samples');
 		state.playable = true;
 		await backing.loadBackingInstruments('organ', 'swing', { bassRange: 'generated', compRange: 'generated' });
-		const organ = state.created[1];
-		expect(organ.instrument).toBe('drawbar_organ');
-		expect(organ.notesToLoad).toBeUndefined();
+		expect(state.created).toHaveLength(2);
+		const deskOrgan = state.created[1];
+		expect(deskOrgan.instrument).toBe('drawbar_organ');
+		// Nearest, never silence: a note past the range plays its neighbour's file.
+		expect(deskOrgan.notesToLoad).toEqual({ notes: [...GENERATED_COMP_NOTES], fallback: 'nearest' });
+		await backing.loadBackingInstruments('organ', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(2);
+		// Ordinary playback may voice any tune: it waits for every key's own file.
+		state.holdIndex = 3;
+		const whole = backing.loadBackingInstruments('organ');
+		await vi.waitFor(() => expect(state.release).toBeTypeOf('function'));
+		expect(state.created).toHaveLength(4);
+		expect(backing.isBackingLoaded()).toBe(false);
+		expect(backing.isBackingLoaded('generated')).toBe(true);
+		expect(deskOrgan.disconnect).not.toHaveBeenCalled();
+		state.release!();
+		await whole;
+		state.holdIndex = null;
+		expect(backing.isBackingLoaded()).toBe(true);
+		const wholeOrgan = state.created[3];
+		expect(wholeOrgan.instrument).toBe('drawbar_organ');
+		expect(wholeOrgan.notesToLoad).toBeUndefined();
+		expect(deskOrgan.stop).toHaveBeenCalled();
+		expect(deskOrgan.disconnect).toHaveBeenCalledOnce();
+		// The whole bank holds the desk's range, so the desk never trades it back.
+		await backing.loadBackingInstruments('organ', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(4);
 		// Organ to piano on the desk: the piano arrives trimmed.
 		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
-		expect(state.created.at(-1)!.notesToLoad?.notes).toHaveLength(40);
+		expect(state.created).toHaveLength(5);
+		expect(state.created[4].notesToLoad).toEqual({ notes: [...GENERATED_COMP_NOTES], fallback: 'nearest' });
+		// And back: a desk organ after a desk piano is trimmed again.
+		await backing.loadBackingInstruments('organ', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(6);
+		expect(state.created[5].notesToLoad).toEqual({ notes: [...GENERATED_COMP_NOTES], fallback: 'nearest' });
 		backing.disposeBackingTrack();
 	});
 

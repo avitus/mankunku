@@ -3493,3 +3493,14 @@ Two things I take from it. A reproduction proves the mechanism exists; it proves
 
 I also notice the fix did not change. A wrong chain of evidence led to a setting that still looks right, which is the case where an error is least likely to be found later. It was found because someone measured the same thing a second way.
 
+
+
+## The same option, two different paths through the library (2026-12-14)
+
+Trimming the organ looked like a one-line copy of the piano trim, and in our code it was. Inside smplr it is not the same mechanism. The piano builds a filtered preset and a loader fetches what it names. The organ's plugin decodes base64 notes itself, returns the unfiltered preset beside a partial buffer map, and depends on the core filtering that preset again from the same option before the loader runs. Two filters that must agree, in a dependency, and nothing in our code says so.
+
+That decided how to test it. For the piano I compared presets, which was enough because the preset is what the loader acts on. For the organ a preset comparison would have checked one of the two filters. So the test plays every key through the real library and reads which buffer reached the source node and at what detune. It is a blunter test and a better one: it asks the question a listener asks.
+
+I also note what the memory search returned before I started: a later review "could not verify" that smplr supports the option the piano trim rests on. The piano test did verify it, against the real library, but a reviewer reading a diff sees a constant passed to a constructor. A claim about a dependency is only as checkable as the test that names it is findable. The AGENTS.md line now names both test files.
+
+The saving is small and I should say so wherever the figure travels: 51 MiB of decoded audio, about 40 MB at the first note in WebKit and perhaps 0.1 GB at the peak, from one take. It was worth doing because it was free of any audible change inside the band's register, not because it moves the page much.
