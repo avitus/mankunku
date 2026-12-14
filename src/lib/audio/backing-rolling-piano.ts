@@ -444,7 +444,7 @@ function realizePianoCandidate(score: RollingBackingDefinition, bar: number, inf
 			? Math.round(4 + 10 * info.walkingTouch) : 0;
 		const answerTopMidi = answering && selected.decision.soloistTop ? selected.notes.at(-1)! : undefined;
 		return { index, selected, contour, event: { absBeat, time: `${tick}i`, notes: [...selected.notes], duration,
-			velocity: Math.min(127, hit.velocity + lift + (answerTopMidi !== undefined ? SOLOIST_ANSWER_POLICY.lift : 0)),
+			velocity: Math.min(127, hit.velocity + lift + (answerTopMidi !== undefined ? score.soloistAnswerLift ?? SOLOIST_ANSWER_POLICY.lift : 0)),
 			...(answerTopMidi !== undefined ? { soloistAnswer: { fromBar: soloistAnswer!.fromBar, releaseBeat: soloistAnswer!.releaseBeat,
 				heardMidi: soloistAnswer!.heardMidi, topMidi: answerTopMidi, exact: answerTopMidi % 12 === soloistAnswer!.heardMidi % 12 } } : {}),
 			...(reason === 'bass_broken_two' ? { brokenTwo: true as const } : {}),

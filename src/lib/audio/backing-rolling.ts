@@ -24,7 +24,7 @@ import { buildBarInfos } from './backing-generation';
 import { developRhythm, displacedRhythm, rhythmAnswerOpportunity, validRhythmMemory, type RhythmMemory } from './backing-rhythm-memory';
 import { buildPerformanceForm, performanceBarContext, type PerformanceBarContext } from './performance-form';
 import { planPerformanceEnergy } from './performance-energy';
-import { proposeSoloistAnswer, soloistBreath, type SoloistBreathMemory } from './backing-keyboard-soloist-answer';
+import { proposeSoloistAnswer, soloistBreath, SOLOIST_ANSWER_POLICY, type SoloistBreathMemory } from './backing-keyboard-soloist-answer';
 import { prepareEnsembleBars, planEnsembleWindow, soloistDense, soloistTouch, type EnsembleBarContext, type EnsembleMemory, type EnsemblePlan, type SoloFeature } from './ensemble-plan';
 import { describeEnsemblePhraseTiming, restoreEnsembleTiming, type EnsemblePhraseTimingTrace } from './ensemble-timing';
 import type { BackingStyle } from '$lib/types/instruments';
@@ -64,6 +64,12 @@ export interface RollingBackingOptions {
   * Swing and Straight, with a solo chorus.
   */
  readonly soloistKeys?: true;
+ /**
+  * How much firmer than an ordinary chord the keyboard strikes its answer to the soloist, in MIDI velocity,
+  * for tuning that level by ear in the listening lab. A whole number from 0 to 24; omitted, the answer
+  * policy's own lift stands. Ignored without `soloistKeys`.
+  */
+ readonly soloistAnswerLift?: number;
  readonly formRideColors?: true;
  readonly threeOverFour?: true;
  readonly keyboardDrumEcho?: true;
@@ -176,6 +182,8 @@ export interface RollingBackingDefinition {
  /** The last bar of the form leads back to its first section and is marked as the top of the form. */
  readonly sectionMarksWrap?: true;
  readonly soloistKeysVersion?: 1;
+ /** Set only when a listening lab asked for an answer level other than the policy's. */
+ readonly soloistAnswerLift?: number;
  readonly formRideColorsVersion?: 1;
  readonly threeOverFourVersion?: 1;
  readonly keyboardDrumEchoVersion?: 1;
@@ -276,6 +284,8 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
 	if (!Number.isFinite(params.tempo) || params.tempo <= 0 || (!options.preparedPlayback && (params.tempo < 30 || params.tempo > 320)) || !Number.isSafeInteger(params.ppq) || params.ppq <= 0 || !Number.isFinite(params.swing) || params.swing < 0.5 || params.swing > 0.8) throw new Error('Invalid rolling backing tempo, PPQ or swing');
 	if (style.swingModel === 'fixed') params = { ...params, swing: style.defaultSwing };
 	const loopCount = options.loopCount ?? 1;
+	const soloistAnswerLift = options.soloistAnswerLift;
+	if (soloistAnswerLift !== undefined && (!Number.isInteger(soloistAnswerLift) || soloistAnswerLift < 0 || soloistAnswerLift > 24)) throw new Error('Soloist answer lift must be a whole number from 0 to 24');
 	if (!Number.isInteger(loopCount) || loopCount < 1 || loopCount > MAX_ADAPTIVE_LOOPS) throw new Error(`Rolling loop count must be 1–${MAX_ADAPTIVE_LOOPS}`);
 	let copied: HarmonicSegment[] = JSON.parse(JSON.stringify(harmony));
 	let end = 0;
@@ -347,7 +357,7 @@ export function createRollingBacking(harmony: HarmonicSegment[], style: StyleDef
     ? { sectionMarksVersion: 2 as const, ...(options.formLoops ? { sectionMarksWrap: true as const } : {}) }
     : options.sectionMarks === true && style.coordinatedStyle === 'swing' ? { sectionMarksVersion: 1 as const } : {}),
   ...(options.soloistKeys && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle!) && form.choruses.some(c => c.role === 'solo')
-    ? { soloistKeysVersion: 1 as const } : {}),
+    ? { soloistKeysVersion: 1 as const, ...(soloistAnswerLift !== undefined && soloistAnswerLift !== SOLOIST_ANSWER_POLICY.lift ? { soloistAnswerLift } : {}) } : {}),
   ...(options.formRideColors && options.phraseColors && keyboardPhrasing && performanceEnergy && ['swing','straight'].includes(style.coordinatedStyle)
     ? { formRideColorsVersion: 1 as const } : {}),
   ...(options.threeOverFour && performanceEnergy && style.coordinatedStyle === 'straight' && form.choruses.some(c => c.role === 'solo')
