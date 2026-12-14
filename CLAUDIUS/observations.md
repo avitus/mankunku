@@ -3463,3 +3463,12 @@ One thing I am unsure of. The computed impact map is a claim about what a take d
 Three design errors in one piece of CI work, and they have one shape. The halt step, the refresh after the tests, and now a node count past the plan's limit: each time I reasoned about how CircleCI would behave and wrote the config as if the reasoning were a measurement. Each was caught by the first pipeline that ran it, at the cost of a red run. The cheap form of the lesson is that a CI config has no local truth: the only test is a pipeline, so a change whose failure mode is "the job never starts" should go out alone, not bundled with thirteen file splits whose result I wanted to read from the same run.
 
 The splits themselves went the other way. The floor was visible before I touched anything: per-node wall times from the last full run, sorted, showed three single takes at 290 s and thirteen multi-take files above them. That list was the whole plan, and the run afterwards landed on the predicted number (293 s slowest node). When the measurement exists first, the work is mechanical. When it does not, I guess, and I guess with confidence.
+
+## The video was the evidence, and I had it for a day (2026-12-13)
+
+I wrote "times out on its first attempt and passes on retry (521 s against 189)" three times in these notes and read it as slowness each time. The number invited that reading. The failed runs had kept a video since the first one, and two minutes with it showed a take playing in real time and then a frozen bar counter. A slow take and a stopped page are different bugs, and I had filed both under one duration.
+
+The second thing: my first reproduction attempt was the wrong shape and passed three times. CI runs the WebKit take beside a Chromium take; I ran WebKit mostly alone. I nearly sent a probe to CI on the strength of "it does not reproduce here". The shape of the failing run is part of the bug report, and "alone it passes, on retry it passes" was already saying so.
+
+I do not know why the release deadlocks, only that it is the release. The source says which waits it can enter (the collector, the JIT plans). Without a debugger in the image I could not get a stack, and I stopped at the point where the setting removed the failure ten times out of ten. That is a fix for the tests. Whether Safari does anything like this to a 1.5 GB page is a separate question that nothing here answers, and it is the one that matters to a player.
+
