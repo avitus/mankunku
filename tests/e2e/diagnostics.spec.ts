@@ -372,6 +372,14 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 
 	await page.goto('/diagnostics');
 	await expect(page.getByText('showing 0 recordings')).toBeVisible();
+	const savedTake = {
+		...score, overall: .8, pitchAccuracy: .8, rhythmAccuracy: .8, grade: 'good', extrasCharged: 1,
+		noteResults: [...noteResults, {
+			...noteResults[0], extra: true, charged: true, pitchScore: 0, rhythmScore: 0,
+			detected: { ...noteResults[0].detected, midi: 57, onsetTime: 1.6 }
+		}],
+		timing: { ...timing, perNoteOffsetMs: [...timing.perNoteOffsetMs, null] }
+	};
 	await page.evaluate(async ({ score, wav }) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const req = indexedDB.open('mankunku-audio:anon', 1);
@@ -384,17 +392,23 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 			tx.objectStore('recordings').put({
 				sessionId: 'rhythm-feedback', timestamp: Date.now(),
 				bytes: Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer, type: 'audio/wav',
-				metadata: { phraseId: 'timing-fixture', phraseName: 'Timing test line', source: 'ear-training', tempo: 120, key: 'C', swing: .5, score, detectedNotes: [], backingTrackLog: null, bleedFilterLog: null }
+				metadata: { phraseId: 'timing-fixture', phraseName: 'Timing test line', source: 'lick-practice', tempo: 120, key: 'C', swing: .5, score, detectedNotes: [], backingTrackLog: null, bleedFilterLog: null,
+					backingBleedOnsets: [0, .5], speakerReduction: { atOpen: true, atClose: false } }
 			});
 			await new Promise<void>((resolve, reject) => {
 				tx.oncomplete = () => resolve();
 				tx.onerror = () => reject(tx.error);
 			});
 		} finally { db.close(); }
-	}, { score, wav: wavBase64([[261.63, 2]]) });
+	}, { score: savedTake, wav: wavBase64([[261.63, 2]]) });
 	await page.getByRole('button', { name: 'Refresh' }).click();
 	await page.getByRole('button', { name: /Timing test line/ }).click();
 	const diagnostics = page.getByRole('region', { name: 'Saved timing diagnostics' });
+	await expect(page.getByText(/Active at start · Off at end/)).toBeVisible();
+	const extras = diagnostics.getByRole('region', { name: 'Extra detections' });
+	await expect(extras).toContainText('1 counted · 0 ignored');
+	await expect(extras.getByText('A3')).toBeVisible();
+	await expect(extras.getByText('1.85s')).toBeVisible();
 	await expect(diagnostics).toContainText('Bias: +12ms');
 	await expect(diagnostics).toContainText('Spread: 30ms');
 	await expect(diagnostics).toContainText('Latency correction: +250ms');
@@ -406,5 +420,7 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 		page.getByRole('button', { name: 'Download diagnostics' }).click()
 	]);
 	const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
-	expect(exported.scoring.savedScore).toEqual(score);
+	expect(exported.scoring.savedScore).toEqual(savedTake);
+	expect(exported.context.speakerReduction).toEqual({ atOpen: true, atClose: false });
+	expect(exported.context.backingTrackUsed).toBe(true);
 });

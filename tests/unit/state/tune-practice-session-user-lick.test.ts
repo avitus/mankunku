@@ -7,6 +7,7 @@ import type { Tune } from '$lib/types/tune';
 import { saveUserLick } from '$lib/persistence/user-licks';
 import { saveLickPracticeProgress, saveUserLickTags } from '$lib/persistence/lick-practice-store';
 import {
+	candidatesForWindow,
 	expectedForSuggestion,
 	initTunePractice,
 	previewSessionPlan,
@@ -395,6 +396,13 @@ describe('All the Things You Are — explicit major vocabulary', () => {
 			const suggestion = picked[index];
 			expect(suggestion.targetKey).toBe(point.localKey);
 			expect(suggestion.insertionOffset).toEqual(point.startOffset);
+			const named = candidatesForWindow(point, 'lick');
+			expect(named).toHaveLength(1);
+			expect(named[0].lickName).toBe(suggestion.lickName);
+			expect(named[0].flexibleDuration).toEqual(point.duration);
+			for (const level of ['progression', 'none'] as const) {
+				expect(candidatesForWindow(point, level).every(c => !c.flexibleDuration)).toBe(true);
+			}
 			expect(expectedForSuggestion(point, suggestion)?.phrase.notes[0].offset).toEqual([0, 1]);
 		}
 		for (const marker of preview.markers) {

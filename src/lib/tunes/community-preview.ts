@@ -1,4 +1,4 @@
-import { firstBarNumber } from '$lib/music/pickup';
+import { resolvePickupLength } from '$lib/music/pickup';
 import type { Tune } from '$lib/types/tune';
 import type { HarmonicSegment, PitchClass } from '$lib/types/music';
 import { fractionToFloat } from '$lib/music/intervals';
@@ -20,7 +20,12 @@ export interface PreviewBar {
 	cells: PreviewCell[];
 }
 
-/** Compact notation-order changes, never an expanded playback form. */
+/**
+ * Compact notation-order changes, never an expanded playback form: the first
+ * eight FULL bars, numbered from one. An opening pickup bar is left out (it
+ * would be a bar 0 ahead of the changes), and a section that opens on it
+ * carries its label on the first full bar.
+ */
 export function communityPreviewBars(tune: Tune, writtenKey: PitchClass): PreviewBar[] {
 	const barLength = tune.timeSignature[0] / tune.timeSignature[1];
 	const shift = pitchClassInterval(tune.key, writtenKey);
@@ -31,13 +36,14 @@ export function communityPreviewBars(tune: Tune, writtenKey: PitchClass): Previe
 		const fallback = chordSymbol(root, segment.chord.quality) + (bass ? `/${bass}` : '');
 		return chordDisplayLine(transposeChordSymbol(segment.symbol, shift) ?? fallback, writtenKey);
 	};
-	const firstNumber = firstBarNumber(tune);
+	const hasPickup = resolvePickupLength(tune, 0) !== null;
 	const bars: PreviewBar[] = [];
-	for (const section of tune.sections) {
+	for (const [sectionIndex, section] of tune.sections.entries()) {
+		const firstBar = sectionIndex === 0 && hasPickup ? 1 : 0;
 		const harmony = [...section.harmony].sort(
 			(a, b) => fractionToFloat(a.startOffset) - fractionToFloat(b.startOffset)
 		);
-		for (let index = 0; index < section.bars && bars.length < 8; index++) {
+		for (let index = firstBar; index < section.bars && bars.length < 8; index++) {
 			const start = index * barLength;
 			const end = start + barLength;
 			const cells: PreviewCell[] = [];
@@ -71,7 +77,11 @@ export function communityPreviewBars(tune: Tune, writtenKey: PitchClass): Previe
 					length: (end - cursor) / barLength,
 					role: null
 				});
-			bars.push({ number: bars.length + firstNumber, section: index === 0 ? section.label : null, cells });
+			bars.push({
+				number: bars.length + 1,
+				section: index === firstBar ? section.label : null,
+				cells
+			});
 		}
 		if (bars.length === 8) break;
 	}

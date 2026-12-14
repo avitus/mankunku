@@ -15,6 +15,7 @@ import { pitchClassInterval, transposePitchClass } from '$lib/music/transpositio
 import { MANKUNKU_BLUES } from '$lib/data/tunes/mankunku-blues';
 import { WHEN_THE_SAINTS } from '../../fixtures/tunes/when-the-saints';
 import { AMAZING_GRACE } from '../../fixtures/tunes/amazing-grace';
+import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
 import { seg, section, sheet, simpleSheet } from '../../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -697,7 +698,21 @@ describe('unresolved ii-V — 2026-09-17, Autumn Leaves bars 22-23', () => {
 		]);
 	});
 
-	it('Autumn Leaves: bar 22 becomes a short ii-V-I in D; bar 23 stays silent (¾-bar ii)', () => {
+	it('accepts an uneven one-bar pair in either direction and rejects longer or incomplete pairs', () => {
+		/** Major ii–V detections for a D-7 of `ii` quarter notes and then a G7 of `dominant`. */
+		const pairs = (ii: number, dominant: number) => {
+			const tune = sheet({ sections: [section({ bars: 2, harmony: [
+				seg('D', 'min7', [0, 1], [ii, 4]), seg('G', '7', [ii, 4], [dominant, 4])
+			] })] });
+			return byType(detect(tune, { allowUnevenIiV: true, cyclic: false }), 'ii-V-I-major');
+		};
+		expect(pairs(1, 3)).toHaveLength(1);
+		expect(pairs(3, 1)).toHaveLength(1);
+		expect(pairs(3, 2)).toHaveLength(0);
+		expect(pairs(4, 1)).toHaveLength(0);
+	});
+
+	it('Autumn Leaves keeps the half-bar practice grid and charts both short ii–Vs', () => {
 		const tune = corpus('autumn-leaves');
 		const dets = detect(tune);
 		const shorts = byType(dets, 'ii-V-I-major');
@@ -706,8 +721,109 @@ describe('unresolved ii-V — 2026-09-17, Autumn Leaves bars 22-23', () => {
 		]);
 		// The ¾-bar D-7 in bar 23 exceeds the short shape's half-bar ii, as before.
 		expect(dets.filter((d) => d.startBar === 23)).toHaveLength(0);
-		// Nothing else about the chart changes.
+		const chart = byType(detect(tune, { allowUnevenIiV: true }), 'ii-V-I-major');
+		expect(chart.map(d => [d.localKey, d.startBar, d.endBarExclusive])).toEqual([['D', 22, 23], ['C', 23, 24]]);
+		expect(chart[1].slots[1].startOffset).toEqual([95, 4]);
 		expect(byType(dets, 'ii-V-I-major-long').map((d) => d.startBar)).toEqual([1, 16]);
 		expect(byType(dets, 'ii-V-I-minor-long').map((d) => d.startBar)).toEqual([5, 12, 20, 24]);
+	});
+});
+
+
+describe('tonic blues region — 2026-12-12, a blues whose I7 is a two-chord vamp', () => {
+	// Written G7 F7 | G7 F7 … on tenor (concert F7 Eb7): the tonic's blues scale
+	// fits both chords, and every blues method says so, but no F7 lasts a bar,
+	// so the single-chord `blues` shape left half the form without a window.
+	/** A tune whose harmony is `chords`, each lasting `beats` quarter notes. */
+	function vamp(key: PitchClass, beats: number, chords: readonly (readonly [PitchClass, '7' | 'min7' | 'maj7'])[]): Tune {
+		return sheet({
+			key,
+			sections: [
+				section({
+					bars: Math.ceil((chords.length * beats) / 4),
+					harmony: chords.map(([root, quality], i) => seg(root, quality, [i * beats, 4], [beats, 4]))
+				})
+			]
+		});
+	}
+	/** Each blues detection as [segment indices, start bar, end bar]. */
+	const summary = (dets: DetectedProgression[]) =>
+		byType(dets, 'blues').map((d) => [d.segmentIndices, d.startBar, d.endBarExclusive]);
+
+	it('reads each run of I7 with its bVII7 neighbour as one blues region', () => {
+		const blues = byType(detect(NOSTALGIA_CHANGES), 'blues');
+		expect(blues.map((d) => [d.segmentIndices, d.startBar, d.endBarExclusive])).toEqual([
+			[[0, 1, 2, 3, 4, 5, 6, 7], 0, 4],
+			[[12, 13, 14, 15], 6, 8]
+		]);
+		expect(blues.every((d) => d.localKey === 'F' && !d.wrapsAround)).toBe(true);
+		expect(blues[0].duration).toEqual([4, 1]);
+		// One slot at the template's only chord, so blues licks land on bar 1.
+		expect(blues[0].slots).toEqual([
+			{ templateOffset: [0, 1], segmentIndices: [0, 1, 2, 3, 4, 5, 6, 7], startOffset: blues[0].startOffset }
+		]);
+		expect(blues.map((d) => d.startOffset[0] / d.startOffset[1])).toEqual([0, 6]);
+	});
+
+	it('leaves the substituted bars and the ii-V chain to their own shapes', () => {
+		const dets = detect(NOSTALGIA_CHANGES);
+		const covered = new Set(byType(dets, 'blues').flatMap((d) => d.segmentIndices));
+		// Ab-7 Db7 (8-11) and D-7 G7 | C-7 F7 | Bb-7 Eb7 (16-21): the tonic blues
+		// scale's fifth is the major third of Ab-7 and the major seventh of Db7.
+		for (const index of [8, 9, 10, 11, 16, 17, 18, 19, 20, 21]) expect(covered.has(index)).toBe(false);
+		expect(byType(dets, 'ii-V-I-major').map((d) => d.startBar)).toEqual([4, 5, 8, 9, 10]);
+	});
+
+	it('needs the neighbour to come back: I7 bVII7 moving on is not a vamp', () => {
+		expect(summary(detect(vamp('F', 2, [['F', '7'], ['Eb', '7'], ['D', 'min7'], ['G', '7']])))).toEqual([]);
+	});
+
+	it('takes the trailing neighbour once the vamp is established', () => {
+		const dets = detect(vamp('F', 2, [['F', '7'], ['Eb', '7'], ['F', '7'], ['Eb', '7'], ['D', 'min7'], ['G', '7']]));
+		expect(summary(dets)).toEqual([[[0, 1, 2, 3], 0, 2]]);
+	});
+
+	it('stops at a neighbour held longer than a bar: that is a destination', () => {
+		const dets = detect(
+			sheet({
+				key: 'F',
+				sections: [
+					section({
+						bars: 4,
+						harmony: [
+							seg('F', '7', [0, 1], [1, 2]),
+							seg('Eb', '7', [1, 2], [3, 2]),
+							seg('F', '7', [2, 1], [1, 2]),
+							seg('Eb', '7', [5, 2], [3, 2])
+						]
+					})
+				]
+			})
+		);
+		expect(summary(dets)).toEqual([]);
+	});
+
+	it('binds only to the tune key, like the single-chord shape', () => {
+		expect(summary(detect(vamp('F', 2, [['C', '7'], ['Bb', '7'], ['C', '7'], ['Bb', '7']])))).toEqual([]);
+	});
+
+	it('needs a bar of music: three quarter-note chords are a passing figure', () => {
+		expect(summary(detect(vamp('F', 1, [['F', '7'], ['Eb', '7'], ['F', '7'], ['A', 'min7']])))).toEqual([]);
+	});
+
+	it('adds the region beside the single-chord detections of a bar-long I7', () => {
+		// C7 | Bb7 | C7 | Bb7, one chord a bar: each C7 bar is already a `blues`
+		// detection and stays one; the region is the stretch they sit in.
+		const dets = detect(vamp('C', 4, [['C', '7'], ['Bb', '7'], ['C', '7'], ['Bb', '7']]));
+		expect(summary(dets)).toEqual([
+			[[0, 1, 2, 3], 0, 4],
+			[[0], 0, 1],
+			[[2], 2, 3]
+		]);
+	});
+
+	it('is one of the `blues` detections the types filter selects', () => {
+		expect(summary(detect(NOSTALGIA_CHANGES, { types: ['ii-V-I-major'] }))).toEqual([]);
+		expect(summary(detect(NOSTALGIA_CHANGES, { types: ['blues'] }))).toHaveLength(2);
 	});
 });

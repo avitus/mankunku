@@ -250,13 +250,14 @@ CI on `musicality`, deliberately remove the setup workflow's `unless` guard.
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `list-unit-tests` / `list-e2e-tests` | every eligible push | Select the test files to run (Smarter Testing; impacted files only on branches) and size the next job |
+| `list-unit-tests` / `list-e2e-tests` / `list-e2e-realtime-tests` | every eligible push | Select the test files to run (Smarter Testing; impacted files only on branches) and size the next job |
 | `test` | every eligible push, after `list-unit-tests` | `circleci testsuite run "unit tests"` (Vitest), then `npm run test:deploy` on the first node |
 | `e2e` | every eligible push, after `list-e2e-tests`, in parallel with `test` | Playwright on all three engines; each node builds and serves the app once, then runs the spec files dynamic splitting hands it |
-| `unit-analysis` / `e2e-analysis` | `main`, non-blocking | Refresh the test-impact data (per-test coverage) |
+| `e2e-realtime` | every eligible push | The tests that play a take on the real audio clock: on a branch only those a change reaches, in Chromium; on `main` all of them, in Chromium and WebKit |
+| `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, beside the tests | Refresh the test-impact data |
 | `build` | `main`, after `test` | `npm run build` |
 | `db-migrate` | `main`, after `build` | `supabase db push --linked` against production |
-| `deploy` | `main`, after `build` + `db-migrate` + `e2e` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
+| `deploy` | `main`, after `build` + `db-migrate` + `e2e` + `e2e-realtime` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
 | `omr-test` | any eligible branch, only when `omr/**` or `.circleci/**` changed | `uv sync --frozen`, `ruff check`, hermetic `pytest` |
 | `nginx-deploy` | `main`, only when `nginx/**`, `deploy/nginx/**` or `.circleci/**` changed | Installs and reloads the nginx config (see the root README) |
 

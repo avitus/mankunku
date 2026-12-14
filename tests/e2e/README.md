@@ -109,7 +109,34 @@ private container paths) and the sourcemap flag, then copies the result files
 back for the CLI. Inside CircleCI or an existing Mankunku sandbox it invokes
 Playwright directly, so CI needs no nested Docker daemon.
 
-CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis).
+CI runs all three engines through CircleCI Smarter Testing (`.circleci/test-suites.yml`, suite `e2e tests`). Each node builds and serves the app once, then Playwright runs once per batch of spec files handed out by dynamic test splitting, against that server (`PLAYWRIGHT_REUSE_SERVER=1`). Each batch writes its own `playwright-report/<batch>/` and `test-results/<batch>/` (`PLAYWRIGHT_BATCH`), so a later batch can't wipe an earlier failure's traces. On branches only the spec files a change reaches run (test impact analysis). The impact data is refreshed on `main` and `dev`, by jobs that run beside the tests.
+
+### Real-time audio tests
+
+A test that plays a take on the real audio clock calls `requireRealtimeAudio(page)` first (`fixtures/realtime-audio.ts`). Those tests are a suite of their own, `e2e realtime tests`, run by the `e2e-realtime` job:
+
+| Run | Which real-time tests | Engines |
+|---|---|---|
+| A push to a branch | Only the specs the change reaches | Chromium |
+| `main`, before deploy | All | Chromium and WebKit |
+| A full run on a branch | All | Chromium and WebKit |
+
+The `e2e` job sets `E2E_REALTIME=skip`, so the same tests skip there. A local `npm run test:e2e` sets nothing and runs every test; `E2E_REALTIME=skip npm run test:e2e` leaves the takes out.
+
+Ask for a full run on the release PR's final head before merging, either way (CircleCI builds `dev` only while a PR is open; the trigger command needs a token allowed to start pipelines, the commit marker needs none):
+
+```sh
+circleci run trigger --branch dev --parameter full-e2e=true
+git commit --allow-empty -m 'test: full e2e run [full e2e]' && git push origin HEAD:dev
+```
+
+Until then an organ-only or WebKit-only regression in a take is not seen: 22 specs play the organ only in their WebKit run.
+
+### Keep spec files small
+
+CI hands whole spec FILES to its nodes, each node runs two workers, and WebKit gets one of them. A file's tests therefore run at most two at a time, and a serial `describe` one at a time per browser. One long file sets the length of the whole job however many nodes there are: `tune-practice.spec.ts` kept a node busy for 7.2 minutes while most of the other 39 finished in under two (pipeline 1563, 2026-12-13). It is now three files, and `tune-jam`, `tune-jam-endings` and `tune-pdf-import` two each, with their shared constants and helpers in `fixtures/`. When a file's tests add up to more than about three minutes, add a new file rather than growing it.
+
+A new real-time test must call `requireRealtimeAudio`, or it runs on every push in the `e2e` job. Keep one take to a test, and few takes to a file. Two takes played back to back in one test set the floor under the whole job (`musicality-keys-answer.spec.ts` was nine and a half minutes). Splitting the test is enough on a branch, where both workers are Chromium. On `main` each engine has one worker and plays a file's tests one after another, so the two bands are two FILES, and the files that looped over several takes (`playback-budget`, `ensemble-continuity`, `common-tones`, `cross-bar`, `performance-arc`, `soloist-setups`) are split the same way: on the first full run one file of eight takes kept a node busy for eleven minutes (pipeline 1566, 2026-12-13). The thirteen files that still held two to four takes followed the same day, one take to a file (two where the takes are about a minute each): on a full run each kept a node for 5–7 minutes against 4.8 for the longest single take (pipeline 1569).
 
 ## Coverage
 
@@ -174,8 +201,8 @@ The guard is automatic: every test that uses the fixture `test` fails on any une
 - Explicit `*.diagnostic.ts` files are selected only by the diagnostics config (see below). These include artifact producers and native sample assertions.
 - `backing-keyboard-level.diagnostic.ts` and `backing-keyboard-phrasing.diagnostic.ts` calibrate real CDN samples through explicit diagnostics; ordinary CI does not select them.
 - Native ownership cancellation, fixed bass/piano stems and rolling live-output checks run in normal CI with deterministic buffers/samples. Linux Firefox still skips real-time playback, and its offline context does not support the mid-render suspension used by the cancellation test.
-- `musicality-form-ride.spec.ts` uses audible PCM fixtures for the external instruments on Linux WebKit after repeated stalls in the 108-bar organ guide. Chromium retains CDN audio. Both engines check every sounding bar, dispatch and scheduling lead.
-- `musicality-playback-budget.spec.ts` runs its eight full-tune timing cases on WebKit. `speaker-room.spec.ts` restricts native microphone and speaker measurements to Chromium.
+- `musicality-form-ride.spec.ts` uses audible PCM fixtures for the external instruments on Linux WebKit after repeated stalls in the 108-bar organ guide (very likely the memory-monitor stop described under Debugging tips, found on 2026-12-13; the fixtures also make the page smaller, and they stay). Chromium retains CDN audio. Both engines check every sounding bar, dispatch and scheduling lead.
+- `musicality-playback-budget.spec.ts` and its three `-seed-N` siblings run the eight full-tune timing cases on WebKit, one seed (two takes) to a file. `speaker-room.spec.ts` restricts native microphone and speaker measurements to Chromium.
 - `backing-render-audio.spec.ts` checks full WAV bounces and isolated stems on Chromium and WebKit. Firefox still runs the shipped-sample decoder.
 - The ear-training playback and replay cases in `ear-training-audio.spec.ts` run on Linux Firefox when the executor provides `MANKUNKU_TEST_AUDIO_SINK=1`. The standard sandbox has no output device. The soloist comparison in `musicality.spec.ts` uses the same condition for playback clock advancement. Seeking, mix changes, export and navigation still run on Firefox.
 
@@ -186,6 +213,14 @@ The guard is automatic: every test that uses the fixture `test` fails on any une
 - Host secrets and arbitrary environment variables are not forwarded to tests; add diagnostic settings explicitly inside the sandbox when needed.
 - A hang at a count-in on macOS usually means the host process is waiting on an OS permission dialog; Chromium runs with `--disable-audio-output` so output devices are irrelevant.
 - CI's WebKit flakes reproduce under a one-core throttle: `docker run --cpus=1` on the Playwright image.
+- **A WebKit page that stops for good in the middle of a take** (status still "Playing", every `evaluate` and locator poll hangs until the test times out) is Linux WebKit's memory monitor, and the `webkit` project launches with it off (`WEBKIT_DISABLE_MEMORY_PRESSURE_MONITOR=1`, 2026-12-13). The monitor reads the page process's resident size every 30 s. From 1 GB it runs an ordinary memory release each time and from 1.5 GB a critical one, and now and then a critical release never returns. What was shown and on which take, so the next one is recognised:
+  - **CI.** `musicality-extended-fill.spec.ts` timed out on its first WebKit attempt on three of four full runs (pipelines 1558, 1566, 1569), frozen at bar 85, 104 and 104 of 108, and passed on the retry each time. The node was not short of anything: 8 CPUs, 8 GB.
+  - **Reproduced on a WebKit piano take.** In the sandbox, beside a Chromium take, 5 of 8 stopped with the monitor on, between 142 and 185 s into the take, and none of 7 with it off. At the stop the page process held 1.5–1.7 GB, its main thread was asleep in a condition wait with no CPU time, and the audio threads were still rendering. The audio clock never stalled, and nothing was out of memory (`memory.events` all zero).
+  - **Not reproduced on the spec's own WebKit take, which plays organ**, a smaller page. Monitor off: 0.96–0.98 GB at the first note, 1.5 GB by about bar 80, 1.47–1.58 GB at the end (4 takes). Monitor on: the ordinary releases hold it at 1.2–1.43 GB (peak at bar 77), and none of 3 takes stopped. So the CI stops are put down to the monitor on three grounds short of a reproduction: the same frozen page, where they fell (just past the bar where the unchecked process reaches 1.5 GB), and the two full runs since (pipelines 1575 and 1580: first attempt both times, 194 and 198 s). If an organ take stops like this with the monitor off, this was not its cause.
+  - **Why the first count was a piano take (corrected later on 2026-12-13).** The probe chose organ straight after `goto`, before the page had hydrated, so the select took the value and the app never heard it. The figures first written here (1.45–1.85 GB, 331 buffers in both engines) were that piano take's. A probe that sets a control right after `goto` must check afterwards that the value held.
+  - **Sizes of the WebKit page process.** Idle page: 0.57–0.61 GB (Chromium 0.17). Piano take (331 buffers, 590 MiB decoded, before the listening desk's piano was trimmed to its band's register on 2026-12-13): 1.45 GB at the first note; with the monitor on it saws between 1.45 and 1.6 GB; with it off it ends at 1.85 GB beside a Chromium take and 2.45 GB alone. Organ take (193 buffers, 191 MiB): as above. Chromium: piano 0.87 → 0.95 GB, organ 0.44 → 0.51. The sandbox's 4 GB is tight for a WebKit piano take beside a Chromium one (peak 3.6 GB); CI's nodes have 8.
+  - The stop is a WebKit fault that the size of the page sets off. Safari and iOS do their own memory handling, which this Linux build says nothing about.
+  - To look again: log each `WPEWebProcess`'s `VmRSS` from `/proc` during a take, and on a hang read its threads' `stat`, `syscall` and `wchan` from the test process (the browser's ancestor, so `ptrace_scope` 1 allows it). The image has no `gdb`. Measure the project's own page: a WebKit launched by hand inside a Chromium test played the organ take 0.2–0.3 GB smaller (1.0–1.36 GB, in the sandbox and on a CI node, pipeline 1578), for a reason not found.
 - WebKit runs one worker at a time (`workers: 1` on the `webkit` project). Two WebKits on two CPUs stop delivering `requestAnimationFrame` for seconds, and every click waits two frames for "stable": `tricks.spec.ts` timed out on every attempt at two WebKit workers, on `/docs` as much as the enclosure canvas. A click stuck at "waiting for element to be visible, enabled and stable" on WebKit is CPU starvation before it is the component.
 
 ## Artifact recording tools

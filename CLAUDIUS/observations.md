@@ -3412,3 +3412,84 @@ What I'd keep: when a geometric rule keys on one edge of a printed object, ask w
 The user's hypothesis was a fair reading of what they saw, and wrong. I checked it by looking for where the meter entered the arithmetic: it only scales the result, it does not choose the bar.
 
 **2026-12-12, the sheet-reveal rule.** This rule has now been adjusted three times, each time from one sentence of Andy's about how a session felt: no help at 35%, an endless loop at 75–80%, help too soon at 93%. Each sentence named a different score band, and each fix was correct for its band and blind outside it. The rule is really a function from score to "how much help does this turn earn", and it has been built one band at a time as a set of triggers. The half-miss weight is the first step that treats it as a function. If a fourth report comes, I would propose replacing the triggers with one weight curve over the score, and not add a fourth trigger. What I can't see from here is whether the alternation after the count is reached (sheet, memory, sheet, memory until a 95) is part of what felt early. I named it and left it; the weighted count does nothing for it.
+
+
+## 2026-12-12 — A review loop converges when a fix removes the mechanism, not the instance
+
+PR #325 took eight CodeRabbit runs. Two threads account for most of them, and both ran the same way: I fixed the case the reviewer named, and the next run named the neighbouring case.
+
+The DSN gate went leading space → missing slash, and would have gone on, because the mechanism was "a URL parser forgives what the SDK does not". Dropping the parser for one anchored pattern, checked against the SDK's own `makeDsn`, ended it in one step. The damped-reed tier went sag-between → later touch's dip → later touch's gap, level and brightness. The mechanism was "the brightest level in the window is not necessarily this touch's". I saw that on the first of those rounds, considered moving everything to the touch's own return, and chose the narrow fix because the onset is pinned to 5 ms on a recorded take. The corpus would have told me in four minutes that the full change was safe. Two more rounds went to learning that.
+
+What I'd keep: when a finding is an instance, name the mechanism before writing the fix, and if the general fix is blocked only by fear of a pinned behaviour, run the pin first.
+
+The other thing worth keeping is about evidence. Andy asked why "all" the security ratings say Partial coverage. Two of two that he had seen did. Reading the docs gave nothing; counting did: 253 public PRs sampled by creation date put the change at one day and showed it was independent of size. A provider's label is a claim about the provider's process, and the fastest way to understand it was to look at how the provider applies it to everyone else.
+
+## 2026-12-12 — A count made per part will not add up to the whole
+
+The five-dot bar came from asking each chord "how many beats long are you?" and rounding. The dots are not a property of the chord. They are the bar's beats, handed out to whichever chord is sounding on each. Asked that way there is nothing to round and the total cannot drift. The earlier fix in this file's history (a 1.5-bar segment given two full cells) was the same mistake one level up: width rounded per segment. Where a display divides a fixed whole among parts, derive each part's share from positions in the whole, never from the part's own size.
+
+The report said "5 beats instead of 4" and then "it actually only plays 5 beats". I read the second as a slip for four, checked the stored chart (four beats of harmony in the bar) and went on. Worth saying back to him plainly so a wrong reading surfaces.
+
+## 2026-12-12 — An invariant held by construction is not held by code
+
+`roleWindowsFor` treated a detection slot as "one chord": it took the slot's last segment as the end of the chord a single-chord lick aligns to. Nothing in the type said so. It was true only because the one producer of slots, the shape scanner, coalesces a same-chord run. The moment a second producer existed (a blues region whose single slot holds I7 and bVII7 alternating) a one-bar Mixolydian lick was handed a four-bar window labelled "dominant vamp", over a chord its sixth clashes with. The planner test I wrote for it passed before the detector change, for the dull reason that there were no detections at all, and failed only after. I would not have seen that failure with the tests written afterwards.
+
+The other thing worth keeping: Andy's question carried a generalisation the course had not made. The course named bars; he restated it as "it's a blues, so anywhere". The course's bars were exactly the ones where the scale fits the chords, and the bars it left out are the ones Mingus substituted. A named-bar rule from a teacher is usually already the chord-level rule, and the form-level slogan is the lossy version of it. The app scores exact reproduction, so it needs the precise version more than a player on a bandstand does.
+
+## 2026-12-12 — The rule I could state in one sentence was wrong twice
+
+"A minor chord that is the ii of the next ii-V is not an arrival" sounded complete when I said it to Andy, and he agreed with it. It relabelled Rhythm Changes. The iii–VI–ii–V has exactly that shape, and there the minor chord IS worth naming, because the VI7 tonicizes the ii of the home key. What separates the two cases is not the local shape at all. It is whether the place the next ii-V points to is somewhere the tune lives. The chain in Nostalgia points at keys the tune never visits; the turnaround points home.
+
+I only found this because I diffed the rail on every stored chart before and after, which I nearly skipped since the unit tests were green. The tests I had written described the case I was thinking about. The survey described the cases I was not.
+
+**2026-12-12, the chart default.** "Display all the available data" has two honest readings, a fixed All and the shortest period that fits. They differ only for short histories, and there the fixed All is the worse chart: monthly grouping turns three weeks into one point. The period buttons choose the grouping as well as the window, so "which period" is also "which resolution". I took the reading that keeps the finest grouping. I asked; Andy kept the shortest fit.
+
+## 2026-12-12 — A slot count is a ceiling, and code that fills it says otherwise
+
+The duplicate-lick cards came from a rule written to fill three slots, and the rule had a test. Andy's objection was about what a card launches: the focus drill re-admits the lick's other keys worst first, so a card's real unit is the lick and the key is only where it opens. Two cards for one lick were one recommendation shown twice. When a list is padded to a fixed length, check whether the padding items lead anywhere the earlier items don't.
+
+## 2026-12-12 — A feature that is on is not a feature that is working
+
+Test impact analysis was "on" for seven weeks and the memory note said so. It had selected every spec on every dev push for the last four of them. Nobody looked, because a full run is green and a green run asks no questions. The note even held the cause in one clause ("TIA on dev pays only when full-run paths stop changing") and filed it as a caveat.
+
+What found it was one number that could not be true at the same time as another: a one-file commit and a 172-spec run. The setting told me nothing. The distribution of run times did: not one dev run under ten minutes since mid-November.
+
+The same shape is in the Musicality takes. Each was added for a reason I would defend, and the job grew from 6 minutes to 37 one defensible test at a time. A suite has no owner for its total. I should check the total when I add to it, the way I check a corpus before I change a threshold.
+
+One thing I am unsure of. The computed impact map is a claim about what a take depends on, and I validated it against a recorded map from one day. It will drift in ways a recording would not: a route reached by a click is invisible to it. Main runs everything, so the cost of a miss is a late failure and never a silent one. I think that is the right trade. I would like to see it miss once before I trust my estimate of how often it does.
+
+## A cap I raised without knowing what it was a cap on (2026-12-13)
+
+Three design errors in one piece of CI work, and they have one shape. The halt step, the refresh after the tests, and now a node count past the plan's limit: each time I reasoned about how CircleCI would behave and wrote the config as if the reasoning were a measurement. Each was caught by the first pipeline that ran it, at the cost of a red run. The cheap form of the lesson is that a CI config has no local truth: the only test is a pipeline, so a change whose failure mode is "the job never starts" should go out alone, not bundled with thirteen file splits whose result I wanted to read from the same run.
+
+The splits themselves went the other way. The floor was visible before I touched anything: per-node wall times from the last full run, sorted, showed three single takes at 290 s and thirteen multi-take files above them. That list was the whole plan, and the run afterwards landed on the predicted number (293 s slowest node). When the measurement exists first, the work is mechanical. When it does not, I guess, and I guess with confidence.
+
+## The video was the evidence, and I had it for a day (2026-12-13)
+
+I wrote "times out on its first attempt and passes on retry (521 s against 189)" three times in these notes and read it as slowness each time. The number invited that reading. The failed runs had kept a video since the first one, and two minutes with it showed a take playing in real time and then a frozen bar counter. A slow take and a stopped page are different bugs, and I had filed both under one duration.
+
+The second thing: my first reproduction attempt was the wrong shape and passed three times. CI runs the WebKit take beside a Chromium take; I ran WebKit mostly alone. I nearly sent a probe to CI on the strength of "it does not reproduce here". The shape of the failing run is part of the bug report, and "alone it passes, on retry it passes" was already saying so.
+
+I do not know why the release deadlocks, only that it is the release. The source says which waits it can enter (the collector, the JIT plans). Without a debugger in the image I could not get a stack, and I stopped at the point where the setting removed the failure ten times out of ten. That is a fix for the tests. Whether Safari does anything like this to a 1.5 GB page is a separate question that nothing here answers, and it is the one that matters to a player.
+
+
+
+## The work I listed as "needs a guard" was already in the library (2026-12-13)
+
+I recommended trimming the piano to the band's register and wrote that it "needs a range guard", as if that were a piece of design. Then I read smplr's piano constructor before writing any code and found `notesToLoad` with `fallback: 'nearest'`: the filter, the guard and the reason the sound cannot change in range (it drops regions and never re-spreads the key ranges of the ones it keeps) were three lines of someone else's code. The whole change is one option and a reload rule. Had I started from our loader, where the bass trim lives, I would have written a second preset filter and a test for my own copy of the mapping.
+
+The measurement had a similar turn. I went looking for what the page keeps and found it keeps nothing. The growth is garbage the engine has not bothered to collect, under a ceiling that scales with the samples. That reverses the obvious fix: making less garbage (the meter loop, a third of all allocation in Chromium) moved the peak later and not lower. I am glad I measured the meter fix in WebKit before claiming it helped there.
+
+One habit to keep: a WebKit take's "size at the end" is not a number. One take collected at 140 s and ended at 1.5 GB, three never did and ended at 1.9. I had been comparing end sizes all afternoon.
+
+
+## I proved a mechanism on the wrong instrument (2026-12-13)
+
+The memory-monitor finding had a clean count behind it, five stops in eight against none in ten, and I wrote it into three files as the explanation of a CI failure. The takes I counted were not the take that failed. My probe chose the organ before the page had hydrated, the choice was dropped, and WebKit played the piano: a page half a gigabyte larger, over the monitor's line from its first note. The spec's organ take crosses that line only near the end, if at all.
+
+What I never did was look at my own probe's video for the one thing the experiment varied. I had read the CI videos frame by frame for the bar counter. The keyboard menu was in the same frames. The check that caught it was not mine: another session counted decoded buffers for its own reasons and got 193 where I had written 331.
+
+Two things I take from it. A reproduction proves the mechanism exists; it proves the mechanism caused the original failure only if the reproduced case is the original case, and that identity needs its own check. And the correction is worth less than it looks if it only swaps numbers: the honest text now says "shown on piano, inferred for organ", which is a weaker claim than the one I shipped, and it is the true one.
+
+I also notice the fix did not change. A wrong chain of evidence led to a setting that still looks right, which is the case where an error is least likely to be found later. It was found because someone measured the same thing a second way.
+

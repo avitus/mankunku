@@ -1152,13 +1152,15 @@ interface BackingTrackLog {
 
 Return the most recent backing-track schedules (newest first). Default and internal cap are both `MAX_LOG_ENTRIES` (10). Backed by `sessionStorage` so `/diagnostics` can render schedules from prior phrase playbacks.
 
-### `loadBackingInstruments(instrumentType?): Promise<void>`
+### `loadBackingInstruments(instrumentType?, style?, options?): Promise<void>`
 
 Load the shared bass + comp instruments. `instrumentType` is `'piano'` (default) or `'organ'`. Bass is loaded once and reused; comp is re-loaded only when the type changes. Safe to call concurrently — an internal load-id guards against stale loads overwriting newer ones.
 
-### `isBackingLoaded(): boolean`
+`options.bassRange` and `options.compRange` are `'full'` (default) or `'generated'`. Only the Musicality listening desk passes `'generated'`: its band stays in one register, so the bass loads the recordings for MIDI 28–55 and the piano the files MIDI 45–84 play from (`GENERATED_PIANO_NOTES`, 108 of 226 files, 252 MiB of decoded audio in place of 492). Inside the range each key plays the same file, pitch and velocity layer as the whole bank; a note past either end plays the nearest loaded file retuned. A `'full'` request replaces a trimmed piano, and a whole piano serves a later `'generated'` request. The organ bank is never trimmed.
 
-Returns `true` when both bass and comp are loaded.
+### `isBackingLoaded(range?): boolean`
+
+Returns `true` when both bass and comp are loaded. With no argument that means the whole banks: it stays `false` while only the listening desk's bass or trimmed piano is loaded. `'generated'` accepts either.
 
 ### `scheduleBackingTrack(phrase, options, tickOffset, loop?, isStillCurrent?): Promise<void>`
 

@@ -29,6 +29,8 @@ export const REST_MIN_ATTEMPTS = 8;
 export const RECENT_KEY_SESSIONS = 5;
 /** Fully unlocked licks need repeated evidence before they get extra practice. */
 export const PERSISTENT_WEAK_SESSIONS = 3;
+/** Card slots on the report. A ceiling: fewer licks with a weak key, fewer cards. */
+export const MAX_NEXT_STEPS = 3;
 
 export type NextStepKind = 'rest' | 'drill-weak-key' | 'done';
 
@@ -125,7 +127,7 @@ export function buildNextStep(input: NextStepInput): NextStep | null {
 	return buildNextSteps(input)[0] ?? null;
 }
 
-/** Up to three eligible targets, preserving the single-step policy and rest veto. */
+/** Up to three eligible targets, one per lick, preserving the single-step policy and rest veto. */
 export function buildNextSteps(input: NextStepInput): NextStep[] {
 	const { report, recommendationContext } = input;
 	const plan = recommendationContext?.plan ?? input.plan;
@@ -177,25 +179,17 @@ export function buildNextSteps(input: NextStepInput): NextStep[] {
 		a.lick.lickId.localeCompare(b.lick.lickId) || a.key.localeCompare(b.key)
 	);
 	if (!candidates.length) return [doneStep(report, completed.size > 0)];
-	// The same lick/key can appear in multiple Daily progression slices, but
-	// those would launch the identical follow-up. Offer it only once.
-	const targetIds = new Set<string>();
-	const unique = candidates.filter(candidate => {
-		const id = `${candidate.lick.lickId}:${candidate.key}`;
-		if (targetIds.has(id)) return false;
-		targetIds.add(id);
-		return true;
-	});
-	// Give different licks a place before filling spare slots with another key
-	// of the same lick. The first recommendation remains exactly the same.
+	// One card per lick, on its weakest key (the list is sorted, so the first
+	// candidate of a lick is that key). The drill it launches re-admits the
+	// lick's other keys worst first, so a second card for the same lick would
+	// repeat the first; spare slots stay empty instead (Andy, 2026-12-12).
+	// This also folds a lick/key repeated across Daily progression slices.
 	const seen = new Set<string>();
-	const distinct = unique.filter(candidate => {
+	const choices = candidates.filter(candidate => {
 		if (seen.has(candidate.lick.lickId)) return false;
 		seen.add(candidate.lick.lickId);
 		return true;
-	});
-	const picked = new Set(distinct);
-	const choices = [...distinct, ...unique.filter(candidate => !picked.has(candidate))].slice(0, 3);
+	}).slice(0, MAX_NEXT_STEPS);
 	return choices.map(weakest => {
 		const { lick, key, learning, unlockedCount, scores, weakCount, typical } = weakest;
 		const progression = lick.progressionType ?? plan.find((item: LickPracticePlanItem): boolean => item.phraseId === lick.lickId)?.progressionType;

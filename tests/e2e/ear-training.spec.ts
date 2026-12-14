@@ -328,3 +328,48 @@ test('ear-training: console fits phone and tablet in both themes', async ({ page
 		}
 	}
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+	test(`ear-training: a scale level up briefly celebrates in place (motion: ${reducedMotion})`, async ({ page, browserName }) => {
+		test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+			'Headless Linux Firefox needs an audio output device to start practice');
+		test.setTimeout(60_000);
+		await page.emulateMedia({ reducedMotion });
+		if (reducedMotion === 'reduce') await page.setViewportSize({ width: 320, height: 900 });
+		await seedStorage(page, {
+			settings: { ...SETTINGS_ONBOARDED, tonalityOverride: { key: 'C', scaleType: 'major-pentatonic' } },
+			'tour-state': TOUR_DISMISSED,
+			// Nine perfect scores guarantee advancement on the next scored take.
+			progress: { scaleProficiency: { 'major-pentatonic': {
+				level: 4, recentScores: Array(9).fill(1), attemptsAtLevel: 9, attemptsSinceChange: 9, totalAttempts: 9
+			} } }
+		});
+		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav', pulsedMicrophone: true });
+		await stubCdnInstrumentSamples(page);
+		await page.goto('/ear-training', { waitUntil: 'networkidle' });
+		const button = page.locator('[data-tour="play-button"]');
+		const cue = page.getByTestId('tuning-cue');
+		const label = page.locator('#ear-response [role="status"]').filter({ hasText: 'Level up' });
+		const sparks = page.locator('#ear-response canvas');
+		await expect(sparks).toHaveCount(0);
+		await button.click();
+		await expect(button).toHaveAccessibleName('Pause practice');
+		// The session timer adds its own row on phones once the first second elapses.
+		await expect(page.getByRole('timer')).toBeVisible();
+		const before = await cue.boundingBox();
+		await expect(label).toContainText('Major Pentatonic · Level 5', { timeout: 40_000 });
+		if (reducedMotion === 'reduce') {
+			await expect(sparks).toHaveCount(0);
+		} else {
+			await expect(sparks).toBeVisible();
+			await expect.poll(() => sparks.evaluate((canvas: HTMLCanvasElement) =>
+				canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0)
+			)).toBe(true);
+		}
+		await expect(button).toHaveAccessibleName('Pause practice');
+		expect(await cue.boundingBox()).toEqual(before);
+		await expect(label).toHaveCount(0, { timeout: 4000 });
+		await expect(sparks).toHaveCount(0);
+		expect(await cue.boundingBox()).toEqual(before);
+	});
+}

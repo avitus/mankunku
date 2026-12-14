@@ -143,6 +143,7 @@ test('Play focuses the titled chart and Stop restores setup', async ({ page, bro
 	const drawer = page.locator('.sd-advanced[open]');
 	await drawer.getByLabel('Highlight style').selectOption('staff-wash');
 	await expect(page.locator('.key-center-ink[data-treatment="staff-wash"]').first()).toBeVisible();
+	await expect(page.locator('.key-center-ink text')).toHaveCount(0);
 	await drawer.getByRole('switch', { name: 'Show key centers' }).click();
 	await expect(page.locator('.key-center-ink')).toHaveCount(0);
 	await drawer.getByRole('switch', { name: 'Show key centers' }).click();

@@ -574,6 +574,17 @@
 								<p class="text-xs text-[var(--color-error-text)]">Download failed: {downloadError}</p>
 							{/if}
 
+							{#if md?.source === 'lick-practice'}
+								<p class="text-xs text-[var(--color-text-secondary)]">
+									Speaker bleed reduction ·
+									{#if md.speakerReduction}
+										{md.speakerReduction.atOpen ? 'Active' : 'Off'} at start · {md.speakerReduction.atClose ? 'Active' : 'Off'} at end
+									{:else}
+										Status unavailable for this take
+									{/if}
+								</p>
+							{/if}
+
 							{#if md?.score?.timing}
 								<section aria-label="Saved timing diagnostics" class="space-y-2">
 									<h3 class="text-sm font-semibold">Saved timing diagnostics</h3>

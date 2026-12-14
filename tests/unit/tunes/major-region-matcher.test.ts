@@ -26,7 +26,7 @@ describe('major-region lick eligibility', () => {
 		const suggestions = suggestLicksForMajorRegion(region, deps([line()])).suggestions;
 		expect(suggestions).toHaveLength(1);
 		expect(suggestions[0]).toMatchObject({ targetKey: 'F', mode: 'major', insertionOffset: [2, 1],
-			insertionBar: 2, lengthBars: 1, matchSources: ['major-region'] });
+			insertionBar: 2, lengthBars: 1, matchSources: ['major-region'], flexibleDuration: region.duration });
 	});
 
 	it('accepts explicit major, major assignment, and actual tonic-major harmony, but not an inferred default', () => {

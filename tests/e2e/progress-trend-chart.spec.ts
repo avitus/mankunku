@@ -34,10 +34,11 @@ function summary(date: string, mastery: number | undefined) {
 }
 
 /**
- * The chart derives its default 3M window from `new Date()`, and both the
- * window start and the `date > todayStr` future-cutoff are compared against
- * these fixed seed dates — so the clock has to be pinned or the spec quietly
- * starts failing once wall-clock time walks past the seeded range.
+ * The chart derives its period windows — and the period it opens on — from
+ * `new Date()`, and both the window start and the `date > todayStr`
+ * future-cutoff are compared against these fixed seed dates — so the clock
+ * has to be pinned or the spec quietly starts failing once wall-clock time
+ * walks past the seeded range.
  */
 // Calendar dates only: freezeDate leaves the timers native (see fixtures/date.ts).
 const NOW = new Date('2026-07-19T12:00:00Z');
@@ -82,7 +83,9 @@ test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) 
 	// Exactly one data polyline.
 	await expect(chart.locator('svg polyline')).toHaveCount(1);
 
-	// The default 3M view starts on the Monday of the first mastery week.
+	// Two months of mastery data: 3M is the shortest period holding all of it,
+	// and its view starts on the Monday of the first mastery week.
+	await expect(chart.getByRole('button', { name: '3M', exact: true })).toHaveAttribute('aria-pressed', 'true');
 	await expect(chart.getByText('May 11', { exact: true })).toBeVisible();
 	await expect(chart).not.toContainText('Apr 27');
 	await chart.screenshot({ path: 'test-results/trend-chart.png' });
@@ -100,6 +103,58 @@ test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) 
 		await expect(chart.getByText(last, { exact: true })).toBeVisible();
 	}
 });
+
+/**
+ * The chart opens on the shortest period that shows all the data (Andy,
+ * 2026-12-12). It used to open on 3M whatever the history: a year of progress
+ * showed its last three months, and a first week showed one weekly point and
+ * "Only 1 data point in this period".
+ */
+for (const { name, summaries, opensOn, first, last } of [
+	{
+		name: 'a first week opens on 1W',
+		summaries: [summary('2026-07-14', 2), summary('2026-07-16', 3), summary('2026-07-18', 4)],
+		opensOn: '1W',
+		first: 'Jul 14',
+		last: 'Jul 18'
+	},
+	{
+		name: 'more than a year opens on All',
+		summaries: [
+			// Practiced before mastery was recorded: not data the chart can show.
+			summary('2024-11-02', undefined),
+			summary('2025-05-10', 4),
+			summary('2025-11-08', 15),
+			summary('2026-03-14', 24),
+			summary('2026-07-18', 33)
+		],
+		opensOn: 'All',
+		first: 'May 2025',
+		last: 'Jul 2026'
+	}
+]) {
+	test(`trend chart: ${name}`, async ({ page, consoleCollector: _c }) => {
+		await freezeDate(page, NOW);
+		await seedStorage(page, {
+			settings: SETTINGS_ONBOARDED,
+			'tour-state': TOUR_DISMISSED,
+			'daily-summaries': summaries
+		});
+
+		await page.goto('/progress');
+		const chart = page.locator('[data-tour="trend-chart"]');
+		const pressed = chart.locator('.range-selector button[aria-pressed="true"]');
+
+		await expect(pressed).toHaveText(opensOn);
+		await expect(chart.locator('svg polyline')).toHaveCount(1);
+		await expect(chart.getByText(first, { exact: true })).toBeVisible();
+		await expect(chart.getByText(last, { exact: true })).toBeVisible();
+
+		// The player's own pick replaces the default.
+		await chart.getByRole('button', { name: '6M', exact: true }).click();
+		await expect(pressed).toHaveText('6M');
+	});
+}
 
 function proficiency(level: number, attempts: number) {
 	return {

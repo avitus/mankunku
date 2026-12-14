@@ -40,12 +40,49 @@ describe('community changes preview', () => {
 		});
 		expect(bars[7].cells[0].symbol).toBe('A7(b9,#11)/C#');
 	});
-	it('numbers an opening pickup zero and starts the full bars at one', () => {
+	it('omits an opening pickup bar: the window is the first eight full bars, numbered from one', () => {
 		const pickup: Tune = {
 			...tune,
-			sections: [{ label: '', bars: 1, pickupLength: [1, 4], notes: [], harmony: [] }, ...tune.sections]
+			sections: [
+				{ label: '', bars: 1, pickupLength: [1, 4], notes: [], harmony: [] },
+				...tune.sections
+			]
 		};
-		expect(communityPreviewBars(pickup, 'C').map(bar => bar.number)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+		const bars = communityPreviewBars(pickup, 'C');
+		expect(bars.map((bar) => bar.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+		expect(bars[0].section).toBe('A');
+		expect(bars.every((bar) => bar.cells[0].symbol !== null)).toBe(true);
+	});
+	it('omits a pickup that is the first bar of a labelled section and keeps the label on bar one', () => {
+		const pickup: Tune = {
+			...tune,
+			sections: [
+				{
+					label: 'A',
+					bars: 3,
+					pickupLength: [1, 4],
+					notes: [],
+					harmony: [
+						{
+							chord: { root: 'C', quality: 'maj7' },
+							scaleId: 'major.ionian',
+							startOffset: [1, 1],
+							duration: [1, 1]
+						},
+						{
+							chord: { root: 'G', quality: '7' },
+							scaleId: 'major.mixolydian',
+							startOffset: [2, 1],
+							duration: [1, 1]
+						}
+					]
+				}
+			]
+		};
+		const bars = communityPreviewBars(pickup, 'C');
+		expect(bars.map((bar) => bar.number)).toEqual([1, 2]);
+		expect(bars.map((bar) => bar.section)).toEqual(['A', null]);
+		expect(bars.map((bar) => bar.cells[0].symbol)).toEqual(['CΔ7', 'G7']);
 	});
 	it('splits crossing changes at the real bar boundary in 3/4 and leaves missing harmony blank', () => {
 		const waltz: Tune = {

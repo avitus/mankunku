@@ -33,16 +33,31 @@ export function playwrightVersion(lock) {
 	return version;
 }
 
+/** Playwright workers for a browser run: two, the count the 2-CPU sandbox
+ * container holds, unless PLAYWRIGHT_WORKERS names another. CI's `e2e` job
+ * sets two as well: three on a 4-vCPU node left the third idle (pipeline
+ * 1561). The real-time audio job takes this default, because its tests
+ * measure playback timing.
+ * @param {Record<string, string | undefined>} env
+ */
+export function playwrightWorkers(env) {
+	const value = env.PLAYWRIGHT_WORKERS;
+	if (value === undefined || value === '') return 2;
+	if (!/^[1-9]\d?$/.test(value)) throw new Error('PLAYWRIGHT_WORKERS must be a whole number from 1 to 99.');
+	return Number(value);
+}
+
 /** Build an argv array so test names and regular expressions remain literal.
  * @param {string} mode
  * @param {string[]} args
+ * @param {Record<string, string | undefined>} [env]
  */
-export function testCommand(mode, args) {
+export function testCommand(mode, args, env = {}) {
 	if (args.some((arg) => /^(--debug|--ui(?:-host|-port)?)(=|$)/.test(arg))) {
 		throw new Error('Use npm run test:e2e:ui for browser debugging inside the sandbox.');
 	}
 	switch (mode) {
-		case 'e2e': return ['xvfb-run', '-a', 'npx', 'playwright', 'test', '--workers=2', ...args];
+		case 'e2e': return ['xvfb-run', '-a', 'npx', 'playwright', 'test', `--workers=${playwrightWorkers(env)}`, ...args];
 		case 'ui': return ['xvfb-run', '-a', 'npx', 'playwright', 'test', '--workers=2',
 			'--ui-host=0.0.0.0', '--ui-port=9323', ...args];
 		case 'diagnostics': return ['xvfb-run', '-a', 'npx', 'playwright', 'test', '--config=playwright.diagnostics.config.ts', ...args];
@@ -92,7 +107,7 @@ function execute(command, args, options = {}) {
 /** Snapshot the current worktree, run it without host mounts, then recover diagnostics. */
 async function main() {
 	const [mode = 'e2e', ...args] = process.argv.slice(2);
-	const command = testCommand(mode, args);
+	const command = testCommand(mode, args, process.env);
 	// CI and a sandbox's npm scripts already execute behind the boundary.
 	if (process.platform === 'linux' &&
 		((existsSync('/.dockerenv') && process.env.MANKUNKU_TEST_SANDBOX === '1') || process.env.CIRCLECI === 'true')) {
@@ -171,6 +186,8 @@ async function main() {
 			...(mode === 'check' ? ['--env', 'NODE_OPTIONS=--max-old-space-size=3072'] : [])
 		];
 		if (process.env.E2E_SOURCEMAPS === '1') environment.push('--env', 'E2E_SOURCEMAPS=1');
+		// `skip` leaves the real-time audio tests out, as CI's e2e job does.
+		if (process.env.E2E_REALTIME === 'skip') environment.push('--env', 'E2E_REALTIME=skip');
 		if (await docker('create', '--name', name, '--init', '--cpus=2', '--memory=4g',
 			'--memory-swap=4g', '--shm-size=1g', '--pids-limit=512', '--cap-drop=ALL',
 			'--security-opt=no-new-privileges', ...ports, ...environment, image, ...command)) {

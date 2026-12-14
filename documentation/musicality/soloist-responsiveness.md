@@ -105,6 +105,16 @@ The other nine breaths (bars 35, 43, 49, 57, 66, 70, 74, 85 and 92) are left alo
 
 Questions for the listener: does the answer sound like a reply to the sax, or like an interruption? Is one answer in three the right amount? Is the answer too loud or too quiet beside the comping? Does the single soft chord hold the harmony under the run, or does the piano now sound too thin there?
 
+Andy's verdict on 12 December: the answer sounds like a reply and not an interruption, and the number of answers seems correct. The levels are open until he has tested them while playing.
+
+**Playing against it yourself.** The piano on this guide answers the recorded sax only. To have it answer your own horn, open the [advanced listening lab](/diagnostics/backing-mixer) with headphones on. Choose a progression (the 12-bar blues in F, or the 96-bar AABA), Swing or Straight and a tempo, leave **Piano answers the end of my phrases** ticked, and press **Adapt during one pass** or **Adapt across loops**. The piano does not answer in **Listen to one pass**, where the band plays a fixed plan.
+
+- **When it can answer.** The band decides each bar a little under half a second before it sounds, and the listener waits for a quarter of a second of silence. The lab prints the latest beat a phrase can stop on at the chosen tempo: about beat three at 120 BPM, the "and" of three at 100, the "and" of two at 160. A phrase that ends later is heard too late for the next bar and gets no answer.
+- **What the lab shows.** While a take runs, one line reads the microphone as quiet, sounding, or faint sound that is neither. A phrase end counts only once the line reads quiet, so if it never does between your phrases, lower the input level. The same line counts the phrase ends heard in time and how many the piano answered, and names the last one: its bar, its beat, the note it heard in your written pitch, and whether it was answered or left alone. About one in three is answered.
+- **Answer level.** The answer is struck harder than the piano's other chords by this much, in MIDI velocity. **+8** is the level on the guide; **+0** strikes it like any other chord and **+16** is the firmest. It applies to the next take. The piano's level as a whole is the **Piano / Organ** fader further down the page.
+
+The lab's microphone has not been tried with a real horn. The checks used a generated tone that stops early in every bar. There is no level control yet for the single soft chord under a busy line.
+
 Known limits of this take. The band hears bar 68 as busier than it is (seven attacks for four written notes), so bar 69 gets the one soft chord as well. The sampled sax rings for about a third of a second after a held note, so the written phrases end on a one-beat note; a phrase that ends on a long note, or after beat three, is heard too late to answer at this tempo.
 
 To render the tenor recording again after a change to the written solo, run `npm run test:sandbox -- diagnostics musicality-blues-stem --project=chromium --grep "fly-keys-answer"` and copy the recovered WAV to `static/musicality/fly-keys-answer/tenor.wav`.

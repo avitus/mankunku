@@ -4,9 +4,11 @@
 	import { keyChipLabel, keyLabel } from '$lib/music/notation';
 	import { abcjsLoader } from '$lib/notation/abcjs-loader';
 	import { onMount, onDestroy } from 'svelte';
-	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
+	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
 	import { goto } from '$app/navigation';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
+	import ExtraDetections from '$lib/components/practice/ExtraDetections.svelte';
+	import { extraDetections, reportNoteName, type ExtraDetection } from '$lib/ui/extra-detections';
 	import KeyProgressRing from '$lib/components/lick-practice/KeyProgressRing.svelte';
 	import LickHeader from '$lib/components/lick-practice/LickHeader.svelte';
 	import SessionTimer from '$lib/components/lick-practice/SessionTimer.svelte';
@@ -89,7 +91,7 @@
 	import { scoreFluency } from '$lib/scoring/fluency';
 	import { getTrickById, transposeTrickContext } from '$lib/tricks';
 	import { segmentPerformance } from '$lib/audio/segment-performance';
-	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
+	import { backingWindowSeconds, resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { durationThroughLastReading } from '$lib/audio/capture-window';
 	import { filterBleed } from '$lib/audio/bleed-filter';
 	import { concertKeyToWritten } from '$lib/music/transposition';
@@ -172,6 +174,8 @@
 	const setupIsCurrent = (generation: number): boolean => !destroyed && generation === setupGeneration;
 	let currentBeat = $state(0);
 	let sessionReport: SessionReport | null = $state(null);
+	// Only the end screen needs this summary. Saved take detail uses the original score.
+	let sessionExtras: ExtraDetection[] = $state([]);
 	const useKeyMap = $derived.by(() => !!sessionReport && lickPractice.phase === 'complete' && !sessionReport.licks.some(lick => isTrickReportEntry(lick.lickId)));
 
 	// Reset-a-struggling-lick UI state on the final report. A low-scoring lick
@@ -319,6 +323,8 @@
 		key: PitchClass;
 		phrase: Phrase;
 		schedule: BackingTrackSchedule | null;
+		backingSeconds: number;
+		reductionAtOpen: boolean;
 		recordingTransportSeconds: number;
 		metronomeGridOriginSeconds?: number;
 		micStartTime: number;
@@ -909,10 +915,10 @@
 			if (boundaryTime !== undefined && windows.opens[w] === audioStartTick) {
 				// This tick is already being dispatched; scheduling another
 				// callback at it would miss the first recording window.
-				openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, boundaryTime);
+				openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, boundaryTime, windows.opens[w]);
 			} else {
 				const openId = transport.scheduleOnce((time: number) => {
-					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time);
+					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
 				}, `${windows.opens[w]}i`);
 				scheduledEventIds.push(openId);
 			}
@@ -1215,9 +1221,10 @@
 		keyIdx: number,
 		finalPass: boolean,
 		passes: number,
-		transportTime: number
+		transportTime: number,
+		openTick: number
 	) {
-		if (!playback || !backingTrack || !pitchDetector) return;
+		if (!playback || !backingTrack || !pitchDetector || !toneModule) return;
 
 		// Derive the actual phrase for this key (transposed + progression
 		// harmony). The super-phrase's harmony is the full 12-key concat,
@@ -1231,7 +1238,8 @@
 
 		const transportSecondsAtOpen = playback.getTransportSeconds();
 		const readings = pitchDetector.getReadings();
-		const schedule = backingTrack.getActiveSchedule();
+		const schedule = settings.backingTrackEnabled ? backingTrack.getActiveSchedule() : null;
+		const downbeat = playback.getTransportClockAt(transportTime)?.secondsAtContextTime;
 
 		// Mint an ID for this window so the scored result and the saved audio
 		// blob share a key in IndexedDB. Per-window uniqueness matters —
@@ -1248,10 +1256,14 @@
 			key,
 			phrase,
 			schedule: schedule ?? null,
+			backingSeconds: schedule && downbeat !== undefined
+				? backingWindowSeconds(openTick, toneModule.getTransport().PPQ, lickPractice.currentTempo, transportSecondsAtOpen, downbeat)
+				: transportSecondsAtOpen,
+			reductionAtOpen: roomStatus.active,
 			recordingTransportSeconds: transportSecondsAtOpen,
 			// Each recording window opens on a scheduled downbeat. A preceding meter
 			// or tempo change can place that beat off the original transport grid.
-			metronomeGridOriginSeconds: playback.getTransportClockAt(transportTime)?.secondsAtContextTime,
+			metronomeGridOriginSeconds: downbeat,
 			micStartTime: micCapture?.context.currentTime ?? 0,
 			readingsStartCount: readings.length,
 			weakReadingsStartCount: pitchDetector.getWeakReadings().length,
@@ -1307,6 +1319,7 @@
 		if (!currentWindow || !pitchDetector) return;
 
 		const window = currentWindow;
+		const speakerReduction = { atOpen: window.reductionAtOpen, atClose: roomStatus.active };
 		currentWindow = null;
 		isRecording = false;
 
@@ -1338,9 +1351,9 @@
 
 		const bleedOnsets = resolveBleedEvidence({
 			schedule: window.schedule,
-			backingTrackEnabled: settings.backingTrackEnabled,
+			backingTrackEnabled: !!window.schedule,
 			metronomeEnabled: settings.metronomeEnabled,
-			recordingTransportSeconds: window.recordingTransportSeconds,
+			recordingTransportSeconds: window.backingSeconds,
 			tempo: lickPractice.currentTempo,
 			metronomeDenominator: window.phrase.timeSignature[1],
 			metronomeGridOriginSeconds: window.metronomeGridOriginSeconds,
@@ -1354,7 +1367,7 @@
 			weakReadings: rebasedWeak
 		});
 		const bleedResult = window.schedule
-			? filterBleed(detected, window.schedule, window.recordingTransportSeconds)
+			? filterBleed(detected, window.schedule, window.backingSeconds)
 			: null;
 
 		// Trick items are scored for FLUENCY (conformance to the device
@@ -1436,6 +1449,17 @@
 			if (window.finalPass) {
 				try {
 					recordKeyAttempt(score, window.sessionId);
+					if (windowItem.kind !== 'trick' && score.noteResults.some(r => r.extra)) {
+						const displayKey = concertKeyToWritten(window.key, instrument);
+						const mode = progressionMode(windowItem.progressionType ?? currentProgressionType);
+						const take = [windowItem.phraseName, keyLabel(displayKey, mode),
+							...(lickPractice.mode === 'single-lick' ? [`Round ${window.cycle}`] : [])].join(' · ');
+						sessionExtras.push(...extraDetections(score.noteResults, score.timing, (midi, offset) =>
+							reportNoteName(midi, offset, {
+								displayKey, mode, harmony: window.phrase.harmony,
+								transpositionSemitones: instrument.transpositionSemitones
+							}), take));
+					}
 					// The last window immediately builds the actual next stack.
 					// Earlier misses are visible while the remaining keys play.
 					if (usesDeepRetryQueue() && window.keyIndex < windowItem.keys.length - 1) {
@@ -1512,7 +1536,7 @@
 			const metronomeForSave = settings.metronomeEnabled;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
-			const backingOnsetsForSave = settings.backingTrackEnabled && windowForSave.schedule ? bleedOnsets : undefined;
+			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;
 			const supabaseForSave = supabase;
 			const userIdForSave = user?.id;
 			// The live detectors' view of this window, on the audio clock from
@@ -1545,6 +1569,7 @@
 						metronomeEnabled: metronomeForSave,
 						metronomeGridOriginSeconds: windowForSave.metronomeGridOriginSeconds,
 						backingBleedOnsets: backingOnsetsForSave,
+						speakerReduction,
 						captureTiming: captureTimingForSave,
 						supabase: supabaseForSave ?? undefined,
 						userId: userIdForSave
@@ -1752,12 +1777,15 @@
 		goto('/lick-practice');
 	}
 
-	// Page-local session state outlives the prior session's stopAll; clear it
-	// before any reactive read can render stale UI between the start call
-	// (which sets phase to 'count-in') and startLick (which writes fresh
-	// values). Every restart-in-place path must run this in full — a missed
-	// field leaves the new session animating against the old session's ticks.
+	/**
+	 * Page-local session state outlives the prior session's stopAll; clear it
+	 * before any reactive read can render stale UI between the start call
+	 * (which sets phase to 'count-in') and startLick (which writes fresh
+	 * values). Every restart-in-place path must run this in full — a missed
+	 * field leaves the new session animating against the old session's ticks.
+	 */
 	function resetPageLocalSessionState(): void {
+		sessionExtras = [];
 		plannedKeysForLick = [];
 		precedingKey = null;
 		projectedRows = [];
@@ -1973,7 +2001,7 @@
 	{#if lickPractice.phase === 'complete' && sessionReport}
 		{#if useKeyMap}
 			{@const steps = getNextSteps(sessionReport, lickPracticeSessionLogId, completedRecommendationContext)}
-			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument}
+			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument} extras={sessionExtras}
 				{steps}
 				onstart={handleStartNextStep} ondone={handleDone} onreset={handleReportReset} {confirmingResetId} {resetLickIds}>
 				{@render deepReportSummary(sessionReport)}
@@ -2005,6 +2033,7 @@
 		</div>
 
 		{@render deepReportSummary(sessionReport)}
+		<ExtraDetections extras={sessionExtras} />
 
 		<!-- Per-lick breakdown -->
 		{#each sessionReport.licks as lick}

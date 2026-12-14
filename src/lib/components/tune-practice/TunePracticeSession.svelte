@@ -54,11 +54,12 @@
 		bestCandidateResult,
 		insertionLabel,
 		insertionMarkerCleared,
+		soloCueVisible,
 		indexResultsByInsertion
 	} from '$lib/state/tune-practice-plan';
 	import { createFreestyleRecognizer } from '$lib/matching/freestyle';
 	import type { FreestyleBook } from '$lib/matching/book-index';
-	import { runScorePipeline } from '$lib/scoring/score-pipeline';
+	import { scoreTuneLick } from '$lib/scoring/tune-lick';
 	import { scoreFluency } from '$lib/scoring/fluency';
 	import { segmentPerformance } from '$lib/audio/segment-performance';
 	import { resolveOnsets, segmentNotes } from '$lib/audio/note-segmenter';
@@ -233,10 +234,25 @@
 		const sheet = showSoloChart ? chartSheet : displayedSheet;
 		return sheet ? tuneKeyCenters(sheet, getInstrument(), { solo: showSoloChart }) : null;
 	});
+	// The same printed bars can have different windows on successive solos.
+	const activeSoloIndex = $derived.by(() => {
+		if (!audioPlan) return 0;
+		const bars = audioPlan.soloBars ?? (audioPlan.flat.totalBars - audioPlan.practiceStartBar);
+		const index = Math.floor((currentBar - audioPlan.leadBars) / Math.max(1, bars));
+		return Math.min(tunePractice.config.choruses - 1, Math.max(0, index));
+	});
 	const markers = $derived.by<RangeMarker[]>(() => {
 		const byKey = new Map<string, RangeMarker>();
 		const annotated = showAnnotations ? tunePractice.plan : [];
 		annotated.forEach((ip, i) => {
+			if (!soloCueVisible({
+				soloIndex: ip.soloIndex,
+				activeSoloIndex,
+				openTick: ip.openTick,
+				barTicks: barTicksNR,
+				countInTicks: countInTicksNR,
+				currentBar
+			})) return;
 			if (!!ip.closingPass !== !!(closingChart && audioPlan?.separateClosingChart && audioPlan?.outroStartBar === null)) return;
 			const result = resultByInsertion.get(ip.id);
 			// Clear a played insertion shortly after its window passes (~1 bar past
@@ -318,10 +334,7 @@
 	// Keep the sounding chorus available in the chart's accessible name.
 	const soloChartLabel = $derived.by(() => {
 		if (tunePractice.phase !== 'running' || !audioPlan) return undefined;
-		const bars = audioPlan.soloBars ?? (audioPlan.flat.totalBars - audioPlan.practiceStartBar);
-		const index = Math.floor((playheadBarF - audioPlan.leadBars) / Math.max(1, bars));
-		const total = tunePractice.config.choruses;
-		return `Solo chord chart, solo ${Math.min(total, Math.max(1, index + 1))} of ${total}`;
+		return `Solo chord chart, solo ${activeSoloIndex + 1} of ${tunePractice.config.choruses}`;
 	});
 
 	// Switch presentation at the early return without advancing audio or scoring.
@@ -787,7 +800,7 @@
 		const scoreCandidate = (candidate: WindowCandidate): Score | null => {
 			if (candidate.trickInfo) {
 				// Trick windows judge FLUENCY (conformance to the device's formula),
-				// not exact reproduction — route around runScorePipeline.
+				// not exact reproduction — route around lick scoring.
 				let played = bleedResult?.kept ?? detected;
 				// The window opens at the progression start but the trick is aligned
 				// to a later bar; Fluency slots start at 0, so played onsets must be
@@ -805,7 +818,7 @@
 				});
 			}
 			if (!candidate.phrase) return null;
-			return runScorePipeline({
+			return scoreTuneLick({
 				detected,
 				phrase: candidate.phrase,
 				tempo,
@@ -814,7 +827,7 @@
 				bleedResult,
 				octaveInsensitive: knobs.octaveInsensitive,
 				readings: rebased
-			}).chosen;
+			}, candidate.flexibleDuration);
 		};
 		// One take, every accepted answer: the best match is the window's result,
 		// so a Standard/Solo player is graded on the lick they chose to play.

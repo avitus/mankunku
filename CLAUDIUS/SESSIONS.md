@@ -6376,3 +6376,200 @@ Andy imported Silent Night Reharm (Bb), a 3/4 Sibelius chart, and chords meant f
 - **Left alone:** the under-50% and last-two-average triggers, the memory turn after every sheet triple, and the sheet/memory alternation until a gold once the count has been reached.
 - **Change:** `deepReveal` sums weighted misses (`DEEP_RESCUE_MISSES` 3, `DEEP_NEAR_MISS_WEIGHT` 0.5). Tests in `notation-reveal.test.ts` were red first: six near-misses in both Deep entries, a mixed run, the 0.899999 boundary, and the gold-reset sequence re-derived.
 - **Infrastructure:** every Colima VM was stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Release PR #325 (dev → main): damped-reed tier, build-time Sentry DSN, model upgrades, PDF chords
+
+Andy asked: open a PR from dev to main, handle every review comment, merge when done.
+
+- **Merged:** PR #325 as `147fd673` (head `cb51e7e0`), eight CodeRabbit runs, 14 inline threads all fixed and resolved, 12 body-only findings each answered on the PR (6 fixed or documented, 6 kept with the reason).
+- **Before opening:** dev's five commits had started no CircleCI pipeline (the project builds a branch only while it has an open PR; opening #325 started one). Docstring coverage of the diff was 17 of 34; documented to 34 of 34 first.
+- **Fixes the review produced:**
+  - Sentry: the server init passes `''` for no DSN (the Node SDK falls back to the process's `SENTRY_DSN` on undefined). `PUBLIC_SENTRY_DSN` is held to the tunnel's own host and project by `scripts/check-sentry-dsn.mjs` in the build job and by `sentry-dsn.ts` where it is consumed (`$lib/util/sentry-destination.js`, plain JS so Node 22.17 loads it; one anchored pattern, no URL parser).
+  - PDF import: `gpt-6.2-astra` still selects the OpenAI reader and runs 6.3. A note counts as under a chord by its stem as well as its head estimate.
+  - Damped-reed tier: the scan resumes at the onset, and each touch is judged at its own return (the first level 9 dB above the trough) for rebound, level, continuity and onset. The 2026-12-12 take still reads 4 of 4 at 1.05 s; both corpora replay unchanged.
+  - Docs chat: a `max_tokens` stop is an error event, not `done` with an empty answer; a refusal carries `retract` and the panel drops the partial reply (`$lib/docs/chat-events.ts`).
+- **Coverage:** incremental rounds skipped four documentation files as "similar to previous changes", so I requested one full review; it processed all 42 text files. CodeRabbit auto-paused after that many commits, so the last two heads each needed `@coderabbitai review`.
+- **"Partial coverage" on the security-architecture rating:** Andy authorized the merge with it, then asked why every rating has it. It is CodeRabbit-wide since about 2026-12-10: 0 of 177 sampled public ratings before, 74 of 76 after, at any PR size. Its docs do not define it or say how to clear it. AGENTS.md now says to report it and not hold a merge for it (Andy's decision).
+- **Left with Andy:** when to disable the previous Sentry client key (the new build must be live with events arriving, no release embedding the old key still wanted for rollback, older tabs reloaded or their gap accepted); whether docs chat and header reads want a token-based admission limit; main's non-blocking `unit-analysis` job failed on #324's merge.
+- **My slips:** a reply named the previous head because `git add -A . ':!test-results'` errors on an ignored path and broke the `&&` chain before the commit (corrected on the PR within minutes). I missed two architecture findings in one review body because I filtered the body for the file list; found them on the pre-merge pass and answered them.
+- **Infrastructure:** all Colima VMs were stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Solo chord chart: five beat dots in a four-beat bar
+
+- **Report (Andy):** Nostalgia in Times Square on production, bar 11 during solos shows five beats; the band plays four.
+- **Cause:** the solo chart draws beat dots per chord cell, and each cell rounded its own length (`Math.round(durationBeats)` in `ChordChart.svelte`). Bar 11 is Bb-7 for two beats, Eb7 for a beat and a half, and F anticipated on the and of four: 2 + 2 + 1 = 5. Read from the production row (read-only query); the stored chart is right, so nothing in the import or the playback changes.
+- **Fix:** `chordCellBeatCount` in `ui/chord-chart-layout.ts` counts the beats that fall inside the cell, so a bar's cells add up to its beats (2 + 2 + 0 here). `chordCellActiveBeat` lights the dot of the beat sounding, in the cell that holds it, so beat four's dot stays lit while the anticipated F takes the cell highlight. A dotless cell keeps the row's height, so its symbol stays on the line.
+- **Evidence:** unit tests red first on the old rounding ([2, 2, 1]), including every pair of eighth-note change points in a 4/4 bar summing to four; a browser test renders the bar on the tune desk and counts the dots.
+- **Scope:** the same component draws lick-practice chord rows. Chords there change on the beat, where the two rules agree; the lick bar-width e2e still counts 2 · 2 · 4.
+- **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev, pushed after release PR #325 merged (`147fd673`), so it is not in that release and not on production.
+
+## 2026-12-12 — A blues whose tonic is a vamp (Nostalgia in Times Square)
+
+Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-written) of Nostalgia in Times Square. He asked whether that is a standard rule, noted that "it's a blues, so a blues lick can go anywhere", and asked how the progression identifier should treat it. Then: build it.
+
+- **The harmony answer:** the course's rule is chord-level and standard: the tonic blues scale over the tonic area, and I7 bVII7 is a tonic area (over the bVII7 the scale is its 9, 11, 5, 13 and root). "Anywhere in a blues" holds for plain I7–IV7–V7 changes only. Here bars 5–6 (written Bb-7 Eb7) put the scale's D natural against both chords, and bars 9–11 are three ii-Vs in three keys. So no tune-wide licence.
+- **What the detector did:** on the production chart (read-only query), nothing on bars 1–4 and 7–8, no window and no key centre, because the `blues` shape needs the tune-key I7 for a whole bar and every F7 here is half a bar.
+- **Built:** `tonicBluesRegions` in `progression-detector.ts`: the tune-key I7 alternating with a bVII7 neighbour of at most a bar, the neighbour returning at least once, a bar or more in total, no wrap. Emitted as an ordinary `blues` detection with one slot. `roleWindowsFor` now sizes a single-chord role by the slot's leading same-chord run, so a dominant lick does not take the neighbour's bars.
+- **Checked on the real chart:** G blues windows and key-centre rails on printed bars 1–4 and 7–8, in both passes of the repeat; the ii-V windows are unchanged.
+- **A deviation from what I proposed:** I told Andy "each chord at most a bar". Only the neighbour is capped; a long I7 inside a vamp is still the tonic.
+- **IV7 bars (Andy's decision, same day): left out.** Absorbing the IV7 bars of a plain blues would merge several of Mankunku Blues' windows into one.
+- **Chain of ii-Vs (second request, same day):** bars 9–10 railed as "D minor" and "C minor" on tenor, because Dm7 G7 → Cm7 reads as a ii–V–i. Andy: "that was bothering me". The rail now shows D, C and Bb major there (`nextIiV` in `key-centers.ts`); the minor reading stays in the display model.
+- **Two wrong forms first:** "the landing chord is the ii of any following ii-V" also relabelled the iii–VI–ii–V in Rhythm Changes, Green Dolphin Street and There Will Never Be Another You as major, and "…of an unresolved ii-V" still caught Rhythm Changes bars 3–4, which go on to F-7 Bb7. A before/after survey of all 15 stored charts caught both. The rule that shipped adds: the next ii-V points at a key the tune never establishes. Survey after it: no stored chart changes.
+- **Limit:** a chain at one chord a bar is not covered; an unresolved long ii-V is not a detected shape.
+- **Not verified:** nothing in a browser, and nothing by ear.
+
+## 2026-12-12 — Printed lead sheets still carried the key-center letters
+
+- **Report (Andy):** printed lead sheets still show the old key-center labels above the highlighting; the app display dropped them in November.
+- **Cause:** the letters were never removed from the engraving. `NotationDisplay` still draws them and the tune desk hides them with one rule scoped to `.tune-detail` (`session-desk.css`). `PrintableTune` clones the same systems outside that wrapper and styled the letters itself.
+- **Fix:** the print sheet hides them the same way (`PrintableTune.svelte`).
+- **Evidence:** the print e2e now asserts no visible key-center text on screen and under print media; red first (11 visible labels), then the whole `tune-key-centers` spec green on Chromium, Firefox and WebKit, before and after moving the commit onto dev.
+- **Second step (Andy: "Yes, remove them"):** `NotationDisplay` no longer draws the letters at all, so every sheet is color-only by construction. Gone with them: `compactCenter`, the two hiding rules (tune desk, print) and the letter styles. The full key name stays on each highlight's `aria-label` and in the legend.
+- **A correction to what I told Andy first:** I said three other sheets still showed the letters. Only the import preview did (red test: 12 letters). The tune-practice setup preview and session sheet are mounted inside `.tune-detail` on the tune desk page, so the desk's rule already hid them. I read "no `.tune-detail` in the component" as "outside the wrapper" without checking where the component is mounted.
+- **Evidence, second step:** import-preview test red first, then the import-desk, key-center, tune-desk and tune-practice specs on all three engines: 126 passed, 14 skipped (the standing Linux Firefox audio skips), 1 flaky on WebKit (`Freestyle records both stems…`, an audio element `play()` NotSupportedError that passed on retry; the change does not touch it). `svelte-check` clean.
+- **Stale beyond this change:** `design-system.md`'s key-center section still describes rails below the staff; I corrected only its sentence about names.
+- **Infrastructure:** `mankunku-tests` was stopped; ran on `colima-mankunku-lick-library`.
+
+## 2026-12-12 — Community tune preview: the pickup bar is left out
+
+- **Report (Andy):** on /tunes/community the opening-changes preview showed a bar 0 whenever the tune has a pickup. "Simply omit the pickup bar in the preview."
+- **Cause:** `communityPreviewBars` walked every bar of every section and numbered from `firstBarNumber`, so a pickup took the first of the eight slots as bar 0, usually with no chord in it.
+- **Change:** when `resolvePickupLength(tune, 0)` finds a pickup, the first bar of the first section is skipped. The preview is the first eight full bars, numbered from 1. A labelled section that opens on the pickup carries its label on bar 1.
+- **Left alone:** the tune desk, practice and the editor still number a pickup as bar 0; the preview's bar total already excluded it (`printedBarCount`). A chord written only over the pickup bar does not appear in the preview.
+- **Evidence:** the test that pinned bar 0 was replaced by two (pickup-only section; pickup as the first bar of a labelled section), both red first. Type check clean; full unit suite 662 files green. No e2e run: the browser spec only counts eight bars on a tune with no pickup.
+- **Infrastructure:** every Colima VM but `mankunku-lick-library` was stopped; ran there.
+
+## 2026-12-12 — Tonal Mastery chart opens on the period that holds all the data
+
+- **Asked (Andy):** the Tonal Mastery graph's period selector on /progress "should default to whatever is needed to display all the available data".
+- **Before:** it opened on 3M whatever the history. A year of progress showed its last three months; a first week showed one weekly point and "Only 1 data point in this period".
+- **Reading I took:** the shortest period whose window reaches the first plottable point (the first day with a mastery snapshot), All past a year. Not a fixed All: All groups by month, so a new player would see one point. **Andy confirmed it** when asked ("Keep shortest fit").
+- **Change:** `src/lib/ui/trend-period.ts` (`trendPeriodStart`, `firstMasteryDate`, `defaultTrendPeriod`); `TrendChart` derives the period from it until the player picks one, so it follows summaries that arrive from the cloud after mount. Nothing persisted: a pick lasts until reload.
+- **Tests:** unit boundaries for every period, red before the module existed; two e2e cases (first week opens on 1W, more than a year on All) that fail on the old default.
+- **Infrastructure:** ran on `colima-mankunku-lick-library` again.
+
+## 2026-12-12 — Daily report: one Deep Practice card per lick
+
+- **Report (Andy):** after a Daily session of two or three licks, the recommended Deep Practice sometimes shows two cards for two keys of the same lick. The second is pointless, since the drill reaches that lick's second-worst key anyway. Empty slots are fine.
+- **Cause:** deliberate padding, not a bug. `buildNextSteps` placed distinct licks first, then filled spare slots with further keys of licks already offered (the 2026-11-10 three-card redesign; its test was named "preferring another lick before a second key").
+- **Change:** one card per lick, on its weakest qualifying key, capped at `MAX_NEXT_STEPS` (3). The per-lick filter also covers the lick/key repeated across Daily progression slices, so the separate dedupe went.
+- **Tests:** two were red first (two licks → two cards, not three; one weak lick → one card). The cap test passed on arrival, so I removed the cap once to watch it fail. Full unit suite 10142 passed, 40 expected failures; type check clean.
+- **Docs:** user guide (which still said "a single Next card"), state reference, state-machines reference.
+- **Infrastructure:** Docker Desktop was down; ran on `colima-mankunku-lick-library`.
+- **Where it is:** on dev. Not on production.
+
+## 2026-12-12 — unit-analysis red on main: recorded-solo tests under call-count coverage
+
+- **Report (from the release session):** `unit-analysis` failed on the merges of PR #324 and PR #325 (jobs 5806, 5866), every failure a 60 s timeout.
+- **What the logs show:** four files, not one: `solo-follow-trial` (8 tests), `solo-listener` (1–2), and the `beforeAll` hooks of `keys-answer-guide` (60 s) and `solo-setups-trial` (120 s). Each job ran the whole 9-minute analysis three times (auto-rerun) before failing, 27–28 minutes.
+- **Why now:** the heavy tests were written between 2026-12-05 and 2026-12-11. The one main analysis in that time before #324 (job 5659) analysed 0 atoms; #324 analysed 393 and #325 417, these files among them for the first time.
+- **Cause:** CircleCI's collector starts precise coverage with `callCount: true`, and V8 runs no optimized code in that mode. Measured in the sandbox on the same tests: 0.42 s → 8.3 s, 0.50 s → 9.3 s, 3.0 s → 59.7 s, about 20×. These tests read a whole recorded solo through the pitch detector, 5–10 s each without coverage.
+- **Fix:** the four files join pitch-replay and recorder-baseline: `--exclude` on the suite's `analysis` command and an `include: true` rule each. No test changed. A longer timeout was the alternative; at 20× it adds over half an hour to each analysis that reaches them, and three of the files set their own timeouts. Making the tests share one reading would change tests written this week and still need the longer timeout.
+- **Cost:** none new on branches. These atoms had no impact data, so they were already selected on every build (134 s of the `test` job's 764 s on job 5868).
+- **Guard:** `circleci-analysis-exclusions.test.ts` (excluded files exist; each has its include rule). Red on a mutated config, three of three.
+- **Evidence:** the analysis command with the six exclusions, whole suite, in the sandbox: 657 files passed in 648 s, slowest test 31.6 s (`blues-drum-space`). Full unit suite: 663 files, 10,165 passed. `circleci testsuite doctor "unit tests"`: all checks passed, with Vitest routed into the sandbox by an `npx` shim.
+- **Not verified:** the hosted job. It runs on main only, so it stays red until the next dev→main merge, and only that build shows whether the impact data is written.
+- **Seen, not checked:** the runner resets coverage before each test, so code that runs only in a `beforeAll` may be missing from a file's impact map.
+- **Infrastructure:** ran on `colima-mankunku-lick-library`, beside another session's e2e run.
+
+## 2026-12-12 — Shortening the test cycle: e2e was 37 minutes
+
+- **Ask (Andy):** "What can we do to speed up the tests?", then "Implement all 5 options. I want to shorten the testing cycle as much as possible."
+- **Measured first.** Unit job 2 min. E2E job 36–37 min on 14 nodes, up from 6 in October: 470 test-minutes a run, 347 of them Musicality takes on the real audio clock (Chromium and WebKit; Firefox already skipped in CI). E2E used about 500k credits in 30 days. No dev run had been under 10 minutes since 2026-11-15: impact selection chose all 172 specs every time. A segmenter-only commit maps to 57 specs, none Musicality, and still ran everything.
+- **Cause of the full runs:** selection compares file hashes with those stored at the last analysis; analysis ran on main only; dev always differed on a full-test-run path. CircleCI's docs give the cure for a long-lived branch: analyse there too.
+- **Changes:** analysis on dev (after the tests, not beside them); a real-time suite and job with their own narrow full-run paths and a computed impact map; WebKit takes on main and on `full-e2e` runs only; three workers in the `e2e` job; the two two-take guide tests split into one test a take; a job that selects nothing halts before installing.
+- **What I did not do in option 2:** shorten any single take. The other long tests are one full take each, and playing the take to the end is what they check (the WebKit late-take spikes were at bars 22, 39 and 48). Cutting them is a call about which witnesses matter, and that is Andy's.
+- **Cost stated to Andy and accepted:** organ and WebKit takes are no longer seen on each push.
+- **Verified locally:** selection probes (above, in MEMORY.md); build-tooling unit tests in the sandbox; the split specs in the sandbox on Chromium and WebKit. CI results follow in the next entry.
+- **Pushed:** db7af2aa on dev. Sandbox evidence: 665 unit files, 10,220 passed, 40 expected failures; svelte-check clean; the two split specs in Chromium and WebKit, 8 passed in 23.7 min on the 2-CPU sandbox; `audio-mixer.spec.ts` through each suite's own run command (real-time suite: 5 Chromium tests; e2e suite: 12 passed, the take skipped in all three engines); four of the new unit tests red under two deliberate mutations.
+- **Not verified: anything on CircleCI.** The push started no pipeline (dev builds only while a PR is open) and `circleci run trigger --branch dev` returned 403 for the CLI's browser login. I did not open a PR to get a run: that is Andy's call. Unproven until a pipeline runs: the `e2e-scope` and `halt-unless-selected` steps, the hosted analysis writing the new impact key, three workers on a CI node (the step prints `nproc` and the cgroup limit), and whether `full-e2e=true` reaches the continuation config. The first pipeline is a full one in both suites; the second shows the gain.
+
+## 2026-12-13 — The first pipeline was slower: my halt step stopped 13 of 14 nodes
+
+- **What happened:** Andy had me open draft PR #326 to start CI. Pipeline 1560: `e2e` 80.1 min, `e2e-realtime` 85.2 min, both green. Before my change `e2e` was 37 min. He asked "What is going on!?".
+- **Cause:** the `halt-unless-selected` step I added ran `circleci testsuite list-tests` on every node. In a parallel job it prints the atoms on one node only. The other 13 read an empty list and halted, and one node ran all 172 specs (79 min); the real-time job the same, one node for 59 specs.
+- **Why I did not catch it:** the step could not run locally, and I pushed it with the estimate "about 5 minutes" in my report before any pipeline had run. I had flagged it as unproven. I should not have shipped an unproven step whose only benefit was a minute and a half on runs that select nothing.
+- **Fix:** step removed, with a comment where it was. Node limits retuned from the run's own numbers: e2e without takes is 110 test-minutes, real-time Chromium 164.
+- **What the bad run did prove:** the continuation config compiles; `e2e-scope` works; the real-time impact refresh runs hosted in 1.5 min; unit and e2e refresh run on dev; nodes report a cgroup quota of 8 CPUs.
+- **Runs after the fix (all on dev, draft PR #326):**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1558 (before) | | 37.5 min, 14 nodes | in e2e | 2.1 |
+| 1560 | first version, halt bug | 80.1 | 85.2 | 2.2 |
+| 1561 | halt removed, 3 workers, 24 nodes | 9.3 | 7.1 (26 specs, 13 nodes) | 2.0 |
+| 1562 | no precompress, 4 workers with 2 WebKit | 6.7, FAILED | 12.6 (59 specs, 10 nodes) | 2.0 |
+| 1563 | 2 workers, 40 nodes | 8.0 | 13.7 (59 specs, 10 nodes) | 1.9 |
+
+- **What each run taught:** 1561: three workers buy nothing, because WebKit is 54% of a node's test time on one worker. 1562: precompression was two thirds of each node's build (50 s → 16 s); a second WebKit worker is faster and broke `speaker-room.spec.ts` three attempts out of three. 1563: at 40 nodes one node ran `tune-practice.spec.ts` alone for 7.2 min and set the job's length; the real-time job is sized at 10 nodes whatever its `target`.
+- **Next changes:** `tune-practice` split into three files and `tune-jam`, `tune-jam-endings`, `tune-pdf-import` into two each (three subagents, bodies sliced from HEAD by script and compared byte for byte; sandbox: 125 passed, 1 flaky, 24 skipped across the nine files, the flaky one the WebKit Freestyle take that also flaked on CI before the split). Real-time job sized without a `target`.
+- **Later runs:**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1564 | tune spec files split (4 → 9) | 6.6 | 5.9 (26 specs) | 1.9 |
+| 1565 | experiment: refresh before tests | 5.9 | 6.0 (27 specs) | 2.1 |
+| 1566 | FULL run, as main runs | 5.1 | 19.9 (59 specs, both engines, 30 nodes) | 1.9 |
+| 1567 | real-time files split (7 → 17), even split, unit on 6 nodes | 6.5 | 5.7 (17 specs) | 1.7 |
+
+- **A second design error of mine, found on 1564:** refresh jobs that `require` their test job are taken for a rerun and analyse nothing ("Detected rerun, skipping previously successful test atoms"). I had put them after the tests to avoid a race I had only reasoned about. Pipeline 1565 tested the race directly, refresh first: the tests still selected against the previous pipeline's data. So the refresh jobs run beside the tests, as main's always did, and my ordering argument was wrong on both counts.
+- **Why e2e is still 5-6.5 min on dev and not ~4:** the shared queue sizes its batches from timings recorded on main ("Fetched previous timings for 145 atoms" on every dev run, unchanged after nine new files ran on dev). Main's timings still hold the Musicality files at 5-20 min each, so the estimate of the suite is four times too high and real batches are four times too big. It corrects after the first run on main; judge main by its second.
+- **Why the full run's real-time job took 19.9 min:** each engine has one worker in a two-engine run, so a file's takes play one after another (eight takes: eleven minutes), and the queue's batches were sized from Chromium-only minutes. Hence the file splits and the even split.
+- **Known and left:** `musicality-extended-fill` on WebKit times out on its first attempt and passes on retry, in 1566 and in the pre-change run 1558 alike (521 s against 189 in Chromium). It is the longest single item on main's path. `record-lick` (Chromium) and `musicality.spec.ts:95` (Chromium) flake about one run in three.
+- **Final runs:**
+
+| Pipeline | Change | e2e | e2e-realtime | unit |
+|---|---|---|---|---|
+| 1568 | FULL run: real-time files split, even split, 40 nodes | 5.4 | 13.6 | 2.7 (2 nodes) |
+| 1569 | FULL run: one real-time file to a node (70), playback-budget one seed a file | 6.6 | 10.3 (8 without the extended-fill retry) | 1.6 |
+| 1570 | ordinary push, e2e on 60 nodes, real-time gate closed | 4.8 | 0.6 (nothing selected) | 1.7 |
+
+- **Where it ended:** an ordinary push that runs every e2e spec is 4.8 minutes, against 37.5 on pipeline 1558. Main's gate (everything, both engines) is about 10 minutes, about 8 when `musicality-extended-fill` does not time out on WebKit.
+- **What I would still do, and did not:** split the dozen real-time files that hold one piano and one organ take (5.3–7 min on a node each); that is the floor under main's 8 minutes. And look at why WebKit's extended-fill take sometimes fails to finish in 210 s.
+- **Infrastructure:** sandbox on `colima-mankunku-tests`. Five subagents did the file splits from line slices of HEAD with byte-for-byte checks; I ran the sandbox validation.
+- **Pipeline 1571, a docs-only push:** e2e 1.4 min, e2e-realtime 0.9, unit 1.8. Selection works on dev now: e2e skipped 133 of 188 spec files and unit 653 of 665. The 55 e2e files still selected are the ones whose every test is real-time and skips there ("no source file mappings"); they cost seconds, but the job spins up 40 nodes for them because main's timings still call them long. That too goes once main has run this layout.
+- **Left for Andy:** PR #326 is a draft with Auto-fix on. Before merging, push a `[full e2e]` commit on the final head. Decide whether to split the piano+organ real-time files further, and whether someone should look at the extended-fill WebKit timeout.
+
+- **Later the same day (Andy: "Yes, split them").** Thirteen real-time files that still held two to four takes became twenty-six, one take to a file (two where a take is about a minute): the piano and organ loops of inner-motion, ensemble-colors, phrase-dialogue, longer-sentences, bossa-pickup and the ballad continuity file; common-tones one arc a file (four files now); native-handoff one style; the Bossa terminal hold one key; accompaniment-release, listening-solo-memory and listening-returns by block. 83 real-time files. Every new file is the original with its loop narrowed or a block moved (a script that undoes its own edits and compares with HEAD); all 33 titles of pipeline 1569's run are present in a Chromium sandbox run of the 26 files (39 passed, 28.7 min).
+- **A third error of mine:** I raised the real-time job's `max` to 90 for a node per file, and CircleCI refused the job at 83 nodes before anything started ("Job failed due to excessive parallelism", pipeline 1572). 70 had run. Capped at 80, which ran. I had not checked the plan's limit, and I still only know that 80 is accepted and 83 is not.
+- **Pipeline 1573, FULL run on the new layout:** e2e 5.6 min, e2e-realtime 6.1 (80 nodes, 294 passed, 0 flaky, 8 skipped), unit 2.0. The slowest nodes are the three single takes of 4.8 minutes (keys-answer, its released band, section-marks). Before: 10.3, or about 8 when `musicality-extended-fill` did not time out on WebKit. It did not time out on this run; one run says nothing about the flake.
+- **What is left under main's gate:** the three 4.8-minute takes are whole tunes and cannot be split by file. Shortening main further means playing less music in a take, which is a decision about what the takes prove, not a layout change.
+- **A TypeScript trap in the split:** `examples.filter((each) => each.preset === 'bossa')` narrows the element type (inferred type predicates), so the body's `example.card === 'bass'` no longer type-checked. `slice` keeps the union.
+- **Later still (Andy: "Do this task here", the extended-fill WebKit timeout).** The cause is Linux WebKit's memory monitor. From 1.5 GB of page process it runs a critical memory release every 30 s (WTF `MemoryPressureHandler`, Strict = half of min(3 GB, RAM), not cgroup-aware), a listening take's process sits at 1.45–1.85 GB, and now and then a release never returns: main thread asleep in a condition wait, audio threads still rendering, status "Playing", every evaluate hanging. Fix: the `webkit` project launches with `WEBKIT_DISABLE_MEMORY_PRESSURE_MONITOR=1`, pinned by `tests/unit/build/playwright-webkit-memory-monitor.test.ts` (watched red, then green).
+- **How it was found:** the CI videos showed the bar counter freezing at bar 85, 104 and 104 while the page kept its last frame, which ruled out a slow take. Three plain WebKit takes in the sandbox passed. A probe that launches WebKit beside a Chromium take reproduced it on 5 of 8, and its log showed the page's own 2-second timer stopping, so not the audio clock. `/proc` gave the rest: 1.5–1.7 GB, main thread in `futex` with 0 CPU. With the monitor off: 0 of 10 stopped, and the process climbs to 1.85 GB where the monitor held a sawtooth at 1.45–1.6.
+- **Not explained:** one of the ten monitor-off pairs failed another way (Chromium's page crashed, WebKit stalled 50 s and then reported "Unable to play"). Three later pairs measured a 3.6 GB peak in the 4 GB sandbox with no OOM event, so I think the VM was short of memory that once, and I cannot show it.
+- **What I did not do:** the page's size is the trigger and it is an app question. 590 MB of decoded samples, 0.9 GB of process in Chromium, 1.45 GB in WebKit before a note. I measured nothing on real Safari or an iPhone.
+- **Pipeline 1575, FULL run on the fix (`19108cdd`):** e2e 5.8 min (1732 passed, 2 flaky in Chromium, 0 failed), e2e-realtime 6.3 (80 nodes, 294 passed, 0 flaky), unit 1.7. `musicality-extended-fill` on WebKit passed on its first attempt in 194 s, against 189 in Chromium. One CI run is one sample: it had passed once in four before the fix. The sandbox count (0 of 10 against 5 of 8) is the evidence; main's runs will add to it.
+- **Proposed, not started:** a session to measure what the studio page loads and why WebKit holds 0.55 GB more than Chromium for the same 590 MB of samples.
+
+
+
+## 2026-12-13 — Why the listening page is so large in WebKit, and the piano trim
+
+Side session of the test-cycle work. The brief: measure what the Musicality listening desk loads, why WebKit holds more than Chromium, why a take grows, and change only what is free. All of it measured in the e2e sandbox with a temporary probe spec (deleted; a copy and the raw lines are in the side-session notes folder, `listening-memory-probe/`). Nothing here measures Safari or an iPhone.
+
+- **What is loaded.** A piano take decoded 331 buffers, 590 MiB: piano 226 files / 492 MiB (four recorded layers over the whole keyboard), bass 91 / 84, drums 12 / 14. An organ take 193 buffers, 191 MiB. One take plays 72 of the 331 files. Across 1,440 generated takes (both curated tunes, every key and style) the keyboard stayed in MIDI 45–84, piano FF sounded on 0.03% of notes and the bass forte layer never.
+- **No second copy, nothing kept per voice.** The loader shares one buffer per URL, and a FinalizationRegistry saw every source and gain node collected. 300 plain Web Audio voices leave under 10 KB each in either engine.
+- **Where WebKit's size comes from.** 0.55 GB before any audio (Chromium 0.17), most of it this Linux build's software painting. During a take: JavaScript garbage not yet collected, plus about 0.3 GB of painting. JavaScriptCore lets its heap reach about twice what survived the last collection and counts decoded audio in that, so a MiB of samples costs about two at the peak. Launching with its growth factors at 1.1 ended a piano take at 1.8 GB in place of 2.47, which is the proof, not a setting to ship.
+- **The garbage.** Chromium heap sampling over one take: 1,669 MB allocated. Tone's transport clock about 930 MB, the desk's level meter 517 MB. The meter scanned each window with `for…of` over a Float32Array; an indexed loop gives the same values and the take allocates 1,179 MB. No effect on WebKit's peak, as the ceiling rule predicts.
+- **The trim (Andy's yes, 2026-12-13).** The desk loads the piano with smplr's own `notesToLoad` for keys 45–84 and `fallback: 'nearest'`: 108 files, 252 MiB. Every key in range keeps its file, pitch and layer (tested against the real smplr); a note outside plays the nearest file retuned. Other pages load the whole bank and replace a trimmed piano. Piano take now 213 buffers / 350 MiB. WebKit 1.14 GB at the first note (was 1.42), 1.5–1.9 at the end (was 2.45); Chromium 0.62 → 0.66 (was 0.87 → 0.95).
+- **Checks.** Unit suite 667 files / 10,241 passed / 40 expected failures; type check clean; `musicality-extended-fill`, `musicality-ensemble-colors`, `musicality-desk` and `backing-mixer` on Chromium and WebKit.
+- **Not explained.** One of six WebKit takes on the trimmed bank stopped with "Unable to play" 104 s in, after a 9-second page stall, in a container that had just run 25 other tests; the VM's memory-pressure counter rose in that window. Three takes run alone afterwards completed with the counter flat. I cannot show what filled the container, or that the whole bank would have stopped there too.
+- **Left for Andy:** the organ bank could be trimmed the same way (about 50 MiB, estimated); piano FF, the bass forte layer and capped piano tails are his to decide. Fractional velocities (74.7 for bass) may fall between smplr's integer layers: read from its matcher, not confirmed in PCM.
+
+
+## 2026-12-13 (late) — The WebKit stop: my evidence was a piano take
+
+Andy: "Yes, correct them", after the memory side session reported that my README figures fit neither WebKit take; then "Do not stop until this and your child session are complete and pushed to dev".
+
+- **What was wrong.** Every WebKit video from my probe shows the keyboard at "Piano". The probe chose organ straight after `goto`; the page had not hydrated, the select took the value and the app never heard it. So "5 of 8 stopped, none of 10", "1.45–1.85 GB" and "331 buffers in both engines" described WebKit piano takes. The CI failure videos show "Organ". The side session's count (organ: 193 buffers, 191 MiB) is what exposed it.
+- **Re-measured, the spec's organ take on the project's own page (sandbox, beside Chromium).** Monitor off, 3 takes: 0.96–0.98 GB at the first note, 1.5 GB by about bar 80, 1.47–1.58 GB at the end. Monitor on, 3 takes: saws at 1.2–1.43 GB (peak at bar 77), none stopped.
+- **On a CI node (pipeline 1578, a temporary probe, removed).** A WebKit launched by hand inside the Chromium test, organ confirmed: 1.0–1.2 GB with the monitor on, none of 4 stopped; 1.05–1.32 GB off. That page runs 0.2–0.3 GB smaller than the project's own, for a reason I did not find, so it does not stand for the spec.
+- **WebKit source (WTF, main):** the footprint the monitor reads is plain resident size from `/proc/self/statm`. Conservative from 0.33 × min(3 GB, RAM) calls a non-critical release on every 30 s firing; Strict from 0.5 calls the critical one. So an organ take with the monitor on gets ordinary releases from its first note and a critical one only if it passes 1.5 GB.
+- **What the evidence now is.** Shown: on piano takes the monitor stops the page (5 of 8 against 0 of 7). Inferred: the CI organ stops are the same thing. For it: the same frozen page; the stops at bars 85, 104 and 104 sit just past the bar where the unchecked organ process reaches 1.5 GB; the sandbox with the monitor on peaks 65 MB short of the line; pipeline 1575 passed first time. Against it: I never saw an organ take stop, and I do not know that the CI process passed 1.5 GB with the monitor on.
+- **Texts corrected:** the README's Debugging-tips bullet, the AGENTS.md passage, the comment in `playwright.config.ts`. The setting itself is unchanged.
+- **Noise I did not chase:** with two Chromium piano takes side by side on the sandbox's two CPUs, both pages failed to answer an evaluate for 10 s at the same bar while the other session was using the same VM.
+- **The side session** pushed the level-meter fix and the listening desk's piano trim (590 → 350 MiB decoded per piano take) as `8d2bac76` and `d093b8a5`.
+- **Pipeline 1580, FULL run on `ee7a48c8`** (the corrections on top of the piano trim): e2e 7.3 min (1733 passed, 1 flaky in Chromium, `record-lick.spec.ts:25`, 0 failed), e2e-realtime 6.0 (80 nodes, 294 passed, 0 flaky), unit 1.8. `musicality-extended-fill` on WebKit passed first time in 198 s. That is two full runs out of two with the monitor off, against one of four with it on. The trimmed piano bank met WebKit on CI here for the first time and every take passed.
+

@@ -6,7 +6,8 @@ import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import { observeListeningOutput, expectAudibleListeningOutput } from './fixtures/listening-output';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-for (const keyboard of ['piano', 'organ'] as const) {
+// The organ take is in musicality-bossa-pickup-organ.spec.ts.
+for (const keyboard of ['piano'] as ('piano' | 'organ')[]) {
  test(`Bossa pickup and ${keyboard} answer through the complete release example`, async ({ page }, info) => {
   requireRealtimeAudio(page);
   test.setTimeout(240_000);

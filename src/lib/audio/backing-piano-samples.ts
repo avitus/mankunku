@@ -15,6 +15,25 @@ const SOURCE_OFFSETS: Readonly<Record<string, number>> = {
 	'PP C#6': 265, 'PP A6': 146, 'Mp D3': 11, 'FF G1': 100, 'FF C3': 325
 };
 
+/**
+ * The keyboard register the rolling band writes in, lowest and highest MIDI
+ * note. Its voicing, line, contour and colour rules each refuse a note outside
+ * it (`backing-rolling.ts` validates every committed voicing against it), and
+ * 1,440 generated takes of the curated tunes in every key and style reached
+ * both ends and never passed them (2026-12-13).
+ */
+export const GENERATED_COMP_RANGE = [45, 84] as const;
+
+/**
+ * Every key of that register, for smplr's `notesToLoad`: the piano then loads
+ * the 108 files those keys play from and leaves the other 118 (240 MiB decoded)
+ * on the server. Each key keeps the file, pitch and velocity layer the whole
+ * bank gives it. Pass it with `fallback: 'nearest'`, so a note past either end
+ * plays the nearest loaded file retuned, never silence.
+ */
+export const GENERATED_PIANO_NOTES: readonly number[] = Array.from(
+	{ length: GENERATED_COMP_RANGE[1] - GENERATED_COMP_RANGE[0] + 1 }, (_, index) => GENERATED_COMP_RANGE[0] + index);
+
 // AudioBuffers are context independent. Weak ownership permits reuse across
 // live/offline loaders without retaining whole instrument banks indefinitely.
 const preparedCopies = new WeakMap<AudioBuffer, Map<string, AudioBuffer>>();

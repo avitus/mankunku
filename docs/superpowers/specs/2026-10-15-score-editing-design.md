@@ -67,4 +67,4 @@ TDD per project convention — failing tests first, in the existing suites:
 - `tests/unit/step-entry/buffer-ops.test.ts` (new): every pure op.
 - `tests/unit/step-entry/step-entry-selection.test.ts`: note-delete pins rewritten to delete-to-rest; rest-delete pins kept.
 - `tests/unit/state/tune-entry-cursor.test.ts`: section-scoped removal across pages, whole-bar rule, lead-in guard; phase 2 rewrites the four collision pins and the cursor-null pins by name.
-- e2e: `lick-editor-rests.spec.ts`, `tune-editor-entry.spec.ts` kept; new delete-to-rest specs in both editors; the PDF-draft round trip in `tune-pdf-import.spec.ts`.
+- e2e: `lick-editor-rests.spec.ts`, `tune-editor-entry.spec.ts` kept; new delete-to-rest specs in both editors; the PDF-draft round trip in `tune-pdf-import-sources.spec.ts` (in `tune-pdf-import.spec.ts` until the 2026-12-13 split).

@@ -7,7 +7,8 @@ import { readFile } from 'node:fs/promises';
 import { expectEveryBarCommittedWithLead } from './fixtures/rolling-lead';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-for(const keyboard of ['piano','organ'] as const)test(`0.16 full Blues with ${keyboard} sounds all three inner-motion gestures and shows their actual live decisions`,async({page})=>{
+// The organ take is in musicality-inner-motion-organ.spec.ts.
+for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.16 full Blues with ${keyboard} sounds all three inner-motion gestures and shows their actual live decisions`,async({page})=>{
  requireRealtimeAudio(page);
  test.setTimeout(240_000);
  await seedOnboardedAnonymous(page);

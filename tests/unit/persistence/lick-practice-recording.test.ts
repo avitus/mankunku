@@ -84,6 +84,7 @@ describe('saveLickPracticeRecording', () => {
 	it('persists a recording with source="lick-practice" in the metadata', async () => {
 		await saveLickPracticeRecording({
 			sessionId: 'lp-session-1',
+			speakerReduction: { atOpen: true, atClose: false },
 			blob: makeBlob(),
 			phrase: makePhrase(),
 			tempo: 140,
@@ -100,6 +101,7 @@ describe('saveLickPracticeRecording', () => {
 		expect(summaries).toHaveLength(1);
 		expect(summaries[0].metadata).not.toBeNull();
 		expect(summaries[0].metadata!.source).toBe('lick-practice');
+		expect(summaries[0].metadata!.speakerReduction).toEqual({ atOpen: true, atClose: false });
 	});
 
 	it('carries the per-key phrase identity and concert key into metadata', async () => {

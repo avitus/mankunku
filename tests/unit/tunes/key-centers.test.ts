@@ -8,7 +8,52 @@ import { analyzeHarmony } from '$lib/tunes/harmonic-analysis';
 import { flattenTune } from '$lib/tunes/flatten';
 import { harmonicSegmentFromSymbol } from '$lib/tunes/segment-from-symbol';
 import { section, sheet, seg, threeLaneSheet } from '../../helpers/tune-fixtures';
+import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
+import { RHYTHM_CHANGES } from '$lib/data/tunes';
 const autumn = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/autumn-in-new-york.json', 'utf8')));
+
+describe('relative major and minor centers', () => {
+	const leaves = sheet(JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/autumn-leaves.musescore-import.json', 'utf8')));
+	it('follows the minor cadences across both endings and the closing descent in Autumn Leaves', () => {
+		const display = tuneKeyCenters(leaves, INSTRUMENTS['tenor-sax']);
+		expect(display.markers.map(m => [m.keyCenter!.label, m.timeRange!.start, m.timeRange!.end])).toEqual([
+			['A major', 1, 5], ['F# minor', 5, 16], ['A major', 16, 20], ['F# minor', 20, 22],
+			['E major', 22, 23], ['D major', 23, 24], ['F# minor', 24, 28]
+		]);
+		expect(display.readings.find(r => r.label === 'A major' && r.start === 5))
+			.toMatchObject({ contextKey: 'E', visits: [1, 2] });
+		expect(display.readings.find(r => r.label === 'E minor' && r.start === 22)).toMatchObject({ contextKey: 'C' });
+		expect(display.readings.find(r => r.label === 'F# minor' && r.start === 22)).toMatchObject({ contextKey: 'D' });
+		expect(display.legend.map(item => item.label)).not.toContain('E minor');
+		const flat = flattenTune(leaves, { expandRepeats: true });
+		const analysis = analyzeHarmony(flat, leaves, { cyclic: false });
+		const passing = analysis.cornerstones.find(c => c.kind === 'minor-arrival' && c.localKey === 'D');
+		expect(passing).toBeDefined();
+		expect(analysis.reservedSegmentIndices).toEqual(expect.arrayContaining(passing!.segmentIndices));
+	});
+	it('requires a connected descent even when the same minor cadence returns', () => {
+		for (const interruption of ['gap', 'unknown', 'different dominant']) {
+			const tune = structuredClone(leaves);
+			const changes = tune.sections.at(-1)!.harmony;
+			const link = changes.findIndex(c => c.startOffset[0] / c.startOffset[1] === 11.75);
+			if (interruption === 'gap') changes[link - 1].duration = [1, 2];
+			if (interruption === 'unknown') changes[link].symbol = '???';
+			if (interruption === 'different dominant') changes[link] = harmonicSegmentFromSymbol('Db7', [47, 4], [1, 4])!;
+			const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax']);
+			expect(display.markers.some(m => m.keyCenter?.label === 'E minor' && m.timeRange?.start === 22)).toBe(true);
+		}
+	});
+	it('recognizes both short ii–Vs without requiring another home cadence', () => {
+		const tune = structuredClone(leaves);
+		const part = tune.sections.at(-1)!;
+		part.harmony = part.harmony.filter(c => c.startOffset[0] / c.startOffset[1] < 12);
+		part.bars = 12;
+		const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax']);
+		expect(display.markers.slice(-2).map(m => [m.keyCenter!.label, m.timeRange])).toEqual([
+			['E major', { start: 22, end: 23 }], ['D major', { start: 23, end: 24 }]
+		]);
+	});
+});
 
 describe('key-center chart evidence', () => {
 	it('exposes all three overlapping lanes as stable layout capacity', () => {
@@ -144,5 +189,72 @@ describe('key-center chart evidence', () => {
 		expect(display.markers.every(m => m.timeRange?.start === 1)).toBe(true);
 		expect(display.readings[0].rangeLabel).toBe('Bar 1, beat 1 → Bar 2 end');
 		expect(tuneKeyCenters(tune, INSTRUMENTS.concert, { solo: true }).markers).toEqual(display.markers);
+	});
+});
+
+
+describe('a vamp blues shows its tonic — 2026-12-12', () => {
+	it('rails the I7 bVII7 bars as the written blues key on tenor', () => {
+		const display = tuneKeyCenters(NOSTALGIA_CHANGES, INSTRUMENTS['tenor-sax']);
+		const blues = display.markers.filter(m => m.keyCenter?.label === 'G blues').map(m => m.timeRange);
+		expect(blues).toEqual([{ start: 0, end: 4 }, { start: 6, end: 8 }]);
+	});
+});
+
+
+describe('a chain of ii-Vs is not a row of minor keys — 2026-12-12', () => {
+	// Written E-7 A7 | D-7 G7 | C-7 F7 on tenor: each ii-V lands on a minor
+	// chord, and each of those is the ii of the next ii-V, not somewhere the
+	// tune arrives. The rail read "D minor", "C minor" where a player reads
+	// ii-V in D, in C, in Bb.
+	/** The key-center rail as [label, start, end] rows. */
+	const rail = (tune: Parameters<typeof tuneKeyCenters>[0], instrument = INSTRUMENTS['tenor-sax']) =>
+		tuneKeyCenters(tune, instrument).markers.map(m => [m.keyCenter!.label, m.timeRange!.start, m.timeRange!.end]);
+
+	it('rails each ii-V of the chain as the major key it points to', () => {
+		expect(rail(NOSTALGIA_CHANGES)).toEqual([
+			['G blues', 0, 4],
+			['Ab major', 4, 6],
+			['G blues', 6, 8],
+			['D major', 8, 9],
+			['C major', 9, 10],
+			['Bb major', 10, 11]
+		]);
+	});
+
+	it('keeps the minor reading as evidence, under the ii-V it leads into', () => {
+		const display = tuneKeyCenters(NOSTALGIA_CHANGES, INSTRUMENTS['tenor-sax']);
+		// Concert: D-7 G7 lands on C-7, the ii of the ii-V into Bb.
+		expect(display.readings.find(r => r.label === 'D minor' && r.start === 8)).toMatchObject({
+			contextKey: 'Bb',
+			reason: expect.stringContaining('ii of the next ii–V')
+		});
+		expect(display.legend.map(entry => entry.label)).not.toContain('D minor');
+	});
+
+	it('leaves a iii-VI-ii-V-I alone: there the ii is tonicized on the way home', () => {
+		// D-7 G7 | C-7 F7 | Bb: the next ii-V RESOLVES, so C-7 is the ii of the
+		// home key and G7 is V/ii. Rhythm Changes bars 3-4 go on to F-7 Bb7
+		// instead, but C-7 F7 still points at Bb, the tune's key. The first
+		// forms of this rule turned its "C minor" into "C major".
+		const home = sheet({ key: 'Bb', sections: [section({ bars: 4, harmony: [
+			seg('D', 'min7', [0, 1], [1, 2]), seg('G', '7', [1, 2], [1, 2]),
+			seg('C', 'min7', [1, 1], [1, 2]), seg('F', '7', [3, 2], [1, 2]), seg('Bb', 'maj7', [2, 1], [2, 1])
+		] })] });
+		const labels = rail(home, INSTRUMENTS.concert).map(([label]) => label);
+		expect(labels).toContain('C minor');
+		expect(labels).not.toContain('C major');
+		const curated = rail(RHYTHM_CHANGES, INSTRUMENTS.concert);
+		expect(curated.filter(([label]) => label === 'C minor').map(([, start, end]) => [start, end]))
+			.toEqual([[2, 3.5], [6, 7.5], [20, 21.5]]);
+		expect(curated.map(([label]) => label)).not.toContain('C major');
+	});
+
+	it('still rails a minor chord the tune stays on', () => {
+		// D-7 G7 | C-7 held two bars: nothing follows it as a ii-V, so it arrived.
+		const held = sheet({ key: 'F', sections: [section({ bars: 3, harmony: [
+			seg('D', 'min7', [0, 1], [1, 2]), seg('G', '7', [1, 2], [1, 2]), seg('C', 'min7', [1, 1], [2, 1])
+		] })] });
+		expect(rail(held, INSTRUMENTS.concert)).toEqual([['C minor', 0, 3]]);
 	});
 });

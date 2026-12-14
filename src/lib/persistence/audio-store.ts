@@ -80,6 +80,8 @@ export interface RecordingMetadata {
 	reference?: Pick<import('$lib/types/music').Phrase, 'notes' | 'timeSignature'>;
 	/** Absent on legacy mixed-only takes. New takes never fall back to scoring the mix. */
 	scoringAudio?: 'microphone' | 'unavailable';
+	/** Verified room correction on the scoring mic at the window boundaries. */
+	speakerReduction?: { atOpen: boolean; atClose: boolean };
 	/** Whether persisted score/notes came from live detection or the completed replay. */
 	scoreSource?: 'live' | 'replay';
 	phraseId: string;

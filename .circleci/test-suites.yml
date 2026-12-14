@@ -1,9 +1,15 @@
 # CircleCI Smarter Testing suites, run by `circleci testsuite run "<name>"`
 # in .circleci/continue-config.yml. A test atom is one test FILE. Every
 # credit-charged feature is on (2026-10-20): test impact analysis (branches
-# run only the files their changes reach; the impact data is refreshed on
-# main), dynamic test splitting, auto-rerun, and dynamic parallelism (the
-# `experimental` stanza in continue-config.yml).
+# run only the files their changes reach), dynamic test splitting, auto-rerun,
+# and dynamic parallelism (the `experimental` stanza in continue-config.yml).
+#
+# Selection compares each file's HASH with the hash stored when the impact
+# data was last refreshed. It is refreshed on main AND on dev (the *-analysis
+# jobs), since 2026-12-12: refreshed on main alone, dev's files always
+# differed from the stored ones somewhere on a full-test-run path, and every
+# dev push from 2026-11-15 on ran all 172 e2e specs. The refresh jobs run
+# beside the tests, not after them: continue-config.yml, unit-analysis.
 name: unit tests
 # The same files as vite.config.ts's test.include. Not `vitest list`: on
 # CircleCI its output failed to parse ("cannot mix newline and space
@@ -11,12 +17,26 @@ name: unit tests
 discover: find tests/unit tests/integration -name '*.test.ts' | sort
 run: npx vitest run --reporter=default --reporter=junit --outputFile.junit="<< outputs.junit >>" << test.atoms >>
 # Single pass over every atom: vite.config.ts swaps in CircleCI's coverage
-# runner/reporter when CIRCLECI_COVERAGE is set. The two recorded-audio corpora
-# are left out of impact collection: pitch replay takes over 10 min under
-# coverage, and the recorder baseline repeatedly exceeds its 120 s timeout.
-# Both still run in normal validation on every change, explicitly selected
-# below rather than relying on an absent impact map.
-analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts << test.atoms >>
+# runner/reporter when CIRCLECI_COVERAGE is set. That runner counts calls, and
+# V8 runs no optimized code while it does, so sample-by-sample audio code is
+# about 20x slower (measured in the sandbox: a 0.4 s pitch-detection test took
+# 8.3 s, a 3.0 s one 59.7 s). The files that read whole recordings through the
+# detector are therefore left out of impact collection:
+#   - pitch replay takes over 10 min under coverage, and the recorder baseline
+#     repeatedly exceeds its 120 s timeout;
+#   - the four recorded-solo files analyse a whole saxophone solo in most of
+#     their tests (5-10 s each, about 110 s of such work between them). Ten
+#     tests and two hooks hit the 60 s analysis timeout and failed main's
+#     unit-analysis twice, 2026-12-12. At the measured ratio a longer timeout
+#     would add over half an hour to every analysis that reaches them;
+#   - tune-practice-window reads one recorded take through the detector. It
+#     is listed by the rule, not because it timed out: no analysis time was
+#     measured for it.
+# Every file left out still runs in normal validation on every change,
+# explicitly selected below rather than relying on an absent impact map.
+# The two lists are kept the same by
+# tests/unit/build/circleci-analysis-exclusions.test.ts.
+analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/integration/tune-practice-window.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
 options:
   store-test-results: true
   test-impact-analysis: true
@@ -37,9 +57,24 @@ options:
     # The reporter runs in a child process, outside the unit coverage map.
     - test-atom: tests/unit/build/circleci-e2e-reporter.test.ts
       include: true
+    # Reads the e2e specs, their fixtures and this file with fs. No impact
+    # map names those, and a spec that drops out of the real-time suite
+    # should fail on the branch that drops it, not on main.
+    - test-atom: tests/unit/build/e2e-realtime-impact.test.ts
+      include: true
     - test-atom: tests/integration/pitch-replay.test.ts
       include: true
     - test-atom: tests/integration/recorder-baseline.test.ts
+      include: true
+    - test-atom: tests/integration/tune-practice-window.test.ts
+      include: true
+    - test-atom: tests/unit/audio/solo-listener.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/keys-answer-guide.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/solo-follow-trial.test.ts
+      include: true
+    - test-atom: tests/unit/musicality/solo-setups-trial.test.ts
       include: true
   dynamic-test-splitting: true
   max-auto-rerun: 2
@@ -51,13 +86,17 @@ options:
 # path, and a bare `smoke.spec.ts` would also run stub-cloud-smoke.spec.ts.
 name: e2e tests
 discover: find tests/e2e -name '*.spec.ts' | sed 's|^tests/e2e/||' | sort
-run: PLAYWRIGHT_BATCH=$$ PLAYWRIGHT_JUNIT_OUTPUT_FILE="<< outputs.junit >>" npm run test:e2e -- $(printf 'tests/e2e/%s ' << test.atoms >>)
+# E2E_REALTIME=skip: the tests that play a take on the real audio clock
+# (fixtures/realtime-audio.ts) skip themselves here and run as the
+# "e2e realtime tests" suite below. Their files stay in this suite for the
+# tests in them that play nothing.
+run: E2E_REALTIME=skip PLAYWRIGHT_BATCH=$$ PLAYWRIGHT_JUNIT_OUTPUT_FILE="<< outputs.junit >>" npm run test:e2e -- $(printf 'tests/e2e/%s ' << test.atoms >>)
 # The atoms are testDir-relative, so tell Smarter Testing which file each is.
 file-mapper: printf 'tests/e2e/%s\n' << test.atoms >>
 # Chromium JS coverage per test, mapped to sources through a sourcemapped
 # build (tests/e2e/fixtures/circleci-coverage.ts). Locally Playwright builds
 # that itself; the CI analysis job builds it with E2E_SOURCEMAPS=1 up front.
-analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" E2E_SOURCEMAPS=1 npm run test:e2e -- --project=chromium $(printf 'tests/e2e/%s ' << test.atoms >>)
+analysis: E2E_REALTIME=skip CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" E2E_SOURCEMAPS=1 npm run test:e2e -- --project=chromium $(printf 'tests/e2e/%s ' << test.atoms >>)
 options:
   store-test-results: true
   test-impact-analysis: true
@@ -91,6 +130,57 @@ options:
   dynamic-test-splitting: true
   # Playwright already retries a failed test twice in CI; one more run of
   # the spec file is the most a real failure should cost.
+  max-auto-rerun: 1
+---
+# The tests that play a take on the real audio clock: every spec file that
+# calls requireRealtimeAudio (tests/e2e/fixtures/realtime-audio.ts). On
+# 2026-12-12 they were 347 of the e2e job's 470 test-minutes and ran on every
+# push. Here they are selected on their own terms, by the e2e-realtime job:
+# on a branch, only when a file they depend on changed, and in Chromium alone;
+# on main (and for a run asked for with the `full-e2e` pipeline parameter),
+# all of them, in Chromium and WebKit. E2E_REALTIME_PROJECTS carries that
+# choice of engines; unset (a local run) every engine runs.
+#
+# Tests in these files that play nothing run here as well as in "e2e tests".
+# That costs seconds, and filtering them would need a tag on every test.
+name: e2e realtime tests
+discover: grep -rl --include='*.spec.ts' 'requireRealtimeAudio(' tests/e2e | sed 's|^tests/e2e/||' | sort
+run: PLAYWRIGHT_BATCH=$$ PLAYWRIGHT_JUNIT_OUTPUT_FILE="<< outputs.junit >>" npm run test:e2e -- ${E2E_REALTIME_PROJECTS:-} $(printf 'tests/e2e/%s ' << test.atoms >>)
+file-mapper: printf 'tests/e2e/%s\n' << test.atoms >>
+# No test runs to collect impact data: playing every take once more would
+# double the suite's cost each time it is selected. The map is read off a
+# sourcemapped build instead, in seconds (scripts/e2e-realtime-impact.mjs):
+# what each spec imports, plus every source behind the chunks the routes it
+# opens can load.
+analysis: E2E_SOURCEMAPS=1 PLAYWRIGHT=1 npm run build && node scripts/e2e-realtime-impact.mjs "<< outputs.circleci-coverage >>" << test.atoms >>
+options:
+  store-test-results: true
+  test-impact-analysis: true
+  impact-key: e2e-realtime-tests
+  # What no chunk holds but playback depends on: the toolchain, the runner,
+  # the HTML shell and the audio the takes play. Deliberately NOT the CI
+  # config, the stylesheet or server-only code, which "e2e tests" runs every
+  # spec for: none of them reaches the audio clock, and main runs every
+  # real-time test before a deploy whatever changed.
+  full-test-run-paths:
+    - package.json
+    - package-lock.json
+    - playwright.config.ts
+    - vite.config.ts
+    - scripts/test-sandbox.mjs
+    - scripts/e2e-realtime-impact.mjs
+    - src/app.html
+    - static/musicality/**
+    - static/samples/**
+  # No dynamic test splitting: the nodes split the files evenly by their
+  # recorded times instead. The shared queue hands out batches sized in
+  # minutes, and this suite's recorded minutes mean two different things:
+  # a branch plays each take once, in Chromium, and main plays it twice, with
+  # one worker for each engine. On the first full run (pipeline 1566) half
+  # the nodes were handed one spec and the rest three or more, 3 minutes
+  # against 19. An even split does not care what a minute is worth.
+  dynamic-test-splitting: false
+  # As for "e2e tests": Playwright already retries a failed test twice in CI.
   max-auto-rerun: 1
 ---
 # Run from omr/ (`cd omr && circleci testsuite run "omr tests"`), so atoms are

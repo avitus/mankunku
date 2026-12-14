@@ -247,6 +247,15 @@ def load_records(idb_dir: Path, account: str | None = None):
     return out
 
 
+def backing_track_used(md: dict) -> bool:
+    """Whether a saved take had a band behind it, by the browser export's own
+    rule (`buildDiagnosticsPayload` in src/lib/diagnostics/recording-export.ts):
+    an ear-training take saves the session's backing log, a lick-practice take
+    saves its window's backing onsets and no log. Keep the two in step, or one
+    take reads differently in a Download diagnostics file and in this import."""
+    return md.get("backingTrackLog") is not None or md.get("backingBleedOnsets") is not None
+
+
 def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None = None):
     """Write each scorable record to `out_dir` as a 48 kHz mono 16-bit WAV
     (ffmpeg; an existing WAV is kept) plus a diagnostic-export JSON, always as
@@ -298,7 +307,7 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
                 "phraseId": md.get("phraseId"), "phraseName": md.get("phraseName"), "source": md.get("source") or "ear-training",
                 "instrument": {"id": "tenor-sax", "name": "Tenor Saxophone", "key": "Bb"},
                 "concertKey": md.get("key"), "tempo": md.get("tempo"), "swing": md.get("swing"),
-                "backingTrackUsed": bool(md.get("backingTrackLog")), "metronomeEnabled": md.get("metronomeEnabled"),
+                "backingTrackUsed": backing_track_used(md), "metronomeEnabled": md.get("metronomeEnabled"),
                 "transportSeconds": md.get("transportSeconds"), "backingBleedOnsets": md.get("backingBleedOnsets"),
                 "importedFrom": f"firefox IndexedDB {r['db']}",
             },
@@ -307,6 +316,9 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
             "scoring": {"savedDetectedNotes": md.get("detectedNotes") or [], "savedScore": sc},
             "captureTiming": md.get("captureTiming"),
         }
+        # Absent on takes saved before the reading existed, as in the browser's export.
+        if md.get("speakerReduction") is not None:
+            export["context"]["speakerReduction"] = md["speakerReduction"]
         (out_dir / f"{base}.json").write_text(json.dumps(export, indent=1))
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
                             "note": f"firefox import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}

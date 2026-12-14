@@ -43,6 +43,7 @@ export interface SaveLickPracticeRecordingInput {
 	metronomeGridOriginSeconds?: number;
 	/** Recording-relative backing transient onsets (see RecordingMetadata). */
 	backingBleedOnsets?: number[];
+	speakerReduction?: RecordingMetadata['speakerReduction'];
 	/** Clock evidence for the window's recording (see RecordingMetadata). */
 	captureTiming?: CaptureTiming;
 	/** Optional Supabase client for cloud sync. */
@@ -76,6 +77,7 @@ export async function saveLickPracticeRecording(
 		metronomeDenominator: input.phrase.timeSignature[1],
 		metronomeGridOriginSeconds: input.metronomeGridOriginSeconds,
 		backingBleedOnsets: input.backingBleedOnsets,
+		speakerReduction: input.speakerReduction,
 		captureTiming: input.captureTiming
 	};
 	await saveRecording(input.sessionId, input.blob, {

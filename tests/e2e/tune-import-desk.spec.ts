@@ -35,7 +35,11 @@ test('MuseScore waits for Read score, preserves a manual source choice and engra
 	await expect(page.getByRole('button', { name: 'Add to book' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Read score', exact: true }).click();
 	await expect(page.getByLabel('Chart written for')).toHaveValue('Eb');
-	await expect(page.getByRole('region', { name: 'Imported score preview' }).locator('.abcjs-note').first()).toBeVisible();
+	const preview = page.getByRole('region', { name: 'Imported score preview' });
+	await expect(preview.locator('.abcjs-note').first()).toBeVisible();
+	// Color alone names a key center on every sheet; no key letters are engraved (2026-12-12).
+	await expect(preview.locator('.key-center-ink').first()).toBeVisible();
+	await expect(preview.locator('.key-center-ink text')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	await expect(fileInput).toHaveValue('');
 });

@@ -3,11 +3,11 @@
 Living implementation plan. Started 2026-11-07 (Pacific). Update the milestone
 status, decisions, acceptance cases and remaining limitations as work lands.
 
-The current increment compares every bar of the production arrangement of
-[All the Things You Are](./all-the-things-harmonic-audit.md) with the key-center
-display. G major now spans chorus bars 14–20, and A♭ major returns at bar 24 and carries
-through the descending line and the final turnaround in bar 36. Autumn remains a reference for distinguishing
-a tonicization from a change of governing key.
+The current increment uses *Autumn Leaves* to distinguish a confirmed
+minor cadence from its overlapping relative-major collection. The earlier
+[All the Things You Are audit](./all-the-things-harmonic-audit.md) covers
+major-key continuity, including the turnaround to vi. *Autumn in New York*
+remains the reference for applied dominants.
 
 ## Purpose
 
@@ -109,7 +109,9 @@ progression detections, cornerstone candidates, reserved segment indices,
 ### Cornerstone reservation
 
 - Reuse existing named multi-chord detections (ii–V, ii–V–I, turnarounds and
-  extended turnarounds), plus existing blues detections. Stationary vamps are
+  extended turnarounds), plus existing blues detections (since 2026-12-12 these
+  include a tonic blues region, the I7 with its returning bVII7 neighbour; see
+  tune-system.md). Stationary vamps are
   not barriers to a larger diatonic region.
 - Add an analysis-only m7–V7–minor-tonic reservation. Require the correct roots,
   qualities and contiguous chord runs, including the arrival. Retain its distinct
@@ -365,6 +367,16 @@ Implementation decisions for this increment:
   retain each analytical explanation. Stationary chords alone and unsupported
   symbols do not establish a new center. Minor arrivals describe a destination,
   not a broad minor-scale region. Blues has its own explicit label.
+- A chain of ii–Vs is not a row of minor destinations (2026-12-12, written
+  E-7 A7 | D-7 G7 | C-7 F7). When a minor arrival's last chord opens an
+  unresolved short ii–V that points at a key the tune never establishes, the
+  rail shows the major key each ii–V points to; the minor reading stays in the
+  display model under that ii–V's key (`nextIiV` in `key-centers.ts`). Left
+  alone: a next ii–V that resolves, or one that points at the tune's key or at
+  a key with a compatible major region, where the minor chord is a tonicized ii
+  (Rhythm Changes bars 3-4). Display only: cornerstones and practice windows
+  are unchanged. One chord a bar is not covered, because an unresolved long
+  ii–V is not a detected shape.
 - Name an implied progression center explicitly when its tonic is absent; a
   ii–V can suggest its destination before the arrival appears in the chart.
 - Key colors follow the written tonic; text labels and reading details do not
@@ -694,6 +706,83 @@ cadence. The Linux sandbox passed 1,185 unit tests across 85 files and all
 39 key-center browser checks across Chromium, Firefox and WebKit. On the
 engraved tenor review chart, the B♭ rail ends inside the final double barline.
 
+## Relative major and minor in Autumn Leaves
+
+Use printed bar numbers, with the pickup excluded and both alternate endings
+counted. The written B♭ tenor chart gives each short ii–V its own highlight.
+
+| Printed bars | Center | Evidence |
+| --- | --- | --- |
+| 1–4 | A major | Bm7–E7–Amaj7 establishes A. Dmaj7 is IV. |
+| 5–15 | F♯ minor | G♯ø7 opens iiø–V–i. Both endings resolve to F♯m, and the B section repeats the cadence. |
+| 16–19 | A major | Bm7 starts the returning major cadence after the held F♯m. |
+| 20–21 | F♯ minor | G♯ø7–C♯7♭9 points to the tonic at the start of bar 22. |
+| 22 | E major | F♯m7–B7 is a short ii–V pointing to E. |
+| 23 | D major | Em7–A7 is the next short ii–V, with A7 on beat 4. |
+| 24–27 | F♯ minor | G♯ø7–C♯7♭9–F♯m confirms the return. |
+
+For each performed occurrence, check the written half-diminished chord,
+dominant guide tones and minor tonic against a complete minor iiø–V–i
+detection. A long cadence establishes minor from iiø through the tonic.
+For a short approach require a tonic held longer than one bar, preserving
+the brief turnaround to vi. Where the relative major also fits, keep its
+evidence and give the confirmed minor cadence the visible highlight. Split
+the reading before projecting repeats so each visit retains its own context.
+
+### Consecutive short ii–Vs take display priority
+
+At bar 22, F♯m7 resolves the preceding minor cadence and starts the next
+ii–V. The chart gives that shared chord to the new ii–V. The Em7 at bar 23
+likewise launches its own ii–V. Both major labels describe the implied
+destinations. Keep the F♯-minor resolution and the brief E-minor arrival
+available as overlapping evidence.
+
+Use the existing chain test for unresolved short ii–Vs. The next pair must
+have written chord evidence, and its target must be outside the tune's
+established keys. The following major tonic, an established parent key, or
+an incomplete second pair can instead support a local minor arrival.
+The chain stands on its own even if the final minor cadence is omitted.
+
+For key-center display, a short major ii–V may also divide a complete bar
+unevenly, with each chord lasting between a quarter and three quarters of
+the bar. Use the written change time. Practice matching keeps its existing
+half-bar timing constraints. The bar-23 highlight alone grants no new
+lick placement over the one-beat dominant.
+
+### A shared resolution and entrance in Suggest mode
+
+Printed bar 22 serves two roles. F♯m7 completes G♯ø7–C♯7♭9–F♯m7
+and begins F♯m7–B7. The E-major chart highlight identifies the new short
+ii–V. Setup offers ready material for both readings and shows the first
+solo's planned cue.
+
+When a selected minor iiø–V–i and a short major ii–V have ready phrases
+starting on their respective ii chords, match the minor tonic and the new
+ii by performed segment identity. Use the usual longest-ready choice on
+the first solo. Give the short approach priority on even-numbered solos
+when doing so preserves the other ready windows. Recompute disjoint windows
+and their scoring boundaries for that pass, then rotate individual licks
+across the resulting plan. The head does not count. A separately planned
+last solo uses its position in the session.
+
+A sole eligible reading can be used on every pass. Tempo, proficiency,
+and whole-phrase fit still govern eligibility. During practice, show only
+the current solo's cues. One cue comes a bar early (`soloCueVisible`): a
+window that opens in the first bar of the next solo shows from the last bar
+of the solo before it, so it is not first named on its own downbeat. The
+first solo after a head and a last solo drawn on its own closing chart get
+no early cue, and where the sounding solo's band over the same bars is still
+on the chart, that band's name stays until it clears. Each window has its
+own scoring identity and uses the selected lick in its target key. Points
+and Freestyle keep their existing selection rules.
+
+The original three-solo plan started all three phrases at printed bar 20.
+The regression now checks 20, 22, 20, both alternatives in setup, target
+keys for scoring, disjoint captures and the single-ready fallback. The
+sandbox passed 1,262 unit tests, 45 key-center browser checks and the
+TypeScript/Svelte check. A three-solo Chromium check with silent test
+samples verified the cue changes on the shared passage.
+
 ## Later milestones
 
 Reconciled December 10 against dev. The shared analysis and chart overlays are in the release branch. The latest three dev commits concern audio capture, error diagnostics and engraving. They add no new harmonic-region classifications. The initial key-center and phrase-ranking implementations still need musician feedback.
@@ -704,7 +793,7 @@ Reconciled December 10 against dev. The shared analysis and chart overlays are i
 | Key-center highlighting | Initial implementation validated | Shared chart/setup overlays, written-key labels, overlapping readings, repeat provenance and inspectable reasons; human musical acceptance remains |
 | Phrase-aware ranking | Initial implementation validated | Actual-chord support at strong beats, held notes, immediate stepwise resolutions and endings; listening calibration and richer phrasing remain |
 | Ambiguity and tonic-free regions | Pending | Competing major/modal/relative-minor readings, contextual evidence across boundaries, user correction |
-| Minor regions | Pending | Natural/harmonic/melodic minor and their changing sixth/seventh; avoid treating minor as one fixed collection |
+| Minor regions | Confirmed cadences and short ii–V priority implemented | Evaluate less explicit minor regions and changing sixth and seventh degrees before expanding lick eligibility |
 | Controlled chromaticism | Implemented for brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
 | Broader cornerstone vocabulary | Pending | Backdoor cadences, substitutions and other evidenced forms; add explicit identities and timing rules |
 | Analysis explanations | Structured reasons implemented | Key-center evidence, implied destinations, subordinate tonicizations and chart visits remain in the model; compact user-facing inspection and optional overrides remain |
@@ -803,7 +892,7 @@ Browser command inside the container:
 
 ```sh
 circleci testsuite run 'e2e tests' --local --run-tests=all \
-  -t '^(tune-harmonic-regions|tune-practice-setup|tune-practice|tune-wrap-label|tune-jam-endings)\.spec\.ts$'
+  -t '^(tune-harmonic-regions|tune-practice-setup|tune-practice|tune-practice-freestyle|tune-practice-autumn-leaves|tune-wrap-label|tune-jam-endings|tune-jam-endings-lick-practice)\.spec\.ts$'
 ```
 
 ### PR #300 review follow-up

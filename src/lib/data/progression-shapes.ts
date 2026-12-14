@@ -216,7 +216,9 @@ export const PROGRESSION_SHAPES: readonly ProgressionShape[] = [
 		// minBars 1, not 2: riff-blues I7 stretches are single bars. The
 		// deliberate consequence — a 1-bar tune-key dominant fires `blues` even
 		// in non-blues tunes (a V-of-IV bar) — is a legitimate dominant-lick
-		// spot and is pinned by the curated-tune tests.
+		// spot and is pinned by the curated-tune tests. A tonic that is a vamp
+		// (I7 bVII7, no chord a whole bar) is not expressible as slots; the
+		// detector's `tonicBluesRegions` pass emits it as a `blues` detection.
 		slots: [{ rootOffset: 0, qualities: DOMINANT_QUALITIES, minBars: 1, templateOffset: [0, 1] }]
 	}
 ];

@@ -76,6 +76,36 @@ export function chordChartCells(
 	return result;
 }
 
+/** The first beat that falls at or after the cell's start. */
+function firstBeatInCell(cell: ChordChartCell): number {
+	return Math.ceil(cell.startBeat - BEAT_EPSILON);
+}
+
+/**
+ * Beat dots a cell draws: the beats that FALL inside it, start included and
+ * end excluded. A dot is a beat of the bar and belongs to the chord sounding
+ * on it, so a bar's cells always add up to the bar's beats.
+ *
+ * Rounding each cell's own length instead counted a beat twice wherever a
+ * chord changed off the beat: Nostalgia in Times Square's bar 11 (two beats,
+ * a beat and a half, then a chord anticipated on the and of four) drew
+ * 2 + 2 + 1 = five dots in 4/4 (2026-12-12). The anticipated chord holds no
+ * beat, so it draws none.
+ */
+export function chordCellBeatCount(cell: ChordChartCell): number {
+	const end = Math.ceil(cell.startBeat + cell.durationBeats - BEAT_EPSILON);
+	return Math.max(0, end - firstBeatInCell(cell));
+}
+
+/**
+ * Index of the cell's dot for the beat sounding at `currentBeat`; -1 while a
+ * chord that entered off the beat waits for its first beat, whose dot the
+ * previous cell still holds.
+ */
+export function chordCellActiveBeat(cell: ChordChartCell, currentBeat: number): number {
+	return Math.floor(currentBeat + BEAT_EPSILON) - firstBeatInCell(cell);
+}
+
 /**
  * The chart cell's symbol as the app-wide pretty display model — root and the
  * minor "-" on the baseline, everything after them superscript (G⁷⁽♭⁹⁾, Dø⁷),

@@ -1,8 +1,12 @@
 import { test, expect } from './fixtures/test';
 import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertActualFeedback, assertNoMicrophone, playToBar, assertDecisionClock } from './fixtures/musicality-listening';
+import { requireRealtimeAudio } from './fixtures/realtime-audio';
 
 for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 	test(`${style} keeps its native rhythm throughout the complete generated tune`, async ({ page, browserName }) => {
+		// Named here although playToBar calls it too: the real-time suite finds
+		// its files by this call in the SPEC, and a file it misses runs nowhere in CI.
+		requireRealtimeAudio(page);
 		test.setTimeout(90_000);
 		if (style === 'bossa-nova') await page.setViewportSize({ width: 390, height: 844 });
 		await setup(page);

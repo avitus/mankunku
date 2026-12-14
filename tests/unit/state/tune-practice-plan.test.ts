@@ -13,6 +13,7 @@ import {
 	headBarsForFlat,
 	indexResultsByInsertion,
 	insertionMarkerCleared,
+	soloCueVisible,
 	notationBarForPlaybackBar,
 	playheadChartBar,
 	soloPassPickupBars,
@@ -29,6 +30,7 @@ import { seg, section, sheet } from '../../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Tune } from '$lib/types/tune';
+import { NOSTALGIA_CHANGES } from '../../fixtures/tunes/nostalgia-changes';
 
 /** A recorded MuseScore import from the lead-sheet corpus, as the app stores it. */
 function corpusTune(slug: string): Tune {
@@ -630,6 +632,56 @@ describe('playheadChartBar', () => {
 	});
 });
 
+describe('soloCueVisible', () => {
+	// 4/4 at ppq 480: 1920 ticks a bar, one bar of count-in. A 32-bar form, so
+	// solo 0 is session bars 0-31 and solo 1 opens on bar 32.
+	const BAR = 1920;
+	/** The session tick a window opening on a zero-based session bar opens at. */
+	const opensAt = (bar: number): number => (bar + 1) * BAR;
+	const base = { barTicks: BAR, countInTicks: BAR };
+
+	it('shows every window of the sounding solo, and a window that belongs to no solo', () => {
+		expect(soloCueVisible({ ...base, soloIndex: 0, activeSoloIndex: 0, openTick: opensAt(19), currentBar: 0 })).toBe(true);
+		expect(soloCueVisible({ ...base, soloIndex: undefined, activeSoloIndex: 2, openTick: opensAt(19), currentBar: 70 })).toBe(true);
+	});
+
+	it('hides the next solo\'s windows while this one sounds, since the same bars can hold a different window', () => {
+		// Solo 1's window at printed bar 22 (session bar 53), seen from solo 0.
+		for (const currentBar of [0, 19, 30, 31]) {
+			expect(soloCueVisible({ ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(53), currentBar })).toBe(false);
+		}
+		expect(soloCueVisible({ ...base, soloIndex: 2, activeSoloIndex: 0, openTick: opensAt(64), currentBar: 31 })).toBe(false);
+	});
+
+	it('names a window in the next solo\'s first bar from the bar before, not on its downbeat', () => {
+		const firstBar = { ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(32) };
+		expect(soloCueVisible({ ...firstBar, currentBar: 30 })).toBe(false);
+		expect(soloCueVisible({ ...firstBar, currentBar: 31 })).toBe(true);
+		// A window in the next solo's second bar waits for that solo.
+		expect(soloCueVisible({ ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(33), currentBar: 31 })).toBe(false);
+	});
+
+	it('counts the bar before from the count-in it is given: two bars above 150 BPM, one by default', () => {
+		// The same first-bar window behind a two-bar count-in opens two bars of ticks later.
+		const twoBarCount = { barTicks: BAR, countInTicks: 2 * BAR, soloIndex: 1, activeSoloIndex: 0, openTick: (32 + 2) * BAR };
+		expect(soloCueVisible({ ...twoBarCount, currentBar: 30 })).toBe(false);
+		expect(soloCueVisible({ ...twoBarCount, currentBar: 31 })).toBe(true);
+		// Read with one bar of count-in, those ticks are a window in the second bar.
+		expect(soloCueVisible({ ...twoBarCount, countInTicks: BAR, currentBar: 31 })).toBe(false);
+		expect(soloCueVisible({ barTicks: BAR, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(32), currentBar: 31 })).toBe(true);
+	});
+
+	it('looks as far ahead as it is asked to, and no further without bar ticks', () => {
+		const secondBar = { ...base, soloIndex: 1, activeSoloIndex: 0, openTick: opensAt(33), currentBar: 31 };
+		expect(soloCueVisible({ ...secondBar, aheadBars: 2 })).toBe(true);
+		expect(soloCueVisible({ ...secondBar, barTicks: 0 })).toBe(false);
+	});
+
+	it('never shows a solo that has already been played', () => {
+		expect(soloCueVisible({ ...base, soloIndex: 0, activeSoloIndex: 1, openTick: opensAt(0), currentBar: 32 })).toBe(false);
+	});
+});
+
 describe('insertionMarkerCleared', () => {
 	// 4/4 at ppq 480 → 1920 ticks/bar; one-bar count-in shifts real bar 0 to
 	// tick 1920. A window closing at tick 3840 lands on real bar 1.
@@ -1096,5 +1148,55 @@ describe('omitted solo sections retain the actual performed form', () => {
 		expect(built.performanceForm.totalBars).toBe(playHead ? 6 : 0);
 		expect(built.performanceForm.choruses.map(c => c.role)).toEqual(playHead ? ['head'] : []);
 		expect(built.performanceForm.totalBars).toBe(built.phraseBars);
+	});
+});
+
+
+describe('tonic blues region windows — 2026-12-12', () => {
+	const flat = flattenTune(NOSTALGIA_CHANGES);
+	/** The blues detections of a flattened Nostalgia chart. */
+	const detect = (f: FlattenedTune) => detectProgressions(f, NOSTALGIA_CHANGES).filter((d) => d.type === 'blues');
+	/** A known lick suggestion in F, aligned to the start of a detection. */
+	const lick = (lickId: string, category: LickSuggestion['category'], lengthBars: number, det: DetectedProgression): LickSuggestion => ({
+		...mkSuggestion(lickId),
+		category,
+		lengthBars,
+		targetKey: 'F',
+		insertionOffset: det.startOffset,
+		insertionBar: det.startBar,
+		masteryTier: 'known'
+	});
+
+	it('opens one window per region for a blues lick, not one per chord', () => {
+		const plan = buildSessionPlan(
+			planDeps({
+				flat,
+				notationFlat: flat,
+				detect,
+				match: (det) => ({ suggestions: [lick('two-bar-blues', 'blues', 2, det)], uncategorized: [] })
+			})
+		);
+		expect(plan.map((ip) => [ip.progressionType, ip.playbackBarRange, ip.suggestions.map((s) => s.lickId)])).toEqual([
+			['blues', { start: 0, endExclusive: 4 }, ['two-bar-blues']],
+			['blues', { start: 6, endExclusive: 8 }, ['two-bar-blues']]
+		]);
+	});
+
+	it('keeps a single-chord lick to the chord it was written for', () => {
+		// A dominant line's sixth is the major seventh of the bVII7, so the
+		// region never lends a Mixolydian lick its neighbour's half bars.
+		const plan = buildSessionPlan(
+			planDeps({
+				flat,
+				notationFlat: flat,
+				detect,
+				match: (det) => ({ suggestions: [lick('one-bar-dominant', 'dominant-chord', 1, det)], uncategorized: [] })
+			})
+		);
+		// The regions still show as bare blues bands; they name no lick.
+		expect(plan.map((ip) => [ip.progressionType, ip.suggestions.length])).toEqual([
+			['blues', 0],
+			['blues', 0]
+		]);
 	});
 });

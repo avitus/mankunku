@@ -114,6 +114,22 @@ test('freestyle keeps key centers without adding insertion windows', async ({ pa
 	await expect(page.locator('.tp-insertion-status')).toContainText('No insertion windows');
 });
 
+test('Autumn Leaves follows the minor cadences through the endings and the final descent', async ({ page }) => {
+	const leaves = JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/autumn-leaves.musescore-import.json', 'utf8'));
+	// Omit the melody-only pickup so printed bar 1 starts the chord chart.
+	await seedTunes(page, [{ ...leaves, id: 'relative-centers', source: 'user', tags: [],
+		sections: leaves.sections.slice(1).map((part: object) => ({ ...part, notes: [] })) }]);
+	await page.goto('/tunes/relative-centers');
+	const bars = page.getByTestId('tune-chord-chart').locator('[data-bar]');
+	await expect(bars).toHaveCount(27);
+	await expect.poll(() => bars.evaluateAll(elements => elements.map(bar =>
+		Array.from(bar.querySelectorAll('[data-key-center]'), el => el.getAttribute('data-key-center')).join(', ')
+	))).toEqual([
+		...Array(4).fill('A major'), ...Array(11).fill('F# minor'),
+		...Array(4).fill('A major'), 'F# minor', 'F# minor', 'E major', 'D major', ...Array(4).fill('F# minor')
+	]);
+});
+
 test('All the Things You Are shows local centers beyond its key signature', async ({ page }) => {
 	const allThings = JSON.parse(readFileSync('tests/fixtures/leadsheets/pdf-vs-musescore/all-the-things-you-are.musescore-import.json', 'utf8'));
 	// Use the chord chart to check each bar of the descending return in tenor pitch.
@@ -247,6 +263,8 @@ test('illustrated chart settings persist independently and print the written mel
 		const tint = group.querySelector('rect')!.getBoundingClientRect();
 		return tint.bottom > staff.top && tint.top < staff.bottom;
 	})).toBe(true);
+	// The printed sheet names key centers by color alone, as the tune desk does (2026-12-12).
+	await expect(rows.locator('.key-center-ink text')).toHaveCount(0);
 	await page.emulateMedia({ media:'print' });
 	await expect(page.getByRole('navigation').first()).toBeHidden();
 	await expect(rows.last()).toBeVisible();

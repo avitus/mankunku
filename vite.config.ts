@@ -61,7 +61,12 @@ export default defineConfig(({ isPreview }) => ({
         project: "mankunku",
         autoUploadSourceMaps: uploadSourceMaps
     }), tailwindcss(), sveltekit({
-		adapter: adapter(),
+		// The adapter's gzip and brotli copies are for the production server.
+		// A throwaway e2e build (PLAYWRIGHT=1) is served by `vite preview`
+		// straight from Vite's output and never reads them, and making them
+		// was most of the build: 23 s against 7 s here, and each CI e2e node
+		// builds once before its first test (2026-12-13).
+		adapter: adapter({ precompress: process.env.PLAYWRIGHT !== '1' }),
 		...(isPreview ? { outDir: snapshotPreviewOutput('.svelte-kit') } : {}),
 		// Preserve the app's established imports; Kit 3 no longer supplies $lib.
 		alias: { $lib: './src/lib' },

@@ -38,11 +38,14 @@
 	} from '$lib/audio/backing-bounce';
 	import BlindAbPlayer from '$lib/components/diagnostics/BlindAbPlayer.svelte';
 	import ListeningChecklist from '$lib/components/diagnostics/ListeningChecklist.svelte';
-	import { settings, saveSettings } from '$lib/state/settings.svelte';
+	import { settings, saveSettings, getInstrument } from '$lib/state/settings.svelte';
+	import { concertToWritten } from '$lib/music/transposition';
+	import { midiToDisplayName } from '$lib/music/notation';
 	import { LAB_SOLO_SCENARIOS, scriptedSoloFeatures, type LabSoloScenario } from '$lib/audio/backing-lab-scenarios';
 	import { version } from '$app/env';
 	import { createSoloListener, type SoloListener } from '$lib/audio/solo-listener';
-	import type { SoloObservationWindow } from '$lib/audio/solo-observer';
+	import { SOLO_OBSERVER_POLICY, type SoloObservationWindow } from '$lib/audio/solo-observer';
+	import { SOLOIST_ANSWER_POLICY } from '$lib/audio/backing-keyboard-soloist-answer';
 
 	import { releasedBackingOptions } from '$lib/audio/backing-release';
 	import { createRollingBacking, advanceRollingBacking, type RollingBackingDefinition } from '$lib/audio/backing-rolling';
@@ -73,6 +76,16 @@
 		sourceBars: number;
 		windows: readonly SoloObservationWindow[];
 	}
+
+	/** A phrase end the microphone heard in time, and what the piano did with it. */
+	interface HeardPhraseEnd { bar: number; beat: number; midi: number; answered: boolean }
+	const ANSWER_LIFTS = [0, 4, 8, 12, 16] as const;
+	/**
+	 * Roughly how long before a bar line a phrase must have stopped for the piano to answer it: the band
+	 * commits the bar a little under half a second ahead, the listener waits a quarter of a second of
+	 * silence, and its analysis window takes about a tenth of a second to empty.
+	 */
+	const ANSWER_LEAD_SECONDS = 0.85;
 
 	const GAIN_SLIDERS: Array<{ key: keyof BackingMixLevels; label: string; hint: string }> = [
 		{ key: 'bass', label: 'Bass', hint: 'Upright bass level' },
@@ -120,6 +133,14 @@
 	let rollingPlayback: RollingBackingRenderer | null = null;
 	let rollingTimer: ReturnType<typeof setInterval> | null = null;
 	let rollingStartAudioTime = 0;
+	// The piano answers the end of a phrase heard through the microphone. Unreleased; this lab only.
+	let answering = $state(true);
+	let answerLift = $state<number>(SOLOIST_ANSWER_POLICY.lift);
+	let phraseEnds = $state<HeardPhraseEnd[]>([]);
+	let pendingPhraseEnd: Omit<HeardPhraseEnd, 'answered'> | null = null;
+	let micHears = $state<'quiet' | 'faint' | 'sounding' | null>(null);
+	let micMeter: AnalyserNode | null = null;
+	let micMeterBuffer: Float32Array<ArrayBuffer> | null = null;
 
 	let bouncing = $state(false);
 	let bounceError = $state<string | null>(null);
@@ -143,6 +164,14 @@
 	} : phrase);
 	const soloFeatures = $derived(replayingObservations ? recordedFeatures : scriptedSoloFeatures(soloScenario, preset.bars));
 	const latestObservation = $derived(observationTrace?.windows.at(-1));
+	const answerStyle = $derived(['swing', 'straight'].includes(BACKING_STYLES[style].coordinatedStyle ?? ''));
+	const takeAnswers = $derived(!!(adapting ? recordedDefinition : rollingTake?.definition)?.soloistKeysVersion);
+	const latestPhraseEnd = $derived(phraseEnds.at(-1));
+	// Counted from one, as a player counts, and rounded down to the half beat.
+	const answerDeadline = $derived.by(() => {
+		const half = Math.floor((5 - ANSWER_LEAD_SECONDS * tempo / 60) * 2) / 2;
+		return half < 1 ? null : half % 1 ? `the "and" of ${Math.floor(half)}` : `beat ${half}`;
+	});
 	const bounceTooLong = $derived((rollingTake?.definition.totalBars ?? replayPhrase.performanceForm?.totalBars ?? preset.bars) * 240 / tempo + 2.5 > MAX_BOUNCE_SECONDS);
 
 	let toneModule: typeof import('tone') | null = null;
@@ -155,7 +184,7 @@
 
 	/** Start the selected loop with the same backing level used by practice. */
 	async function start(observe = false, adapt = false, loopCount = 1): Promise<void> {
-		if (!observe) { rollingTake = null; adapting = false; }
+		if (!observe) { rollingTake = null; adapting = false; phraseEnds = []; }
 		const id = ++playRequest;
 		loading = true;
 		playError = null;
@@ -170,15 +199,26 @@
 				phraseId: phrase.id, tempo, ppq: toneModule.getTransport().PPQ, beatsPerBar: 4,
 				swing: resolveBackingSwing(settings.swing, BACKING_STYLES[style], tempo),
 				sectionMap: phrase.sectionMap, performanceForm: phrase.performanceForm, ensemble: {}
-			}, { ...releasedBackingOptions(instrument, 0), loopCount }) : null;
+			}, { ...releasedBackingOptions(instrument, 0), loopCount,
+				...(answering ? { soloistKeys: true as const, soloistAnswerLift: answerLift } : {}) }) : null;
 			if (adapt) recordedDefinition = definition;
+			// Only a band that answers is told where a phrase ended: the report also changes what an early reading says.
+			const hearPhraseEnds = !!definition?.soloistKeysVersion;
 			if (observe) {
 				const totalBars = definition?.totalBars ?? preset.bars;
 				const sessionId = crypto.randomUUID();
 				observationTrace = { version: 1, sessionId, phraseId: phrase.id, tempo,
 					swing: settings.swing, style, instrument, volume, mix: { ...mix }, totalBars, loopCount, sourceBars: preset.bars, windows: [] };
 				soloListener = createSoloListener({
-					sessionId, tempo, beatsPerBar: 4, totalBars,
+					sessionId, tempo, beatsPerBar: 4, totalBars, ...(hearPhraseEnds ? { reportReleases: true as const } : {}),
+					// A level reading for this page only. The listener disconnects it with the microphone.
+					onMicrophone: (source) => {
+						if (id !== playRequest || !adapt) return;
+						micMeter = source.context.createAnalyser();
+						micMeter.fftSize = 2048;
+						micMeterBuffer = new Float32Array(micMeter.fftSize);
+						source.connect(micMeter);
+					},
 					getPositionSeconds: (time) => id === playRequest && playing && time >= startAudioTime
 						? toneModule!.getTransport().getSecondsAtTime(time) : null,
 					getBackingSchedule: getActiveSchedule,
@@ -221,9 +261,16 @@
 					beforeCommit: (_bar, seconds) => {
 						if (id !== playRequest) return;
 						const early = soloListener?.preview(seconds);
-						if (early) rollingSession?.observe(early);
+						const release = early && rollingSession?.observe(early) ? early.feature?.release : undefined;
+						pendingPhraseEnd = release ? { bar: early!.barIndex, beat: release.beat, midi: release.midi } : null;
 					},
-					onCommit: (bar) => { if (id === playRequest) rollingCommitted = bar.toBarExclusive; },
+					onCommit: (bar) => {
+						if (id !== playRequest) return;
+						rollingCommitted = bar.toBarExclusive;
+						if (pendingPhraseEnd?.bar === bar.fromBar - 1) phraseEnds = [...phraseEnds,
+							{ ...pendingPhraseEnd, answered: bar.compEvents.some((event) => event.soloistAnswer) }];
+						pendingPhraseEnd = null;
+					},
 					onError: (reason) => { if (id === playRequest) { stop(); playError = `Adaptive pass stopped: ${reason}. Start a new pass.`; } },
 					onComplete: () => { if (id === playRequest) { stop(); observationStatus = loopCount > 1 ? 'Adaptive loops complete' : 'Adaptive pass complete'; } }
 				});
@@ -231,8 +278,17 @@
 				if (id !== playRequest) return;
 				transport.start(startAudioTime);
 				playing = true;
+				let meterTick = 0;
 				rollingTimer = setInterval(() => {
 					if (id !== playRequest) return;
+					if (micMeter && micMeterBuffer && meterTick++ % 4 === 0) {
+						micMeter.getFloatTimeDomainData(micMeterBuffer);
+						let energy = 0;
+						// By index: the typed-array iterator allocates for every sample.
+						for (let index = 0; index < micMeterBuffer.length; index++) energy += micMeterBuffer[index] * micMeterBuffer[index];
+						const rms = Math.sqrt(energy / micMeterBuffer.length);
+						micHears = rms <= SOLO_OBSERVER_POLICY.quietRms ? 'quiet' : rms >= SOLO_OBSERVER_POLICY.activeRms ? 'sounding' : 'faint';
+					}
 					// Display the sounding loop, not the lookahead commit position.
 					const seconds = transport.getSecondsAtTime(toneModule!.getContext().rawContext.currentTime);
 					playingLoop = Math.max(1, Math.min(loopCount, 1 + Math.floor(seconds / (preset.bars * 240 / tempo))));
@@ -273,6 +329,7 @@
 		}
 	}
 
+	/** Stop the take: close the listener, keep the rolling take for export and invalidate any start still in flight. */
 	function stop(): void {
 		if (soloListener) {
 			const windows = soloListener.stop();
@@ -286,6 +343,7 @@
 				session: rollingSession.snapshot(), playback: rollingPlayback.snapshot() };
 		}
 		rollingSession = null; rollingPlayback = null; adapting = false;
+		micMeter = null; micMeterBuffer = null; micHears = null; pendingPhraseEnd = null;
 		playRequest++; // Capture reads the final audio-clock position before invalidation.
 		if (listening) observationStatus = observationTrace?.windows.length ? 'Take stopped' : 'No captured observations';
 		listening = false;
@@ -321,6 +379,7 @@
 		if (wasListening) stop();
 		observationTrace = null;
 		rollingTake = null;
+		phraseEnds = [];
 		recordedDefinition = null;
 		replayingObservations = false;
 		observationStatus = 'No captured observations';
@@ -328,6 +387,7 @@
 		if (!wasListening) await restartIfPlaying();
 	}
 
+	/** Start a pass that listens to the microphone, or stop the one that is listening. `adapt` lets the band respond; `loopCount` repeats the form. */
 	async function listenToPass(adapt = false, loopCount = 1): Promise<void> {
 		if (listening) { stop(); return; }
 		stop();
@@ -336,7 +396,7 @@
 		observationTrace = null;
 		recordedDefinition = null;
 		soloScenario = 'unavailable';
-		rollingTake = null; rollingCommitted = 0; adapting = adapt;
+		rollingTake = null; rollingCommitted = 0; adapting = adapt; phraseEnds = [];
 		activeLoops = loopCount; playingLoop = 1;
 		listening = true;
 		observationStatus = 'Waiting for microphone';
@@ -351,12 +411,14 @@
 		await start();
 	}
 
+	/** Drop a capture in progress when the mix changes, and any bounce made from the old mix. */
 	function cancelCaptureForMixChange(): void {
 		// The schedule reference belongs to one fixed audible take.
 		if (listening) {
 			stop();
 			observationTrace = null;
 			rollingTake = null;
+			phraseEnds = [];
 			observationStatus = 'No captured observations';
 		}
 		clearBounce();
@@ -612,6 +674,7 @@
 		<p class="text-xs text-[var(--color-text-secondary)]" data-testid="lab-ensemble-scope">
 			{#if adapting || rollingTake}
 				Rolling swing uses completed microphone evidence for upcoming bars. Already committed notes stay fixed.
+				{#if takeAnswers}The piano also answers the end of a phrase it hears in time, which is not in the released band.{/if}
 			{:else if replayingObservations}
 				Recorded microphone observations drive this coordinated replay. It generates a new comparison from the captured evidence.
 			{:else if listening}
@@ -706,9 +769,44 @@
 				Replay observations
 			</button>
 		</div>
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+			<label class="flex items-center gap-2">
+				<input type="checkbox" data-testid="lab-answering" bind:checked={answering} disabled={listening || !answerStyle}
+					class="accent-[var(--color-accent)]" />
+				Piano answers the end of my phrases
+			</label>
+			<label class="flex items-center gap-2">
+				Answer level
+				<select data-testid="lab-answer-lift" bind:value={answerLift} disabled={listening || !answering || !answerStyle}
+					class="rounded bg-[var(--color-bg-tertiary)] px-2 py-1.5 disabled:opacity-50">
+					{#each ANSWER_LIFTS as lift (lift)}
+						<option value={lift}>+{lift}{lift === SOLOIST_ANSWER_POLICY.lift ? ' (as built)' : lift === 0 ? ' (same as other chords)' : ''}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+		<p class="text-xs text-[var(--color-text-secondary)]" data-testid="lab-answering-scope">
+			{#if !answerStyle}
+				The piano answers in Swing and Straight only.
+			{:else if answering}
+				Works in the two adaptive modes, not in a fixed pass. Stop your phrase by about {answerDeadline ?? 'the downbeat'} at this tempo and stay silent
+				for a moment: the piano then answers about every third phrase end at the top of the next bar, with your last note on top.
+				A later ending is heard too late for that bar, and an ending counts only once the microphone reads quiet: if it never does
+				between your phrases, lower the input level. The level is how much harder the answer is struck than the piano's other chords,
+				in MIDI velocity. Not part of the released band.
+			{:else}
+				The adaptive modes play the released band.
+			{/if}
+		</p>
 		<p data-testid="lab-observation-status" role="status" class="text-sm">
 			{observationStatus}{adapting && activeLoops > 1 ? ` · Loop ${playingLoop} of ${activeLoops}` : ''}{adapting ? ` · ${rollingCommitted}/${recordedDefinition?.totalBars ?? preset.bars} bars committed` : ''}{observationTrace?.windows.length ? ` · ${observationTrace.windows.length}/${observationTrace.totalBars} bars observed · ${recordedFeatures.length} usable for replay` : ''}
 		</p>
+		{#if takeAnswers}
+			<p data-testid="lab-phrase-ends" class="text-sm">
+				{#if adapting && micHears}Microphone: {micHears === 'quiet' ? 'quiet' : micHears === 'sounding' ? 'sounding' : 'faint sound, neither playing nor silence'} · {/if}{phraseEnds.length} phrase {phraseEnds.length === 1 ? 'end' : 'ends'} heard in time · {phraseEnds.filter((end) => end.answered).length} answered{#if latestPhraseEnd}
+					· last: bar {latestPhraseEnd.bar % (recordedDefinition?.sourceBars ?? preset.bars) + 1}, beat {(latestPhraseEnd.beat + 1).toFixed(1)}, on your {midiToDisplayName(concertToWritten(latestPhraseEnd.midi, getInstrument()))}, {latestPhraseEnd.answered ? 'answered' : 'left alone'}{/if}
+			</p>
+		{/if}
 		{#if rollingTake && rollingTake.session.status !== 'complete'}
 			<p class="text-xs text-[var(--color-text-secondary)]">Partial adaptive take. Export includes the committed plan and dispatch record; cancelled future notes were not heard. Complete a pass to bounce it.</p>
 		{/if}

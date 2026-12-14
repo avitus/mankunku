@@ -4,7 +4,7 @@
 	import { chordSymbol } from '$lib/music/chords';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { displayPitchClass } from '$lib/music/notation';
-	import { chordChartCells, chordChartSymbol } from '$lib/ui/chord-chart-layout';
+	import { chordCellActiveBeat, chordCellBeatCount, chordChartCells, chordChartSymbol } from '$lib/ui/chord-chart-layout';
 
 	interface Props {
 		/** Show the Changes label for standalone charts; sessions own their cue lane. */
@@ -73,12 +73,6 @@
 		return -1;
 	});
 
-	const beatInCell = $derived.by(() => {
-		if (currentCellIndex < 0) return -1;
-		const c = cells[currentCellIndex];
-		return Math.floor(currentBeat - c.startBeat);
-	});
-
 	const cellProgress = $derived.by(() => {
 		if (currentCellIndex < 0) return 0;
 		const c = cells[currentCellIndex];
@@ -98,7 +92,12 @@
 		{#each cells as cell, cellIdx}
 			{@const isActive = cellIdx === currentCellIndex}
 			{@const isPast = currentCellIndex >= 0 && cellIdx < currentCellIndex}
-			{@const numBeats = Math.round(cell.durationBeats)}
+			{@const numBeats = chordCellBeatCount(cell)}
+			<!-- The sounding beat's dot stays lit through the whole beat, in the
+			     cell that holds it: a chord anticipated on the and of four takes
+			     the highlight, never beat four's dot. -->
+			{@const litBeat = isPlaying ? chordCellActiveBeat(cell, currentBeat) : -1}
+			{@const holdsBeat = litBeat >= 0 && litBeat < numBeats}
 			{@const parts = cellParts(cell.segmentIndex)}
 			<div
 				class="chord-cell relative flex flex-col items-center justify-center
@@ -132,15 +131,16 @@
 					{/if}
 				</span>
 
-				<!-- Beat dots — one per actual beat in this cell -->
+				<!-- Beat dots — one per beat of the bar that falls in this cell; a chord
+				     anticipated off the beat has none, and keeps the row's height. -->
 				<div class="beat-dots mt-2 flex gap-1.5">
 					{#each Array(numBeats) as _, b}
-						{@const isBeatActive = isActive && b === beatInCell}
+						{@const isBeatActive = b === litBeat}
 						<div
 							class:lit={isBeatActive} class="h-1.5 w-1.5 rounded-full transition-all duration-100
 								   {isBeatActive
 									? 'bg-[var(--practice-phase,var(--color-phase-play))] scale-125'
-									: isActive && b < beatInCell
+									: holdsBeat && b < litBeat
 										? 'bg-[var(--practice-phase,var(--color-phase-play))]/40'
 										: 'bg-[var(--color-bg-tertiary)]'}"
 						></div>
@@ -171,6 +171,7 @@
 		opacity: calc(var(--practice-content-opacity, 1) * var(--chord-content-opacity, 1));
 		transition: opacity 250ms ease;
 	}
+	.beat-dots { min-height: 0.375rem; }
 	.chord-cell.active { background: color-mix(in srgb, var(--practice-phase, var(--color-phase-play)) 10%, transparent); }
 	.chord-symbol { font-size: clamp(19px, 2.3vw, 30px); }
 	@media (max-width: 520px) { .chord-symbol { font-size: 20px; } }

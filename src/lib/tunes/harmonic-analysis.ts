@@ -6,6 +6,7 @@ import { pitchClassInterval, transposePitchClass } from '$lib/music/transpositio
 import { DOMINANT_QUALITIES, MINOR_TONIC_QUALITIES } from '$lib/data/progression-shapes';
 import { detectProgressions, type DetectedProgression } from './progression-detector';
 import { borrowedMajorApproaches, majorContinuations, majorTurnarounds, type MajorTurnaround, type BorrowedMajorApproach, type MajorContinuation } from './phrase-continuity';
+import { minorCenters, type MinorCenter } from './minor-centers';
 import type { FlattenedTune } from './flatten';
 import { augmentedKeyTransitions, contextualMajorRegions, majorKeyTransitions, type ContextualMajorRegion, type MajorKeyTransition } from './tonal-centers';
 
@@ -45,6 +46,7 @@ export interface HarmonicAnalysis {
 	contextualMajorRegions: ContextualMajorRegion[];
 	majorKeyTransitions: MajorKeyTransition[];
 	majorContinuations: MajorContinuation[];
+	minorCenters: MinorCenter[];
 	majorTurnarounds: MajorTurnaround[];
 	borrowedMajorApproaches: BorrowedMajorApproach[];
 	/** Practice candidates after cornerstone reservation; competing keys can overlap. */
@@ -135,10 +137,10 @@ function validTimeline(harmony: HarmonicSegment[], order: number[], formEnd: Fra
 export function analyzeHarmony(
 	flat: FlattenedTune,
 	tune: Pick<Tune, 'key' | 'timeSignature'>,
-	options: { cyclic?: boolean; reservationScope?: 'cyclic' | 'form' } = {}
+	options: { cyclic?: boolean; reservationScope?: 'cyclic' | 'form'; allowUnevenIiV?: boolean } = {}
 ): HarmonicAnalysis {
 	const empty: HarmonicAnalysis = {
-		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [], contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], majorTurnarounds: [], borrowedMajorApproaches: [], majorRegions: [], issues: []
+		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [], contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], minorCenters: [], majorTurnarounds: [], borrowedMajorApproaches: [], majorRegions: [], issues: []
 	};
 	const [beats, unit] = tune.timeSignature;
 	if (!Number.isSafeInteger(beats) || beats <= 0 || !Number.isSafeInteger(unit) || unit <= 0 ||
@@ -150,7 +152,7 @@ export function analyzeHarmony(
 		compareFractions(flat.harmony[a].startOffset, flat.harmony[b].startOffset) || a - b);
 	if (!validTimeline(flat.harmony, order, formEnd)) return { ...empty, issues: ['invalid-timeline'] };
 	const cyclic = options.cyclic ?? true;
-	const progressions = detectProgressions(flat, tune, { cyclic });
+	const progressions = detectProgressions(flat, tune, { cyclic, allowUnevenIiV: options.allowUnevenIiV });
 	const cornerstones: Cornerstone[] = progressions
 		.filter((detection) => detection.slots.length > 1 || detection.type === 'blues')
 		.map((detection) => ({ kind: 'progression', detection,
@@ -219,6 +221,7 @@ export function analyzeHarmony(
 	return { progressions, cornerstones, reservedSegmentIndices: order.filter((index) => reserved.has(index)),
 		compatibleMajorRegions, majorRegions,
 		contextualMajorRegions: continuations,
+		minorCenters: minorCenters(flat, evidence, cornerstones, beats / unit),
 		borrowedMajorApproaches: borrowedMajorApproaches(flat, order, evidence, compatibleMajorRegions, sectionBoundaries),
 		majorTurnarounds: majorTurnarounds(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit, formEnd, cyclic),
 		majorContinuations: majorContinuations(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit),

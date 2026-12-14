@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { barBeatProgress } from '$lib/notation/bar-progress';
-	import { compactCenter } from '$lib/tunes/key-centers';
 	import { settings } from '$lib/state/settings.svelte';
 	import { tick, untrack } from 'svelte';
 	import SectionLabelOverlay from './SectionLabelOverlay.svelte';
@@ -689,14 +688,7 @@
 						const row = highlights.get(band) ?? [];
 						row.push({ ...run, lane, group });
 						highlights.set(band, row);
-						const compact = compactCenter(label);
-						if (run.x1 - run.x0 >= compact.length * 6 + 5) {
-							const text = svgEl('text');
-							text.setAttribute('x', String(run.x0 + 2));
-							text.setAttribute('y', String(band.top - 3 - lane * 11));
-							text.textContent = compact;
-							group.appendChild(text);
-						}
+						// Color alone names the center; the full name stays on aria-label.
 						band.wrapper.prepend(group);
 						continue;
 					}
@@ -2010,11 +2002,6 @@
 	}
 	.notation-container :global(svg .key-center-ink rect) { fill:currentColor; fill-opacity:.22; stroke:none; }
 	.notation-container :global(svg [data-treatment="staff-wash"] rect) { fill-opacity:.15; }
-	.notation-container :global(svg .key-center-ink text),
-	:global(:root.light) .notation-container :global(svg .key-center-ink text) {
-		fill:currentColor !important;
-		font:600 9px system-ui,sans-serif;
-	}
 	.notation-container :global(svg .playhead-wash-subtle) {
 		fill: var(--color-text);
 		fill-opacity: 0.045;

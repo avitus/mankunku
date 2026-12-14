@@ -10,6 +10,12 @@ const BASE_URL = `http://localhost:${PORT}`;
 
 const isCI = !!process.env.CI;
 
+// WebKit workers: one, unless PLAYWRIGHT_WEBKIT_WORKERS names another count
+// (see the webkit project below).
+const webkitWorkers = /^[1-9]$/.test(process.env.PLAYWRIGHT_WEBKIT_WORKERS ?? '')
+	? Number(process.env.PLAYWRIGHT_WEBKIT_WORKERS)
+	: 1;
+
 // `circleci testsuite run "e2e tests"` (.circleci/test-suites.yml) sets the
 // JUnit path it reads results from; the junit reporter picks the file up from
 // this same variable. Unset, nothing changes.
@@ -29,6 +35,9 @@ export default defineConfig({
 	fullyParallel: true,
 	forbidOnly: isCI,
 	retries: isCI ? 2 : 0,
+	// Every run goes through scripts/test-sandbox.mjs, which passes --workers
+	// itself: two, or PLAYWRIGHT_WORKERS (CI's e2e job sets two as well). This is
+	// only the value a direct invocation inside the sandbox would get.
 	workers: isCI ? 2 : undefined,
 	reporter: isCI
 		? [
@@ -43,7 +52,7 @@ export default defineConfig({
 	// parallel on one machine (plus abcjs SVG re-renders on every lead-sheet
 	// state change), individually-instant assertions intermittently exceed 5s
 	// under full-suite CPU contention. Local retries are 0, so a single slow
-	// poll fails the run — the CI boxes run 2 workers and never hit this.
+	// poll fails the run — the CI boxes run two workers and never hit this.
 	expect: { timeout: 10_000 },
 
 	use: {
@@ -105,18 +114,52 @@ export default defineConfig({
 		},
 		{
 			name: 'webkit',
-			// One WebKit at a time. On the 2-CPU boxes (CI, the sandbox) WebKit
-			// stops delivering requestAnimationFrame for seconds when a second
+			// One WebKit at a time. In CI and the 2-CPU sandbox WebKit stops
+			// delivering requestAnimationFrame for seconds when a second
 			// WebKit shares the CPUs, and every click waits two frames for
 			// "stable": tricks.spec.ts timed out on every attempt at two WebKit
-			// workers and never at one (2026-10-22). The other worker keeps
+			// workers and never at one (2026-10-22). The other workers keep
 			// running Chromium and Firefox beside it.
-			workers: 1,
+			//
+			//
+			// A CI node reports a quota of 8 CPUs, and there WebKit is the slow
+			// lane: its tests take about three times Chromium's and are 54% of
+			// a node's test time. A second WebKit worker (four workers in all)
+			// was tried on 2026-12-13 and made the job faster, but
+			// speaker-room.spec.ts, a Chromium test of echo cancellation
+			// against the audio clock, then failed all three attempts
+			// (pipeline 1562). PLAYWRIGHT_WEBKIT_WORKERS is the knob that trial
+			// used; nothing sets it.
+			workers: webkitWorkers,
 			use: {
-				...devices['Desktop Safari']
+				...devices['Desktop Safari'],
 				// WebKit ignores fake-media browser flags. Audio-dependent specs
 				// rely on the in-page MediaRecorder/getUserMedia mock from
 				// tests/e2e/fixtures/audio.ts, which works across all engines.
+				//
+				// Linux WebKit's memory monitor is off. It reads the page process
+				// every 30 s and runs a memory release each time: an ordinary one
+				// from 1 GB, a critical one from 1.5 GB (MemoryPressureHandler's
+				// Conservative and Strict policies: a third and a half of
+				// min(3 GB, RAM), whatever the container's limit). Now and then a
+				// critical release never returns: the page's main thread parks on
+				// a condition for good while the audio threads play on, the status
+				// stays "Playing" and every evaluate hangs. Shown in the sandbox on
+				// WebKit piano takes (1.45 GB at the first note): 5 of 8 stopped
+				// with the monitor on, none of 7 with it off (2026-12-13).
+				// musicality-extended-fill.spec.ts timed out that way on three of
+				// four full CI runs (pipelines 1558, 1566, 1569) at bars 85, 104
+				// and 104 of 108. Its WebKit take plays organ, which reaches 1.5 GB
+				// only about bar 80 when nothing checks it, and that take has not
+				// been made to stop outside CI, so the link is its shape, its
+				// place in the take and the full run since. The cost: nothing
+				// trims the process (an organ take ends near 1.55 GB where the
+				// monitor held it under 1.45). An environment replaces the
+				// inherited one, hence the spread. tests/e2e/README.md has the
+				// evidence; playwright-webkit-memory-monitor.test.ts keeps this.
+				launchOptions: {
+					env: { ...(process.env as Record<string, string>), WEBKIT_DISABLE_MEMORY_PRESSURE_MONITOR: '1' }
+				}
 			}
 		}
 	],

@@ -6,7 +6,8 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { readFile } from 'node:fs/promises';
 import type { GeneratedBacking } from '../../src/lib/audio/backing-generation';
 
-for(const keyboard of ['piano','organ'] as const)test(`0.14 full Blues with ${keyboard} sounds all three ensemble colors and shows their actual live decisions`,async({page})=>{
+// The organ take is in musicality-ensemble-colors-organ.spec.ts.
+for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.14 full Blues with ${keyboard} sounds all three ensemble colors and shows their actual live decisions`,async({page})=>{
  requireRealtimeAudio(page);
  test.setTimeout(240_000);
  await seedOnboardedAnonymous(page);

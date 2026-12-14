@@ -162,7 +162,6 @@
 .tune-detail .solo-harmony .beat-dots > div {background:#475466;transform:none;scale:1}
 .tune-detail .solo-harmony .beat-dots > .lit {background:var(--tune-beat-ink)}
 .tune-detail .notation-container svg .range-marker.playhead-beat-line {fill:var(--tune-beat-ink);fill-opacity:1;stroke:none;pointer-events:none}
-.tune-detail svg .key-center-ink text {display:none}
 @media(prefers-reduced-motion:reduce){.tune-detail .position-mark{transition:none}}
 
 .sd-mode-hint {margin:6px 0 0;color:var(--studio-muted);font-size:11px;line-height:1.45}

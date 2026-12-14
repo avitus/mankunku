@@ -3,7 +3,8 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import bossaTerminalBefore from '../fixtures/audio/bossa-terminal-before.json' with { type: 'json' };
 import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts } from './fixtures/musicality-listening';
 
-for (const key of ['C', 'F#'] as const) {
+// The F# take is in musicality-listening-bossa-terminal-f-sharp.spec.ts.
+for (const key of ['C'] as ('C' | 'F#')[]) {
 	test(`Bossa ${key} completes its selected native clave-side terminal hold and preserves review evidence`, async ({ page }) => {
 		test.setTimeout(125_000);
 		await setup(page);
