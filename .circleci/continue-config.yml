@@ -37,8 +37,19 @@ commands:
           command: |
             full=false
             if [ "${CIRCLE_BRANCH:-}" = main ] || [ "<< pipeline.parameters.full-e2e >>" = true ]; then full=true; fi
-            # The Playwright image has no git; main and the parameter still decide there.
-            if { git log -1 --pretty=%B 2>/dev/null || true; } | grep -qF '[full e2e]'; then full=true; fi
+            if [ "$full" != true ]; then
+              # Both e2e jobs decide this for themselves, from the same head
+              # commit. A message that cannot be read must stop the job: taken
+              # for a message without the marker, it would run the smaller
+              # scope under a green check when a full run was asked for. The
+              # Playwright image has git ("Full e2e run: true" on pipeline
+              # 1582, whose head carried the marker).
+              if ! message=$(git log -1 --pretty=%B); then
+                echo 'Cannot read the head commit message, so a [full e2e] request cannot be ruled out.' >&2
+                exit 1
+              fi
+              case "$message" in *'[full e2e]'*) full=true ;; esac
+            fi
             if [ "$full" = true ]; then
               echo 'export E2E_RUN_TESTS=all' >> "$BASH_ENV"
               echo 'export E2E_REALTIME_PROJECTS="--project=chromium --project=webkit"' >> "$BASH_ENV"
