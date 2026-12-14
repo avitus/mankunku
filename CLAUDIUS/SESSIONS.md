@@ -6571,4 +6571,5 @@ Andy: "Yes, correct them", after the memory side session reported that my README
 - **Texts corrected:** the README's Debugging-tips bullet, the AGENTS.md passage, the comment in `playwright.config.ts`. The setting itself is unchanged.
 - **Noise I did not chase:** with two Chromium piano takes side by side on the sandbox's two CPUs, both pages failed to answer an evaluate for 10 s at the same bar while the other session was using the same VM.
 - **The side session** pushed the level-meter fix and the listening desk's piano trim (590 → 350 MiB decoded per piano take) as `8d2bac76` and `d093b8a5`.
+- **Pipeline 1580, FULL run on `ee7a48c8`** (the corrections on top of the piano trim): e2e 7.3 min (1733 passed, 1 flaky in Chromium, `record-lick.spec.ts:25`, 0 failed), e2e-realtime 6.0 (80 nodes, 294 passed, 0 flaky), unit 1.8. `musicality-extended-fill` on WebKit passed first time in 198 s. That is two full runs out of two with the monitor off, against one of four with it on. The trimmed piano bank met WebKit on CI here for the first time and every take passed.
 
