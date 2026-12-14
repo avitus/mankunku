@@ -562,3 +562,9 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Measured, one take each:** Chromium 384 → 444 MB (was 440 → 511); WebKit 926 MB at the first note, peak 1,433 (was 963, about 1,500–1,580).
 - **Andy's decisions:** organ trim approved 2026-12-14. Not decided: piano FF, bass forte, capped piano tails.
 - Linux only. Real Safari and iPhone were not measured.
+
+## Auto-fix review events can reach a session that does not own the PR (2026-12-14)
+
+- **What happened.** On release PR #326 another session answered every CodeRabbit comment within minutes, and the app's Auto-fix events for the same reviews also reached the test-cycle session. That session checked the threads once, spent about an hour writing and testing four fixes, and found at push time that dev already held them. Nothing was pushed twice; the hour was lost.
+- **Rule.** Before acting on a review event: `git fetch origin dev`, compare with the last head this session saw, and read the threads for replies. Check again before any long run. Never push a second fix for a finding that already has a reply.
+- **The other session may not be listed** by the session tools, so it cannot be messaged; the threads and dev are the only record of what it has done.

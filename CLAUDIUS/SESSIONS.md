@@ -6585,3 +6585,11 @@ Andy: "Yes, trim organ", to the question the piano trim left open. Same side ses
 - **Measured** (sandbox, one take per engine, the real CDN bank): 145 buffers / 140 MiB, was 193 / 191. Chromium 384 MB at the first note and 444 at the end (was 440 and 511). WebKit 926 at the first note, peak 1,433, end 1,364 (whole bank: 963, about 1,500 by bar 80, 1,470–1,580 at the end). Both takes ran to the last bar with no alert and no memory pressure.
 - **Checks.** Unit suite 668 files / 10,265 passed / 40 expected failures; type check clean; e2e on both engines as listed in the commit.
 - **Still open:** the one WebKit piano take that stopped under container memory pressure on 2026-12-13; piano FF, bass forte and tail caps are Andy's to decide. Nothing here measures real Safari or an iPhone.
+
+
+## 2026-12-14 — Release PR #326: review events while another session drove the PR
+
+- **State.** PR #326 (dev → main) merged 2026-12-14 19:24 UTC on head `d0ba61fa`. The test-cycle work is in it. The organ trim `e6619ddb` landed on dev after the merge and is not on main.
+- **My part in the review round was nil, and cost an hour.** CodeRabbit's six findings on `de5ea592` reached this session through Auto-fix. I verified all six (two wrong: the CLI flag is `--parameter`, and the extras' latency is added back once, not twice; four right), wrote and tested fixes for the four, and found at push time that another session had fixed and answered every one. I discarded mine and pushed nothing.
+- **Lesson** (MEMORY.md, same date): fetch dev and read the thread replies before fixing, and again before long runs.
+- **Left for Andy:** `e6619ddb` has had no CI run (dev builds only while a PR is open) and its WebKit organ takes have run in the sandbox for three specs only; the next release PR's `[full e2e]` head covers the rest.
