@@ -20,11 +20,13 @@ import type { exportTake } from './musicality-listening';
  * never answers').
  */
 export type Take = Awaited<ReturnType<typeof exportTake>>;
+/** One chord of a take's piano part. */
+type Chord = NonNullable<Take['playback']['generated']>['compEvents'][number];
 /** The piano's chords in a one-based performed bar. */
-export const chords = (take: Take, bar: number) => take.playback.generated!.compEvents.filter(event =>
+export const chords = (take: Take, bar: number): Chord[] => take.playback.generated!.compEvents.filter(event =>
 	Math.floor(parseInt(event.time, 10) / take.playback.ppq / 4) === bar - 1);
 /** The one-based performed bars in which the piano answers the soloist. */
-export const answers = (take: Take) => [...new Set(take.playback.generated!.compEvents.filter(event => event.soloistAnswer)
+export const answers = (take: Take): number[] => [...new Set(take.playback.generated!.compEvents.filter(event => event.soloistAnswer)
 	.map(event => Math.floor(parseInt(event.time, 10) / take.playback.ppq / 4) + 1))];
 
 /** Opens the desk on the guide, with the band that answers selected. */

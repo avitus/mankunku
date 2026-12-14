@@ -18,17 +18,19 @@ import type { exportTake } from './musicality-listening';
  * ('plays the head in exactly as the released band does').
  */
 export type Take = Awaited<ReturnType<typeof exportTake>>;
+/** One bar of a take's ensemble plan. */
+type PlanBar = NonNullable<NonNullable<Take['playback']['generated']>['ensemblePlan']>['bars'][number];
 /** The ensemble plan's drum entry for a one-based performed bar. */
-export const drums = (take: Take, bar: number) => take.playback.generated!.ensemblePlan!.bars[bar - 1].drums;
+export const drums = (take: Take, bar: number): PlanBar['drums'] => take.playback.generated!.ensemblePlan!.bars[bar - 1].drums;
 /** What a one-based performed bar sets up, if anything. */
-export const arrival = (take: Take, bar: number) => take.playback.generated!.ensemblePlan!.bars[bar - 1].setupFor;
+export const arrival = (take: Take, bar: number): PlanBar['setupFor'] => take.playback.generated!.ensemblePlan!.bars[bar - 1].setupFor;
 /** A stroke other than timekeeping in the second half of a bar, which announces the bar line. */
-export const announced = (take: Take, bar: number) => take.playback.generated!.drumEvents.some(event => {
+export const announced = (take: Take, bar: number): boolean => take.playback.generated!.drumEvents.some(event => {
 	const beat = parseInt(event.time, 10) / take.playback.ppq - (bar - 1) * 4;
 	return event.role === 'commentary' && beat >= 1.9 && beat < 4;
 });
 /** True when a crash lands on beat one of a one-based performed bar. */
-export const crashOnOne = (take: Take, bar: number) => take.playback.generated!.drumEvents.some(event =>
+export const crashOnOne = (take: Take, bar: number): boolean => take.playback.generated!.drumEvents.some(event =>
 	event.drum === 'crash' && Math.abs(parseInt(event.time, 10) / take.playback.ppq / 4 - (bar - 1)) < 0.06);
 /** The last bar of each of the form's sections but the final one. */
 export const transitions = Array.from({ length: 15 }, (_, i) => i * 8 + 8);

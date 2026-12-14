@@ -45,7 +45,7 @@ export async function observeAudio(page: Page): Promise<void> {
 }
 
 /** How many sources the page has started and how often it asked for the microphone. */
-export async function audioCounts(page: Page) {
+export async function audioCounts(page: Page): Promise<{ starts: number; microphoneCalls: number }> {
 	return page.evaluate(() => (window as unknown as { __arcAudio: { starts: number; microphoneCalls: number } }).__arcAudio);
 }
 
@@ -69,7 +69,7 @@ export async function soundingBar(page: Page): Promise<number> {
 }
 
 /** Assert that the arc is on the bar that is sounding, inside the form, and that `pass` is its current step. */
-export async function assertArcFollowsSoundingBar(page: Page, totalBars: number, pass: string) {
+export async function assertArcFollowsSoundingBar(page: Page, totalBars: number, pass: string): Promise<void> {
 	// Atomic DOM read avoids comparing opposite sides of a real bar boundary.
 	const position = await page.evaluate(() => ({
 		sounding: document.querySelector('[data-testid="listening-position"]')?.getAttribute('data-bar-index'),
