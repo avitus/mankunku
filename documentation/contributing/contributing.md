@@ -257,7 +257,7 @@ CI on `musicality`, deliberately remove the setup workflow's `unless` guard.
 | `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, beside the tests | Refresh the test-impact data |
 | `build` | `main`, after `test` | `npm run build` |
 | `db-migrate` | `main`, after `build` | `supabase db push --linked` against production |
-| `deploy` | `main`, after `build` + `db-migrate` + `e2e` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
+| `deploy` | `main`, after `build` + `db-migrate` + `e2e` + `e2e-realtime` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
 | `omr-test` | any eligible branch, only when `omr/**` or `.circleci/**` changed | `uv sync --frozen`, `ruff check`, hermetic `pytest` |
 | `nginx-deploy` | `main`, only when `nginx/**`, `deploy/nginx/**` or `.circleci/**` changed | Installs and reloads the nginx config (see the root README) |
 

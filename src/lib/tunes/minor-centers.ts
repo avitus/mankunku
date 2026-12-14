@@ -11,7 +11,11 @@ export interface MinorCenter {
 	segmentIndices: number[];
 }
 
-/** Resolve relative-major overlaps on the performed timeline before projecting repeats. */
+/**
+ * Collect the confirmed minor cadences on the performed timeline: a iiø · V · i
+ * whose chord tones are all in evidence. The caller settles any overlap with
+ * a relative major.
+ */
 export function minorCenters(flat: FlattenedTune, evidence: (ChordEvidence | null)[],
 	cornerstones: Cornerstone[], barLength: number): MinorCenter[] {
 	const harmony = flat.harmony;
@@ -34,7 +38,7 @@ export function minorCenters(flat: FlattenedTune, evidence: (ChordEvidence | nul
 			!dominant.segmentIndices.every(i => hasTones(i, [4, 10])) ||
 			!tonic.segmentIndices.every(i => hasTones(i, [3, 7]))) continue;
 		// A short pickup to vi can be a major-key turnaround. Require a held
-		// destination for short approaches, and let established turnarounds win.
+		// destination for the short approach.
 		if (d.type === 'ii-V-I-minor' &&
 			fractionToFloat(endOf(tonic.segmentIndices.at(-1)!)) - offset(tonic.segmentIndices[0]) <= barLength) continue;
 		cadences.push({ key: d.localKey, segmentIndices: d.segmentIndices });

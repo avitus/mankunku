@@ -284,7 +284,8 @@
 					if (micMeter && micMeterBuffer && meterTick++ % 4 === 0) {
 						micMeter.getFloatTimeDomainData(micMeterBuffer);
 						let energy = 0;
-						for (const value of micMeterBuffer) energy += value * value;
+						// By index: the typed-array iterator allocates for every sample.
+						for (let index = 0; index < micMeterBuffer.length; index++) energy += micMeterBuffer[index] * micMeterBuffer[index];
 						const rms = Math.sqrt(energy / micMeterBuffer.length);
 						micHears = rms <= SOLO_OBSERVER_POLICY.quietRms ? 'quiet' : rms >= SOLO_OBSERVER_POLICY.activeRms ? 'sounding' : 'faint';
 					}
