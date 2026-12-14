@@ -132,6 +132,9 @@ describe('browser listening runtime routing and ownership', () => {
 		const backing = await import('$lib/audio/backing-track'); const take = player(); await take.start(input());
 		expect(take.snapshot()).toMatchObject({ status: 'playing', barIndex: null, provenance: { engine: 'causal-rolling', committedBars: 2 } });
 		expect(backing.scheduleBackingTrack).not.toHaveBeenCalled();
+		// The desk's band stays in one register, so it loads only that part of each bank.
+		expect(backing.loadBackingInstruments).toHaveBeenCalledWith(input().instrument, input().style,
+			expect.objectContaining({ bassRange: 'generated', compRange: 'generated' }));
 		expect(backing.setBackingTrackVolume).toHaveBeenCalledWith(.37);
 		expect(backing.setBackingMix).toHaveBeenCalledWith(DEFAULT_BACKING_MIX, { persist: false });
 		expect(host.getUserMedia).not.toHaveBeenCalled();

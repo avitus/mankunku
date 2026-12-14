@@ -544,3 +544,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 
 - The chart on /progress opens on the shortest period that holds all the plottable data (`defaultTrendPeriod` in `src/lib/ui/trend-period.ts`), All past a year, 3M with no data. Andy's ask, 2026-12-12. I offered shortest fit or always All; he chose shortest fit the same day (All groups by month, so a short history would show one point).
 - The default is derived, not stored: the player's pick replaces it until the page reloads.
+
+
+## Listening desk page size and the piano trim (2026-12-13)
+
+- **What a take loads:** piano take 213 buffers / 350 MiB since the trim (331 / 590 with the whole bank); organ take 193 / 191 MiB. `loadBackingInstruments(…, { compRange: 'generated' })` loads the piano for keys 45–84 through smplr's `notesToLoad` with `fallback: 'nearest'`; only the listening desk asks for it, and a whole-bank request from any other page replaces it.
+- **Why WebKit is large:** 0.55 GB idle (software painting in the Linux build), then uncollected JavaScript garbage under a ceiling of about twice the live heap, decoded audio included. A MiB of samples is about two at the peak. Nothing is kept per voice. To shrink the page, cut decoded bytes; a garbage fix moves the peak later, not lower.
+- **How to measure:** a temporary spec reading `/proc/<pid>/status` and `smaps` from the test process, one browser at a time; compare first-note sizes and peaks, because the end size swings 0.4 GB with whether a full collection ran. Probe and report: side-session notes folder `listening-memory-probe/`.
+- **Andy's decisions:** piano range trim approved 2026-12-13. Not decided: organ trim, piano FF, bass forte, capped piano tails.
+- Linux only. Real Safari and iPhone were not measured.

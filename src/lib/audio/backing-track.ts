@@ -52,6 +52,7 @@ import {
 } from './backing-mix';
 import { createBackingSampleLoader, createSampleStorage } from './backing-sample-loader';
 import { loadBackingBass } from './backing-bass-instrument';
+import { GENERATED_PIANO_NOTES } from './backing-piano-samples';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
 import {
 	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions
@@ -141,6 +142,10 @@ let bassInstrument: BassInstrument | null = null;
 // Musicality can begin with the 91 recorded attacks its generated register uses.
 // A later full bank takes precedence, letting any sounding attacks finish.
 let listeningBass: BassInstrument | null = null;
+// The listening desk's piano holds only the files its band's register plays
+// from (`GENERATED_PIANO_NOTES`). Ordinary playback may voice any tune, so a
+// request for the whole bank replaces it; the whole bank serves both.
+let compRangeLoaded: 'full' | 'generated' = 'full';
 let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
 
@@ -454,14 +459,16 @@ async function ensureDrums(): Promise<void> {
  *
  * Bass: Smolken "Pizzicato" double-bass (loaded once, reused across types).
  * Piano: SplendidGrandPiano (five velocity bands; PPP reuses filtered PP samples).
+ * `compRange: 'generated'` loads only the files the rolling band's register
+ * plays from (the listening desk); the default is the whole keyboard.
  * Organ: SoundFont drawbar_organ (MusyngKite kit — no better smplr option).
  */
 export async function loadBackingInstruments(
 	instrumentType: BackingInstrument = 'piano',
 	style: BackingStyle = 'swing',
-	options: { signal?: AbortSignal; bassRange?: 'full' | 'generated' } = {}
+	options: { signal?: AbortSignal; bassRange?: 'full' | 'generated'; compRange?: 'full' | 'generated' } = {}
 ): Promise<void> {
-	const { signal, bassRange = 'full' } = options;
+	const { signal, bassRange = 'full', compRange = 'full' } = options;
 	if (signal?.aborted) return;
 	currentBankLoad?.abort();
 	const load = new AbortController();
@@ -470,7 +477,7 @@ export async function loadBackingInstruments(
 	const cancel = () => load.abort();
 	signal?.addEventListener('abort', cancel, { once: true });
 	try {
-		await prepareBackingInstruments(instrumentType, style, load.signal, bassRange);
+		await prepareBackingInstruments(instrumentType, style, load.signal, bassRange, compRange);
 	} catch (error) {
 		if (load.signal.aborted) return;
 		load.abort();
@@ -482,7 +489,8 @@ export async function loadBackingInstruments(
 }
 
 /** Publish a new bank only while its owner still needs it. */
-async function prepareBackingInstruments(instrumentType: BackingInstrument, style: BackingStyle, signal: AbortSignal, bassRange: 'full' | 'generated'): Promise<void> {
+async function prepareBackingInstruments(instrumentType: BackingInstrument, style: BackingStyle, signal: AbortSignal,
+	bassRange: 'full' | 'generated', compRange: 'full' | 'generated'): Promise<void> {
 	const audioCtx = await initAudio();
 	if (signal.aborted) return;
 
@@ -517,10 +525,14 @@ async function prepareBackingInstruments(instrumentType: BackingInstrument, styl
 		else bassInstrument = bass;
 	}
 
-	// Reload comp instrument only when type changes
-	if (!compInstrument || currentInstrumentType !== instrumentType) {
+	// Reload comp instrument only when type changes, or when a caller needs
+	// the keys a listening-desk piano left on the server.
+	// Only the piano is trimmed; the organ bank loads whole for every caller.
+	const trimmed = instrumentType === 'piano' && compRange === 'generated';
+	if (!compInstrument || currentInstrumentType !== instrumentType || (compRangeLoaded === 'generated' && !trimmed)) {
 		const newComp: CompInstrument = instrumentType === 'piano'
-			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: graph.comp, ...SAMPLE_OPTIONS, storage, loader })
+			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: graph.comp, ...SAMPLE_OPTIONS, storage, loader,
+				...(trimmed ? { notesToLoad: { notes: [...GENERATED_PIANO_NOTES], fallback: 'nearest' as const } } : {}) })
 			: new Soundfont(native.context, {
 				scheduler: native.createScheduler(),
 				instrument: 'drawbar_organ',
@@ -538,6 +550,7 @@ async function prepareBackingInstruments(instrumentType: BackingInstrument, styl
 		const oldComp = compInstrument;
 		compInstrument = newComp;
 		currentInstrumentType = instrumentType;
+		compRangeLoaded = trimmed ? 'generated' : 'full';
 		currentKeyboardStyle = style;
 		// Publish the new bank and its calibration together; a failed or stale
 		// load must leave the previous sounding instrument at its own level.
@@ -569,7 +582,10 @@ async function prepareBackingInstruments(instrumentType: BackingInstrument, styl
 
 /** Check if backing instruments are loaded and ready. */
 export function isBackingLoaded(bassRange: 'full' | 'generated' = 'full'): boolean {
-	return (bassInstrument !== null || (bassRange === 'generated' && listeningBass !== null)) && compInstrument !== null;
+	// Ordinary playback waits for the whole piano as it waits for the whole
+	// bass: the desk's trimmed bank stays published until its replacement decodes.
+	return (bassInstrument !== null || (bassRange === 'generated' && listeningBass !== null)) && compInstrument !== null &&
+		(bassRange === 'generated' || compRangeLoaded === 'full');
 }
 
 /**
@@ -1229,6 +1245,7 @@ export function disposeBackingTrack(): void {
 		compInstrument.disconnect();
 		compInstrument = null;
 		currentInstrumentType = null;
+		compRangeLoaded = 'full';
 		currentKeyboardStyle = 'swing';
 	}
 	if (drumMixer) {

@@ -221,7 +221,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		// initAudio initializes once; resume again after tab/browser suspension.
 		if (context.state === 'suspended') await context.resume();
 		if (!current()) return null;
-		await backing.loadBackingInstruments(params.instrument, params.style, { signal: abortSignal, bassRange: 'generated' });
+		await backing.loadBackingInstruments(params.instrument, params.style, { signal: abortSignal, bassRange: 'generated', compRange: 'generated' });
 		if (!current()) return null;
 		const transport = Tone.getTransport();
 		const previousMix = backing.getBackingMix();

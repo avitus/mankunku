@@ -5,7 +5,8 @@ import { fakeAudioContext } from '../../helpers/fake-audio-context';
 const state = vi.hoisted(() => ({ playable: false, holdIndex: null as number | null,
 	release: null as (() => void) | null,
 	sampleNames: ['note'], formats: ['ogg', 'm4a'],
-	created: [] as Array<{ loader: SampleLoader; disconnect: ReturnType<typeof vi.fn> }> }));
+	created: [] as Array<{ loader?: SampleLoader; disconnect: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>;
+		notesToLoad?: { notes?: number[]; fallback?: string }; instrument?: string }> }));
 
 vi.mock('$lib/audio/backing-generation', () => ({ generateBackingCached: vi.fn(), resolveBackingSwing: vi.fn() }));
 
@@ -28,12 +29,14 @@ vi.mock('smplr', () => {
 		disconnect = vi.fn();
 		stop = vi.fn();
 		load: Promise<unknown>;
-		constructor(_context: unknown, options: { loader: SampleLoader }) {
+		constructor(_context: unknown, options: { loader?: SampleLoader; notesToLoad?: { notes?: number[]; fallback?: string }; instrument?: string }) {
 			const index = state.created.length;
-			state.created.push({ loader: options.loader, disconnect: this.disconnect });
+			state.created.push({ loader: options.loader, disconnect: this.disconnect, stop: this.stop,
+				notesToLoad: options.notesToLoad, instrument: options.instrument });
 			const preset: SmplrPreset = { samples: { baseUrl: 'https://samples.example', formats: state.formats },
 				groups: [{ regions: state.sampleNames.map(sample => ({ sample })) }] };
-			this.load = options.loader.load(preset).then((buffers) => state.holdIndex === index
+			// The organ's SoundFont fetches for itself; only the sampled banks take the loader.
+			this.load = !options.loader ? Promise.resolve() : options.loader.load(preset).then((buffers) => state.holdIndex === index
 				? new Promise((resolve) => { state.release = () => resolve(buffers); }) : buffers);
 		}
 	}
@@ -110,6 +113,59 @@ describe('live pitched readiness', () => {
 		backing.disposeBackingTrack();
 		expect(listeningBass.disconnect).toHaveBeenCalledOnce();
 		expect(state.created[2].disconnect).toHaveBeenCalledOnce();
+	});
+
+	it('loads the listening desk piano for the band\'s register and the whole bank for ordinary playback', async () => {
+		const backing = await import('$lib/audio/backing-track');
+		const { GENERATED_PIANO_NOTES } = await import('$lib/audio/backing-piano-samples');
+		state.playable = true;
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(2);
+		const deskPiano = state.created[1];
+		// Nearest, never silence: a note past the range plays its neighbour's file.
+		expect(deskPiano.notesToLoad).toEqual({ notes: [...GENERATED_PIANO_NOTES], fallback: 'nearest' });
+		// The same request again keeps the bank it has.
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(2);
+		// A page that may play any tune needs every key at full quality, and is
+		// not ready while the desk's piano is still the one published.
+		state.holdIndex = 3;
+		const whole = backing.loadBackingInstruments('piano');
+		await vi.waitFor(() => expect(state.release).toBeTypeOf('function'));
+		expect(state.created).toHaveLength(4);
+		expect(backing.isBackingLoaded()).toBe(false);
+		expect(backing.isBackingLoaded('generated')).toBe(true);
+		expect(deskPiano.disconnect).not.toHaveBeenCalled();
+		state.release!();
+		await whole;
+		state.holdIndex = null;
+		expect(backing.isBackingLoaded()).toBe(true);
+		const wholePiano = state.created[3];
+		expect(wholePiano.notesToLoad).toBeUndefined();
+		expect(deskPiano.stop).toHaveBeenCalled();
+		expect(deskPiano.disconnect).toHaveBeenCalledOnce();
+		// The whole bank holds the desk's range, so the desk never trades it back.
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created).toHaveLength(4);
+		expect(wholePiano.disconnect).not.toHaveBeenCalled();
+		backing.disposeBackingTrack();
+		// A fresh page starts from the whole bank again unless the desk asks.
+		await backing.loadBackingInstruments('piano');
+		expect(state.created.at(-1)!.notesToLoad).toBeUndefined();
+		backing.disposeBackingTrack();
+	});
+
+	it('leaves the organ bank as it is when the desk asks for the band\'s register', async () => {
+		const backing = await import('$lib/audio/backing-track');
+		state.playable = true;
+		await backing.loadBackingInstruments('organ', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		const organ = state.created[1];
+		expect(organ.instrument).toBe('drawbar_organ');
+		expect(organ.notesToLoad).toBeUndefined();
+		// Organ to piano on the desk: the piano arrives trimmed.
+		await backing.loadBackingInstruments('piano', 'swing', { bassRange: 'generated', compRange: 'generated' });
+		expect(state.created.at(-1)!.notesToLoad?.notes).toHaveLength(40);
+		backing.disposeBackingTrack();
 	});
 
 	it.each([['bass', 0], ['piano', 1]] as const)('does not publish a pending %s load after disposal', async (_name, index) => {

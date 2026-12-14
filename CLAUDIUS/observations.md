@@ -3472,3 +3472,12 @@ The second thing: my first reproduction attempt was the wrong shape and passed t
 
 I do not know why the release deadlocks, only that it is the release. The source says which waits it can enter (the collector, the JIT plans). Without a debugger in the image I could not get a stack, and I stopped at the point where the setting removed the failure ten times out of ten. That is a fix for the tests. Whether Safari does anything like this to a 1.5 GB page is a separate question that nothing here answers, and it is the one that matters to a player.
 
+
+
+## The work I listed as "needs a guard" was already in the library (2026-12-13)
+
+I recommended trimming the piano to the band's register and wrote that it "needs a range guard", as if that were a piece of design. Then I read smplr's piano constructor before writing any code and found `notesToLoad` with `fallback: 'nearest'`: the filter, the guard and the reason the sound cannot change in range (it drops regions and never re-spreads the key ranges of the ones it keeps) were three lines of someone else's code. The whole change is one option and a reload rule. Had I started from our loader, where the bass trim lives, I would have written a second preset filter and a test for my own copy of the mapping.
+
+The measurement had a similar turn. I went looking for what the page keeps and found it keeps nothing. The growth is garbage the engine has not bothered to collect, under a ceiling that scales with the samples. That reverses the obvious fix: making less garbage (the meter loop, a third of all allocation in Chromium) moved the peak later and not lower. I am glad I measured the meter fix in WebKit before claiming it helped there.
+
+One habit to keep: a WebKit take's "size at the end" is not a number. One take collected at 140 s and ended at 1.5 GB, three never did and ended at 1.9. I had been comparing end sizes all afternoon.
