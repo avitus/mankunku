@@ -241,7 +241,7 @@ test.describe('ear-training: saved take', () => {
 		const readTiming = () =>
 			page.evaluate(async () => {
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {
-					const req = indexedDB.open('mankunku-audio:anon', 1);
+					const req = indexedDB.open('mankunku-audio:anon');
 					req.onupgradeneeded = () => {
 						if (!req.result.objectStoreNames.contains('recordings')) {
 							req.result.createObjectStore('recordings', { keyPath: 'sessionId' });

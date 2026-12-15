@@ -57,7 +57,7 @@ for (const mode of ['ear-training', 'lick-practice']) test(`${mode}: keeps micro
 	else await page.getByRole('button', { name: /start daily practice/i }).click();
 	const readTake = () => page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			const req = indexedDB.open('mankunku-audio:anon', 1);
+			const req = indexedDB.open('mankunku-audio:anon');
 			req.onupgradeneeded = () => req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
 			req.onsuccess = () => resolve(req.result);
 			req.onerror = () => reject(req.error);

@@ -1,3 +1,4 @@
+import { IDBFactory } from 'fake-indexeddb';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
 	saveRecording,
@@ -179,6 +180,59 @@ describe('pruning', () => {
 		expect(MAX_RECORDINGS).toBe(300);
 	});
 
+	it('upgrades a full v1 store and prunes only surplus keys in timestamp then session ID order', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		const keys = vi.spyOn(IDBIndex.prototype, 'getAllKeys');
+		const cursor = vi.spyOn(IDBObjectStore.prototype, 'openCursor');
+		const all = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+		try {
+			// Opening an empty DB without a version creates the original, unindexed v1 store.
+			const db = await openAnonDb();
+			try {
+				expect(db.version).toBe(1);
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction('recordings', 'readwrite');
+					const store = tx.objectStore('recordings');
+					const legacy = { blob: makeBlob(42), metadata: makeMetadata() };
+					store.put({ ...legacy, sessionId: 'z-oldest', timestamp: 1 });
+					store.put({ ...legacy, sessionId: 'b-tied', timestamp: 2 });
+					store.put({ ...legacy, sessionId: 'a-tied', timestamp: 2 });
+					for (let i = 0; i < MAX_RECORDINGS - 2; i++) {
+						store.put({ sessionId: `take-${i}`, timestamp: i + 3, bytes: new ArrayBuffer(8), type: 'audio/webm' });
+					}
+					tx.oncomplete = () => resolve();
+					tx.onabort = () => reject(tx.error);
+				});
+			} finally {
+				db.close();
+			}
+
+			await saveRecording('newest', makeBlob());
+			expect(keys).toHaveBeenCalledExactlyOnceWith(undefined, 2);
+			expect(cursor).not.toHaveBeenCalled();
+			expect(all).not.toHaveBeenCalled();
+			const ids = await getRecordingIds();
+			expect(ids.size).toBe(MAX_RECORDINGS);
+			expect(ids.has('z-oldest')).toBe(false);
+			expect(ids.has('a-tied')).toBe(false);
+			expect(ids.has('newest')).toBe(true);
+			const kept = await getRecordingFull('b-tied');
+			expect(kept?.blob.size).toBe(42);
+			expect(kept?.metadata).toEqual(makeMetadata());
+
+			// Replacing an existing take at the limit must not evict another one.
+			await saveRecording('take-0', makeBlob(99));
+			expect(keys).toHaveBeenCalledTimes(1);
+			expect(await getRecordingIds()).toEqual(ids);
+			expect((await getRecording('take-0'))?.size).toBe(99);
+		} finally {
+			keys.mockRestore();
+			cursor.mockRestore();
+			all.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('prunes oldest recordings beyond MAX_RECORDINGS', async () => {
 		// One second between saves. "Oldest" is the record's Date.now() stamp,
 		// and back-to-back saves share a millisecond up to ~9 at a time; a tie
@@ -239,7 +293,7 @@ describe('getRecording (blob only)', () => {
 /** Open the active (anon) recordings database directly. */
 function openAnonDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
-		const req = indexedDB.open('mankunku-audio:anon', 1);
+		const req = indexedDB.open('mankunku-audio:anon');
 		req.onupgradeneeded = () => {
 			if (!req.result.objectStoreNames.contains('recordings')) {
 				req.result.createObjectStore('recordings', { keyPath: 'sessionId' });

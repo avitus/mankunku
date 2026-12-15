@@ -35,7 +35,8 @@ import { getActiveUid } from './namespace';
  */
 const DB_NAME_BASE = 'mankunku-audio';
 const STORE_NAME = 'recordings';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const TIMESTAMP_INDEX = 'timestamp';
 /**
  * Deliberately its OWN number, not derived from MAX_SESSIONS.
  *
@@ -55,15 +56,16 @@ function dbNameFor(uid: string): string {
 	return `${DB_NAME_BASE}:${uid}`;
 }
 
-/** Open a database by exact name, creating the store on first use. */
+/** IndexedDB populates the timestamp index for existing v1 recordings on upgrade. */
 function openRawDb(name: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const request = indexedDB.open(name, DB_VERSION);
 		request.onupgradeneeded = () => {
 			const db = request.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) {
-				db.createObjectStore(STORE_NAME, { keyPath: 'sessionId' });
-			}
+			const store = db.objectStoreNames.contains(STORE_NAME)
+				? request.transaction!.objectStore(STORE_NAME)
+				: db.createObjectStore(STORE_NAME, { keyPath: 'sessionId' });
+			store.createIndex(TIMESTAMP_INDEX, 'timestamp');
 		};
 		request.onsuccess = () => resolve(request.result);
 		request.onerror = () => reject(request.error);
@@ -273,12 +275,12 @@ export async function saveRecording(
 			};
 			store.put(record);
 
-			if (await idbReq(store.count()) > MAX_RECORDINGS) {
-				const all = await recordingSummaries(store);
-				all.sort((a: { timestamp: number }, b: { timestamp: number }) => a.timestamp - b.timestamp);
-				for (let i = 0; i < all.length - MAX_RECORDINGS; i++) {
-					store.delete(all[i].sessionId);
-				}
+			const surplus = await idbReq(store.count()) - MAX_RECORDINGS;
+			if (surplus > 0) {
+				// Read only the excess primary keys. Equal timestamps sort by
+				// sessionId, preserving the old tie-break without loading audio.
+				const oldest = await idbReq(store.index(TIMESTAMP_INDEX).getAllKeys(undefined, surplus));
+				for (const id of oldest) store.delete(id);
 			}
 
 			await idbTx(transaction);

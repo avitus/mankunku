@@ -111,7 +111,7 @@ async function seedRecording(page: Page, uid: string, microphone = false) {
 				wav.setInt16(44 + i * 2, Math.round(0.5 * 0x7fff * Math.sin((2 * Math.PI * 146.83 * i) / rate)), true);
 			}
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				const req = indexedDB.open(`mankunku-audio:${uid}`, 1);
+				const req = indexedDB.open(`mankunku-audio:${uid}`);
 				req.onupgradeneeded = () => {
 					if (!req.result.objectStoreNames.contains('recordings')) {
 						req.result.createObjectStore('recordings', { keyPath: 'sessionId' });

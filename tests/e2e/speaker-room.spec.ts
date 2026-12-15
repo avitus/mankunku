@@ -295,7 +295,7 @@ for (const mode of ['ear-training', 'lick-practice'])
 		const take = () =>
 			page.evaluate(async (mode) => {
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {
-					const request = indexedDB.open('mankunku-audio:anon', 1);
+					const request = indexedDB.open('mankunku-audio:anon');
 					request.onupgradeneeded = () =>
 						request.result.createObjectStore('recordings', { keyPath: 'sessionId' });
 					request.onsuccess = () => resolve(request.result);
