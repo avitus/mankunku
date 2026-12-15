@@ -418,7 +418,9 @@ export async function calibrateRoom(
 					delay.delayTime.value = (firstTap + check.offset) / ctx.sampleRate;
 					enable(check.gain);
 					log('active');
-					if (samples) learn(samples, check.offset, !!captureAudio);
+					// A clock jump is local to this graph. Keep it out of the tap learner,
+					// whose training windows assume the original ±20 ms alignment.
+					if (samples && check.recoveredDelaySamples === undefined) learn(samples, check.offset, !!captureAudio);
 					return;
 				}
 			} catch (error) {

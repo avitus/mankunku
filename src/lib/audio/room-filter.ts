@@ -19,6 +19,8 @@ export interface RoomFilter {
 export interface RoomTimingCheck {
 	transientReduction: number;
 	broadbandOffset: number;
+	/** Extra delay nominated on the first second and verified independently. Included in offset. */
+	recoveredDelaySamples?: number;
 	validationGain: number;
 	micRms: number;
 	predictedRms: number;
@@ -217,22 +219,17 @@ export function validateRoom(samples: RoomSamples, filter: RoomFilter, start: nu
 	);
 }
 
-/** Align a frozen prediction on quiet Listen audio. Only the first half chooses
- * the delay. An independent second half must also benefit from subtraction. */
-export function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array = predictRoom(filter, samples.left, samples.right)): RoomTimingCheck | null {
-	const start = filter.left.length;
-	const middle = Math.floor((start + predicted.length) / 2);
-	const n = middle - start;
-	if (n < samples.rate * minimumFitSeconds) return null;
-	const fft = new FFT(powerOfTwo(2 * n));
-	const x = spectrum(fft, predicted.subarray(start, middle));
+// Scores share one microphone window, so only the prediction needs normalizing
+// to rank the lags. Retain the curve to check for competing peaks on a retry.
+function alignmentPeak(mic: Float32Array, predicted: Float32Array, start: number, end: number, limit: number) {
+	const fft = new FFT(powerOfTwo(2 * (end - start)));
+	const x = spectrum(fft, predicted.subarray(start, end));
 	// Every candidate delay must explain the same microphone samples. Correlating
 	// two whole windows gives short lags more overlap, so a sustained pitched
 	// cue can favor a nearby cycle over the actual speaker return.
-	const limit = Math.round(samples.rate * 0.02);
 	const from = start + limit;
-	const to = middle - limit;
-	const y = spectrum(fft, samples.mic.subarray(from, to));
+	const to = end - limit;
+	const y = spectrum(fft, mic.subarray(from, to));
 	for (let j = 0; j < x.length; j += 2) {
 		const re = y[j] * x[j] + y[j + 1] * x[j + 1];
 		const im = y[j + 1] * x[j] - y[j] * x[j + 1];
@@ -244,17 +241,33 @@ export function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predic
 	// microphone energy is constant. Sweep from latest to earliest slice.
 	let power = 0;
 	for (let i = from + limit; i < to + limit; i++) power += predicted[i] ** 2;
+	const scores = new Float64Array(2 * limit + 1);
 	let offset = 0;
 	let best = -Infinity;
 	for (let lag = -limit; lag <= limit; lag++) {
 		const dot = correlation[(fft.size + lag - limit) % fft.size];
 		const score = dot / Math.sqrt(Math.max(power, 1e-15));
+		scores[lag + limit] = score;
 		if (score > best) {
 			offset = lag;
 			best = score;
 		}
 		if (lag < limit) power += predicted[from - lag - 1] ** 2 - predicted[to - lag - 1] ** 2;
 	}
+	return { offset, best, scores };
+}
+
+/** Align a frozen prediction on quiet Listen audio. Only the first half chooses
+ * the delay. An independent second half must also benefit from subtraction. */
+export function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array = predictRoom(filter, samples.left, samples.right)): RoomTimingCheck | null {
+	const start = filter.left.length;
+	const middle = Math.floor((start + predicted.length) / 2);
+	const n = middle - start;
+	if (n < samples.rate * minimumFitSeconds) return null;
+	const limit = Math.round(samples.rate * 0.02);
+	const from = start + limit;
+	const to = middle - limit;
+	let { offset } = alignmentPeak(samples.mic, predicted, start, middle, limit);
 	// A pitched cue can put the broadband peak a few samples away from its
 	// attacks. Resolve that local ambiguity on the fitting half alone. Give
 	// waveform and first-difference errors equal weight after normalization.
@@ -435,10 +448,63 @@ function verifyPrediction(samples: RoomSamples, filter: RoomFilter, predicted: F
 	return { check, correction };
 }
 
-/** Check the full cue first. When there is no time for another capture, a
- * closing-window candidate must also pass on the independent opening. */
+/**
+ * A persistent output delay can move the whole room response outside ±20 ms.
+ * Only a distinct peak on the first second can nominate a longer delay. The
+ * remaining Listen audio must locate it again and pass the normal held-out
+ * tests without adapting the taps. Never search Play or update calibration.
+ */
+function recoverDelayedReturn(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array): RoomTimingCheck | null {
+	const { mic, rate } = samples;
+	const split = rate;
+	const limit = Math.round(rate * 0.12);
+	const tolerance = Math.round(rate * 0.001);
+	const start = filter.left.length;
+	if (mic.length < 2 * rate || split - start - 2 * limit < minimumFitSeconds * rate) return null;
+
+	const { offset: lag, best, scores } = alignmentPeak(mic, predicted, start, split, limit);
+	if (lag <= Math.round(rate * 0.02)) return null;
+	let power = 0;
+	for (let i = start + limit; i < split - limit; i++) power += mic[i] ** 2;
+	const norm = Math.sqrt(power);
+	// Reject weak matches and repeating pitches. Nearby samples on the
+	// same peak are not separate arrivals.
+	if (!(norm > 0 && best > 0.45 * norm)) return null;
+	for (let i = 0; i < scores.length; i++) {
+		if (Math.abs(i - limit - lag) > tolerance && best - scores[i] <= 0.12 * norm) return null;
+	}
+
+	// Reuse the convolution. Each later mic sample now sees a prediction
+	// from 'lag' frames earlier. Only a small residual drift is allowed.
+	const tail = {
+		rate, mic: mic.subarray(split),
+		left: samples.left.subarray(split - lag, mic.length - lag),
+		right: samples.right.subarray(split - lag, mic.length - lag)
+	};
+	const check = checkRoomTiming(tail, filter, predicted.subarray(split - lag, mic.length - lag));
+	if (!check?.accepted || Math.abs(check.offset) > tolerance) return null;
+	const offset = lag + check.offset;
+	if (offset > limit || offset <= Math.round(rate * 0.02)) return null;
+
+	// The level and refined delay from the tail must also improve the opening.
+	const opening = validateAlignment({ ...samples, mic: mic.subarray(lag) }, filter,
+		predicted, check.broadbandOffset, check.offset, check.gain, split - lag);
+	if (!opening.accepted) return null;
+	return { ...check, offset, broadbandOffset: lag + check.broadbandOffset, recoveredDelaySamples: lag };
+}
+
 export function verifyRoom(samples: RoomSamples, filter: RoomFilter, session?: RoomSession, retryClosing = false): RoomVerification {
 	const predicted = predictRoom(filter, samples.left, samples.right);
+	const result = verifyNearCalibration(samples, filter, predicted, session, retryClosing);
+	if (!result.check?.failure) return result;
+	const recovered = recoverDelayedReturn(samples, filter, predicted);
+	return recovered ? { check: recovered } : result;
+}
+
+/** Check the full cue first. When there is no time for another capture, a
+ * closing-window candidate must also pass on the independent opening. */
+function verifyNearCalibration(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array,
+	session: RoomSession | undefined, retryClosing: boolean): RoomVerification {
 	const full = verifyPrediction(samples, filter, predicted, session);
 	const original = full.check;
 	if (!original?.failure || original.failure === 'timing') return full;

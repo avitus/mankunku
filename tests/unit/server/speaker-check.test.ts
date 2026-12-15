@@ -44,6 +44,14 @@ describe('speaker monitoring', () => {
 			expect(row).not.toHaveProperty('retryStage');
 		} finally { log.mockRestore(); }
 	});
+	it('keeps the recovered lag and total offset distinct in the anonymous measurements', () => {
+		const event = summarizeSpeakerCheck({
+			at: new Date().toISOString(), stage: 'listen', result: 'active', rate: 44100,
+			check: { accepted: true, failure: null, offset: 3490, broadbandOffset: 3489, recoveredDelaySamples: 3489,
+				gain: 1, validationGain: 1, reduction: 5.2, transientReduction: 3, micRms: 0.02, predictedRms: 0.015 }
+		}, metrics.session, metrics.surface, '85510782');
+		expect(event).toMatchObject({ offset: 3490, recoveredDelaySamples: 3489, method: 'saved' });
+	});
 	it('leaves capacity for another sender when a sender exceeds its minute allowance', async () => {
 		const log = vi.spyOn(console, 'info').mockImplementation(() => {});
 		try {

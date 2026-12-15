@@ -14,7 +14,7 @@ const errors: ReadonlyMap<string, string> = new Map([
 ]);
 const measurements = [
 	'rate', 'cueNumber', 'attempt', 'listenSeconds', 'captureSeconds', 'startSeconds',
-	'calibratedDelaySamples', 'calibrationReductionDb', 'offset', 'broadbandOffset', 'gain',
+	'calibratedDelaySamples', 'calibrationReductionDb', 'offset', 'broadbandOffset', 'recoveredDelaySamples', 'gain',
 	'validationGain', 'reduction', 'transientReduction', 'micRms', 'predictedRms', 'sessionCues', 'closingStartSeconds',
 	'initialReduction', 'initialTransientReduction', 'initialValidationGain', 'graphLeadSeconds', 'learnedCuesAtStart',
 	'retryOffsetDeltaSamples', 'retryReduction', 'retryTransientReduction', 'retryValidationGain'

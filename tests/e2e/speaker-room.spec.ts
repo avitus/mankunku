@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
+import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { SEEDED_PROGRESS } from './fixtures/lick-practice-seeds';
 import { seedOnboardedAnonymous, seedUserLicks, seedStorage, SAMPLE_USER_LICKS, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
@@ -92,8 +93,8 @@ test('Play with backing and no calibration starts the phrase on both attempts wi
 	}
 });
 
-for (const mode of ['ear-training', 'lick-practice'])
-	test(`${mode} subtracts the stereo room return while preserving the played tone`, async ({
+for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training'])
+	test(`${scenario} subtracts the stereo room return while preserving the played tone`, async ({
 		page,
 		browserName
 	}) => {
@@ -101,10 +102,13 @@ for (const mode of ['ear-training', 'lick-practice'])
 			browserName !== 'chromium',
 			'Measures the native recording and scoring branches in Chromium'
 		);
+		requireRealtimeAudio(page);
+		const delayed = scenario === 'delayed ear-training';
+		const mode = delayed ? 'ear-training' : scenario;
 		test.setTimeout(100_000);
 		await seedOnboardedAnonymous(page);
 		await countSoundChecks(page);
-		if (mode === 'ear-training') {
+		if (mode === 'ear-training' && !delayed) {
 			await page.addInitScript(() => {
 				// Navigation ends this document. Observe the journal commit before
 				// leaving so both the timeout and the moved-mic clip can be exported.
@@ -162,7 +166,7 @@ for (const mode of ['ear-training', 'lick-practice'])
 		}
 		await stubCdnInstrumentSamples(page);
 		await page.addInitScript(
-			(channels) => {
+			({channels, delayed}) => {
 				// A tapped speaker bus drives two different physical paths into the same mic.
 				let master: GainNode;
 				let physicalMaster: GainNode;
@@ -201,7 +205,8 @@ for (const mode of ['ear-training', 'lick-practice'])
 					speakerPaths.connect(split);
 					for (const [ch, time] of [0.045, 0.073].entries()) {
 						const delay = ctx.createDelay();
-						delay.delayTime.value = time + (sessionStorage.getItem('moved') ? 0.15 : 0);
+						const jump = delayed && location.pathname !== '/settings' ? 0.08 : 0;
+						delay.delayTime.value = time + jump + (sessionStorage.getItem('moved') ? 0.15 : 0);
 						const gain = ctx.createGain();
 						gain.gain.value = 0.35;
 						split.connect(delay, ch);
@@ -235,7 +240,7 @@ for (const mode of ['ear-training', 'lick-practice'])
 							const samples = noise.getChannelData(ch);
 							for (let i = 0; i < samples.length; i++) {
 								seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-								samples[i] = 0.075 * (seed / 2147483648 - 1);
+								samples[i] = (delayed ? 0.22 : 0.075) * (seed / 2147483648 - 1);
 							}
 						}
 						const source = ctx.createBufferSource();
@@ -249,9 +254,9 @@ for (const mode of ['ear-training', 'lick-practice'])
 					return dest.stream;
 				};
 			},
-			mode === 'ear-training' ? 1 : 2
+			{channels: mode === 'ear-training' ? 1 : 2, delayed}
 		);
-		if (mode === 'ear-training') {
+		if (mode === 'ear-training' && !delayed) {
 			await page.goto('/diagnostics');
 			await expect(page.getByText('No Listen audio saved.', { exact: false })).toBeVisible();
 			// Enable in a separate tab, as when Settings or practice opens from a chat link.
@@ -269,9 +274,13 @@ for (const mode of ['ear-training', 'lick-practice'])
 		expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBeNull();
 		await startCheck.click();
 		await expect(page.getByText('Speaker calibration saved on this device.')).toBeVisible({timeout: 20_000});
-		await page.goto('/' + mode);
-		if (mode === 'ear-training') await page.locator('[data-tour="play-button"]').click();
-		else await page.getByRole('button', { name: /start daily practice/i }).click();
+		if (mode === 'ear-training') {
+			await page.goto('/ear-training');
+			await page.locator('[data-tour="play-button"]').click();
+		} else {
+			await page.goto('/lick-practice');
+			await page.getByRole('button', { name: /start daily practice/i }).click();
+		}
 		await expect(page.getByRole('img', {name: 'Backing cancellation off'})).toBeVisible();
 		await page.waitForFunction(() => 'speakerGraphReady' in window);
 		await page.evaluate(() => (window as unknown as { startBand: () => void }).startBand());
@@ -345,6 +354,18 @@ for (const mode of ['ear-training', 'lick-practice'])
 		expect(result.mixedSax).toBeGreaterThan(0.015);
 		expect(result.mixedBleed).toBeGreaterThan(0.008);
 		expect(result.bleed).toBeLessThan(0.015);
+		if (delayed) {
+			await page.goto('/diagnostics');
+			const [download] = await Promise.all([
+				page.waitForEvent('download'), page.getByRole('button', { name: 'Download measurements only' }).click()
+			]);
+			const report = JSON.parse(readFileSync(await download.path(), 'utf8'));
+			const active = report.checks.find((row: { result: string }) => row.result === 'active');
+			expect(active.check.recoveredDelaySamples / active.rate).toBeCloseTo(0.08, 2);
+			expect(active.check.offset / active.rate).toBeCloseTo(0.08, 2);
+			expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBe('1');
+			return;
+		}
 		if (mode === 'lick-practice') {
 			await page.goto('/diagnostics');
 			const [download] = await Promise.all([
