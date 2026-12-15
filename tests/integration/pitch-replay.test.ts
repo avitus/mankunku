@@ -5220,10 +5220,12 @@ describe('pitch replay regression: Cry on the Blue — a backing partial read on
 	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
 	const phrase: Phrase = json.phrase;
 	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	/** Score detected notes against the take's phrase, bleed filter off. */
 	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
 		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
 	}).chosen;
 
+	/** The three played notes, all hit, and nothing charged as an extra. */
 	function expectThreeNotes(detected: DetectedNote[]) {
 		expect(detected.map((n) => n.midi)).toEqual([72, 72, 74]);
 		const score = scoreOf(detected);
@@ -5327,10 +5329,15 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 	const phrase: Phrase = json.phrase;
 	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
 	const readings: PitchReading[] = json.detection.readings;
+	/** Score detected notes against the take's phrase, bleed filter off. */
 	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
 		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
 	}).chosen;
 
+	/**
+	 * Two of the three notes found and no extra charged: the missed repeat is
+	 * the only cost.
+	 */
 	function expectTwoNotesAndNoExtra(detected: DetectedNote[]) {
 		expect(detected.map((n) => n.midi)).toEqual([72, 74]);
 		const score = scoreOf(detected);
@@ -5375,6 +5382,7 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 	});
 
 	it('holds the evidence for the repeat: where the second C begins, less moves than before the slur', () => {
+		/** The readings from `from` up to `to` seconds. */
 		const at = (from: number, to: number) => readings.filter((r) => r.time >= from && r.time < to);
 		const steady = at(0.6, 0.9);
 		const level = steady.reduce((sum, r) => sum + r.rms, 0) / steady.length;
@@ -5383,6 +5391,10 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 		expect(tongue).toHaveLength(12);
 		expect(Math.min(...tongue.map((r) => r.rms)) / level).toBeGreaterThan(0.97);
 		expect(Math.min(...tongue.map((r) => r.shapeBreak ?? 1))).toBeGreaterThan(0.98);
+		/**
+		 * How far, in dB, the upper band's lowest frame sits under the highest of
+		 * the frames before.
+		 */
 		const upperDip = (frames: PitchReading[], before: PitchReading[]) =>
 			20 * Math.log10(Math.min(...frames.map((r) => r.upperRms ?? 1)) / Math.max(...before.map((r) => r.upperRms ?? 0)));
 		const atTongue = upperDip(tongue, at(0.8, 0.9));

@@ -25,6 +25,11 @@
 		let holdUntil = 0;
 		let lastBlocks = -1;
 		let lastAudio = 0;
+		/**
+		 * One animation frame: read the level, quiet once no new block has arrived
+		 * for `STALE_MS`, and touch state only when the lamp count or the peak hold
+		 * changes.
+		 */
 		const tick = (now: number) => {
 			const blocks = micBlocks();
 			if (blocks !== lastBlocks) {

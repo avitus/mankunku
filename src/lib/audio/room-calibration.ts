@@ -357,6 +357,12 @@ export async function calibrateRoom(
 
 		const graphReadyTime = ctx.currentTime;
 		let cueNumber = 0;
+		/**
+		 * Check the room model against one Listen cue, twice at most: capture the
+		 * speaker's return while the cue plays and switch the correction on only when
+		 * the capture verifies it. A cue that is too short, runs out of time or fails
+		 * leaves the correction bypassed, and nothing is sampled into Play.
+		 */
 		const verifyListen = async (startTime: number, seconds: number, phraseId?: string): Promise<void> => {
 			listen?.abort();
 			if (life.signal.aborted) return;

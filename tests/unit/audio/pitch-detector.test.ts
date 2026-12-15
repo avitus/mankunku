@@ -498,6 +498,10 @@ describe('createPitchDetector feeds an input-ceiling monitor', () => {
 	// The analyser hands back its newest fftSize samples on every frame, and
 	// frames overlap. The monitor must see each sample once: only what arrived
 	// since the frame before.
+	/**
+	 * A mock analyser whose buffer holds each sample's index and whose clock
+	 * the test moves.
+	 */
 	function analyserWithClock() {
 		const analyser = createMockAnalyser(48000) as unknown as {
 			fftSize: number;

@@ -392,6 +392,11 @@
 		}
 	}
 
+	/**
+	 * Open the microphone and start a pitch detector for this take, feeding the
+	 * page's one input-ceiling monitor. A run that has moved on by the time
+	 * either is ready starts nothing.
+	 */
 	async function startDetection(generation = playGeneration) {
 		if (!pitchModule || !captureModule) return;
 		if (!(await ensureMicCapture(generation)) || !currentRun(generation)) return;

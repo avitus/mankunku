@@ -84,6 +84,7 @@ function levelFrames(note: DetectedNote, readings: PitchReading[]): PitchReading
 	);
 }
 
+/** The loudest frame's level. */
 const peak = (frames: PitchReading[]): number => Math.max(...frames.map((r) => r.rms));
 
 /**

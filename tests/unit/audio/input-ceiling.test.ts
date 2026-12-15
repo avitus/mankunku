@@ -116,6 +116,7 @@ describe('createCeilingMonitor', () => {
 });
 
 describe('recorded takes', () => {
+	/** The monitor's verdict after hearing a whole recorded take. */
 	const verdict = (file: string) => {
 		const { channel, sampleRate } = loadWavFixture(`recordings/${file}.wav`);
 		const monitor = createCeilingMonitor(sampleRate);

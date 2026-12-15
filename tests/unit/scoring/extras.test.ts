@@ -133,6 +133,10 @@ describe('chargeableExtras — after the last note the player was paired with', 
 	// to 1.75 s and the player lets go of the F after 0.3 s.
 	const longLine = [makeNote(60, [0, 1]), makeNote(62, [1, 8]), makeNote(64, [1, 4]), makeNote(65, [3, 8], [1, 2])];
 
+	/**
+	 * The indices `chargeableExtras` charges when `extras` join the played
+	 * notes on the long line.
+	 */
 	function charged(extras: DetectedNote[], playedNotes: DetectedNote[] = played): number[] {
 		const detected = [...playedNotes, ...extras].sort((a, b) => a.onsetTime - b.onsetTime);
 		const pairedIdx = new Set(detected.map((d, i) => (playedNotes.includes(d) ? i : -1)).filter((i) => i >= 0));

@@ -12,6 +12,10 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+/**
+ * Stub the replay context, the Audio element and object URLs, and return
+ * them with a `play` that plays a blob of a given size.
+ */
 function setup() {
 	const controller = new AbortController();
 	const decoded = { duration: 4 };
@@ -34,6 +38,7 @@ function setup() {
 	vi.stubGlobal('Audio', audio);
 	const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:recording');
 	const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+	/** Play a recording of `size` bytes under the test's abort signal. */
 	const play = (size = 4000) => playRecordedTake(new Blob([new Uint8Array(size)]), controller.signal);
 	return { play, controller, ctx, decoded, bufferSource, mediaSource, element, audio, url, revoke };
 }

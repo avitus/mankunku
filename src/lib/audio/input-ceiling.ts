@@ -89,6 +89,7 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 	let sumSquares = 0;
 	let peak = 0;
 
+	/** The verdict as it stands, with the loud and at-ceiling time behind it. */
 	const state = (): InputCeiling => ({
 		atLimit,
 		share: loud > 0 ? ceiling / loud : 0,
@@ -96,6 +97,10 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 		ceilingSeconds: ceiling
 	});
 
+	/**
+	 * Close the filled block: move the level, add the block to the decaying loud
+	 * and ceiling totals when it is loud enough, and report a change of verdict.
+	 */
 	function closeBlock(): void {
 		const rms = Math.sqrt(sumSquares / blockSize);
 		const blockPeak = peak;
@@ -116,6 +121,7 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 	}
 
 	return {
+		/** Add samples to the open block, closing each block as it fills. */
 		push(samples) {
 			for (let i = 0; i < samples.length; i++) {
 				const v = samples[i];
@@ -128,6 +134,7 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 		state,
 		levelDb: () => (level > 0 ? 20 * Math.log10(level) : -Infinity),
 		blocks: () => seen,
+		/** Forget everything heard. Reports once when that clears the limit. */
 		reset() {
 			loud = 0;
 			ceiling = 0;

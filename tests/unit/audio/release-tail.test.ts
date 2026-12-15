@@ -23,9 +23,11 @@ import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from '$lib/audio/pitch-frame';
 
+/** A detected note, clear and in tune unless `extra` says otherwise. */
 const note = (midi: number, onsetTime: number, duration: number, extra: Partial<DetectedNote> = {}): DetectedNote =>
 	({ midi, cents: 0, onsetTime, duration, clarity: 0.95, ...extra });
 
+/** A dB value as an amplitude ratio. */
 const db = (value: number) => 10 ** (value / 20);
 
 /** Confident frames on one pitch, 60 a second, at a level that may move. */
@@ -42,6 +44,7 @@ function run(midi: number, from: number, to: number, rms: number | undefined | (
 /** A level that starts at `startDb` under 0.5 and falls 60 dB a second. */
 const decaying = (startDb: number) => (t: number) => 0.5 * db(startDb - 60 * t);
 
+/** The notes' MIDI numbers, in order. */
 const midis = (notes: DetectedNote[]) => notes.map((n) => n.midi);
 
 describe('dropReleaseTailNotes', () => {
@@ -75,6 +78,7 @@ describe('dropReleaseTailNotes', () => {
 	});
 
 	it('keeps a very soft note that blooms: a tail only falls', () => {
+		/** A level that rises 6 dB over its first 0.1 s, from 30 dB under 0.5, then holds. */
 		const bloom = (t: number) => 0.5 * db(-30 + Math.min(t, 0.1) * 60);
 		const detected = [note(74, 0, 1), note(72, 1, 1)];
 		const readings = [...run(74, 0, 1, 0.5), ...run(72, 1, 1.5, bloom)];

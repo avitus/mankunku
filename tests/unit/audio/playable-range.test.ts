@@ -27,6 +27,7 @@ import type { Phrase } from '$lib/types/music';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** A detected note, clear and in tune by default. */
 const note = (midi: number, onsetTime: number, duration: number, clarity = 0.95, cents = 0): DetectedNote =>
 	({ midi, cents, onsetTime, duration, clarity });
 
@@ -105,6 +106,7 @@ describe('2026-12-14 soprano takes, as saved', () => {
 	const TEMPO = 100;
 	const soprano = INSTRUMENTS['soprano-sax'];
 
+	/** A one-bar curated blues phrase in G holding these notes. */
 	function phrase(id: string, notes: Phrase['notes']): Phrase {
 		return {
 			id, name: id, timeSignature: [4, 4], key: 'G', notes, harmony: [],
@@ -193,6 +195,7 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 	// segmentation.
 	const RAW_ON_PURPOSE = ['src/lib/audio/record-transcription.ts', 'src/lib/diagnostics/recording-export.ts'];
 
+	/** Every `.ts` and `.svelte` file under a directory. */
 	function sources(dir: string): string[] {
 		return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
 			const path = join(dir, entry.name);

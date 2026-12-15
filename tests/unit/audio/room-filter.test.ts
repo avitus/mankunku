@@ -244,13 +244,18 @@ it('uses the calibrated gain when the opening biases the level estimate and both
 });
 
 describe('independently verified speaker delay recovery', () => {
+	/**
+	 * A seeded room: two correlated-noise speaker channels, a two-tap filter,
+	 * and a `capture` whose speaker return arrives late over room noise.
+	 */
 	function room(rate: number, seconds = 3) {
 		let seed = 89;
+		/** Seeded uniform noise in [-1, 1). */
 		const random = () => {
 			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 			return seed / 2147483648 - 1;
 		};
-		// Correlated noise gives a wide peak with many nearly identical adjacent samples.
+		/** Correlated noise gives a wide peak with many nearly identical adjacent samples. */
 		function channel() {
 			let previous = 0;
 			return Float32Array.from({length: Math.round(rate * seconds)}, () => previous = 0.96 * previous + 0.28 * random());
@@ -261,6 +266,7 @@ describe('independently verified speaker delay recovery', () => {
 		filter.left[first] = 0.45;
 		filter.right[first + 77] = 0.25;
 		const prediction = predictRoom(filter, left, right);
+		/** A microphone capture whose speaker return arrives `lag` frames late. */
 		function capture(lag: number): RoomSamples {
 			const mic = Float32Array.from(noise, (x, i) => (prediction[i - lag] ?? 0) + x * 0.23);
 			return {rate, left, right, mic};

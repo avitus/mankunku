@@ -219,8 +219,10 @@ export function validateRoom(samples: RoomSamples, filter: RoomFilter, start: nu
 	);
 }
 
-// Scores share one microphone window, so only the prediction needs normalizing
-// to rank the lags. Retain the curve to check for competing peaks on a retry.
+/**
+ * Scores share one microphone window, so only the prediction needs normalizing
+ * to rank the lags. Retain the curve to check for competing peaks on a retry.
+ */
 function alignmentPeak(mic: Float32Array, predicted: Float32Array, start: number, end: number, limit: number) {
 	const fft = new FFT(powerOfTwo(2 * (end - start)));
 	const x = spectrum(fft, predicted.subarray(start, end));
@@ -493,6 +495,11 @@ function recoverDelayedReturn(samples: RoomSamples, filter: RoomFilter, predicte
 	return { ...check, offset, broadbandOffset: lag + check.broadbandOffset, recoveredDelaySamples: lag };
 }
 
+/**
+ * Verify the room model against a capture: near the calibrated delay first,
+ * and when that check fails, once more for a stable later return
+ * (`recoverDelayedReturn`), which changes neither the taps nor the calibration.
+ */
 export function verifyRoom(samples: RoomSamples, filter: RoomFilter, session?: RoomSession, retryClosing = false): RoomVerification {
 	const predicted = predictRoom(filter, samples.left, samples.right);
 	const result = verifyNearCalibration(samples, filter, predicted, session, retryClosing);

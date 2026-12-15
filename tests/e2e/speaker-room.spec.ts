@@ -301,6 +301,11 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 				.first()
 		).toBeVisible({ timeout: 35_000 });
 		await page.evaluate(() => (window as unknown as { playNote: () => void }).playNote());
+		/**
+		 * The saved take: the level of the played 440 Hz note and of the 173 Hz
+		 * speaker bleed, in its scoring audio and in its mix. Null until a scored
+		 * take is stored.
+		 */
 		const take = () =>
 			page.evaluate(async (mode) => {
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {

@@ -17,6 +17,10 @@ async function routeMediaPlayback(element: HTMLMediaElement, prepare?: () => boo
 	attachMediaSource(context, element);
 }
 
+/**
+ * Make the element's one media source and connect it to the replay bus,
+ * each at most once for an element.
+ */
 function attachMediaSource(context: AudioContext, element: HTMLMediaElement): void {
 	if (!sources.has(element)) {
 		sources.set(element, context.createMediaElementSource(element));

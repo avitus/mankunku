@@ -28,12 +28,14 @@ interface Sounded { buffer?: { name: string }; detune: { value?: number } }
 function standIn(known: Record<string, unknown> = {}): unknown {
 	const held = new Map<string | symbol, unknown>(Object.entries(known));
 	return new Proxy(function () {}, {
+		/** Hand back the held value, making a stand-in for anything not yet asked for. */
 		get(_target, property) {
 			// Not a promise and not a primitive: awaiting or printing one stays inert.
 			if (property === 'then' || typeof property === 'symbol') return undefined;
 			if (!held.has(property)) held.set(property, standIn());
 			return held.get(property);
 		},
+		/** Keep whatever smplr assigns. */
 		set(_target, property, value) { held.set(property, value); return true; },
 		// A call makes a node (`createGain()`) or hands back something to chain on (`connect()`).
 		apply: () => standIn()

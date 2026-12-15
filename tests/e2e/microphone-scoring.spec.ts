@@ -55,6 +55,10 @@ for (const mode of ['ear-training', 'lick-practice']) test(`${mode}: keeps micro
 	await page.goto(`/${mode}`, { waitUntil: 'networkidle' });
 	if (mode === 'ear-training') await page.locator('[data-tour="play-button"]').click();
 	else await page.getByRole('button', { name: /start daily practice/i }).click();
+	/**
+	 * Read the saved take from IndexedDB and measure the bass and the played
+	 * note in its microphone audio and in its mix. Null until the take is stored.
+	 */
 	const readTake = () => page.evaluate(async () => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			const req = indexedDB.open('mankunku-audio:anon');
