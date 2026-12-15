@@ -3,7 +3,9 @@
 Firefox stores each IndexedDB value as a Snappy-compressed SpiderMonkey
 structured clone in `object_data.data`, with Blob payloads as separate
 files under `<db>.files/<fileId>` (ids in `object_data.file_ids`), or inline
-ArrayBuffers in the newer `bytes` record shape. The
+ArrayBuffers in the newer `bytes` record shape. A large value (from about
+1 MB) is itself moved to a side file, framed Snappy, named by a `file_ids`
+entry with a leading dot (`decode_external`). The
 record is `{ sessionId, blob, timestamp, metadata }` (audio-store.ts), and
 `metadata` is the RecordingMetadata snapshot: phrase, source, key, tempo,
 swing, the full saved Score (noteResults carry the expected notes),
@@ -223,10 +225,46 @@ def decode_record(blob: bytes) -> dict:
         return {"sessionId": sid, "metadata": md, "_fallback": str(e)}
 
 
+def unframe_snappy(raw: bytes) -> bytes:
+    """The payload of a Snappy framed stream. Chunk checksums are not checked:
+    Firefox's do not verify under cramjam's framed reader (it rejects the first
+    chunk of every side file), so each compressed chunk is opened as raw Snappy
+    past its four checksum bytes."""
+    out = bytearray()
+    p = 0
+    while p + 4 <= len(raw):
+        kind = raw[p]
+        n = int.from_bytes(raw[p + 1:p + 4], "little")
+        body = raw[p + 4:p + 4 + n]
+        p += 4 + n
+        if kind == 0x00:
+            out += bytes(cramjam.snappy.decompress_raw(body[4:]))
+        elif kind == 0x01:
+            out += body[4:]
+        elif kind == 0xFF or 0x80 <= kind <= 0xFE:
+            continue  # stream identifier, padding and other skippable chunks
+        else:
+            raise ValueError(f"unskippable Snappy chunk {kind:#x}")
+    return bytes(out)
+
+
+def decode_external(path: Path) -> dict:
+    """Parse a record Firefox stored outside the table: `object_data.data` is
+    an integer and the structured clone is the framed-Snappy file named by the
+    `file_ids` entry with a leading dot. Seen from about 1 MB, which is every
+    take with microphone audio longer than about eight seconds."""
+    r = Reader(unframe_snappy(path.read_bytes()))
+    _, t = r.peek_pair()
+    if t == SCTAG_HEADER:
+        r.pair()
+    return r.value()
+
+
 def load_records(idb_dir: Path, account: str | None = None):
     """Every object_data row of every *.sqlite in `idb_dir`, opened read-only, as
-    {"db": database name, "file": `<db>.files/<first file id>` or None, "rec":
-    decoded record}. A row that fails to decode is printed and skipped."""
+    {"db": database name, "file": `<db>.files/<first Blob file id>` or None,
+    "rec": decoded record}. A record stored in a side file (`decode_external`)
+    is read from it. A row that fails to decode is printed and skipped."""
     out = []
     for db in sorted(idb_dir.glob("*.sqlite")):
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -236,12 +274,14 @@ def load_records(idb_dir: Path, account: str | None = None):
             continue
         files_dir = db.with_suffix(".files")
         for key, file_ids, data in con.execute("select key, file_ids, data from object_data"):
+            ids = (file_ids or "").split()
+            own = next((i[1:] for i in ids if i.startswith(".")), None)
             try:
-                rec = decode_record(data)
+                rec = decode_external(files_dir / own) if isinstance(data, int) and own else decode_record(data)
             except Exception as e:
                 print(f"  decode failed in {name}: {e}")
                 continue
-            fid = (file_ids or "").split()[0] if file_ids else None
+            fid = next((i for i in ids if not i.startswith(".")), None)
             out.append({"db": name, "file": files_dir / fid if fid else None, "rec": rec})
         con.close()
     return out

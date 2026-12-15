@@ -357,6 +357,12 @@ export async function calibrateRoom(
 
 		const graphReadyTime = ctx.currentTime;
 		let cueNumber = 0;
+		/**
+		 * Check the room model against one Listen cue, twice at most: capture the
+		 * speaker's return while the cue plays and switch the correction on only when
+		 * the capture verifies it. A cue that is too short, runs out of time or fails
+		 * leaves the correction bypassed, and nothing is sampled into Play.
+		 */
 		const verifyListen = async (startTime: number, seconds: number, phraseId?: string): Promise<void> => {
 			listen?.abort();
 			if (life.signal.aborted) return;
@@ -418,7 +424,9 @@ export async function calibrateRoom(
 					delay.delayTime.value = (firstTap + check.offset) / ctx.sampleRate;
 					enable(check.gain);
 					log('active');
-					if (samples) learn(samples, check.offset, !!captureAudio);
+					// A clock jump is local to this graph. Keep it out of the tap learner,
+					// whose training windows assume the original ±20 ms alignment.
+					if (samples && check.recoveredDelaySamples === undefined) learn(samples, check.offset, !!captureAudio);
 					return;
 				}
 			} catch (error) {

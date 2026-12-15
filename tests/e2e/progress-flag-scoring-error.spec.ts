@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
+import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 
 /**
@@ -111,7 +112,7 @@ async function seedRecording(page: Page, uid: string, microphone = false) {
 				wav.setInt16(44 + i * 2, Math.round(0.5 * 0x7fff * Math.sin((2 * Math.PI * 146.83 * i) / rate)), true);
 			}
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				const req = indexedDB.open(`mankunku-audio:${uid}`, 1);
+				const req = indexedDB.open(`mankunku-audio:${uid}`);
 				req.onupgradeneeded = () => {
 					if (!req.result.objectStoreNames.contains('recordings')) {
 						req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
@@ -251,4 +252,63 @@ test.describe('progress — Flag Scoring Error is admin-only', () => {
 		await expect(page.getByRole('button', { name: 'Play Lick' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Flag Scoring Error' })).toHaveCount(0);
 	});
+});
+
+
+test('Progress replays short recordings twice without a media element', async ({ signedInPage: page, testUser }) => {
+	requireRealtimeAudio(page);
+	await seedSession(page);
+	await seedRecording(page, testUser.id);
+	await page.addInitScript(seconds => {
+		const observed = { starts: 0, elements: 0 };
+		Object.assign(window, { observed });
+		const start = AudioBufferSourceNode.prototype.start;
+		AudioBufferSourceNode.prototype.start = function (...args) {
+			if (this.buffer && Math.abs(this.buffer.duration - seconds) < 0.01) observed.starts++;
+			return start.apply(this, args);
+		};
+		const create = AudioContext.prototype.createMediaElementSource;
+		AudioContext.prototype.createMediaElementSource = function (element) {
+			observed.elements++;
+			return create.call(this, element);
+		};
+		// A started source proves nothing about what reached the speakers.
+		// Meter whatever is connected to the output and count the 40 ms
+		// windows that carry signal: the seeded take sounds for one second.
+		const output = { soundingWindows: 0 };
+		Object.assign(window, { output });
+		const meters = new WeakMap<BaseAudioContext, AnalyserNode>();
+		const connect = AudioNode.prototype.connect;
+		AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode | AudioParam, ...ports: number[]) {
+			if (to instanceof AudioDestinationNode) {
+				let meter = meters.get(this.context);
+				if (!meter) {
+					const created = this.context.createAnalyser();
+					meters.set(this.context, meter = created);
+					const data = new Float32Array(created.fftSize);
+					setInterval(() => {
+						created.getFloatTimeDomainData(data);
+						if (data.some(sample => Math.abs(sample) > 0.02)) output.soundingWindows++;
+					}, 40);
+				}
+				Reflect.apply(connect, this, [meter]);
+			}
+			return Reflect.apply(connect, this, [to, ...ports]);
+		} as typeof connect;
+	}, BLOB_SECONDS);
+	await page.goto('/progress');
+	await expandSession(page);
+	const play = page.getByRole('button', {name: 'Play Recording'});
+	for (let i = 1; i <= 2; i++) {
+		await play.click();
+		await expect.poll(() => page.evaluate(() => (window as Window & {observed?: unknown}).observed))
+			.toEqual({ starts: i, elements: 0 });
+		if (i === 1) await page.getByRole('button', {name: 'Stop', exact: true}).click();
+		await expect(play).toBeVisible();
+	}
+	// The second replay runs to its end, through the take's one-second tone.
+	await expect.poll(
+		() => page.evaluate(() => (window as Window & { output?: { soundingWindows: number } }).output!.soundingWindows),
+		{ timeout: 15_000 }
+	).toBeGreaterThanOrEqual(10);
 });

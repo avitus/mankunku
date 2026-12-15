@@ -140,6 +140,20 @@ If yes to all three, the filter drops the note as bleed. If your clarity is high
 
 The filter is conservative on purpose. False positives (dropping notes you actually played) are worse than false negatives (keeping a few bleed notes), so the threshold is biased toward keeping ambiguous notes.
 
+### Notes below the horn
+
+One check needs no backing schedule at all. A saxophone has no fingering below its written B♭3, so on a saxophone any detected note under that pitch is dropped before scoring (`src/lib/audio/playable-range.ts`, 2026-12-14). The pitch tracker listens from 80 Hz for every instrument, and a soprano starts at 208 Hz, so more than an octave of the bass register was being heard on a horn that cannot play it. When you let go of the last note a little early and the band plays on, the tracker can read something of the band down there as a confident note, and that note used to count as an extra you played. The rule covers only the three saxophones: a trumpet and a trombone have pedal tones, a flute may have a B foot, a guitar a dropped string, and a voice has no fixed floor. There is no check at the top, where altissimo is yours to find.
+
+### The microphone meter
+
+Beside the status lamp on the ear-training and lick-practice screens there is a small row of twelve lamps marked MIC. It shows the level coming in while the app is listening. The lamps light in the page's colour, the last two before the top turn brass, and the top one lights only within a decibel of the most the microphone can deliver.
+
+If you spend more than a moment up there, the top lamp and a small lamp beside the meter turn red and a line appears: *Mic at its limit · Lower the input level or step back*. This matters more than it sounds. A microphone at its limit flattens everything you do above that level, and light tonguing is the first thing to go: two tongued notes can reach the app as one long one. Many built-in and webcam microphones turn themselves down when a horn is loud, so the signal is not distorted, just squashed. Step back, point the bell away from the microphone, or lower the input level in your computer's sound settings until the red lamp goes out. It clears on its own after about half a minute of playing with room above.
+
+### Notes read on a release
+
+A second check works on any instrument. When you let go of a note, its tail fades through the level of whatever the speakers are putting into the microphone. If the fading note happens to be a harmonic of something in the backing (a D over a bass line whose overtones include a G, say), the two can read for a tenth of a second as one clear note: the low one. So a detected note is dropped when three things are all true (`src/lib/audio/release-tail.ts`, 2026-12-14): it begins within half a second of the last moment of the note before it, its loudest moment is more than 20 dB under that note's, and it never gets louder than it began. A tail only fades; a soft note you played has an attack of its own. Across the recorded takes the test suite keeps, the steepest step down anyone actually played is 13 dB, and this artefact is 26 dB down or more.
+
 When a backing-track schedule is available, practice scores the filtered notes. Ear Training applies this to both the live score and the saved microphone replay. Exact-phrase scoring retains both scores for the diagnostics comparison. Tune Practice also filters backing notes before recognizing licks in Freestyle.
 
 ### Metronome and backing-track bleed

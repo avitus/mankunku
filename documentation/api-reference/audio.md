@@ -242,6 +242,11 @@ Stops the tracks belonging to this capture, releases its speaker-correction grap
 
 `segmentPerformance` takes a window of pitch readings, attack times, bleed evidence and duration on a common clock. Practice, transcription and diagnostic replay share onset resolution, re-articulation detection and note segmentation. Record-a-lick uses the reed-reset callback and applies its tempo-dependent ghost-note rule after segmentation. Each practice mode retains its own window and score policy. If the backing filter keeps every note, the scoring pipeline reuses the checked score for both diagnostic fields.
 
+After segmentation `segmentPerformance` applies two note-level drops, in this order, and returns what each removed beside `detected`:
+
+- `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
+- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it (a note the first drop removed is never that reference), peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level. A release-tail note under the horn is reported as `unplayable` when the caller passes `instrument`.
+
 ## capture-window.ts
 
 Pure trims for pre-armed captures. Both flows arm the detectors *before* the user's entrance — a capture triggered by its own first note can never hold that note's attack, because the trigger (a confident pitch reading) needs most of an analyser window (~93 ms) of the note first — and then discard the lead-in afterwards. Two counterparts, one per entrance style:
@@ -1156,11 +1161,11 @@ Return the most recent backing-track schedules (newest first). Default and inter
 
 Load the shared bass + comp instruments. `instrumentType` is `'piano'` (default) or `'organ'`. Bass is loaded once and reused; comp is re-loaded only when the type changes. Safe to call concurrently — an internal load-id guards against stale loads overwriting newer ones.
 
-`options.bassRange` and `options.compRange` are `'full'` (default) or `'generated'`. Only the Musicality listening desk passes `'generated'`: its band stays in one register, so the bass loads the recordings for MIDI 28–55 and the piano the files MIDI 45–84 play from (`GENERATED_PIANO_NOTES`, 108 of 226 files, 252 MiB of decoded audio in place of 492). Inside the range each key plays the same file, pitch and velocity layer as the whole bank; a note past either end plays the nearest loaded file retuned. A `'full'` request replaces a trimmed piano, and a whole piano serves a later `'generated'` request. The organ bank is never trimmed.
+`options.bassRange` and `options.compRange` are `'full'` (default) or `'generated'`. Only the Musicality listening desk passes `'generated'`: its band stays in one register, so the bass loads the recordings for MIDI 28–55 and the keyboard the files MIDI 45–84 play from (`GENERATED_COMP_NOTES`): 108 of the piano's 226 files (252 MiB of decoded audio in place of 492), or 40 of the organ's 88. Inside the range each key plays the same file, pitch and velocity layer as the whole bank; a note past either end plays the nearest loaded file retuned. A `'full'` request replaces a trimmed keyboard, and a whole one serves a later `'generated'` request.
 
 ### `isBackingLoaded(range?): boolean`
 
-Returns `true` when both bass and comp are loaded. With no argument that means the whole banks: it stays `false` while only the listening desk's bass or trimmed piano is loaded. `'generated'` accepts either.
+Returns `true` when both bass and comp are loaded. With no argument that means the whole banks: it stays `false` while only the listening desk's bass or trimmed keyboard is loaded. `'generated'` accepts either.
 
 ### `scheduleBackingTrack(phrase, options, tickOffset, loop?, isStillCurrent?): Promise<void>`
 

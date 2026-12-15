@@ -15,6 +15,7 @@ import {
 	type OctaveStabilizer,
 	type PitchReading
 } from './pitch-frame';
+import type { CeilingMonitor } from './input-ceiling';
 import { resolveRepeatedOctaveAttacks } from './repeated-octave-attacks';
 
 export type { PitchReading } from './pitch-frame';
@@ -56,6 +57,18 @@ export interface PitchDetectorHandle {
 	resetOctaveStateAt: (time: number) => void;
 }
 
+export interface PitchDetectorOptions {
+	/**
+	 * A monitor for the microphone sitting at its limit (input-ceiling.ts).
+	 * The page owns it, so it outlives a detector made per take. The detector
+	 * hands it each sample once: an analyser returns its newest `fftSize`
+	 * samples on every frame and frames overlap, so only what arrived since
+	 * the frame before is pushed (the whole window after a stall longer than
+	 * it, nothing on the first frame).
+	 */
+	inputCeiling?: CeilingMonitor;
+}
+
 /**
  * Create a pitch detector bound to an AnalyserNode.
  *
@@ -65,7 +78,8 @@ export interface PitchDetectorHandle {
  */
 export async function createPitchDetector(
 	analyser: AnalyserNode,
-	onPitch: (reading: PitchReading | null, rawClarity: number) => void
+	onPitch: (reading: PitchReading | null, rawClarity: number) => void,
+	options: PitchDetectorOptions = {}
 ): Promise<PitchDetectorHandle> {
 	const Pitchy = await loadPitchy();
 
@@ -81,6 +95,8 @@ export async function createPitchDetector(
 	let recordingStartTime = 0;
 	let stabilizer: OctaveStabilizer = createOctaveStabilizer();
 	let pendingReset = false;
+	/** Context time of the last analysed frame, for `inputCeiling`; null before the first. */
+	let lastFrameTime: number | null = null;
 
 	/**
 	 * One rAF tick: apply a queued stabilizer reset, analyse the analyser's
@@ -96,7 +112,15 @@ export async function createPitchDetector(
 		}
 
 		analyser.getFloatTimeDomainData(buffer);
-		const time = analyser.context.currentTime - recordingStartTime;
+		const now = analyser.context.currentTime;
+		const time = now - recordingStartTime;
+		if (options.inputCeiling) {
+			if (lastFrameTime !== null) {
+				const fresh = Math.min(bufferSize, Math.max(0, Math.round((now - lastFrameTime) * sampleRate)));
+				if (fresh > 0) options.inputCeiling.push(buffer.subarray(bufferSize - fresh));
+			}
+			lastFrameTime = now;
+		}
 
 		// `time` is read AFTER getFloatTimeDomainData, so the analyser's window
 		// is the fftSize samples ENDING at it — unlike replay, which timestamps
@@ -127,6 +151,7 @@ export async function createPitchDetector(
 			weakReadings.length = 0;
 			stabilizer.reset();
 			pendingReset = false;
+			lastFrameTime = null;
 			detect();
 		},
 		stop() {

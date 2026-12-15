@@ -15,7 +15,7 @@ import type { BackingTrackSchedule } from './backing-track-schedule';
 const DEFAULT_CLARITY_FLOOR = 0.88;
 
 /** Clarity above which a note is always kept, even if it matches the backing track. */
-const CLARITY_CEILING = 0.92;
+export const CLARITY_CEILING = 0.92;
 
 /** If a detected onset lands within this window of a backing note start, it's suspect. */
 const ONSET_COINCIDENCE_WINDOW = 0.05;

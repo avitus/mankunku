@@ -7,6 +7,9 @@
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
 	import { goto } from '$app/navigation';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
+	import MicMeter from '$lib/components/practice/MicMeter.svelte';
+	import MicLimitCaption from '$lib/components/practice/MicLimitCaption.svelte';
+	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
 	import ExtraDetections from '$lib/components/practice/ExtraDetections.svelte';
 	import { extraDetections, reportNoteName, type ExtraDetection } from '$lib/ui/extra-detections';
 	import KeyProgressRing from '$lib/components/lick-practice/KeyProgressRing.svelte';
@@ -565,7 +568,8 @@
 			micCapture.analyser,
 			() => {
 				/* no-op — session page polls readings itself */
-			}
+			},
+			{ inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate) }
 		);
 		// Teardown during creation has already released the capture; a
 		// detector that was never started has nothing to stop — just don't
@@ -589,6 +593,8 @@
 	async function initializeSession() {
 		if (!playback) return;
 		const generation = ++setupGeneration;
+		// A new session starts with a clear meter, whatever the last one heard.
+		resetMicInput();
 
 		// Build the first lick's key stack NOW, before the mic, worklet, samples
 		// and detector below. The rows are plan state, not audio state, and the
@@ -1364,7 +1370,8 @@
 			duration: recordingDuration,
 			workletOnsets,
 			bleedOnsets,
-			weakReadings: rebasedWeak
+			weakReadings: rebasedWeak,
+			instrument
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
@@ -2206,7 +2213,12 @@
 			totalKeys={currentItem.keys.length}
 			{substitutionLabel}
 			statusLabel={rampStatusLabel}
-		/>
+		>
+			{#snippet aside()}
+				<MicMeter />
+				<MicLimitCaption />
+			{/snippet}
+		</LickHeader>
 
 		<div class="session-workspace">
 		<div class="session-music" style="--key-stack-min-height: {KEY_STACK_MIN_HEIGHT}px;">

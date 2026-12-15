@@ -1,5 +1,8 @@
 import { findReArticulations, resolveOnsets, segmentNotes } from './note-segmenter';
+import { dropReleaseTailNotes } from './release-tail';
+import { dropUnplayableNotes } from './playable-range';
 import type { PitchReading } from './pitch-frame';
+import type { InstrumentConfig } from '$lib/types/instruments';
 
 interface PerformanceWindow {
 	readings: PitchReading[];
@@ -8,16 +11,36 @@ interface PerformanceWindow {
 	bleedOnsets?: number[];
 	duration: number;
 	onReedReset?: (time: number) => void;
+	/**
+	 * The player's instrument. Every path that SCORES a take passes it, so a
+	 * note below a mechanical floor (playable-range.ts) never reaches the
+	 * scorer; `unplayable` reports what was dropped. Omitted, nothing is
+	 * dropped: transcription and raw diagnostics keep every note.
+	 */
+	instrument?: Pick<InstrumentConfig, 'concertRangeLow' | 'mechanicalFloor'>;
 }
 
-/** Segment a performance after its caller has aligned all evidence to the same window. */
-export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset }: PerformanceWindow) {
+/**
+ * Segment a performance after its caller has aligned all evidence to the same window.
+ * `detected` holds the notes to score; `unplayable` (playable-range.ts, with
+ * `instrument`) and `releaseTail` (release-tail.ts, always) hold what was
+ * dropped, in that order: a release-tail note below the horn is reported as
+ * unplayable.
+ */
+export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument }: PerformanceWindow) {
 	const baseOnsets = resolveOnsets(workletOnsets, readings);
 	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, onReedReset);
 	const resolvedOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-	const detected = segmentNotes(
+	const segmented = segmentNotes(
 		readings, resolvedOnsets, duration, undefined, undefined, undefined,
 		workletOnsets, bleedOnsets, articulationOnsets, weakReadings
 	);
-	return { detected, articulationOnsets, resolvedOnsets };
+	// The range gate first: the tail rule measures each note against the note
+	// kept before it, and a note the horn cannot sound is not a played note to
+	// measure against. A soft played note after one was dropped as its tail.
+	const { kept: playable, dropped: unplayable } = instrument
+		? dropUnplayableNotes(segmented, instrument)
+		: { kept: segmented, dropped: [] };
+	const { kept: detected, dropped: releaseTail } = dropReleaseTailNotes(playable, readings);
+	return { detected, releaseTail, unplayable, articulationOnsets, resolvedOnsets };
 }

@@ -35,7 +35,8 @@ import { getActiveUid } from './namespace';
  */
 const DB_NAME_BASE = 'mankunku-audio';
 const STORE_NAME = 'recordings';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const TIMESTAMP_INDEX = 'timestamp';
 /**
  * Deliberately its OWN number, not derived from MAX_SESSIONS.
  *
@@ -55,18 +56,78 @@ function dbNameFor(uid: string): string {
 	return `${DB_NAME_BASE}:${uid}`;
 }
 
-/** Open a database by exact name, creating the store on first use. */
+/**
+ * How long a caller waits for the database to open.
+ *
+ * The first open after the version-2 release upgrades the database, and an
+ * upgrade waits until every other connection to it has closed. Every build
+ * closes its connection when an operation ends, so the wait is the length of
+ * one operation in the other tab. A tab suspended in the middle of one never
+ * closes, and the open then never answered: `saveRecording` did not reach its
+ * cloud upload, ear training did not reach its replay score, and a reset or
+ * an account deletion never finished (CodeRabbit on release PR #327).
+ *
+ * Every open has the deadline, whether or not it hears `blocked`. IndexedDB
+ * tells only the request that is blocked; an open made meanwhile, in this tab
+ * or a third one, queues behind it and is told nothing.
+ */
+export const OPEN_WAIT_MS = 3000;
+
+/**
+ * Databases this tab is upgrading right now. Building the index reads every
+ * stored take, which on a full store can outlast `OPEN_WAIT_MS` with nobody
+ * in the way. The database is then busy, not blocked, so the deadline does
+ * not run against the upgrade or against the opens queued behind it here.
+ */
+const upgrading = new Set<string>();
+
+/**
+ * Open a recordings database at the current version. IndexedDB populates the
+ * timestamp index for existing v1 recordings on upgrade. Rejects when the
+ * database has not opened within `OPEN_WAIT_MS`, not counting this tab's own
+ * upgrade (`upgrading`). The request cannot be cancelled: it is left to
+ * finish by itself, and its connection is closed when it does.
+ */
 function openRawDb(name: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const request = indexedDB.open(name, DB_VERSION);
-		request.onupgradeneeded = () => {
-			const db = request.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) {
-				db.createObjectStore(STORE_NAME, { keyPath: 'sessionId' });
-			}
+		let abandoned = false;
+		let upgradingHere = false;
+		let deadline: ReturnType<typeof setTimeout>;
+		/** Start the caller's wait, and start it again while this tab's own upgrade is at work. */
+		const wait = (): void => {
+			deadline = setTimeout(() => {
+				if (upgrading.has(name)) return wait();
+				abandoned = true;
+				reject(new Error('The recordings database did not open in time: another tab is upgrading or holding it'));
+			}, OPEN_WAIT_MS);
 		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
+		wait();
+		/** The request has answered: stop its wait and end the upgrade it ran. */
+		const settle = (): void => {
+			clearTimeout(deadline);
+			if (upgradingHere) upgrading.delete(name);
+		};
+		request.onupgradeneeded = () => {
+			upgradingHere = true;
+			upgrading.add(name);
+			const db = request.result;
+			const store = db.objectStoreNames.contains(STORE_NAME)
+				? request.transaction!.objectStore(STORE_NAME)
+				: db.createObjectStore(STORE_NAME, { keyPath: 'sessionId' });
+			store.createIndex(TIMESTAMP_INDEX, 'timestamp');
+		};
+		request.onsuccess = () => {
+			settle();
+			// Nobody is waiting for an abandoned open. Left open, its
+			// connection would block the next upgrade or deletion in turn.
+			if (abandoned) request.result.close();
+			else resolve(request.result);
+		};
+		request.onerror = () => {
+			settle();
+			reject(request.error);
+		};
 	});
 }
 
@@ -189,6 +250,15 @@ export interface SaveRecordingOptions {
 	userId?: string;
 }
 
+/**
+ * How many times each database has been cleared in this tab. A save reads it
+ * when it starts and again, with no await between, before it writes: its open
+ * can be first in the queue and its write still come after a clear, because it
+ * reads the take's bytes in between. A reset that had reported success then
+ * had the take stored after it (CodeRabbit on release PR #327).
+ */
+const clears = new Map<string, number>();
+
 async function openDb(uid?: string): Promise<IDBDatabase> {
 	const targetUid = uid ?? getActiveUid();
 	return openRawDb(dbNameFor(targetUid));
@@ -234,6 +304,12 @@ function recordingSummaries(store: IDBObjectStore): Promise<RecordingSummary[]> 
  * bucket `recordings` in a fire-and-forget manner (the upload never blocks
  * the function return and failures are logged but not thrown).
  *
+ * When the database does not open within `OPEN_WAIT_MS` (another tab is in
+ * the way of its upgrade), the take is not stored locally, as with any other
+ * local failure, and the upload goes ahead. The write is not kept waiting
+ * past its caller: a write that landed late could put a take back after a
+ * reset or a deletion had erased it.
+ *
  * Metadata is persisted locally only — cloud-restored recordings re-hydrate
  * with `metadata: null`.
  */
@@ -247,16 +323,23 @@ export async function saveRecording(
 	// The local IndexedDB write is best-effort and MUST NOT throw: a quota /
 	// private-mode failure should neither lose the take (the cloud upload below
 	// still runs) nor short-circuit the caller's authoritative post-hoc rescore.
+	// Pick the destination first: the active account is read here, and it
+	// can change while the bytes are read. The take belongs to the account
+	// that recorded it.
+	const name = dbNameFor(getActiveUid());
+	const clearsAtStart = clears.get(name) ?? 0;
+	/** A clear of this database has started since the take was handed over. */
+	const cleared = (): boolean => (clears.get(name) ?? 0) !== clearsAtStart;
 	try {
-		// Pick the destination first: `openDb` reads the active account when
-		// it is called, and that account can change while the bytes are read.
-		// The take belongs to the account that recorded it.
-		const db = await openDb();
+		const db = await openRawDb(name);
 		try {
 			// Read the bytes before the transaction opens: an await on anything
 			// but an IDB request inside it lets the transaction auto-commit.
 			const bytes = await blob.arrayBuffer();
 			const scoringBytes = await scoringBlob?.arrayBuffer();
+			// The clear erased this take, whichever of the two reaches the
+			// store first. No await from here to the transaction.
+			if (cleared()) return;
 			const transaction = db.transaction(STORE_NAME, 'readwrite');
 			const store = transaction.objectStore(STORE_NAME);
 			// JSON round-trip strips Svelte 5 $state proxies that structuredClone
@@ -273,12 +356,12 @@ export async function saveRecording(
 			};
 			store.put(record);
 
-			if (await idbReq(store.count()) > MAX_RECORDINGS) {
-				const all = await recordingSummaries(store);
-				all.sort((a: { timestamp: number }, b: { timestamp: number }) => a.timestamp - b.timestamp);
-				for (let i = 0; i < all.length - MAX_RECORDINGS; i++) {
-					store.delete(all[i].sessionId);
-				}
+			const surplus = await idbReq(store.count()) - MAX_RECORDINGS;
+			if (surplus > 0) {
+				// Read only the excess primary keys. Equal timestamps sort by
+				// sessionId, preserving the old tie-break without loading audio.
+				const oldest = await idbReq(store.index(TIMESTAMP_INDEX).getAllKeys(undefined, surplus));
+				for (const id of oldest) store.delete(id);
 			}
 
 			await idbTx(transaction);
@@ -291,7 +374,9 @@ export async function saveRecording(
 
 	// Cloud upload — runs independently of the local save so an IDB failure
 	// doesn't lose the recording when the user is online and authenticated.
-	if (supabase && userId) {
+	// Not for a take a clear erased: both callers of a clear, the practice
+	// reset and account deletion, delete the cloud copies too.
+	if (supabase && userId && !cleared()) {
 		const path = `${userId}/${sessionId}.webm`;
 		supabase.storage
 			.from('recordings')
@@ -532,9 +617,16 @@ export async function deleteRecording(
 	}
 }
 
-/** Delete all recordings for a user (defaults to the active user's DB). */
+/**
+ * Delete all recordings for a user (defaults to the active user's DB), with
+ * any take of theirs this tab is still saving (`clears`). A save in flight in
+ * another tab is not covered and can land after the clear.
+ */
 export async function clearAllRecordings(uid?: string): Promise<void> {
-	const db = await openDb(uid);
+	const name = dbNameFor(uid ?? getActiveUid());
+	// Before the open: a save already waiting for the database must see it.
+	clears.set(name, (clears.get(name) ?? 0) + 1);
+	const db = await openRawDb(name);
 	try {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
 		transaction.objectStore(STORE_NAME).clear();

@@ -344,7 +344,7 @@ test.describe('lick-practice session flow', () => {
 		const readTakes = () =>
 			page.evaluate(async () => {
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {
-					const req = indexedDB.open('mankunku-audio:anon', 1);
+					const req = indexedDB.open('mankunku-audio:anon');
 					req.onupgradeneeded = () => {
 						if (!req.result.objectStoreNames.contains('recordings')) {
 							req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
@@ -380,7 +380,7 @@ test.describe('lick-practice session flow', () => {
 		const timing = await page.evaluate(async (id) => {
 			if (!id) return null;
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				const req = indexedDB.open('mankunku-audio:anon', 1);
+				const req = indexedDB.open('mankunku-audio:anon');
 				req.onsuccess = () => resolve(req.result);
 				req.onerror = () => reject(req.error);
 			});

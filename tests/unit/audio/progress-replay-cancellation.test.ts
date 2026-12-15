@@ -13,30 +13,29 @@ function routeFunction(name: string) {
 
 /** Execute the route's actual handler with controlled asynchronous dependencies. */
 function handler() {
- const code = routeFunction('toggleAudio');
+ const code = routeFunction('stopRecordingPlayback') + '\n' + routeFunction('toggleAudio');
  let release!: () => void;
  const stopping = new Promise<void>(resolve => { release = resolve; });
  const getRecording = vi.fn(async () => new Blob(['audio']));
- const play = vi.fn(async () => {});
+ const play = vi.fn(async (_blob: Blob, _signal: AbortSignal) => {});
  const context = {
   playingLickSessionId: 'lick', playingSessionId: null as string | null, replayGeneration: 0,
-  audioUrl: null, audioElement: null, supabase: undefined, page: { data: {} },
+  AbortController, recordingPlayback: undefined as AbortController | undefined, supabase: undefined, page: { data: {} },
   console: { error: vi.fn() },
-  stopRecordingPlayback() { context.replayGeneration++; context.playingSessionId = null; },
   stopLickPlayback: () => stopping,
   require: () => ({ getRecording }),
-  URL: { createObjectURL: vi.fn(() => 'blob:take'), revokeObjectURL: vi.fn() },
-  Audio: class { play = play; },
-  connectMediaPlayback: async () => {}, disconnectMediaPlayback: vi.fn()
+  playRecordedTake: play
  };
- const toggle = runInNewContext(`${code}\ntoggleAudio`, context) as (id: string) => Promise<void>;
- return { context, toggle, release, getRecording, play };
+ const { toggleAudio: toggle, stopRecordingPlayback: stop } = runInNewContext(
+  `${code}\n({toggleAudio, stopRecordingPlayback})`, context
+ ) as {toggleAudio(id: string): Promise<void>; stopRecordingPlayback(): void};
+ return { context, toggle, stop, release, getRecording, play };
 }
 
 it('cancels a recording request when teardown occurs during lick shutdown', async () => {
  const h = handler();
  const pending = h.toggle('recording');
- h.context.replayGeneration++; // onDestroy invalidates the pending request.
+ h.stop(); // onDestroy cancels the pending request.
  h.release();
  await pending;
  expect(h.getRecording).not.toHaveBeenCalled();
@@ -53,8 +52,42 @@ it('only starts the newest request after overlapping lick shutdowns', async () =
  expect(h.getRecording).toHaveBeenCalledTimes(1);
  expect(h.getRecording).toHaveBeenCalledWith('second', undefined, undefined);
  expect(h.play).toHaveBeenCalledOnce();
- expect(h.context.playingSessionId).toBe('second');
+ expect(h.context.playingSessionId).toBeNull(); // Playback finished.
  expect(h.context.console.error).not.toHaveBeenCalled();
+});
+
+it('stops a pending recording load on a second click', async () => {
+ const h = handler();
+ h.release();
+ let finish!: (blob: Blob) => void;
+ h.getRecording.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+ const pending = h.toggle('first');
+ await vi.waitFor(() => expect(h.getRecording).toHaveBeenCalledOnce());
+ await h.toggle('first');
+ finish(new Blob(['take']));
+ await pending;
+ expect(h.play).not.toHaveBeenCalled();
+ expect(h.context.playingSessionId).toBeNull();
+});
+
+it('a late completion cannot clear the replacement take', async () => {
+ const h = handler();
+ h.release();
+ const ends: (() => void)[] = [];
+ h.play.mockImplementation(() => new Promise(resolve => ends.push(resolve)));
+ const first = h.toggle('first');
+ await vi.waitFor(() => expect(ends).toHaveLength(1));
+ const second = h.toggle('second');
+ await vi.waitFor(() => expect(ends).toHaveLength(2));
+ expect(h.play.mock.calls[0][1].aborted).toBe(true);
+ ends[0]();
+ await first;
+ expect(h.context.playingSessionId).toBe('second');
+ h.stop();
+ expect(h.play.mock.calls[1][1].aborted).toBe(true);
+ ends[1]();
+ await second;
+ expect(h.context.playingSessionId).toBeNull();
 });
 
 it('restores the saved register for export and only uses playable shifts for replay', () => {

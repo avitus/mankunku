@@ -3,6 +3,8 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { LEVEL_SIGNAL_MS, levelFireworks } from '$lib/ui/level-fireworks';
 	import SpeakerLed from './SpeakerLed.svelte';
+	import MicMeter from './MicMeter.svelte';
+	import MicLimitCaption from './MicLimitCaption.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import TuningNotice from '$lib/components/practice/TuningNotice.svelte';
 	import type { TuningAlert } from '$lib/scoring/tuning';
@@ -63,8 +65,12 @@
 		<StudioPanel id="ear-response" number="01" title="Call & response" domain="ear-training">
 			<div class="status-strip">
 				<div class="phase" data-phase={phase} data-tour="status-text" role="status" aria-atomic="true"><i aria-hidden="true"></i>{phaseLabel}</div>
-				<span class="cancellation"><SpeakerLed /></span>
+				<span class="slot mic"><MicMeter /></span>
+				<span class="slot cancellation"><SpeakerLed /></span>
 			</div>
+			<!-- Under the status strip, clear of the transport: one line while the
+			     microphone is at its limit, its box reserved either way. -->
+			<div class="mic-caption"><MicLimitCaption /></div>
 			<div class="transport-row">
 				<div class="transport">
 					<!-- A second click before the label repaints still requests the displayed action. -->
@@ -150,7 +156,9 @@
 	.session-time { margin-left: auto; text-align: right; min-width: 100px; }
 	.session-time [role='timer'] { display: block; font: 24px/1.2 var(--font-display); font-variant-numeric: tabular-nums; margin-top: 6px; }
 	.status-strip { position: absolute; right: 30px; top: 22px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--studio-well); border: 1px solid color-mix(in srgb, var(--studio-text) 10%, transparent); border-radius: 4px; box-shadow: inset 0 2px 5px #0002; }
-	.cancellation { display: inline-flex; align-items: center; height: 14px; padding-inline-start: 8px; border-inline-start: 1px solid var(--studio-border); }
+	.slot { display: inline-flex; align-items: center; height: 14px; padding-inline-start: 8px; border-inline-start: 1px solid var(--studio-border); }
+	.mic-caption { position: absolute; right: 30px; top: 58px; max-width: min(320px, 60%); }
+	@media (max-width: 900px) { .mic-caption { right: 24px; } }
 	.phase { display: flex; align-items: center; gap: 8px; min-width: 72px; color: var(--studio-muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
 	.phase i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 	.phase[data-phase='listen'] { color: color-mix(in srgb, var(--color-phase-listen) 55%, var(--studio-text)); }
@@ -222,7 +230,10 @@
 		.scale h2 { font-size: 20px; }
 		.session-time { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border-top: 1px solid var(--studio-border); padding-top: 10px; }
 		.session-time [role='timer'] { font: 14px Arial, Helvetica, sans-serif; margin: 0; }
-		.status-strip { position: static; width: fit-content; margin: 12px 0 18px; }
+		.status-strip { position: static; width: fit-content; margin: 12px 0 4px; }
+		.mic-caption { position: static; max-width: none; margin: 0 0 12px; }
+		.mic-caption :global(.caption) { justify-content: flex-start !important; text-align: start !important; }
+		.slot.mic :global(.label) { display: none; }
 		.session-time.concealed { display: none; }
 		.transport-row { grid-template-columns: 1fr; gap: 23px; margin: 28px auto 0; }
 		.play-button { width: 88px; height: 88px; padding: 23px; }

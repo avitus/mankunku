@@ -493,3 +493,65 @@ describe('octave stabilization (steady state)', () => {
 		expect(readings[0].warmup).toBe(true);
 	});
 });
+
+describe('createPitchDetector feeds an input-ceiling monitor', () => {
+	// The analyser hands back its newest fftSize samples on every frame, and
+	// frames overlap. The monitor must see each sample once: only what arrived
+	// since the frame before.
+	/**
+	 * A mock analyser whose buffer holds each sample's index and whose clock
+	 * the test moves.
+	 */
+	function analyserWithClock() {
+		const analyser = createMockAnalyser(48000) as unknown as {
+			fftSize: number;
+			context: { sampleRate: number; currentTime: number };
+			getFloatTimeDomainData: ReturnType<typeof vi.fn>;
+		};
+		analyser.getFloatTimeDomainData = vi.fn((buffer: Float32Array) => {
+			for (let i = 0; i < buffer.length; i++) buffer[i] = i; // sample index, to see which end is taken
+		});
+		return analyser;
+	}
+
+	it('pushes nothing on the first frame and then only the samples since the last one', async () => {
+		mockFindPitch.mockReturnValue([440, 0.95]);
+		const analyser = analyserWithClock();
+		const push = vi.fn();
+		const detector = await createPitchDetector(analyser as unknown as AnalyserNode, vi.fn(), {
+			inputCeiling: { push, state: vi.fn(), reset: vi.fn(), levelDb: vi.fn(), blocks: vi.fn() }
+		});
+		detector.start();
+		expect(push).not.toHaveBeenCalled();
+
+		analyser.context.currentTime += 0.01; // 480 samples at 48 kHz
+		pumpFrame();
+		expect(push).toHaveBeenCalledTimes(1);
+		const pushed: Float32Array = push.mock.calls[0][0];
+		expect(pushed).toHaveLength(480);
+		expect(pushed[0]).toBe(2048 - 480);
+		expect(pushed[479]).toBe(2047);
+	});
+
+	it('pushes the whole window, no more, after a stall longer than the window', async () => {
+		mockFindPitch.mockReturnValue([440, 0.95]);
+		const analyser = analyserWithClock();
+		const push = vi.fn();
+		const detector = await createPitchDetector(analyser as unknown as AnalyserNode, vi.fn(), {
+			inputCeiling: { push, state: vi.fn(), reset: vi.fn(), levelDb: vi.fn(), blocks: vi.fn() }
+		});
+		detector.start();
+		analyser.context.currentTime += 2;
+		pumpFrame();
+		expect(push.mock.calls[0][0]).toHaveLength(2048);
+	});
+
+	it('runs as before without one', async () => {
+		mockFindPitch.mockReturnValue([440, 0.95]);
+		const onPitch = vi.fn();
+		const detector = await createPitchDetector(createMockAnalyser(), onPitch);
+		detector.start();
+		pumpFrame();
+		expect(onPitch).toHaveBeenCalledTimes(2);
+	});
+});

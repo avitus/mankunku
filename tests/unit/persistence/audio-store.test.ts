@@ -1,3 +1,4 @@
+import { IDBFactory } from 'fake-indexeddb';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
 	saveRecording,
@@ -10,6 +11,7 @@ import {
 	clearAllRecordings,
 	pruneCloudRecordings,
 	MAX_RECORDINGS,
+	OPEN_WAIT_MS,
 	type RecordingMetadata
 } from '$lib/persistence/audio-store';
 import { setActiveUid } from '$lib/persistence/namespace';
@@ -179,6 +181,59 @@ describe('pruning', () => {
 		expect(MAX_RECORDINGS).toBe(300);
 	});
 
+	it('upgrades a full v1 store and prunes only surplus keys in timestamp then session ID order', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		const keys = vi.spyOn(IDBIndex.prototype, 'getAllKeys');
+		const cursor = vi.spyOn(IDBObjectStore.prototype, 'openCursor');
+		const all = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+		try {
+			// Opening an empty DB without a version creates the original, unindexed v1 store.
+			const db = await openAnonDb();
+			try {
+				expect(db.version).toBe(1);
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction('recordings', 'readwrite');
+					const store = tx.objectStore('recordings');
+					const legacy = { blob: makeBlob(42), metadata: makeMetadata() };
+					store.put({ ...legacy, sessionId: 'z-oldest', timestamp: 1 });
+					store.put({ ...legacy, sessionId: 'b-tied', timestamp: 2 });
+					store.put({ ...legacy, sessionId: 'a-tied', timestamp: 2 });
+					for (let i = 0; i < MAX_RECORDINGS - 2; i++) {
+						store.put({ sessionId: `take-${i}`, timestamp: i + 3, bytes: new ArrayBuffer(8), type: 'audio/webm' });
+					}
+					tx.oncomplete = () => resolve();
+					tx.onabort = () => reject(tx.error);
+				});
+			} finally {
+				db.close();
+			}
+
+			await saveRecording('newest', makeBlob());
+			expect(keys).toHaveBeenCalledExactlyOnceWith(undefined, 2);
+			expect(cursor).not.toHaveBeenCalled();
+			expect(all).not.toHaveBeenCalled();
+			const ids = await getRecordingIds();
+			expect(ids.size).toBe(MAX_RECORDINGS);
+			expect(ids.has('z-oldest')).toBe(false);
+			expect(ids.has('a-tied')).toBe(false);
+			expect(ids.has('newest')).toBe(true);
+			const kept = await getRecordingFull('b-tied');
+			expect(kept?.blob.size).toBe(42);
+			expect(kept?.metadata).toEqual(makeMetadata());
+
+			// Replacing an existing take at the limit must not evict another one.
+			await saveRecording('take-0', makeBlob(99));
+			expect(keys).toHaveBeenCalledTimes(1);
+			expect(await getRecordingIds()).toEqual(ids);
+			expect((await getRecording('take-0'))?.size).toBe(99);
+		} finally {
+			keys.mockRestore();
+			cursor.mockRestore();
+			all.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('prunes oldest recordings beyond MAX_RECORDINGS', async () => {
 		// One second between saves. "Oldest" is the record's Date.now() stamp,
 		// and back-to-back saves share a millisecond up to ~9 at a time; a tie
@@ -239,7 +294,7 @@ describe('getRecording (blob only)', () => {
 /** Open the active (anon) recordings database directly. */
 function openAnonDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
-		const req = indexedDB.open('mankunku-audio:anon', 1);
+		const req = indexedDB.open('mankunku-audio:anon');
 		req.onupgradeneeded = () => {
 			if (!req.result.objectStoreNames.contains('recordings')) {
 				req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
@@ -557,4 +612,161 @@ it('keeps microphone audio separate through metadata updates and removes both wi
 	expect(full!.metadata!.tempo).toBe(130);
 	await deleteRecording('dual-audio');
 	expect(await getRecordingFull('dual-audio')).toBeNull();
+});
+
+describe('an upgrade another tab blocks', () => {
+	// CodeRabbit on release PR #327, three reviews. The first open after the
+	// version-2 release upgrades the database, and an upgrade waits for every
+	// other connection to close. Each build closes its connection when an
+	// operation ends, so the wait is short, unless the other tab is suspended
+	// in the middle of one. Then the open never answered: the take was not
+	// uploaded, ear training never reached its replay score, and a reset or
+	// an account deletion never finished. Every open now has `OPEN_WAIT_MS`.
+
+	/** A version-2 open from another tab on the new build, as the store itself makes it. */
+	function openFromAnotherTab(): IDBOpenDBRequest {
+		const request = indexedDB.open('mankunku-audio:anon', 2);
+		request.onupgradeneeded = () => {
+			request.transaction!.objectStore('recordings').createIndex('timestamp', 'timestamp');
+		};
+		request.onsuccess = () => request.result.close();
+		return request;
+	}
+
+	it('answers in time, still uploads the take, and works again once the other tab lets go', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			expect(other.version).toBe(1);
+			const { client, uploads } = makeStorageClient();
+			const started = Date.now();
+			await saveRecording('blocked-take', makeBlob(), { supabase: client, userId: 'user-9' });
+			expect(Date.now() - started).toBeGreaterThanOrEqual(OPEN_WAIT_MS - 50);
+			expect(Date.now() - started).toBeLessThan(OPEN_WAIT_MS + 1500);
+			expect(uploads.map((u) => u.path)).toEqual(['user-9/blocked-take.webm']);
+			// A reset or an account deletion gets an answer it can report.
+			await expect(clearAllRecordings()).rejects.toThrow(/another tab/);
+
+			// The abandoned opens finish the upgrade and let go of their
+			// connections. Nothing they were asked for happens late: the
+			// take that gave up is not written behind its caller's back.
+			other.close();
+			await saveRecording('next-take', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['next-take']));
+			await new Promise((r) => setTimeout(r, 50));
+			expect(await getRecordingIds()).toEqual(new Set(['next-take']));
+			const upgraded = await openAnonDb();
+			expect(upgraded.version).toBe(2);
+			upgraded.close();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	}, 20_000);
+
+	it('answers an open queued behind another tab\'s blocked upgrade, which is told nothing', async () => {
+		const factory = new IDBFactory();
+		vi.stubGlobal('indexedDB', factory);
+		try {
+			const other = await openAnonDb();
+			const blocked = vi.fn();
+			openFromAnotherTab().onblocked = blocked;
+			await vi.waitFor(() => expect(blocked).toHaveBeenCalled());
+			// A browser keeps one queue of opens for a database and tells only
+			// the request at its head. fake-indexeddb tells every request, so
+			// from here this tab's opens are made deaf to `blocked`.
+			const open = factory.open.bind(factory);
+			factory.open = (...args: Parameters<IDBFactory['open']>) =>
+				Object.defineProperty(open(...args), 'onblocked', { get: () => null, set: () => {} });
+			const started = Date.now();
+			await expect(getRecordingIds()).rejects.toThrow(/another tab/);
+			expect(Date.now() - started).toBeLessThan(OPEN_WAIT_MS + 1500);
+			other.close();
+			await vi.waitFor(async () => expect(await getRecordingIds()).toEqual(new Set()));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	}, 20_000);
+
+	it('does not time an open that was only briefly blocked', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			setTimeout(() => other.close(), 100);
+			await saveRecording('brief', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['brief']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('waits for this tab\'s own upgrade, however long the index takes to build', async () => {
+		// Building the index reads every stored take. On a full store that can
+		// outlast the deadline with nobody in the way: the database is busy,
+		// not blocked, and the first save and lookup after a deploy must not
+		// be given up on.
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		const createIndex = IDBObjectStore.prototype.createIndex;
+		const slowIndex = vi.spyOn(IDBObjectStore.prototype, 'createIndex').mockImplementation(function (
+			this: IDBObjectStore, ...args: Parameters<IDBObjectStore['createIndex']>
+		) {
+			const index = createIndex.apply(this, args);
+			// Keep the upgrade transaction at work past the deadline.
+			const until = Date.now() + OPEN_WAIT_MS + 400;
+			const store = this;
+			(function work(): void {
+				// A request made from a request's own callback keeps the transaction open.
+				if (Date.now() < until) store.count().onsuccess = work;
+			})();
+			return index;
+		});
+		try {
+			(await openAnonDb()).close();
+			const started = Date.now();
+			const saved = saveRecording('during-upgrade', makeBlob());
+			const ids = getRecordingIds();
+			await saved;
+			expect(slowIndex).toHaveBeenCalledOnce();
+			expect(Date.now() - started).toBeGreaterThanOrEqual(OPEN_WAIT_MS);
+			await expect(ids).resolves.toBeInstanceOf(Set);
+			expect(await getRecordingIds()).toEqual(new Set(['during-upgrade']));
+		} finally {
+			slowIndex.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	}, 20_000);
+
+	it('does not store a take that a clear overtook while both waited for the database', async () => {
+		// The save's open is first in the queue, but it reads the take's bytes
+		// before it writes, and the clear ran in that gap: a reset that had
+		// reported success, with the take stored after it.
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			const { client, uploads } = makeStorageClient();
+			const saved = saveRecording('overtaken', makeBlob(), { supabase: client, userId: 'user-9' });
+			const cleared = clearAllRecordings();
+			setTimeout(() => other.close(), 100);
+			await Promise.all([saved, cleared]);
+			expect(await getRecordingIds()).toEqual(new Set());
+			// Nor uploaded: the reset that cleared it deletes the cloud copies too.
+			expect(uploads).toEqual([]);
+			// A take made after the clear is stored as ever.
+			await saveRecording('after', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['after']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('clearing one account leaves another account\'s save in flight alone', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const saved = saveRecording('mine', makeBlob());
+			await clearAllRecordings('someone-else');
+			await saved;
+			expect(await getRecordingIds()).toEqual(new Set(['mine']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

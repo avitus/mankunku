@@ -27,11 +27,12 @@ export const GENERATED_COMP_RANGE = [45, 84] as const;
 /**
  * Every key of that register, for smplr's `notesToLoad`: the piano then loads
  * the 108 files those keys play from and leaves the other 118 (240 MiB decoded)
- * on the server. Each key keeps the file, pitch and velocity layer the whole
- * bank gives it. Pass it with `fallback: 'nearest'`, so a note past either end
- * plays the nearest loaded file retuned, never silence.
+ * on the server, and the organ, which has one file a key, loads 40 of its 88.
+ * Each key keeps the file, pitch and velocity layer the whole bank gives it.
+ * Pass it with `fallback: 'nearest'`, so a note past either end plays the
+ * nearest loaded file retuned, never silence.
  */
-export const GENERATED_PIANO_NOTES: readonly number[] = Array.from(
+export const GENERATED_COMP_NOTES: readonly number[] = Array.from(
 	{ length: GENERATED_COMP_RANGE[1] - GENERATED_COMP_RANGE[0] + 1 }, (_, index) => GENERATED_COMP_RANGE[0] + index);
 
 // AudioBuffers are context independent. Weak ownership permits reuse across

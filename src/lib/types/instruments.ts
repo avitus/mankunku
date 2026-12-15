@@ -28,6 +28,15 @@ export interface InstrumentConfig {
 	transpositionSemitones: number;
 	/** Lowest note in concert pitch (MIDI) */
 	concertRangeLow: number;
+	/**
+	 * Set when `concertRangeLow` is a mechanical limit: the instrument has no
+	 * way to sound a lower pitch (a saxophone's written Bb3). Scoring then
+	 * drops any detected note below it as backing or room, never the player
+	 * (`audio/playable-range.ts`). Leave it off where the range is a practical
+	 * choice or the player can go under it: pedal tones, a B foot, a dropped
+	 * string, a voice.
+	 */
+	mechanicalFloor?: true;
 	/** Highest note in concert pitch (MIDI) */
 	concertRangeHigh: number;
 	clef: Clef;
@@ -68,6 +77,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		// Soprano sounds a major 2nd below written — same as the Bb trumpet, NOT 14 like the tenor.
 		transpositionSemitones: 2,
 		concertRangeLow: 56, // written Bb3 (58) − 2 = concert Ab3
+		mechanicalFloor: true,
 		concertRangeHigh: 88, // written F#6 (90) − 2 = concert E6; matches the other saxes' written top
 		clef: 'treble',
 		gmProgram: 64, // GM 64 = Soprano Sax (alto=65, tenor=66)
@@ -78,6 +88,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		key: 'Bb',
 		transpositionSemitones: 14,
 		concertRangeLow: 44,
+		mechanicalFloor: true,
 		concertRangeHigh: 76,
 		clef: 'treble',
 		gmProgram: 66,
@@ -88,6 +99,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		key: 'Eb',
 		transpositionSemitones: 9,
 		concertRangeLow: 49,
+		mechanicalFloor: true,
 		concertRangeHigh: 80,
 		clef: 'treble',
 		gmProgram: 65,

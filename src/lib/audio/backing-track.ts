@@ -52,7 +52,7 @@ import {
 } from './backing-mix';
 import { createBackingSampleLoader, createSampleStorage } from './backing-sample-loader';
 import { loadBackingBass } from './backing-bass-instrument';
-import { GENERATED_PIANO_NOTES } from './backing-piano-samples';
+import { GENERATED_COMP_NOTES } from './backing-piano-samples';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
 import {
 	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions
@@ -142,9 +142,10 @@ let bassInstrument: BassInstrument | null = null;
 // Musicality can begin with the 91 recorded attacks its generated register uses.
 // A later full bank takes precedence, letting any sounding attacks finish.
 let listeningBass: BassInstrument | null = null;
-// The listening desk's piano holds only the files its band's register plays
-// from (`GENERATED_PIANO_NOTES`). Ordinary playback may voice any tune, so a
-// request for the whole bank replaces it; the whole bank serves both.
+// The listening desk's piano or organ holds only the files its band's
+// register plays from (`GENERATED_COMP_NOTES`). Ordinary playback may voice
+// any tune, so a request for the whole bank replaces it; the whole bank
+// serves both.
 let compRangeLoaded: 'full' | 'generated' = 'full';
 let currentInstrumentType: BackingInstrument | null = null;
 let currentKeyboardStyle: BackingStyle = 'swing';
@@ -459,9 +460,10 @@ async function ensureDrums(): Promise<void> {
  *
  * Bass: Smolken "Pizzicato" double-bass (loaded once, reused across types).
  * Piano: SplendidGrandPiano (five velocity bands; PPP reuses filtered PP samples).
- * `compRange: 'generated'` loads only the files the rolling band's register
- * plays from (the listening desk); the default is the whole keyboard.
  * Organ: SoundFont drawbar_organ (MusyngKite kit — no better smplr option).
+ * `compRange: 'generated'` loads only the files the rolling band's register
+ * plays from, for either keyboard (the listening desk); the default is the
+ * whole keyboard.
  */
 export async function loadBackingInstruments(
 	instrumentType: BackingInstrument = 'piano',
@@ -526,20 +528,22 @@ async function prepareBackingInstruments(instrumentType: BackingInstrument, styl
 	}
 
 	// Reload comp instrument only when type changes, or when a caller needs
-	// the keys a listening-desk piano left on the server.
-	// Only the piano is trimmed; the organ bank loads whole for every caller.
-	const trimmed = instrumentType === 'piano' && compRange === 'generated';
+	// the keys a listening-desk keyboard left on the server.
+	const trimmed = compRange === 'generated';
+	// Nearest, never silence: a note past the range plays its neighbour's file.
+	const deskKeys = trimmed ? { notesToLoad: { notes: [...GENERATED_COMP_NOTES], fallback: 'nearest' as const } } : {};
 	if (!compInstrument || currentInstrumentType !== instrumentType || (compRangeLoaded === 'generated' && !trimmed)) {
 		const newComp: CompInstrument = instrumentType === 'piano'
 			? new SplendidGrandPiano(native.context, { scheduler: native.createScheduler(), destination: graph.comp, ...SAMPLE_OPTIONS, storage, loader,
-				...(trimmed ? { notesToLoad: { notes: [...GENERATED_PIANO_NOTES], fallback: 'nearest' as const } } : {}) })
+				...deskKeys })
 			: new Soundfont(native.context, {
 				scheduler: native.createScheduler(),
 				instrument: 'drawbar_organ',
 				...SOUNDFONT_OPTIONS,
 				kit: 'MusyngKite',
 				destination: graph.comp,
-				storage
+				storage,
+				...deskKeys
 			});
 		try { await newComp.load; }
 		catch (error) { newComp.disconnect(); throw error; }
@@ -582,7 +586,7 @@ async function prepareBackingInstruments(instrumentType: BackingInstrument, styl
 
 /** Check if backing instruments are loaded and ready. */
 export function isBackingLoaded(bassRange: 'full' | 'generated' = 'full'): boolean {
-	// Ordinary playback waits for the whole piano as it waits for the whole
+	// Ordinary playback waits for the whole keyboard as it waits for the whole
 	// bass: the desk's trimmed bank stays published until its replacement decodes.
 	return (bassInstrument !== null || (bassRange === 'generated' && listeningBass !== null)) && compInstrument !== null &&
 		(bassRange === 'generated' || compRangeLoaded === 'full');

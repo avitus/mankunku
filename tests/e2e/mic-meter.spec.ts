@@ -1,0 +1,88 @@
+import { test, expect } from './fixtures/test';
+import { seedStorage, seedOnboardedAnonymous, seedUserLicks, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
+import { installAudioMock, stubCdnInstrumentSamples, audibleSample } from './fixtures/audio';
+
+/**
+ * The microphone meter beside the status lamp (MicMeter.svelte).
+ *
+ * The mock microphone is an oscillator at full scale, which is exactly the
+ * input the meter exists to call out: 2026-12-14, a webcam microphone held at
+ * its ceiling for most of a soprano session, and the app said nothing. With
+ * `pulsedMicrophone` the same tone peaks 2 dB under full scale and the meter
+ * must light without ever calling the limit.
+ */
+const QUIET_BAND = {
+	...SETTINGS_ONBOARDED, metronomeEnabled: false, metronomeVolume: 0,
+	backingTrackEnabled: false, backingTrackVolume: 0, tonalityOverride: { key: 'C', scaleType: 'major' }
+};
+
+test.describe('microphone meter', () => {
+	test.beforeEach(({ browserName }) => {
+		test.skip(
+			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'
+		);
+	});
+
+	test('ear training: a microphone at full scale turns the meter red and says what to do', async ({ page }) => {
+		test.setTimeout(90_000);
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page);
+		await stubCdnInstrumentSamples(page, audibleSample());
+		await page.goto('/ear-training', { waitUntil: 'networkidle' });
+
+		const meter = page.getByTestId('mic-meter');
+		const caption = page.getByTestId('mic-limit-caption');
+		await expect(meter).toBeVisible();
+		await expect(meter).toHaveAttribute('data-limit', 'false');
+		await expect(meter).toHaveAttribute('data-lit', '0');
+		await expect(caption).toBeEmpty();
+
+		await page.locator('[data-tour="play-button"]').click();
+		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 60_000 });
+		await expect(caption).toContainText('Mic at its limit');
+		await expect(meter.getByRole('meter')).toHaveAttribute('aria-valuetext', 'Microphone at its limit');
+	});
+
+	test('ear training: a microphone with room above it lights the meter and never calls the limit', async ({ page }) => {
+		test.setTimeout(90_000);
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page, { pulsedMicrophone: true });
+		await stubCdnInstrumentSamples(page, audibleSample());
+		await page.goto('/ear-training', { waitUntil: 'networkidle' });
+
+		const meter = page.getByTestId('mic-meter');
+		await page.locator('[data-tour="play-button"]').click();
+		// The attacks peak 2 dB under full scale: eleven lamps, never the twelfth.
+		await expect.poll(async () => Number(await meter.getAttribute('data-lit')), { timeout: 60_000 }).toBeGreaterThanOrEqual(8);
+		const seen = new Set<string>();
+		for (let i = 0; i < 40; i++) {
+			seen.add((await meter.getAttribute('data-lit')) ?? '');
+			await page.waitForTimeout(50);
+		}
+		expect([...seen]).not.toContain('12');
+		await expect(meter).toHaveAttribute('data-limit', 'false');
+		await expect(page.getByTestId('mic-limit-caption')).toBeEmpty();
+	});
+
+	test('daily practice: the meter sits in the lick header and reports the same limit', async ({ page }) => {
+		test.setTimeout(120_000);
+		await seedOnboardedAnonymous(page);
+		await seedUserLicks(page);
+		await seedStorage(page, { 'user-lick-tags': { 'e2e-user-lick-bebop': ['practice', 'prog:ii-V-I-major'] } });
+		await installAudioMock(page);
+		await stubCdnInstrumentSamples(page);
+		await page.goto('/lick-practice');
+		await page.getByRole('button', { name: /start daily practice/i }).click();
+		await expect(page).toHaveURL(/\/lick-practice\/session$/);
+
+		const meter = page.getByTestId('mic-meter');
+		await expect(meter).toBeVisible({ timeout: 30_000 });
+		// In the header, to the right of the lick's name.
+		const title = await page.getByRole('heading', { level: 2 }).first().boundingBox();
+		const box = await meter.boundingBox();
+		expect(box!.x).toBeGreaterThan(title!.x + title!.width);
+		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 90_000 });
+		await expect(page.getByTestId('mic-limit-caption')).toContainText('Mic at its limit');
+	});
+});

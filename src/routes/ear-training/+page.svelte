@@ -32,6 +32,7 @@
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
 	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
 	import { loadBackingInstruments, getActiveSchedule } from '$lib/audio/backing-track';
+	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import type { PlaybackOptions } from '$lib/types/audio';
 	import type { Score } from '$lib/types/scoring';
@@ -391,6 +392,11 @@
 		}
 	}
 
+	/**
+	 * Open the microphone and start a pitch detector for this take, feeding the
+	 * page's one input-ceiling monitor. A run that has moved on by the time
+	 * either is ready starts nothing.
+	 */
 	async function startDetection(generation = playGeneration) {
 		if (!pitchModule || !captureModule) return;
 		if (!(await ensureMicCapture(generation)) || !currentRun(generation)) return;
@@ -413,7 +419,10 @@
 					session.currentPitchCents = 0;
 				}
 				session.currentClarity = rawClarity;
-			}
+			},
+			// One monitor for the page's microphone, so the meter keeps its
+			// memory across the takes of a run (a detector is made per take).
+			{ inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate) }
 		);
 		if (!currentRun(generation)) { detector.stop(); return; }
 		pitchDetector = detector;
@@ -469,6 +478,8 @@
 		tuningMonitor.reset();
 		tuningAlert = null;
 		tuningSamples = [];
+		// A paused player may have moved the microphone too.
+		resetMicInput();
 		session.lastScore = null;
 		awaitingInput = false;
 		disposeArmedRecorder();
@@ -698,7 +709,8 @@
 			duration: recordingDuration,
 			workletOnsets,
 			bleedOnsets,
-			weakReadings: trimmed.weakReadings
+			weakReadings: trimmed.weakReadings,
+			instrument
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, transportSeconds)
@@ -760,6 +772,9 @@
 			const sessionId = progress.sessions[0]?.id;
 			const phraseForRescore = session.phrase;
 			const tempoForRescore = session.tempo;
+			// The horn the take was played on: the replay drops notes below it,
+			// and Settings can change the instrument while the take is decoding.
+			const instrumentForRescore = instrument;
 			const transportForRescore = recordingTransportSeconds;
 			const swingForRescore = effectiveSwing;
 			const metronomeEnabledForRescore = settings.metronomeEnabled;
@@ -827,6 +842,7 @@
 						swingForRescore,
 						schedule,
 						metronomeEnabledForRescore,
+						instrumentForRescore,
 						sessionId,
 						baseMetadata,
 						rescoreId
@@ -910,7 +926,9 @@
 	 * result as the take's one visible score. Deterministic, so identical
 	 * recordings always yield identical scores. Returns whether a score was
 	 * produced — `false` (silent replay) or a rejection tells the caller to
-	 * fall back to revealing the provisional live score instead.
+	 * fall back to revealing the provisional live score instead. Every input
+	 * is the take's own, captured when it ended, `instrument` included: the
+	 * replay runs after an await, and its score is saved to that take.
 	 */
 	async function rescoreFromBlob(
 		blob: Blob,
@@ -920,6 +938,7 @@
 		swing: number,
 		schedule: ReturnType<typeof getActiveSchedule>,
 		metronomeEnabled: boolean,
+		instrument: ReturnType<typeof getInstrument>,
 		sessionId: string | null = null,
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId
@@ -963,7 +982,8 @@
 			duration: replay.duration,
 			workletOnsets: replay.onsets,
 			bleedOnsets,
-			weakReadings: replay.weakReadings
+			weakReadings: replay.weakReadings,
+			instrument
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)

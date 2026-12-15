@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	fitRoom,
 	learnRoomSession,
@@ -241,4 +241,73 @@ it('uses the calibrated gain when the opening biases the level estimate and both
 	// The same perfect ending cannot rescue an opening where subtraction adds energy.
 	for (let i = 0; i < rate; i++) mic[i] = 0.2 * left[i];
 	expect(verifyRoom(samples, filter, undefined, true).check?.accepted).toBe(false);
+});
+
+describe('independently verified speaker delay recovery', () => {
+	/**
+	 * A seeded room: two correlated-noise speaker channels, a two-tap filter,
+	 * and a `capture` whose speaker return arrives late over room noise.
+	 */
+	function room(rate: number, seconds = 3) {
+		let seed = 89;
+		/** Seeded uniform noise in [-1, 1). */
+		const random = () => {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+			return seed / 2147483648 - 1;
+		};
+		/** Correlated noise gives a wide peak with many nearly identical adjacent samples. */
+		function channel() {
+			let previous = 0;
+			return Float32Array.from({length: Math.round(rate * seconds)}, () => previous = 0.96 * previous + 0.28 * random());
+		}
+		const left = channel(), right = channel(), noise = channel();
+		const filter = {left: new Float32Array(Math.round(rate * 0.15)), right: new Float32Array(Math.round(rate * 0.15))};
+		const first = Math.round(rate * 0.03);
+		filter.left[first] = 0.45;
+		filter.right[first + 77] = 0.25;
+		const prediction = predictRoom(filter, left, right);
+		/** A microphone capture whose speaker return arrives `lag` frames late. */
+		function capture(lag: number): RoomSamples {
+			const mic = Float32Array.from(noise, (x, i) => (prediction[i - lag] ?? 0) + x * 0.23);
+			return {rate, left, right, mic};
+		}
+		return {filter, capture, noise};
+	}
+
+	it.each([[44100, 3456], [44100, 3489], [44100, 3597], [48000, 3840], [96000, 7680]])(
+		'recovers a stable delay at %i Hz (%i frames) without changing the saved taps', (rate, lag) => {
+			const {filter, capture} = room(rate);
+			const before = structuredClone(filter);
+			const result = verifyRoom(capture(lag), filter, undefined, true);
+			expect(result.check).toMatchObject({accepted: true, offset: lag, recoveredDelaySamples: lag});
+			expect(result.correction).toBeUndefined();
+			expect(filter).toEqual(before);
+			const normal = verifyRoom(capture(10), filter).check;
+			expect(normal).toMatchObject({accepted: true, offset: 10});
+			expect(normal?.recoveredDelaySamples).toBeUndefined();
+		}
+	);
+
+	it('rejects a delayed return with conflicting timing, level or validation audio', () => {
+		const rate = 12000, lag = 960;
+		const {filter, capture, noise} = room(rate);
+		const valid = capture(lag);
+		expect(verifyRoom(valid, filter).check?.accepted).toBe(true);
+		for (const replacement of [noise, capture(lag + 80).mic, new Float32Array(noise.length)]) {
+			for (const split of [rate, Math.round(rate * 2.25)]) {
+				const mic = valid.mic.slice();
+				mic.set(replacement.subarray(split), split);
+				expect(verifyRoom({...valid, mic}, filter, undefined, true).check?.accepted).toBe(false);
+			}
+		}
+		const mic = valid.mic.map((x, i) => i < rate ? 0.4 * x : x);
+		expect(verifyRoom({...valid, mic}, filter).check?.accepted).toBe(false);
+	});
+
+	it('requires enough independent audio and a bounded positive delay', () => {
+		const short = room(12000, 1.9);
+		expect(verifyRoom(short.capture(960), short.filter).check?.accepted).toBe(false);
+		const {filter, capture} = room(12000);
+		for (const lag of [-960, 1800]) expect(verifyRoom(capture(lag), filter).check?.accepted).toBe(false);
+	});
 });

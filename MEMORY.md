@@ -553,3 +553,45 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **How to measure:** a temporary spec reading `/proc/<pid>/status` and `smaps` from the test process, one browser at a time; compare first-note sizes and peaks, because the end size swings 0.4 GB with whether a full collection ran. Probe and report: side-session notes folder `listening-memory-probe/`.
 - **Andy's decisions:** piano range trim approved 2026-12-13. Not decided: organ trim, piano FF, bass forte, capped piano tails.
 - Linux only. Real Safari and iPhone were not measured.
+
+
+## Listening desk organ trim (2026-12-14)
+
+- **Both desk keyboards are trimmed.** `compRange: 'generated'` passes `GENERATED_COMP_NOTES` (keys 45–84, formerly `GENERATED_PIANO_NOTES`) with `fallback: 'nearest'` to the piano and to the organ. Organ: 40 of 88 files, 42 MiB in place of 93. An organ take is 145 buffers / 140 MiB (was 193 / 191).
+- **smplr's organ path:** the SoundFont plugin decodes for itself and returns the whole preset; the core filters it again from the same option. `backing-organ-range.test.ts` plays every key through the real library, so read it before a smplr upgrade.
+- **Measured, one take each:** Chromium 384 → 444 MB (was 440 → 511); WebKit 926 MB at the first note, peak 1,433 (was 963, about 1,500–1,580).
+- **Andy's decisions:** organ trim approved 2026-12-14. Not decided: piano FF, bass forte, capped piano tails.
+- Linux only. Real Safari and iPhone were not measured.
+
+## Notes below the horn are dropped on saxophones (2026-12-14)
+
+- **Rule.** `audio/playable-range.ts`: a detected note under `concertRangeLow` is dropped before scoring where `InstrumentConfig.mechanicalFloor` is set (soprano, alto, tenor). It acts inside `segmentPerformance` only when the caller passes `instrument`; a new scoring path must pass it (`playable-range.test.ts` sweeps the call sites).
+- **Why.** The detector floor is 80 Hz for every instrument. Backing bass was read as a 1.3–1.6 s note when the sax released before the written line end, and charged: two soprano takes on 2026-12-14, 19 of 408 before.
+- **Blue Note Step-Up (traced the same evening).** Its G2 is the release-tail G3 folded an octave by the octave-up rule. Its two tongued Cs stay one note: the tongue moves less than a slur lead-in in the same note does, the 2026-11-03 declined class. The microphone signal sits on a ceiling at full scale in every loud take (69–92% of loud 4 ms windows within 1 dB of the rail; months old; not the page, not the browser's reported settings). Input is the Logitech BRIO webcam's built-in mic, macOS input volume 24. Device processing or capsule: unproven. Test: a take with the input volume near zero, or a mic through the Universal Audio interface.
+- **Decided by Andy, 2026-12-14:** faint notes after the last played note are not counted. `extras.ts` `TRAILING_MIN_CLARITY` 0.92 (= the bleed filter's `CLARITY_CEILING`): an extra starting after the last paired note's onset with clarity under it is free. History: 33 of 582 charged extras, 32 takes. A clear trailing extra still counts.
+- **Open.** A release-tail artefact after a line that ends QUIETLY passes `dropReleaseTailNotes` (reference too soft); the trailing rule frees it at scoring, but it is still in the note list. Do not add a take-wide level test: it drops a credited note (measured on private tenor takes). The soprano's top two semitones are above the 1200 Hz ceiling.
+
+## A note read on the previous note's release is dropped (2026-12-14)
+
+- **Rule.** `audio/release-tail.ts` `dropReleaseTailNotes`, always on in `segmentPerformance`: a non-ghost note that begins within 0.5 s of the last frame of the note before it, peaks more than 20 dB under it, and never rises over its own first frame. Corpus gap over 284 consecutive pairs: played steps ≥ −13.3 dB, the artefact ≤ −26.1 dB (three takes).
+- **Mechanism it came from.** Cry on the Blue: a backing partial at −40 dB (196 Hz, the bass C2's third harmonic) plus the released D5's tail, which is that partial's third harmonic, read as a confident G3 for nine frames. The last note of a take runs to the recording's end, so it was saved as 1.63 s.
+- **The reference must be local.** Measuring against the take's loudest note dropped two real notes in the recorder corpus (Sonny Stitt - Indiana, 21.5 and 22.3 dB under the window's peak). The ear-training corpus alone showed a clean 16 dB gap and would have shipped it. Run `recorder-baseline.test.ts` before trusting any level threshold.
+- **What to remember.** A bass note reaches the detector through its harmonics (its fundamental is mostly under 80 Hz), and `filterBleed` matches octaves only. A saved note's "duration" is inter-onset time, not sounding time: count its frames before believing it.
+
+## The live database is self-hosted since 2026-12-11
+
+- The hosted Supabase project stops at 2026-12-10 16:20 PST and is history only. The live site uses `api.mankunkujazz.com` on the droplet. Check the newest row's date before reading "no rows" as "no session".
+- Andy practises soprano on a separate account from his main one; find it by `user_settings.instrument_id`. `user_settings.bleed_filter_enabled` is a legacy column that controls nothing.
+- A read-only ssh query to the droplet was refused in a Claude Code auto-mode session; Andy has to allow it.
+
+## Auto-fix review events can reach a session that does not own the PR (2026-12-14)
+
+- **What happened.** On release PR #326 another session answered every CodeRabbit comment within minutes, and the app's Auto-fix events for the same reviews also reached the test-cycle session. That session checked the threads once, spent about an hour writing and testing four fixes, and found at push time that dev already held them. Nothing was pushed twice; the hour was lost.
+- **Rule.** Before acting on a review event: `git fetch origin dev`, compare with the last head this session saw, and read the threads for replies. Check again before any long run. Never push a second fix for a finding that already has a reply.
+- **The other session may not be listed** by the session tools, so it cannot be messaged; the threads and dev are the only record of what it has done.
+
+## The microphone meter (2026-12-14)
+
+- `MicMeter.svelte` + `MicLimitCaption.svelte` (components/practice), fed by `audio/input-ceiling.ts` through the pitch detector's `inputCeiling` option and the shared `audio/mic-input-state.svelte.ts`. In the Ear Training status strip and the lick-practice header. Not yet on tune practice or the Settings sound check.
+- Designed first in MagicPath at Andy's request ("Mic Level · Studio Meter" on the Mankunku canvas, plus the Ear Training and Daily Practice designs); the Svelte port uses studio tokens, never the prototype's hex values. Keep the canvas in step when the app's layout changes.
+- The e2e mock microphone is a full-scale oscillator: the meter is red in every listening spec. That is expected.

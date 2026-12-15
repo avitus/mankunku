@@ -134,7 +134,7 @@ test.describe('diagnostics', () => {
 			const audio = { bytes: wav.buffer, type: 'audio/wav' };
 
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				const req = indexedDB.open('mankunku-audio:anon', 1);
+				const req = indexedDB.open('mankunku-audio:anon');
 				req.onupgradeneeded = () => {
 					if (!req.result.objectStoreNames.contains('recordings')) {
 						req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
@@ -259,7 +259,7 @@ test.describe('diagnostics', () => {
 					liveReadings
 				};
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {
-					const req = indexedDB.open('mankunku-audio:anon', 1);
+					const req = indexedDB.open('mankunku-audio:anon');
 					req.onupgradeneeded = () => {
 						if (!req.result.objectStoreNames.contains('recordings')) {
 							req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
@@ -382,7 +382,7 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 	};
 	await page.evaluate(async ({ score, wav }) => {
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			const req = indexedDB.open('mankunku-audio:anon', 1);
+			const req = indexedDB.open('mankunku-audio:anon');
 			req.onupgradeneeded = () => req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
 			req.onsuccess = () => resolve(req.result);
 			req.onerror = () => reject(req.error);

@@ -6,8 +6,10 @@ import {
 	EXTRA_MIN_CLARITY,
 	EXTRA_PRE_ENTRY_SECONDS,
 	TRANSITION_MAX_SECONDS,
-	TRANSITION_MAX_SEMITONES
+	TRANSITION_MAX_SEMITONES,
+	TRAILING_MIN_CLARITY
 } from '$lib/scoring/extras';
+import { CLARITY_CEILING } from '$lib/audio/bleed-filter';
 import type { Note, Phrase, Fraction, HarmonicSegment } from '$lib/types/music';
 import type { DetectedNote } from '$lib/types/audio';
 
@@ -112,6 +114,67 @@ describe('chargeableExtras — which extra notes count', () => {
 	});
 });
 
+/**
+ * Faint notes after the player has finished (Andy, 2026-12-14: "stop
+ * counting faint, unclear notes after I have finished playing the line").
+ *
+ * The written line runs to the written end of its last note, and a player
+ * who lets go early leaves a gap in which the detector can read the room:
+ * the backing through the speakers, alone or blended with the dying note.
+ * Those readings are unclear (clarity 0.80–0.90) where the horn itself reads
+ * 0.92 and up, the bleed filter's own line. Four such notes survived the
+ * release-tail rule in the tenor takes of 2026-12-12/13 because the line's
+ * last note ended quietly. In the saved history since 2026-10-12 (soprano and
+ * tenor ear training, 582 charged extras in 427 takes) 234 began after the
+ * last paired note and 33 of those, in 32 takes, were under 0.92.
+ */
+describe('chargeableExtras — after the last note the player was paired with', () => {
+	// The same four notes, but the F is written as a half note: the line runs
+	// to 1.75 s and the player lets go of the F after 0.3 s.
+	const longLine = [makeNote(60, [0, 1]), makeNote(62, [1, 8]), makeNote(64, [1, 4]), makeNote(65, [3, 8], [1, 2])];
+
+	/**
+	 * The indices `chargeableExtras` charges when `extras` join the played
+	 * notes on the long line.
+	 */
+	function charged(extras: DetectedNote[], playedNotes: DetectedNote[] = played): number[] {
+		const detected = [...playedNotes, ...extras].sort((a, b) => a.onsetTime - b.onsetTime);
+		const pairedIdx = new Set(detected.map((d, i) => (playedNotes.includes(d) ? i : -1)).filter((i) => i >= 0));
+		const extraIdx = detected.map((d, i) => (playedNotes.includes(d) ? -1 : i)).filter((i) => i >= 0);
+		return chargeableExtras(detected, extraIdx, pairedIdx, longLine, TEMPO, 0.5);
+	}
+
+	it('frees a faint note that starts after the last paired note, inside the written line', () => {
+		// a G3 read from the room for "1.2 s" once the F has gone
+		expect(charged([det(55, 1.1, 1.2, 0.84)])).toHaveLength(0);
+	});
+
+	it('still charges a clear note there: an extra note the player added', () => {
+		expect(charged([det(67, 1.1, 0.4, 0.98)])).toHaveLength(1);
+	});
+
+	it('draws the line at the bleed filter\'s own clarity', () => {
+		expect(TRAILING_MIN_CLARITY).toBe(CLARITY_CEILING);
+		expect(charged([det(55, 1.1, 1.2, TRAILING_MIN_CLARITY)])).toHaveLength(1);
+		expect(charged([det(55, 1.1, 1.2, TRAILING_MIN_CLARITY - 0.001)])).toHaveLength(0);
+	});
+
+	it('still charges a faint note INSIDE the line, between two paired notes', () => {
+		expect(charged([det(67, 0.62, 0.3, 0.84)])).toHaveLength(1);
+	});
+
+	it('counts from the last PAIRED note, so a clear stray after the faint one changes nothing', () => {
+		const result = charged([det(55, 1.1, 0.3, 0.84), det(69, 1.4, 0.3, 0.98)]);
+		expect(result).toHaveLength(1); // the clear A, not the faint G
+	});
+
+	it('frees nothing extra when no note of the line was paired', () => {
+		// Nothing played of the line: there is no "after the player finished".
+		const detected = [det(55, 0.3, 0.4, 0.84)];
+		expect(chargeableExtras(detected, [0], new Set(), longLine, TEMPO, 0.5)).toEqual([0]);
+	});
+});
+
 describe('scoreAttempt charges gated extras', () => {
 	const phrase = makePhrase(line);
 
@@ -125,6 +188,15 @@ describe('scoreAttempt charges gated extras', () => {
 		expect(withExtra.rhythmAccuracy).toBeCloseTo(clean.rhythmAccuracy * 4 / 5, 5);
 		const extra = withExtra.noteResults.find((r) => r.extra)!;
 		expect(extra.charged).toBe(true);
+	});
+
+	it('a faint note after the last played note costs nothing', () => {
+		const long = makePhrase([makeNote(60, [0, 1]), makeNote(62, [1, 8]), makeNote(64, [1, 4]), makeNote(65, [3, 8], [1, 2])]);
+		const clean = scoreAttempt(long, played, TEMPO);
+		const withRoom = scoreAttempt(long, [...played, det(55, 1.1, 1.2, 0.84)], TEMPO);
+		expect(withRoom.extrasCharged).toBe(0);
+		expect(withRoom.overall).toBeCloseTo(clean.overall, 5);
+		expect(withRoom.noteResults.find((r) => r.extra)!.charged).toBeUndefined();
 	});
 
 	it('a detector sliver stays free, as every corpus take relies on', () => {

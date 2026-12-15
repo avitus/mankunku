@@ -780,7 +780,8 @@
 			duration: windowSeconds,
 			workletOnsets,
 			bleedOnsets,
-			weakReadings: rebasedWeak
+			weakReadings: rebasedWeak,
+			instrument: getInstrument()
 		});
 
 		if (detected.length === 0) {

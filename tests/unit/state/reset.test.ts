@@ -118,8 +118,17 @@ describe('resetAllPracticeData', () => {
 
 	it('still deletes cloud audio when clearing local recordings throws', async () => {
 		failLocalClear = true;
-		await expect(resetAllPracticeData(supabase)).resolves.toBeUndefined();
+		await resetAllPracticeData(supabase).catch(() => {});
 		expect(deleteAllRecordingsFromCloud).toHaveBeenCalledWith(supabase);
+	});
+
+	// CodeRabbit on release PR #327: the local failure was caught and logged,
+	// so both reset buttons reported a finished reset with every take still
+	// in the browser. Their handlers already tell the player it did not finish.
+	it('reports a reset that left the local recordings behind', async () => {
+		failLocalClear = true;
+		await expect(resetAllPracticeData(supabase)).rejects.toThrow('IndexedDB unavailable');
+		await expect(resetAllPracticeData()).rejects.toThrow('IndexedDB unavailable');
 	});
 
 	it('swallows a cloud deletion failure rather than failing the reset', async () => {
