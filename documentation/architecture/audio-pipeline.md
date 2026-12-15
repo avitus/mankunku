@@ -140,6 +140,10 @@ If yes to all three, the filter drops the note as bleed. If your clarity is high
 
 The filter is conservative on purpose. False positives (dropping notes you actually played) are worse than false negatives (keeping a few bleed notes), so the threshold is biased toward keeping ambiguous notes.
 
+### Notes below the horn
+
+One check needs no backing schedule at all. A saxophone has no fingering below its written B♭3, so on a saxophone any detected note under that pitch is dropped before scoring (`src/lib/audio/playable-range.ts`, 2026-12-14). The pitch tracker listens from 80 Hz for every instrument, and a soprano starts at 208 Hz, so more than an octave of the bass register was being heard on a horn that cannot play it. When you let go of the last note a little early and the band plays on, the tracker can read the bass there as one long, confident note, and that note used to count as an extra you played. The rule covers only the three saxophones: a trumpet and a trombone have pedal tones, a flute may have a B foot, a guitar a dropped string, and a voice has no fixed floor. There is no check at the top, where altissimo is yours to find.
+
 When a backing-track schedule is available, practice scores the filtered notes. Ear Training applies this to both the live score and the saved microphone replay. Exact-phrase scoring retains both scores for the diagnostics comparison. Tune Practice also filters backing notes before recognizing licks in Freestyle.
 
 ### Metronome and backing-track bleed

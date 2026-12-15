@@ -698,7 +698,8 @@
 			duration: recordingDuration,
 			workletOnsets,
 			bleedOnsets,
-			weakReadings: trimmed.weakReadings
+			weakReadings: trimmed.weakReadings,
+			instrument
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, transportSeconds)
@@ -963,7 +964,8 @@
 			duration: replay.duration,
 			workletOnsets: replay.onsets,
 			bleedOnsets,
-			weakReadings: replay.weakReadings
+			weakReadings: replay.weakReadings,
+			instrument
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)

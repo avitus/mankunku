@@ -1,5 +1,7 @@
 import { findReArticulations, resolveOnsets, segmentNotes } from './note-segmenter';
+import { dropUnplayableNotes } from './playable-range';
 import type { PitchReading } from './pitch-frame';
+import type { InstrumentConfig } from '$lib/types/instruments';
 
 interface PerformanceWindow {
 	readings: PitchReading[];
@@ -8,16 +10,26 @@ interface PerformanceWindow {
 	bleedOnsets?: number[];
 	duration: number;
 	onReedReset?: (time: number) => void;
+	/**
+	 * The player's instrument. Every path that SCORES a take passes it, so a
+	 * note below a mechanical floor (playable-range.ts) never reaches the
+	 * scorer; `unplayable` reports what was dropped. Omitted, nothing is
+	 * dropped: transcription and raw diagnostics keep every note.
+	 */
+	instrument?: Pick<InstrumentConfig, 'concertRangeLow' | 'mechanicalFloor'>;
 }
 
 /** Segment a performance after its caller has aligned all evidence to the same window. */
-export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset }: PerformanceWindow) {
+export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument }: PerformanceWindow) {
 	const baseOnsets = resolveOnsets(workletOnsets, readings);
 	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, onReedReset);
 	const resolvedOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
-	const detected = segmentNotes(
+	const segmented = segmentNotes(
 		readings, resolvedOnsets, duration, undefined, undefined, undefined,
 		workletOnsets, bleedOnsets, articulationOnsets, weakReadings
 	);
-	return { detected, articulationOnsets, resolvedOnsets };
+	const { kept: detected, dropped: unplayable } = instrument
+		? dropUnplayableNotes(segmented, instrument)
+		: { kept: segmented, dropped: [] };
+	return { detected, unplayable, articulationOnsets, resolvedOnsets };
 }

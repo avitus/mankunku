@@ -563,6 +563,18 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Andy's decisions:** organ trim approved 2026-12-14. Not decided: piano FF, bass forte, capped piano tails.
 - Linux only. Real Safari and iPhone were not measured.
 
+## Notes below the horn are dropped on saxophones (2026-12-14)
+
+- **Rule.** `audio/playable-range.ts`: a detected note under `concertRangeLow` is dropped before scoring where `InstrumentConfig.mechanicalFloor` is set (soprano, alto, tenor). It acts inside `segmentPerformance` only when the caller passes `instrument`; a new scoring path must pass it (`playable-range.test.ts` sweeps the call sites).
+- **Why.** The detector floor is 80 Hz for every instrument. Backing bass was read as a 1.3–1.6 s note when the sax released before the written line end, and charged: two soprano takes on 2026-12-14, 19 of 408 before.
+- **Open.** The pitch-matching bleed filter passed those notes for a reason not found (needs the mic recordings from Safari). The onset-only "inside the line" test in `chargeableExtras` is Andy's to change. The soprano's top two semitones are above the 1200 Hz ceiling.
+
+## The live database is self-hosted since 2026-12-11
+
+- The hosted Supabase project stops at 2026-12-10 16:20 PST and is history only. The live site uses `api.mankunkujazz.com` on the droplet. Check the newest row's date before reading "no rows" as "no session".
+- Andy practises soprano on a separate account from his main one; find it by `user_settings.instrument_id`. `user_settings.bleed_filter_enabled` is a legacy column that controls nothing.
+- A read-only ssh query to the droplet was refused in a Claude Code auto-mode session; Andy has to allow it.
+
 ## Auto-fix review events can reach a session that does not own the PR (2026-12-14)
 
 - **What happened.** On release PR #326 another session answered every CodeRabbit comment within minutes, and the app's Auto-fix events for the same reviews also reached the test-cycle session. That session checked the threads once, spent about an hour writing and testing four fixes, and found at push time that dev already held them. Nothing was pushed twice; the hour was lost.

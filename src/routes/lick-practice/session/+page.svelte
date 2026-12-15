@@ -1364,7 +1364,8 @@
 			duration: recordingDuration,
 			workletOnsets,
 			bleedOnsets,
-			weakReadings: rebasedWeak
+			weakReadings: rebasedWeak,
+			instrument
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
