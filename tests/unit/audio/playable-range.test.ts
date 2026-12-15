@@ -143,29 +143,45 @@ describe('2026-12-14 soprano takes, as saved', () => {
 		note(43, 2.3699, 1.3153, 0.8828, 1)
 	];
 
-	it('Cry on the Blue: the saved score charged the bass G3', () => {
-		const saved = score(cry, crySaved, 0.3438, false);
-		expect(saved.notesHit).toBe(3);
-		expect(saved.extrasCharged).toBe(1);
-		expect(saved.overall).toBeCloseTo(0.704, 1);
-	});
-
-	it('Cry on the Blue: three notes right is a clean take once the G3 is gone', () => {
+	// Both extras are faint (clarity 0.84 and 0.88) and start after the last
+	// played note, so since TRAILING_MIN_CLARITY (extras.ts, the same day) the
+	// scorer no longer charges them even ungated. What the gate adds for
+	// these two: the note is not reported at all.
+	it('Cry on the Blue: ungated, the G3 is reported and free; gated, it is gone', () => {
+		const ungated = score(cry, crySaved, 0.3438, false);
+		expect(ungated.notesHit).toBe(3);
+		expect(ungated.extrasCharged).toBe(0);
+		expect(ungated.noteResults.filter((r) => r.extra)).toHaveLength(1);
 		const gated = score(cry, crySaved, 0.3438, true);
 		expect(gated.notesHit).toBe(3);
-		expect(gated.extrasCharged).toBe(0);
 		expect(gated.noteResults.filter((r) => r.extra)).toEqual([]);
 		expect(gated.overall).toBeGreaterThan(0.9);
 	});
 
-	it('Blue Note Step-Up: the bass G2 is no longer charged, and the merged repeat still costs a note', () => {
-		const saved = score(stepUp, stepUpSaved, 0.3968, false);
-		expect(saved.extrasCharged).toBe(1);
+	it('Blue Note Step-Up: the G2 is gone, and the merged repeat still costs a note', () => {
 		const gated = score(stepUp, stepUpSaved, 0.3968, true);
+		expect(gated.noteResults.filter((r) => r.extra)).toEqual([]);
 		expect(gated.extrasCharged).toBe(0);
 		expect(gated.notesHit).toBe(2);
-		expect(gated.overall).toBeGreaterThan(saved.overall);
 		expect(gated.overall).toBeLessThan(0.75);
+	});
+
+	// Where the gate still decides the score: a CLEAR note under the horn,
+	// inside the line. Root Down to Flat Seven, soprano, 2026-11-11, saved
+	// 0.261 with two of two right: the detector read concert Bb2 at clarity
+	// 0.95 twice during the first note. One such note stands for them here.
+	it('a clear note under the horn inside the line is charged without the gate and gone with it', () => {
+		const line = phrase('root-down-to-flat-seven', [
+			{ pitch: 77, duration: [1, 2], offset: [0, 1] },
+			{ pitch: 75, duration: [1, 2], offset: [1, 2] }
+		]);
+		const heard = [note(77, 0, 0.7, 0.97), note(46, 0.7, 0.4, 0.951), note(75, 1.2, 1.1, 0.97)];
+		const ungated = score(line, heard, 0.4, false);
+		expect(ungated.extrasCharged).toBe(1);
+		const gated = score(line, heard, 0.4, true);
+		expect(gated.extrasCharged).toBe(0);
+		expect(gated.notesHit).toBe(2);
+		expect(gated.overall).toBeGreaterThan(ungated.overall);
 	});
 });
 

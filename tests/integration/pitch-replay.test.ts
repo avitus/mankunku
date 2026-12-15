@@ -5234,14 +5234,25 @@ describe('pitch replay regression: Cry on the Blue — a backing partial read on
 		expect(score.overall).toBeGreaterThan(0.9);
 	}
 
-	it('reproduces the saved score: three notes right and a charged G3', () => {
+	it('was saved with three notes right and a charged G3', () => {
 		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
 		expect(saved.map((n) => n.midi)).toEqual([72, 72, 74, 55]);
 		expect(saved[3].duration).toBeGreaterThan(1.6);
+		expect(json.scoring.savedScore.notesHit).toBe(3);
+		expect(json.scoring.savedScore.extrasCharged).toBe(1);
+		expect(json.scoring.savedScore.overall).toBeCloseTo(0.7039, 4);
+	});
+
+	it('the saved notes alone no longer charge it: a faint note after the last played one', () => {
+		// TRAILING_MIN_CLARITY (extras.ts, 2026-12-14). The G3 is still in the
+		// notes here, so it is reported, free; the segmenter rules remove it.
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved[3].clarity).toBeLessThan(0.92);
 		const score = scoreOf(saved);
 		expect(score.notesHit).toBe(3);
-		expect(score.extrasCharged).toBe(1);
-		expect(score.overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.noteResults.filter((r) => r.extra)).toHaveLength(1);
+		expect(score.overall).toBeGreaterThan(0.9);
 	});
 
 	it('holds the evidence: nine frames of G3 on the D5\'s decay, 30 dB and more under the take', () => {
@@ -5332,13 +5343,21 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 		expect(score.overall).toBeLessThan(0.7);
 	}
 
-	it('reproduces the saved score: two of three and a charged G2', () => {
+	it('was saved with two of three and a charged G2', () => {
 		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
 		expect(saved.map((n) => n.midi)).toEqual([72, 74, 43]);
+		expect(json.scoring.savedScore.notesHit).toBe(2);
+		expect(json.scoring.savedScore.extrasCharged).toBe(1);
+		expect(json.scoring.savedScore.overall).toBeCloseTo(0.4963, 4);
+	});
+
+	it('the saved notes alone no longer charge it: a faint note after the last played one', () => {
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved[2].clarity).toBeLessThan(0.92);
 		const score = scoreOf(saved);
 		expect(score.notesHit).toBe(2);
-		expect(score.extrasCharged).toBe(1);
-		expect(score.overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.overall).toBeGreaterThan(json.scoring.savedScore.overall + 0.05);
 	});
 
 	it('holds the evidence for the G2: 14 frames of G3 on the D5\'s decay, all flagged octave-up', () => {
