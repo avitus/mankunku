@@ -589,3 +589,9 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **What happened.** On release PR #326 another session answered every CodeRabbit comment within minutes, and the app's Auto-fix events for the same reviews also reached the test-cycle session. That session checked the threads once, spent about an hour writing and testing four fixes, and found at push time that dev already held them. Nothing was pushed twice; the hour was lost.
 - **Rule.** Before acting on a review event: `git fetch origin dev`, compare with the last head this session saw, and read the threads for replies. Check again before any long run. Never push a second fix for a finding that already has a reply.
 - **The other session may not be listed** by the session tools, so it cannot be messaged; the threads and dev are the only record of what it has done.
+
+## The microphone meter (2026-12-14)
+
+- `MicMeter.svelte` + `MicLimitCaption.svelte` (components/practice), fed by `audio/input-ceiling.ts` through the pitch detector's `inputCeiling` option and the shared `audio/mic-input-state.svelte.ts`. In the Ear Training status strip and the lick-practice header. Not yet on tune practice or the Settings sound check.
+- Designed first in MagicPath at Andy's request ("Mic Level · Studio Meter" on the Mankunku canvas, plus the Ear Training and Daily Practice designs); the Svelte port uses studio tokens, never the prototype's hex values. Keep the canvas in step when the app's layout changes.
+- The e2e mock microphone is a full-scale oscillator: the meter is red in every listening spec. That is expected.

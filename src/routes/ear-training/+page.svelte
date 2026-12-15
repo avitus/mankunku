@@ -32,6 +32,7 @@
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
 	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
 	import { loadBackingInstruments, getActiveSchedule } from '$lib/audio/backing-track';
+	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import type { PlaybackOptions } from '$lib/types/audio';
 	import type { Score } from '$lib/types/scoring';
@@ -413,7 +414,10 @@
 					session.currentPitchCents = 0;
 				}
 				session.currentClarity = rawClarity;
-			}
+			},
+			// One monitor for the page's microphone, so the meter keeps its
+			// memory across the takes of a run (a detector is made per take).
+			{ inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate) }
 		);
 		if (!currentRun(generation)) { detector.stop(); return; }
 		pitchDetector = detector;
@@ -469,6 +473,8 @@
 		tuningMonitor.reset();
 		tuningAlert = null;
 		tuningSamples = [];
+		// A paused player may have moved the microphone too.
+		resetMicInput();
 		session.lastScore = null;
 		awaitingInput = false;
 		disposeArmedRecorder();

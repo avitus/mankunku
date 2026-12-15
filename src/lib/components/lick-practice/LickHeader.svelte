@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { ChordProgressionType } from '$lib/types/lick-practice';
 	import { PROGRESSION_TEMPLATES } from '$lib/data/progressions';
 	import { progressionColor } from '$lib/music/progression-display';
@@ -18,6 +19,8 @@
 		 * on a one-dot ring reads as a bug, not a drill.
 		 */
 		statusLabel?: string | null;
+		/** Right of the title, level with it: the microphone meter. Never changes the header's height. */
+		aside?: Snippet;
 	}
 
 	let {
@@ -28,7 +31,8 @@
 		keyIndex,
 		totalKeys,
 		substitutionLabel = null,
-		statusLabel = null
+		statusLabel = null,
+		aside
 	}: Props = $props();
 
 	const progressionName = $derived(PROGRESSION_TEMPLATES[progressionType].shortName);
@@ -65,6 +69,7 @@
 			{/if}
 		</div>
 	</div>
+	{#if aside}<div class="aside">{@render aside()}</div>{/if}
 </div>
 
 <style>
@@ -73,4 +78,5 @@
 	.daily .title-line > span { font: 11px ui-monospace, monospace; }
 	.daily .metadata { margin-top: 8px; gap: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
 	.daily .metadata > span:last-child { border-left: 1px solid var(--studio-border); padding-left: 12px; }
+	.aside { display: grid; justify-items: end; align-self: flex-start; flex: 0 0 auto; gap: 6px; max-width: 46%; padding-top: 8px; }
 </style>

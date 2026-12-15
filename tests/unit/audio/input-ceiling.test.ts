@@ -111,6 +111,7 @@ describe('createCeilingMonitor', () => {
 		monitor.push(tone(1, 0.99));
 		monitor.reset();
 		expect(monitor.state()).toEqual({ atLimit: false, share: 0, loudSeconds: 0, ceilingSeconds: 0 });
+		expect(monitor.blocks()).toBe(0);
 	});
 });
 
@@ -137,5 +138,42 @@ describe('recorded takes', () => {
 		expect(state.loudSeconds).toBeGreaterThan(1);
 		expect(state.atLimit).toBe(false);
 		expect(state.share).toBeLessThan(0.03);
+	});
+});
+
+describe('the live level, for the meter', () => {
+	it('reads the peak of what is coming in, in dB below full scale', () => {
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(0.2, 0.5));
+		expect(monitor.levelDb()).toBeCloseTo(-6, 0);
+		monitor.push(tone(0.2, 0.99));
+		expect(monitor.levelDb()).toBeGreaterThan(-0.5);
+	});
+
+	it('falls back when the sound stops, fast enough to read as a meter', () => {
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(0.2, 0.99));
+		monitor.push(new Float32Array(Math.round(0.5 * SR)));
+		expect(monitor.levelDb()).toBeLessThan(-12);
+		monitor.push(new Float32Array(Math.round(3 * SR)));
+		expect(monitor.levelDb()).toBeLessThan(-60);
+	});
+
+	it('is silent before anything arrives and after a reset', () => {
+		const monitor = createCeilingMonitor(SR);
+		expect(monitor.levelDb()).toBe(-Infinity);
+		monitor.push(tone(0.2, 0.5));
+		monitor.reset();
+		expect(monitor.levelDb()).toBe(-Infinity);
+	});
+
+	it('counts the blocks it has seen, so a reader can tell a stopped stream from silence', () => {
+		const monitor = createCeilingMonitor(SR);
+		expect(monitor.blocks()).toBe(0);
+		monitor.push(tone(0.1, 0.5));
+		const after = monitor.blocks();
+		expect(after).toBeGreaterThan(20);
+		monitor.push(new Float32Array(10)); // less than a block
+		expect(monitor.blocks()).toBe(after);
 	});
 });

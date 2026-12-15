@@ -38,6 +38,8 @@ export const CEILING_ON_SECONDS = 0.3;
 export const CEILING_ON_SHARE = 0.1;
 /** Once on, it stays until the share falls under this. */
 export const CEILING_OFF_SHARE = 0.03;
+/** How fast the live level falls back once the sound stops, for the meter. */
+export const LEVEL_FALL_DB_PER_SECOND = 36;
 
 export interface InputCeiling {
 	/** The notice: on at `CEILING_ON_*`, held until `CEILING_OFF_SHARE`. */
@@ -55,6 +57,17 @@ export interface CeilingMonitor {
 	push(samples: Float32Array): void;
 	state(): InputCeiling;
 	reset(): void;
+	/**
+	 * The level coming in now, in dB below full scale: the latest block's
+	 * peak, falling back at `LEVEL_FALL_DB_PER_SECOND`. −Infinity before
+	 * anything has arrived.
+	 */
+	levelDb(): number;
+	/**
+	 * Blocks seen so far. A reader that finds this unchanged knows the stream
+	 * has stopped, which silence alone does not say.
+	 */
+	blocks(): number;
 }
 
 /**
@@ -65,6 +78,9 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 	const blockSize = Math.max(1, Math.round(CEILING_BLOCK_SECONDS * sampleRate));
 	const blockSeconds = blockSize / sampleRate;
 	const keep = Math.exp(-blockSeconds / CEILING_MEMORY_SECONDS);
+	const fall = 10 ** ((-LEVEL_FALL_DB_PER_SECOND * blockSeconds) / 20);
+	let level = 0;
+	let seen = 0;
 	let loud = 0;
 	let ceiling = 0;
 	let atLimit = false;
@@ -83,6 +99,8 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 	function closeBlock(): void {
 		const rms = Math.sqrt(sumSquares / blockSize);
 		const blockPeak = peak;
+		level = Math.max(blockPeak, level * fall);
+		seen++;
 		filled = 0;
 		sumSquares = 0;
 		peak = 0;
@@ -108,9 +126,13 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 			}
 		},
 		state,
+		levelDb: () => (level > 0 ? 20 * Math.log10(level) : -Infinity),
+		blocks: () => seen,
 		reset() {
 			loud = 0;
 			ceiling = 0;
+			level = 0;
+			seen = 0;
 			filled = 0;
 			sumSquares = 0;
 			peak = 0;

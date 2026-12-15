@@ -515,7 +515,7 @@ describe('createPitchDetector feeds an input-ceiling monitor', () => {
 		const analyser = analyserWithClock();
 		const push = vi.fn();
 		const detector = await createPitchDetector(analyser as unknown as AnalyserNode, vi.fn(), {
-			inputCeiling: { push, state: vi.fn(), reset: vi.fn() }
+			inputCeiling: { push, state: vi.fn(), reset: vi.fn(), levelDb: vi.fn(), blocks: vi.fn() }
 		});
 		detector.start();
 		expect(push).not.toHaveBeenCalled();
@@ -534,7 +534,7 @@ describe('createPitchDetector feeds an input-ceiling monitor', () => {
 		const analyser = analyserWithClock();
 		const push = vi.fn();
 		const detector = await createPitchDetector(analyser as unknown as AnalyserNode, vi.fn(), {
-			inputCeiling: { push, state: vi.fn(), reset: vi.fn() }
+			inputCeiling: { push, state: vi.fn(), reset: vi.fn(), levelDb: vi.fn(), blocks: vi.fn() }
 		});
 		detector.start();
 		analyser.context.currentTime += 2;
