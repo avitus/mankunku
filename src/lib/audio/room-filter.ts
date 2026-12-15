@@ -410,8 +410,8 @@ interface RoomVerification {
 
 /** Verify the saved response first. A cue-local correction can rescue a
  * recognizable return only if it also passes every gate on unheard audio. */
-function verifyPrediction(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array, session?: RoomSession): RoomVerification {
-	const initial = checkRoomTiming(samples, filter, predicted);
+function verifyPrediction(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array, session?: RoomSession,
+	initial: RoomTimingCheck | null = checkRoomTiming(samples, filter, predicted)): RoomVerification {
 	if (!initial || !initial.failure || initial.failure === 'timing') return { check: initial };
 	const first = filter.left.findIndex((v, i) => v !== 0 || filter.right[i] !== 0);
 	const { reduction, transientReduction, validationGain, failure } = initial;
@@ -496,23 +496,28 @@ function recoverDelayedReturn(samples: RoomSamples, filter: RoomFilter, predicte
 }
 
 /**
- * Verify the room model against a capture: near the calibrated delay first,
- * and when that check fails, once more for a stable later return
- * (`recoverDelayedReturn`), which changes neither the taps nor the calibration.
+ * Verify the room model against a capture: near the calibrated delay first.
+ * When that check fails, a stable later return (`recoverDelayedReturn`, which
+ * changes neither the taps nor the calibration) is tried before any correction
+ * is fitted to the cue. A return that late fails near calibration whatever is
+ * fitted to it, and the fits are most of the time a check has: with a pitch in
+ * the cue they ran twice and took the scoring deadline with them (PR #327).
  */
 export function verifyRoom(samples: RoomSamples, filter: RoomFilter, session?: RoomSession, retryClosing = false): RoomVerification {
 	const predicted = predictRoom(filter, samples.left, samples.right);
-	const result = verifyNearCalibration(samples, filter, predicted, session, retryClosing);
-	if (!result.check?.failure) return result;
-	const recovered = recoverDelayedReturn(samples, filter, predicted);
-	return recovered ? { check: recovered } : result;
+	const initial = checkRoomTiming(samples, filter, predicted);
+	if (initial?.failure) {
+		const recovered = recoverDelayedReturn(samples, filter, predicted);
+		if (recovered) return { check: recovered };
+	}
+	return verifyNearCalibration(samples, filter, predicted, session, retryClosing, initial);
 }
 
 /** Check the full cue first. When there is no time for another capture, a
  * closing-window candidate must also pass on the independent opening. */
 function verifyNearCalibration(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array,
-	session: RoomSession | undefined, retryClosing: boolean): RoomVerification {
-	const full = verifyPrediction(samples, filter, predicted, session);
+	session: RoomSession | undefined, retryClosing: boolean, initial: RoomTimingCheck | null): RoomVerification {
+	const full = verifyPrediction(samples, filter, predicted, session, initial);
 	const original = full.check;
 	if (!original?.failure || original.failure === 'timing') return full;
 
