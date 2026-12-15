@@ -14,6 +14,10 @@ async function routeMediaPlayback(element: HTMLMediaElement, prepare?: () => boo
 	const context = await getAudioContext();
 	await context.resume();
 	if (prepare && !prepare()) return;
+	attachMediaSource(context, element);
+}
+
+function attachMediaSource(context: AudioContext, element: HTMLMediaElement): void {
 	if (!sources.has(element)) {
 		sources.set(element, context.createMediaElementSource(element));
 	}
@@ -34,6 +38,77 @@ export function disconnectMediaPlayback(element: HTMLMediaElement): void {
 	pauseMediaPlayback(element);
 	sources.get(element)?.disconnect();
 	routed.delete(element);
+}
+
+// Bound the compressed input we decode in memory. A minute at 128 kb/s
+// fits here. Longer recordings can stream through the existing player.
+const maxDecodeBytes = 1024 * 1024;
+
+/** Detach both completion paths even if starting the source fails. */
+async function playUntilEnded(
+	source: AudioBufferSourceNode | HTMLAudioElement, signal: AbortSignal, start: () => void | Promise<void>
+): Promise<void> {
+	let finish!: () => void;
+	try {
+		await new Promise<void>((resolve, reject) => {
+			finish = resolve;
+			signal.addEventListener('abort', finish);
+			source.onended = finish;
+			if ('onerror' in source) source.onerror = () => reject(source.error);
+			start()?.catch(reject);
+		});
+	} finally {
+		signal.removeEventListener('abort', finish);
+		source.onended = null;
+		if ('onerror' in source) source.onerror = null;
+	}
+}
+
+/** Play a saved mix through Master until it ends or its owner cancels.
+ * Avoid putting Safari into media playback mode between practice runs.
+ * Native controls elsewhere still own their media elements. */
+export async function playRecordedTake(blob: Blob, signal: AbortSignal): Promise<void> {
+	if (signal.aborted) return;
+	const context = await initAudio();
+	if (signal.aborted) return;
+	await context.resume();
+	if (signal.aborted) return;
+
+	let buffer: AudioBuffer | undefined;
+	if (blob.size <= maxDecodeBytes) {
+		try {
+			const bytes = await blob.arrayBuffer();
+			if (signal.aborted) return;
+			buffer = await context.decodeAudioData(bytes);
+		} catch {
+			// Some formats are playable only by the browser's media decoder.
+		}
+		if (signal.aborted) return;
+	}
+
+	if (buffer) {
+		const source = context.createBufferSource();
+		source.buffer = buffer;
+		try {
+			source.connect(getReplayGain());
+			await playUntilEnded(source, signal, () => source.start());
+			if (signal.aborted) source.stop();
+		} finally {
+			source.disconnect();
+		}
+		return;
+	}
+
+	const element = new Audio();
+	const url = URL.createObjectURL(blob);
+	try {
+		attachMediaSource(context, element);
+		element.src = url;
+		await playUntilEnded(element, signal, () => element.play());
+	} finally {
+		disconnectMediaPlayback(element);
+		URL.revokeObjectURL(url);
+	}
 }
 
 /** Native controls retain transport; silence the element until Master owns its output. */

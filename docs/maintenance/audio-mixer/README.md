@@ -51,6 +51,10 @@ The separate microphone-only scoring capture on `dev` retains its native-clock
 start time and bypasses these listening gains. Melody balance remains device-local:
 account hydration preserves it, and changing it alone sends no cloud patch.
 Old recordings retain their baked-in mix; the shared Master applies on replay.
+Progress decodes saved mixes up to 1 MiB into the existing Web Audio context
+to avoid switching Safari into media playback between practice runs. Larger
+files and unsupported decodes use a media element. Both paths feed the replay
+input and release their source on Stop, navigation, replacement or completion.
 The former Progress replay attenuation of 0.25 is removed. Native media controls
 can still attenuate or mute their own element; their default is unity.
 

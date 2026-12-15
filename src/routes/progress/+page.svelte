@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PracticeResetWarning from '$lib/components/PracticeResetWarning.svelte';
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
- import { connectMediaPlayback, disconnectMediaPlayback } from '$lib/audio/media-playback';
+	import { playRecordedTake } from '$lib/audio/media-playback';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import { extractSoundingNotes } from '$lib/music/expression';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
@@ -74,9 +74,8 @@
 	// ─── Audio playback state ────────────────────────────────
 	let recordingIds = $state<Set<string>>(new Set());
 	let playingSessionId: string | null = $state(null);
-	let audioElement: HTMLAudioElement | null = null;
+	let recordingPlayback: AbortController | undefined;
 	let replayGeneration = 0;
-	let audioUrl: string | null = null;
 	let playingLickSessionId: string | null = $state(null);
 	let playbackModule: typeof import('$lib/audio/playback') | null = null;
 
@@ -91,15 +90,7 @@
 	});
 
 	onDestroy(() => {
-		replayGeneration++;
-		if (audioElement) {
-			disconnectMediaPlayback(audioElement);
-			audioElement = null;
-		}
-		if (audioUrl) {
-			URL.revokeObjectURL(audioUrl);
-			audioUrl = null;
-		}
+		stopRecordingPlayback();
 		if (playbackModule && playingLickSessionId) {
 			playbackModule.stopPlayback();
 		}
@@ -108,14 +99,8 @@
 	/** Cancel a pending load and release the current recorded take. */
 	function stopRecordingPlayback(): void {
 		replayGeneration++;
-		if (audioElement) {
-			disconnectMediaPlayback(audioElement);
-			audioElement = null;
-		}
-		if (audioUrl) {
-			URL.revokeObjectURL(audioUrl);
-			audioUrl = null;
-		}
+		recordingPlayback?.abort();
+		recordingPlayback = undefined;
 		playingSessionId = null;
 	}
 
@@ -126,48 +111,28 @@
 
 	/** Toggle one recorded take through Master, ignoring superseded async loads. */
 	async function toggleAudio(sessionId: string) {
-		// Capture before stopping — stopRecordingPlayback() nulls
-		// playingSessionId, so checking it afterwards would always miss.
-		const wasPlayingSameSession = playingSessionId === sessionId;
+		const same = playingSessionId === sessionId;
 		stopRecordingPlayback();
-		const generation = replayGeneration;
-		if (wasPlayingSameSession) {
-			return;
-		}
-		// Claim this request before any await, including stopping a synthesized lick.
-		if (playingLickSessionId) {
-			await stopLickPlayback();
-			if (generation !== replayGeneration) return;
-		}
+		if (same) return;
 
+		// Stop must also work during a cloud download or an uncancellable decode.
+		const controller = new AbortController();
+		recordingPlayback = controller;
+		playingSessionId = sessionId;
 		try {
+			if (playingLickSessionId) await stopLickPlayback();
+			if (controller.signal.aborted) return;
 			const { getRecording } = await import('$lib/persistence/audio-store');
-			// Pass credentials so a recording missing locally (e.g. practised on
-			// another device) falls back to the cloud copy — previously this was
-			// called without them, making the cloud-restore path dead code.
+			if (controller.signal.aborted) return;
 			const blob = await getRecording(sessionId, supabase ?? undefined, page.data?.user?.id);
-			if (!blob || blob.size === 0 || generation !== replayGeneration) return;
-
-			audioUrl = URL.createObjectURL(blob);
-			const element = new Audio(audioUrl);
-			audioElement = element;
-			await connectMediaPlayback(element);
-			if (generation !== replayGeneration) { disconnectMediaPlayback(element); return; }
-			audioElement.onended = () => {
-				disconnectMediaPlayback(element);
-				if (generation !== replayGeneration) return;
-				playingSessionId = null;
-				if (audioUrl) {
-					URL.revokeObjectURL(audioUrl);
-					audioUrl = null;
-				}
-			};
-			await element.play();
-			if (generation !== replayGeneration) { disconnectMediaPlayback(element); return; }
-			playingSessionId = sessionId;
+			if (blob?.size && !controller.signal.aborted) await playRecordedTake(blob, controller.signal);
 		} catch (err) {
-			console.error('Failed to play recording:', err);
-			if (generation === replayGeneration) playingSessionId = null;
+			if (!controller.signal.aborted) console.error('Failed to play recording:', err);
+		} finally {
+			if (recordingPlayback === controller) {
+				recordingPlayback = undefined;
+				playingSessionId = null;
+			}
 		}
 	}
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
+import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 
 /**
@@ -251,4 +252,35 @@ test.describe('progress — Flag Scoring Error is admin-only', () => {
 		await expect(page.getByRole('button', { name: 'Play Lick' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Flag Scoring Error' })).toHaveCount(0);
 	});
+});
+
+
+test('Progress replays short recordings twice without a media element', async ({ signedInPage: page, testUser }) => {
+	requireRealtimeAudio(page);
+	await seedSession(page);
+	await seedRecording(page, testUser.id);
+	await page.addInitScript(seconds => {
+		const observed = { starts: 0, elements: 0 };
+		Object.assign(window, { observed });
+		const start = AudioBufferSourceNode.prototype.start;
+		AudioBufferSourceNode.prototype.start = function (...args) {
+			if (this.buffer && Math.abs(this.buffer.duration - seconds) < 0.01) observed.starts++;
+			return start.apply(this, args);
+		};
+		const create = AudioContext.prototype.createMediaElementSource;
+		AudioContext.prototype.createMediaElementSource = function (element) {
+			observed.elements++;
+			return create.call(this, element);
+		};
+	}, BLOB_SECONDS);
+	await page.goto('/progress');
+	await expandSession(page);
+	const play = page.getByRole('button', {name: 'Play Recording'});
+	for (let i = 1; i <= 2; i++) {
+		await play.click();
+		await expect.poll(() => page.evaluate(() => (window as Window & {observed?: unknown}).observed))
+			.toEqual({ starts: i, elements: 0 });
+		if (i === 1) await page.getByRole('button', {name: 'Stop', exact: true}).click();
+		await expect(play).toBeVisible();
+	}
 });
