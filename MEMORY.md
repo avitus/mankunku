@@ -595,3 +595,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - `MicMeter.svelte` + `MicLimitCaption.svelte` (components/practice), fed by `audio/input-ceiling.ts` through the pitch detector's `inputCeiling` option and the shared `audio/mic-input-state.svelte.ts`. In the Ear Training status strip and the lick-practice header. Not yet on tune practice or the Settings sound check.
 - Designed first in MagicPath at Andy's request ("Mic Level · Studio Meter" on the Mankunku canvas, plus the Ear Training and Daily Practice designs); the Svelte port uses studio tokens, never the prototype's hex values. Keep the canvas in step when the app's layout changes.
 - The e2e mock microphone is a full-scale oscillator: the meter is red in every listening spec. That is expected.
+
+## Release PR #327 and the recordings database (2026-12-15)
+
+- **Recordings database is IndexedDB version 2** (`1d662ea5`, a `timestamp` index). Rules now in `audio-store.ts` and AGENTS.md: every open has a 3 s deadline (`OPEN_WAIT_MS`) that does not run against this tab's own upgrade (`upgrading`); a take that cannot reach the database is not stored locally and its upload and score go ahead; no write outlives its caller (tried in `84b549ac`, withdrawn in `a974015c`: it can put a take back after a reset); `clearAllRecordings` counts itself per database and a save it overtook in the same tab neither writes nor uploads; `resetAllPracticeData` rejects when local takes remain.
+- **Rollback floor.** A build from before `1d662ea5`, or an old tab left open beside a new one, cannot open an upgraded database. Roll forward, or back no further than #327.
+- **Speaker delay recovery runs before the cue-local correction fits** (`4862ea61`): the Listen check has 0.4 s and the fits took most of it.
+- **Review lesson.** A reviewer's minor finding about a near-impossible state is better declined with the reason than fixed with a new mechanism: each mechanism is reviewed again. Before adding any timeout, ask what legitimate work outlasts it on a slow device on the first run after a deploy.
+- **CodeRabbit stores my PR replies as "the owner's" decisions** (a learning was saved about the rollback floor). Say whose judgement a decline is, and list it for Andy.
+
