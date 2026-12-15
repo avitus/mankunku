@@ -161,25 +161,27 @@ describe('the ear-training corpus: where the line sits', () => {
 	});
 
 	it('covers the takes with level data', () => {
-		expect(takes.length).toBeGreaterThanOrEqual(46);
+		expect(takes.length).toBeGreaterThanOrEqual(47);
 		expect(takes.flatMap((t) => t.steps).length).toBeGreaterThanOrEqual(130);
 	});
 
-	it('drops exactly two notes, the same artefact twice', () => {
+	it('drops exactly three notes, the same artefact three times', () => {
 		const dropped = takes.flatMap((t) => t.steps.filter((s) => s.dropped).map((s) => `${t.name} ${s.note.midi}`));
 		expect(dropped).toEqual([
 			// A G3 on a release tail five months earlier, never noticed: 7 frames.
 			'2026-07-08-four-to-five 55',
+			// 14 frames of G3 after a D5, folded an octave down by the octave-up rule.
+			'2026-12-14-blue-note-step-up 43',
 			'2026-12-14-cry-on-the-blue 55'
 		]);
 	});
 
-	it('leaves at least 7 dB on the played side and 6.5 dB on the artefact side', () => {
+	it('leaves at least 6 dB on each side of the line', () => {
 		const steps = takes.flatMap((t) => t.steps);
 		const played = steps.filter((s) => !s.dropped).map((s) => s.relativeDb);
 		const gone = steps.filter((s) => s.dropped).map((s) => s.relativeDb);
-		expect(gone).toHaveLength(2);
-		expect(Math.min(...played)).toBeGreaterThan(TAIL_NOTE_DB + 7);
-		expect(Math.max(...gone)).toBeLessThan(TAIL_NOTE_DB - 6.5);
+		expect(gone).toHaveLength(3);
+		expect(Math.min(...played)).toBeGreaterThan(TAIL_NOTE_DB + 6);
+		expect(Math.max(...gone)).toBeLessThan(TAIL_NOTE_DB - 6);
 	});
 });

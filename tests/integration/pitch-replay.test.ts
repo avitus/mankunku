@@ -5281,3 +5281,115 @@ describe('pitch replay regression: Cry on the Blue — a backing partial read on
 		expectThreeNotes(detected);
 	});
 });
+
+/**
+ * Blue Note Step-Up, soprano, concert G, 100 BPM, backing on (2026-12-14).
+ *
+ * C5 · C5 · D5, saved 0.496: two of three, with a charged "G2, 1.32 s" after
+ * the last note. Two separate things.
+ *
+ * The G2 is Cry on the Blue's artefact again (the take before this one in
+ * the file): 14 frames of G3 on the release of the D5, 26 dB and more under
+ * it, where the backing's G and the dying D5 read as one series. Twelve of
+ * the 14 carry `octaveUp`, so the octave-up rule folded the G3 to G2. The
+ * pitch-matching bleed filter kept it at clarity 0.883: over its 0.88 line a
+ * note is dropped only when a backing onset falls within 50 ms of it, and
+ * none did. `dropReleaseTailNotes` drops it.
+ *
+ * The two Cs were saved as one 1.17 s note, and still are. Where the second
+ * C should begin (about 1.0 s) the level dips 1.2 dB for 25 ms, the 1.5–5 kHz
+ * band 2.6 dB, `shapeBreak` reads 0.989 and no frame is lost. The same note
+ * moves more than that with no tongue at all: its upper band falls 3.6 dB
+ * over 1.38–1.50 s on the way into the slur to D. This is the 2026-11-03
+ * class, a repeat too subtle to measure, which Andy declined to credit. The
+ * tests below pin what the recording holds; a rule that finds this tongue
+ * must also leave 1.38–1.50 s alone.
+ *
+ * Every take since the microphone-only capture began (2026-11-16) peaks at
+ * full scale with a crest factor of 1.6–2.1, and here both notes hold
+ * 0.57–0.59 rms for two seconds: something ahead of the page is limiting the
+ * microphone, which is one reason a tongue leaves so little.
+ */
+describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded to G2, and a repeat too faint to find (concert G, 2026-12-14)', () => {
+	const fixture = 'recordings/2026-12-14-blue-note-step-up';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	const readings: PitchReading[] = json.detection.readings;
+	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+	}).chosen;
+
+	function expectTwoNotesAndNoExtra(detected: DetectedNote[]) {
+		expect(detected.map((n) => n.midi)).toEqual([72, 74]);
+		const score = scoreOf(detected);
+		expect(score.notesHit).toBe(2);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.noteResults.filter((r) => r.extra)).toEqual([]);
+		// Two of three with nothing charged: the missed repeat is all it costs
+		// (0.56 on the replay clock, 0.66 on the live one, against 0.496 saved).
+		expect(score.overall).toBeGreaterThan(json.scoring.savedScore.overall + 0.05);
+		expect(score.overall).toBeLessThan(0.7);
+	}
+
+	it('reproduces the saved score: two of three and a charged G2', () => {
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([72, 74, 43]);
+		const score = scoreOf(saved);
+		expect(score.notesHit).toBe(2);
+		expect(score.extrasCharged).toBe(1);
+		expect(score.overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+	});
+
+	it('holds the evidence for the G2: 14 frames of G3 on the D5\'s decay, all flagged octave-up', () => {
+		const g3 = readings.filter((r) => r.midi === 55);
+		expect(g3).toHaveLength(14);
+		expect(g3.filter((r) => r.octaveUp)).toHaveLength(12);
+		expect(g3[g3.length - 1].time - g3[0].time).toBeLessThan(0.25);
+		const d5 = Math.max(...readings.filter((r) => r.midi === 74).map((r) => r.rms));
+		expect(20 * Math.log10(g3[0].rms / d5)).toBeCloseTo(-26.1, 1);
+		// It only falls from its first frame.
+		expect(Math.max(...g3.map((r) => r.rms))).toBe(g3[0].rms);
+		// Kept by the filter that knows the backing's notes.
+		expect(json.bleedFilterLog.filteredNotes).toEqual([]);
+		expect(json.scoring.savedDetectedNotes[2].clarity).toBeGreaterThan(0.88);
+	});
+
+	it('holds the evidence for the repeat: where the second C begins, less moves than before the slur', () => {
+		const at = (from: number, to: number) => readings.filter((r) => r.time >= from && r.time < to);
+		const steady = at(0.6, 0.9);
+		const level = steady.reduce((sum, r) => sum + r.rms, 0) / steady.length;
+		// No frame is lost, and the level never leaves 3% of the held note's.
+		const tongue = at(0.9, 1.1);
+		expect(tongue).toHaveLength(12);
+		expect(Math.min(...tongue.map((r) => r.rms)) / level).toBeGreaterThan(0.97);
+		expect(Math.min(...tongue.map((r) => r.shapeBreak ?? 1))).toBeGreaterThan(0.98);
+		const upperDip = (frames: PitchReading[], before: PitchReading[]) =>
+			20 * Math.log10(Math.min(...frames.map((r) => r.upperRms ?? 1)) / Math.max(...before.map((r) => r.upperRms ?? 0)));
+		const atTongue = upperDip(tongue, at(0.8, 0.9));
+		const beforeSlur = upperDip(at(1.38, 1.51), at(1.28, 1.38));
+		expect(atTongue).toBeGreaterThan(-3);
+		expect(beforeSlur).toBeLessThan(atTongue);
+	});
+
+	it('drops the G2 from the saved readings and keeps the two notes it heard', () => {
+		const { rawWorkletOnsets, weakReadings } = json.detection;
+		const result = segmentPerformance({
+			readings, duration: json.audio.duration, workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets, weakReadings
+		});
+		expect(result.releaseTail.map((n) => n.midi)).toEqual([43]);
+		expectTwoNotesAndNoExtra(result.detected);
+	});
+
+	it('the same from the WAV', async () => {
+		const { trimmed, detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, { bleedOnsets: backingBleedOnsets });
+		expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+		expectTwoNotesAndNoExtra(detected);
+	});
+
+	it('and on the live time base', async () => {
+		const { detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets });
+		expectTwoNotesAndNoExtra(detected);
+	});
+});

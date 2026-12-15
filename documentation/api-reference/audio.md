@@ -244,7 +244,7 @@ Stops the tracks belonging to this capture, releases its speaker-correction grap
 
 After segmentation `segmentPerformance` applies two note-level drops and returns what each removed beside `detected`:
 
-- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it, peaks more than `TAIL_NOTE_DB` (−21 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level.
+- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it, peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level.
 - `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
 
 ## capture-window.ts

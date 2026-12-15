@@ -39,23 +39,24 @@ import type { PitchReading } from './pitch-frame';
  * How far under the note before it a note must peak to be taken for its tail.
  *
  * Surveyed on both corpora, every pair of consecutive notes with per-frame
- * level (282 pairs: 46 ear-training takes from their saved readings, 14
+ * level (284 pairs: 47 ear-training takes from their saved readings, 14
  * lick-practice windows replayed from their WAVs): the steepest step anyone
- * played is 13.3 dB down (Sonny Stitt - Indiana), and the only two pairs
- * beyond it are this artefact twice, at −27.9 dB (2026-07-08 Four to Five,
- * seven frames) and −29.9 dB (this take). −21 is the middle of that gap:
- * 7.7 dB under the played side, 6.9 dB over the artefacts.
- * `release-tail.test.ts` recomputes the margins on the ear-training corpus.
+ * played is 13.3 dB down (Sonny Stitt - Indiana), and the only three pairs
+ * beyond it are this artefact, at −26.1 dB (2026-12-14 Blue Note Step-Up, 14
+ * frames), −27.9 dB (2026-07-08 Four to Five, seven frames) and −29.9 dB
+ * (this take). −20 is the middle of that gap: 6.7 dB under the played side,
+ * 6.1 dB over the artefacts. `release-tail.test.ts` recomputes the margins
+ * on the ear-training corpus.
  */
-export const TAIL_NOTE_DB = -21;
+export const TAIL_NOTE_DB = -20;
 
 /**
  * A release tail is over within this long of the note's last confident
- * frame. The two artefacts begin 0.017 s and 0.183 s after it.
+ * frame. The three artefacts begin 0.017 s, 0.017 s and 0.183 s after it.
  */
 export const TAIL_WINDOW_SECONDS = 0.5;
 
-/** A tail only falls: both artefacts peak on their first frame. */
+/** A tail only falls: all three artefacts peak on their first frame. */
 export const TAIL_RISE_DB = 1;
 
 export interface TailEvidence {
