@@ -33,6 +33,9 @@ workflows:
           # comparing HEAD against HEAD~1.
           base-revision: main
           config-path: .circleci/continue-config.yml
+          # The orb's default is Gen1 `small`; see the note on resource
+          # classes at the top of the jobs in continue-config.yml.
+          resource_class: small.gen2
           # Format: <regex>  <parameter-name>  <value>
           # A file matches if any regex fires. Multiple rules may fire per
           # path. If no rule fires, parameters keep their defaults (false).
