@@ -74,21 +74,43 @@ function dbNameFor(uid: string): string {
 export const OPEN_WAIT_MS = 3000;
 
 /**
+ * Databases this tab is upgrading right now. Building the index reads every
+ * stored take, which on a full store can outlast `OPEN_WAIT_MS` with nobody
+ * in the way. The database is then busy, not blocked, so the deadline does
+ * not run against the upgrade or against the opens queued behind it here.
+ */
+const upgrading = new Set<string>();
+
+/**
  * Open a recordings database at the current version. IndexedDB populates the
  * timestamp index for existing v1 recordings on upgrade. Rejects when the
- * database has not opened within `OPEN_WAIT_MS`. The request cannot be
- * cancelled: it is left to finish by itself, and its connection is closed
- * when it does.
+ * database has not opened within `OPEN_WAIT_MS`, not counting this tab's own
+ * upgrade (`upgrading`). The request cannot be cancelled: it is left to
+ * finish by itself, and its connection is closed when it does.
  */
 function openRawDb(name: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const request = indexedDB.open(name, DB_VERSION);
 		let abandoned = false;
-		const deadline = setTimeout(() => {
-			abandoned = true;
-			reject(new Error('The recordings database did not open in time: another tab is upgrading or holding it'));
-		}, OPEN_WAIT_MS);
+		let upgradingHere = false;
+		let deadline: ReturnType<typeof setTimeout>;
+		/** Start the caller's wait, and start it again while this tab's own upgrade is at work. */
+		const wait = (): void => {
+			deadline = setTimeout(() => {
+				if (upgrading.has(name)) return wait();
+				abandoned = true;
+				reject(new Error('The recordings database did not open in time: another tab is upgrading or holding it'));
+			}, OPEN_WAIT_MS);
+		};
+		wait();
+		/** The request has answered: stop its wait and end the upgrade it ran. */
+		const settle = (): void => {
+			clearTimeout(deadline);
+			if (upgradingHere) upgrading.delete(name);
+		};
 		request.onupgradeneeded = () => {
+			upgradingHere = true;
+			upgrading.add(name);
 			const db = request.result;
 			const store = db.objectStoreNames.contains(STORE_NAME)
 				? request.transaction!.objectStore(STORE_NAME)
@@ -96,14 +118,14 @@ function openRawDb(name: string): Promise<IDBDatabase> {
 			store.createIndex(TIMESTAMP_INDEX, 'timestamp');
 		};
 		request.onsuccess = () => {
-			clearTimeout(deadline);
+			settle();
 			// Nobody is waiting for an abandoned open. Left open, its
 			// connection would block the next upgrade or deletion in turn.
 			if (abandoned) request.result.close();
 			else resolve(request.result);
 		};
 		request.onerror = () => {
-			clearTimeout(deadline);
+			settle();
 			reject(request.error);
 		};
 	});
@@ -597,7 +619,8 @@ export async function deleteRecording(
 
 /**
  * Delete all recordings for a user (defaults to the active user's DB), with
- * any take of theirs this tab is still saving (`clears`).
+ * any take of theirs this tab is still saving (`clears`). A save in flight in
+ * another tab is not covered and can land after the clear.
  */
 export async function clearAllRecordings(uid?: string): Promise<void> {
 	const name = dbNameFor(uid ?? getActiveUid());

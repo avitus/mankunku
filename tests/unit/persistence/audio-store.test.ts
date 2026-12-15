@@ -699,6 +699,42 @@ describe('an upgrade another tab blocks', () => {
 		}
 	});
 
+	it('waits for this tab\'s own upgrade, however long the index takes to build', async () => {
+		// Building the index reads every stored take. On a full store that can
+		// outlast the deadline with nobody in the way: the database is busy,
+		// not blocked, and the first save and lookup after a deploy must not
+		// be given up on.
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		const createIndex = IDBObjectStore.prototype.createIndex;
+		const slowIndex = vi.spyOn(IDBObjectStore.prototype, 'createIndex').mockImplementation(function (
+			this: IDBObjectStore, ...args: Parameters<IDBObjectStore['createIndex']>
+		) {
+			const index = createIndex.apply(this, args);
+			// Keep the upgrade transaction at work past the deadline.
+			const until = Date.now() + OPEN_WAIT_MS + 400;
+			const store = this;
+			(function work(): void {
+				// A request made from a request's own callback keeps the transaction open.
+				if (Date.now() < until) store.count().onsuccess = work;
+			})();
+			return index;
+		});
+		try {
+			(await openAnonDb()).close();
+			const started = Date.now();
+			const saved = saveRecording('during-upgrade', makeBlob());
+			const ids = getRecordingIds();
+			await saved;
+			expect(slowIndex).toHaveBeenCalledOnce();
+			expect(Date.now() - started).toBeGreaterThanOrEqual(OPEN_WAIT_MS);
+			await expect(ids).resolves.toBeInstanceOf(Set);
+			expect(await getRecordingIds()).toEqual(new Set(['during-upgrade']));
+		} finally {
+			slowIndex.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	}, 20_000);
+
 	it('does not store a take that a clear overtook while both waited for the database', async () => {
 		// The save's open is first in the queue, but it reads the take's bytes
 		// before it writes, and the clear ran in that gap: a reset that had
