@@ -74,7 +74,7 @@ Named after Winston "Mankunku" Ngozi's 1968 album [*Yakhal' Inkomo*](https://en.
 | Vitest 5 + Playwright | Unit/integration and cross-browser E2E testing |
 | Python 3.12 (uv) | The standalone OMR subsystem under `omr/` |
 
-Node: `package.json` requires `>=22.17.0` (enforced by `engine-strict`); `.nvmrc` pins 26.5.1, the version CI and production run. Production runs under PM2 behind nginx.
+Node: `package.json` requires `>=22.17.0` (enforced by `engine-strict`); `.nvmrc` pins 26.15.0, the version CI, the test sandbox and production run. Production's Node is installed by hand on the server, so a new pin needs the server upgraded too (see Deployment in `documentation/architecture/tech-stack.md`). Production runs under PM2 behind nginx.
 
 ## Quick Start
 

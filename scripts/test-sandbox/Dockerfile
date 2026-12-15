@@ -1,6 +1,6 @@
 # Keep browsers in sync with the resolved lockfile, supplied by test-sandbox.mjs.
 ARG PLAYWRIGHT_VERSION
-FROM node:26.5.1-bookworm-slim AS node
+FROM node:26.15.0-bookworm-slim AS node
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 COPY --from=node /usr/local/ /usr/local/
 WORKDIR /workspace

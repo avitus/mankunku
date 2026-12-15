@@ -43,7 +43,7 @@
 | [driver.js](https://driverjs.com) | ^1.14 | Guided tours (`src/lib/tour/`) |
 | [marked](https://marked.js.org) + [sanitize-html](https://github.com/apostrophecms/sanitize-html) | ^18.4 / ^2.18 | In-app docs rendering (`src/lib/docs/`) |
 
-**Node.** `.nvmrc` pins **26.5.1** (the configured CI/release runtime); `package.json` `engines` allows `>=22.17.0`. The `omr/` subsystem is a separate uv-managed **Python 3.12** project (its own `pyproject.toml` / `uv.lock` / `.venv`) that nothing in the app calls yet — see the OMR section of [AGENTS.md](../../AGENTS.md) and `docs/omr/README.md`.
+**Node.** `.nvmrc` pins **26.15.0** (the CI, test-sandbox and production runtime; the server's Node is upgraded by hand, see Deployment); `package.json` `engines` allows `>=22.17.0`. The `omr/` subsystem is a separate uv-managed **Python 3.12** project (its own `pyproject.toml` / `uv.lock` / `.venv`) that nothing in the app calls yet — see the OMR section of [AGENTS.md](../../AGENTS.md) and `docs/omr/README.md`.
 
 ## Installable web app (no service worker)
 
@@ -210,7 +210,7 @@ from an incident:
 
 The droplet also carries **2 GB of swap** (added 2026-08-08; the 2026-09-08 clone
 kept it) because the box has no headroom for burst allocations, and runs
-**Node 26.5.1** installed from the official tarball into `/usr/local` — *not* apt.
+**Node 26.15.0** (since 2026-12-15; 26.5.1 before) installed from the official tarball into `/usr/local` — *not* apt.
 Ubuntu's apt Node 18 and its 152-package dependency cascade were purged on
 2026-08-06 (restore manifest at `/root/node18-purge-manifest.txt`), so Node
 security updates on the box are **manual**. The 18-vs-26 skew had caused two
@@ -218,6 +218,25 @@ production incidents before the upgrade (ESM-only transitive dependencies needin
 `require(ESM)`, and Supabase realtime resolving `WebSocket` eagerly), and the
 Node < 22 WebSocket shim that worked around the second was deleted once the box
 was upgraded.
+
+**Upgrading Node on the box** (as done on 2026-12-15, 26.5.1 → 26.15.0). It runs as
+`deploy` with no root, because `/usr/local/{bin,lib,include,share}` belong to that user:
+
+1. Download the `linux-x64` tarball from nodejs.org and check it against the release's
+   `SHASUMS256.txt`.
+2. Pre-flight: boot the live release with the unpacked binary on a spare loopback port
+   (the environment from `ecosystem.config.cjs`, `PORT` and `HOST` overridden) and read
+   `/api/health` there. It must report the new version on the current release id.
+3. Keep a copy of the old binary, `lib/node_modules/npm` and `include/node`.
+4. Move the new `npm` and `include/node` into place, then replace `/usr/local/bin/node`
+   with a rename, so running processes keep the old file until they restart.
+5. `pm2 restart mankunku`, then confirm `/api/health` reports the new version on the same
+   release id, locally and at the public URL. The app was away for 3.4 s.
+
+Three things keep the old version in memory until they next restart: the PM2 daemon,
+`pm2-logrotate`, and `mankunku-pilot.service`, which runs the same `/usr/local/bin/node`.
+The first deploy after an upgrade reinstalls `shared/deps`, because its marker names the
+old version.
 
 Runtime secrets are not baked into the bundle: `ecosystem.config.cjs` reads
 `shared/runtime.env` (git-ignored, `chmod 600`, one `KEY=VALUE` per line) into
