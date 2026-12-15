@@ -34,6 +34,8 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   clone, inline ArrayBuffer audio or Blob payloads in `<db>.files/`) into `takes/firefox/`: every stored
   recording with its RecordingMetadata, which includes the lick-practice
   windows the cloud never sees.
+- `harness/firefox_import_selftest.py` — the importer's own check, no audio
+  needed: an inline record and one Firefox moved to a side file both load.
 - `harness/evaluate.py` — E1 discrimination (own lick vs transpositions and
   other licks), E2 agreement with the per-take truth, E3 named cases,
   E4 controlled perturbations. Writes `results/`.
