@@ -67,29 +67,27 @@ function dbNameFor(uid: string): string {
  * cloud upload, ear training did not reach its replay score, and a reset or
  * an account deletion never finished (CodeRabbit on release PR #327).
  *
- * The deadline is the caller's, and every open has one. IndexedDB tells only
- * the request that is blocked; an open made meanwhile, in this tab or a third
- * one, queues behind it and is told nothing.
+ * Every open has the deadline, whether or not it hears `blocked`. IndexedDB
+ * tells only the request that is blocked; an open made meanwhile, in this tab
+ * or a third one, queues behind it and is told nothing.
  */
 export const OPEN_WAIT_MS = 3000;
 
 /**
  * Open a recordings database at the current version. IndexedDB populates the
  * timestamp index for existing v1 recordings on upgrade. Rejects when the
- * database has not opened within `waitMs`; pass `Infinity` to wait for it.
- * A request its caller has stopped waiting for is left to finish by itself,
- * and its connection is closed when it does.
+ * database has not opened within `OPEN_WAIT_MS`. The request cannot be
+ * cancelled: it is left to finish by itself, and its connection is closed
+ * when it does.
  */
-function openRawDb(name: string, waitMs: number = OPEN_WAIT_MS): Promise<IDBDatabase> {
+function openRawDb(name: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const request = indexedDB.open(name, DB_VERSION);
 		let abandoned = false;
-		const deadline = Number.isFinite(waitMs)
-			? setTimeout(() => {
-				abandoned = true;
-				reject(new Error('The recordings database did not open in time: another tab is upgrading or holding it'));
-			}, waitMs)
-			: undefined;
+		const deadline = setTimeout(() => {
+			abandoned = true;
+			reject(new Error('The recordings database did not open in time: another tab is upgrading or holding it'));
+		}, OPEN_WAIT_MS);
 		request.onupgradeneeded = () => {
 			const db = request.result;
 			const store = db.objectStoreNames.contains(STORE_NAME)
@@ -230,10 +228,18 @@ export interface SaveRecordingOptions {
 	userId?: string;
 }
 
-/** Open a user's recordings database, the active user's by default, within `waitMs` (`openRawDb`). */
-async function openDb(uid?: string, waitMs?: number): Promise<IDBDatabase> {
+/**
+ * How many times each database has been cleared in this tab. A save reads it
+ * when it starts and again, with no await between, before it writes: its open
+ * can be first in the queue and its write still come after a clear, because it
+ * reads the take's bytes in between. A reset that had reported success then
+ * had the take stored after it (CodeRabbit on release PR #327).
+ */
+const clears = new Map<string, number>();
+
+async function openDb(uid?: string): Promise<IDBDatabase> {
 	const targetUid = uid ?? getActiveUid();
-	return openRawDb(dbNameFor(targetUid), waitMs);
+	return openRawDb(dbNameFor(targetUid));
 }
 
 function idbReq<T>(r: IDBRequest<T>): Promise<T> {
@@ -267,97 +273,6 @@ function recordingSummaries(store: IDBObjectStore): Promise<RecordingSummary[]> 
 }
 
 /**
- * Takes whose local write is still waiting for the database, each with the
- * metadata it will store. `updateRecordingMetadata` replaces an entry, so a
- * write that lands late stores the replay score and not the provisional one.
- */
-const waitingWrites = new Map<string, { metadata: RecordingMetadata | null }>();
-
-/**
- * The most takes held in memory for a database that will not open. Past it a
- * take is not stored locally, as when the write fails; its upload still runs.
- */
-export const MAX_WAITING_WRITES = 8;
-
-/** JSON round-trip: strips the Svelte 5 $state proxies IndexedDB's structuredClone cannot handle. */
-function plain(metadata: RecordingMetadata | undefined): RecordingMetadata | null {
-	return metadata ? JSON.parse(JSON.stringify(metadata)) : null;
-}
-
-/**
- * Write one take to IndexedDB and prune the store to its cap. It waits for
- * the database however long that takes: a take that gave up after a few
- * seconds was lost for good when the other tab let go a moment later, and a
- * signed-out player has no cloud copy.
- */
-async function storeLocally(
-	sessionId: string,
-	blob: Blob,
-	scoringBlob: Blob | undefined,
-	metadata: RecordingMetadata | undefined
-): Promise<void> {
-	if (waitingWrites.size >= MAX_WAITING_WRITES) {
-		throw new Error('Too many takes are already waiting for the recordings database');
-	}
-	// Pick the destination first: `openDb` reads the active account when
-	// it is called, and that account can change while the bytes are read.
-	// The take belongs to the account that recorded it.
-	const opening = openDb(undefined, Infinity);
-	const waiting = { metadata: plain(metadata) };
-	waitingWrites.set(sessionId, waiting);
-	// When the take was made, not when a held-up write lands: the cap prunes
-	// by this, and takes that land together would otherwise tie.
-	const timestamp = Date.now();
-	let db: IDBDatabase | undefined;
-	try {
-		db = await opening;
-		// Read the bytes before the transaction opens: an await on anything
-		// but an IDB request inside it lets the transaction auto-commit.
-		const bytes = await blob.arrayBuffer();
-		const scoringBytes = await scoringBlob?.arrayBuffer();
-		const transaction = db.transaction(STORE_NAME, 'readwrite');
-		const store = transaction.objectStore(STORE_NAME);
-		// From here a metadata update finds the record in the store: it
-		// queues behind this transaction.
-		if (waitingWrites.get(sessionId) === waiting) waitingWrites.delete(sessionId);
-		const record: ByteRecording = {
-			sessionId,
-			bytes,
-			type: blob.type,
-			scoringBytes,
-			scoringType: scoringBlob?.type,
-			timestamp,
-			metadata: waiting.metadata
-		};
-		store.put(record);
-
-		const surplus = await idbReq(store.count()) - MAX_RECORDINGS;
-		if (surplus > 0) {
-			// Read only the excess primary keys. Equal timestamps sort by
-			// sessionId, preserving the old tie-break without loading audio.
-			const oldest = await idbReq(store.index(TIMESTAMP_INDEX).getAllKeys(undefined, surplus));
-			for (const id of oldest) store.delete(id);
-		}
-
-		await idbTx(transaction);
-	} finally {
-		if (waitingWrites.get(sessionId) === waiting) waitingWrites.delete(sessionId);
-		db?.close();
-	}
-}
-
-/** Resolve when `work` settles or after `ms`, whichever is first. `work` must not reject. */
-function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
-	return new Promise((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		void work.then(() => {
-			clearTimeout(timer);
-			resolve();
-		});
-	});
-}
-
-/**
  * Save a recording blob (and optional metadata), pruning oldest entries
  * beyond the local cap.
  *
@@ -367,9 +282,11 @@ function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
  * bucket `recordings` in a fire-and-forget manner (the upload never blocks
  * the function return and failures are logged but not thrown).
  *
- * The caller waits for the local write, but no longer than `OPEN_WAIT_MS`:
- * while another tab holds the database the write goes on waiting by itself
- * (`storeLocally`), and the upload and the caller's replay score go ahead.
+ * When the database does not open within `OPEN_WAIT_MS` (another tab is in
+ * the way of its upgrade), the take is not stored locally, as with any other
+ * local failure, and the upload goes ahead. The write is not kept waiting
+ * past its caller: a write that landed late could put a take back after a
+ * reset or a deletion had erased it.
  *
  * Metadata is persisted locally only — cloud-restored recordings re-hydrate
  * with `metadata: null`.
@@ -384,14 +301,60 @@ export async function saveRecording(
 	// The local IndexedDB write is best-effort and MUST NOT throw: a quota /
 	// private-mode failure should neither lose the take (the cloud upload below
 	// still runs) nor short-circuit the caller's authoritative post-hoc rescore.
-	const stored = storeLocally(sessionId, blob, scoringBlob, metadata).catch((err) => {
+	// Pick the destination first: the active account is read here, and it
+	// can change while the bytes are read. The take belongs to the account
+	// that recorded it.
+	const name = dbNameFor(getActiveUid());
+	const clearsAtStart = clears.get(name) ?? 0;
+	/** A clear of this database has started since the take was handed over. */
+	const cleared = (): boolean => (clears.get(name) ?? 0) !== clearsAtStart;
+	try {
+		const db = await openRawDb(name);
+		try {
+			// Read the bytes before the transaction opens: an await on anything
+			// but an IDB request inside it lets the transaction auto-commit.
+			const bytes = await blob.arrayBuffer();
+			const scoringBytes = await scoringBlob?.arrayBuffer();
+			// The clear erased this take, whichever of the two reaches the
+			// store first. No await from here to the transaction.
+			if (cleared()) return;
+			const transaction = db.transaction(STORE_NAME, 'readwrite');
+			const store = transaction.objectStore(STORE_NAME);
+			// JSON round-trip strips Svelte 5 $state proxies that structuredClone
+			// (used internally by IndexedDB) cannot handle.
+			const plainMetadata = metadata ? JSON.parse(JSON.stringify(metadata)) : null;
+			const record: ByteRecording = {
+				sessionId,
+				bytes,
+				type: blob.type,
+				scoringBytes,
+				scoringType: scoringBlob?.type,
+				timestamp: Date.now(),
+				metadata: plainMetadata
+			};
+			store.put(record);
+
+			const surplus = await idbReq(store.count()) - MAX_RECORDINGS;
+			if (surplus > 0) {
+				// Read only the excess primary keys. Equal timestamps sort by
+				// sessionId, preserving the old tie-break without loading audio.
+				const oldest = await idbReq(store.index(TIMESTAMP_INDEX).getAllKeys(undefined, surplus));
+				for (const id of oldest) store.delete(id);
+			}
+
+			await idbTx(transaction);
+		} finally {
+			db.close();
+		}
+	} catch (err) {
 		console.warn('Failed to persist recording to IndexedDB (continuing to cloud upload):', err);
-	});
-	await settledWithin(stored, OPEN_WAIT_MS);
+	}
 
 	// Cloud upload — runs independently of the local save so an IDB failure
 	// doesn't lose the recording when the user is online and authenticated.
-	if (supabase && userId) {
+	// Not for a take a clear erased: both callers of a clear, the practice
+	// reset and account deletion, delete the cloud copies too.
+	if (supabase && userId && !cleared()) {
 		const path = `${userId}/${sessionId}.webm`;
 		supabase.storage
 			.from('recordings')
@@ -457,19 +420,12 @@ export async function pruneCloudRecordings(
  * Replace the metadata for an existing recording without touching the blob.
  * Used by the post-hoc rescore path to upgrade a provisional score/notes
  * snapshot to the authoritative replay result. No-op when the record is
- * missing (e.g. pruned since the original save). When the take's own write is
- * still waiting for the database, that write is given the new metadata.
+ * missing (e.g. pruned since the original save).
  */
 export async function updateRecordingMetadata(
 	sessionId: string,
 	metadata: RecordingMetadata
 ): Promise<void> {
-	// The take is not in the store yet: hand its waiting write the new metadata.
-	const waiting = waitingWrites.get(sessionId);
-	if (waiting) {
-		waiting.metadata = plain(metadata);
-		return;
-	}
 	const db = await openDb();
 	try {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
@@ -639,9 +595,15 @@ export async function deleteRecording(
 	}
 }
 
-/** Delete all recordings for a user (defaults to the active user's DB). */
+/**
+ * Delete all recordings for a user (defaults to the active user's DB), with
+ * any take of theirs this tab is still saving (`clears`).
+ */
 export async function clearAllRecordings(uid?: string): Promise<void> {
-	const db = await openDb(uid);
+	const name = dbNameFor(uid ?? getActiveUid());
+	// Before the open: a save already waiting for the database must see it.
+	clears.set(name, (clears.get(name) ?? 0) + 1);
+	const db = await openRawDb(name);
 	try {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
 		transaction.objectStore(STORE_NAME).clear();

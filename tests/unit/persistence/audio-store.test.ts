@@ -12,7 +12,6 @@ import {
 	pruneCloudRecordings,
 	MAX_RECORDINGS,
 	OPEN_WAIT_MS,
-	MAX_WAITING_WRITES,
 	type RecordingMetadata
 } from '$lib/persistence/audio-store';
 import { setActiveUid } from '$lib/persistence/namespace';
@@ -616,14 +615,13 @@ it('keeps microphone audio separate through metadata updates and removes both wi
 });
 
 describe('an upgrade another tab blocks', () => {
-	// CodeRabbit on release PR #327, two reviews. The first open after the
+	// CodeRabbit on release PR #327, three reviews. The first open after the
 	// version-2 release upgrades the database, and an upgrade waits for every
 	// other connection to close. Each build closes its connection when an
 	// operation ends, so the wait is short, unless the other tab is suspended
 	// in the middle of one. Then the open never answered: the take was not
 	// uploaded, ear training never reached its replay score, and a reset or
-	// an account deletion never finished. A caller now waits `OPEN_WAIT_MS`
-	// and no longer; the take's own local write is not given up.
+	// an account deletion never finished. Every open now has `OPEN_WAIT_MS`.
 
 	/** A version-2 open from another tab on the new build, as the store itself makes it. */
 	function openFromAnotherTab(): IDBOpenDBRequest {
@@ -635,34 +633,28 @@ describe('an upgrade another tab blocks', () => {
 		return request;
 	}
 
-	it('answers the caller in time, uploads the take, and stores it once the other tab lets go', async () => {
+	it('answers in time, still uploads the take, and works again once the other tab lets go', async () => {
 		vi.stubGlobal('indexedDB', new IDBFactory());
 		try {
 			const other = await openAnonDb();
 			expect(other.version).toBe(1);
 			const { client, uploads } = makeStorageClient();
 			const started = Date.now();
-			await saveRecording('blocked-take', makeBlob(), {
-				metadata: makeMetadata({ scoreSource: 'live' }), supabase: client, userId: 'user-9'
-			});
+			await saveRecording('blocked-take', makeBlob(), { supabase: client, userId: 'user-9' });
 			expect(Date.now() - started).toBeGreaterThanOrEqual(OPEN_WAIT_MS - 50);
 			expect(Date.now() - started).toBeLessThan(OPEN_WAIT_MS + 1500);
 			expect(uploads.map((u) => u.path)).toEqual(['user-9/blocked-take.webm']);
-			// The replay score arrives while the write is still waiting: it is
-			// what the write stores, and the update does not wait.
-			await updateRecordingMetadata('blocked-take', makeMetadata({ scoreSource: 'replay' }));
 			// A reset or an account deletion gets an answer it can report.
 			await expect(clearAllRecordings()).rejects.toThrow(/another tab/);
 
+			// The abandoned opens finish the upgrade and let go of their
+			// connections. Nothing they were asked for happens late: the
+			// take that gave up is not written behind its caller's back.
 			other.close();
 			await saveRecording('next-take', makeBlob());
-			await vi.waitFor(async () => {
-				expect(await getRecordingIds()).toEqual(new Set(['blocked-take', 'next-take']));
-			});
-			const held = (await getRecordingFull('blocked-take'))!;
-			expect(held.metadata!.scoreSource).toBe('replay');
-			// Stamped when the take was made, not when its write landed.
-			expect(held.timestamp).toBeLessThan(started + 500);
+			expect(await getRecordingIds()).toEqual(new Set(['next-take']));
+			await new Promise((r) => setTimeout(r, 50));
+			expect(await getRecordingIds()).toEqual(new Set(['next-take']));
 			const upgraded = await openAnonDb();
 			expect(upgraded.version).toBe(2);
 			upgraded.close();
@@ -695,21 +687,6 @@ describe('an upgrade another tab blocks', () => {
 		}
 	}, 20_000);
 
-	it('holds no more than MAX_WAITING_WRITES takes for a database that will not open', async () => {
-		vi.stubGlobal('indexedDB', new IDBFactory());
-		try {
-			const other = await openAnonDb();
-			const ids = Array.from({ length: MAX_WAITING_WRITES + 2 }, (_, i) => `take-${i}`);
-			await Promise.all(ids.map((id) => saveRecording(id, makeBlob())));
-			other.close();
-			await vi.waitFor(async () => {
-				expect(await getRecordingIds()).toEqual(new Set(ids.slice(0, MAX_WAITING_WRITES)));
-			});
-		} finally {
-			vi.unstubAllGlobals();
-		}
-	}, 20_000);
-
 	it('does not time an open that was only briefly blocked', async () => {
 		vi.stubGlobal('indexedDB', new IDBFactory());
 		try {
@@ -717,6 +694,41 @@ describe('an upgrade another tab blocks', () => {
 			setTimeout(() => other.close(), 100);
 			await saveRecording('brief', makeBlob());
 			expect(await getRecordingIds()).toEqual(new Set(['brief']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('does not store a take that a clear overtook while both waited for the database', async () => {
+		// The save's open is first in the queue, but it reads the take's bytes
+		// before it writes, and the clear ran in that gap: a reset that had
+		// reported success, with the take stored after it.
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			const { client, uploads } = makeStorageClient();
+			const saved = saveRecording('overtaken', makeBlob(), { supabase: client, userId: 'user-9' });
+			const cleared = clearAllRecordings();
+			setTimeout(() => other.close(), 100);
+			await Promise.all([saved, cleared]);
+			expect(await getRecordingIds()).toEqual(new Set());
+			// Nor uploaded: the reset that cleared it deletes the cloud copies too.
+			expect(uploads).toEqual([]);
+			// A take made after the clear is stored as ever.
+			await saveRecording('after', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['after']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('clearing one account leaves another account\'s save in flight alone', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const saved = saveRecording('mine', makeBlob());
+			await clearAllRecordings('someone-else');
+			await saved;
+			expect(await getRecordingIds()).toEqual(new Set(['mine']));
 		} finally {
 			vi.unstubAllGlobals();
 		}
