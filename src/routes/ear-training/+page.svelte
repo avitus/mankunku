@@ -772,6 +772,9 @@
 			const sessionId = progress.sessions[0]?.id;
 			const phraseForRescore = session.phrase;
 			const tempoForRescore = session.tempo;
+			// The horn the take was played on: the replay drops notes below it,
+			// and Settings can change the instrument while the take is decoding.
+			const instrumentForRescore = instrument;
 			const transportForRescore = recordingTransportSeconds;
 			const swingForRescore = effectiveSwing;
 			const metronomeEnabledForRescore = settings.metronomeEnabled;
@@ -839,6 +842,7 @@
 						swingForRescore,
 						schedule,
 						metronomeEnabledForRescore,
+						instrumentForRescore,
 						sessionId,
 						baseMetadata,
 						rescoreId
@@ -922,7 +926,9 @@
 	 * result as the take's one visible score. Deterministic, so identical
 	 * recordings always yield identical scores. Returns whether a score was
 	 * produced — `false` (silent replay) or a rejection tells the caller to
-	 * fall back to revealing the provisional live score instead.
+	 * fall back to revealing the provisional live score instead. Every input
+	 * is the take's own, captured when it ended, `instrument` included: the
+	 * replay runs after an await, and its score is saved to that take.
 	 */
 	async function rescoreFromBlob(
 		blob: Blob,
@@ -932,6 +938,7 @@
 		swing: number,
 		schedule: ReturnType<typeof getActiveSchedule>,
 		metronomeEnabled: boolean,
+		instrument: ReturnType<typeof getInstrument>,
 		sessionId: string | null = null,
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId

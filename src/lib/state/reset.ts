@@ -7,6 +7,11 @@
  * The previous Settings-page reset omitted `clearLickPracticeSessions`, so the
  * surviving lick log re-derived daily summaries on the next hydration and
  * re-populated the cloud; it also left cloud recordings orphaned.
+ *
+ * It rejects when the local recordings could not be erased (the database
+ * would not open: storage refused, a newer build's schema, another tab in the
+ * way), after everything else has run. Until release PR #327 that failure was
+ * only logged and both buttons reported a finished reset.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '$lib/supabase/types';
@@ -17,6 +22,7 @@ import { queueLickReportReset } from '$lib/persistence/lick-report-sync';
 import { clearAllRecordings } from '$lib/persistence/audio-store';
 import { deleteAllRecordingsFromCloud } from '$lib/persistence/sync';
 
+/** Erase practice history, local takes and cloud audio; rejects if the local takes remain. */
 export async function resetAllPracticeData(supabase?: SupabaseClient<Database>): Promise<void> {
 	// Persist the cloud reset intent before clearing the local source logs.
 	if (supabase) queueLickReportReset();
@@ -29,10 +35,12 @@ export async function resetAllPracticeData(supabase?: SupabaseClient<Database>):
 	settings.tonalityOverride = null;
 	saveSettings(supabase, ['tonalityOverride']);
 	// 4. Local recordings (IndexedDB) + cloud audio (was orphaned before).
+	let localFailure: { error: unknown } | undefined;
 	try {
 		await clearAllRecordings();
 	} catch (err) {
 		console.warn('Failed to clear local recordings during reset:', err);
+		localFailure = { error: err };
 	}
 	if (supabase) {
 		try {
@@ -41,4 +49,7 @@ export async function resetAllPracticeData(supabase?: SupabaseClient<Database>):
 			console.warn('Failed to delete cloud recordings during reset:', err);
 		}
 	}
+	// The takes are still in this browser. Reject, after the cloud deletion
+	// has had its turn, so the caller tells the player the reset did not finish.
+	if (localFailure) throw localFailure.error;
 }

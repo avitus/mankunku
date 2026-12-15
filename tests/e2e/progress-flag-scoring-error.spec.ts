@@ -272,6 +272,29 @@ test('Progress replays short recordings twice without a media element', async ({
 			observed.elements++;
 			return create.call(this, element);
 		};
+		// A started source proves nothing about what reached the speakers.
+		// Meter whatever is connected to the output and count the 40 ms
+		// windows that carry signal: the seeded take sounds for one second.
+		const output = { soundingWindows: 0 };
+		Object.assign(window, { output });
+		const meters = new WeakMap<BaseAudioContext, AnalyserNode>();
+		const connect = AudioNode.prototype.connect;
+		AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode | AudioParam, ...ports: number[]) {
+			if (to instanceof AudioDestinationNode) {
+				let meter = meters.get(this.context);
+				if (!meter) {
+					const created = this.context.createAnalyser();
+					meters.set(this.context, meter = created);
+					const data = new Float32Array(created.fftSize);
+					setInterval(() => {
+						created.getFloatTimeDomainData(data);
+						if (data.some(sample => Math.abs(sample) > 0.02)) output.soundingWindows++;
+					}, 40);
+				}
+				Reflect.apply(connect, this, [meter]);
+			}
+			return Reflect.apply(connect, this, [to, ...ports]);
+		} as typeof connect;
 	}, BLOB_SECONDS);
 	await page.goto('/progress');
 	await expandSession(page);
@@ -283,4 +306,9 @@ test('Progress replays short recordings twice without a media element', async ({
 		if (i === 1) await page.getByRole('button', {name: 'Stop', exact: true}).click();
 		await expect(play).toBeVisible();
 	}
+	// The second replay runs to its end, through the take's one-second tone.
+	await expect.poll(
+		() => page.evaluate(() => (window as Window & { output?: { soundingWindows: number } }).output!.soundingWindows),
+		{ timeout: 15_000 }
+	).toBeGreaterThanOrEqual(10);
 });

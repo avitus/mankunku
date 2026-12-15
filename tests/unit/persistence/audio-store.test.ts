@@ -11,6 +11,7 @@ import {
 	clearAllRecordings,
 	pruneCloudRecordings,
 	MAX_RECORDINGS,
+	BLOCKED_OPEN_WAIT_MS,
 	type RecordingMetadata
 } from '$lib/persistence/audio-store';
 import { setActiveUid } from '$lib/persistence/namespace';
@@ -611,4 +612,49 @@ it('keeps microphone audio separate through metadata updates and removes both wi
 	expect(full!.metadata!.tempo).toBe(130);
 	await deleteRecording('dual-audio');
 	expect(await getRecordingFull('dual-audio')).toBeNull();
+});
+
+describe('an upgrade another tab blocks', () => {
+	// CodeRabbit on release PR #327: the first open after the version-2
+	// release upgrades the database, and an upgrade waits for every other
+	// connection to close. Each build closes its connection when an operation
+	// ends, so the wait is short, unless the other tab is suspended in the
+	// middle of one. Then the open never answered: the take was not uploaded,
+	// ear training never reached its replay score, and a reset stopped before
+	// its cloud deletion.
+	it('stops waiting, still uploads the take, and stores the next one once the other tab lets go', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			expect(other.version).toBe(1);
+			const { client, uploads } = makeStorageClient();
+			const started = Date.now();
+			await saveRecording('blocked-take', makeBlob(), { supabase: client, userId: 'user-9' });
+			expect(Date.now() - started).toBeGreaterThanOrEqual(BLOCKED_OPEN_WAIT_MS - 50);
+			expect(uploads.map((u) => u.path)).toEqual(['user-9/blocked-take.webm']);
+			await expect(clearAllRecordings()).rejects.toThrow(/another tab/);
+
+			// The abandoned opens finish the upgrade and let go of their connections.
+			other.close();
+			await saveRecording('next-take', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['next-take']));
+			const upgraded = await openAnonDb();
+			expect(upgraded.version).toBe(2);
+			upgraded.close();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	}, 15_000);
+
+	it('does not time an open that was only briefly blocked', async () => {
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		try {
+			const other = await openAnonDb();
+			setTimeout(() => other.close(), 100);
+			await saveRecording('brief', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['brief']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

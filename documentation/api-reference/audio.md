@@ -242,10 +242,10 @@ Stops the tracks belonging to this capture, releases its speaker-correction grap
 
 `segmentPerformance` takes a window of pitch readings, attack times, bleed evidence and duration on a common clock. Practice, transcription and diagnostic replay share onset resolution, re-articulation detection and note segmentation. Record-a-lick uses the reed-reset callback and applies its tempo-dependent ghost-note rule after segmentation. Each practice mode retains its own window and score policy. If the backing filter keeps every note, the scoring pipeline reuses the checked score for both diagnostic fields.
 
-After segmentation `segmentPerformance` applies two note-level drops and returns what each removed beside `detected`:
+After segmentation `segmentPerformance` applies two note-level drops, in this order, and returns what each removed beside `detected`:
 
-- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it, peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level.
 - `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
+- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it (a note the first drop removed is never that reference), peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level. A release-tail note under the horn is reported as `unplayable` when the caller passes `instrument`.
 
 ## capture-window.ts
 

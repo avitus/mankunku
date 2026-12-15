@@ -22,8 +22,10 @@ interface PerformanceWindow {
 
 /**
  * Segment a performance after its caller has aligned all evidence to the same window.
- * `detected` holds the notes to score; `releaseTail` (release-tail.ts, always) and
- * `unplayable` (playable-range.ts, with `instrument`) hold what was dropped.
+ * `detected` holds the notes to score; `unplayable` (playable-range.ts, with
+ * `instrument`) and `releaseTail` (release-tail.ts, always) hold what was
+ * dropped, in that order: a release-tail note below the horn is reported as
+ * unplayable.
  */
 export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument }: PerformanceWindow) {
 	const baseOnsets = resolveOnsets(workletOnsets, readings);
@@ -33,9 +35,12 @@ export function segmentPerformance({ readings, weakReadings, workletOnsets, blee
 		readings, resolvedOnsets, duration, undefined, undefined, undefined,
 		workletOnsets, bleedOnsets, articulationOnsets, weakReadings
 	);
-	const { kept: performed, dropped: releaseTail } = dropReleaseTailNotes(segmented, readings);
-	const { kept: detected, dropped: unplayable } = instrument
-		? dropUnplayableNotes(performed, instrument)
-		: { kept: performed, dropped: [] };
+	// The range gate first: the tail rule measures each note against the note
+	// kept before it, and a note the horn cannot sound is not a played note to
+	// measure against. A soft played note after one was dropped as its tail.
+	const { kept: playable, dropped: unplayable } = instrument
+		? dropUnplayableNotes(segmented, instrument)
+		: { kept: segmented, dropped: [] };
+	const { kept: detected, dropped: releaseTail } = dropReleaseTailNotes(playable, readings);
 	return { detected, releaseTail, unplayable, articulationOnsets, resolvedOnsets };
 }

@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { dropReleaseTailNotes, tailEvidence, TAIL_NOTE_DB, TAIL_WINDOW_SECONDS } from '$lib/audio/release-tail';
 import { segmentPerformance } from '$lib/audio/segment-performance';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
+import { INSTRUMENTS } from '$lib/types/instruments';
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from '$lib/audio/pitch-frame';
 
@@ -131,6 +132,36 @@ describe('segmentPerformance', () => {
 		const result = segmentPerformance({ readings, workletOnsets: [], duration: 3 });
 		expect(midis(result.detected)).toEqual([74]);
 		expect(midis(result.releaseTail)).toEqual([55]);
+	});
+
+	// CodeRabbit on release PR #327: the tail rule ran before the range gate,
+	// so a note the horn cannot sound stood as "the note before" and a soft
+	// played note 20 ms after it was dropped as its tail. The gate then dropped
+	// the unplayable note too, and nothing was left to score.
+	describe('a soft played note after a loud note below the horn', () => {
+		const readings = [...run(43, 0.1, 1.0, 0.5), ...run(74, 1.02, 1.6, 0.5 * db(-28))];
+		const window = { readings, workletOnsets: [], duration: 2 };
+
+		it('keeps the played note for a soprano: only a note it can sound is a reference', () => {
+			const result = segmentPerformance({ ...window, instrument: INSTRUMENTS['soprano-sax'] });
+			expect(midis(result.detected)).toEqual([74]);
+			expect(midis(result.unplayable)).toEqual([43]);
+			expect(result.releaseTail).toEqual([]);
+		});
+
+		it('holds the premise: told nothing about the horn, the low note is the reference', () => {
+			const result = segmentPerformance(window);
+			expect(midis(result.detected)).toEqual([43]);
+			expect(midis(result.releaseTail)).toEqual([74]);
+		});
+
+		it('reports a tail note below the horn as unplayable, since that gate now runs first', () => {
+			const tail = [...run(74, 0.1, 1.3, 0.5), ...run(43, 1.3, 1.45, decaying(-32))];
+			const result = segmentPerformance({ readings: tail, workletOnsets: [], duration: 3, instrument: INSTRUMENTS['soprano-sax'] });
+			expect(midis(result.detected)).toEqual([74]);
+			expect(midis(result.unplayable)).toEqual([43]);
+			expect(result.releaseTail).toEqual([]);
+		});
 	});
 });
 

@@ -56,10 +56,55 @@ function dbNameFor(uid: string): string {
 	return `${DB_NAME_BASE}:${uid}`;
 }
 
-/** IndexedDB populates the timestamp index for existing v1 recordings on upgrade. */
+/**
+ * How long an open waits for another tab before it gives up.
+ *
+ * The first open after the version-2 release upgrades the database, and an
+ * upgrade waits until every other connection to it has closed. Every build
+ * closes its connection when an operation ends, so the wait is the length of
+ * one operation in the other tab. A tab suspended in the middle of one never
+ * closes, and the open then never answered: `saveRecording` did not reach its
+ * cloud upload, ear training did not reach its replay score, and a reset
+ * stopped before its cloud deletion (CodeRabbit on release PR #327).
+ */
+export const BLOCKED_OPEN_WAIT_MS = 3000;
+
+/** Databases whose upgrade another tab is blocking, and the opens still unanswered on each. */
+const blockedUpgrades = new Set<string>();
+const unansweredOpens = new Map<string, Set<() => void>>();
+
+/**
+ * Open a recordings database at the current version. IndexedDB populates the
+ * timestamp index for existing v1 recordings on upgrade. Rejects when another
+ * tab still blocks the upgrade after `BLOCKED_OPEN_WAIT_MS`. Only the blocked
+ * request hears of it: an open made meanwhile queues behind that request and
+ * is told nothing, so the wait is started for every unanswered open of the
+ * database. An abandoned request is left to finish by itself, and its
+ * connection is closed when it does.
+ */
 function openRawDb(name: string): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
 		const request = indexedDB.open(name, DB_VERSION);
+		let waiting: ReturnType<typeof setTimeout> | undefined;
+		let abandoned = false;
+		let blocked = false;
+		/** Give this caller its answer if the other tab has not let go in time. */
+		const startWaiting = (): void => {
+			waiting ??= setTimeout(() => {
+				abandoned = true;
+				reject(new Error('The recordings database is in use by another tab'));
+			}, BLOCKED_OPEN_WAIT_MS);
+		};
+		const unanswered = unansweredOpens.get(name) ?? new Set();
+		unansweredOpens.set(name, unanswered.add(startWaiting));
+		if (blockedUpgrades.has(name)) startWaiting();
+		/** The request has answered: stop the wait and drop it from the books. */
+		const settle = (): void => {
+			clearTimeout(waiting);
+			unanswered.delete(startWaiting);
+			if (unanswered.size === 0) unansweredOpens.delete(name);
+			if (blocked) blockedUpgrades.delete(name);
+		};
 		request.onupgradeneeded = () => {
 			const db = request.result;
 			const store = db.objectStoreNames.contains(STORE_NAME)
@@ -67,8 +112,22 @@ function openRawDb(name: string): Promise<IDBDatabase> {
 				: db.createObjectStore(STORE_NAME, { keyPath: 'sessionId' });
 			store.createIndex(TIMESTAMP_INDEX, 'timestamp');
 		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
+		request.onblocked = () => {
+			blocked = true;
+			blockedUpgrades.add(name);
+			for (const start of unanswered) start();
+		};
+		request.onsuccess = () => {
+			settle();
+			// Nobody is waiting for an abandoned open. Left open, its
+			// connection would block the next upgrade or deletion in turn.
+			if (abandoned) request.result.close();
+			else resolve(request.result);
+		};
+		request.onerror = () => {
+			settle();
+			reject(request.error);
+		};
 	});
 }
 
