@@ -176,7 +176,7 @@ jobs:
 
   test:
     docker:
-      - image: cimg/node:26.5.1
+      - image: cimg/node:26.15.0
     resource_class: large.gen2
     # Used only when dynamic parallelism cannot size the job.
     parallelism: 3
@@ -237,7 +237,7 @@ jobs:
     # test that fails is selected again on the next push whatever was
     # refreshed. The flag is explicit: on a branch the default is no analysis.
     docker:
-      - image: cimg/node:26.5.1
+      - image: cimg/node:26.15.0
     resource_class: large.gen2
     steps:
       - checkout
@@ -285,7 +285,7 @@ jobs:
 
   build:
     docker:
-      - image: cimg/node:26.5.1
+      - image: cimg/node:26.15.0
     resource_class: large.gen2
     steps:
       - checkout
@@ -410,7 +410,7 @@ jobs:
     # `analysis` command builds the app with sourcemaps and reads the map off
     # the build (scripts/e2e-realtime-impact.mjs).
     docker:
-      - image: cimg/node:26.5.1
+      - image: cimg/node:26.15.0
     resource_class: large.gen2
     steps:
       - checkout
