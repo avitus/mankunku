@@ -133,12 +133,14 @@ commands:
               })();'
 
 jobs:
-  # Every job names its resource class. With none a job ran on the project's
-  # default, Gen1 `large` (the usage export for 2026-12-13..15 shows it on
-  # every job, Docker and machine). Gen2 is chosen by the `.gen2` suffix and
-  # keeps the Docker size, 4 vCPU and 8 GB, on newer CPUs at 24 credits a
-  # minute in place of 20; the machine class has 16 GB and costs 36. Gen2
-  # Docker has no IP ranges, which nothing here uses.
+  # Every job names its resource class. With none a job ran on the default
+  # CircleCI gave this project, Gen1 `large` (the usage export for
+  # 2026-12-13..15 shows it on every job, Docker and machine). Gen2 is chosen
+  # by the `.gen2` suffix. Docker keeps its size, 4 vCPU and 8 GB, on newer
+  # CPUs at 24 credits a minute in place of 20. The machine class (db-test)
+  # goes from 15 GB at 20 credits a minute to 16 GB at 36. Gen2 Docker has
+  # no IP ranges, which nothing here uses. `circleci config validate` does
+  # not check a class name: only a pipeline shows whether one is accepted.
   #
   # Dynamic parallelism (the `experimental` stanza at the bottom) sizes the
   # test and e2e jobs from what these select: impacted atoms on branches,
