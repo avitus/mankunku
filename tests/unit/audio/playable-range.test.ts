@@ -2,9 +2,10 @@
  * A note below the horn's lowest fingering is not the player.
  *
  * 2026-12-14, soprano, ear training in G minor pentatonic with the backing on.
- * Two takes with every played note right were saved with a charged extra in
- * the bass register: the key's root, read from the backing the moment the sax
- * let go of its last note, 0.03 s and 0.33 s before the written line ended.
+ * Two takes with every played note right were saved with a charged extra
+ * under the horn, starting the moment the sax let go of its last note, 0.03 s
+ * and 0.33 s before the written line ended (the second is traced in
+ * release-tail.test.ts).
  * Blue Note Step-Up saved 0.496 with a concert G2 (MIDI 43), Cry on the Blue
  * 0.704 with a concert G3 (MIDI 55). A soprano's lowest note is concert Ab3
  * (MIDI 56). The pitch detector listens from 80 Hz for every instrument, and

@@ -1,4 +1,5 @@
 import { findReArticulations, resolveOnsets, segmentNotes } from './note-segmenter';
+import { dropReleaseTailNotes } from './release-tail';
 import { dropUnplayableNotes } from './playable-range';
 import type { PitchReading } from './pitch-frame';
 import type { InstrumentConfig } from '$lib/types/instruments';
@@ -19,7 +20,11 @@ interface PerformanceWindow {
 	instrument?: Pick<InstrumentConfig, 'concertRangeLow' | 'mechanicalFloor'>;
 }
 
-/** Segment a performance after its caller has aligned all evidence to the same window. */
+/**
+ * Segment a performance after its caller has aligned all evidence to the same window.
+ * `detected` holds the notes to score; `releaseTail` (release-tail.ts, always) and
+ * `unplayable` (playable-range.ts, with `instrument`) hold what was dropped.
+ */
 export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument }: PerformanceWindow) {
 	const baseOnsets = resolveOnsets(workletOnsets, readings);
 	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, onReedReset);
@@ -28,8 +33,9 @@ export function segmentPerformance({ readings, weakReadings, workletOnsets, blee
 		readings, resolvedOnsets, duration, undefined, undefined, undefined,
 		workletOnsets, bleedOnsets, articulationOnsets, weakReadings
 	);
+	const { kept: performed, dropped: releaseTail } = dropReleaseTailNotes(segmented, readings);
 	const { kept: detected, dropped: unplayable } = instrument
-		? dropUnplayableNotes(segmented, instrument)
-		: { kept: segmented, dropped: [] };
-	return { detected, unplayable, articulationOnsets, resolvedOnsets };
+		? dropUnplayableNotes(performed, instrument)
+		: { kept: performed, dropped: [] };
+	return { detected, releaseTail, unplayable, articulationOnsets, resolvedOnsets };
 }

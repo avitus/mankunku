@@ -567,7 +567,14 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 
 - **Rule.** `audio/playable-range.ts`: a detected note under `concertRangeLow` is dropped before scoring where `InstrumentConfig.mechanicalFloor` is set (soprano, alto, tenor). It acts inside `segmentPerformance` only when the caller passes `instrument`; a new scoring path must pass it (`playable-range.test.ts` sweeps the call sites).
 - **Why.** The detector floor is 80 Hz for every instrument. Backing bass was read as a 1.3–1.6 s note when the sax released before the written line end, and charged: two soprano takes on 2026-12-14, 19 of 408 before.
-- **Open.** The pitch-matching bleed filter passed those notes for a reason not found (needs the mic recordings from Safari). The onset-only "inside the line" test in `chargeableExtras` is Andy's to change. The soprano's top two semitones are above the 1200 Hz ceiling.
+- **Open.** Blue Note Step-Up's G2 and merged repeat wait on that take's export. The onset-only "inside the line" test in `chargeableExtras` is Andy's to change. The soprano's top two semitones are above the 1200 Hz ceiling.
+
+## A note read on the previous note's release is dropped (2026-12-14)
+
+- **Rule.** `audio/release-tail.ts` `dropReleaseTailNotes`, always on in `segmentPerformance`: a non-ghost note that begins within 0.5 s of the last frame of the note before it, peaks more than 21 dB under it, and never rises over its own first frame. Corpus gap over 282 consecutive pairs: played steps ≥ −13.3 dB, the artefact ≤ −27.9 dB.
+- **Mechanism it came from.** Cry on the Blue: a backing partial at −40 dB (196 Hz, the bass C2's third harmonic) plus the released D5's tail, which is that partial's third harmonic, read as a confident G3 for nine frames. The last note of a take runs to the recording's end, so it was saved as 1.63 s.
+- **The reference must be local.** Measuring against the take's loudest note dropped two real notes in the recorder corpus (Sonny Stitt - Indiana, 21.5 and 22.3 dB under the window's peak). The ear-training corpus alone showed a clean 16 dB gap and would have shipped it. Run `recorder-baseline.test.ts` before trusting any level threshold.
+- **What to remember.** A bass note reaches the detector through its harmonics (its fundamental is mostly under 80 Hz), and `filterBleed` matches octaves only. A saved note's "duration" is inter-onset time, not sounding time: count its frames before believing it.
 
 ## The live database is self-hosted since 2026-12-11
 

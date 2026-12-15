@@ -5196,3 +5196,88 @@ describe('pitch replay regression: Up to the Seventh — a tongue that only damp
 		expect(result.overall).toBeGreaterThan(0.9);
 	});
 });
+
+/**
+ * Cry on the Blue, soprano, concert G, 100 BPM, backing on (2026-12-14).
+ *
+ * C5 · C5 · D5, all three right, saved 0.704 with a charged extra: a concert
+ * G3 "1.63 s long" after the last note. The G3 is nine frames (0.13 s) on the
+ * release tail of the D5, 30–42 dB under the take's loudest frame. A 196 Hz
+ * partial of the backing (the third harmonic of the bass's C2 on that beat)
+ * is in the microphone at about −40 dB from the first sample to the last; the
+ * dying D5 is that partial's third harmonic, so while the two were level the
+ * detector read one harmonic series on G3 at clarity 0.81–0.92. Then the D5
+ * was gone and the 196 Hz alone read weakly again. The last note of a take
+ * runs to the end of the recording, which made nine frames a 1.63 s note.
+ *
+ * The pitch-matching bleed filter kept it (`bleedFilterLog`: 4 of 4): it
+ * compares a note with octaves of the scheduled notes, and G3 is a twelfth
+ * over the C2. `dropReleaseTailNotes` (release-tail.ts) drops it for any
+ * instrument; on a soprano the range gate would too.
+ */
+describe('pitch replay regression: Cry on the Blue — a backing partial read on the last note\'s release (concert G, 2026-12-14)', () => {
+	const fixture = 'recordings/2026-12-14-cry-on-the-blue';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+	}).chosen;
+
+	function expectThreeNotes(detected: DetectedNote[]) {
+		expect(detected.map((n) => n.midi)).toEqual([72, 72, 74]);
+		const score = scoreOf(detected);
+		expect(score.notesHit).toBe(3);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.noteResults.filter((r) => r.extra)).toEqual([]);
+		expect(score.pitchAccuracy).toBe(1);
+		expect(score.overall).toBeGreaterThan(0.9);
+	}
+
+	it('reproduces the saved score: three notes right and a charged G3', () => {
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([72, 72, 74, 55]);
+		expect(saved[3].duration).toBeGreaterThan(1.6);
+		const score = scoreOf(saved);
+		expect(score.notesHit).toBe(3);
+		expect(score.extrasCharged).toBe(1);
+		expect(score.overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+	});
+
+	it('holds the evidence: nine frames of G3 on the D5\'s decay, 30 dB and more under the take', () => {
+		const readings: PitchReading[] = json.detection.readings;
+		const peak = Math.max(...readings.map((r) => r.rms));
+		const g3 = readings.filter((r) => r.midi === 55);
+		expect(g3).toHaveLength(9);
+		expect(g3[0].time).toBeCloseTo(2.417, 2);
+		expect(g3[g3.length - 1].time - g3[0].time).toBeLessThan(0.15);
+		expect(20 * Math.log10(Math.max(...g3.map((r) => r.rms)) / peak)).toBeLessThan(-29);
+		// The frame before is still the D5, a twelfth above, and already 27 dB down.
+		const before = readings[readings.indexOf(g3[0]) - 1];
+		expect(before.midi).toBe(74);
+		expect(g3[0].midiFloat - before.midiFloat).toBeCloseTo(-19.07, 1);
+		// The filter that knows the backing's notes kept all four.
+		expect(json.bleedFilterLog.filteredNotes).toEqual([]);
+	});
+
+	it('drops the G3 from the saved readings, with no instrument given', () => {
+		const { readings, rawWorkletOnsets, weakReadings } = json.detection;
+		const result = segmentPerformance({
+			readings, duration: json.audio.duration, workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets, weakReadings
+		});
+		expect(result.releaseTail.map((n) => n.midi)).toEqual([55]);
+		expectThreeNotes(result.detected);
+	});
+
+	it('scores three of three from the WAV', async () => {
+		const { trimmed, detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, { bleedOnsets: backingBleedOnsets });
+		expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+		expectThreeNotes(detected);
+	});
+
+	it('and on the live time base', async () => {
+		const { detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets });
+		expectThreeNotes(detected);
+	});
+});

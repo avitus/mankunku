@@ -242,6 +242,11 @@ Stops the tracks belonging to this capture, releases its speaker-correction grap
 
 `segmentPerformance` takes a window of pitch readings, attack times, bleed evidence and duration on a common clock. Practice, transcription and diagnostic replay share onset resolution, re-articulation detection and note segmentation. Record-a-lick uses the reed-reset callback and applies its tempo-dependent ghost-note rule after segmentation. Each practice mode retains its own window and score policy. If the backing filter keeps every note, the scoring pipeline reuses the checked score for both diagnostic fields.
 
+After segmentation `segmentPerformance` applies two note-level drops and returns what each removed beside `detected`:
+
+- `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it, peaks more than `TAIL_NOTE_DB` (−21 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level.
+- `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
+
 ## capture-window.ts
 
 Pure trims for pre-armed captures. Both flows arm the detectors *before* the user's entrance — a capture triggered by its own first note can never hold that note's attack, because the trigger (a confident pitch reading) needs most of an analyser window (~93 ms) of the note first — and then discard the lead-in afterwards. Two counterparts, one per entrance style:

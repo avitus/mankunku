@@ -4,11 +4,15 @@
  * The pitch detector listens from 80 Hz for every instrument
  * (`DEFAULT_MIN_FREQUENCY`, pitch-frame.ts), so on a soprano, whose lowest
  * note is concert Ab3 (208 Hz), more than an octave of the bass register is
- * heard and cannot be played. When speaker cancellation fails and the sax
- * stops, the backing's bass is read there as a long, confident note: the
- * key's root for 1.2–1.6 s. On 2026-12-14 two soprano takes with every played
- * note right were charged for one (concert G2 and G3, saved 0.496 and 0.704),
- * and 19 of the account's 408 earlier takes carry the same charge.
+ * heard and cannot be played. When speaker cancellation fails, backing that
+ * reaches the microphone is read there as a confident note once the sax lets
+ * go, and saved as 1.2–1.6 s long because a take's last note runs to the end
+ * of the recording. On 2026-12-14 two soprano takes with every played note
+ * right were charged for one (concert G2 and G3, saved 0.496 and 0.704), and
+ * 19 of the account's 408 earlier takes carry the same charge. The G3 was
+ * later traced to nine frames on a release tail (release-tail.ts), which that
+ * rule now drops on any instrument; this one needs no level and no backing
+ * schedule, only the horn.
  *
  * The rule applies only where the floor is mechanical
  * (`InstrumentConfig.mechanicalFloor`): a saxophone has no fingering below
