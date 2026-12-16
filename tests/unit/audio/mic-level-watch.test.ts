@@ -8,6 +8,7 @@ import { watchMicLevel } from '$lib/audio/mic-level-watch';
 import { createCeilingMonitor } from '$lib/audio/input-ceiling';
 
 let frames: Array<(time: number) => void> = [];
+/** Run the animation frames that are due. */
 const pump = () => { const due = frames; frames = []; due.forEach((cb) => cb(0)); };
 
 beforeEach(() => {

@@ -158,6 +158,7 @@ it('replays the scoring WAV at its capture rate and exports the exact stored byt
 describe('the instrument a take is replayed as', () => {
 	// The scoring path's detector read the take under its instrument's bands
 	// (2026-12-16); a replay under another horn's can flag, and fold, other frames.
+	/** The options the last replay was given. */
 	const lastBands = () => replaySamples.mock.lastCall![2]!;
 
 	it('uses the bands of the instrument stored with the take, not the selected one', async () => {

@@ -32,6 +32,7 @@ describe('harmonicLockBandsFor', () => {
 	});
 
 	it('gives the tenor 202–508 Hz, the alto 269–679 Hz and the soprano 403–1017 Hz', () => {
+		/** An instrument's octave-up band. */
 		const band = (id: InstrumentId) => harmonicLockBandsFor(INSTRUMENTS[id]).octaveUp;
 		expect(band('tenor-sax').minFrequency).toBeCloseTo(201.7, 1);
 		expect(band('tenor-sax').maxFrequency).toBeCloseTo(508.4, 1);
@@ -42,6 +43,7 @@ describe('harmonicLockBandsFor', () => {
 	});
 
 	it('covers the soprano\'s low D and its written Bb4, and neither on a tenor', () => {
+		/** Whether an instrument's octave-up band holds a reported frequency. */
 		const inBand = (id: InstrumentId, hz: number) => {
 			const { minFrequency, maxFrequency } = harmonicLockBandsFor(INSTRUMENTS[id]).octaveUp;
 			return hz >= minFrequency && hz <= maxFrequency;

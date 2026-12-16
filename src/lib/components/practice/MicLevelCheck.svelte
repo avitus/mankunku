@@ -25,6 +25,7 @@
 	let run = 0;
 	let release: (() => void) | undefined;
 
+	/** End the check and release the microphone; `report` false leaves no verdict on the row. */
 	function stop(report = true): void {
 		run++;
 		release?.();
@@ -35,6 +36,7 @@
 		message = report && state ? MIC_CHECK_MESSAGES[micCheckVerdict(state)] : '';
 	}
 
+	/** Open the microphone and feed the shared meter; a stop while it opens closes it again. */
 	async function start(): Promise<void> {
 		if (checking) return;
 		const mine = ++run;
@@ -47,6 +49,7 @@
 				import('$lib/audio/capture'), import('$lib/audio/mic-level-watch')
 			]);
 			const mic = await openMicrophone();
+			/** Disconnect and release the microphone this run opened. */
 			const close = () => {
 				mic.source.disconnect();
 				for (const track of mic.stream.getTracks()) track.stop();

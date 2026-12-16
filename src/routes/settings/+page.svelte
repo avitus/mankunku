@@ -76,6 +76,7 @@
 		roomMessage = message;
 	}
 
+	/** Run the speaker sound check: play the test hiss, match it in the microphone, report the result. */
 	async function calibrateSpeakers(): Promise<void> {
 		if (calibrating || !roomCorrection) return;
 		if (settings.masterVolume === 0) {

@@ -222,6 +222,7 @@ export function getInstrumentId(): InstrumentId {
 	return isInstrumentId(settings.instrumentId) ? settings.instrumentId : 'tenor-sax';
 }
 
+/** The selected instrument's configuration. */
 export function getInstrument(): InstrumentConfig {
 	return INSTRUMENTS[getInstrumentId()];
 }

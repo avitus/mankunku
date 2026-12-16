@@ -183,6 +183,7 @@ describe('the live level, for the meter', () => {
 describe('reading an analyser without counting a sample twice', () => {
 	// An analyser returns its newest window on every call and the calls
 	// overlap. The reader hands back only what arrived since the last one.
+	/** An analyser window whose samples count up from zero. */
 	const window = (size: number) => Float32Array.from({ length: size }, (_, i) => i);
 
 	it('gives nothing on the first call and then the newest samples', () => {

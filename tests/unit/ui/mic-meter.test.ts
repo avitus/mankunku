@@ -45,6 +45,7 @@ describe('the mic meter\'s twelve lamps', () => {
 });
 
 describe('the Settings microphone check\'s verdict', () => {
+	/** A ceiling state after so much loud playing. */
 	const state = (loudSeconds: number, atLimit: boolean) => ({ atLimit, share: atLimit ? 0.5 : 0, loudSeconds, ceilingSeconds: atLimit ? 1 : 0 });
 
 	it('asks for playing when it has heard none', () => {

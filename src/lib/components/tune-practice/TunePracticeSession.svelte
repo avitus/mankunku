@@ -490,6 +490,7 @@
 		}
 	}
 
+	/** Start the session's one pitch detector, unless the setup it belongs to has been replaced. */
 	async function ensurePitchDetector(generation: number): Promise<void> {
 		if (!pitchModule || !micCapture || pitchDetector) return;
 		const detector = await pitchModule.createPitchDetector(micCapture.analyser, () => {

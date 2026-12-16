@@ -5534,6 +5534,7 @@ for (const take of [
 			expect(raw.readings.filter((r) => r.midi === 60 && r.time < third)).toEqual([]);
 			expect(raw.weakReadings.filter((r) => r.midi === 60 && r.time < third)).toEqual([]);
 			// Room level until the note: 30 dB and more under it.
+			/** RMS level of the recording between two times in seconds. */
 			const rms = (from: number, to: number) => {
 				const a = Math.round(from * wav.sampleRate);
 				const b = Math.round(to * wav.sampleRate);
@@ -5804,6 +5805,7 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
 			{ lockBands: harmonicLockBandsFor(tenor) }
 		);
 		const by = skip / wav.sampleRate + (live ? ANALYSER_WINDOW : 0);
+		/** Move a reading to the close path's clock, its in-window offsets with it. */
 		const restamp = (r: PitchReading): PitchReading => ({
 			...r,
 			time: r.time + by,
@@ -5833,6 +5835,7 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
 		const rescored = score(saved);
 		expect(rescored.notesHit).toBe(3);
 		expect(rescored.overall).toBeCloseTo(take.scoring.savedScore.overall, 12);
+		/** The result for the written note at a pitch. */
 		const row = (pitch: number) => rescored.noteResults.find((r) => !r.extra && r.expected.pitch === pitch)!;
 		expect(row(61).detected?.midi).toBe(53);
 		expect(row(53).detected?.midi).toBe(66);

@@ -12,6 +12,7 @@ export function watchMicLevel(analyser: AnalyserNode, monitor: CeilingMonitor): 
 	const freshSamples = createFreshSampleReader(analyser.context.sampleRate, buffer.length);
 	let frame = 0;
 	let running = true;
+	/** One animation frame: hand the monitor what the microphone heard since the last one. */
 	const tick = () => {
 		if (!running) return;
 		analyser.getFloatTimeDomainData(buffer);
