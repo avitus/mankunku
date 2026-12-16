@@ -27,6 +27,9 @@ test('shows compact accessible mixer controls and changes the planned arc withou
   expect(size!.height).toBeGreaterThan(size!.width * 3);
   const meter = mixer.getByRole('meter', { name: `${label} audio signal` });
   await expect(meter).toBeVisible();
+  await expect(meter).toHaveCSS('background-color', 'rgb(77, 219, 195)');
+  await expect(meter.locator('.meter-cover')).toHaveCSS('background-color', 'rgb(16, 27, 42)');
+  await expect(meter).toHaveAttribute('data-limit', 'false');
   const meterSize = await meter.boundingBox();
   expect(meterSize!.x).toBeGreaterThan(size!.x + size!.width);
   expect(Math.abs(meterSize!.y-size!.y)).toBeLessThan(2);

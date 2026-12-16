@@ -10,7 +10,7 @@ Guidelines for contributing to Mankunku.
 
 ### Prerequisites
 
-- **Node 22.17 or newer.** `package.json` and `engine-strict` enforce the dependency floor. Use `.nvmrc` (26.5.1) to match CI and production. The lockfile is authoritative; install with `npm ci` for reproducible builds.
+- **Node 22.17 or newer.** `package.json` and `engine-strict` enforce the dependency floor. Use `.nvmrc` (26.15.0) to match CI, the test sandbox and production. Production's Node is upgraded by hand, so a change of pin is finished only when the server has moved too. The lockfile is authoritative; install with `npm ci` for reproducible builds.
 - **Docker**, required for automated tests and the optional local Supabase stack. On macOS use the dedicated headless Colima profile described in [the E2E guide](../../tests/e2e/README.md).
 - **[uv](https://docs.astral.sh/uv/)**, only for the Python OMR subsystem under `omr/` (it pins Python 3.12 itself) — see [docs/omr/README.md](../../docs/omr/README.md).
 - A **microphone**, to exercise anything in the audio pipeline by hand.

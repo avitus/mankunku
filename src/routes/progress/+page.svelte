@@ -35,7 +35,7 @@
 	import LickKeyDetail from '$lib/components/progress/LickKeyDetail.svelte';
 	import { dailySummaries, allTimePracticeTimeCoverage } from '$lib/state/history.svelte';
 	import { formatHours } from '$lib/util/format-duration';
-	import { settings, getInstrument, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
+	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { CATEGORY_LABELS, PITCH_CLASSES, type HarmonicSegment, type PitchClass, type Phrase } from '$lib/types/music';
 	import { getBaseLickFromId, transposeLick, transposeLickForTonality } from '$lib/phrases/library-loader';
@@ -167,9 +167,9 @@
 			const full = await getRecordingFull(s.id);
 			if (!full) throw new Error('This recording is not on this device.');
 			const ctx = isAudioInitialized() ? await getAudioContext() : undefined;
-			const replay = await exporter.replayRecording(full, ctx);
+			const replay = await exporter.replayRecording(full, ctx, getInstrumentId());
 			const payload = exporter.buildDiagnosticsPayload(full, replay, {
-				instrument: { id: settings.instrumentId, name: instrument.name, key: instrument.key },
+				instrument: { id: getInstrumentId(), name: instrument.name, key: instrument.key },
 				phrase: sessionReferencePhrase(s),
 				flag: { note: flagNote.trim(), flaggedAt: new Date().toISOString() }
 			});

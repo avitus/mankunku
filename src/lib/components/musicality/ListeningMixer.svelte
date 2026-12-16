@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { METER_LIMIT_DB } from '$lib/ui/mic-meter';
  import { gainToFader, faderToGain, gainLabel } from '$lib/audio/mixer-policy';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import type { BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
@@ -17,7 +18,7 @@
 </script>
 <section class="mixer" class:dark aria-label="Listening mix" data-testid="listening-mixer">
  <div class="heading"><h3>{minimal ? 'Mixer' : 'Listening mix'}</h3>{#if !minimal}<span>0 dB = reference balance</span>{/if}</div>
- <div class="band-signal" role="meter" aria-label="Backing audio signal" aria-valuemin={-60} aria-valuemax={Math.max(0,outputDb)} aria-valuenow={outputDb}
+ <div class="band-signal" data-limit={outputDb >= METER_LIMIT_DB} data-signal={outputDb > -60} role="meter" aria-label="Backing audio signal" aria-valuemin={-60} aria-valuemax={Math.max(0,outputDb)} aria-valuenow={outputDb}
   aria-valuetext={playing && !signal?.master ? 'Signal unavailable' : `${Math.round(outputDb)} dBFS`} title="Combined band after Backing volume, before listening Master">
   <span>Backing output</span><span>{playing && !signal?.master ? 'Unavailable' : `${Math.round(outputDb)} dBFS`}</span>
  </div>
@@ -29,7 +30,7 @@
    <div class="fader-pair"><div class="fader"><span class="unity" aria-hidden="true" style:bottom={`calc(8px + (100% - 16px) * ${gainToFader(1, 3)})`}></span><input id={`mix-${instrument.key}`} aria-label={`${instrument.label} volume`} aria-orientation="vertical" type="range" min="0" max="1" step="0.01" value={gainToFader(mix[instrument.key],3)} aria-valuetext={gainLabel(mix[instrument.key])} {disabled}
     oninput={event => onchange({ ...mix, [instrument.key]: faderToGain(Number(event.currentTarget.value),3) })} />
    </div>
-   <div class="signal-meter" role="meter" aria-label={`${instrument.label} audio signal`} aria-valuemin={-60} aria-valuemax={0} aria-valuenow={db} aria-valuetext={playing && !level ? 'Signal unavailable' : `${Math.round(db)} dBFS`} title={instrument.key === 'room' ? 'Reverb return before backing volume' : 'Instrument audio before backing volume'}>
+   <div class="signal-meter" data-limit={db >= METER_LIMIT_DB} role="meter" aria-label={`${instrument.label} audio signal`} aria-valuemin={-60} aria-valuemax={0} aria-valuenow={db} aria-valuetext={playing && !level ? 'Signal unavailable' : `${Math.round(db)} dBFS`} title={instrument.key === 'room' ? 'Reverb return before backing volume' : 'Instrument audio before backing volume'}>
     <span class="meter-cover" style:height={`${-db/60*100}%`}></span><span class="meter-segments"></span>
    </div></div>
    <output for={`mix-${instrument.key}`}>{gainLabel(mix[instrument.key])}</output>
@@ -46,8 +47,18 @@
  .channels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;padding:.4rem 0}
  .channel{display:flex;flex-direction:column;align-items:center;gap:.55rem;font-size:.68rem;border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent)}.channel:last-child{border-right:0}
  .channel label{font-weight:500;letter-spacing:.025em}.fader{position:relative;height:118px;width:44px;display:flex;justify-content:center}
- .fader-pair{display:flex;align-items:center;gap:5px}.signal-meter{position:relative;width:8px;height:118px;overflow:hidden;border-radius:2px;background:linear-gradient(to top,#65af87 0%,#65af87 65%,#d5ad6c 85%,#ce725f 100%);box-shadow:0 0 0 1px var(--line)}
- .meter-cover{position:absolute;inset:0 0 auto;background:var(--color-bg-secondary,#182433)}.dark .meter-cover{background:#182433}.meter-segments{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,#101b2a88 4px 6px);pointer-events:none}
+ .fader-pair{display:flex;align-items:center;gap:5px}.signal-meter{position:relative;width:8px;height:118px;overflow:hidden;border-radius:2px;background:var(--color-meter-signal);box-shadow:0 0 0 1px var(--line)}
+ .meter-cover{position:absolute;inset:0 0 auto;background:var(--color-meter-well)}.meter-segments{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,#101b2a88 4px 6px);pointer-events:none}
+ /* The red cap is a full segment, even when the peak just reaches the threshold. */
+ .signal-meter[data-limit="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--color-meter-limit);
+ }
+ .band-signal[data-signal="true"] span:last-child { color: var(--color-meter-signal); }
+ .band-signal[data-limit="true"] span:last-child { color: var(--color-meter-limit); font-weight: 700; }
  .unity{position:absolute;width:40px;height:1px;background:var(--subtle);opacity:.45;pointer-events:none}
  input{writing-mode:vertical-lr;direction:rtl;width:28px;height:118px;margin:0;accent-color:var(--accent);cursor:pointer;position:relative;z-index:1}output{font-size:.65rem;font-variant-numeric:tabular-nums;color:var(--subtle);min-width:3rem;text-align:center}
  button{border:1px solid var(--line);padding:.45rem .4rem;min-width:3.4rem;border-radius:3px;color:var(--subtle);font-size:.6rem;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:#172435;border-color:var(--accent)}

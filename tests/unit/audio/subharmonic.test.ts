@@ -142,17 +142,18 @@ describe('isOctaveUpLock', () => {
 		expect(isOctaveUpLock(buf, 330, SR)).toBe(false);
 	});
 
-	it('does not engage above the low-register bound', () => {
-		// 2nd-harmonic locks only happen on low tones; a note from ~G3 up detects
-		// its own strong fundamental. Even given the lock spectral shape, a high
-		// reported frequency is left alone.
+	it('does not engage above the lower-register bound', () => {
+		// 2nd-harmonic locks happen on lower-register notes. The highest is a
+		// soprano's concert B4, reported at 988 Hz (the bound was the tenor's,
+		// 500 Hz, until 2026-12-16). Even given the lock's spectral shape, a
+		// reported frequency above that is left alone.
 		const buf = makeTone([
-			[400, 0.02],
-			[800, 0.5],
-			[1200, 0.09],
-			[2000, 0.06]
+			[550, 0.02],
+			[1100, 0.5],
+			[1650, 0.09],
+			[2750, 0.06]
 		]);
-		expect(isOctaveUpLock(buf, 800, SR)).toBe(false);
+		expect(isOctaveUpLock(buf, 1100, SR)).toBe(false);
 	});
 
 	it('does not engage below the low-register bound', () => {

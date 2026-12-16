@@ -7,9 +7,11 @@
 	import EarTrainingConsole from '$lib/components/practice/EarTrainingConsole.svelte';
 	import { getAllLicks } from '$lib/phrases/library-loader';
 	import { selectEarTrainingLicks, transposeEarTrainingLick } from '$lib/phrases/ear-training-pool';
-	import { settings, getInstrument, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
+	import { INSTRUMENTS } from '$lib/types/instruments';
+	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
 	import { createRecorder, type RecorderHandle } from '$lib/audio/recorder';
 	import { buildCaptureTiming, snapshotArmTiming, type ArmTiming } from '$lib/audio/capture-timing';
@@ -99,6 +101,8 @@
 	let phraseIndex = $state(0);
 	let micCapture: MicCapture | null = null;
 	let pitchDetector: PitchDetectorHandle | null = null;
+	/** The instrument `pitchDetector` was made for: a take is scored, rescored and saved as this one. */
+	let detectorInstrumentId = getInstrumentId();
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let recordingTimeout: ReturnType<typeof setTimeout> | null = null;
 	let silenceTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -393,13 +397,15 @@
 	}
 
 	/**
-	 * Open the microphone and start a pitch detector for this take, feeding the
-	 * page's one input-ceiling monitor. A run that has moved on by the time
+	 * Open the microphone and start the page's pitch detector, feeding its one
+	 * input-ceiling monitor. The detector serves every take until the page is
+	 * left or the instrument changes. A run that has moved on by the time
 	 * either is ready starts nothing.
 	 */
 	async function startDetection(generation = playGeneration) {
 		if (!pitchModule || !captureModule) return;
 		if (!(await ensureMicCapture(generation)) || !currentRun(generation)) return;
+		const instrumentId = getInstrumentId();
 		const detector = await pitchModule.createPitchDetector(
 			micCapture!.analyser,
 			(reading, rawClarity) => {
@@ -421,11 +427,15 @@
 				session.currentClarity = rawClarity;
 			},
 			// One monitor for the page's microphone, so the meter keeps its
-			// memory across the takes of a run (a detector is made per take).
-			{ inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate) }
+			// memory when the detector is replaced.
+			{
+				inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate),
+				lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])
+			}
 		);
 		if (!currentRun(generation)) { detector.stop(); return; }
 		pitchDetector = detector;
+		detectorInstrumentId = instrumentId;
 		pitchDetector.start();
 		session.isDetecting = true;
 	}
@@ -581,6 +591,9 @@
 	async function enterAwaitingInput(generation = playGeneration) {
 		if (!pitchModule || !captureModule) return;
 		if (!(await ensureMicCapture(generation)) || !currentRun(generation)) return;
+		// Settings can arrive from the cloud between takes; the next take needs a
+		// detector made for the instrument now selected.
+		if (session.isDetecting && detectorInstrumentId !== getInstrumentId()) stopDetection();
 		if (!session.isDetecting) {
 			await startDetection(generation);
 			if (!currentRun(generation)) return;
@@ -710,7 +723,7 @@
 			workletOnsets,
 			bleedOnsets,
 			weakReadings: trimmed.weakReadings,
-			instrument
+			instrument: INSTRUMENTS[detectorInstrumentId]
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, transportSeconds)
@@ -772,9 +785,10 @@
 			const sessionId = progress.sessions[0]?.id;
 			const phraseForRescore = session.phrase;
 			const tempoForRescore = session.tempo;
-			// The horn the take was played on: the replay drops notes below it,
-			// and Settings can change the instrument while the take is decoding.
-			const instrumentForRescore = instrument;
+			// The instrument the take was read and scored as: the replay drops
+			// notes below it, and settings can change while the take is decoding.
+			const instrumentIdForSave = detectorInstrumentId;
+			const instrumentForRescore = INSTRUMENTS[instrumentIdForSave];
 			const transportForRescore = recordingTransportSeconds;
 			const swingForRescore = effectiveSwing;
 			const metronomeEnabledForRescore = settings.metronomeEnabled;
@@ -814,6 +828,7 @@
 						phraseId: phraseForRescore.id,
 						phraseName: phraseForRescore.name ?? phraseForRescore.id,
 						source: 'ear-training' as const,
+						instrumentId: instrumentIdForSave,
 						tempo: tempoForRescore,
 						key: phraseForRescore.key,
 						swing: swingForRescore,
@@ -943,7 +958,7 @@
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId
 	): Promise<boolean> {
-		const rawReplay = await replayTakeInWorker(blob, await getAudioContext());
+		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), { lockBands: harmonicLockBandsFor(instrument) });
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.

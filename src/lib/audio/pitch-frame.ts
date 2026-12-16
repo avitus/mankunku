@@ -684,10 +684,11 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * dragged down an octave.
  *
  * Bounded to a reported-frequency window. The floor holds the corrected
- * `g = f/2` at or above the supported minimum pitch. The odd-partial test runs
- * up to OCTAVE_UP_ODD_MAX_FREQUENCY, the 2nd harmonic of the tenor's
- * lower-register top (concert B3, 247 Hz → 494 Hz). Until 2026-11-02 both tests
- * stopped at 370 Hz on the belief that notes from G3 up detect their own strong
+ * `g = f/2` at or above the supported minimum pitch. From 2026-11-02 to
+ * 2026-12-16 the odd-partial test ran up to 500 Hz, the 2nd harmonic of the
+ * tenor's lower-register top (concert B3, 247 Hz → 494 Hz); it now runs to
+ * OCTAVE_UP_ODD_MAX_FREQUENCY, the soprano's (see "Above 500 Hz" below).
+ * Until 2026-11-02 both tests stopped at 370 Hz on the belief that notes from G3 up detect their own strong
  * fundamental and never mislock; the Root–Flat Third Ab3 (207.6 Hz) locked
  * onto its 416 Hz partial for its first 0.2 s and its whole decay — 36 of 72
  * frames, the fundamental at clarity 1.00 between — and was saved as Ab4.
@@ -702,9 +703,8 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * Drop's genuine C5 at 526 Hz carries 0.13–0.16 of its partials at 263 Hz,
  * ranked 4.5–8.5 over the bins between, with the odd bins at 0.02 — the series
  * test would have flagged 28 of its 34 frames and voted a correct note down to
- * C4. That C5 sits above the odd test's 500 Hz gate as well, so the ceiling
- * itself decides only 370–500 Hz. Below 370 Hz the corpus margins quoted above
- * stand.
+ * C4. The odd test refuses that C5 too, at 0.01–0.04 against the 0.08 it asks
+ * above 500 Hz. Below 370 Hz the corpus margins quoted above stand.
  *
  * A lock can also leave the 3rd and 5th partials too weak for that rank: the
  * 2026-10-24 Slow Climb to the Third E3 carried them strongly for a stretch
@@ -723,13 +723,65 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * Lift's. On the rest of the corpus it passes 31 of 4498 in-band frames of
  * genuine notes (noise-floor and attack frames) and never more than 26% of
  * one note's — under the 60% vote; the two locks reach 81% and 87%.
+ *
+ * Above 500 Hz (2026-12-16, Reach for the High Cry on soprano). The 500 Hz
+ * ceiling was the tenor's. A soprano's lower register runs to concert B4
+ * (494 Hz), so its locks report up to 988 Hz, and every note from its low D
+ * (262 Hz → 523 Hz) up was outside the rule: an Ab4 (419 Hz, written Bb4)
+ * that reached the microphone with its 2nd harmonic 20 dB over its
+ * fundamental was reported at 838 Hz on every frame of two takes and saved
+ * as Ab5. The odd test now runs to OCTAVE_UP_ODD_MAX_FREQUENCY, that B4's
+ * 2nd harmonic played half a semitone sharp, and above
+ * OCTAVE_UP_HIGH_BAND_FREQUENCY it asks OCTAVE_UP_HIGH_BAND_RATIO. Measured
+ * on every confident frame reported above 500 Hz:
+ *   - the two Ab4s, 66 frames: 0.047, 0.053, 0.058, then 0.087–0.246;
+ *   - the corpus's genuine notes (the Octave–Flat-Seven Drop's tenor C5 and
+ *     seven soprano C5s and D5s, 372 frames): one attack frame at 0.068,
+ *     every other under 0.04;
+ *   - the soprano demo samples, another horn in a studio (MTG Solo Sax,
+ *     `static/samples/soprano-sax`): the 34 genuine notes from 500 to
+ *     1340 Hz read 0.059 at most over about 7000 frames, and each of the 24
+ *     lower-register notes read at twice its pitch reaches 0.08 on 96–100%
+ *     of its frames.
+ * 0.08 sits in the gap between 0.068 and 0.087. The 0.12 asked below 500 Hz
+ * would flag 52% of the second take's frames, under the 60% vote; 0.08 flags
+ * 97% and 94%. Below 500 Hz the ratio stays 0.12: genuine frames there reach
+ * 0.11. The series test keeps its 370 Hz ceiling.
+ *
+ * A fundamental under the lock (2026-12-16, Honeysuckle Rose on tenor). Both
+ * tests read bins a note an octave down would fill, and neither asked for
+ * that note's own fundamental. A soft Db4 (284 Hz) played over the band
+ * carried 0.13–0.16 of its two partials in the 426 Hz bin, 1.5 times its
+ * pitch, with 0.004–0.011 of them at 142 Hz and next to nothing at 710 Hz:
+ * another sound in the room, read as a third partial. Three of the note's
+ * four or five frames were flagged and it was folded to Db3. Both tests now
+ * ask mag(g) ≥ OCTAVE_UP_FUNDAMENTAL_FLOOR × (mag(2g) + mag(4g)) first.
+ * Measured on every flagged frame of a run the 60% vote folds, both corpora
+ * (78 recordings) at five frame phases: the three runs with nothing under
+ * them read 0.0017–0.0110 on all 15 frames (this Db, a C4 of the 2026-11-25
+ * Climb to Five, a Db4 of the recorder corpus's Chromatic Below Chord
+ * Tones); every other run, 1480 frames, reads 0.0169 and up, the
+ * Sixth–Octave Lift E3 the faintest. 0.0135 is the middle of that gap. The
+ * floor also returns an A3 the 2026-10-03 Honeysuckle Rose replay read as
+ * A2, and keeps Climb to Five's two C4s from folding to one C3 at three of
+ * the five phases. No frame of a real lock is lost.
+ *
+ * These numbers are the WIDEST band (`DEFAULT_HARMONIC_LOCK_BANDS`). The band
+ * a frame is tested in comes from the instrument (`harmonicLockBandsFor`,
+ * 2026-12-16): on a saxophone, twice its lower register, written Bb3 to C#5,
+ * so 202–508 Hz on tenor, 269–679 Hz on alto and 403–1017 Hz on soprano. The
+ * fixed band was a history of tenor takes, 54 of the corpus's 61 recordings,
+ * and every number above that names a register names the tenor's.
  */
 const OCTAVE_UP_MIN_FREQUENCY = 160;
-const OCTAVE_UP_ODD_MAX_FREQUENCY = 500;
+const OCTAVE_UP_ODD_MAX_FREQUENCY = 1020;
+const OCTAVE_UP_HIGH_BAND_FREQUENCY = 500;
 const OCTAVE_UP_SERIES_MAX_FREQUENCY = 370;
 const OCTAVE_UP_ODD_HARMONIC_RATIO = 0.12;
+const OCTAVE_UP_HIGH_BAND_RATIO = 0.08;
 const OCTAVE_UP_SERIES_RATIO = 0.05;
 const OCTAVE_UP_SERIES_RANK = 4;
+const OCTAVE_UP_FUNDAMENTAL_FLOOR = 0.0135;
 
 /**
  * Twelfth-up (3rd-harmonic) lock — the next partial up from the octave case.
@@ -767,6 +819,36 @@ const OCTAVE_UP_SERIES_RANK = 4;
  */
 const TWELFTH_UP_MIN_FREQUENCY = 240;
 const TWELFTH_UP_MAX_FREQUENCY = 600;
+
+/** The reported frequencies, in Hz, a harmonic-lock test reads. */
+export interface LockBand {
+	minFrequency: number;
+	maxFrequency: number;
+}
+
+/**
+ * Where each harmonic-lock test may flag a frame. A lock reports a multiple
+ * of the played note, so the band follows the notes the instrument has:
+ * `harmonicLockBandsFor` (harmonic-lock-bands.ts) derives it from the
+ * selected instrument and the callers hand it to `detectFrame`. A band whose
+ * floor is over its ceiling is empty, and its test never fires.
+ */
+export interface HarmonicLockBands {
+	octaveUp: LockBand;
+	twelfthUp: LockBand;
+}
+
+/**
+ * The widest bands any measurement supports, used when the caller names no
+ * instrument and for an instrument whose range is not a mechanical limit.
+ * They are the union of what the tenor and soprano takes showed, so on their
+ * own they let a correction propose a note the horn in hand cannot play: a
+ * soprano's frame at 330 Hz folded to E3, a fourth under its lowest note.
+ */
+export const DEFAULT_HARMONIC_LOCK_BANDS: HarmonicLockBands = {
+	octaveUp: { minFrequency: OCTAVE_UP_MIN_FREQUENCY, maxFrequency: OCTAVE_UP_ODD_MAX_FREQUENCY },
+	twelfthUp: { minFrequency: TWELFTH_UP_MIN_FREQUENCY, maxFrequency: TWELFTH_UP_MAX_FREQUENCY }
+};
 const TWELFTH_UP_SERIES_RATIO = 0.2;
 const TWELFTH_UP_SERIES_RANK = 5;
 
@@ -801,6 +883,11 @@ export interface FrameOptions {
 	 * either way (negative under the 'end' anchor). Defaults to 'start'.
 	 */
 	windowAnchor?: 'start' | 'end';
+	/**
+	 * Where the harmonic-lock tests may flag a frame, from the instrument being
+	 * played (`harmonicLockBandsFor`). Omitted: `DEFAULT_HARMONIC_LOCK_BANDS`.
+	 */
+	lockBands?: HarmonicLockBands;
 }
 
 export interface StabilizerResult {
@@ -1015,8 +1102,13 @@ function analyzeSubharmonic(
  * only records the evidence; the segmenter drops a note an octave only when a
  * strong majority of its frames carry it (`mergeWholeNoteOctaveUpLocks`).
  */
-export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRate: number): boolean {
-	if (frequency < OCTAVE_UP_MIN_FREQUENCY || frequency > OCTAVE_UP_ODD_MAX_FREQUENCY) {
+export function isOctaveUpLock(
+	buffer: Float32Array,
+	frequency: number,
+	sampleRate: number,
+	band: LockBand = DEFAULT_HARMONIC_LOCK_BANDS.octaveUp
+): boolean {
+	if (frequency < band.minFrequency || frequency > band.maxFrequency) {
 		return false;
 	}
 	// A genuine note at `f` has no energy at the odd half-multiples 1.5f / 2.5f;
@@ -1027,13 +1119,22 @@ export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRa
 	const fifth = goertzelMagnitude(buffer, frequency * 2.5, sampleRate); // 5g
 	const even = second + fourth;
 	if (even <= 0) return false;
-	if ((third + fifth) / even >= OCTAVE_UP_ODD_HARMONIC_RATIO) return true;
+	// A lock is a note an octave down, and that note has a fundamental, however
+	// weak. Odd-bin energy over an empty f/2 is another sound in the room.
+	const first = goertzelMagnitude(buffer, frequency / 2, sampleRate); // g
+	if (first / even < OCTAVE_UP_FUNDAMENTAL_FLOOR) return false;
+	// Above the tenor's lower register a genuine note leaves those bins emptier
+	// still, and a soprano's lock fills them less: a lower bar there.
+	const oddRatio = frequency > OCTAVE_UP_HIGH_BAND_FREQUENCY
+		? OCTAVE_UP_HIGH_BAND_RATIO
+		: OCTAVE_UP_ODD_HARMONIC_RATIO;
+	if ((third + fifth) / even >= oddRatio) return true;
 	// The odd partials can fade while the fundamental holds: read g's whole odd
 	// series, and only as a series — the bins between its partials stay empty.
 	// Not above the series ceiling: there an octave-key note's leaked first
 	// mode is a fundamental with no series of its own, and passes this test.
 	if (frequency > OCTAVE_UP_SERIES_MAX_FREQUENCY) return false;
-	const series = goertzelMagnitude(buffer, frequency / 2, sampleRate) + third + fifth;
+	const series = first + third + fifth;
 	if (series / even < OCTAVE_UP_SERIES_RATIO) return false;
 	let halfSeries = 0;
 	for (const k of [0.75, 1.25, 1.75, 2.25]) halfSeries += goertzelMagnitude(buffer, frequency * k, sampleRate);
@@ -1046,8 +1147,13 @@ export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRa
  * the two-ratio discriminator; like `isOctaveUpLock` this is a predicate the
  * segmenter acts on only over a majority of a sub-segment's frames.
  */
-export function isTwelfthUpLock(buffer: Float32Array, frequency: number, sampleRate: number): boolean {
-	if (frequency < TWELFTH_UP_MIN_FREQUENCY || frequency > TWELFTH_UP_MAX_FREQUENCY) {
+export function isTwelfthUpLock(
+	buffer: Float32Array,
+	frequency: number,
+	sampleRate: number,
+	band: LockBand = DEFAULT_HARMONIC_LOCK_BANDS.twelfthUp
+): boolean {
+	if (frequency < band.minFrequency || frequency > band.maxFrequency) {
 		return false;
 	}
 	const g = frequency / 3;
@@ -1191,6 +1297,7 @@ export function detectFrame(
 	const clarityThreshold = opts.clarityThreshold ?? DEFAULT_CLARITY_THRESHOLD;
 	const minFrequency = opts.minFrequency ?? DEFAULT_MIN_FREQUENCY;
 	const maxFrequency = opts.maxFrequency ?? DEFAULT_MAX_FREQUENCY;
+	const lockBands = opts.lockBands ?? DEFAULT_HARMONIC_LOCK_BANDS;
 
 	const [rawFrequency, clarity] = detector.findPitch(buffer, opts.sampleRate);
 	// Lift an octave-down subharmonic pick back to the true fundamental before
@@ -1286,14 +1393,14 @@ export function detectFrame(
 	// the 2026-10-24 Slow Climb to the Third E3 was picked at 164.5 Hz on 12 of
 	// its frames and doubled to E4 on every one.
 	const octaveUp =
-		octaveCorrection === 0 && isOctaveUpLock(buffer, frequency, opts.sampleRate);
+		octaveCorrection === 0 && isOctaveUpLock(buffer, frequency, opts.sampleRate, lockBands.octaveUp);
 	// The 3rd-harmonic flag keeps both guards: it means "fold a twelfth down
 	// from the pitch this frame REPORTS", so a frame the subharmonic pass or the
 	// stabilizer has already moved must not carry it.
 	const twelfthUp =
 		frequency === rawFrequency &&
 		octaveCorrection === 0 &&
-		isTwelfthUpLock(buffer, frequency, opts.sampleRate);
+		isTwelfthUpLock(buffer, frequency, opts.sampleRate, lockBands.twelfthUp);
 
 	const reading: PitchReading = { midiFloat, midi, cents, clarity, time, frequency, rms, hfRms, rmsMin };
 	reading.analysisWindowSeconds = buffer.length / opts.sampleRate;

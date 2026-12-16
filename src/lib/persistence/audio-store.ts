@@ -148,6 +148,13 @@ export interface RecordingMetadata {
 	phraseId: string;
 	phraseName: string;
 	source: 'ear-training' | 'lick-practice';
+	/**
+	 * The instrument the take was played on. A replay reads the take under
+	 * this horn's harmonic-lock bands, as its scoring path did, whatever is
+	 * selected when the take is opened (`recordingInstrument`). Absent on
+	 * takes saved before 2026-12-16, which replay as the selected instrument.
+	 */
+	instrumentId?: import('$lib/types/instruments').InstrumentId;
 	tempo: number;
 	/** Concert-pitch key — display layer transposes to written as needed. */
 	key: string;

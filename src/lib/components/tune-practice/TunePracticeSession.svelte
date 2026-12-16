@@ -21,6 +21,7 @@
 	import LickCelebration from '$lib/components/tune-practice/LickCelebration.svelte';
 	import { tuneInPlayingRange } from '$lib/state/tune-playing-sheet';
 	import { observeChartWidth } from '$lib/notation/observe-chart-width';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { settings, getInstrument } from '$lib/state/settings.svelte';
 	import { setMasterVolume } from '$lib/audio/audio-context';
 	import {
@@ -110,6 +111,8 @@
 
 	let micCapture: MicCapture | null = null;
 	let pitchDetector: PitchDetectorHandle | null = null;
+	/** The instrument `pitchDetector` was made for: every window is scored as this one. */
+	let detectorInstrument = getInstrument();
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let sessionPitchStartMicTime = 0;
 	let timerInterval: ReturnType<typeof setInterval> | null = null;
@@ -489,13 +492,16 @@
 		}
 	}
 
+	/** Start the session's one pitch detector, unless the setup it belongs to has been replaced. */
 	async function ensurePitchDetector(generation: number): Promise<void> {
 		if (!pitchModule || !micCapture || pitchDetector) return;
+		const instrument = getInstrument();
 		const detector = await pitchModule.createPitchDetector(micCapture.analyser, () => {
 			/* windows slice the readings themselves */
-		});
+		}, { lockBands: harmonicLockBandsFor(instrument) });
 		if (!setupIsCurrent(generation) || !micCapture) return;
 		pitchDetector = detector;
+		detectorInstrument = instrument;
 		sessionPitchStartMicTime = micCapture.context.currentTime;
 		pitchDetector.start();
 	}
@@ -781,7 +787,7 @@
 			workletOnsets,
 			bleedOnsets,
 			weakReadings: rebasedWeak,
-			instrument: getInstrument()
+			instrument: detectorInstrument
 		});
 
 		if (detected.length === 0) {

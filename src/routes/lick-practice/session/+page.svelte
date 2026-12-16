@@ -10,8 +10,6 @@
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
 	import MicLimitCaption from '$lib/components/practice/MicLimitCaption.svelte';
 	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
-	import ExtraDetections from '$lib/components/practice/ExtraDetections.svelte';
-	import { extraDetections, reportNoteName, type ExtraDetection } from '$lib/ui/extra-detections';
 	import KeyProgressRing from '$lib/components/lick-practice/KeyProgressRing.svelte';
 	import LickHeader from '$lib/components/lick-practice/LickHeader.svelte';
 	import SessionTimer from '$lib/components/lick-practice/SessionTimer.svelte';
@@ -88,7 +86,9 @@
 	import type { FocusRampSummary } from '$lib/types/lick-practice';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import { session } from '$lib/state/session.svelte';
-	import { settings, getInstrument } from '$lib/state/settings.svelte';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+	import { settings, getInstrument, getInstrumentId } from '$lib/state/settings.svelte';
+	import { INSTRUMENTS } from '$lib/types/instruments';
 	import { setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { scoreFluency } from '$lib/scoring/fluency';
@@ -177,8 +177,6 @@
 	const setupIsCurrent = (generation: number): boolean => !destroyed && generation === setupGeneration;
 	let currentBeat = $state(0);
 	let sessionReport: SessionReport | null = $state(null);
-	// Only the end screen needs this summary. Saved take detail uses the original score.
-	let sessionExtras: ExtraDetection[] = $state([]);
 	const useKeyMap = $derived.by(() => !!sessionReport && lickPractice.phase === 'complete' && !sessionReport.licks.some(lick => isTrickReportEntry(lick.lickId)));
 
 	// Reset-a-struggling-lick UI state on the final report. A low-scoring lick
@@ -564,18 +562,23 @@
 	 */
 	async function ensurePitchDetector(generation: number): Promise<void> {
 		if (!pitchModule || !micCapture || pitchDetector) return;
+		const instrumentId = getInstrumentId();
 		const detector = await pitchModule.createPitchDetector(
 			micCapture.analyser,
 			() => {
 				/* no-op — session page polls readings itself */
 			},
-			{ inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate) }
+			{
+				inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate),
+				lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])
+			}
 		);
 		// Teardown during creation has already released the capture; a
 		// detector that was never started has nothing to stop — just don't
 		// publish it (or read `micCapture.context` off a cleared capture).
 		if (!setupIsCurrent(generation) || !micCapture) return;
 		pitchDetector = detector;
+		detectorInstrumentId = instrumentId;
 		// Capture the mic-context time at the exact moment start() sets its
 		// internal recordingStartTime. PitchReading.time is always relative
 		// to that moment, so closeAndScoreWindow needs this to rebase
@@ -1371,6 +1374,8 @@
 			workletOnsets,
 			bleedOnsets,
 			weakReadings: rebasedWeak,
+			// The one `getPhraseFor` placed the target for, which follows settings
+			// that arrive mid-session; the detector's may not.
 			instrument
 		});
 		const bleedResult = window.schedule
@@ -1456,17 +1461,6 @@
 			if (window.finalPass) {
 				try {
 					recordKeyAttempt(score, window.sessionId);
-					if (windowItem.kind !== 'trick' && score.noteResults.some(r => r.extra)) {
-						const displayKey = concertKeyToWritten(window.key, instrument);
-						const mode = progressionMode(windowItem.progressionType ?? currentProgressionType);
-						const take = [windowItem.phraseName, keyLabel(displayKey, mode),
-							...(lickPractice.mode === 'single-lick' ? [`Round ${window.cycle}`] : [])].join(' · ');
-						sessionExtras.push(...extraDetections(score.noteResults, score.timing, (midi, offset) =>
-							reportNoteName(midi, offset, {
-								displayKey, mode, harmony: window.phrase.harmony,
-								transpositionSemitones: instrument.transpositionSemitones
-							}), take));
-					}
 					// The last window immediately builds the actual next stack.
 					// Earlier misses are visible while the remaining keys play.
 					if (usesDeepRetryQueue() && window.keyIndex < windowItem.keys.length - 1) {
@@ -1541,6 +1535,7 @@
 			const tempoForSave = lickPractice.currentTempo;
 			const swingForSave = effectiveSwing;
 			const metronomeForSave = settings.metronomeEnabled;
+			const instrumentIdForSave = detectorInstrumentId;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
 			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;
@@ -1565,6 +1560,7 @@
 						sessionId: windowForSave.sessionId,
 						blob,
 						scoringBlob: scoringBlob ?? undefined,
+						instrumentId: instrumentIdForSave,
 						phrase: windowForSave.phrase,
 						tempo: tempoForSave,
 						swing: swingForSave,
@@ -1636,6 +1632,12 @@
 
 	/** Pitch detector start time in mic context seconds (set once at session init). */
 	let sessionPitchStartMicTime = 0;
+	/**
+	 * The instrument the session's detector was made for. Its takes are saved as
+	 * that one, because a replay needs the same lock bands, though settings can
+	 * arrive from the cloud meanwhile.
+	 */
+	let detectorInstrumentId = getInstrumentId();
 
 	/**
 	 * Build the single-key phrase for scoring — uses the same
@@ -1792,7 +1794,6 @@
 	 * field leaves the new session animating against the old session's ticks.
 	 */
 	function resetPageLocalSessionState(): void {
-		sessionExtras = [];
 		plannedKeysForLick = [];
 		precedingKey = null;
 		projectedRows = [];
@@ -2008,7 +2009,7 @@
 	{#if lickPractice.phase === 'complete' && sessionReport}
 		{#if useKeyMap}
 			{@const steps = getNextSteps(sessionReport, lickPracticeSessionLogId, completedRecommendationContext)}
-			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument} extras={sessionExtras}
+			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument}
 				{steps}
 				onstart={handleStartNextStep} ondone={handleDone} onreset={handleReportReset} {confirmingResetId} {resetLickIds}>
 				{@render deepReportSummary(sessionReport)}
@@ -2040,7 +2041,6 @@
 		</div>
 
 		{@render deepReportSummary(sessionReport)}
-		<ExtraDetections extras={sessionExtras} />
 
 		<!-- Per-lick breakdown -->
 		{#each sessionReport.licks as lick}

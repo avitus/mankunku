@@ -150,3 +150,35 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 		}
 	};
 }
+
+export interface FreshSampleReader {
+	/**
+	 * The part of an analyser window that arrived since the last call: `window`
+	 * is the analyser's newest samples, `now` its context's clock. Null on the
+	 * first call, and when no time has passed.
+	 */
+	(window: Float32Array, now: number): Float32Array | null;
+	/** Forget the last call: the next one is a first call again. */
+	restart(): void;
+}
+
+/**
+ * An analyser returns its newest `windowSize` samples on every read and the
+ * reads overlap, so a monitor fed whole windows would count each sample many
+ * times. The reader hands back only what is new: the tail of the window as
+ * long as the clock has moved, the whole window after a stall longer than it.
+ */
+export function createFreshSampleReader(sampleRate: number, windowSize: number): FreshSampleReader {
+	let last: number | null = null;
+	const read = ((window: Float32Array, now: number) => {
+		const previous = last;
+		last = now;
+		if (previous === null) return null;
+		const fresh = Math.min(windowSize, Math.round((now - previous) * sampleRate));
+		return fresh > 0 ? window.subarray(window.length - fresh) : null;
+	}) as FreshSampleReader;
+	read.restart = () => {
+		last = null;
+	};
+	return read;
+}

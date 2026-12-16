@@ -38,6 +38,8 @@ export interface ReplayOptions {
 	clarityThreshold?: number;
 	minFrequency?: number;
 	maxFrequency?: number;
+	/** The played instrument's harmonic-lock bands (`harmonicLockBandsFor`). */
+	lockBands?: FrameOptions['lockBands'];
 }
 
 export interface ReplayResult {
@@ -103,7 +105,8 @@ export async function replaySamples(
 		windowAnchor: opts.windowAnchor,
 		clarityThreshold: opts.clarityThreshold,
 		minFrequency: opts.minFrequency,
-		maxFrequency: opts.maxFrequency
+		maxFrequency: opts.maxFrequency,
+		lockBands: opts.lockBands
 	};
 
 	// ─── Onsets ──────────────────────────────────

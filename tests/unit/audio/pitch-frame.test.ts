@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { INSTRUMENTS } from '$lib/types/instruments';
 import {
 	createOctaveStabilizer,
 	detectFrame,
@@ -917,16 +919,193 @@ describe('isOctaveUpLock above 370 Hz — a lock at the top of the lower registe
 		expect(isOctaveUpLock(a4, 440, sampleRate)).toBe(false);
 	});
 
-	it('does not read the odd test above 500 Hz', () => {
-		// The lock shape on a 280 Hz fundamental, reported at 560 Hz.
+	it('reads the odd test above 500 Hz too, since 2026-12-16', () => {
+		// The lock shape on a 280 Hz fundamental, reported at 560 Hz: a soprano's
+		// written Eb4. Until the Reach for the High Cry takes the test stopped at
+		// 500 Hz, the tenor's ceiling, and this was refused.
 		const high = partials([[280, 0.03], [560, 0.5], [840, 0.08], [1120, 0.12], [1400, 0.05]]);
-		expect(isOctaveUpLock(high, 560, sampleRate)).toBe(false);
+		expect(isOctaveUpLock(high, 560, sampleRate)).toBe(true);
 	});
 
 	it('detectFrame flags the lock frame at 416 Hz', () => {
 		const lock = detectFrame(lockedAb3(), 0, makeMockDetector(415.3, 0.9) as any, null, { sampleRate });
 		expect(lock.reading!.midi).toBe(68);
 		expect(lock.reading!.octaveUp).toBe(true);
+	});
+});
+
+/**
+ * A soprano's lower register runs to concert B4 (494 Hz), so its 2nd-harmonic
+ * locks report up to 988 Hz: twice the tenor's ceiling, where the odd-partial
+ * test used to stop (2026-12-16 Reach for the High Cry, an Ab4 saved as Ab5).
+ */
+describe('isOctaveUpLock above 500 Hz — a soprano lower-register note read an octave high (2026-12-16 Reach for the High Cry)', () => {
+	const sampleRate = 44100;
+
+	/** A sum of sines at the given [frequency, amplitude] partials. */
+	function partials(list: Array<[number, number]>, n = 4096): Float32Array {
+		const out = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			let s = 0;
+			for (const [f, a] of list) s += a * Math.sin((2 * Math.PI * f * i) / sampleRate);
+			out[i] = s;
+		}
+		return out;
+	}
+
+	// The first take's Ab4 as measured: the 2nd harmonic carries the note, the
+	// fundamental sits 20 dB under it, and the 3rd and 5th partials read about
+	// 0.15 of the 2nd and 4th.
+	/** A soprano Ab4 (419 Hz) locked onto its 2nd harmonic. */
+	const lockedAb4 = () =>
+		partials([[419, 0.1], [838, 1.0], [1257, 0.126], [1676, 0.035], [2095, 0.03]]);
+	// The second take's: the same note with weaker odd partials, 0.10 of the
+	// even ones. Half its frames are under the 0.12 the test asks below 500 Hz.
+	/** The same lock with its odd partials at a tenth of the even ones. */
+	const faintOddAb4 = () =>
+		partials([[419, 0.1], [838, 1.0], [1257, 0.08], [1676, 0.035], [2095, 0.024]]);
+
+	it('flags Ab5 reported over the series of Ab4', () => {
+		expect(isOctaveUpLock(lockedAb4(), 838, sampleRate)).toBe(true);
+	});
+
+	it('flags it at a rank of 0.10, which the 0.12 asked below 500 Hz would refuse', () => {
+		expect(isOctaveUpLock(faintOddAb4(), 838, sampleRate)).toBe(true);
+	});
+
+	it('still asks 0.12 below 500 Hz: the same shape reported at 440 Hz is not flagged', () => {
+		// Genuine frames in 370–500 Hz reach 0.11 on the corpus; above 500 Hz
+		// they stay under 0.07.
+		const a4 = partials([[220, 0.1], [440, 1.0], [660, 0.08], [880, 0.035], [1100, 0.024]]);
+		expect(isOctaveUpLock(a4, 440, sampleRate)).toBe(false);
+	});
+
+	it('does not flag the same Ab4 reported at its own fundamental', () => {
+		expect(isOctaveUpLock(lockedAb4(), 419, sampleRate)).toBe(false);
+	});
+
+	it('does not flag a genuine Ab5', () => {
+		expect(isOctaveUpLock(partials([[838, 1.0], [1676, 0.3], [2514, 0.1]]), 838, sampleRate)).toBe(false);
+	});
+
+	it('does not flag an octave-key note leaking its first mode, with or without a trace of odd partials', () => {
+		// The 2026-05-19 Octave–Flat-Seven Drop's genuine C5 again: its odd bins
+		// read 0.01–0.04 of the even ones. The loudest genuine frame above
+		// 500 Hz in the corpus is one attack frame at 0.068.
+		const c5 = partials([[263, 0.08], [526, 0.5], [789, 0.015], [1052, 0.15], [1315, 0.01]]);
+		expect(isOctaveUpLock(c5, 526, sampleRate)).toBe(false);
+		const attack = partials([[263, 0.08], [526, 0.5], [789, 0.03], [1052, 0.15], [1315, 0.014]]);
+		expect(isOctaveUpLock(attack, 526, sampleRate)).toBe(false);
+	});
+
+	it('reaches the top of the soprano lower register, a sharp B4 reported at 1000 Hz', () => {
+		const b4 = partials([[500, 0.1], [1000, 1.0], [1500, 0.15], [2000, 0.05], [2500, 0.05]]);
+		expect(isOctaveUpLock(b4, 1000, sampleRate)).toBe(true);
+	});
+
+	it('does not read above 1020 Hz: no lower-register note of a saxophone locks there', () => {
+		const high = partials([[550, 0.1], [1100, 1.0], [1650, 0.15], [2200, 0.05], [2750, 0.05]]);
+		expect(isOctaveUpLock(high, 1100, sampleRate)).toBe(false);
+	});
+
+	it('detectFrame flags the lock frame at 838 Hz', () => {
+		const lock = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate });
+		expect(lock.reading!.midi).toBe(80);
+		expect(lock.reading!.octaveUp).toBe(true);
+	});
+
+	it('reads it only on an instrument that has the note: a soprano, not a tenor', () => {
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isOctaveUpLock(lockedAb4(), 838, sampleRate, soprano.octaveUp)).toBe(true);
+		// A tenor's lower register ends at concert B3: 838 Hz is no lock of it.
+		expect(isOctaveUpLock(lockedAb4(), 838, sampleRate, tenor.octaveUp)).toBe(false);
+		const onTenor = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate, lockBands: tenor });
+		expect(onTenor.reading!.octaveUp).toBeUndefined();
+		const onSoprano = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate, lockBands: soprano });
+		expect(onSoprano.reading!.octaveUp).toBe(true);
+	});
+
+	it('does not fold below the horn: a tenor E3\'s lock shape at 330 Hz is no lock on a soprano', () => {
+		// The Sixth–Octave Lift shape. On a soprano the fold would land on E3,
+		// a fourth under its lowest note.
+		const e3 = partials([[165, 0.02], [330, 0.5], [495, 0.09], [660, 0.05], [825, 0.06]]);
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isOctaveUpLock(e3, 330, sampleRate)).toBe(true);
+		expect(isOctaveUpLock(e3, 330, sampleRate, tenor.octaveUp)).toBe(true);
+		expect(isOctaveUpLock(e3, 330, sampleRate, soprano.octaveUp)).toBe(false);
+	});
+
+	it('nor a twelfth below it: a tenor D3\'s 3rd-harmonic shape at 440 Hz is not flagged on a soprano', () => {
+		// The Third Walks Back to Root shape: D3 (147 Hz) is under the soprano.
+		const d3 = partials([[146.83, 0.1], [293.66, 0.12], [440.5, 1.0], [587.3, 0.17], [734.2, 0.06], [881, 0.02]]);
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate)).toBe(true);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate, tenor.twelfthUp)).toBe(true);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate, soprano.twelfthUp)).toBe(false);
+		const frame = detectFrame(d3, 0, makeMockDetector(440.5, 0.9) as any, null, { sampleRate, lockBands: soprano });
+		expect(frame.reading!.twelfthUp).toBeUndefined();
+	});
+});
+
+/**
+ * A lock is a note an octave down, and that note has a fundamental, however
+ * weak (2026-12-16 Honeysuckle Rose). The take's soft Db4 was played over the
+ * band: about 0.13 of its own two partials sat in the 426 Hz bin, 1.5 times
+ * its pitch, with nothing at 142 Hz or 710 Hz. The odd-partial test read only
+ * the 1.5f and 2.5f bins, flagged three of the note's four or five frames, and
+ * the note was folded to Db3.
+ */
+describe('isOctaveUpLock — odd-bin energy with nothing an octave down is not a lock (2026-12-16 Honeysuckle Rose)', () => {
+	const sampleRate = 44100;
+
+	/** A sum of sines at the given [frequency, amplitude] partials. */
+	function partials(list: Array<[number, number]>, n = 4096): Float32Array {
+		const out = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			let s = 0;
+			for (const [f, a] of list) s += a * Math.sin((2 * Math.PI * f * i) / sampleRate);
+			out[i] = s;
+		}
+		return out;
+	}
+
+	/** A Db4 at 284 Hz with `under` at 142 Hz and another sound in its 1.5f bin. */
+	const dbOverTheBand = (under: number) =>
+		partials([[142, under], [284, 0.5], [426, 0.09], [568, 0.12], [710, 0.008]]);
+
+	it('does not flag a note whose 1.5f bin holds another sound', () => {
+		// (0.09 + 0.008) / (0.5 + 0.12) = 0.16 of the note in the odd bins, over
+		// the 0.12 the test asks; 0.005 of it an octave down.
+		expect(isOctaveUpLock(dbOverTheBand(0.003), 284, sampleRate)).toBe(false);
+	});
+
+	it('flags the same odd energy over a fundamental an octave down', () => {
+		expect(isOctaveUpLock(dbOverTheBand(0.02), 284, sampleRate)).toBe(true);
+	});
+
+	it('keeps the weakest fundamental a lock in the corpus showed', () => {
+		// The Sixth–Octave Lift E3 at its faintest: 0.017 of its 330 and 660 Hz
+		// partials at 165 Hz.
+		const e3 = partials([[165, 0.0095], [330, 0.5], [495, 0.09], [660, 0.05], [825, 0.06]]);
+		expect(isOctaveUpLock(e3, 330, sampleRate)).toBe(true);
+	});
+
+	it('asks the fundamental of the series test too', () => {
+		// The Slow Climb shape with its fundamental taken away: 3g and 5g alone
+		// reach the series ratio and rank, under the odd test's 0.12.
+		const withG = partials([[164.81, 0.03], [329.63, 0.5], [494.4, 0.03], [659.3, 0.05], [824.1, 0.025]]);
+		const without = partials([[164.81, 0.002], [329.63, 0.5], [494.4, 0.03], [659.3, 0.05], [824.1, 0.025]]);
+		expect(isOctaveUpLock(withG, 329.63, sampleRate)).toBe(true);
+		expect(isOctaveUpLock(without, 329.63, sampleRate)).toBe(false);
+	});
+
+	it('detectFrame leaves the frame unflagged', () => {
+		const frame = detectFrame(dbOverTheBand(0.003), 0, makeMockDetector(284, 0.9) as any, null, { sampleRate });
+		expect(frame.reading!.midi).toBe(61);
+		expect(frame.reading!.octaveUp).toBeUndefined();
 	});
 });
 

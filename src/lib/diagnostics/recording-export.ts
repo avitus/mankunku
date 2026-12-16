@@ -24,6 +24,8 @@ import {
 	type CaptureTiming
 } from '$lib/audio/capture-timing';
 import type { PitchReading } from '$lib/audio/pitch-frame';
+import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { INSTRUMENTS, isInstrumentId, type InstrumentConfig, type InstrumentId } from '$lib/types/instruments';
 import type { DetectedNote } from '$lib/types/audio';
 import type { Phrase } from '$lib/types/music';
 import type { Score, BleedFilterLog } from '$lib/types/scoring';
@@ -56,6 +58,11 @@ export interface RecordingReplay {
 	 * recorded before 2026-09-17, which carry no capture timing.
 	 */
 	alignment: CaptureAlignment | null;
+	/**
+	 * The instrument whose harmonic-lock bands this replay used; null when none
+	 * was known. An export names this one, whatever is selected by then.
+	 */
+	instrument: PlayedInstrument | null;
 }
 
 /** What an admin reported when flagging a take as mis-scored. */
@@ -67,6 +74,10 @@ export interface ScoringFlag {
 }
 
 export interface DiagnosticsExportOptions {
+	/**
+	 * A label for the selected instrument, used only when the replay knew none
+	 * (`RecordingReplay.instrument`) and marked `instrumentSource: 'selected'`.
+	 */
 	instrument: { id: string; name: string; key: string };
 	/**
 	 * The phrase the session actually played — notes, key, harmony — so a take
@@ -94,6 +105,13 @@ export interface DiagnosticsExport {
 		source: 'ear-training' | 'lick-practice' | null;
 		scoringAudio: 'microphone' | 'mixed-legacy';
 		instrument: { id: string; name: string; key: string };
+		/**
+		 * `recording`: stored with the take. `selected`: the take stored none
+		 * (saved before 2026-12-16) and this is the instrument selected when it
+		 * was replayed, which may not be the one that played it. Absent on
+		 * exports made before that date, which are all `selected`.
+		 */
+		instrumentSource?: 'recording' | 'selected';
 		concertKey: string | null;
 		tempo: number | null;
 		swing: number | null;
@@ -159,19 +177,55 @@ export async function loadScoringAudio(full: RecordingRecord, ctx?: BaseAudioCon
 	return { samples, sampleRate, toWav: () => new Blob([encodeWavMono16(samples, sampleRate)], { type: 'audio/wav' }) };
 }
 
+/** An instrument the app knows, and whether the take stored it or the selection supplied it. */
+export interface PlayedInstrument {
+	id: InstrumentId;
+	config: InstrumentConfig;
+	source: 'recording' | 'selected';
+}
+
+/**
+ * The instrument a saved take belongs to: the one stored with it, else the
+ * one selected now (`selectedId`), for takes saved before 2026-12-16. The ONE
+ * resolver behind both the replay's harmonic-lock bands and the instrument an
+ * export names, so the two cannot disagree. Null when neither is an
+ * instrument the app knows.
+ */
+export function recordingInstrument(
+	metadata: Pick<RecordingMetadata, 'instrumentId'> | null | undefined,
+	selectedId: string | undefined
+): PlayedInstrument | null {
+	const stored: string | undefined = metadata?.instrumentId;
+	if (stored !== undefined && isInstrumentId(stored)) {
+		return { id: stored, config: INSTRUMENTS[stored], source: 'recording' };
+	}
+	if (selectedId !== undefined && isInstrumentId(selectedId)) {
+		return { id: selectedId, config: INSTRUMENTS[selectedId], source: 'selected' };
+	}
+	return null;
+}
+
 /**
  * Replay a saved recording's blob through the current detector and
  * segmenter, framed and bleed-matched the way its own scoring path did, weak
- * readings included — so the result reproduces the saved score instead of
- * disagreeing with it. `ctx` is the shared AudioContext when the app has one;
+ * readings included. One difference is on purpose: a note under the
+ * instrument's floor stays in this list as evidence, where the scorer drops
+ * it. The notes that were scored are the export's `savedDetectedNotes`. `ctx` is the shared AudioContext when the app has one;
  * otherwise the replay decodes through a context of its own.
+ * `selectedInstrumentId` is the instrument selected now, used only for a take
+ * that stored none.
  */
 export async function replayRecording(
 	full: RecordingRecord,
-	ctx?: BaseAudioContext
+	ctx?: BaseAudioContext,
+	selectedInstrumentId?: string
 ): Promise<RecordingReplay & { toWav(): Blob }> {
 	const audio = await loadScoringAudio(full, ctx);
-	const raw = await replaySamples(audio.samples, audio.sampleRate);
+	// The take's own instrument's bands, as the scoring path's detector had
+	// them; the detector's defaults when no instrument is known.
+	const instrument = recordingInstrument(full.metadata, selectedInstrumentId);
+	const lockBands = instrument ? harmonicLockBandsFor(instrument.config) : undefined;
+	const raw = await replaySamples(audio.samples, audio.sampleRate, { lockBands });
 	// Measured on the untrimmed replay: the live readings are stamped from the
 	// arm instant, the replay from the blob's first sample.
 	const timing = full.metadata?.captureTiming;
@@ -217,7 +271,8 @@ export async function replayRecording(
 		sampleRate: raw.sampleRate,
 		toWav: audio.toWav,
 		trimOffset: trimmed.offset,
-		alignment
+		alignment,
+		instrument
 	};
 }
 
@@ -228,6 +283,7 @@ export function buildDiagnosticsPayload(
 	opts: DiagnosticsExportOptions
 ): DiagnosticsExport {
 	const md = rec.metadata;
+	const played = replay.instrument;
 	return {
 		version: 1,
 		exportedAt: new Date().toISOString(),
@@ -241,7 +297,10 @@ export function buildDiagnosticsPayload(
 			phraseName: md?.phraseName ?? null,
 			source: md?.source ?? null,
 			scoringAudio: md?.scoringAudio === 'microphone' ? 'microphone' : 'mixed-legacy',
-			instrument: { ...opts.instrument },
+			instrument: played
+				? { id: played.id, name: played.config.name, key: played.config.key }
+				: { ...opts.instrument },
+			instrumentSource: played?.source ?? 'selected',
 			concertKey: md?.key ?? null,
 			tempo: md?.tempo ?? null,
 			swing: md?.swing ?? null,

@@ -236,4 +236,56 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 	it.each(sites.filter((s) => RAW_ON_PURPOSE.includes(s.path)))('$path keeps every note', ({ call }) => {
 		expect(call).not.toMatch(/\binstrument\b/);
 	});
+
+	it('lick practice saves the instrument its detector was made for, and drops notes by the one its targets are placed on', () => {
+		// One detector runs for the whole session, so settings that arrive from
+		// the cloud meanwhile must not relabel takes it read under other bands.
+		// The targets do follow them (`buildPhraseFor`): a soprano's floor over a
+		// tenor's line would drop correct low notes.
+		const page = readFileSync('src/routes/lick-practice/session/+page.svelte', 'utf8');
+		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
+		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
+		expect(calls(page)).toHaveLength(1);
+		expect(page.includes('const instrument = $derived(getInstrument());')).toBe(true);
+		expect(calls(page)[0]).toMatch(/\binstrument$/m);
+		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+	});
+
+	it('record-a-lick transcribes a take under the bands its detector listened with', () => {
+		const page = readFileSync('src/routes/licks/record/+page.svelte', 'utf8');
+		expect(page.match(/harmonicLockBandsFor\(/g)).toHaveLength(1);
+		expect(page).toContain('{ lockBands: takeLockBands }');
+		expect(page).toContain('analysis.signal, takeLockBands)');
+	});
+
+	it('ear training scores, rescores and saves a take as the instrument its detector was made for', () => {
+		// The detector outlives a take, so one made for another instrument is
+		// replaced before the next take opens, and a take keeps its own.
+		const page = readFileSync('src/routes/ear-training/+page.svelte', 'utf8');
+		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
+		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
+		expect(page.includes('if (session.isDetecting && detectorInstrumentId !== getInstrumentId()) stopDetection();')).toBe(true);
+		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
+		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+		expect(page.includes('const instrumentForRescore = INSTRUMENTS[instrumentIdForSave];')).toBe(true);
+	});
+
+	it('tune practice scores a window as the instrument its detector was made for', () => {
+		const component = readFileSync('src/lib/components/tune-practice/TunePracticeSession.svelte', 'utf8');
+		expect(component.includes('lockBands: harmonicLockBandsFor(instrument)')).toBe(true);
+		expect(component.includes('detectorInstrument = instrument;')).toBe(true);
+		expect(calls(component)).toHaveLength(1);
+		expect(calls(component)[0]).toContain('instrument: detectorInstrument');
+	});
+
+	it.each(['src/routes/progress/+page.svelte', 'src/routes/diagnostics/+page.svelte'])(
+		'%s replays and names a take by a known instrument',
+		(path) => {
+			// A stored ID the app does not know makes the replay fall back to the
+			// default bands while the export names whatever is selected later.
+			const page = readFileSync(path, 'utf8');
+			expect(page).toMatch(/replayRecording\(full, ctx, getInstrumentId\(\)\)/);
+			expect(page).toMatch(/instrument: \{ id: getInstrumentId\(\), name:/);
+		}
+	);
 });

@@ -232,3 +232,42 @@ test('console keyboard controls update the real setup and persist', async ({
 	).toHaveAttribute('aria-checked', 'true');
 	await expect(concert.getByRole('radio', { name: 'Piano' })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('sound checks stay aligned and highlighting previews keep their columns', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await page.goto('/settings');
+	const calibrate = page.getByRole('button', { name: 'Calibrate speakers' });
+	const check = page.getByRole('button', { name: 'Check level of microphone' });
+	await expect(calibrate).toBeDisabled();
+	await expect(page.getByTestId('mic-level-check')).toHaveCSS('border-top-style', 'solid');
+	await expect(calibrate).toHaveAccessibleDescription('Stay quiet during the 6-second hiss.');
+	await expect(check).toHaveAccessibleDescription('Play your loudest notes.');
+	await page.getByRole('switch', { name: 'Speaker bleed reduction' }).click();
+	await expect(calibrate).toBeEnabled();
+	const choices = page.locator('#settings-key-centers .hc-option');
+	await expect(choices.locator('.hc-option-name')).toHaveText([
+		'Chord stroke', 'Staff wash', 'Top strip', 'Full bar'
+	]);
+	await page.evaluate(() => document.fonts.ready);
+	for (const width of [1280, 768, 390, 320]) {
+		await page.setViewportSize({ width, height: 1000 });
+		const [stroke, wash, strip, bar] = await choices.evaluateAll(labels =>
+			labels.map(label => label.getBoundingClientRect().x)
+		);
+		expect(stroke).toBeLessThan(wash);
+		expect(strip).toBeCloseTo(stroke);
+		expect(bar).toBeCloseTo(wash);
+		const speakerButton = await calibrate.boundingBox();
+		const micButton = await check.boundingBox();
+		const meter = await page.getByTestId('mic-meter').boundingBox();
+		expect(speakerButton!.x).toBeCloseTo(micButton!.x);
+		expect(speakerButton!.width).toBeCloseTo(micButton!.width);
+		expect(meter!.x + meter!.width).toBeLessThan(micButton!.x);
+		expect(micButton!.x + micButton!.width).toBeLessThanOrEqual(width);
+	}
+	const info = page.getByRole('button', { name: 'About Microphone level' });
+	await info.focus();
+	await expect(info).toHaveAccessibleDescription(/red lamp/);
+	await info.press('Escape');
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
