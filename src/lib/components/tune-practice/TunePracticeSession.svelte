@@ -21,6 +21,7 @@
 	import LickCelebration from '$lib/components/tune-practice/LickCelebration.svelte';
 	import { tuneInPlayingRange } from '$lib/state/tune-playing-sheet';
 	import { observeChartWidth } from '$lib/notation/observe-chart-width';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { settings, getInstrument } from '$lib/state/settings.svelte';
 	import { setMasterVolume } from '$lib/audio/audio-context';
 	import {
@@ -493,7 +494,7 @@
 		if (!pitchModule || !micCapture || pitchDetector) return;
 		const detector = await pitchModule.createPitchDetector(micCapture.analyser, () => {
 			/* windows slice the readings themselves */
-		});
+		}, { lockBands: harmonicLockBandsFor(getInstrument()) });
 		if (!setupIsCurrent(generation) || !micCapture) return;
 		pitchDetector = detector;
 		sessionPitchStartMicTime = micCapture.context.currentTime;

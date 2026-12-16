@@ -747,6 +747,13 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * would flag 52% of the second take's frames, under the 60% vote; 0.08 flags
  * 97% and 94%. Below 500 Hz the ratio stays 0.12: genuine frames there reach
  * 0.11. The series test keeps its 370 Hz ceiling.
+ *
+ * These numbers are the WIDEST band (`DEFAULT_HARMONIC_LOCK_BANDS`). The band
+ * a frame is tested in comes from the instrument (`harmonicLockBandsFor`,
+ * 2026-12-16): on a saxophone, twice its lower register, written Bb3 to C#5,
+ * so 202–508 Hz on tenor, 269–679 Hz on alto and 403–1017 Hz on soprano. The
+ * fixed band was a history of tenor takes, 54 of the corpus's 61 recordings,
+ * and every number above that names a register names the tenor's.
  */
 const OCTAVE_UP_MIN_FREQUENCY = 160;
 const OCTAVE_UP_ODD_MAX_FREQUENCY = 1020;
@@ -793,6 +800,36 @@ const OCTAVE_UP_SERIES_RANK = 4;
  */
 const TWELFTH_UP_MIN_FREQUENCY = 240;
 const TWELFTH_UP_MAX_FREQUENCY = 600;
+
+/** The reported frequencies, in Hz, a harmonic-lock test reads. */
+export interface LockBand {
+	minFrequency: number;
+	maxFrequency: number;
+}
+
+/**
+ * Where each harmonic-lock test may flag a frame. A lock reports a multiple
+ * of the played note, so the band follows the notes the instrument has:
+ * `harmonicLockBandsFor` (harmonic-lock-bands.ts) derives it from the
+ * selected instrument and the callers hand it to `detectFrame`. A band whose
+ * floor is over its ceiling is empty, and its test never fires.
+ */
+export interface HarmonicLockBands {
+	octaveUp: LockBand;
+	twelfthUp: LockBand;
+}
+
+/**
+ * The widest bands any measurement supports, used when the caller names no
+ * instrument and for an instrument whose range is not a mechanical limit.
+ * They are the union of what the tenor and soprano takes showed, so on their
+ * own they let a correction propose a note the horn in hand cannot play: a
+ * soprano's frame at 330 Hz folded to E3, a fourth under its lowest note.
+ */
+export const DEFAULT_HARMONIC_LOCK_BANDS: HarmonicLockBands = {
+	octaveUp: { minFrequency: OCTAVE_UP_MIN_FREQUENCY, maxFrequency: OCTAVE_UP_ODD_MAX_FREQUENCY },
+	twelfthUp: { minFrequency: TWELFTH_UP_MIN_FREQUENCY, maxFrequency: TWELFTH_UP_MAX_FREQUENCY }
+};
 const TWELFTH_UP_SERIES_RATIO = 0.2;
 const TWELFTH_UP_SERIES_RANK = 5;
 
@@ -827,6 +864,11 @@ export interface FrameOptions {
 	 * either way (negative under the 'end' anchor). Defaults to 'start'.
 	 */
 	windowAnchor?: 'start' | 'end';
+	/**
+	 * Where the harmonic-lock tests may flag a frame, from the instrument being
+	 * played (`harmonicLockBandsFor`). Omitted: `DEFAULT_HARMONIC_LOCK_BANDS`.
+	 */
+	lockBands?: HarmonicLockBands;
 }
 
 export interface StabilizerResult {
@@ -1041,8 +1083,13 @@ function analyzeSubharmonic(
  * only records the evidence; the segmenter drops a note an octave only when a
  * strong majority of its frames carry it (`mergeWholeNoteOctaveUpLocks`).
  */
-export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRate: number): boolean {
-	if (frequency < OCTAVE_UP_MIN_FREQUENCY || frequency > OCTAVE_UP_ODD_MAX_FREQUENCY) {
+export function isOctaveUpLock(
+	buffer: Float32Array,
+	frequency: number,
+	sampleRate: number,
+	band: LockBand = DEFAULT_HARMONIC_LOCK_BANDS.octaveUp
+): boolean {
+	if (frequency < band.minFrequency || frequency > band.maxFrequency) {
 		return false;
 	}
 	// A genuine note at `f` has no energy at the odd half-multiples 1.5f / 2.5f;
@@ -1077,8 +1124,13 @@ export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRa
  * the two-ratio discriminator; like `isOctaveUpLock` this is a predicate the
  * segmenter acts on only over a majority of a sub-segment's frames.
  */
-export function isTwelfthUpLock(buffer: Float32Array, frequency: number, sampleRate: number): boolean {
-	if (frequency < TWELFTH_UP_MIN_FREQUENCY || frequency > TWELFTH_UP_MAX_FREQUENCY) {
+export function isTwelfthUpLock(
+	buffer: Float32Array,
+	frequency: number,
+	sampleRate: number,
+	band: LockBand = DEFAULT_HARMONIC_LOCK_BANDS.twelfthUp
+): boolean {
+	if (frequency < band.minFrequency || frequency > band.maxFrequency) {
 		return false;
 	}
 	const g = frequency / 3;
@@ -1222,6 +1274,7 @@ export function detectFrame(
 	const clarityThreshold = opts.clarityThreshold ?? DEFAULT_CLARITY_THRESHOLD;
 	const minFrequency = opts.minFrequency ?? DEFAULT_MIN_FREQUENCY;
 	const maxFrequency = opts.maxFrequency ?? DEFAULT_MAX_FREQUENCY;
+	const lockBands = opts.lockBands ?? DEFAULT_HARMONIC_LOCK_BANDS;
 
 	const [rawFrequency, clarity] = detector.findPitch(buffer, opts.sampleRate);
 	// Lift an octave-down subharmonic pick back to the true fundamental before
@@ -1317,14 +1370,14 @@ export function detectFrame(
 	// the 2026-10-24 Slow Climb to the Third E3 was picked at 164.5 Hz on 12 of
 	// its frames and doubled to E4 on every one.
 	const octaveUp =
-		octaveCorrection === 0 && isOctaveUpLock(buffer, frequency, opts.sampleRate);
+		octaveCorrection === 0 && isOctaveUpLock(buffer, frequency, opts.sampleRate, lockBands.octaveUp);
 	// The 3rd-harmonic flag keeps both guards: it means "fold a twelfth down
 	// from the pitch this frame REPORTS", so a frame the subharmonic pass or the
 	// stabilizer has already moved must not carry it.
 	const twelfthUp =
 		frequency === rawFrequency &&
 		octaveCorrection === 0 &&
-		isTwelfthUpLock(buffer, frequency, opts.sampleRate);
+		isTwelfthUpLock(buffer, frequency, opts.sampleRate, lockBands.twelfthUp);
 
 	const reading: PitchReading = { midiFloat, midi, cents, clarity, time, frequency, rms, hfRms, rmsMin };
 	reading.analysisWindowSeconds = buffer.length / opts.sampleRate;

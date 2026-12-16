@@ -632,3 +632,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **The population for a new corroborator is small and exact:** only dips that already recover and that the older gates refuse can change. A temporary hook at that branch (pushed to a `globalThis` array, read by a scratch test, removed before the commit) listed them all: 14 distinct dips across both corpora. Surveying every frame would have answered a broader question than the one the change asks.
 - **This export carries `upperRms`.** Exports from 2026-12-12 on can pin a fix on the saved-readings path too, where the app's own live readings are the evidence.
 - **Not surveyed:** the private takes archive (`research/audio-scoring/takes`, mixed playback audio from before the microphone-only capture). The corpus standard was applied, as on 12-12.
+
+## The harmonic-lock bands come from the instrument (2026-12-16)
+
+- **Andy's rule, 2026-12-16:** "The rule that corrects octave-high readings should be instrument-dependent." It was not. The detector was never told the instrument.
+- **Why it was the tenor's.** Every detector limit was measured on the recordings to hand. Those were tenor takes until 2026-11-17 (54 of 61 on 2026-12-16). Nobody chose the tenor; the numbers were the tenor's range and the code did not say so.
+- **Now.** `audio/harmonic-lock-bands.ts` `harmonicLockBandsFor(instrument)` → `FrameOptions.lockBands`, passed by every page that listens and every replay. Octave band = twice the sax's lower register (written Bb3–C#5): tenor 202–508 Hz, alto 269–679, soprano 403–1017. Twelfth band starts at three times the lowest note; empty on soprano. Needs `mechanicalFloor` and `lowerRegisterTop` on the instrument.
+- **Not instrument-dependent yet.** The ten instruments without a mechanical floor keep the measured default bands (no recordings of them). Thresholds inside the bands, `SUBHARMONIC_MAX_FREQUENCY` 350 Hz, the timbre tier's 600 Hz split, the 80 Hz floor.
+- **Evidence.** All 59 corpus recordings read the same notes with their own instrument's bands; 12 lose flags on frames whose fold would have left the horn. `pitch-replay.test.ts` holds it.
+- **A recording does not store its instrument.** Diagnostics and the flag export replay with the selected instrument. If that matters, store the id in `RecordingMetadata`.

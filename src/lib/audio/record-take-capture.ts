@@ -1,4 +1,5 @@
 import { getNativeAudioContext } from './audio-context';
+import type { HarmonicLockBands } from './pitch-frame';
 import type { transcribeTakeWithKey } from './record-transcription';
 
 export interface CapturedTake {
@@ -73,7 +74,7 @@ export async function createTakeCapture(stream: MediaStream, onActivity: () => v
 }
 
 /** Keep offline analysis off the UI thread; the live readings remain a fallback. */
-export async function transcribeCapturedTake(pcm: CapturedTake, entrance: number, tempo: number, signal: AbortSignal) {
+export async function transcribeCapturedTake(pcm: CapturedTake, entrance: number, tempo: number, signal: AbortSignal, lockBands?: HarmonicLockBands) {
 	if (signal.aborted) return null;
 	const worker = new Worker(new URL('./record-take-worker.ts', import.meta.url), { type: 'module' });
 	let abort: (() => void) | undefined;
@@ -88,7 +89,7 @@ export async function transcribeCapturedTake(pcm: CapturedTake, entrance: number
 				else resolve(data.result);
 			};
 			signal.addEventListener('abort', abort, { once: true });
-			worker.postMessage({ samples: pcm.samples, sampleRate: pcm.sampleRate, anchorOffset: entrance - pcm.startTime, tempo }, [pcm.samples.buffer]);
+			worker.postMessage({ samples: pcm.samples, sampleRate: pcm.sampleRate, anchorOffset: entrance - pcm.startTime, tempo, lockBands }, [pcm.samples.buffer]);
 		});
 	} finally {
 		if (abort) signal.removeEventListener('abort', abort);

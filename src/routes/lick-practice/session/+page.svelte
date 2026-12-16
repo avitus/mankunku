@@ -88,6 +88,7 @@
 	import type { FocusRampSummary } from '$lib/types/lick-practice';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import { session } from '$lib/state/session.svelte';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { settings, getInstrument } from '$lib/state/settings.svelte';
 	import { setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
@@ -569,7 +570,10 @@
 			() => {
 				/* no-op — session page polls readings itself */
 			},
-			{ inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate) }
+			{
+				inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate),
+				lockBands: harmonicLockBandsFor(instrument)
+			}
 		);
 		// Teardown during creation has already released the capture; a
 		// detector that was never started has nothing to stop — just don't

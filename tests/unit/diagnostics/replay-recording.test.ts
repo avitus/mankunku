@@ -148,9 +148,22 @@ it('replays the scoring WAV at its capture rate and exports the exact stored byt
 	take.scoringBlob = new Blob([encodeWavMono16(new Float32Array([-0.5]), 44100)], { type: 'audio/wav' });
 	const replay = await replayRecording(take, { sampleRate: 48000 } as AudioContext);
 	expect(decodeRecordingBlob).not.toHaveBeenCalled();
-	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100);
+	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100, { lockBands: undefined });
 	expect(replay.sampleRate).toBe(44100);
 	expect(replay.toWav()).toBe(take.scoringBlob);
+});
+
+it('replays with the instrument\'s harmonic-lock bands when the caller names them', async () => {
+	// The scoring path's detector read the take under its instrument's bands
+	// (2026-12-16); a replay without them can flag, and fold, other frames.
+	const take = record({ scoringAudio: 'microphone' });
+	take.scoringBlob = new Blob([encodeWavMono16(new Float32Array([-0.5]), 44100)], { type: 'audio/wav' });
+	const soprano = {
+		octaveUp: { minFrequency: 403.5, maxFrequency: 1016.7 },
+		twelfthUp: { minFrequency: 605.2, maxFrequency: 600 }
+	};
+	await replayRecording(take, undefined, soprano);
+	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100, { lockBands: soprano });
 });
 
 it('uses one decode for both halves of a historical scoring export', async () => {

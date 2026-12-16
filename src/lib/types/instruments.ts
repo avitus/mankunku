@@ -37,6 +37,14 @@ export interface InstrumentConfig {
 	 * string, a voice.
 	 */
 	mechanicalFloor?: true;
+	/**
+	 * The top of the lower register in concert pitch (MIDI): a saxophone's
+	 * written C#5, the last note before the octave key. Up to here a note can
+	 * reach the microphone with its 2nd harmonic over its fundamental and be
+	 * read an octave high, so the detector's octave-up test runs to twice this
+	 * (`audio/harmonic-lock-bands.ts`). Set it wherever `mechanicalFloor` is.
+	 */
+	lowerRegisterTop?: number;
 	/** Highest note in concert pitch (MIDI) */
 	concertRangeHigh: number;
 	clef: Clef;
@@ -78,6 +86,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		transpositionSemitones: 2,
 		concertRangeLow: 56, // written Bb3 (58) − 2 = concert Ab3
 		mechanicalFloor: true,
+		lowerRegisterTop: 71, // written C#5 (73) − 2 = concert B4
 		concertRangeHigh: 88, // written F#6 (90) − 2 = concert E6; matches the other saxes' written top
 		clef: 'treble',
 		gmProgram: 64, // GM 64 = Soprano Sax (alto=65, tenor=66)
@@ -89,6 +98,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		transpositionSemitones: 14,
 		concertRangeLow: 44,
 		mechanicalFloor: true,
+		lowerRegisterTop: 59, // written C#5 − 14 = concert B3
 		concertRangeHigh: 76,
 		clef: 'treble',
 		gmProgram: 66,
@@ -100,6 +110,7 @@ export const INSTRUMENTS: Record<InstrumentId, InstrumentConfig> = {
 		transpositionSemitones: 9,
 		concertRangeLow: 49,
 		mechanicalFloor: true,
+		lowerRegisterTop: 64, // written C#5 − 9 = concert E4
 		concertRangeHigh: 80,
 		clef: 'treble',
 		gmProgram: 65,

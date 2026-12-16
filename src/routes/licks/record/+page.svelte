@@ -19,6 +19,7 @@
 	import SuggestionCard from '$lib/components/step-entry/SuggestionCard.svelte';
 	import { LICK_NAME_TEMPLATE } from '$lib/matching/lick-name';
 	import { suggestions, requestMatches, clearSuggestions, clearPickedFromSuggestion } from '$lib/state/lick-suggestions.svelte';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { settings, getInstrument } from '$lib/state/settings.svelte';
 	import { setMasterVolume } from '$lib/audio/audio-context';
 	import NotationDisplay from '$lib/components/notation/NotationDisplay.svelte';
@@ -364,7 +365,8 @@
 					} else {
 						currentPitchMidi = null;
 					}
-				}
+				},
+				{ lockBands: harmonicLockBandsFor(instrument) }
 			);
 			if (!isCurrent()) { pitchDetector.stop(); pitchDetector = null; return; }
 			pitchDetector.start();
@@ -474,7 +476,7 @@
 			originalAudio = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
 			analysis = new AbortController();
 			try {
-				result = await transcribeCapturedTake(pcm, anchorContextTime, tempo, analysis.signal);
+				result = await transcribeCapturedTake(pcm, anchorContextTime, tempo, analysis.signal, harmonicLockBandsFor(instrument));
 			} catch (error) {
 				if (!destroyed && thisRun === run) console.warn('Sample replay unavailable; using live pitch readings', error);
 			} finally { analysis = null; }

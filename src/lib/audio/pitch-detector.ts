@@ -12,6 +12,7 @@
 import {
 	createOctaveStabilizer,
 	detectFrame,
+	type HarmonicLockBands,
 	type OctaveStabilizer,
 	type PitchReading
 } from './pitch-frame';
@@ -67,6 +68,13 @@ export interface PitchDetectorOptions {
 	 * it, nothing on the first frame).
 	 */
 	inputCeiling?: CeilingMonitor;
+	/**
+	 * The played instrument's harmonic-lock bands (`harmonicLockBandsFor`): a
+	 * note read an octave or a twelfth high is corrected only where that
+	 * instrument has the note underneath. Every page that scores a player
+	 * passes it.
+	 */
+	lockBands?: HarmonicLockBands;
 }
 
 /**
@@ -124,7 +132,8 @@ export async function createPitchDetector(
 		// a window by its start. See FrameOptions.windowAnchor.
 		const { reading, rawClarity, weakReading } = detectFrame(buffer, time, detector, stabilizer, {
 			sampleRate,
-			windowAnchor: 'end'
+			windowAnchor: 'end',
+			lockBands: options.lockBands
 		});
 
 		if (reading) {

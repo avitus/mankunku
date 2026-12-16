@@ -23,7 +23,7 @@ import {
 	type CaptureAlignment,
 	type CaptureTiming
 } from '$lib/audio/capture-timing';
-import type { PitchReading } from '$lib/audio/pitch-frame';
+import type { HarmonicLockBands, PitchReading } from '$lib/audio/pitch-frame';
 import type { DetectedNote } from '$lib/types/audio';
 import type { Phrase } from '$lib/types/music';
 import type { Score, BleedFilterLog } from '$lib/types/scoring';
@@ -168,10 +168,14 @@ export async function loadScoringAudio(full: RecordingRecord, ctx?: BaseAudioCon
  */
 export async function replayRecording(
 	full: RecordingRecord,
-	ctx?: BaseAudioContext
+	ctx?: BaseAudioContext,
+	lockBands?: HarmonicLockBands
 ): Promise<RecordingReplay & { toWav(): Blob }> {
 	const audio = await loadScoringAudio(full, ctx);
-	const raw = await replaySamples(audio.samples, audio.sampleRate);
+	// `lockBands`: the instrument's, as the scoring path's detector had them.
+	// A recording does not store its instrument; the caller passes the
+	// selected one, the one its export names.
+	const raw = await replaySamples(audio.samples, audio.sampleRate, { lockBands });
 	// Measured on the untrimmed replay: the live readings are stamped from the
 	// arm instant, the replay from the blob's first sample.
 	const timing = full.metadata?.captureTiming;

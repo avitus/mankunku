@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { INSTRUMENTS } from '$lib/types/instruments';
 import {
 	createOctaveStabilizer,
 	detectFrame,
@@ -1010,6 +1012,41 @@ describe('isOctaveUpLock above 500 Hz — a soprano lower-register note read an 
 		const lock = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate });
 		expect(lock.reading!.midi).toBe(80);
 		expect(lock.reading!.octaveUp).toBe(true);
+	});
+
+	it('reads it only on an instrument that has the note: a soprano, not a tenor', () => {
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isOctaveUpLock(lockedAb4(), 838, sampleRate, soprano.octaveUp)).toBe(true);
+		// A tenor's lower register ends at concert B3: 838 Hz is no lock of it.
+		expect(isOctaveUpLock(lockedAb4(), 838, sampleRate, tenor.octaveUp)).toBe(false);
+		const onTenor = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate, lockBands: tenor });
+		expect(onTenor.reading!.octaveUp).toBeUndefined();
+		const onSoprano = detectFrame(lockedAb4(), 0, makeMockDetector(838, 0.92) as any, null, { sampleRate, lockBands: soprano });
+		expect(onSoprano.reading!.octaveUp).toBe(true);
+	});
+
+	it('does not fold below the horn: a tenor E3\'s lock shape at 330 Hz is no lock on a soprano', () => {
+		// The Sixth–Octave Lift shape. On a soprano the fold would land on E3,
+		// a fourth under its lowest note.
+		const e3 = partials([[165, 0.02], [330, 0.5], [495, 0.09], [660, 0.05], [825, 0.06]]);
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isOctaveUpLock(e3, 330, sampleRate)).toBe(true);
+		expect(isOctaveUpLock(e3, 330, sampleRate, tenor.octaveUp)).toBe(true);
+		expect(isOctaveUpLock(e3, 330, sampleRate, soprano.octaveUp)).toBe(false);
+	});
+
+	it('nor a twelfth below it: a tenor D3\'s 3rd-harmonic shape at 440 Hz is not flagged on a soprano', () => {
+		// The Third Walks Back to Root shape: D3 (147 Hz) is under the soprano.
+		const d3 = partials([[146.83, 0.1], [293.66, 0.12], [440.5, 1.0], [587.3, 0.17], [734.2, 0.06], [881, 0.02]]);
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate)).toBe(true);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate, tenor.twelfthUp)).toBe(true);
+		expect(isTwelfthUpLock(d3, 440.5, sampleRate, soprano.twelfthUp)).toBe(false);
+		const frame = detectFrame(d3, 0, makeMockDetector(440.5, 0.9) as any, null, { sampleRate, lockBands: soprano });
+		expect(frame.reading!.twelfthUp).toBeUndefined();
 	});
 });
 

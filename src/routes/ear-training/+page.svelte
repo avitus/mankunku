@@ -10,6 +10,7 @@
 	import { settings, getInstrument, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
+	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
 	import { createRecorder, type RecorderHandle } from '$lib/audio/recorder';
 	import { buildCaptureTiming, snapshotArmTiming, type ArmTiming } from '$lib/audio/capture-timing';
@@ -422,7 +423,10 @@
 			},
 			// One monitor for the page's microphone, so the meter keeps its
 			// memory across the takes of a run (a detector is made per take).
-			{ inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate) }
+			{
+				inputCeiling: micCeilingMonitor(micCapture!.analyser.context.sampleRate),
+				lockBands: harmonicLockBandsFor(instrument)
+			}
 		);
 		if (!currentRun(generation)) { detector.stop(); return; }
 		pitchDetector = detector;
@@ -943,7 +947,7 @@
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId
 	): Promise<boolean> {
-		const rawReplay = await replayTakeInWorker(blob, await getAudioContext());
+		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), { lockBands: harmonicLockBandsFor(instrument) });
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.

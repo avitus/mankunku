@@ -17,6 +17,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PitchReading } from '$lib/audio/pitch-frame';
+import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import { loadWavFixture, makeFakeAudioBuffer, type FakeAudioBuffer } from '../helpers/audio-fixtures';
 
 /**
@@ -5706,5 +5708,91 @@ describe('pitch replay regression: Root Climb — a tongued Bb pair whose dip on
 		);
 		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds + (live ? 4096 / 44100 : 0), 3);
 		expectBothBbs(detected, articulationOnsets, trimmed.readings);
+	});
+});
+
+/**
+ * The harmonic-lock bands come from the instrument (2026-12-16).
+ *
+ * Until then the octave-up and twelfth-up tests read fixed bands, measured on
+ * tenor takes and applied to every instrument. `harmonicLockBandsFor` derives
+ * them from the horn: a lock must be a harmonic of a note it has. Every app
+ * path that listens to a player passes the bands; the blocks above replay
+ * without them, as an export with no instrument would.
+ *
+ * Two things are held here over every take that names its instrument. The
+ * notes are the same with the bands as without, so no correction the corpus
+ * relies on is lost. And no frame is flagged where the fold would leave the
+ * horn: 12 takes lose such flags (attack and release frames; Blue Note
+ * Step-Up's release-tail G3 on soprano, which the fixed band folded to G2,
+ * goes from 15 flagged frames to 2).
+ */
+describe('pitch replay: every take reads the same notes under its own instrument\'s lock bands (2026-12-16)', () => {
+	const dir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'recordings');
+	const takes = readdirSync(dir)
+		.filter((name) => name.endsWith('.json') && existsSync(resolve(dir, name.replace(/\.json$/, '.wav'))))
+		.sort()
+		.flatMap((name) => {
+			const json = JSON.parse(readFileSync(resolve(dir, name), 'utf8'));
+			const id: string | undefined = json.context?.instrument?.id;
+			return id && isInstrumentId(id) ? [{ name: name.replace(/\.json$/, ''), json, instrument: INSTRUMENTS[id] }] : [];
+		});
+
+	it('covers the tenor and the soprano takes', () => {
+		expect(takes.length).toBeGreaterThanOrEqual(58);
+		expect(takes.filter((t) => t.json.context.instrument.id === 'soprano-sax').length).toBeGreaterThanOrEqual(6);
+		expect(takes.filter((t) => t.json.context.instrument.id === 'tenor-sax').length).toBeGreaterThanOrEqual(50);
+	});
+
+	it('finds the same notes, and flags no frame whose fold would leave the horn', async () => {
+		let takesThatLostFlags = 0;
+		for (const take of takes) {
+			const wav = loadWavFixture(`recordings/${take.name}.wav`);
+			const ctx = take.json.context;
+			const bands = harmonicLockBandsFor(take.instrument);
+			const lowest = 440 * 2 ** ((take.instrument.concertRangeLow - 0.5 - 69) / 12);
+			/** The take's notes, as the scoring path finds them, with or without the bands. */
+			const run = async (lockBands?: typeof bands) => {
+				const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate), { lockBands });
+				const trimmed = trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings);
+				const bleedOnsets: number[] | undefined = ctx.backingBleedOnsets ??
+					(ctx.transportSeconds != null && ctx.tempo
+						? getMetronomeBleedOnsets(ctx.transportSeconds, ctx.tempo, trimmed.duration)
+						: undefined);
+				const { detected } = segmentPerformance({
+					readings: trimmed.readings, duration: trimmed.duration, workletOnsets: trimmed.workletOnsets,
+					bleedOnsets, weakReadings: trimmed.weakReadings, instrument: take.instrument
+				});
+				return { raw, notes: detected.map((n) => `${n.midi}@${n.onsetTime.toFixed(3)}+${n.duration.toFixed(3)}`) };
+			};
+			const fixed = await run();
+			const own = await run(bands);
+			expect(own.notes, take.name).toEqual(fixed.notes);
+			for (const r of own.raw.readings) {
+				if (r.octaveUp) expect(r.frequency / 2, `${take.name} octave fold at ${r.time}`).toBeGreaterThanOrEqual(lowest);
+				if (r.twelfthUp) expect(r.frequency / 3, `${take.name} twelfth fold at ${r.time}`).toBeGreaterThanOrEqual(lowest);
+			}
+			/** How many frames carry either lock flag. */
+			const flags = (readings: PitchReading[]) => readings.filter((r) => r.octaveUp || r.twelfthUp).length;
+			expect(flags(own.raw.readings), take.name).toBeLessThanOrEqual(flags(fixed.raw.readings));
+			if (flags(own.raw.readings) < flags(fixed.raw.readings)) takesThatLostFlags++;
+		}
+		expect(takesThatLostFlags).toBeGreaterThanOrEqual(10);
+	}, 180_000);
+
+	it('keeps the soprano Ab4s\' flags and drops the release-tail G3\'s', async () => {
+		const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+		/** A take's raw readings under the soprano's bands. */
+		const readingsOf = async (name: string) => {
+			const wav = loadWavFixture(`recordings/${name}.wav`);
+			return (await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate), { lockBands: soprano })).readings;
+		};
+		const cry = await readingsOf('2026-12-16-reach-for-the-high-cry');
+		const ab = cry.filter((r) => r.frequency > 825 && r.frequency < 850);
+		expect(ab.filter((r) => r.octaveUp).length / ab.length).toBeGreaterThan(0.9);
+		// Blue Note Step-Up: 14 frames of G3 (196 Hz) on the D5's release, 12 of
+		// them flagged by the fixed band and folded to G2. A soprano has no G2.
+		const stepUp = await readingsOf('2026-12-14-blue-note-step-up');
+		expect(stepUp.filter((r) => r.octaveUp && r.frequency < 250)).toEqual([]);
 	});
 });
