@@ -30,6 +30,8 @@ export interface SaveLickPracticeRecordingInput {
 	scoringBlob?: Blob;
 	/** The per-key phrase used to score this window. */
 	phrase: Phrase;
+	/** The instrument the window was played on (see RecordingMetadata). */
+	instrumentId?: RecordingMetadata['instrumentId'];
 	tempo: number;
 	swing: number;
 	score: Score | null;
@@ -65,6 +67,7 @@ export async function saveLickPracticeRecording(
 		phraseId: input.phrase.id,
 		phraseName: input.phrase.name ?? input.phrase.id,
 		source: 'lick-practice',
+		instrumentId: input.instrumentId,
 		tempo: input.tempo,
 		key: input.phrase.key,
 		swing: input.swing,

@@ -89,7 +89,7 @@
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import { session } from '$lib/state/session.svelte';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
-	import { settings, getInstrument } from '$lib/state/settings.svelte';
+	import { settings, getInstrument, getInstrumentId } from '$lib/state/settings.svelte';
 	import { setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { scoreFluency } from '$lib/scoring/fluency';
@@ -1545,6 +1545,7 @@
 			const tempoForSave = lickPractice.currentTempo;
 			const swingForSave = effectiveSwing;
 			const metronomeForSave = settings.metronomeEnabled;
+			const instrumentIdForSave = getInstrumentId();
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
 			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;
@@ -1569,6 +1570,7 @@
 						sessionId: windowForSave.sessionId,
 						blob,
 						scoringBlob: scoringBlob ?? undefined,
+						instrumentId: instrumentIdForSave,
 						phrase: windowForSave.phrase,
 						tempo: tempoForSave,
 						swing: swingForSave,

@@ -1,5 +1,5 @@
 import { MIXER_DEFAULTS } from '$lib/audio/mixer-policy';
-import type { InstrumentConfig, BackingInstrument, BackingStyle } from '$lib/types/instruments';
+import type { InstrumentConfig, InstrumentId, BackingInstrument, BackingStyle } from '$lib/types/instruments';
 import type { Tonality } from '$lib/tonality/tonality';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import { save, load } from '$lib/persistence/storage';
@@ -217,10 +217,13 @@ export async function loadSettingsFromCloud(supabase: SupabaseClient<Database>):
 	}
 }
 
+/** The selected instrument's id; the tenor when the stored id is not one the app knows. */
+export function getInstrumentId(): InstrumentId {
+	return isInstrumentId(settings.instrumentId) ? settings.instrumentId : 'tenor-sax';
+}
+
 export function getInstrument(): InstrumentConfig {
-	return isInstrumentId(settings.instrumentId)
-		? INSTRUMENTS[settings.instrumentId]
-		: INSTRUMENTS['tenor-sax'];
+	return INSTRUMENTS[getInstrumentId()];
 }
 
 /**

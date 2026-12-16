@@ -104,6 +104,27 @@ describe('saveLickPracticeRecording', () => {
 		expect(summaries[0].metadata!.speakerReduction).toEqual({ atOpen: true, atClose: false });
 	});
 
+	it('records the instrument the window was played on', async () => {
+		// A replay must read the take under the horn that played it, whatever
+		// is selected when the take is opened later (2026-12-16).
+		await saveLickPracticeRecording({
+			sessionId: 'lp-session-instrument',
+			instrumentId: 'soprano-sax',
+			blob: makeBlob(),
+			phrase: makePhrase(),
+			tempo: 140,
+			swing: 0.67,
+			score: makeScore(),
+			detectedNotes: makeDetectedNotes(),
+			backingTrackLog: null,
+			bleedFilterLog: null,
+			transportSeconds: 4.5,
+			metronomeEnabled: true
+		});
+		const full = await getRecordingFull('lp-session-instrument');
+		expect(full!.metadata!.instrumentId).toBe('soprano-sax');
+	});
+
 	it('carries the per-key phrase identity and concert key into metadata', async () => {
 		await saveLickPracticeRecording({
 			sessionId: 'lp-session-2',

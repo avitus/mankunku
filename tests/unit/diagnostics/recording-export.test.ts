@@ -3,6 +3,7 @@ import {
 	buildDiagnosticsPayload,
 	encodeWavMono16,
 	fixtureBaseName,
+	recordingInstrument,
 	type RecordingReplay
 } from '$lib/diagnostics/recording-export';
 import type { RecordingMetadata, RecordingSummary } from '$lib/persistence/audio-store';
@@ -67,6 +68,30 @@ describe('fixtureBaseName', () => {
 	});
 });
 
+describe('recordingInstrument', () => {
+	it('is the instrument stored with the take, whatever is selected now', () => {
+		const inst = recordingInstrument({ instrumentId: 'soprano-sax' }, 'tenor-sax');
+		expect(inst).toMatchObject({ id: 'soprano-sax', source: 'recording' });
+		expect(inst!.config.name).toBe('Soprano Saxophone');
+	});
+
+	it('falls back to the selected instrument for a take that stored none', () => {
+		// Every take saved before 2026-12-16.
+		expect(recordingInstrument({}, 'alto-sax')).toMatchObject({ id: 'alto-sax', source: 'selected' });
+		expect(recordingInstrument(null, 'alto-sax')).toMatchObject({ id: 'alto-sax', source: 'selected' });
+	});
+
+	it('does not trust a stored id the app no longer knows', () => {
+		const stored = { instrumentId: 'kazoo' } as unknown as Pick<RecordingMetadata, 'instrumentId'>;
+		expect(recordingInstrument(stored, 'tenor-sax')).toMatchObject({ id: 'tenor-sax', source: 'selected' });
+	});
+
+	it('is null when neither the take nor the caller names an instrument', () => {
+		expect(recordingInstrument({}, undefined)).toBeNull();
+		expect(recordingInstrument({}, 'kazoo')).toBeNull();
+	});
+});
+
 describe('buildDiagnosticsPayload', () => {
 	const INSTRUMENT = { id: 'tenor-sax', name: 'Tenor Saxophone', key: 'Bb' };
 
@@ -108,6 +133,20 @@ describe('buildDiagnosticsPayload', () => {
 			...over
 		};
 	}
+
+	it('names the instrument the take was played on, not the one selected at export', () => {
+		const soprano = buildDiagnosticsPayload(
+			summary({ ...metadata(), instrumentId: 'soprano-sax' }), replay(), { instrument: INSTRUMENT }
+		).context;
+		expect(soprano.instrument).toEqual({ id: 'soprano-sax', name: 'Soprano Saxophone', key: 'Bb' });
+		expect(soprano.instrumentSource).toBe('recording');
+	});
+
+	it('names the selected instrument, and says so, for a take that stored none', () => {
+		const legacy = buildDiagnosticsPayload(summary(), replay(), { instrument: INSTRUMENT }).context;
+		expect(legacy.instrument).toEqual(INSTRUMENT);
+		expect(legacy.instrumentSource).toBe('selected');
+	});
 
 	it('describes the take in the replay frame: the stored transport stamp plus the trim', () => {
 		const r = replay();

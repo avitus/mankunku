@@ -7,7 +7,7 @@
 	import EarTrainingConsole from '$lib/components/practice/EarTrainingConsole.svelte';
 	import { getAllLicks } from '$lib/phrases/library-loader';
 	import { selectEarTrainingLicks, transposeEarTrainingLick } from '$lib/phrases/ear-training-pool';
-	import { settings, getInstrument, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
+	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
@@ -779,6 +779,7 @@
 			// The horn the take was played on: the replay drops notes below it,
 			// and Settings can change the instrument while the take is decoding.
 			const instrumentForRescore = instrument;
+			const instrumentIdForSave = getInstrumentId();
 			const transportForRescore = recordingTransportSeconds;
 			const swingForRescore = effectiveSwing;
 			const metronomeEnabledForRescore = settings.metronomeEnabled;
@@ -818,6 +819,7 @@
 						phraseId: phraseForRescore.id,
 						phraseName: phraseForRescore.name ?? phraseForRescore.id,
 						source: 'ear-training' as const,
+						instrumentId: instrumentIdForSave,
 						tempo: tempoForRescore,
 						key: phraseForRescore.key,
 						swing: swingForRescore,

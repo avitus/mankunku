@@ -9,7 +9,6 @@
 	import { midiToDisplayName } from '$lib/music/notation';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { session } from '$lib/state/session.svelte';
-	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { getInstrument, settings } from '$lib/state/settings.svelte';
 	import {
 		getAllRecordingSummaries,
@@ -170,7 +169,7 @@
 			localAudioUrl = URL.createObjectURL(full.blob);
 			audioUrl = localAudioUrl;
 			const ctx = isAudioInitialized() ? await getAudioContext() : undefined;
-			const replayed = await replayRecording(full, ctx, harmonicLockBandsFor(getInstrument()));
+			const replayed = await replayRecording(full, ctx, settings.instrumentId);
 			if (requestId !== replayRequestId || expandedId !== id) return;
 			replay = { sessionId: id, ...replayed };
 		} catch (err) {

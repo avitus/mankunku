@@ -7,14 +7,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { PitchReading } from '$lib/audio/pitch-frame';
-import type { ReplayResult } from '$lib/audio/replay';
+import type { ReplayOptions, ReplayResult } from '$lib/audio/replay';
 import type { RecordingMetadata, RecordingRecord } from '$lib/persistence/audio-store';
 
 import { encodeWavMono16 } from '$lib/audio/wav';
 
 const { decodeRecordingBlob, replaySamples } = vi.hoisted(() => ({
 	decodeRecordingBlob: vi.fn(),
-	replaySamples: vi.fn<(samples: Float32Array, sampleRate: number) => Promise<ReplayResult>>()
+	replaySamples: vi.fn<(samples: Float32Array, sampleRate: number, opts?: ReplayOptions) => Promise<ReplayResult>>()
 }));
 vi.mock('$lib/audio/replay', () => ({ decodeRecordingBlob, replaySamples }));
 
@@ -31,6 +31,8 @@ vi.mock('$lib/audio/note-segmenter', async (importOriginal) => {
 const segmenter = await import('$lib/audio/note-segmenter');
 const { replayRecording } = await import('$lib/diagnostics/recording-export');
 const { PERFORMANCE_PREROLL_SECONDS } = await import('$lib/audio/capture-window');
+const { harmonicLockBandsFor } = await import('$lib/audio/harmonic-lock-bands');
+const { INSTRUMENTS } = await import('$lib/types/instruments');
 
 /** A held A3 at performance level from `from`, 60 fps, for `seconds`. */
 function heldNote(from: number, seconds: number): PitchReading[] {
@@ -153,17 +155,26 @@ it('replays the scoring WAV at its capture rate and exports the exact stored byt
 	expect(replay.toWav()).toBe(take.scoringBlob);
 });
 
-it('replays with the instrument\'s harmonic-lock bands when the caller names them', async () => {
+describe('the instrument a take is replayed as', () => {
 	// The scoring path's detector read the take under its instrument's bands
-	// (2026-12-16); a replay without them can flag, and fold, other frames.
-	const take = record({ scoringAudio: 'microphone' });
-	take.scoringBlob = new Blob([encodeWavMono16(new Float32Array([-0.5]), 44100)], { type: 'audio/wav' });
-	const soprano = {
-		octaveUp: { minFrequency: 403.5, maxFrequency: 1016.7 },
-		twelfthUp: { minFrequency: 605.2, maxFrequency: 600 }
-	};
-	await replayRecording(take, undefined, soprano);
-	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100, { lockBands: soprano });
+	// (2026-12-16); a replay under another horn's can flag, and fold, other frames.
+	const lastBands = () => replaySamples.mock.lastCall![2]!;
+
+	it('uses the bands of the instrument stored with the take, not the selected one', async () => {
+		await replayRecording(record({ instrumentId: 'soprano-sax' }), undefined, 'tenor-sax');
+		expect(lastBands().lockBands).toEqual(harmonicLockBandsFor(INSTRUMENTS['soprano-sax']));
+		expect(lastBands().lockBands).not.toEqual(harmonicLockBandsFor(INSTRUMENTS['tenor-sax']));
+	});
+
+	it('uses the selected instrument\'s bands for a take that stored none', async () => {
+		await replayRecording(record({}), undefined, 'alto-sax');
+		expect(lastBands().lockBands).toEqual(harmonicLockBandsFor(INSTRUMENTS['alto-sax']));
+	});
+
+	it('uses the detector\'s default bands when no instrument is known at all', async () => {
+		await replayRecording(record({}));
+		expect(lastBands().lockBands).toBeUndefined();
+	});
 });
 
 it('uses one decode for both halves of a historical scoring export', async () => {

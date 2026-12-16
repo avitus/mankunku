@@ -84,11 +84,11 @@ async function seedSession(page: Page) {
  * silence, a second of D3, a second of silence, with the metadata an
  * ear-training take carries. Seed on the app origin before /progress mounts.
  */
-async function seedRecording(page: Page, uid: string, microphone = false) {
+async function seedRecording(page: Page, uid: string, microphone = false, instrumentId?: string) {
 	const seedPage = await page.context().newPage();
 	await seedPage.goto('/robots.txt');
 	await seedPage.evaluate(
-		async ({ uid, sessionId, timestamp, blobSeconds, microphone }) => {
+		async ({ uid, sessionId, timestamp, blobSeconds, microphone, instrumentId }) => {
 			const rate = microphone ? 32000 : 44100;
 			const samples = Math.round(blobSeconds * rate);
 			const wav = new DataView(new ArrayBuffer(44 + samples * 2));
@@ -132,6 +132,7 @@ async function seedRecording(page: Page, uid: string, microphone = false) {
 					timestamp,
 					metadata: {
 						...(microphone && { scoringAudio: 'microphone' }),
+						...(instrumentId && { instrumentId }),
 						phraseId: 'pfl-035_D',
 						phraseName: 'Third Walks Back to Root',
 						source: 'ear-training',
@@ -154,7 +155,7 @@ async function seedRecording(page: Page, uid: string, microphone = false) {
 				db.close();
 			}
 		},
-		{ uid, sessionId: SESSION_ID, timestamp: TIMESTAMP, blobSeconds: BLOB_SECONDS, microphone }
+		{ uid, sessionId: SESSION_ID, timestamp: TIMESTAMP, blobSeconds: BLOB_SECONDS, microphone, instrumentId }
 	);
 	await seedPage.close();
 }
@@ -202,6 +203,10 @@ adminTest.describe('progress — Flag Scoring Error', () => {
 		// The same replay /diagnostics would export: an ear-training take is
 		// trimmed, and the D3 was heard.
 		expect(exported.context.phraseId).toBe('pfl-035_D');
+		// This take stored no instrument (every take before 2026-12-16), so
+		// the export names the selected one and says that is where it came from.
+		expect(exported.context.instrument.id).toBe('tenor-sax');
+		expect(exported.context.instrumentSource).toBe('selected');
 		expect(exported.context.transportSeconds).toBeCloseTo(10 + exported.audio.captureTrimSeconds, 9);
 		expect(exported.audio.captureTrimSeconds).toBeGreaterThan(1);
 		expect(exported.detection.readings.length).toBeGreaterThan(20);
@@ -232,6 +237,21 @@ adminTest.describe('progress — Flag Scoring Error', () => {
 		expect(report.audio.sampleRate).toBe(32000);
 		expect(report.detection.segmentedNotes.map((note: { midi: number }) => note.midi)).toEqual([50]);
 		expect(readFileSync(await wav.path()).readUInt32LE(24)).toBe(32000);
+	});
+
+	adminTest('names the instrument the take was played on, not the selected one', async ({ signedInPage: page }) => {
+		// Played on soprano, flagged with the tenor selected: the export, and
+		// the replay behind it, belong to the soprano.
+		await seedRecording(page, ADMIN.id, true, 'soprano-sax');
+		await page.getByRole('button', { name: 'Flag Scoring Error' }).click();
+		const downloads: Download[] = [];
+		page.on('download', file => downloads.push(file));
+		await page.getByRole('button', { name: 'Download export' }).click();
+		await expect.poll(() => downloads.length, { timeout: 30_000 }).toBe(2);
+		const json = downloads.find(file => file.suggestedFilename().endsWith('.json'))!;
+		const report = JSON.parse(readFileSync(await json.path(), 'utf8'));
+		expect(report.context.instrument).toEqual({ id: 'soprano-sax', name: 'Soprano Saxophone', key: 'Bb' });
+		expect(report.context.instrumentSource).toBe('recording');
 	});
 
 	adminTest('cancel puts the form away without exporting', async ({ signedInPage: page }) => {

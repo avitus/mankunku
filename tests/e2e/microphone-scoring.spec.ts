@@ -69,7 +69,7 @@ for (const mode of ['ear-training', 'lick-practice']) test(`${mode}: keeps micro
 		try {
 			const row = await new Promise<{
 				bytes: ArrayBuffer; scoringBytes?: ArrayBuffer;
-				metadata?: { score?: unknown; scoringAudio?: string; scoreSource?: string; detectedNotes: { midi: number }[] };
+				metadata?: { score?: unknown; scoringAudio?: string; scoreSource?: string; instrumentId?: string; detectedNotes: { midi: number }[] };
 			} | undefined>(resolve => {
 				const req = db.transaction('recordings').objectStore('recordings').getAll();
 				req.onsuccess = () => resolve(req.result[0]);
@@ -92,7 +92,7 @@ for (const mode of ['ear-training', 'lick-practice']) test(`${mode}: keeps micro
 					}
 					return (re * re + im * im) / ((to - from) ** 2);
 				};
-				return { masterBass: (window as unknown as { __masterBass: number }).__masterBass, mixBytes: row.bytes.byteLength, micBass: power(mic, 110), micNote: power(mic, 440), mixBass: power(mix, 110), mixNote: power(mix, 440), source: row.metadata.scoringAudio, scoreSource: row.metadata.scoreSource, notes: row.metadata.detectedNotes.map((note: { midi: number }) => note.midi) };
+				return { masterBass: (window as unknown as { __masterBass: number }).__masterBass, mixBytes: row.bytes.byteLength, micBass: power(mic, 110), micNote: power(mic, 440), mixBass: power(mix, 110), mixNote: power(mix, 440), source: row.metadata.scoringAudio, scoreSource: row.metadata.scoreSource, instrument: row.metadata.instrumentId, notes: row.metadata.detectedNotes.map((note: { midi: number }) => note.midi) };
 			} finally { await ctx.close(); }
 		} finally { db.close(); }
 	});
@@ -105,6 +105,9 @@ for (const mode of ['ear-training', 'lick-practice']) test(`${mode}: keeps micro
 	}
 	const take = (await readTake())!;
 	expect(take.source).toBe('microphone');
+	// The take names the horn it was played on (the seeded tenor), so a later
+	// replay reads it under that horn's ranges whatever is selected then.
+	expect(take.instrument).toBe('tenor-sax');
 	expect(take.micNote).toBeGreaterThan(0.01);
 	expect(take.micBass / take.micNote).toBeLessThan(0.001);
 	expect(take.mixBytes).toBeGreaterThan(0);
