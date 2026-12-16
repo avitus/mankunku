@@ -1,0 +1,2720 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-16T05:52:37.493Z",
+  "recording": {
+    "sessionId": "4604075a-8fb7-4690-bb76-7400c2653f74",
+    "timestamp": 1797393769829,
+    "date": "2026-12-16T04:02:49.829Z"
+  },
+  "context": {
+    "phraseId": "user-1775696356551-tiq6_Ab",
+    "phraseName": "Honeysuckle Rose",
+    "source": "lick-practice",
+    "scoringAudio": "microphone",
+    "instrument": {
+      "id": "tenor-sax",
+      "name": "Tenor Saxophone",
+      "key": "Bb"
+    },
+    "concertKey": "Ab",
+    "tempo": 166,
+    "swing": 0.64,
+    "backingTrackUsed": true,
+    "speakerReduction": {
+      "atOpen": true,
+      "atClose": true
+    },
+    "metronomeEnabled": true,
+    "metronomeGridOriginSeconds": 813.1441805316508,
+    "metronomeDenominator": 4,
+    "transportSeconds": 813.1498866213153,
+    "backingBleedOnsets": [
+      -0.005706089664499814,
+      0.353857163347584,
+      0.5854083681668385,
+      0.7171854766006049,
+      1.076748729612632,
+      1.4400770428656529
+    ]
+  },
+  "audio": {
+    "duration": 1.6833333333333333,
+    "sampleRate": 44100,
+    "captureTrimSeconds": 0
+  },
+  "detection": {
+    "rawWorkletOnsets": [
+      0.1799546485260771
+    ],
+    "resolvedOnsets": [
+      0.1799546485260771
+    ],
+    "segmentedNotes": [
+      {
+        "midi": 63,
+        "cents": -10,
+        "onsetTime": 0.1799546485260771,
+        "duration": 0.2367120181405896,
+        "clarity": 0.9722693165030915
+      },
+      {
+        "midi": 61,
+        "cents": 45,
+        "onsetTime": 0.4166666666666667,
+        "duration": 0.13333333333333336,
+        "clarity": 0.8795515265942031
+      },
+      {
+        "midi": 53,
+        "cents": 19,
+        "onsetTime": 0.55,
+        "duration": 0.1499999999999999,
+        "clarity": 0.9057716639609303
+      },
+      {
+        "midi": 68,
+        "cents": 5,
+        "onsetTime": 0.7,
+        "duration": 0.20000000000000007,
+        "clarity": 0.9224068754366372
+      },
+      {
+        "midi": 60,
+        "cents": 22,
+        "onsetTime": 0.9,
+        "duration": 0.7833333333333333,
+        "clarity": 0.9817911052611638
+      }
+    ],
+    "readings": [
+      {
+        "midiFloat": 62.719345346007366,
+        "midi": 63,
+        "cents": -28,
+        "clarity": 0.8740714950076587,
+        "time": 0.11666666666666667,
+        "frequency": 306.1238896405671,
+        "rms": 0.0717568633999703,
+        "hfRms": 0.0048889911291785035,
+        "rmsMin": 0.0022296440504721944,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0015457639751622623,
+        "upperRms": 0.00527703648522265,
+        "shapeBreak": -0.7337632380656423,
+        "shapeBreakAt": 0.01197278911564626,
+        "brightness": -15.838940180966057,
+        "brightnessLift": -2.2237353191247404,
+        "brightnessLiftAt": 0.03192743764172336,
+        "warmup": true,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 62.78272150472246,
+        "midi": 63,
+        "cents": -22,
+        "clarity": 0.945006372098419,
+        "time": 0.13333333333333333,
+        "frequency": 307.2465865184797,
+        "rms": 0.12371065010176686,
+        "hfRms": 0.007740584537307044,
+        "rmsMin": 0.0022899366666750956,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0020864672336177504,
+        "upperRms": 0.006865676718973543,
+        "shapeBreak": -0.5763107555083765,
+        "shapeBreakAt": 0.0032653061224489797,
+        "brightness": -13.591375566979952,
+        "warmup": true,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 62.851771237949755,
+        "midi": 63,
+        "cents": -15,
+        "clarity": 0.965647398150594,
+        "time": 0.15,
+        "frequency": 308.4744770756751,
+        "rms": 0.17748356341470142,
+        "hfRms": 0.011462174861143497,
+        "rmsMin": 0.007952650040126264,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.014182116836019032,
+        "upperRms": 0.008547283576257551,
+        "shapeBreak": -0.0762835519053915,
+        "shapeBreakAt": 0.017755102040816328,
+        "brightness": -10.414205469965388,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.87087217117765,
+        "midi": 63,
+        "cents": -13,
+        "clarity": 0.9775467550976984,
+        "time": 0.16666666666666666,
+        "frequency": 308.8150088501984,
+        "rms": 0.22035838842714353,
+        "hfRms": 0.015014312302005286,
+        "rmsMin": 0.026883899678650323,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.029749450663532333,
+        "upperRms": 0.009922528425191235,
+        "shapeBreak": 0.012063513049704148,
+        "shapeBreakAt": 0.0032426303854875284,
+        "brightness": -8.322647089737176,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.87950368017281,
+        "midi": 63,
+        "cents": -12,
+        "clarity": 0.9861622748610728,
+        "time": 0.18333333333333332,
+        "frequency": 308.96901483945084,
+        "rms": 0.2617835852331147,
+        "hfRms": 0.017837309697107458,
+        "rmsMin": 0.0847921686004777,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.06496219239000786,
+        "upperRms": 0.011584581917914286,
+        "shapeBreak": 0.7839333279064493,
+        "shapeBreakAt": 0.0032426303854875284,
+        "brightness": -6.677184894328691,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.902903441835505,
+        "midi": 63,
+        "cents": -10,
+        "clarity": 0.9914241551063654,
+        "time": 0.2,
+        "frequency": 309.386906891545,
+        "rms": 0.29364625655196835,
+        "hfRms": 0.02016240015449147,
+        "rmsMin": 0.1760941245600055,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.12631793849455084,
+        "upperRms": 0.012865850869062214,
+        "shapeBreak": 0.9727721518966983,
+        "shapeBreakAt": 0.009047619047619047,
+        "brightness": -5.683126251032979,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.91813518321338,
+        "midi": 63,
+        "cents": -8,
+        "clarity": 0.9933039209526697,
+        "time": 0.21666666666666667,
+        "frequency": 309.65923142434394,
+        "rms": 0.3103473820147223,
+        "hfRms": 0.02109105522687366,
+        "rmsMin": 0.2703811701530399,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.20829598716579537,
+        "upperRms": 0.013329897596890685,
+        "shapeBreak": 0.9803000480688276,
+        "shapeBreakAt": 0.011927437641723356,
+        "brightness": -5.380018711841617,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.92918173167013,
+        "midi": 63,
+        "cents": -7,
+        "clarity": 0.995798487098611,
+        "time": 0.23333333333333334,
+        "frequency": 309.85687987386166,
+        "rms": 0.3140206352046665,
+        "hfRms": 0.020895441647909296,
+        "rmsMin": 0.28073772128641467,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.20789271883277968,
+        "upperRms": 0.013270484369618444,
+        "shapeBreak": 0.989241880067238,
+        "shapeBreakAt": 0.003219954648526077,
+        "brightness": -5.886376213456087,
+        "brightnessLift": -3.15873511956198,
+        "brightnessLiftAt": 0.04934240362811791,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.947033136671145,
+        "midi": 63,
+        "cents": -5,
+        "clarity": 0.996835370532068,
+        "time": 0.25,
+        "frequency": 310.1765497328081,
+        "rms": 0.3104109630950316,
+        "hfRms": 0.01998410369360489,
+        "rmsMin": 0.2813160838112294,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.2125360096883008,
+        "upperRms": 0.012836460698077567,
+        "shapeBreak": 0.9940102460010412,
+        "shapeBreakAt": 0.003219954648526077,
+        "brightness": -7.19292480822806,
+        "brightnessLift": -2.8681234994699274,
+        "brightnessLiftAt": 0.06095238095238095,
+        "warmup": true
+      },
+      {
+        "midiFloat": 62.95144964963112,
+        "midi": 63,
+        "cents": -5,
+        "clarity": 0.9969518239649844,
+        "time": 0.26666666666666666,
+        "frequency": 310.25568828159635,
+        "rms": 0.30937328235148065,
+        "hfRms": 0.019608050989903408,
+        "rmsMin": 0.28529969785106496,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.20942723614949962,
+        "upperRms": 0.012885709836275044,
+        "shapeBreak": 0.9958168847480169,
+        "shapeBreakAt": 0.020634920634920634,
+        "brightness": -8.591661501281415,
+        "brightnessLift": -1.5403693040730468,
+        "brightnessLiftAt": 0.04934240362811791
+      },
+      {
+        "midiFloat": 62.95932890430261,
+        "midi": 63,
+        "cents": -4,
+        "clarity": 0.9973008502451961,
+        "time": 0.2833333333333333,
+        "frequency": 310.3969251040124,
+        "rms": 0.3073292946357161,
+        "hfRms": 0.018969726396132466,
+        "rmsMin": 0.28434102197382227,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.20692618541455324,
+        "upperRms": 0.01316351613209206,
+        "shapeBreak": 0.9961752767825498,
+        "shapeBreakAt": 0.003219954648526077,
+        "brightness": -8.57494502336227,
+        "brightnessLift": -1.7494174147200257,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 62.8916219266781,
+        "midi": 63,
+        "cents": -11,
+        "clarity": 0.9834525898443971,
+        "time": 0.3,
+        "frequency": 309.1853618669781,
+        "rms": 0.2947776410333636,
+        "hfRms": 0.018411007365525554,
+        "rmsMin": 0.24674741252389124,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.18136550840626534,
+        "upperRms": 0.013417475469455962,
+        "shapeBreak": 0.9408217326768284,
+        "shapeBreakAt": 0.0845124716553288,
+        "brightness": -7.729039092958976,
+        "brightnessLift": 1.1070254774646457,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 62.831901900257634,
+        "midi": 63,
+        "cents": -17,
+        "clarity": 0.9453449897719253,
+        "time": 0.31666666666666665,
+        "frequency": 308.1206446359074,
+        "rms": 0.28136596374916584,
+        "hfRms": 0.018107284004577617,
+        "rmsMin": 0.204390266722071,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.15488136111252843,
+        "upperRms": 0.013215565663978811,
+        "shapeBreak": 0.6118676688543762,
+        "shapeBreakAt": 0.07870748299319728,
+        "brightness": -7.365855223122283,
+        "brightnessLift": 2.1960987544824997,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 62.78412435447963,
+        "midi": 63,
+        "cents": -22,
+        "clarity": 0.9201038895914664,
+        "time": 0.3333333333333333,
+        "frequency": 307.2714842648696,
+        "rms": 0.2582813020209342,
+        "hfRms": 0.017129682448586467,
+        "rmsMin": 0.11488169135089588,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.07881364343751414,
+        "upperRms": 0.012875279502144305,
+        "shapeBreak": 0.552306980321135,
+        "shapeBreakAt": 0.06131519274376417,
+        "brightness": -6.817844401720588,
+        "brightnessLift": 4.986123982142905,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 62.696211539248125,
+        "midi": 63,
+        "cents": -30,
+        "clarity": 0.8882841295652497,
+        "time": 0.35,
+        "frequency": 305.7151013866712,
+        "rms": 0.2282010346176725,
+        "hfRms": 0.015472636227682163,
+        "rmsMin": 0.10494523514954072,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.07487663383954551,
+        "upperRms": 0.011767619736218085,
+        "shapeBreak": 0.6013266329495176,
+        "shapeBreakAt": 0.04390022675736961,
+        "brightness": -5.176900938922737,
+        "brightnessLift": 4.420023874343066,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 62.49724131500563,
+        "midi": 62,
+        "cents": 50,
+        "clarity": 0.8311400535574833,
+        "time": 0.36666666666666664,
+        "frequency": 302.22164022176975,
+        "rms": 0.18959704188461615,
+        "hfRms": 0.012978120059799382,
+        "rmsMin": 0.0884636159358539,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.05747533519701135,
+        "upperRms": 0.00975673209297675,
+        "shapeBreak": 0.5814972159913903,
+        "shapeBreakAt": 0.029433106575963718,
+        "brightness": -7.226213031620286,
+        "brightnessLift": 1.9190305740328588,
+        "brightnessLiftAt": 0.03192743764172336,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 61.59048370724286,
+        "midi": 62,
+        "cents": -41,
+        "clarity": 0.8123543156077488,
+        "time": 0.4,
+        "frequency": 286.7997631655456,
+        "rms": 0.1173755434609154,
+        "hfRms": 0.007495339919540176,
+        "rmsMin": 0.06459088682166712,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.04814393883831518,
+        "upperRms": 0.005222578292534921,
+        "shapeBreak": 0.6040046447791495,
+        "shapeBreakAt": 0.006394557823129252,
+        "brightness": -24.80835778911905,
+        "brightnessLift": 0.43104492421338847,
+        "brightnessLiftAt": 0.04934240362811791,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 61.472839992452556,
+        "midi": 61,
+        "cents": 47,
+        "clarity": 0.892084429598814,
+        "time": 0.4166666666666667,
+        "frequency": 284.8574601999259,
+        "rms": 0.09646845861598864,
+        "hfRms": 0.005792045137104706,
+        "rmsMin": 0.030758863093741425,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.02451639566286937,
+        "upperRms": 0.004173468089627342,
+        "shapeBreak": 0.838542189941559,
+        "shapeBreakAt": 0.0209297052154195,
+        "brightness": -31.45414096523432,
+        "brightnessLift": 2.5894968160676335,
+        "brightnessLiftAt": 0.05514739229024943,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 61.401789198413724,
+        "midi": 61,
+        "cents": 40,
+        "clarity": 0.8866045096677873,
+        "time": 0.43333333333333335,
+        "frequency": 283.6907852604098,
+        "rms": 0.07988531594955425,
+        "hfRms": 0.004886875706487446,
+        "rmsMin": 0.02839984377625768,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.020938663707889014,
+        "upperRms": 0.0036246114783251536,
+        "shapeBreak": 0.7050437435047829,
+        "shapeBreakAt": 0.07317460317460317,
+        "brightness": -24.320842994768505,
+        "brightnessLift": 2.169961490411662,
+        "brightnessLiftAt": 0.03773242630385488,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 61.44882426546999,
+        "midi": 61,
+        "cents": 45,
+        "clarity": 0.8834925997755363,
+        "time": 0.45,
+        "frequency": 284.46257909057744,
+        "rms": 0.0688599786552628,
+        "hfRms": 0.004681089908686811,
+        "rmsMin": 0.02764277015987715,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.021817891190782288,
+        "upperRms": 0.0032632453116757955,
+        "shapeBreak": 0.7444150446197507,
+        "shapeBreakAt": 0.055759637188208616,
+        "brightness": -22.82168908438215,
+        "brightnessLift": 0.06737341542149977,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 61.42351734253974,
+        "midi": 61,
+        "cents": 42,
+        "clarity": 0.8560245673346749,
+        "time": 0.4666666666666667,
+        "frequency": 284.04705967945824,
+        "rms": 0.050254291707646184,
+        "hfRms": 0.004866506102625525,
+        "rmsMin": 0.027297961005553924,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.019910775116943738,
+        "upperRms": 0.003820768236507604,
+        "shapeBreak": 0.5641472406178661,
+        "shapeBreakAt": 0.07027210884353742,
+        "brightness": -21.364751051970956,
+        "brightnessLift": -0.09735236396910807,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 53.03599650733014,
+        "midi": 53,
+        "cents": 4,
+        "clarity": 0.8819390672487373,
+        "time": 0.55,
+        "frequency": 174.97755804598563,
+        "rms": 0.11462346193390904,
+        "hfRms": 0.00816125154915614,
+        "rmsMin": 0.050918582138059144,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.03763280588415166,
+        "upperRms": 0.006490552758814023,
+        "shapeBreak": -0.025645787707778672,
+        "shapeBreakAt": 0.005714285714285714,
+        "brightness": -17.70224657750028
+      },
+      {
+        "midiFloat": 53.06471770620757,
+        "midi": 53,
+        "cents": 6,
+        "clarity": 0.9310327522908324,
+        "time": 0.5666666666666667,
+        "frequency": 175.2680870049577,
+        "rms": 0.12358108111538463,
+        "hfRms": 0.008232054290875205,
+        "rmsMin": 0.08535977196004922,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.06699335310400018,
+        "upperRms": 0.006165031779167772,
+        "shapeBreak": 0.6864614267750263,
+        "shapeBreakAt": 0.005714285714285714,
+        "brightness": -15.027978095105858,
+        "brightnessLift": 7.311088473671349,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 53.18689493733653,
+        "midi": 53,
+        "cents": 19,
+        "clarity": 0.9281403028508066,
+        "time": 0.5833333333333334,
+        "frequency": 176.5093696980075,
+        "rms": 0.14712951641938973,
+        "hfRms": 0.00947751308396729,
+        "rmsMin": 0.10619147034774896,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08316247612948505,
+        "upperRms": 0.006534494237532089,
+        "shapeBreak": 0.8867348865163317,
+        "shapeBreakAt": 0.005668934240362812,
+        "brightness": -15.251324665571637,
+        "brightnessLift": 5.393005181067073,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 53.285571146125896,
+        "midi": 53,
+        "cents": 29,
+        "clarity": 0.8819745334533451,
+        "time": 0.6,
+        "frequency": 177.51830358679118,
+        "rms": 0.16493763451873725,
+        "hfRms": 0.010264766394585793,
+        "rmsMin": 0.11885484206785472,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09594381336706503,
+        "upperRms": 0.00652571615246455,
+        "shapeBreak": 0.7665623034190486,
+        "shapeBreakAt": 0.08108843537414966,
+        "brightness": -18.002568672537215,
+        "brightnessLift": 4.59690718473102,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 66.18983099347584,
+        "midi": 66,
+        "cents": 19,
+        "clarity": 0.807007859329536,
+        "time": 0.6333333333333333,
+        "frequency": 374.07376101405185,
+        "rms": 0.17648592833056329,
+        "hfRms": 0.01064680941170132,
+        "rmsMin": 0.11859993319954276,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09538693162313619,
+        "upperRms": 0.005911151945235386,
+        "shapeBreak": 0.13587256391861044,
+        "shapeBreakAt": 0.06943310657596372,
+        "brightness": -24.82915771602123,
+        "brightnessLift": 0.5335205557564926,
+        "brightnessLiftAt": 0.04934240362811791
+      },
+      {
+        "midiFloat": 66.52894491635021,
+        "midi": 67,
+        "cents": -47,
+        "clarity": 0.8402311113446181,
+        "time": 0.6666666666666666,
+        "frequency": 381.47334838766005,
+        "rms": 0.17288801136057633,
+        "hfRms": 0.01020937373102163,
+        "rmsMin": 0.10130159305034578,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09128572262262168,
+        "upperRms": 0.004914003038745995,
+        "shapeBreak": 0.13021437382806886,
+        "shapeBreakAt": 0.05197278911564626,
+        "brightness": -24.040986246441356,
+        "brightnessLift": 7.604769868184196,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 67.55775011630261,
+        "midi": 68,
+        "cents": -44,
+        "clarity": 0.8695365912262218,
+        "time": 0.7,
+        "frequency": 404.8299518120873,
+        "rms": 0.13546013852633276,
+        "hfRms": 0.008271284338434493,
+        "rmsMin": 0.10192977922916227,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09122536127378508,
+        "upperRms": 0.0041235985544134605,
+        "shapeBreak": 0.1547332540464054,
+        "shapeBreakAt": 0.002471655328798186,
+        "brightness": -29.637309433964873,
+        "brightnessLift": 3.007777754913633,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 67.95813710821079,
+        "midi": 68,
+        "cents": -4,
+        "clarity": 0.9273461597640029,
+        "time": 0.7166666666666667,
+        "frequency": 414.30166438363483,
+        "rms": 0.13561653050283215,
+        "hfRms": 0.00862302013574872,
+        "rmsMin": 0.10197898654895633,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09056395229683512,
+        "upperRms": 0.004382876290653618,
+        "shapeBreak": 0.1783668721254532,
+        "shapeBreakAt": 0.002403628117913832,
+        "brightness": -26.468209839058467,
+        "brightnessLift": -10.090289708040125,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 68.02194916154542,
+        "midi": 68,
+        "cents": 2,
+        "clarity": 0.9514286575984805,
+        "time": 0.7333333333333333,
+        "frequency": 415.8315686214236,
+        "rms": 0.15704277855929802,
+        "hfRms": 0.010058933017406667,
+        "rmsMin": 0.10219287294273367,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0921002937627839,
+        "upperRms": 0.004850437858046509,
+        "shapeBreak": 0.9281974381945082,
+        "shapeBreakAt": 0.002403628117913832,
+        "brightness": -24.16937185362714
+      },
+      {
+        "midiFloat": 68.04907174593949,
+        "midi": 68,
+        "cents": 5,
+        "clarity": 0.9586404037725877,
+        "time": 0.75,
+        "frequency": 416.4835466815863,
+        "rms": 0.17422460814025725,
+        "hfRms": 0.011264558153524803,
+        "rmsMin": 0.10982575316186856,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09435873976837927,
+        "upperRms": 0.005605907000612115,
+        "shapeBreak": 0.9279247716102783,
+        "shapeBreakAt": 0.01691609977324263,
+        "brightness": -21.93740956425298,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 68.05586893841212,
+        "midi": 68,
+        "cents": 6,
+        "clarity": 0.9584345968253558,
+        "time": 0.7666666666666667,
+        "frequency": 416.64709907025184,
+        "rms": 0.18489798998728366,
+        "hfRms": 0.012055658421814691,
+        "rmsMin": 0.13039993267169558,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11476264962001743,
+        "upperRms": 0.006209225992721738,
+        "shapeBreak": 0.9392437891444246,
+        "shapeBreakAt": 0.03142857142857143,
+        "brightness": -20.423736352493734,
+        "brightnessLift": 2.182375675646952,
+        "brightnessLiftAt": 0.06095238095238095,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 68.06568107960017,
+        "midi": 68,
+        "cents": 7,
+        "clarity": 0.9587624308280738,
+        "time": 0.7833333333333333,
+        "frequency": 416.8833097039584,
+        "rms": 0.19291656220812986,
+        "hfRms": 0.012654594991162756,
+        "rmsMin": 0.15579163008174016,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.14255480348441502,
+        "upperRms": 0.006643000044934216,
+        "shapeBreak": 0.9397301232046666,
+        "shapeBreakAt": 0.01401360544217687,
+        "brightness": -19.65037035107516,
+        "brightnessLift": 2.2910775453683527,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 68.05327662129136,
+        "midi": 68,
+        "cents": 5,
+        "clarity": 0.9341587300376695,
+        "time": 0.8,
+        "frequency": 416.584715792371,
+        "rms": 0.19155580024097282,
+        "hfRms": 0.013148305655960901,
+        "rmsMin": 0.14610884659342613,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.12610441995562072,
+        "upperRms": 0.007545713859003176,
+        "shapeBreak": 0.1999373698678285,
+        "shapeBreakAt": 0.08657596371882086,
+        "brightness": -19.848103547901445,
+        "brightnessLift": 1.7776343871809779,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 68.05259430030968,
+        "midi": 68,
+        "cents": 5,
+        "clarity": 0.8965199331381193,
+        "time": 0.8166666666666667,
+        "frequency": 416.5682975102167,
+        "rms": 0.18220989747718663,
+        "hfRms": 0.012897868645948168,
+        "rmsMin": 0.1330890948547876,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11660351531081074,
+        "upperRms": 0.007887157762776058,
+        "shapeBreak": 0.23104600023492625,
+        "shapeBreakAt": 0.07206349206349207,
+        "brightness": -21.76674241819791,
+        "brightnessLift": 7.0841753820500255,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 67.9835896267364,
+        "midi": 68,
+        "cents": -2,
+        "clarity": 0.846834375739224,
+        "time": 0.8333333333333334,
+        "frequency": 414.9112166398913,
+        "rms": 0.16154477641069315,
+        "hfRms": 0.011722956368689958,
+        "rmsMin": 0.07473946490183686,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.056826993347467034,
+        "upperRms": 0.0077496688504407225,
+        "shapeBreak": 0.03537559554993216,
+        "shapeBreakAt": 0.08657596371882086,
+        "brightness": -18.87359327718544,
+        "brightnessLift": 8.173141074398105,
+        "brightnessLiftAt": 0.03773242630385488,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 48.21019867527053,
+        "midi": 48,
+        "cents": 21,
+        "clarity": 0.9088613583833478,
+        "time": 0.9,
+        "frequency": 132.41073397372625,
+        "rms": 0.1441264030120951,
+        "hfRms": 0.009446271869502077,
+        "rmsMin": 0.06735837866901932,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.047842398407205396,
+        "upperRms": 0.0065785721868385225,
+        "shapeBreak": 0.7316144955333614,
+        "shapeBreakAt": 0.022063492063492063,
+        "brightness": -21.35638793120217,
+        "brightnessLift": -1.8957320845120602,
+        "brightnessLiftAt": 0.03773242630385488,
+        "maskedOddRank": 0.2915405304597461
+      },
+      {
+        "midiFloat": 48.16822144234799,
+        "midi": 48,
+        "cents": 17,
+        "clarity": 0.8749222915747907,
+        "time": 0.9166666666666666,
+        "frequency": 264.1801331562817,
+        "rms": 0.16332194340024447,
+        "hfRms": 0.010861875060632475,
+        "rmsMin": 0.06910167445408545,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0483761025550228,
+        "upperRms": 0.0074937392461106,
+        "shapeBreak": 0.2554556683238944,
+        "shapeBreakAt": 0.0037868480725623582,
+        "brightness": -18.232233149158866
+      },
+      {
+        "midiFloat": 48.16707252016344,
+        "midi": 48,
+        "cents": 17,
+        "clarity": 0.9154421556677406,
+        "time": 0.9333333333333333,
+        "frequency": 264.1626015958,
+        "rms": 0.18367657946385169,
+        "hfRms": 0.012541455970570305,
+        "rmsMin": 0.11313657528581013,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0889237357971409,
+        "upperRms": 0.009261920326460922,
+        "shapeBreak": 0.20876094406831439,
+        "shapeBreakAt": 0.006689342403628118,
+        "brightness": -15.975151070388314
+      },
+      {
+        "midiFloat": 60.16534467508463,
+        "midi": 60,
+        "cents": 17,
+        "clarity": 0.9675003288938555,
+        "time": 0.95,
+        "frequency": 264.13623836228766,
+        "rms": 0.19507592182240052,
+        "hfRms": 0.013624928949918295,
+        "rmsMin": 0.13796616660604907,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09238166937040472,
+        "upperRms": 0.009957089178116465,
+        "shapeBreak": 0.8264582343149214,
+        "shapeBreakAt": 0.0037868480725623582,
+        "brightness": -14.634849224381998,
+        "brightnessLift": 2.074856618782885,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.178007491663635,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9794974252301856,
+        "time": 0.9666666666666667,
+        "frequency": 264.3295069878361,
+        "rms": 0.19993130619382474,
+        "hfRms": 0.014209784749320983,
+        "rmsMin": 0.16904688787416858,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.14007873335548351,
+        "upperRms": 0.010019078629952103,
+        "shapeBreak": 0.9686413239463668,
+        "shapeBreakAt": 0.044421768707482996,
+        "brightness": -13.949208172004566,
+        "brightnessLift": 2.2241961607004086,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 60.19533629290307,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9801598293120932,
+        "time": 0.9833333333333333,
+        "frequency": 264.59422028238953,
+        "rms": 0.19230147325954258,
+        "hfRms": 0.013990462663178008,
+        "rmsMin": 0.14834947129167905,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.12563419510797688,
+        "upperRms": 0.010141605713933759,
+        "shapeBreak": 0.9681572556071328,
+        "shapeBreakAt": 0.027006802721088435,
+        "brightness": -13.6190019937838,
+        "brightnessLift": 1.6442071250174362,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 60.195609089662575,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9812184993617024,
+        "time": 1,
+        "frequency": 264.59838962128424,
+        "rms": 0.18204974930650092,
+        "hfRms": 0.013487918115409055,
+        "rmsMin": 0.1408379678269248,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11908278581823656,
+        "upperRms": 0.009602396470022255,
+        "shapeBreak": 0.9667595474414479,
+        "shapeBreakAt": 0.009591836734693878,
+        "brightness": -13.254750289468335,
+        "brightnessLift": 1.598982283221721,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 60.21065473648737,
+        "midi": 60,
+        "cents": 21,
+        "clarity": 0.9836040535810184,
+        "time": 1.0166666666666666,
+        "frequency": 264.82844426540265,
+        "rms": 0.16586560523402621,
+        "hfRms": 0.012144652415791957,
+        "rmsMin": 0.129638177743415,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09851425972932,
+        "upperRms": 0.008067866495976657,
+        "shapeBreak": 0.9726958433058605,
+        "shapeBreakAt": 0.05022675736961451,
+        "brightness": -12.709275834614544,
+        "brightnessLift": 1.4909788225225533,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.21032676731285,
+        "midi": 60,
+        "cents": 21,
+        "clarity": 0.9841255395273336,
+        "time": 1.0333333333333334,
+        "frequency": 264.82342733868484,
+        "rms": 0.15171277520900425,
+        "hfRms": 0.01091457841050574,
+        "rmsMin": 0.12491989172873368,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09454252957549095,
+        "upperRms": 0.00754290784829933,
+        "shapeBreak": 0.9716751150459856,
+        "shapeBreakAt": 0.032811791383219956,
+        "brightness": -12.475401244081429,
+        "brightnessLift": 0.7682862048276249,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 60.232069548027575,
+        "midi": 60,
+        "cents": 23,
+        "clarity": 0.9834353290186826,
+        "time": 1.05,
+        "frequency": 265.15623127100065,
+        "rms": 0.14106746780075624,
+        "hfRms": 0.009975419251904273,
+        "rmsMin": 0.11924839235235113,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0905237452489928,
+        "upperRms": 0.007231682592377171,
+        "shapeBreak": 0.9726005289459136,
+        "shapeBreakAt": 0.015374149659863945,
+        "brightness": -12.259260755973155,
+        "brightnessLift": 0.7350088634379137,
+        "brightnessLiftAt": 0.03773242630385488
+      },
+      {
+        "midiFloat": 60.244743391654694,
+        "midi": 60,
+        "cents": 24,
+        "clarity": 0.9805204478459402,
+        "time": 1.0666666666666667,
+        "frequency": 265.350415240071,
+        "rms": 0.1317645079537111,
+        "hfRms": 0.009118838129614932,
+        "rmsMin": 0.11329558247691678,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08645308479283795,
+        "upperRms": 0.006591816173732584,
+        "shapeBreak": 0.963094476798813,
+        "shapeBreakAt": 0.08503401360544217,
+        "brightness": -12.352139623677427,
+        "brightnessLift": 0.5389035986680693,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.24301126472601,
+        "midi": 60,
+        "cents": 24,
+        "clarity": 0.9820651415804278,
+        "time": 1.0833333333333333,
+        "frequency": 265.32386784124265,
+        "rms": 0.12959133755949934,
+        "hfRms": 0.008692225960429173,
+        "rmsMin": 0.11299907374799895,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08776900483697948,
+        "upperRms": 0.006522698586369497,
+        "shapeBreak": 0.9645278752662585,
+        "shapeBreakAt": 0.06761904761904762,
+        "brightness": -12.74263148738122,
+        "brightnessLift": 0.1799578467349452,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.24532781456012,
+        "midi": 60,
+        "cents": 25,
+        "clarity": 0.9834318287597057,
+        "time": 1.1,
+        "frequency": 265.3593729819924,
+        "rms": 0.13141764809176257,
+        "hfRms": 0.008444674710315452,
+        "rmsMin": 0.11306312248971741,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08797348643449496,
+        "upperRms": 0.006420045620300405,
+        "shapeBreak": 0.9641936756660218,
+        "shapeBreakAt": 0.05310657596371882,
+        "brightness": -13.274440502135418,
+        "brightnessLift": 0.2075634836054281,
+        "brightnessLiftAt": 0.04934240362811791
+      },
+      {
+        "midiFloat": 60.23673335356571,
+        "midi": 60,
+        "cents": 24,
+        "clarity": 0.9836532689381059,
+        "time": 1.1166666666666667,
+        "frequency": 265.2276718532577,
+        "rms": 0.13951748218257293,
+        "hfRms": 0.0087473546725172,
+        "rmsMin": 0.11360914361655458,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08649889200721783,
+        "upperRms": 0.006449504375790812,
+        "shapeBreak": 0.963049881627613,
+        "shapeBreakAt": 0.03569160997732426,
+        "brightness": -13.849092429480717,
+        "brightnessLift": 0.3135776634882408,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.237002862056244,
+        "midi": 60,
+        "cents": 24,
+        "clarity": 0.9863779602923515,
+        "time": 1.1333333333333333,
+        "frequency": 265.2318007961882,
+        "rms": 0.14717582188335068,
+        "hfRms": 0.008952634267880465,
+        "rmsMin": 0.11288918086328795,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08619771276319362,
+        "upperRms": 0.005866349908160323,
+        "shapeBreak": 0.9625845377721413,
+        "shapeBreakAt": 0.018276643990929705,
+        "brightness": -14.749668870819185,
+        "brightnessLift": -2.3167958637945265,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 60.22939586860713,
+        "midi": 60,
+        "cents": 23,
+        "clarity": 0.9884373967763125,
+        "time": 1.15,
+        "frequency": 265.1152842934282,
+        "rms": 0.15751563194829235,
+        "hfRms": 0.009402436480310777,
+        "rmsMin": 0.11904065375539287,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.08873525376553466,
+        "upperRms": 0.00583702968984653,
+        "shapeBreak": 0.9732826974264417,
+        "shapeBreakAt": 0.003764172335600907,
+        "brightness": -15.731574004069053
+      },
+      {
+        "midiFloat": 60.23375369124537,
+        "midi": 60,
+        "cents": 23,
+        "clarity": 0.9880125555670034,
+        "time": 1.1666666666666667,
+        "frequency": 265.18202690448004,
+        "rms": 0.162330759116717,
+        "hfRms": 0.009924842539841919,
+        "rmsMin": 0.12928461858766277,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09935216583368639,
+        "upperRms": 0.005880990684090274,
+        "shapeBreak": 0.9731987510878133,
+        "shapeBreakAt": 0.08213151927437641,
+        "brightness": -16.325717464012296,
+        "brightnessLift": 1.627058622216488,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.22193935583441,
+        "midi": 60,
+        "cents": 22,
+        "clarity": 0.9870138707936391,
+        "time": 1.1833333333333333,
+        "frequency": 265.00112238393814,
+        "rms": 0.16618381010234984,
+        "hfRms": 0.01060148699474643,
+        "rmsMin": 0.15334836580066252,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.1127021210049625,
+        "upperRms": 0.006677286383420198,
+        "shapeBreak": 0.9778744296547945,
+        "shapeBreakAt": 0.07052154195011338,
+        "brightness": -16.254614797232133,
+        "brightnessLift": 2.1573335934164213,
+        "brightnessLiftAt": 0.06095238095238095,
+        "octaveUp": true
+      },
+      {
+        "midiFloat": 60.216224856258286,
+        "midi": 60,
+        "cents": 22,
+        "clarity": 0.9875642785933039,
+        "time": 1.2,
+        "frequency": 264.9136646020239,
+        "rms": 0.17224652332679524,
+        "hfRms": 0.011282039010890508,
+        "rmsMin": 0.15390782623836688,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11315239360519794,
+        "upperRms": 0.007183666939411182,
+        "shapeBreak": 0.976603823682845,
+        "shapeBreakAt": 0.05020408163265306,
+        "brightness": -15.854713064645674,
+        "brightnessLift": 2.806455735533092,
+        "brightnessLiftAt": 0.04934240362811791
+      },
+      {
+        "midiFloat": 60.20231599119973,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9884120767033906,
+        "time": 1.2166666666666666,
+        "frequency": 264.70091643696617,
+        "rms": 0.17350390230440454,
+        "hfRms": 0.011738617594018176,
+        "rmsMin": 0.15515361442108977,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11340109504947708,
+        "upperRms": 0.0077335399841209134,
+        "shapeBreak": 0.9752746293209528,
+        "shapeBreakAt": 0.032811791383219956,
+        "brightness": -15.639709444453338,
+        "brightnessLift": 2.8740348275189476,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.19694751449623,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9895656768576444,
+        "time": 1.2333333333333334,
+        "frequency": 264.61884663261185,
+        "rms": 0.17590172888119163,
+        "hfRms": 0.012026138787692214,
+        "rmsMin": 0.15527901474515013,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.1168294905587942,
+        "upperRms": 0.007976270177160504,
+        "shapeBreak": 0.9734892488141854,
+        "shapeBreakAt": 0.015396825396825397,
+        "brightness": -15.879345432155498
+      },
+      {
+        "midiFloat": 60.19454518569327,
+        "midi": 60,
+        "cents": 19,
+        "clarity": 0.9911329038421925,
+        "time": 1.25,
+        "frequency": 264.58212962296034,
+        "rms": 0.17984830151870504,
+        "hfRms": 0.01217834436038511,
+        "rmsMin": 0.16513459712031958,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.11782217902218094,
+        "upperRms": 0.007845020369328414,
+        "shapeBreak": 0.9780232706015531,
+        "shapeBreakAt": 0.0037868480725623582,
+        "brightness": -16.40070118203152
+      },
+      {
+        "midiFloat": 60.195837967693855,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9929761980169545,
+        "time": 1.2666666666666666,
+        "frequency": 264.60188777099154,
+        "rms": 0.1842018369874396,
+        "hfRms": 0.012277593889717426,
+        "rmsMin": 0.17687282776896676,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.13572144307974426,
+        "upperRms": 0.007267033658911752,
+        "shapeBreak": 0.9846349523692708,
+        "shapeBreakAt": 0.006689342403628118,
+        "brightness": -17.042792765445657
+      },
+      {
+        "midiFloat": 60.189866556720276,
+        "midi": 60,
+        "cents": 19,
+        "clarity": 0.9936461743576928,
+        "time": 1.2833333333333334,
+        "frequency": 264.5106364377678,
+        "rms": 0.1875564809190214,
+        "hfRms": 0.012110947968887184,
+        "rmsMin": 0.1791173581246969,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.13466048506436717,
+        "upperRms": 0.006521657242077165,
+        "shapeBreak": 0.9887638601934886,
+        "shapeBreakAt": 0.07634920634920635,
+        "brightness": -17.763318893566627
+      },
+      {
+        "midiFloat": 60.18624141672731,
+        "midi": 60,
+        "cents": 19,
+        "clarity": 0.9930695592135876,
+        "time": 1.3,
+        "frequency": 264.45525468852185,
+        "rms": 0.18389314216845962,
+        "hfRms": 0.011612477118528508,
+        "rmsMin": 0.17174871950714254,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.13446108216298527,
+        "upperRms": 0.005511724125242454,
+        "shapeBreak": 0.9890753078079731,
+        "shapeBreakAt": 0.06183673469387755,
+        "brightness": -18.908240151435578,
+        "brightnessLift": -2.2553266343116185,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.180058387337496,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9918469042712488,
+        "time": 1.3166666666666667,
+        "frequency": 264.3608224737121,
+        "rms": 0.17949101185736302,
+        "hfRms": 0.011401643946885795,
+        "rmsMin": 0.1444848868635814,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.12270029737246498,
+        "upperRms": 0.00504467302554045,
+        "shapeBreak": 0.9855459828304618,
+        "shapeBreakAt": 0.07634920634920635,
+        "brightness": -20.14396671148926,
+        "brightnessLift": 0.603938356950021,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 60.18018724531275,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9909421677429222,
+        "time": 1.3333333333333333,
+        "frequency": 264.36279015261226,
+        "rms": 0.1712942533402996,
+        "hfRms": 0.010931777825561692,
+        "rmsMin": 0.13690786348112488,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.10953351244409908,
+        "upperRms": 0.004639667838330732,
+        "shapeBreak": 0.9841774476051973,
+        "shapeBreakAt": 0.08505668934240362,
+        "brightness": -20.527999715623274,
+        "brightnessLift": 0.6341064627643078,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 60.17992192757475,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9898002666487997,
+        "time": 1.35,
+        "frequency": 264.3587387304449,
+        "rms": 0.16151447216311302,
+        "hfRms": 0.010277760109580718,
+        "rmsMin": 0.1346503970917342,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.10633506160609878,
+        "upperRms": 0.00424383400279382,
+        "shapeBreak": 0.9832363693671313,
+        "shapeBreakAt": 0.06764172335600907,
+        "brightness": -20.692848596861673,
+        "brightnessLift": 0.557977800213223,
+        "brightnessLiftAt": 0.03773242630385488
+      },
+      {
+        "midiFloat": 60.17934269803621,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9900149983593991,
+        "time": 1.3666666666666667,
+        "frequency": 264.3498940667918,
+        "rms": 0.15208921130157876,
+        "hfRms": 0.009618764663057795,
+        "rmsMin": 0.12725243932989472,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.09327039659479712,
+        "upperRms": 0.00408544298754203,
+        "shapeBreak": 0.9830982022972504,
+        "shapeBreakAt": 0.05022675736961451,
+        "brightness": -21.599522935924007,
+        "brightnessLift": -0.5195627991484955,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.18318369383082,
+        "midi": 60,
+        "cents": 18,
+        "clarity": 0.9886832474367324,
+        "time": 1.3833333333333333,
+        "frequency": 264.4085504614764,
+        "rms": 0.1381698242034307,
+        "hfRms": 0.008585351428527383,
+        "rmsMin": 0.11372725007810072,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.07641244245845974,
+        "upperRms": 0.0037354323396242917,
+        "shapeBreak": 0.9837631369978205,
+        "shapeBreakAt": 0.08505668934240362,
+        "brightness": -22.532791980441644,
+        "brightnessLift": -0.7721972702945834,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.20015073630488,
+        "midi": 60,
+        "cents": 20,
+        "clarity": 0.9888134038450147,
+        "time": 1.4,
+        "frequency": 264.6678123563733,
+        "rms": 0.1318677769908909,
+        "hfRms": 0.007799820055919751,
+        "rmsMin": 0.11406803598735529,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.07669970675166414,
+        "upperRms": 0.0033022886730033015,
+        "shapeBreak": 0.9838058193272945,
+        "shapeBreakAt": 0.07054421768707483,
+        "brightness": -23.278775365118605,
+        "brightnessLift": -0.41316119871494905,
+        "brightnessLiftAt": 0.04934240362811791
+      },
+      {
+        "midiFloat": 60.22002343727188,
+        "midi": 60,
+        "cents": 22,
+        "clarity": 0.988874481513669,
+        "time": 1.4166666666666667,
+        "frequency": 264.9717969165573,
+        "rms": 0.12580544679109948,
+        "hfRms": 0.007002935070440072,
+        "rmsMin": 0.10789740063310378,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.0676140201404822,
+        "upperRms": 0.002849704381016391,
+        "shapeBreak": 0.9824405429690154,
+        "shapeBreakAt": 0.07052154195011338,
+        "brightness": -24.519724632611677,
+        "brightnessLift": -0.42247479975622326,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.2536927091631,
+        "midi": 60,
+        "cents": 25,
+        "clarity": 0.9886229882303752,
+        "time": 1.4333333333333333,
+        "frequency": 265.48761904596705,
+        "rms": 0.11918080770515095,
+        "hfRms": 0.0062481007985551555,
+        "rmsMin": 0.09896054323705115,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.06283073064088275,
+        "upperRms": 0.0025638741829577126,
+        "shapeBreak": 0.9824013456992413,
+        "shapeBreakAt": 0.03569160997732426,
+        "brightness": -25.348672956353987,
+        "brightnessLift": 1.1361356188489466,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.276366030468985,
+        "midi": 60,
+        "cents": 28,
+        "clarity": 0.9873576023845807,
+        "time": 1.45,
+        "frequency": 265.835545980586,
+        "rms": 0.11141593797094076,
+        "hfRms": 0.005536113701121904,
+        "rmsMin": 0.08228063927001848,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.052977803918796265,
+        "upperRms": 0.002141766857564703,
+        "shapeBreak": 0.9820693897419693,
+        "shapeBreakAt": 0.08503401360544217,
+        "brightness": -24.609048321579486,
+        "brightnessLift": 3.6550473404586654,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 60.29208489175794,
+        "midi": 60,
+        "cents": 29,
+        "clarity": 0.9855202676727117,
+        "time": 1.4666666666666666,
+        "frequency": 266.077022842634,
+        "rms": 0.10241482405891754,
+        "hfRms": 0.004883214116343624,
+        "rmsMin": 0.0749785205635666,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.048614206153551054,
+        "upperRms": 0.0019494274290660374,
+        "shapeBreak": 0.976038700686477,
+        "shapeBreakAt": 0.07052154195011338,
+        "brightness": -23.521789962404643,
+        "brightnessLift": 3.753330992756009,
+        "brightnessLiftAt": 0.03773242630385488
+      },
+      {
+        "midiFloat": 60.299078138601175,
+        "midi": 60,
+        "cents": 30,
+        "clarity": 0.9850823517391518,
+        "time": 1.4833333333333334,
+        "frequency": 266.1845252436618,
+        "rms": 0.09473805554991382,
+        "hfRms": 0.004476349045665463,
+        "rmsMin": 0.0677356621415667,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.046191705190959574,
+        "upperRms": 0.0017382550553439015,
+        "shapeBreak": 0.9770036579984412,
+        "shapeBreakAt": 0.05600907029478458,
+        "brightness": -22.862480655180327,
+        "brightnessLift": 2.5832024400843707,
+        "brightnessLiftAt": 0.04353741496598639
+      },
+      {
+        "midiFloat": 60.27914335685284,
+        "midi": 60,
+        "cents": 28,
+        "clarity": 0.9843552544200698,
+        "time": 1.5,
+        "frequency": 265.8781959793494,
+        "rms": 0.08210830864325798,
+        "hfRms": 0.0038834675575879028,
+        "rmsMin": 0.04587598614410964,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.029490237583759533,
+        "upperRms": 0.001508401923789173,
+        "shapeBreak": 0.9765692636828979,
+        "shapeBreakAt": 0.038594104308390026,
+        "brightness": -22.81576636555441,
+        "brightnessLift": 1.1241104620525917,
+        "brightnessLiftAt": 0.03192743764172336
+      },
+      {
+        "midiFloat": 60.27550354728619,
+        "midi": 60,
+        "cents": 28,
+        "clarity": 0.9819983882662626,
+        "time": 1.5166666666666666,
+        "frequency": 265.8223026541392,
+        "rms": 0.06922786875644306,
+        "hfRms": 0.003391651433625376,
+        "rmsMin": 0.022704671864438447,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.01713573872277622,
+        "upperRms": 0.0014858857966691986,
+        "shapeBreak": 0.9223298607588454,
+        "shapeBreakAt": 0.08503401360544217,
+        "brightness": -23.22735090043668,
+        "brightnessLift": 3.156206878743955,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.269169734530145,
+        "midi": 60,
+        "cents": 27,
+        "clarity": 0.9769502666984806,
+        "time": 1.5333333333333334,
+        "frequency": 265.7250679249447,
+        "rms": 0.05701943033509841,
+        "hfRms": 0.0029727729525952516,
+        "rmsMin": 0.015013696429069526,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.01295112239122137,
+        "upperRms": 0.001610419241309998,
+        "shapeBreak": 0.6286830040096854,
+        "shapeBreakAt": 0.08213151927437641,
+        "brightness": -23.024276114753768,
+        "brightnessLift": 11.040554922585242,
+        "brightnessLiftAt": 0.06095238095238095
+      },
+      {
+        "midiFloat": 60.273370029579524,
+        "midi": 60,
+        "cents": 27,
+        "clarity": 0.968718673756026,
+        "time": 1.55,
+        "frequency": 265.7895455786168,
+        "rms": 0.04571063095313928,
+        "hfRms": 0.002570415148978367,
+        "rmsMin": 0.014436648660082154,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.01293583099443938,
+        "upperRms": 0.0017806484862969184,
+        "shapeBreak": 0.5770377715620723,
+        "shapeBreakAt": 0.06471655328798186,
+        "brightness": -20.50702863143027,
+        "brightnessLift": 14.577482444235905,
+        "brightnessLiftAt": 0.05514739229024943
+      },
+      {
+        "midiFloat": 60.32188869549901,
+        "midi": 60,
+        "cents": 32,
+        "clarity": 0.946239232655067,
+        "time": 1.5666666666666667,
+        "frequency": 266.53547831671403,
+        "rms": 0.03444404824393995,
+        "hfRms": 0.0022353908815240455,
+        "rmsMin": 0.013770918237825827,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.012511326025808846,
+        "upperRms": 0.001928968055383361,
+        "shapeBreak": 0.5951398205267866,
+        "shapeBreakAt": 0.04727891156462585,
+        "brightness": -13.714725545326747,
+        "brightnessLift": 14.683480269918448,
+        "brightnessLiftAt": 0.03773242630385488
+      },
+      {
+        "midiFloat": 60.3622541606142,
+        "midi": 60,
+        "cents": 36,
+        "clarity": 0.8806122664817551,
+        "time": 1.5833333333333333,
+        "frequency": 267.15765767817334,
+        "rms": 0.02390356529290067,
+        "hfRms": 0.00212091239582199,
+        "rmsMin": 0.014703563437122268,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "bandRmsMin": 0.01259353650241992,
+        "upperRms": 0.0022511288441983022,
+        "shapeBreak": 0.6372344344758395,
+        "shapeBreakAt": 0.03566893424036281,
+        "brightness": -15.123027052332343,
+        "brightnessLift": 7.144053898386204,
+        "brightnessLiftAt": 0.03192743764172336,
+        "octaveUp": true
+      }
+    ],
+    "weakReadings": [
+      {
+        "midiFloat": 50.91429410467808,
+        "midi": 51,
+        "cents": -9,
+        "clarity": 0.7728526553474495,
+        "time": 0.1,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 154.79526756932762,
+        "rms": 0.032343421678100955,
+        "hfRms": 0.0032656715583418007,
+        "rmsMin": 0.002007096812684594,
+        "weak": true
+      },
+      {
+        "midiFloat": 62.01520356999137,
+        "midi": 62,
+        "cents": 2,
+        "clarity": 0.7537511676038662,
+        "time": 0.38333333333333336,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 293.9227754286391,
+        "rms": 0.15031105659889532,
+        "hfRms": 0.010270853060184347,
+        "rmsMin": 0.07703111694558815,
+        "weak": true
+      },
+      {
+        "midiFloat": 63.78031180978625,
+        "midi": 64,
+        "cents": -22,
+        "clarity": 0.7112562359831394,
+        "time": 0.5,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 325.47111398995634,
+        "rms": 0.06063740122916287,
+        "hfRms": 0.005904930906745556,
+        "rmsMin": 0.02841357082995159,
+        "weak": true
+      },
+      {
+        "midiFloat": 64.51425394240802,
+        "midi": 65,
+        "cents": -49,
+        "clarity": 0.7685416043050441,
+        "time": 0.5166666666666667,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 339.56584466971725,
+        "rms": 0.08011473295357213,
+        "hfRms": 0.006673170692791631,
+        "rmsMin": 0.02954486640056183,
+        "weak": true
+      },
+      {
+        "midiFloat": 64.84362119739035,
+        "midi": 65,
+        "cents": -16,
+        "clarity": 0.7839729108324818,
+        "time": 0.5333333333333333,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 346.0879290178878,
+        "rms": 0.10221940562431539,
+        "hfRms": 0.007617015451733368,
+        "rmsMin": 0.029747649557947668,
+        "weak": true
+      },
+      {
+        "midiFloat": 67.89104832444865,
+        "midi": 68,
+        "cents": -11,
+        "clarity": 0.7423465898125485,
+        "time": 0.85,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 412.69926933454246,
+        "rms": 0.14357732533610765,
+        "hfRms": 0.01061536376660084,
+        "rmsMin": 0.06914725234055667,
+        "weak": true
+      },
+      {
+        "midiFloat": 60.42798697224728,
+        "midi": 60,
+        "cents": 43,
+        "clarity": 0.7824641970305777,
+        "time": 1.6,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 268.17395034802706,
+        "rms": 0.019252219061193086,
+        "hfRms": 0.0021194013843420646,
+        "rmsMin": 0.014805249589634662,
+        "weak": true
+      },
+      {
+        "midiFloat": 60.50262137197474,
+        "midi": 61,
+        "cents": -50,
+        "clarity": 0.7205685359381491,
+        "time": 1.6166666666666667,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 269.3325578013669,
+        "rms": 0.01940043500011523,
+        "hfRms": 0.0025850531113210742,
+        "rmsMin": 0.016175083207451642,
+        "weak": true
+      },
+      {
+        "midiFloat": 60.57143207006922,
+        "midi": 61,
+        "cents": -43,
+        "clarity": 0.665347281862708,
+        "time": 1.6333333333333333,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 270.40519389606726,
+        "rms": 0.019344653531160688,
+        "hfRms": 0.0026454581744566785,
+        "rmsMin": 0.016146736427600044,
+        "weak": true
+      },
+      {
+        "midiFloat": 60.608787490726264,
+        "midi": 61,
+        "cents": -39,
+        "clarity": 0.5899849186262358,
+        "time": 1.65,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 270.98928622924376,
+        "rms": 0.018217536339391792,
+        "hfRms": 0.0026582792293222495,
+        "rmsMin": 0.008982043321682696,
+        "weak": true
+      },
+      {
+        "midiFloat": 57.9352157272373,
+        "midi": 58,
+        "cents": -6,
+        "clarity": 0.5981142171660565,
+        "time": 2.033333333333333,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 232.21129815186376,
+        "rms": 0.0066146738010748485,
+        "hfRms": 0.0016923692385496286,
+        "rmsMin": 0.003948644255007931,
+        "weak": true
+      },
+      {
+        "midiFloat": 57.92459277112841,
+        "midi": 58,
+        "cents": -8,
+        "clarity": 0.6668562857139051,
+        "time": 2.05,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 232.0688556108463,
+        "rms": 0.006673899436328154,
+        "hfRms": 0.00140011066474718,
+        "rmsMin": 0.0039036798683334513,
+        "weak": true
+      },
+      {
+        "midiFloat": 57.97379765832012,
+        "midi": 58,
+        "cents": -3,
+        "clarity": 0.6867334930257556,
+        "time": 2.0833333333333335,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 232.7293766189828,
+        "rms": 0.006043686796766992,
+        "hfRms": 0.000962248996853064,
+        "rmsMin": 0.003972779192816714,
+        "weak": true
+      },
+      {
+        "midiFloat": 44.324117884260005,
+        "midi": 44,
+        "cents": 32,
+        "clarity": 0.7471274459991264,
+        "time": 2.1,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 105.78829540719794,
+        "rms": 0.006116313388122016,
+        "hfRms": 0.0008696107113402363,
+        "rmsMin": 0.004247326659667272,
+        "weak": true
+      },
+      {
+        "midiFloat": 44.27875880068392,
+        "midi": 44,
+        "cents": 28,
+        "clarity": 0.6097328608545354,
+        "time": 2.1333333333333333,
+        "analysisWindowSeconds": 0.09287981859410431,
+        "frequency": 105.51148826290937,
+        "rms": 0.0052170401766286805,
+        "hfRms": 0.0008345231989611269,
+        "rmsMin": 0.004247691527390377,
+        "weak": true
+      }
+    ]
+  },
+  "scoring": {
+    "savedDetectedNotes": [
+      {
+        "midi": 63,
+        "cents": -12,
+        "onsetTime": 0.1625396825397729,
+        "duration": 0.4818140589568429,
+        "clarity": 0.9648562832938427
+      },
+      {
+        "midi": 53,
+        "cents": 23,
+        "onsetTime": 0.6443537414966158,
+        "duration": 0.06965986394561696,
+        "clarity": 0.9043125904812257
+      },
+      {
+        "midi": 66,
+        "cents": 25,
+        "onsetTime": 0.7140136054422328,
+        "duration": 0.08126984126988646,
+        "clarity": 0.8145518699814757
+      },
+      {
+        "midi": 68,
+        "cents": 3,
+        "onsetTime": 0.7952834467121193,
+        "duration": 0.18575963718808453,
+        "clarity": 0.9236968460774561
+      },
+      {
+        "midi": 60,
+        "cents": 22,
+        "onsetTime": 0.9810430839002038,
+        "duration": 0.796598639455715,
+        "clarity": 0.9815842993134305
+      }
+    ],
+    "savedScore": {
+      "pitchAccuracy": 0.6,
+      "extrasCharged": 0,
+      "rhythmAccuracy": 0.7783655328798841,
+      "overall": 0.6713462131519536,
+      "grade": "fair",
+      "noteResults": [
+        {
+          "expected": {
+            "pitch": 63,
+            "offset": [
+              0,
+              1
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 63,
+            "cents": -12,
+            "onsetTime": -0.09561183509537063,
+            "duration": 0.4818140589568429,
+            "clarity": 0.9648562832938427
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.7354739229028079,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 61,
+            "offset": [
+              1,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 53,
+            "cents": 23,
+            "onsetTime": 0.3862022238614723,
+            "duration": 0.06965986394561696,
+            "clarity": 0.9043125904812257
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.5715071806499267,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 53,
+            "offset": [
+              1,
+              4
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 66,
+            "cents": 25,
+            "onsetTime": 0.45586208780708926,
+            "duration": 0.08126984126988646,
+            "clarity": 0.8145518699814757
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.7387815570670531,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 56,
+            "offset": [
+              3,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 68,
+            "cents": 3,
+            "onsetTime": 0.5371319290769757,
+            "duration": 0.18575963718808453,
+            "clarity": 0.9236968460774561
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.8460650037796329,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 60,
+            "offset": [
+              1,
+              2
+            ],
+            "duration": [
+              1,
+              2
+            ]
+          },
+          "detected": {
+            "midi": 60,
+            "cents": 22,
+            "onsetTime": 0.7228915662650602,
+            "duration": 0.796598639455715,
+            "clarity": 0.9815842993134305
+          },
+          "pitchScore": 1,
+          "rhythmScore": 1,
+          "missed": false,
+          "extra": false
+        }
+      ],
+      "notesHit": 3,
+      "notesTotal": 5,
+      "timing": {
+        "meanOffsetMs": 19.608447395093577,
+        "medianOffsetMs": 0,
+        "stdDevMs": 92.96900808565789,
+        "latencyCorrectionMs": 258.15151763514353,
+        "perNoteOffsetMs": [
+          -95.61183509537064,
+          154.87692265665302,
+          94.41630467455914,
+          -55.63915526037366,
+          0
+        ]
+      },
+      "audioCheck": {
+        "precision": 0.7951807228915663,
+        "recall": 0.875,
+        "soundedFrames": 83,
+        "expectedNotes": 5
+      }
+    }
+  },
+  "bleedFilterLog": {
+    "totalNotes": 5,
+    "keptNotes": 5,
+    "filteredNotes": [],
+    "unfilteredScore": {
+      "pitchAccuracy": 0.6,
+      "extrasCharged": 0,
+      "rhythmAccuracy": 0.7783655328798841,
+      "overall": 0.6713462131519536,
+      "grade": "fair",
+      "noteResults": [
+        {
+          "expected": {
+            "pitch": 63,
+            "offset": [
+              0,
+              1
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 63,
+            "cents": -12,
+            "onsetTime": -0.09561183509537063,
+            "duration": 0.4818140589568429,
+            "clarity": 0.9648562832938427
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.7354739229028079,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 61,
+            "offset": [
+              1,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 53,
+            "cents": 23,
+            "onsetTime": 0.3862022238614723,
+            "duration": 0.06965986394561696,
+            "clarity": 0.9043125904812257
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.5715071806499267,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 53,
+            "offset": [
+              1,
+              4
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 66,
+            "cents": 25,
+            "onsetTime": 0.45586208780708926,
+            "duration": 0.08126984126988646,
+            "clarity": 0.8145518699814757
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.7387815570670531,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 56,
+            "offset": [
+              3,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 68,
+            "cents": 3,
+            "onsetTime": 0.5371319290769757,
+            "duration": 0.18575963718808453,
+            "clarity": 0.9236968460774561
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.8460650037796329,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 60,
+            "offset": [
+              1,
+              2
+            ],
+            "duration": [
+              1,
+              2
+            ]
+          },
+          "detected": {
+            "midi": 60,
+            "cents": 22,
+            "onsetTime": 0.7228915662650602,
+            "duration": 0.796598639455715,
+            "clarity": 0.9815842993134305
+          },
+          "pitchScore": 1,
+          "rhythmScore": 1,
+          "missed": false,
+          "extra": false
+        }
+      ],
+      "notesHit": 3,
+      "notesTotal": 5,
+      "timing": {
+        "meanOffsetMs": 19.608447395093577,
+        "medianOffsetMs": 0,
+        "stdDevMs": 92.96900808565789,
+        "latencyCorrectionMs": 258.15151763514353,
+        "perNoteOffsetMs": [
+          -95.61183509537064,
+          154.87692265665302,
+          94.41630467455914,
+          -55.63915526037366,
+          0
+        ]
+      },
+      "audioCheck": {
+        "precision": 0.7951807228915663,
+        "recall": 0.875,
+        "soundedFrames": 83,
+        "expectedNotes": 5
+      }
+    },
+    "filteredScore": {
+      "pitchAccuracy": 0.6,
+      "extrasCharged": 0,
+      "rhythmAccuracy": 0.7783655328798841,
+      "overall": 0.6713462131519536,
+      "grade": "fair",
+      "noteResults": [
+        {
+          "expected": {
+            "pitch": 63,
+            "offset": [
+              0,
+              1
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 63,
+            "cents": -12,
+            "onsetTime": -0.09561183509537063,
+            "duration": 0.4818140589568429,
+            "clarity": 0.9648562832938427
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.7354739229028079,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 61,
+            "offset": [
+              1,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 53,
+            "cents": 23,
+            "onsetTime": 0.3862022238614723,
+            "duration": 0.06965986394561696,
+            "clarity": 0.9043125904812257
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.5715071806499267,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 53,
+            "offset": [
+              1,
+              4
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 66,
+            "cents": 25,
+            "onsetTime": 0.45586208780708926,
+            "duration": 0.08126984126988646,
+            "clarity": 0.8145518699814757
+          },
+          "pitchScore": 0,
+          "rhythmScore": 0.7387815570670531,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 56,
+            "offset": [
+              3,
+              8
+            ],
+            "duration": [
+              1,
+              8
+            ]
+          },
+          "detected": {
+            "midi": 68,
+            "cents": 3,
+            "onsetTime": 0.5371319290769757,
+            "duration": 0.18575963718808453,
+            "clarity": 0.9236968460774561
+          },
+          "pitchScore": 1,
+          "rhythmScore": 0.8460650037796329,
+          "missed": false,
+          "extra": false
+        },
+        {
+          "expected": {
+            "pitch": 60,
+            "offset": [
+              1,
+              2
+            ],
+            "duration": [
+              1,
+              2
+            ]
+          },
+          "detected": {
+            "midi": 60,
+            "cents": 22,
+            "onsetTime": 0.7228915662650602,
+            "duration": 0.796598639455715,
+            "clarity": 0.9815842993134305
+          },
+          "pitchScore": 1,
+          "rhythmScore": 1,
+          "missed": false,
+          "extra": false
+        }
+      ],
+      "notesHit": 3,
+      "notesTotal": 5,
+      "timing": {
+        "meanOffsetMs": 19.608447395093577,
+        "medianOffsetMs": 0,
+        "stdDevMs": 92.96900808565789,
+        "latencyCorrectionMs": 258.15151763514353,
+        "perNoteOffsetMs": [
+          -95.61183509537064,
+          154.87692265665302,
+          94.41630467455914,
+          -55.63915526037366,
+          0
+        ]
+      },
+      "audioCheck": {
+        "precision": 0.7951807228915663,
+        "recall": 0.875,
+        "soundedFrames": 83,
+        "expectedNotes": 5
+      }
+    }
+  },
+  "backingTrackLog": null,
+  "captureTiming": {
+    "version": 1,
+    "arm": {
+      "contextTime": 1899.4590476190476,
+      "performanceNowMs": 2910428,
+      "transportSeconds": 813.1498866213153,
+      "transportSecondsAtContextTime": 813.0498866213154,
+      "lookAhead": 0.1,
+      "sampleRate": 44100,
+      "liveWindowSeconds": 0.09287981859410431,
+      "baseLatency": 0,
+      "outputLatency": 0.007868458333333333,
+      "outputTimestamp": {
+        "contextTime": 1899.4511791607142,
+        "performanceTime": 2910420.1315416666
+      }
+    },
+    "recorder": {
+      "mimeType": "audio/webm;codecs=opus",
+      "startCall": {
+        "contextTime": 1899.4590476190476,
+        "performanceNowMs": 2910428
+      },
+      "startEvent": {
+        "contextTime": 1899.4938775510204,
+        "performanceNowMs": 2910434
+      }
+    },
+    "liveOnsets": [
+      0.1625396825397729
+    ],
+    "liveReadings": [
+      [
+        0.19736961451235402,
+        50.892188048309144,
+        0.04035658653763384
+      ],
+      [
+        0.21478458049887195,
+        62.7575556121956,
+        0.08807345493901292
+      ],
+      [
+        0.22639455782314144,
+        62.783191640279874,
+        0.1240236337215857
+      ],
+      [
+        0.243809523809432,
+        62.855847438993834,
+        0.18235523331954726
+      ],
+      [
+        0.2612244897959499,
+        62.87089678160116,
+        0.22560595905887643
+      ],
+      [
+        0.2786394557822405,
+        62.88255701146839,
+        0.26425579465695204
+      ],
+      [
+        0.2960544217687584,
+        62.90567071429229,
+        0.2982420248875729
+      ],
+      [
+        0.31346938775504896,
+        62.92391299697974,
+        0.3123957976896838
+      ],
+      [
+        0.3308843537415669,
+        62.935281954928186,
+        0.31272958567737685
+      ],
+      [
+        0.34829931972785744,
+        62.94767535536256,
+        0.31208781786898976
+      ],
+      [
+        0.35990929705212693,
+        62.95090704970986,
+        0.3112185479247999
+      ],
+      [
+        0.37732426303864486,
+        62.95896694348482,
+        0.30694839267816865
+      ],
+      [
+        0.3947392290249354,
+        62.8862274128279,
+        0.2922191508843772
+      ],
+      [
+        0.41215419501122597,
+        62.83025477475537,
+        0.27763211433946294
+      ],
+      [
+        0.4295691609977439,
+        62.77125041877689,
+        0.25394635387319103
+      ],
+      [
+        0.44698412698403445,
+        62.666737227240894,
+        0.21893401608105523
+      ],
+      [
+        0.4643990929705524,
+        62.407584153261126,
+        0.18059174384611312
+      ],
+      [
+        0.4934240362811124,
+        61.58821145212809,
+        0.11725683024744626
+      ],
+      [
+        0.5108390022676303,
+        61.45290862777122,
+        0.09616205348220974
+      ],
+      [
+        0.5282539682539209,
+        61.4014314817634,
+        0.07734481232090851
+      ],
+      [
+        0.5456689342404388,
+        61.551326334880216,
+        0.06530553933418612
+      ],
+      [
+        0.5630839002267294,
+        61.527787016916946,
+        0.04891846367107042
+      ],
+      [
+        0.6443537414966158,
+        53.038248603809734,
+        0.11546026753891585
+      ],
+      [
+        0.6617687074829064,
+        53.07084155034681,
+        0.12465947501550899
+      ],
+      [
+        0.6791836734694243,
+        53.22671906087062,
+        0.15574294609029063
+      ],
+      [
+        0.6965986394557149,
+        53.30682718549298,
+        0.16964675855281544
+      ],
+      [
+        0.7140136054422328,
+        66.08747022636037,
+        0.17746125093868584
+      ],
+      [
+        0.7314285714285234,
+        66.24930095665282,
+        0.176376450225217
+      ],
+      [
+        0.7488435374150413,
+        66.41984091508009,
+        0.1745031714754272
+      ],
+      [
+        0.7604535147393108,
+        66.5588681955491,
+        0.17265763633448455
+      ],
+      [
+        0.7778684807256013,
+        67.13902698019166,
+        0.143545827882824
+      ],
+      [
+        0.7952834467121193,
+        67.55710703246521,
+        0.13755749599603265
+      ],
+      [
+        0.8126984126984098,
+        67.98607274345564,
+        0.13936912176826427
+      ],
+      [
+        0.8301133786847004,
+        68.02031634518902,
+        0.16190911945859565
+      ],
+      [
+        0.8475283446712183,
+        68.0598758495153,
+        0.17702701376147367
+      ],
+      [
+        0.8649433106575088,
+        68.06661518197397,
+        0.1878931163903408
+      ],
+      [
+        0.8765532879817783,
+        68.06674280609688,
+        0.1934719271455302
+      ],
+      [
+        0.8939682539682963,
+        68.04064367440948,
+        0.19106762279958106
+      ],
+      [
+        0.9113832199545868,
+        68.0330169200971,
+        0.18090130427613682
+      ],
+      [
+        0.9287981859411047,
+        67.9728964598855,
+        0.15782123964908082
+      ],
+      [
+        0.9810430839002038,
+        48.35037046665777,
+        0.13422277454942985
+      ],
+      [
+        0.9926530612244733,
+        48.20964019373207,
+        0.1447497636364272
+      ],
+      [
+        1.0100680272109912,
+        48.160558704256886,
+        0.1643603290242825
+      ],
+      [
+        1.0274829931972818,
+        48.16458720101706,
+        0.18436054696483264
+      ],
+      [
+        1.0448979591835723,
+        60.17565920072549,
+        0.19508761671900227
+      ],
+      [
+        1.0623129251700902,
+        60.18352799372846,
+        0.1990045460554604
+      ],
+      [
+        1.0797278911563808,
+        60.18447812839483,
+        0.18990427402007912
+      ],
+      [
+        1.0971428571428987,
+        60.19690371021275,
+        0.17906852197079884
+      ],
+      [
+        1.1145578231291893,
+        60.20513008167343,
+        0.16069058749961396
+      ],
+      [
+        1.1319727891157072,
+        60.23024674490423,
+        0.14724002124047614
+      ],
+      [
+        1.1435827664399767,
+        60.230918370300294,
+        0.13858750473046494
+      ],
+      [
+        1.1609977324262672,
+        60.24251840555939,
+        0.1330176222004075
+      ],
+      [
+        1.1784126984127852,
+        60.24754175697434,
+        0.1279634939357363
+      ],
+      [
+        1.1958276643990757,
+        60.24455942055036,
+        0.13406382291364952
+      ],
+      [
+        1.2132426303855937,
+        60.24045291203453,
+        0.1412154100212462
+      ],
+      [
+        1.2306575963718842,
+        60.234381795386234,
+        0.14887075572288583
+      ],
+      [
+        1.2480725623581748,
+        60.221827975602764,
+        0.15938962660573114
+      ],
+      [
+        1.2654875283446927,
+        60.22836348588802,
+        0.16492748890205042
+      ],
+      [
+        1.2770975056689622,
+        60.22262057036701,
+        0.16813785305337645
+      ],
+      [
+        1.2945124716552527,
+        60.21314656743263,
+        0.17077590728615383
+      ],
+      [
+        1.3119274376417707,
+        60.20288977207177,
+        0.17573391073098982
+      ],
+      [
+        1.3293424036280612,
+        60.19945732272606,
+        0.17464651884586155
+      ],
+      [
+        1.3467573696145791,
+        60.18622387134969,
+        0.18186271506936835
+      ],
+      [
+        1.3641723356008697,
+        60.19177924761671,
+        0.1868707280012787
+      ],
+      [
+        1.3757823129251392,
+        60.18951530309214,
+        0.1870428809267234
+      ],
+      [
+        1.3931972789116571,
+        60.186644287814296,
+        0.18340494687286135
+      ],
+      [
+        1.4106122448979477,
+        60.17966035092422,
+        0.17971340298425809
+      ],
+      [
+        1.4280272108842382,
+        60.18039664248231,
+        0.17113939883199084
+      ],
+      [
+        1.4454421768707562,
+        60.17128179721051,
+        0.15939493418158726
+      ],
+      [
+        1.4628571428570467,
+        60.174235407372414,
+        0.1491599004210656
+      ],
+      [
+        1.4802721088435646,
+        60.18983418228349,
+        0.13612703789120822
+      ],
+      [
+        1.4918820861678341,
+        60.200632716243966,
+        0.1313397193104565
+      ],
+      [
+        1.5092970521541247,
+        60.21804717114355,
+        0.12647434445492572
+      ],
+      [
+        1.5267120181406426,
+        60.256055999710235,
+        0.11929453015149855
+      ],
+      [
+        1.5441269841269332,
+        60.27692714548483,
+        0.10956660848553622
+      ],
+      [
+        1.561541950113451,
+        60.2809286908517,
+        0.10251304174414902
+      ],
+      [
+        1.5789569160997416,
+        60.27901897072211,
+        0.09229097850674783
+      ],
+      [
+        1.5963718820862596,
+        60.28045445906881,
+        0.07941057393340516
+      ],
+      [
+        1.6137868480725501,
+        60.28876935000279,
+        0.06609503632233497
+      ],
+      [
+        1.6312018140588407,
+        60.2600331574675,
+        0.05409096229917799
+      ],
+      [
+        1.6486167800453586,
+        60.28784472647254,
+        0.04252613614661767
+      ],
+      [
+        1.660226757369628,
+        60.31823532505388,
+        0.03296890669725809
+      ],
+      [
+        1.6776417233559187,
+        60.376453195404636,
+        0.02366977375585421
+      ]
+    ]
+  },
+  "captureAlignment": {
+    "blobStart": {
+      "blobStartOffset": 0.0015,
+      "matchedFrames": 78,
+      "meanPitchError": 0.01103420236301981
+    },
+    "stampLead": 0.09999999999990905,
+    "recorderStartCallDelay": 0,
+    "recorderStartEventDelay": 0.03482993197280848,
+    "gridError": {
+      "seconds": 0.09849999999990905,
+      "modBeat": 0.09849999999990905
+    }
+  },
+  "phrase": null,
+  "flag": null
+}

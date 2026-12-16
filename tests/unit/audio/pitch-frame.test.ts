@@ -1051,6 +1051,65 @@ describe('isOctaveUpLock above 500 Hz — a soprano lower-register note read an 
 });
 
 /**
+ * A lock is a note an octave down, and that note has a fundamental, however
+ * weak (2026-12-16 Honeysuckle Rose). The take's soft Db4 was played over the
+ * band: about 0.13 of its own two partials sat in the 426 Hz bin, 1.5 times
+ * its pitch, with nothing at 142 Hz or 710 Hz. The odd-partial test read only
+ * the 1.5f and 2.5f bins, flagged three of the note's four or five frames, and
+ * the note was folded to Db3.
+ */
+describe('isOctaveUpLock — odd-bin energy with nothing an octave down is not a lock (2026-12-16 Honeysuckle Rose)', () => {
+	const sampleRate = 44100;
+
+	/** A sum of sines at the given [frequency, amplitude] partials. */
+	function partials(list: Array<[number, number]>, n = 4096): Float32Array {
+		const out = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			let s = 0;
+			for (const [f, a] of list) s += a * Math.sin((2 * Math.PI * f * i) / sampleRate);
+			out[i] = s;
+		}
+		return out;
+	}
+
+	/** A Db4 at 284 Hz with `under` at 142 Hz and another sound in its 1.5f bin. */
+	const dbOverTheBand = (under: number) =>
+		partials([[142, under], [284, 0.5], [426, 0.09], [568, 0.12], [710, 0.008]]);
+
+	it('does not flag a note whose 1.5f bin holds another sound', () => {
+		// (0.09 + 0.008) / (0.5 + 0.12) = 0.16 of the note in the odd bins, over
+		// the 0.12 the test asks; 0.005 of it an octave down.
+		expect(isOctaveUpLock(dbOverTheBand(0.003), 284, sampleRate)).toBe(false);
+	});
+
+	it('flags the same odd energy over a fundamental an octave down', () => {
+		expect(isOctaveUpLock(dbOverTheBand(0.02), 284, sampleRate)).toBe(true);
+	});
+
+	it('keeps the weakest fundamental a lock in the corpus showed', () => {
+		// The Sixth–Octave Lift E3 at its faintest: 0.017 of its 330 and 660 Hz
+		// partials at 165 Hz.
+		const e3 = partials([[165, 0.0095], [330, 0.5], [495, 0.09], [660, 0.05], [825, 0.06]]);
+		expect(isOctaveUpLock(e3, 330, sampleRate)).toBe(true);
+	});
+
+	it('asks the fundamental of the series test too', () => {
+		// The Slow Climb shape with its fundamental taken away: 3g and 5g alone
+		// reach the series ratio and rank, under the odd test's 0.12.
+		const withG = partials([[164.81, 0.03], [329.63, 0.5], [494.4, 0.03], [659.3, 0.05], [824.1, 0.025]]);
+		const without = partials([[164.81, 0.002], [329.63, 0.5], [494.4, 0.03], [659.3, 0.05], [824.1, 0.025]]);
+		expect(isOctaveUpLock(withG, 329.63, sampleRate)).toBe(true);
+		expect(isOctaveUpLock(without, 329.63, sampleRate)).toBe(false);
+	});
+
+	it('detectFrame leaves the frame unflagged', () => {
+		const frame = detectFrame(dbOverTheBand(0.003), 0, makeMockDetector(284, 0.9) as any, null, { sampleRate });
+		expect(frame.reading!.midi).toBe(61);
+		expect(frame.reading!.octaveUp).toBeUndefined();
+	});
+});
+
+/**
  * The upper-partial level: what a tongue that only damps the reed moves
  * (2026-12-12 Up to the Seventh). Read from the band, not from the pitch pick.
  */

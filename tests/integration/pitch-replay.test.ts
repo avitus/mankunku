@@ -12,11 +12,11 @@ import {
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
 import type { Phrase, PitchClass } from '$lib/types/music';
 import type { DetectedNote } from '$lib/types/audio';
-import { trimToPerformance } from '$lib/audio/capture-window';
+import { durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { PitchReading } from '$lib/audio/pitch-frame';
+import { goertzelMagnitude, type PitchReading } from '$lib/audio/pitch-frame';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import { loadWavFixture, makeFakeAudioBuffer, type FakeAudioBuffer } from '../helpers/audio-fixtures';
@@ -5708,6 +5708,230 @@ describe('pitch replay regression: Root Climb — a tongued Bb pair whose dip on
 		);
 		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds + (live ? 4096 / 44100 : 0), 3);
 		expectBothBbs(detected, articulationOnsets, trimmed.readings);
+	});
+});
+
+/**
+ * Honeysuckle Rose, Deep Practice, concert Ab on Bb tenor, 166 BPM, swing
+ * 0.64, backing on, speaker reduction on (2026-12-16 export, played
+ * 2026-12-15). Continuous mode, so any octave of the right note counts.
+ *
+ * Eb4 · Db4 · F3 · Ab3 as eighths, then C4 (written F · Eb · G · Bb · D).
+ * The app saved Eb4 (0.48 s) · F3 · F#4 (81 ms) · Ab4 · C4: 3 of 5, 0.671
+ * "fair", with the F paired to the Db's slot and the F#4 sliver to the F's.
+ *
+ * The Db is in the recording. It is a soft passing note slurred from the Eb,
+ * a third of its level and about 90 ms long: through its body 46 ms windows
+ * put the fundamental at 279–280 Hz, 11–16 cents over Db4. The detector's
+ * window is 93 ms, as long as the note, so every frame of the Db also holds
+ * the end of the Eb's glide or the note's own dying rise, and the frames read
+ * 61.38–61.67: on the rounding boundary between Db and D. Which side each
+ * frame rounds to depends on where the frame falls. The live frames read
+ * 61.59 · 61.45 · 61.40 · 61.55 · 61.53, by rounding 62 · 61 · 61 · 62 · 62,
+ * so no MIDI held the three frames `splitByPitchChange` asks of a pitch
+ * change, the Eb's segment kept all five and the Db was never a note. The
+ * same recording replayed from its first sample reads 62 · 61 · 61 · 61 · 61
+ * and scores 5 of 5: across 21 frame phases 10 lose the Db.
+ *
+ * Fixed in the segmenter (`settleBoundaryRuns`): three or more frames in a
+ * row within 0.15 st of one rounding boundary, after a note that is neither
+ * of its two semitones, are one pitch, on the semitone farther from the note
+ * they left, because what the long window blends in is that note.
+ *
+ * At 4 more of the 21 phases the Db was heard and folded to Db3. The band was
+ * playing: about 0.13 of the soft Db's own two partials sat in the 426 Hz
+ * bin, 1.5 times its pitch, with nothing at 142 Hz, and the octave-up test
+ * read that bin as the third partial of a note an octave down. Any octave
+ * counts in this mode, so it cost this take nothing; in ear training it is a
+ * wrong note. Fixed in `isOctaveUpLock`: a lock has a fundamental an octave
+ * down (OCTAVE_UP_FUNDAMENTAL_FLOOR).
+ *
+ * Still open, and pinned below: the Ab3 is read as Ab4 on every frame. Its
+ * 415 Hz partial carries the note, with the fundamental at 0.04–0.10 of it,
+ * and the odd-partial rank sits at 0.10–0.15 around the 0.12 the test asks,
+ * so 3 or 4 of its 9 frames are flagged and the 60% vote never forms.
+ *
+ * Lick practice scores its live readings and the export keeps only their
+ * time, pitch and level, so the saved-readings path can show the flicker and
+ * the saved score, not the fix. The fix is held on the recording, at every
+ * frame phase.
+ */
+describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the rounding boundary never held one MIDI (concert Ab, 2026-12-16)', () => {
+	const fixture = 'recordings/2026-12-16-honeysuckle-rose';
+	const take = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = take.context;
+	const tenor = INSTRUMENTS['tenor-sax'];
+	/** Seconds from a replay reading's window start to its end. */
+	const ANALYSER_WINDOW = 4096 / 44100;
+	/** Samples between two detector frames at 44.1 kHz. */
+	const HOP = 735;
+
+	const phrase: Phrase = {
+		id: 'user-1775696356551-tiq6_Ab',
+		name: 'Honeysuckle Rose',
+		timeSignature: [4, 4],
+		key: 'Ab',
+		notes: [63, 61, 53, 56, 60].map((pitch, i) =>
+			i < 4
+				? { pitch, duration: [1, 8] as [number, number], offset: [i, 8] as [number, number] }
+				: { pitch, duration: [1, 2] as [number, number], offset: [1, 2] as [number, number] }
+		),
+		harmony: [],
+		difficulty: { level: 30, pitchComplexity: 30, rhythmComplexity: 20, lengthBars: 1 },
+		category: 'ii-V-I-major',
+		tags: [],
+		source: 'user'
+	};
+
+	/** The score the session saves for these notes: continuous mode, any octave. */
+	const score = (detected: DetectedNote[], readings?: PitchReading[]) => runScorePipeline({
+		detected, readings, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
+	}).chosen;
+
+	/**
+	 * The lick-practice close path over the recording: no trim, the window
+	 * segmented through its last reading, the backing's transients as bleed
+	 * evidence, the tenor's lock bands and range. `skip` drops that many
+	 * samples before the first frame, which moves every frame by the same
+	 * fraction of a hop: the live detector's frames fall wherever the display
+	 * refresh puts them. `live` stamps each frame at its window end.
+	 */
+	async function closePath(skip: number, opts: { live?: boolean; onsets?: boolean } = {}) {
+		const { live = true, onsets = true } = opts;
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const raw = await replayFromAudioBuffer(
+			makeFakeAudioBuffer(wav.channel.subarray(skip), wav.sampleRate),
+			{ lockBands: harmonicLockBandsFor(tenor) }
+		);
+		const by = skip / wav.sampleRate + (live ? ANALYSER_WINDOW : 0);
+		const restamp = (r: PitchReading): PitchReading => ({
+			...r,
+			time: r.time + by,
+			...(live && r.shapeBreakAt !== undefined ? { shapeBreakAt: r.shapeBreakAt - ANALYSER_WINDOW } : {}),
+			...(live && r.brightnessLiftAt !== undefined ? { brightnessLiftAt: r.brightnessLiftAt - ANALYSER_WINDOW } : {})
+		});
+		const readings = raw.readings.map(restamp);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: durationThroughLastReading(readings),
+			workletOnsets: onsets ? raw.onsets.map((t) => t + skip / wav.sampleRate) : [],
+			bleedOnsets: backingBleedOnsets,
+			weakReadings: raw.weakReadings.map(restamp),
+			instrument: tenor
+		});
+		return { detected, readings, score: score(detected, readings) };
+	}
+
+	it('the app saved the Eb through the Db\'s time and no Db (3 of 5, 0.671)', () => {
+		expect(take.context.source).toBe('lick-practice');
+		expect(take.context.instrument.id).toBe('tenor-sax');
+		const saved: DetectedNote[] = take.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([63, 53, 66, 68, 60]);
+		expect(saved[0].duration).toBeCloseTo(0.482, 3);
+		// One onset, at the Eb: everything after it rides on the pitch-change rule.
+		expect(take.captureTiming.liveOnsets).toHaveLength(1);
+		const rescored = score(saved);
+		expect(rescored.notesHit).toBe(3);
+		expect(rescored.overall).toBeCloseTo(take.scoring.savedScore.overall, 12);
+		const row = (pitch: number) => rescored.noteResults.find((r) => !r.extra && r.expected.pitch === pitch)!;
+		expect(row(61).detected?.midi).toBe(53);
+		expect(row(53).detected?.midi).toBe(66);
+	});
+
+	it('holds the evidence: the live frames of the Db sit on the Db–D boundary and round 62 · 61 · 61 · 62 · 62', () => {
+		const live: [number, number, number][] = take.captureTiming.liveReadings;
+		const db = live.filter(([time]) => time > 0.48 && time < 0.57);
+		expect(db).toHaveLength(5);
+		expect(db.map(([, pitch]) => Math.round(pitch))).toEqual([62, 61, 61, 62, 62]);
+		for (const [, pitch] of db) expect(Math.abs(pitch - 61.5)).toBeLessThan(0.15);
+		// A third of the Eb's level, and no frame lost between the two.
+		const eb = Math.max(...live.filter(([time]) => time < 0.48).map(([, , rms]) => rms));
+		expect(Math.max(...db.map(([, , rms]) => rms)) / eb).toBeLessThan(0.4);
+		const times = live.filter(([time]) => time > 0.2 && time < 0.57).map(([time]) => time);
+		expect(Math.max(...times.slice(1).map((t, i) => t - times[i]))).toBeLessThan(0.035);
+	});
+
+	it('holds the evidence: the Db is in the recording, 11–16 cents sharp through its body', () => {
+		const wav = loadWavFixture(`${fixture}.wav`);
+		/** The fundamental in 250–330 Hz whose first four partials carry most, over 46 ms from `time`. */
+		const fundamentalAt = (time: number) => {
+			const start = Math.round(time * wav.sampleRate);
+			const window = wav.channel.subarray(start, start + 2048);
+			let best = 0;
+			let bestHz = 0;
+			for (let hz = 250; hz <= 330; hz += 0.25) {
+				let sum = 0;
+				for (let k = 1; k <= 4; k++) sum += goertzelMagnitude(window, hz * k, wav.sampleRate);
+				if (sum > best) { best = sum; bestHz = hz; }
+			}
+			return 69 + 12 * Math.log2(bestHz / 440);
+		};
+		for (const time of [0.405, 0.42, 0.435, 0.45]) {
+			const pitch = fundamentalAt(time);
+			expect(pitch).toBeGreaterThan(61.1);
+			expect(pitch).toBeLessThan(61.17);
+		}
+		// The Eb before it, for scale.
+		expect(fundamentalAt(0.3)).toBeCloseTo(62.98, 1);
+	});
+
+	it('hears the Db at every frame phase, in its own octave (five of five)', async () => {
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected, score: result } = await closePath(skip);
+			expect(detected.slice(0, 3).map((n) => n.midi), `phase ${skip}`).toEqual([63, 61, 53]);
+			expect(detected[detected.length - 1].midi, `phase ${skip}`).toBe(60);
+			expect(detected[1].onsetTime, `phase ${skip}`).toBeGreaterThan(0.48);
+			expect(detected[1].onsetTime, `phase ${skip}`).toBeLessThan(0.53);
+			// Measured, not snapped: 38–50 cents over the Db.
+			expect(detected[1].cents, `phase ${skip}`).toBeGreaterThanOrEqual(38);
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 5, extrasCharged: 0, pitchAccuracy: 1 });
+			expect(result.overall, `phase ${skip}`).toBeGreaterThan(0.9);
+		}
+	}, 60_000);
+
+	it('holds the evidence: the Db\'s frames carry another sound at 1.5 times their pitch and nothing an octave down', async () => {
+		// The phase that flagged three of the note's frames and folded it to Db3.
+		const { readings } = await closePath(350, { live: false });
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const db = readings.filter((r) => r.time > 0.4 && r.time < 0.45);
+		expect(db).toHaveLength(3);
+		for (const r of db) {
+			const start = Math.round(r.time * wav.sampleRate);
+			const window = wav.channel.subarray(start, start + 4096);
+			/** Magnitude at `k` times the frame's pitch, against the pitch and its octave. */
+			const share = (k: number) =>
+				goertzelMagnitude(window, r.frequency * k, wav.sampleRate) /
+				(goertzelMagnitude(window, r.frequency, wav.sampleRate) + goertzelMagnitude(window, r.frequency * 2, wav.sampleRate));
+			// Over the odd test's 0.12, nearly all of it in the one bin.
+			expect(share(1.5) + share(2.5)).toBeGreaterThan(0.12);
+			expect(share(2.5)).toBeLessThan(0.025);
+			expect(share(0.5)).toBeLessThan(0.01);
+			expect(r.octaveUp).toBeUndefined();
+		}
+	});
+
+	// OPEN. The Ab3's odd partials rank 0.10–0.15 against the 0.12 line, so 3
+	// or 4 of its 9 frames are flagged and the note stays Ab4. Lowering the
+	// line, or reading the series under it above 370 Hz, also reaches notes
+	// in the recorder corpus that I could not show to be locks (Sonny Stitt -
+	// Indiana's A4 at a third of its frames, Wail's opening Ab at 36%).
+	it.fails('reads the Ab in its own octave (an octave-up lock the 60% vote does not reach)', async () => {
+		const { detected } = await closePath(0);
+		expect(detected.map((n) => n.midi)).toEqual([63, 61, 53, 56, 60]);
+	});
+
+	it('and on the replay clock, as the diagnostics page replays it', async () => {
+		for (const skip of [0, 140, 455]) {
+			const { score: result } = await closePath(skip, { live: false });
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 5, extrasCharged: 0 });
+		}
+	});
+
+	it('and with no worklet onset, where every MIDI change is an onset', async () => {
+		for (const skip of [0, 140, 455]) {
+			const { score: result } = await closePath(skip, { onsets: false });
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 5, extrasCharged: 0 });
+		}
 	});
 });
 

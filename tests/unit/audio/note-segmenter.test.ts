@@ -93,6 +93,103 @@ describe('segmentNotes: semitone-boundary flutter', () => {
 	});
 });
 
+/**
+ * 2026-12-16 Honeysuckle Rose: a soft Db4 slurred from an Eb4 read 61.40–61.56
+ * for its five frames, so by rounding it went 62 · 61 · 61 · 62 · 62 and no
+ * MIDI held the three frames `splitByPitchChange` asks of a pitch change. The
+ * Eb's segment kept the frames and the Db was never a note.
+ */
+describe('segmentNotes: a slurred note that sits on a rounding boundary', () => {
+	/** One confident frame per pitch, sixty a second, from `start` seconds. */
+	function line(pitches: number[], start = 0): PitchReading[] {
+		return pitches.map((pitch, i) => ({
+			...reading(Math.round(pitch), start + i / 60),
+			midiFloat: pitch,
+			cents: Math.round((pitch - Math.round(pitch)) * 100),
+			frequency: 440 * 2 ** ((pitch - 69) / 12)
+		}));
+	}
+	/** One worklet onset at the first note, as the take had, and no other attack. */
+	const detect = (readings: PitchReading[]) =>
+		segmentNotes(readings, [0], readings[readings.length - 1].time + 1 / 60,
+			undefined, undefined, undefined, [0], [], []);
+	const eb = Array.from({ length: 12 }, () => 62.9);
+	const f = Array.from({ length: 8 }, () => 53.1);
+
+	it('is a note of its own when its frames flicker between two MIDI numbers', () => {
+		const flicker = [61.56, 61.44, 61.40, 61.55, 61.52];
+		expect(flicker.map(Math.round)).toEqual([62, 61, 61, 62, 62]);
+		const notes = detect(line([...eb, ...flicker, ...f]));
+		expect(notes.map((n) => n.midi)).toEqual([63, 61, 53]);
+		expect(notes[1].onsetTime).toBeCloseTo(12 / 60);
+		expect(notes[1].duration).toBeCloseTo(5 / 60);
+		// The measured pitch is kept: 52 cents over the Db, not snapped to it.
+		expect(notes[1].cents).toBe(52);
+	});
+
+	it('takes the semitone on the far side of the note it left: the lower one from above, the upper one from below', () => {
+		const flicker = [61.44, 61.56, 61.60, 61.45, 61.48];
+		expect(detect(line([...eb, ...flicker, ...f])).map((n) => n.midi)).toEqual([63, 61, 53]);
+		const c = Array.from({ length: 12 }, () => 60.1);
+		expect(detect(line([...c, ...flicker, ...f])).map((n) => n.midi)).toEqual([60, 62, 53]);
+	});
+
+	it('leaves a held note that sags onto its own rounding boundary whole', () => {
+		const sag = [62.55, 62.45, 62.52, 62.44, 62.56, 62.47];
+		expect(sag.map(Math.round)).toEqual([63, 62, 63, 62, 63, 62]);
+		expect(detect(line([...eb, ...sag])).map((n) => n.midi)).toEqual([63]);
+	});
+
+	it('asks three frames of the run, as a pitch change on one MIDI does', () => {
+		expect(detect(line([...eb, 61.56, 61.44, ...f])).map((n) => n.midi)).toEqual([63, 53]);
+	});
+
+	it('does not join frames that swing wider than the boundary band', () => {
+		const wide = [61.8, 61.2, 61.75, 61.25];
+		expect(wide.map(Math.round)).toEqual([62, 61, 62, 61]);
+		expect(detect(line([...eb, ...wide, ...f])).map((n) => n.midi)).toEqual([63, 53]);
+	});
+
+	it('does not join frames across a hole in the readings', () => {
+		const readings = [
+			...line(eb),
+			...line([61.56, 61.44], 12 / 60),
+			...line([61.40, 61.55], 14 / 60 + 0.1),
+			...line(f, 16 / 60 + 0.2)
+		];
+		expect(detect(readings).map((n) => n.midi)).not.toContain(61);
+	});
+
+	it('leaves the head of a longer run on one MIDI to the pitch-change rule', () => {
+		// 2026-11-17 Third–Fifth Rise at another frame phase: the slur up to the D
+		// read 73.42 · 73.60 · 73.64 and went on above the band. The D holds from
+		// its second frame, and starts there.
+		const bb = Array.from({ length: 12 }, () => 70.1);
+		const notes = detect(line([...bb, 73.42, 73.6, 73.64, 73.7, 73.8, ...Array.from({ length: 8 }, () => 74)]));
+		expect(notes.map((n) => n.midi)).toEqual([70, 74]);
+		expect(notes[1].onsetTime).toBeCloseTo(13 / 60);
+	});
+
+	it('does not take an octave glitch of a note near its own boundary for a new note', () => {
+		// 2026-10-06 Blue Monk (recorder corpus): a held C4 a quarter-tone sharp
+		// read an octave low for five frames, 48.42–48.50.
+		const c = Array.from({ length: 12 }, () => 60.45);
+		const glitch = [48.5, 48.5, 48.49, 48.5, 48.42];
+		expect(glitch.map(Math.round)).toEqual([49, 49, 48, 49, 48]);
+		expect(detect(line([...c, ...glitch, ...c])).map((n) => n.midi)).toEqual([60]);
+		// The same frames a twelfth up, where a third-harmonic lock would sit.
+		const twelfth = glitch.map((p) => p + 12 + 19);
+		expect(detect(line([...c, ...twelfth, ...c])).map((n) => n.midi)).toEqual([60]);
+	});
+
+	it('leaves a run that already holds one MIDI for three frames to the pitch-change rule', () => {
+		// 62 · 62 · 62 · 61 · 61: the D holds, so the split is the old rule's
+		// and the note's semitone is the vote's, as before.
+		const notes = detect(line([...eb, 61.56, 61.55, 61.52, 61.44, 61.40, ...f]));
+		expect(notes.map((n) => n.midi)).toEqual([63, 62, 53]);
+	});
+});
+
 describe('findReArticulations: instrument-band evidence at a baseline onset', () => {
 	const onset = 0.6;
 	/** Energy evidence survives an octave glitch and the following warmup. */

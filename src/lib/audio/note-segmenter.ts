@@ -901,10 +901,11 @@ interface SubSegment {
  * collapseOctaveArtifacts).
  */
 function splitByPitchChange(
-	segReadings: PitchReading[],
+	rawSegReadings: PitchReading[],
 	segStart: number,
 	segEnd: number
 ): SubSegment[] {
+	const segReadings = settleBoundaryRuns(rawSegReadings);
 	if (segReadings.length < PITCH_CHANGE_MIN_HOLD * 2) {
 		const primaryMidi = segReadings[0]?.midi ?? 0;
 		return foldTwelfthUpLocks([{ start: segStart, end: segEnd, readings: segReadings, primaryMidi }]);
@@ -955,6 +956,152 @@ function splitByPitchChange(
 	return splitOnReadingGaps(
 		mergeConsecutiveSameMidi(collapseOctaveArtifacts(foldOctaveUpLocks(foldTwelfthUpLocks(subs))))
 	);
+}
+
+/**
+ * How near a rounding boundary a frame must read to belong to a boundary
+ * run, in semitones: `mergeSemitoneBoundaryFragments`' band.
+ */
+const BOUNDARY_RUN_TOLERANCE = 0.15;
+/** The longest step between two frames of one boundary run: a hole ends it. */
+const BOUNDARY_RUN_MAX_STEP = 0.05;
+
+/**
+ * The rounding boundary a frame sits on, as the lower of its two MIDI
+ * numbers, or null when the frame is warmup, reads farther than
+ * BOUNDARY_RUN_TOLERANCE from every boundary, or reports a MIDI that is
+ * neither side of it (a stabilizer vote that moved the frame).
+ */
+function boundaryBelow(r: PitchReading): number | null {
+	if (r.warmup) return null;
+	const low = Math.floor(r.midiFloat);
+	if (Math.abs(r.midiFloat - (low + 0.5)) > BOUNDARY_RUN_TOLERANCE) return null;
+	return r.midi === low || r.midi === low + 1 ? low : null;
+}
+
+/**
+ * Give a pitch held ON a rounding boundary one MIDI number, so the
+ * pitch-change rule below can see it.
+ *
+ * That rule asks PITCH_CHANGE_MIN_HOLD frames in a row on one MIDI. A note
+ * that reads x.5 rounds either way from frame to frame and never holds one,
+ * however steady it is, so a slurred note there was no pitch change at all
+ * and the note before it kept its frames. The 2026-12-16 Honeysuckle Rose Db4
+ * is the reference: a soft passing note slurred from an Eb4, about as long as
+ * the 93 ms analyser window, so each of its frames also held the Eb's glide
+ * or the note's own dying rise and read 61.38–61.67 (46 ms windows put its
+ * body at 61.1–61.2). Live it went 62 · 61 · 61 · 62 · 62, the Eb was saved
+ * 0.48 s long and the take lost the Db (3 of 5, 0.671). Replayed at 21 frame
+ * phases the same recording lost it at 10.
+ *
+ * A boundary run is PITCH_CHANGE_MIN_HOLD or more confident frames in a row,
+ * no step between them over BOUNDARY_RUN_MAX_STEP, each within
+ * BOUNDARY_RUN_TOLERANCE of ONE rounding boundary. It is settled only where
+ * the old rule is blind and the answer is not in doubt:
+ *   - it holds both MIDI numbers, and no frame of it belongs to
+ *     PITCH_CHANGE_MIN_HOLD frames in a row on one MIDI, counted past the
+ *     run's ends: where the rule already sees a pitch, it decides as before;
+ *   - a note was established before it in this segment, and that note is
+ *     neither of the run's two semitones. A held note sagging onto its OWN
+ *     boundary is one note (`mergeSemitoneBoundaryFragments` joins those),
+ *     and here the run is at least 1.35 st from the note it left;
+ *   - neither semitone is an octave, a twelfth or two octaves from that
+ *     note (`isBoundaryRunAfter`).
+ * The run takes the semitone FARTHER from that note. A frame after a slur
+ * still holds the note it left, which pulls the reading towards it, so of
+ * two sides within 0.15 st the far one is the less contaminated: the take's
+ * lowest frame reads 61.38–61.47 at every phase while its median crosses the
+ * boundary. Only `midi` and `cents` move. `midiFloat` and `frequency` keep
+ * what was measured, so the note is reported up to 65 cents off its
+ * semitone, not snapped to it. No expected phrase enters this decision.
+ *
+ * Both corpora (78 recordings), under the default lock bands and the
+ * instrument's, at five frame phases, on the replay and the live clock,
+ * trimmed and untrimmed, with worklet onsets and without, 5480 replays: no
+ * other take holds such a run, and no other note moves. The first form of
+ * the rule lacked the last two conditions and reached two more takes at
+ * other frame phases: the slur up to the D of the 2026-11-17 Third–Fifth
+ * Rise (73.42 · 73.60 · 73.64, the head of a run the D then holds, whose
+ * onset moved a frame early) and a held C4 of the recorder corpus's Blue
+ * Monk, a quarter-tone sharp, whose five octave-low frames at 48.42–48.50
+ * turned the whole note into C3.
+ */
+function settleBoundaryRuns(readings: PitchReading[]): PitchReading[] {
+	// How many frames in a row share each frame's MIDI: what the pitch-change
+	// rule counts.
+	const streak = new Array<number>(readings.length);
+	for (let a = 0; a < readings.length; ) {
+		let b = a + 1;
+		while (b < readings.length && readings[b].midi === readings[a].midi) b++;
+		streak.fill(b - a, a, b);
+		a = b;
+	}
+	let out = readings;
+	let stableMidi: number | null = null;
+	let runMidi: number | null = null;
+	let runCount = 0;
+	let i = 0;
+	while (i < readings.length) {
+		const low = stableMidi === null ? null : boundaryBelow(readings[i]);
+		if (low !== null && stableMidi !== null && isBoundaryRunAfter(stableMidi, low)) {
+			let j = i + 1;
+			while (
+				j < readings.length &&
+				boundaryBelow(readings[j]) === low &&
+				readings[j].time - readings[j - 1].time <= BOUNDARY_RUN_MAX_STEP
+			) {
+				j++;
+			}
+			let held = false;
+			let sawLow = false;
+			let sawHigh = false;
+			for (let k = i; k < j; k++) {
+				if (streak[k] >= PITCH_CHANGE_MIN_HOLD) held = true;
+				if (readings[k].midi === low) sawLow = true;
+				else sawHigh = true;
+			}
+			if (j - i >= PITCH_CHANGE_MIN_HOLD && sawLow && sawHigh && !held) {
+				const settled: number = stableMidi > low ? low : low + 1;
+				if (out === readings) out = readings.slice();
+				for (let k = i; k < j; k++) {
+					out[k] = { ...readings[k], midi: settled, cents: Math.round((readings[k].midiFloat - settled) * 100) };
+				}
+				stableMidi = settled;
+				runMidi = settled;
+				runCount = j - i;
+				i = j;
+				continue;
+			}
+		}
+		// The pitch-change rule's own bookkeeping: the note in force is the last
+		// MIDI held PITCH_CHANGE_MIN_HOLD frames in a row.
+		const m = readings[i].midi;
+		if (m === runMidi) runCount++;
+		else {
+			runMidi = m;
+			runCount = 1;
+		}
+		if (runCount >= PITCH_CHANGE_MIN_HOLD) stableMidi = runMidi;
+		i++;
+	}
+	return out;
+}
+
+/** Semitones from a note to its 2nd, 3rd and 4th harmonics. */
+const HARMONIC_INTERVALS = [12, 19, 24];
+
+/**
+ * Whether a run on the boundary between `low` and `low + 1` can be a new
+ * note after `stableMidi`: neither semitone is that note, and neither is a
+ * harmonic or subharmonic of it. A held note that itself sits near a rounding
+ * boundary puts its octave glitches on one too.
+ */
+function isBoundaryRunAfter(stableMidi: number, low: number): boolean {
+	for (const side of [low, low + 1]) {
+		const interval = Math.abs(side - stableMidi);
+		if (interval === 0 || HARMONIC_INTERVALS.includes(interval)) return false;
+	}
+	return true;
 }
 
 /**

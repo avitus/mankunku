@@ -748,6 +748,24 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * 97% and 94%. Below 500 Hz the ratio stays 0.12: genuine frames there reach
  * 0.11. The series test keeps its 370 Hz ceiling.
  *
+ * A fundamental under the lock (2026-12-16, Honeysuckle Rose on tenor). Both
+ * tests read bins a note an octave down would fill, and neither asked for
+ * that note's own fundamental. A soft Db4 (284 Hz) played over the band
+ * carried 0.13–0.16 of its two partials in the 426 Hz bin, 1.5 times its
+ * pitch, with 0.004–0.011 of them at 142 Hz and next to nothing at 710 Hz:
+ * another sound in the room, read as a third partial. Three of the note's
+ * four or five frames were flagged and it was folded to Db3. Both tests now
+ * ask mag(g) ≥ OCTAVE_UP_FUNDAMENTAL_FLOOR × (mag(2g) + mag(4g)) first.
+ * Measured on every flagged frame of a run the 60% vote folds, both corpora
+ * (78 recordings) at five frame phases: the three runs with nothing under
+ * them read 0.0017–0.0110 on all 15 frames (this Db, a C4 of the 2026-11-25
+ * Climb to Five, a Db4 of the recorder corpus's Chromatic Below Chord
+ * Tones); every other run, 1480 frames, reads 0.0169 and up, the
+ * Sixth–Octave Lift E3 the faintest. 0.0135 is the middle of that gap. The
+ * floor also returns an A3 the 2026-10-03 Honeysuckle Rose replay read as
+ * A2, and keeps Climb to Five's two C4s from folding to one C3 at three of
+ * the five phases. No frame of a real lock is lost.
+ *
  * These numbers are the WIDEST band (`DEFAULT_HARMONIC_LOCK_BANDS`). The band
  * a frame is tested in comes from the instrument (`harmonicLockBandsFor`,
  * 2026-12-16): on a saxophone, twice its lower register, written Bb3 to C#5,
@@ -763,6 +781,7 @@ const OCTAVE_UP_ODD_HARMONIC_RATIO = 0.12;
 const OCTAVE_UP_HIGH_BAND_RATIO = 0.08;
 const OCTAVE_UP_SERIES_RATIO = 0.05;
 const OCTAVE_UP_SERIES_RANK = 4;
+const OCTAVE_UP_FUNDAMENTAL_FLOOR = 0.0135;
 
 /**
  * Twelfth-up (3rd-harmonic) lock — the next partial up from the octave case.
@@ -1100,6 +1119,10 @@ export function isOctaveUpLock(
 	const fifth = goertzelMagnitude(buffer, frequency * 2.5, sampleRate); // 5g
 	const even = second + fourth;
 	if (even <= 0) return false;
+	// A lock is a note an octave down, and that note has a fundamental, however
+	// weak. Odd-bin energy over an empty f/2 is another sound in the room.
+	const first = goertzelMagnitude(buffer, frequency / 2, sampleRate); // g
+	if (first / even < OCTAVE_UP_FUNDAMENTAL_FLOOR) return false;
 	// Above the tenor's lower register a genuine note leaves those bins emptier
 	// still, and a soprano's lock fills them less: a lower bar there.
 	const oddRatio = frequency > OCTAVE_UP_HIGH_BAND_FREQUENCY
@@ -1111,7 +1134,7 @@ export function isOctaveUpLock(
 	// Not above the series ceiling: there an octave-key note's leaked first
 	// mode is a fundamental with no series of its own, and passes this test.
 	if (frequency > OCTAVE_UP_SERIES_MAX_FREQUENCY) return false;
-	const series = goertzelMagnitude(buffer, frequency / 2, sampleRate) + third + fifth;
+	const series = first + third + fifth;
 	if (series / even < OCTAVE_UP_SERIES_RATIO) return false;
 	let halfSeries = 0;
 	for (const k of [0.75, 1.25, 1.75, 2.25]) halfSeries += goertzelMagnitude(buffer, frequency * k, sampleRate);
