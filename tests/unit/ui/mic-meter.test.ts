@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	MIC_SEGMENT_FLOORS, MIC_WARM_FROM, litSegments, micMeterText,
+	MIC_SEGMENT_FLOORS, METER_LIMIT_DB, litSegments, micMeterText,
 	micCheckVerdict, MIC_CHECK_MIN_LOUD_SECONDS, MIC_CHECK_MESSAGES
 } from '$lib/ui/mic-meter';
 import { CEILING_PEAK } from '$lib/audio/input-ceiling';
@@ -32,8 +32,9 @@ describe('the mic meter\'s twelve lamps', () => {
 		expect(litSegments(0.5)).toBe(12);
 	});
 
-	it('turns brass for the two lamps under the top one', () => {
-		expect(MIC_WARM_FROM).toBe(9);
+	it('keeps every regular segment below the shared red peak threshold', () => {
+		expect(MIC_SEGMENT_FLOORS.slice(0, -1).every(db => db < METER_LIMIT_DB)).toBe(true);
+		expect(MIC_SEGMENT_FLOORS.at(-1)).toBe(METER_LIMIT_DB);
 	});
 
 	it('says what it shows', () => {

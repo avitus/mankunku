@@ -106,7 +106,7 @@
 		line-height: 1.5;
 	}
 	.limit {
-		color: var(--color-error-text);
+		color: var(--color-meter-limit-text);
 	}
 	.device {
 		display: grid;

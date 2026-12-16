@@ -26,7 +26,7 @@
 		line-height: 16px;
 	}
 	strong {
-		color: color-mix(in srgb, var(--color-onair) 55%, var(--studio-text, var(--color-text)));
+		color: var(--color-meter-limit-text);
 		font-size: 10px;
 		font-weight: 600;
 		letter-spacing: 0.12em;

@@ -59,6 +59,12 @@
 	   --color-error so it reads as jazz-era rather than alert-red. */
 	--color-onair: #a8463a;
 	--color-onair-hover: #8a3428;
+	/* A fixed dark recess keeps audio levels consistent across themes and domains. */
+	--color-meter-well: #101b2a;
+	--color-meter-off: #304154;
+	--color-meter-signal: #4ddbc3;
+	--color-meter-limit: #ff625c;
+	--color-meter-limit-text: #ff9c96;
 	/* Practice-phase semantics, aliased so each theme's brass / on-air values
 	   flow through. The player PLAYS in brass and LISTENS in on-air red: red
 	   reads as "stop" to most people, so it marks the phase in which the user
@@ -238,6 +244,7 @@
 	/* On-air red — darkened for readability on light bg */
 	--color-onair: #8a3328;
 	--color-onair-hover: #6a2418;
+	--color-meter-limit-text: #ad252e;
 	/* Mastery ramp re-stepped for light backgrounds: teal→deep-brass, kept
 	   mid-dark so every band stays legible on paper (contrast ≥ 3.6:1). */
 	--mastery-1: #388589;

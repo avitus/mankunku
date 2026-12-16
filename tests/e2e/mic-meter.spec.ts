@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedStorage, seedOnboardedAnonymous, seedUserLicks, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples, audibleSample } from './fixtures/audio';
@@ -15,6 +16,16 @@ const QUIET_BAND = {
 	...SETTINGS_ONBOARDED, metronomeEnabled: false, metronomeVolume: 0,
 	backingTrackEnabled: false, backingTrackVolume: 0, tonalityOverride: { key: 'C', scaleType: 'major' }
 };
+
+/** Check the rendered lamps on each surface, including the former brass pair. */
+async function expectLimitPalette(meter: Locator): Promise<void> {
+	const well = meter.getByRole('meter');
+	await expect(well).toHaveCSS('background-color', 'rgb(16, 27, 42)');
+	await expect.poll(() => well.locator('i').evaluateAll(lamps =>
+		lamps.map(lamp => getComputedStyle(lamp).backgroundColor)
+	)).toEqual([...Array(11).fill('rgb(77, 219, 195)'), 'rgb(255, 98, 92)']);
+	await expect(meter.locator('.lamp')).toHaveCSS('background-color', 'rgb(255, 98, 92)');
+}
 
 test.describe('microphone meter', () => {
 	test.beforeEach(({ browserName }) => {
@@ -40,6 +51,7 @@ test.describe('microphone meter', () => {
 
 		await page.locator('[data-tour="play-button"]').click();
 		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 60_000 });
+		await expectLimitPalette(meter);
 		await expect(caption).toContainText('Mic at its limit');
 		await expect(meter.getByRole('meter')).toHaveAttribute('aria-valuetext', 'Microphone at its limit');
 	});
@@ -83,6 +95,7 @@ test.describe('microphone meter', () => {
 		const box = await meter.boundingBox();
 		expect(box!.x).toBeGreaterThan(title!.x + title!.width);
 		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 90_000 });
+		await expectLimitPalette(meter);
 		await expect(page.getByTestId('mic-limit-caption')).toContainText('Mic at its limit');
 	});
 	test('settings: the microphone check shows the level and says a full-scale microphone is at its limit', async ({ page }) => {
@@ -98,6 +111,11 @@ test.describe('microphone meter', () => {
 
 		await check.getByRole('button', { name: 'Check level of microphone' }).click();
 		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 30_000 });
+		await expectLimitPalette(meter);
+		await expect(status).toHaveCSS('color', 'rgb(255, 156, 150)');
+		await page.getByRole('radio', { name: 'Light', exact: true }).click();
+		await expectLimitPalette(meter);
+		await expect(status).toHaveCSS('color', 'rgb(173, 37, 46)');
 		await expect(status).toHaveText('Too loud. Step back.');
 		await check.getByRole('button', { name: 'Stop microphone check' }).click();
 		await expect(status).toHaveText('Too loud. Step back or lower the gain.');

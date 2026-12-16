@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { micInput, micLevelDb, micBlocks } from '$lib/audio/mic-input-state.svelte';
-	import { MIC_SEGMENT_FLOORS, MIC_WARM_FROM, litSegments, micMeterText } from '$lib/ui/mic-meter';
+	import { MIC_SEGMENT_FLOORS, litSegments, micMeterText } from '$lib/ui/mic-meter';
 
 	// The input meter: twelve small lamps in a recessed slot, the size of the
 	// status pill it sits beside (MagicPath: "Mic Level · Studio Meter",
@@ -71,7 +71,6 @@
 	>
 		{#each MIC_SEGMENT_FLOORS as floor, i (floor)}
 			<i
-				class:warm={i >= MIC_WARM_FROM && i < MIC_SEGMENT_FLOORS.length - 1}
 				class:top={i === MIC_SEGMENT_FLOORS.length - 1}
 				class:on={i < lit}
 				class:hold={i >= lit && i === hold - 1}
@@ -83,10 +82,6 @@
 
 <style>
 	.meter {
-		--meter-accent: var(--studio-accent-text, var(--color-text-secondary));
-		--meter-warm: var(--color-brass);
-		--meter-hot: var(--color-onair);
-		--meter-dark: color-mix(in srgb, var(--studio-text, var(--color-text)) 13%, var(--studio-well, var(--color-bg)));
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
@@ -108,55 +103,45 @@
 		padding: 3px 4px;
 		border: 1px solid color-mix(in srgb, var(--studio-text, var(--color-text)) 9%, transparent);
 		border-radius: 3px;
-		background: var(--studio-well, var(--color-bg));
+		background: var(--color-meter-well);
 		box-shadow: inset 0 2px 4px #0005;
 		transition: border-color 0.25s;
 	}
 	i {
+		--lamp-color: var(--color-meter-signal);
 		display: block;
 		width: 3px;
 		height: 8px;
 		border-radius: 1px;
-		background: var(--meter-dark);
+		background: var(--color-meter-off);
+	}
+	i.top {
+		--lamp-color: var(--color-meter-limit);
 	}
 	i.on {
-		background: var(--meter-accent);
-		box-shadow: 0 0 5px color-mix(in srgb, var(--meter-accent) 55%, transparent);
-	}
-	i.warm.on {
-		background: var(--meter-warm);
-		box-shadow: 0 0 5px color-mix(in srgb, var(--meter-warm) 55%, transparent);
-	}
-	i.top.on {
-		background: var(--meter-hot);
-		box-shadow: 0 0 6px color-mix(in srgb, var(--meter-hot) 70%, transparent);
+		background: var(--lamp-color);
+		box-shadow: 0 0 5px color-mix(in srgb, var(--lamp-color) 55%, transparent);
 	}
 	i.hold {
-		background: color-mix(in srgb, var(--meter-accent) 42%, var(--meter-dark));
-	}
-	i.warm.hold {
-		background: color-mix(in srgb, var(--meter-warm) 42%, var(--meter-dark));
-	}
-	i.top.hold {
-		background: color-mix(in srgb, var(--meter-hot) 50%, var(--meter-dark));
+		background: color-mix(in srgb, var(--lamp-color) 45%, var(--color-meter-off));
 	}
 	.lamp {
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
-		background: var(--meter-dark);
+		background: var(--color-meter-off);
 		box-shadow: inset 0 1px 2px #0006;
 		transition: background 0.25s, box-shadow 0.25s;
 	}
 	.limit .lamp {
-		background: var(--meter-hot);
-		box-shadow: 0 0 8px color-mix(in srgb, var(--meter-hot) 80%, transparent);
+		background: var(--color-meter-limit);
+		box-shadow: 0 0 8px color-mix(in srgb, var(--color-meter-limit) 80%, transparent);
 	}
 	.limit .well {
-		border-color: color-mix(in srgb, var(--meter-hot) 55%, transparent);
+		border-color: color-mix(in srgb, var(--color-meter-limit) 55%, transparent);
 	}
 	.limit .label {
-		color: color-mix(in srgb, var(--meter-hot) 55%, var(--studio-text, var(--color-text)));
+		color: var(--color-meter-limit-text);
 	}
 	.large { gap: 12px; }
 	.large .label { font-size: 11px; }
@@ -176,7 +161,7 @@
 		.well, .lamp { transition: none; }
 	}
 	@media (forced-colors: active) {
-		i { border: 1px solid CanvasText; background: Canvas; forced-color-adjust: none; }
+		i, i.hold { border: 1px solid CanvasText; background: Canvas; forced-color-adjust: none; }
 		i.on, .limit .lamp { background: Highlight; }
 	}
 </style>

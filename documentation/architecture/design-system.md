@@ -85,6 +85,29 @@ Alongside the functional domain accent, a second palette drawing from Blue Note 
 | `--color-brass-soft`  | `#e2b875` | `#a8853e` | Secondary brass (hover glows, softer chrome)                               |
 | `--color-paper`       | `#1a1410` | `#f5efe3` | Warm paper-like backgrounds for LP-sleeve panels                           |
 
+### Audio level meters
+
+Ear Training, Daily and Deep Practice, Settings and both Musicality mixers
+use a fixed signal palette. The activity accent and theme never recolor a lamp.
+
+| Token | Value | Purpose |
+|---|---|---|
+| `--color-meter-signal` | `#4DDBC3` | Teal for signal up to the peak segment |
+| `--color-meter-limit` | `#FF625C` | Coral red for the top segment and the mic saturation lamp |
+| `--color-meter-well` | `#101B2A` | Dark recess in both themes |
+| `--color-meter-off` | `#304154` | Unlit lamps |
+| `--color-meter-limit-text` | `#FF9C96` dark, `#AD252E` light | Warning labels on the surrounding panel |
+
+A peak at or above −1 dBFS lights the red segment. A brief peak alone
+does not establish clipping. The separate red side lamp and text appear
+when the input monitor detects sustained saturation. Peak hold dims the
+same segment color. The green backing-cancellation lamp is independent.
+
+Use `MicMeter` for the small and large microphone displays and
+`ListeningMixer` for the vertical channel meters. Both use `METER_LIMIT_DB`.
+MagicPath reference designs are **Mic Level · Studio Meter** and
+**Mankunku · Design System** (1.11).
+
 ### On-air red
 
 A vintage recording-booth red used for the active / stop state of the practice and record buttons, and the console rocker LED. The approved Listen design now uses orange instead; see the migration status below.
