@@ -659,3 +659,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **What it means for the app.** Ear-training rescore and the recorder replay from the first sample, so a saved take reproduces phase zero. Lick practice scores live frames: random phase on every take.
 - **Harness detail.** For the recorder, keep the PCM whole and shift the times (`transcribeTakeWithKey` reads samples under each reading); cutting the samples moves its anchor.
 - **Held push.** Andy, 2026-12-16: nothing to dev until the open PR (#329, the release) has merged. The sweep is committed locally on the worktree branch.
+
+## The 36 phase-fragile takes by cause (2026-12-16)
+
+- **Where.** `CAUSE` and a comment per entry in `tests/integration/pitch-replay-frame-phase.test.ts`.
+- **Counts.** 9 repeat checks, 10 octave fragments, 6 glide slivers, 3 short notes (three-frame hold), 3 attack-detector onsets, 2 ghost recoveries, 3 recorder rhythm fits. Lost hits (11): 7 repeat checks, 2 octave fragments, 1 ghost recovery, 1 attack detector.
+- **Repeat checks.** Spread over five of the seven tiers (never timbre or damped reed) and the reading-gap split; the shared design (a 93 ms window, 17 ms steps, a 20–100 ms tongue) is the cause, not a threshold. Down to the Third, Blues Curl Up and Flat Five Chromatic Down find their repeat at two phases of five.
+- **Vote across phases.** 24 listed scored takes, 100 notes: 91 hits at phase zero, 86 for the majority reading. Stability, not more credit.
+- **How to trace again.** Temporarily push `{ tier, t }` at each `onsets.push` in `findReArticulationsInSegment`, and the note list after each pass of `segmentNotes`, onto a `globalThis` object; compare two phases stage by stage. Revert before committing.
+- **Not tried.** 120 frames a second: the segmenter's holds and windows are counted in frames.

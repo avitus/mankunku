@@ -6772,3 +6772,14 @@ Andy asked why a session had to pick between Docker hosts. The test VMs were ful
 - **Checked on real engines.** Docker Desktop and a Colima VM: later runs still build from cache, two at once both pass, and SIGTERM during a run leaves no container or image. Eight of the new assertions failed on the old script.
 - **Still left behind.** A runner killed with SIGKILL, and runs from checkouts older than this change.
 - **Cleanup, on Andy's yes.** Deleted three stopped Colima VMs (`mankunku-musicality-tests`, `mankunku-ink-tests`, `veetbot-adr0317`), nine disks with no VM, and 186 untagged images. Colima's disks went from 273 to 108 GB.
+
+## 2026-12-16 — Sorting the 36 by cause
+
+Andy: "Sort them."
+
+- **Method.** Temporary tracing in the segmenter (never committed): the tier behind each re-articulation onset, the note list after each pass, the onsets at each stage. For each take and each distinct other reading, the first stage at which the two phases part, and the notes and evidence there. 61 comparisons.
+- **Result.** Of 36 takes: 9 repeat checks, 10 octave fragments, 6 glide slivers, 3 short notes at the three-frame hold, 3 attack-detector onsets, 2 ghost recoveries, 3 recorder rhythm fits. Of the 11 that lose a hit: 7 repeat checks, 2 octave fragments, 1 ghost recovery, 1 attack detector.
+- **No one check is at fault.** I expected a tier or two to stand out. The repeat differences are spread over five of the seven (tongue noise 4, gap 6, clarity 4, envelope 3, shape 3; never timbre or damped reed) and the reading-gap split.
+- **The vote.** Over the 24 listed takes with a score (100 notes): 91 hits at phase zero, 89, 86, 83, 85 at the others, 86 for the majority reading. A vote removes the luck and shows the rules to be weaker than phase zero says.
+- **Not done.** Finer frames. The rules are written in frames, so it cannot be tried by changing the hop.
+- **In the repo.** `CAUSE` and a comment per entry in the sweep's test file, with two tests that count them. AGENTS.md has the summary. No app code changed; the tracing was reverted before the commit (`git diff src` empty).
