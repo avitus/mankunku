@@ -6749,3 +6749,16 @@ Andy asked whether the sweep was test-only (yes: one test file and two lines in 
 - **Phrases.** 39 of the 60 exports carry no `phrase`. I rebuilt it from the saved score's expected rows, which hold pitch, offset and duration. Two takes with no export are compared by notes alone.
 - **CI.** The file is on both lists in `test-suites.yml` and in `circleci-analysis-exclusions.test.ts`. 83 s in the sandbox.
 - **Held, then pushed.** Committed locally until #329 merged (2026-12-16 22:19 UTC). The release review had changed `settleBoundaryRuns` (a run that returns to the note it left is not settled) and `upperBandV` meanwhile. Rebased onto dev at 3fdf440a, both notes files kept both sides, and the sweep's table held without an edit. Whole suite on the rebased commit: 677 files, 10560 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — An install that dies no longer takes every release's dependencies with it
+
+Follow-up from release PR #329, where CodeRabbit rated it major. `release.sh` ran `npm ci` in `shared/deps`, the one tree every release on the server linked to.
+
+- **Done.** Each install gets its own directory, `shared/deps-trees/<release>.<random>`, and a release links to it once it is complete. Nothing writes to a finished tree, so there is no swap. Releases with the same lockfile and Node version still share one tree.
+- **A surviving installer.** npm holds a flock on its own tree. If the release shell dies and npm does not, the next deploy that has to install waits for it, and fails after the deploy lock's budget rather than run two installs at once (2026-07-13). A deploy with nothing to install goes ahead.
+- **Rollback changed for the better.** A rolled-back release gets the dependencies it was deployed with. It used to get the newest ones.
+- **Disk.** One tree per distinct lockfile and Node version among the retained releases, one more during an install. The last 12 merges to main hold two lockfiles. Unused trees and abandoned attempts are removed before an install and after the prune.
+- **Tests first.** 17 new assertions (62 in all). Run without stopping at the first failure, the old script failed the killed-install and surviving-installer cases among others; the new one passes all 62 in the sandbox. Taking out either sweep turns a test red.
+- **Real npm, in a container.** The production lockfile installs to 328 MB and its native module loads. With the release shell killed, npm kept its lock, the retry waited, and a process a package script left running did not hold the lock.
+- **First deploy.** It installs once even with an unchanged lockfile, because the old tree is not adopted: a rerun of an old pipeline brings the old script, which rebuilds `shared/deps` in place. The old tree goes when the last release using it is pruned.
+- **Not done.** Nothing was run on the server. Whether anything else there reads `shared/deps` (the `mankunku-pilot` service is not documented here) is worth a look before the old tree goes.

@@ -298,23 +298,25 @@ is its regression suite — plain bash, no test framework — and CI runs it in 
 It builds a throwaway `MANKUNKU_ROOT` under `mktemp -d` and puts stub `npm`,
 `pm2`, `curl` and `node` binaries on `PATH`, so it runs anywhere without touching
 a real server. Stub behaviour is driven by env knobs — `NPM_STUB_EXIT`,
-`PM2_STUB_EXIT`, `CURL_STUB_DOWN`, `CURL_STUB_RELEASE`, `CURL_STUB_DELAY`,
-`NODE_STUB_VERSION` — which is how a failed install, a stale-release health
+`NPM_STUB_KILLED`, `NPM_STUB_HOLD`, `PM2_STUB_EXIT`, `CURL_STUB_DOWN`, `CURL_STUB_RELEASE`, `CURL_STUB_DELAY`,
+`NODE_STUB_VERSION` — which is how a failed, killed or still-running install, a stale-release health
 response, or a Node upgrade get simulated.
 
 Two things to know before you trust a local green run:
 
 - `npm test` does **not** run it. It is a separate command.
-- **4 of the 45 assertions skip on stock macOS**, because the deploy-lock tests
-  need `flock` (util-linux). You get `skip - flock not available…` and 41
-  assertions; Linux and CI run all 45.
+- **13 of the 62 assertions skip on stock macOS**, because the deploy-lock and
+  surviving-installer tests need `flock` (util-linux). You get `skip - flock not
+  available…` and 49 assertions; Linux and CI run all 62.
 
 What it pins: the immutable chunk pool (retention, eviction-before-hydration,
 hardlink hydration, self-repair of a truncated chunk, stale-lock breaking), the
 `current` swap and its refusal when `current` is a real directory, the
 shared-`node_modules` cache key (install once, skip on an unchanged lockfile,
 reinstall on a changed lockfile *or* a changed Node version, never record a
-failed install as satisfied), failed-deploy stage cleanup **and its exception**
+failed install as satisfied), each release keeping its own whole dependency tree
+through a killed install, a dead deploy whose installer lives on, a reboot and a
+rollback, the sweep of unused trees, failed-deploy stage cleanup **and its exception**
 when `current` already points at the stage, the `/api/health` smoke check —
 app down, wrong release id, and the budget being wall clock rather than
 accumulated sleep — argument validation (a malformed release id or a missing
