@@ -59,9 +59,9 @@ describe('the Settings microphone check\'s verdict', () => {
 		expect(micCheckVerdict(state(0.4, true))).toBe('limit');
 	});
 
-	it('has a sentence for each', () => {
-		expect(MIC_CHECK_MESSAGES.quiet).toMatch(/loudest notes/);
-		expect(MIC_CHECK_MESSAGES.ok).toMatch(/room/);
-		expect(MIC_CHECK_MESSAGES.limit).toMatch(/limit/);
+	it('gives a short verdict with an action for each problem', () => {
+		expect(MIC_CHECK_MESSAGES.quiet).toMatch(/louder note/);
+		expect(MIC_CHECK_MESSAGES.ok).toMatch(/Good level/);
+		expect(MIC_CHECK_MESSAGES.limit).toMatch(/Step back or lower the gain/);
 	});
 });

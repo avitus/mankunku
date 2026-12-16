@@ -32,6 +32,7 @@
 	import KeyCenterSettings from '$lib/components/tunes/KeyCenterSettings.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
+	import SoundCheckRow from '$lib/components/console/SoundCheckRow.svelte';
 	import MicLevelCheck from '$lib/components/practice/MicLevelCheck.svelte';
 	import VolumeDial from '$lib/components/console/VolumeDial.svelte';
 	import Knob from '$lib/components/console/Knob.svelte';
@@ -62,7 +63,7 @@
 	let roomMessage = $state('');
 	let calibrating = $state(false);
 	let calibration: AbortController | undefined;
-	const mutedCheckMessage = 'Master is muted. Raise it to a comfortable listening level, then start the speaker sound check.';
+	const mutedCheckMessage = 'Master is muted. Raise it to a comfortable level.';
 	onMount(() => {
 		explicitRoomPreference = roomPreference();
 		return () => calibration?.abort();
@@ -84,7 +85,7 @@
 		const controller = new AbortController();
 		calibration = controller;
 		calibrating = true;
-		roomMessage = 'Allow microphone access and stay quiet during the sound check.';
+		roomMessage = 'Allow mic access and stay quiet.';
 		let mic: import('$lib/audio/capture').MicCapture | undefined;
 		try {
 			const [{ openMicrophone }, { calibrateRoom }] = await Promise.all([
@@ -92,11 +93,13 @@
 			]);
 			controller.signal.throwIfAborted();
 			mic = await openMicrophone(controller.signal);
+			controller.signal.throwIfAborted();
+			roomMessage = 'Calibrating. Stay quiet.';
 			const result = await calibrateRoom(mic, { mode: 'sound-check', signal: controller.signal });
 			if (controller.signal.aborted) return;
 			switch (result) {
-				case 'saved': roomMessage = 'Speaker calibration saved on this device.'; break;
-				case 'rejected': roomMessage = 'The microphone could not match the test hiss. If you heard silence, check the tab mute and speaker output. If you heard the hiss, check the selected microphone and retry in a quiet room. Practice will use the original microphone.'; break;
+				case 'saved': roomMessage = 'Calibration complete.'; break;
+				case 'rejected': roomMessage = 'The microphone could not match the test hiss. Check your speakers and mic, then retry in a quiet room.'; break;
 				case 'silent-output': roomMessage = 'The sound check produced no output. Check Master and retry.'; break;
 				case 'unsaved': roomMessage = 'Calibration passed, but could not be saved on this device.'; break;
 				default: roomMessage = 'Calibration unavailable. You can retry here.';
@@ -620,45 +623,30 @@
 						</div>
 					</div>
 				</div>
-				<div class="speaker-check">
-					<div class="speaker-head">
-						<div>
-							<div class="control-title"><h3>Speaker bleed reduction</h3></div>
-							<p>Reduce backing spill in the scoring microphone.</p>
-						</div>
-						<div class="hardware">
-							<RockerSwitch
-								compact
-								label="Speaker bleed reduction"
-								checked={roomCorrection}
-								onChange={(v) => {
-									explicitRoomPreference = v;
-									setRoomCorrection(v);
-									if (!v) cancelCalibration();
-								}}
-							/>
-						</div>
-					</div>
-					<div class="sound-check-action">
-						<p id="speaker-check-description">
-							The sound check plays six seconds of hiss through your speakers. Set Master to a
-							comfortable level and keep your instrument quiet.
-						</p>
-						<button
-							type="button"
-							class="studio-action disabled:opacity-50"
-							disabled={!roomCorrection}
-							aria-describedby="speaker-check-description"
-							onclick={() =>
-								calibrating ? cancelCalibration('Sound check stopped.') : calibrateSpeakers()}
-						>
-							{calibrating ? 'Stop sound check' : 'Start speaker sound check'}
-						</button>
-					</div>
-					<p class="sound-check-status" role="status">{roomMessage}</p>
+				<div class="sound-checks">
+					<SoundCheckRow
+						kind="speaker"
+						title="Speaker bleed reduction"
+						hint="Reduce backing sounds picked up by the mic. Set Master to a comfortable level. Calibrate again if you move the speakers or mic."
+						message={roomMessage || 'Stay quiet during the 6-second hiss.'}
+						active={calibrating}
+						disabled={!roomCorrection}
+						onAction={() =>
+							calibrating ? cancelCalibration('Sound check stopped.') : calibrateSpeakers()}
+					>
+						<RockerSwitch
+							compact
+							label="Speaker bleed reduction"
+							checked={roomCorrection}
+							onChange={(v) => {
+								explicitRoomPreference = v;
+								setRoomCorrection(v);
+								if (!v) cancelCalibration();
+							}}
+						/>
+					</SoundCheckRow>
+					<MicLevelCheck busy={calibrating} onStart={() => cancelCalibration()} />
 				</div>
-				<!-- One microphone on the page at a time: either check stops the other. -->
-				<MicLevelCheck busy={calibrating} onStart={() => cancelCalibration()} />
 			</StudioPanel>
 			<StudioPanel
 				id="settings-key-centers"
@@ -1149,8 +1137,8 @@
 	.settings-keys {
 		min-width: 0;
 	}
-    .timing-strip,
-	.speaker-check {
+	.timing-strip,
+	.sound-checks {
 		border: 1px solid color-mix(in srgb, var(--studio-border) 72%, transparent);
 		border-radius: 6px;
 		background: color-mix(in srgb, var(--color-bg) 42%, transparent);
@@ -1186,8 +1174,7 @@
 		margin: 0;
 	}
 	.timing-control p,
-	.channel-name p,
-	.speaker-check p {
+	.channel-name p {
 		color: var(--studio-muted);
 		font-size: 13px;
 		line-height: 1.5;
@@ -1250,38 +1237,9 @@
 		min-height: 26px;
 		padding: 3px 10px;
 	}
-	.speaker-check {
-		padding: 16px 18px;
-	}
-	.speaker-head {
-		display: flex;
-		justify-content: space-between;
-		gap: 16px;
-		align-items: center;
-	}
-	.sound-check-action {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 20px;
-		margin-top: 13px;
-		padding-top: 13px;
-		border-top: 1px solid color-mix(in srgb, var(--studio-border) 60%, transparent);
-	}
-	.sound-check-action p {
-		margin: 0;
-		max-width: 55ch;
-	}
-	.sound-check-action button {
-		flex: none;
-		min-height: 38px;
-	}
-	.sound-check-status:empty {
-		display: none;
-	}
-	.speaker-check .sound-check-status:not(:empty) {
-		margin-top: 12px;
-		color: var(--color-text);
+	.sound-checks {
+		container: sound-checks / inline-size;
+		padding-inline: 18px;
 	}
 	@media (max-width: 1050px) {
 		.timing-control {
@@ -1307,7 +1265,6 @@
 			justify-content: center;
 		}
 		.timing-control p,
-		.speaker-check p,
 		.channel-name p {
 			font-size: 12px;
 		}
@@ -1324,23 +1281,8 @@
 			min-width: 40px;
 			padding: 3px 5px;
 		}
-		.speaker-check {
-			padding: 14px;
-		}
-		.speaker-head {
-			align-items: flex-start;
-			gap: 10px;
-		}
-		.speaker-head .control-title {
-			align-items: baseline;
-		}
-		.speaker-head .control-title h3 {
-			font-size: 18px;
-		}
-		.sound-check-action {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 10px;
+		.sound-checks {
+			padding-inline: 13px;
 		}
 	}
 	@media (max-width: 360px) {

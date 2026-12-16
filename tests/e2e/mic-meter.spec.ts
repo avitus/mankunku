@@ -94,15 +94,16 @@ test.describe('microphone meter', () => {
 		const meter = check.getByTestId('mic-meter');
 		const status = check.getByTestId('mic-check-status');
 		await expect(meter).toHaveAttribute('data-lit', '0');
-		await expect(status).toBeEmpty();
+		await expect(status).toHaveText('Play your loudest notes.');
 
-		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await check.getByRole('button', { name: 'Check level of microphone' }).click();
 		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 30_000 });
+		await expect(status).toHaveText('Too loud. Step back.');
 		await check.getByRole('button', { name: 'Stop microphone check' }).click();
-		await expect(status).toContainText('reached its limit');
+		await expect(status).toHaveText('Too loud. Step back or lower the gain.');
 		// The microphone is released and the meter falls quiet; the verdict stays.
 		await expect(meter).toHaveAttribute('data-lit', '0');
-		await expect(check.getByRole('button', { name: 'Check microphone level' })).toBeVisible();
+		await expect(check.getByRole('button', { name: 'Check level of microphone' })).toBeVisible();
 	});
 
 	test('settings: a microphone with room above it passes the check', async ({ page }) => {
@@ -112,12 +113,12 @@ test.describe('microphone meter', () => {
 
 		const check = page.getByTestId('mic-level-check');
 		const meter = check.getByTestId('mic-meter');
-		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await check.getByRole('button', { name: 'Check level of microphone' }).click();
 		await expect.poll(async () => Number(await meter.getAttribute('data-lit')), { timeout: 30_000 }).toBeGreaterThanOrEqual(8);
 		// A real stretch of playing before a pass: a quiet room passes anything.
 		await page.waitForTimeout(12_000);
 		await check.getByRole('button', { name: 'Stop microphone check' }).click();
-		await expect(check.getByTestId('mic-check-status')).toContainText('room above your loudest notes');
+		await expect(check.getByTestId('mic-check-status')).toHaveText('Good level.');
 		await expect(meter).toHaveAttribute('data-limit', 'false');
 	});
 
@@ -127,10 +128,10 @@ test.describe('microphone meter', () => {
 		await page.goto('/settings');
 
 		const check = page.getByTestId('mic-level-check');
-		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await check.getByRole('button', { name: 'Check level of microphone' }).click();
 		await expect(check.getByRole('button', { name: 'Stop microphone check' })).toBeVisible();
-		await page.getByRole('button', { name: 'Start speaker sound check' }).click();
-		await expect(check.getByRole('button', { name: 'Check microphone level' })).toBeVisible();
-		await expect(check.getByTestId('mic-check-status')).toBeEmpty();
+		await page.getByRole('button', { name: 'Calibrate speakers' }).click();
+		await expect(check.getByRole('button', { name: 'Check level of microphone' })).toBeVisible();
+		await expect(check.getByTestId('mic-check-status')).toHaveText('Play your loudest notes.');
 	});
 });

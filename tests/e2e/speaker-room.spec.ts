@@ -55,7 +55,7 @@ test('the Settings sound check reaches the speaker output before any music has p
 	await countSoundChecks(page);
 	await page.goto('/settings');
 	await page.getByRole('switch', { name: 'Speaker bleed reduction' }).click();
-	const check = page.getByRole('button', { name: 'Start speaker sound check' });
+	const check = page.getByRole('button', { name: 'Calibrate speakers' });
 	const master = page.getByRole('slider', { name: 'Master volume' });
 	await master.press('Home');
 	await check.click();
@@ -63,7 +63,7 @@ test('the Settings sound check reaches the speaker output before any music has p
 	expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBeNull();
 	await master.press('End');
 	await check.click();
-	await expect(page.getByText('Speaker calibration saved on this device.')).toBeVisible({timeout: 20_000});
+	await expect(page.getByText('Calibration complete.')).toBeVisible({timeout: 20_000});
 	const savedProfile = () => page.evaluate(() => localStorage.getItem('mankunku.speaker-room-profile.v1'));
 	const profile = await savedProfile();
 	expect(profile).toBeTruthy();
@@ -269,11 +269,11 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 		}
 		await page.goto('/settings');
 		await page.getByRole('switch', { name: 'Backing track', exact: true }).click();
-		const startCheck = page.getByRole('button', { name: 'Start speaker sound check' });
-		await expect(startCheck).toHaveAccessibleDescription(/six seconds of hiss/);
+		const startCheck = page.getByRole('button', { name: 'Calibrate speakers' });
+		await expect(startCheck).toHaveAccessibleDescription(/6-second hiss/);
 		expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBeNull();
 		await startCheck.click();
-		await expect(page.getByText('Speaker calibration saved on this device.')).toBeVisible({timeout: 20_000});
+		await expect(page.getByText('Calibration complete.')).toBeVisible({timeout: 20_000});
 		if (mode === 'ear-training') {
 			await page.goto('/ear-training');
 			await page.locator('[data-tour="play-button"]').click();
@@ -438,7 +438,7 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 			expect(JSON.parse(readFileSync(await cleared.path(), 'utf8')).examples).toEqual([]);
 			await page.goto('/settings');
 			await startCheck.click();
-			await expect(page.getByText('Speaker calibration saved on this device.')).toBeVisible({timeout: 20_000});
+			await expect(page.getByText('Calibration complete.')).toBeVisible({timeout: 20_000});
 			expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBe('2');
 			await page.evaluate(() => sessionStorage.setItem('micId', 'new-microphone'));
 			await page.goto('/ear-training');
@@ -487,7 +487,7 @@ for (const failure of ['unrelated microphone', 'stalled worklet'])
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/settings');
 		await page.getByRole('switch', { name: 'Speaker bleed reduction' }).click();
-		const startCheck = page.getByRole('button', { name: 'Start speaker sound check' });
+		const startCheck = page.getByRole('button', { name: 'Calibrate speakers' });
 		const trackState = () => page.evaluate(() =>
 			(window as unknown as { __mockMicTracks: MediaStreamTrack[] }).__mockMicTracks[0]?.readyState);
 		await startCheck.click();
@@ -495,7 +495,7 @@ for (const failure of ['unrelated microphone', 'stalled worklet'])
 		if (failure === 'unrelated microphone') {
 			await expect.poll(() => page.evaluate(() => sessionStorage.getItem('probeCount'))).toBe('1');
 		}
-		await page.getByRole('button', { name: 'Stop sound check' }).click();
+		await page.getByRole('button', { name: 'Stop speaker calibration' }).click();
 		if (failure === 'unrelated microphone') {
 			await expect.poll(() => page.evaluate(() => sessionStorage.getItem('probeEnded')), { timeout: 1500 }).toBe('true');
 		}
@@ -522,7 +522,7 @@ test('turning backing off releases the calibration microphone; a completed negat
 		(window as unknown as {__mockMicTracks: MediaStreamTrack[]}).__mockMicTracks.map(track => track.readyState));
 	await backing.click();
 	expect(await tracks()).toEqual([]);
-	const startCheck = page.getByRole('button', { name: 'Start speaker sound check' });
+	const startCheck = page.getByRole('button', { name: 'Calibrate speakers' });
 	await startCheck.click();
 	await expect.poll(tracks).toEqual(['live']);
 	await backing.click();

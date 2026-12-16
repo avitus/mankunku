@@ -150,7 +150,7 @@ Beside the status lamp on the ear-training and lick-practice screens there is a 
 
 If you spend more than a moment up there, the top lamp and a small lamp beside the meter turn red and a line appears: *Mic at its limit · Lower the input level or step back*. This matters more than it sounds. A microphone at its limit flattens everything you do above that level, and light tonguing is the first thing to go: two tongued notes can reach the app as one long one. Many built-in and webcam microphones turn themselves down when a horn is loud, so the signal is not distorted, just squashed. Step back, point the bell away from the microphone, or lower the input level in your computer's sound settings until the red lamp goes out. It clears on its own after about half a minute of playing with room above.
 
-The best time to set the level is before a session. **Settings → Rhythm & band → Microphone level** has the same meter, larger, with nothing else going on: press *Check microphone level*, play a few of your loudest notes, and stop. It tells you in a sentence whether the microphone has room above your playing or reached its limit. Adjust and check again until the top lamp stays dark.
+The best time to set the level is before a session. **Settings → Rhythm & band → Microphone level** shows a larger version of the meter. Press *Check level*, play a few of your loudest notes and press *Stop*. It tells you in a sentence whether the microphone has room above your playing or reached its limit. Adjust and check again until the top lamp stays dark.
 
 ### Notes read on a release
 

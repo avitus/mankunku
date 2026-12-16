@@ -163,6 +163,15 @@
 	.large .well { gap: 4px; padding: 7px 9px; border-radius: 5px; }
 	.large i { width: 7px; height: 22px; border-radius: 2px; }
 	.large .lamp { width: 10px; height: 10px; }
+	@container sound-checks (max-width: 305px) {
+		.large { gap: 7px; }
+		.large .well { gap: 3px; padding: 7px; }
+		.large i { width: 6px; }
+	}
+	@container sound-checks (max-width: 265px) {
+		.large .well { gap: 2px; padding: 6px; }
+		.large i { width: 4px; height: 19px; }
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.well, .lamp { transition: none; }
 	}

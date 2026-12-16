@@ -47,8 +47,7 @@ export function micCheckVerdict(state: Pick<InputCeiling, 'atLimit' | 'loudSecon
 }
 
 export const MIC_CHECK_MESSAGES: Record<MicCheckVerdict, string> = {
-	quiet: 'Not enough playing heard. Play a few of your loudest notes while the check runs.',
-	ok: 'Your microphone has room above your loudest notes.',
-	limit:
-		'Your microphone reached its limit. Lower the input level in your computer’s sound settings or step back, then check again.'
+	quiet: 'Too quiet. Try a louder note.',
+	ok: 'Good level.',
+	limit: 'Too loud. Step back or lower the gain.'
 };

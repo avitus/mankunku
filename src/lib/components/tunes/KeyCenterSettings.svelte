@@ -16,8 +16,8 @@
 		['staff-wash', 'Staff wash']
 	] as const;
 	const solos = [
-		['full-bar', 'Full bar'],
-		['top-strip', 'Top strip']
+		['top-strip', 'Top strip'],
+		['full-bar', 'Full bar']
 	] as const;
 </script>
 
@@ -245,11 +245,13 @@
 		}
 	}
 	@media (max-width: 440px) {
-		.hc-groups .hc-pair {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.hc-sample {
-			max-height: 110px;
-		}
+		.hc-groups { gap: 16px; }
+		.hc-option-name { font-size: 12px; }
+		.hc-center { font-size: 13px; }
+		.hc-sample { padding-block: 5px; }
+	}
+	@media (max-width: 359px) {
+		.hc-option-name { font-size: 11px; gap: 4px; padding: 9px 4px; }
+		.hc-option input { width: 13px; height: 13px; }
 	}
 </style>
