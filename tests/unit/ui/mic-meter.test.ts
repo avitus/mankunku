@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { MIC_SEGMENT_FLOORS, MIC_WARM_FROM, litSegments, micMeterText } from '$lib/ui/mic-meter';
+import {
+	MIC_SEGMENT_FLOORS, MIC_WARM_FROM, litSegments, micMeterText,
+	micCheckVerdict, MIC_CHECK_MIN_LOUD_SECONDS, MIC_CHECK_MESSAGES
+} from '$lib/ui/mic-meter';
 import { CEILING_PEAK } from '$lib/audio/input-ceiling';
 
 describe('the mic meter\'s twelve lamps', () => {
@@ -37,5 +40,28 @@ describe('the mic meter\'s twelve lamps', () => {
 		expect(micMeterText(-Infinity, false)).toBe('Microphone quiet');
 		expect(micMeterText(-10.2, false)).toBe('Microphone 10 decibels below its limit');
 		expect(micMeterText(-10.2, true)).toBe('Microphone at its limit');
+	});
+});
+
+describe('the Settings microphone check\'s verdict', () => {
+	const state = (loudSeconds: number, atLimit: boolean) => ({ atLimit, share: atLimit ? 0.5 : 0, loudSeconds, ceilingSeconds: atLimit ? 1 : 0 });
+
+	it('asks for playing when it has heard none', () => {
+		expect(micCheckVerdict(state(0, false))).toBe('quiet');
+		expect(micCheckVerdict(state(MIC_CHECK_MIN_LOUD_SECONDS - 0.1, false))).toBe('quiet');
+	});
+
+	it('passes a microphone with room above the playing', () => {
+		expect(micCheckVerdict(state(MIC_CHECK_MIN_LOUD_SECONDS, false))).toBe('ok');
+	});
+
+	it('calls the limit as soon as the monitor does, however little was played', () => {
+		expect(micCheckVerdict(state(0.4, true))).toBe('limit');
+	});
+
+	it('has a sentence for each', () => {
+		expect(MIC_CHECK_MESSAGES.quiet).toMatch(/loudest notes/);
+		expect(MIC_CHECK_MESSAGES.ok).toMatch(/room/);
+		expect(MIC_CHECK_MESSAGES.limit).toMatch(/limit/);
 	});
 });

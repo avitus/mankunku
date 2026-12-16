@@ -6661,3 +6661,13 @@ Andy: "update the node pins to 26.15.0", then, while the sandbox was running, "u
 - **Left for Andy.** (1) The PM2 daemon, `pm2-logrotate` and `mankunku-pilot.service` still run 26.5.1 in memory until they next restart. (2) `~/node-upgrade-26.15.0` on the server (462 MB) holds the rollback copy, the tarball and the pre-flight log; delete it when 26.15.0 has run long enough. (3) The next deploy reinstalls `shared/deps`: release.sh's marker says `v26.5.1`. (4) The memory figure in the docs. (5) Memverse's CircleCI MCP entry, unchanged from this morning.
 
 **Afterwards (same session).** The push of `f627be6e` put a merge conflict in PR #328 ("ci: run every job on a Gen2 resource class", `claude/circleci-generation-e9cc7c` → dev), opened at 18:39 UTC, four minutes before the push, and editing `.circleci/continue-config.yml`. My pre-push line printed "open PRs: 1" and nothing read it. The PR's own session merged dev at 18:44 (`4cec2cd5`, `[full e2e]`): four `cimg/node:26.15.0` images, fifteen `large.gen2` classes, no conflict markers, `circleci config validate` passes, GitHub reports it mergeable. Andy had asked me to resolve it; there was nothing left to push. That head's pipeline, started 18:44:31 UTC, is the first CircleCI run on the new Node image, and it is #328's to read.
+
+
+## 2026-12-15 — The microphone meter in Settings
+
+Andy: "Add the level meter to Settings."
+
+- **What it is.** Not part of the speaker sound check, which asks the player to stay quiet. Its own block under it in "Rhythm & band": Check microphone level, the large meter, and a sentence when it stops (room above, reached its limit, or not enough playing heard). `MicLevelCheck.svelte`, `audio/mic-level-watch.ts`, `micCheckVerdict` in `ui/mic-meter.ts`. The each-sample-once rule moved out of the pitch detector into `createFreshSampleReader` so both readers share it.
+- **One microphone at a time.** Starting either check stops the other; the microphone is released on stop, after a minute, and on leaving the page.
+- **MagicPath.** I opened the Settings design to keep the canvas in step and found it is a compiled build of the Svelte page, made by a script nobody kept. Cancelled the session untouched. The specimen design already shows the large meter.
+- **Checks.** Unit 10,387 passed; type check clean; browser tests listed in the commit.

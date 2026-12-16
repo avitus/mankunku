@@ -16,6 +16,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
 	createCeilingMonitor,
+	createFreshSampleReader,
 	CEILING_PEAK,
 	CEILING_ON_SECONDS,
 	CEILING_MEMORY_SECONDS
@@ -176,5 +177,40 @@ describe('the live level, for the meter', () => {
 		expect(after).toBeGreaterThan(20);
 		monitor.push(new Float32Array(10)); // less than a block
 		expect(monitor.blocks()).toBe(after);
+	});
+});
+
+describe('reading an analyser without counting a sample twice', () => {
+	// An analyser returns its newest window on every call and the calls
+	// overlap. The reader hands back only what arrived since the last one.
+	const window = (size: number) => Float32Array.from({ length: size }, (_, i) => i);
+
+	it('gives nothing on the first call and then the newest samples', () => {
+		const fresh = createFreshSampleReader(48000, 2048);
+		expect(fresh(window(2048), 1)).toBeNull();
+		const next = fresh(window(2048), 1.01)!; // 480 samples later
+		expect(next).toHaveLength(480);
+		expect(next[0]).toBe(2048 - 480);
+		expect(next[479]).toBe(2047);
+	});
+
+	it('gives the whole window, no more, after a stall longer than it', () => {
+		const fresh = createFreshSampleReader(48000, 2048);
+		fresh(window(2048), 1);
+		expect(fresh(window(2048), 3)).toHaveLength(2048);
+	});
+
+	it('gives nothing when no time has passed, or the clock went back', () => {
+		const fresh = createFreshSampleReader(48000, 2048);
+		fresh(window(2048), 1);
+		expect(fresh(window(2048), 1)).toBeNull();
+		expect(fresh(window(2048), 0.5)).toBeNull();
+	});
+
+	it('starts over after a restart', () => {
+		const fresh = createFreshSampleReader(48000, 2048);
+		fresh(window(2048), 1);
+		fresh.restart();
+		expect(fresh(window(2048), 5)).toBeNull();
 	});
 });

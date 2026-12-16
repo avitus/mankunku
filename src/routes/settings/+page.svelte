@@ -32,6 +32,7 @@
 	import KeyCenterSettings from '$lib/components/tunes/KeyCenterSettings.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
+	import MicLevelCheck from '$lib/components/practice/MicLevelCheck.svelte';
 	import VolumeDial from '$lib/components/console/VolumeDial.svelte';
 	import Knob from '$lib/components/console/Knob.svelte';
 	import RockerSwitch from '$lib/components/console/RockerSwitch.svelte';
@@ -656,6 +657,8 @@
 					</div>
 					<p class="sound-check-status" role="status">{roomMessage}</p>
 				</div>
+				<!-- One microphone on the page at a time: either check stops the other. -->
+				<MicLevelCheck busy={calibrating} onStart={() => cancelCalibration()} />
 			</StudioPanel>
 			<StudioPanel
 				id="settings-key-centers"

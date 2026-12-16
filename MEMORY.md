@@ -592,7 +592,7 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 
 ## The microphone meter (2026-12-14)
 
-- `MicMeter.svelte` + `MicLimitCaption.svelte` (components/practice), fed by `audio/input-ceiling.ts` through the pitch detector's `inputCeiling` option and the shared `audio/mic-input-state.svelte.ts`. In the Ear Training status strip and the lick-practice header. Not yet on tune practice or the Settings sound check.
+- `MicMeter.svelte` + `MicLimitCaption.svelte` (components/practice), fed by `audio/input-ceiling.ts` through the pitch detector's `inputCeiling` option and the shared `audio/mic-input-state.svelte.ts`. In the Ear Training status strip and the lick-practice header, and in Settings as its own check (`MicLevelCheck.svelte`, fed by `audio/mic-level-watch.ts`; 2026-12-15). Not yet on tune practice.
 - Designed first in MagicPath at Andy's request ("Mic Level · Studio Meter" on the Mankunku canvas, plus the Ear Training and Daily Practice designs); the Svelte port uses studio tokens, never the prototype's hex values. Keep the canvas in step when the app's layout changes.
 - The e2e mock microphone is a full-scale oscillator: the meter is red in every listening spec. That is expected.
 
@@ -614,3 +614,4 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **The production server is shared, and not only with Veetbot.** Veetbot runs from a Python venv and does not use `/usr/local/bin/node`. `mankunku-pilot.service` ("Mankunku restricted pilot", its own user, in no document here) does, as does the PM2 daemon. After a Node upgrade those and `pm2-logrotate` keep the old version until they restart; `/api/health` reports the app only. The box showed 16 GB of memory and a full 2 GB swap on 2026-12-15, where the docs say 4 GB.
 - **The test VM.** If `colima list` shows `mankunku-tests` stopped, start it with the README's command before any sandbox run: with the context missing the runner uses the default engine. Untagged images there are leftovers and can be pruned (`docker image prune -f` on that context: 2.9 GB free became 15.5); leave tagged images and the build cache.
 - **`circleci mcp tools` writes `mcp-tools.json` into the working directory.** Run exploratory CLI commands from the scratchpad.
+- The "Settings · Studio Desk" canvas design is not editable React: it embeds a compiled build of the Svelte Settings page (`SettingsNative.ts`, `DevBundle0-3.ts`, `mountDevPreview`). The script that built it is in no repository and no session record. Do not try to patch it by hand; rebuilding that pipeline is its own task.

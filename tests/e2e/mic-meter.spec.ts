@@ -85,4 +85,52 @@ test.describe('microphone meter', () => {
 		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 90_000 });
 		await expect(page.getByTestId('mic-limit-caption')).toContainText('Mic at its limit');
 	});
+	test('settings: the microphone check shows the level and says a full-scale microphone is at its limit', async ({ page }) => {
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page);
+		await page.goto('/settings');
+
+		const check = page.getByTestId('mic-level-check');
+		const meter = check.getByTestId('mic-meter');
+		const status = check.getByTestId('mic-check-status');
+		await expect(meter).toHaveAttribute('data-lit', '0');
+		await expect(status).toBeEmpty();
+
+		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await expect(meter).toHaveAttribute('data-limit', 'true', { timeout: 30_000 });
+		await check.getByRole('button', { name: 'Stop microphone check' }).click();
+		await expect(status).toContainText('reached its limit');
+		// The microphone is released and the meter falls quiet; the verdict stays.
+		await expect(meter).toHaveAttribute('data-lit', '0');
+		await expect(check.getByRole('button', { name: 'Check microphone level' })).toBeVisible();
+	});
+
+	test('settings: a microphone with room above it passes the check', async ({ page }) => {
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page, { pulsedMicrophone: true });
+		await page.goto('/settings');
+
+		const check = page.getByTestId('mic-level-check');
+		const meter = check.getByTestId('mic-meter');
+		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await expect.poll(async () => Number(await meter.getAttribute('data-lit')), { timeout: 30_000 }).toBeGreaterThanOrEqual(8);
+		// A real stretch of playing before a pass: a quiet room passes anything.
+		await page.waitForTimeout(12_000);
+		await check.getByRole('button', { name: 'Stop microphone check' }).click();
+		await expect(check.getByTestId('mic-check-status')).toContainText('room above your loudest notes');
+		await expect(meter).toHaveAttribute('data-limit', 'false');
+	});
+
+	test('settings: the speaker sound check and the microphone check never hold the microphone together', async ({ page }) => {
+		await seedStorage(page, { settings: { ...QUIET_BAND, backingTrackEnabled: true, backingTrackVolume: 0.25 }, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page);
+		await page.goto('/settings');
+
+		const check = page.getByTestId('mic-level-check');
+		await check.getByRole('button', { name: 'Check microphone level' }).click();
+		await expect(check.getByRole('button', { name: 'Stop microphone check' })).toBeVisible();
+		await page.getByRole('button', { name: 'Start speaker sound check' }).click();
+		await expect(check.getByRole('button', { name: 'Check microphone level' })).toBeVisible();
+		await expect(check.getByTestId('mic-check-status')).toBeEmpty();
+	});
 });

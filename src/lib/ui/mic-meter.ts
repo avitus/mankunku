@@ -1,3 +1,5 @@
+import type { InputCeiling } from '$lib/audio/input-ceiling';
+
 /**
  * The mic meter's lamps (components/practice/MicMeter.svelte): which light at
  * which level, and what the meter says to a screen reader. Pure, so the
@@ -28,3 +30,25 @@ export function micMeterText(levelDb: number, atLimit: boolean): string {
 	if (litSegments(levelDb) === 0) return 'Microphone quiet';
 	return `Microphone ${Math.round(-levelDb)} decibels below its limit`;
 }
+
+/** The Settings check wants this much playing before it calls a microphone fine. */
+export const MIC_CHECK_MIN_LOUD_SECONDS = 1;
+
+export type MicCheckVerdict = 'quiet' | 'ok' | 'limit';
+
+/**
+ * What the Settings microphone check found. The limit is called as soon as
+ * the monitor calls it; a pass needs a real stretch of playing first, since
+ * a quiet room passes any microphone.
+ */
+export function micCheckVerdict(state: Pick<InputCeiling, 'atLimit' | 'loudSeconds'>): MicCheckVerdict {
+	if (state.atLimit) return 'limit';
+	return state.loudSeconds >= MIC_CHECK_MIN_LOUD_SECONDS ? 'ok' : 'quiet';
+}
+
+export const MIC_CHECK_MESSAGES: Record<MicCheckVerdict, string> = {
+	quiet: 'Not enough playing heard. Play a few of your loudest notes while the check runs.',
+	ok: 'Your microphone has room above your loudest notes.',
+	limit:
+		'Your microphone reached its limit. Lower the input level in your computer’s sound settings or step back, then check again.'
+};

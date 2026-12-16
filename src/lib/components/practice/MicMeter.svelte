@@ -7,7 +7,7 @@
 	// 2026-12-14). It keeps its width in every state, so nothing beside it
 	// moves. The level is read on the meter's own animation frame; only the
 	// lamp count and the peak hold are state, so a steady level redraws nothing.
-	let { label = true }: { label?: boolean } = $props();
+	let { label = true, size = 'sm' }: { label?: boolean; size?: 'sm' | 'lg' } = $props();
 
 	/** How long the highest lamp of a phrase stays dimly lit. */
 	const HOLD_MS = 1200;
@@ -58,7 +58,7 @@
 	const spoken = $derived(micInput.atLimit ? micMeterText(0, true) : text);
 </script>
 
-<span class="meter" class:limit={micInput.atLimit} title={spoken} data-testid="mic-meter" data-lit={lit} data-limit={micInput.atLimit}>
+<span class="meter" class:large={size === 'lg'} class:limit={micInput.atLimit} title={spoken} data-testid="mic-meter" data-lit={lit} data-limit={micInput.atLimit}>
 	{#if label}<span class="label" aria-hidden="true">Mic</span>{/if}
 	<span
 		class="well"
@@ -158,6 +158,11 @@
 	.limit .label {
 		color: color-mix(in srgb, var(--meter-hot) 55%, var(--studio-text, var(--color-text)));
 	}
+	.large { gap: 12px; }
+	.large .label { font-size: 11px; }
+	.large .well { gap: 4px; padding: 7px 9px; border-radius: 5px; }
+	.large i { width: 7px; height: 22px; border-radius: 2px; }
+	.large .lamp { width: 10px; height: 10px; }
 	@media (prefers-reduced-motion: reduce) {
 		.well, .lamp { transition: none; }
 	}

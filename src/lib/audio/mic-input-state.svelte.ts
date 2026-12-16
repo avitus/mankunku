@@ -8,7 +8,7 @@
  * animation frame. Only `atLimit` is reactive; the level changes sixty times
  * a second and is read, not subscribed to.
  */
-import { createCeilingMonitor, type CeilingMonitor } from './input-ceiling';
+import { createCeilingMonitor, type CeilingMonitor, type InputCeiling } from './input-ceiling';
 
 export const micInput = $state({ atLimit: false });
 
@@ -35,6 +35,11 @@ export function micLevelDb(): number {
 /** Blocks the monitor has seen; unchanged between two reads means the stream has stopped. */
 export function micBlocks(): number {
 	return monitor ? monitor.blocks() : 0;
+}
+
+/** What the monitor has heard so far; null with no microphone yet. */
+export function micCeilingState(): InputCeiling | null {
+	return monitor ? monitor.state() : null;
 }
 
 /** Forget the last session's playing: a new practice session starts with a clear meter. */

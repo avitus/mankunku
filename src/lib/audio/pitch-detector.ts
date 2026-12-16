@@ -15,7 +15,7 @@ import {
 	type OctaveStabilizer,
 	type PitchReading
 } from './pitch-frame';
-import type { CeilingMonitor } from './input-ceiling';
+import { createFreshSampleReader, type CeilingMonitor } from './input-ceiling';
 import { resolveRepeatedOctaveAttacks } from './repeated-octave-attacks';
 
 export type { PitchReading } from './pitch-frame';
@@ -95,8 +95,8 @@ export async function createPitchDetector(
 	let recordingStartTime = 0;
 	let stabilizer: OctaveStabilizer = createOctaveStabilizer();
 	let pendingReset = false;
-	/** Context time of the last analysed frame, for `inputCeiling`; null before the first. */
-	let lastFrameTime: number | null = null;
+	/** Each sample to `inputCeiling` once, though the analyser's windows overlap. */
+	const freshSamples = createFreshSampleReader(sampleRate, bufferSize);
 
 	/**
 	 * One rAF tick: apply a queued stabilizer reset, analyse the analyser's
@@ -115,11 +115,8 @@ export async function createPitchDetector(
 		const now = analyser.context.currentTime;
 		const time = now - recordingStartTime;
 		if (options.inputCeiling) {
-			if (lastFrameTime !== null) {
-				const fresh = Math.min(bufferSize, Math.max(0, Math.round((now - lastFrameTime) * sampleRate)));
-				if (fresh > 0) options.inputCeiling.push(buffer.subarray(bufferSize - fresh));
-			}
-			lastFrameTime = now;
+			const fresh = freshSamples(buffer, now);
+			if (fresh) options.inputCeiling.push(fresh);
 		}
 
 		// `time` is read AFTER getFloatTimeDomainData, so the analyser's window
@@ -151,7 +148,7 @@ export async function createPitchDetector(
 			weakReadings.length = 0;
 			stabilizer.reset();
 			pendingReset = false;
-			lastFrameTime = null;
+			freshSamples.restart();
 			detect();
 		},
 		stop() {
