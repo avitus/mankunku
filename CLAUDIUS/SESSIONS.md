@@ -6738,3 +6738,14 @@ Andy: "Open a PR from dev to main, handle every review comment, merge when don[e
 - **The real-time job failed once on the final head.** `speaker-room.spec.ts`, lick practice in Chromium, three attempts on one node: calibration saved, first listen with a silent microphone window (`micRms` 0), the second timed out. With two workers in the sandbox the same assertion fails on main (b8d60459) 2 of 12 and on 42fa13ff 3 of 12, so it was there before. The failed job passed when run again on the same commit. Not fixed.
 - **Not covered.** No test simulates settings arriving mid-session; the instrument fixes are held by source checks.
 - **Merged and live.** Merge `8305b971`, 22:19 UTC; production reported it at 22:34 UTC (release `20261216-223152-8305b97`, Node 26.15.0), which includes the shared dependency reinstall.
+
+## 2026-12-16 — The frame-phase sweep, and what its first run held
+
+Andy asked whether the sweep was test-only (yes: one test file and two lines in `test-suites.yml`), then: "Ok, build it. Do not push anything to dev until the open PR has merged." Two PRs were open, #329 (the release, dev to main) and #328 (a CI branch into dev). I took "the open PR" to be #329 and said so.
+
+- **Built.** `tests/integration/pitch-replay-frame-phase.test.ts`: every corpus recording at phases 0, 147, 294, 441, 588, each on its own scoring path, compared with phase zero by notes and by score (notes hit and extras charged, or the recorder's edit count). A `KNOWN` table lists each take that differs, with its readings. The test fails when an entry changes or a new take appears.
+- **First run.** 26 of 64 scored takes read other notes at another phase; 11 lose a hit and one gains two. 10 of 14 recorder takes differ; 9 need more corrections elsewhere and none fewer.
+- **A mistake of mine in the first recorder version.** I cut the samples and left the times on the cut clock, which also moved the recorder's anchor. Kept the samples whole and moved the times instead. Two takes' counts changed and the other eight did not, so the finding is the recorder's and not my harness's.
+- **Phrases.** 39 of the 60 exports carry no `phrase`. I rebuilt it from the saved score's expected rows, which hold pitch, offset and duration. Two takes with no export are compared by notes alone.
+- **CI.** The file is on both lists in `test-suites.yml` and in `circleci-analysis-exclusions.test.ts`. 83 s in the sandbox.
+- **Held, then pushed.** Committed locally until #329 merged (2026-12-16 22:19 UTC). The release review had changed `settleBoundaryRuns` (a run that returns to the note it left is not settled) and `upperBandV` meanwhile. Rebased onto dev at 3fdf440a, both notes files kept both sides, and the sweep's table held without an edit. Whole suite on the rebased commit: 677 files, 10560 passed, 41 expected failures; svelte-check clean.

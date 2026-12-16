@@ -650,3 +650,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **`OCTAVE_UP_FUNDAMENTAL_FLOOR`** 0.0135 (pitch-frame.ts): both octave-up tests first ask mag(g) ≥ 0.0135 × (mag(2g) + mag(4g)). Backing-track energy at 1.5f over an empty f/2 had folded the Db to Db3 at 4 phases. Real locks ≥ 0.0169 (1480 frames), empty runs ≤ 0.0110 (15 frames), both corpora at five phases.
 - **Open (`it.fails`).** The take's Ab3 reads Ab4: odd rank 0.10–0.15 around 0.12, 3–4 of 9 frames flagged. A series-under-odd rule above 370 Hz (odd ≥ 0.09, rank ≥ 4) folds it at 63–67% and reaches Sonny Stitt - Indiana's A4 (33%) and Wail's first Ab (36%). Not shipped.
 - **Survey rule.** A segmenter or detector rule is surveyed at several frame phases, not only phase zero: the first form of `settleBoundaryRuns` was clean at phase zero and wrong on two other recordings at phases 245 and 490. Climb to Five (2026-11-25) read its C4 pair as one C3 at three of five phases until the floor.
+
+## The frame-phase sweep (2026-12-16)
+
+- **File.** `tests/integration/pitch-replay-frame-phase.test.ts`. Every corpus recording (64 scored, 14 recorder) at phases 0, 147, 294, 441, 588 samples, each on its own path; a reading is the notes' MIDI numbers plus hits and charged extras (or recorder edits). `KNOWN` lists every take that differs from phase zero, with each reading. On both lists in `.circleci/test-suites.yml`.
+- **Rule.** A detector or segmenter change must hold at five phases. When it moves a `KNOWN` entry, paste the received value from the failure and say in the commit which way it moved. Delete an entry when the take reads alike everywhere.
+- **First run.** 26 of 64 scored takes differ, 11 lose a hit, 1 gains (2026-10-03 Honeysuckle Rose: 2 of 5 at zero, 4 of 5 at 147). 10 of 14 recorder takes differ, 9 need more edits elsewhere, none fewer. Phase zero is the best phase nearly everywhere: the rules were fitted there.
+- **What it means for the app.** Ear-training rescore and the recorder replay from the first sample, so a saved take reproduces phase zero. Lick practice scores live frames: random phase on every take.
+- **Harness detail.** For the recorder, keep the PCM whole and shift the times (`transcribeTakeWithKey` reads samples under each reading); cutting the samples moves its anchor.
+- **Held push.** Andy, 2026-12-16: nothing to dev until the open PR (#329, the release) has merged. The sweep is committed locally on the worktree branch.

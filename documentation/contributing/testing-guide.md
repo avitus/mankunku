@@ -350,6 +350,17 @@ that gets blindly refreshed defeats the entire mechanism. See
   is a regression pin; so is anything a comment says "pins". Never delete one as
   redundant, and never delete an `it.fails` expected failure — it documents an open
   problem and flips to passing when the problem is fixed.
+- **A detector or segmenter change is checked at five frame phases.** The
+  detector takes a frame every 735 samples, and where the first one falls
+  against the playing is arbitrary. `tests/integration/pitch-replay-frame-phase.test.ts`
+  replays every corpus recording with 0, 147, 294, 441 and 588 samples dropped
+  before the first frame and compares the notes and the score with phase zero.
+  Its `KNOWN` table lists every take that reads otherwise at another phase. It is
+  a list of open faults: when your change moves an entry, paste the received
+  value from the failure over it and say in the commit which way it moved; when
+  a take starts to read alike at every phase, delete its entry. A rule surveyed
+  only at phase zero can be clean there and wrong elsewhere (the first form of
+  the 2026-12-16 boundary-run rule was, on two recordings).
 - **Every diagnosed take joins the corpus.** When a real recording is mis-scored,
   its WAV (and its diagnostic JSON, kept for provenance) go to
   `tests/fixtures/recordings/` and a test in `tests/integration/pitch-replay.test.ts`
