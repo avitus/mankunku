@@ -6722,3 +6722,19 @@ Andy sent a tenor Deep Practice take (export dated 2026-12-16 UTC): "I believe t
 - **Left open, pinned `it.fails`.** The Ab3 reads Ab4 on every frame. Its odd partials rank 0.10–0.15 around the 0.12 line and the vote never forms. A candidate rule folded it at 63–67% of its frames and also reached two recorder notes I could not show to be locks. One take is not enough to ship that.
 - **Verified in the sandbox.** Whole suite before the commit: 676 files, 10467 passed, 41 expected failures; svelte-check clean. Dev had moved by one commit (the lick-practice report); rebased, session-log conflict kept both entries, and the whole suite ran again on the rebased commit: 676 files, 10466 passed, 41 expected failures; svelte-check clean.
 - **Branch.** The worktree branch sat on main's merge commit again. Clean tree, so I moved it to `origin/dev` before touching anything.
+
+## 2026-12-16 — Release PR #329: instrument-aware detection, the microphone check, stored instruments
+
+Andy: "Open a PR from dev to main, handle every review comment, merge when don[e]."
+
+- **Opened as a draft, documented first.** 16 functions the release touches got docstrings before CodeRabbit saw it. #328 (CircleCI Gen2) targets dev and stayed out.
+- **Fixed from review.** `0a6a9308`: a stopped microphone check no longer asks for the microphone, and one whose meter cannot start releases it; lick practice keeps its detector's instrument. `ac9f8db7`: ear training and tune practice do the same. `d3468215`: record-a-lick transcribes under its detector's bands; lick practice's range gate follows its targets again. `42fa13ff`: the two new segmenter rules refuse more.
+- **My regression.** `0a6a9308` tied lick practice's range gate to the detector's instrument. The targets follow the instrument selected now, so after a soprano → tenor change mid-session correct low notes would have been dropped. The next full review caught it. It never left dev.
+- **My wrong claim.** I told CodeRabbit that ear training makes a new detector for every take. One detector serves the page visit. Corrected on the PR, then fixed.
+- **Two real segmenter defects, both in rules new to this release.** A held note bent to a rounding boundary and back was cut in three (63 · 61 · 63), and `dampsReed` could read its rebound from past a reading gap. Both reproduced red, both fixed by narrowing. The recorded takes are unchanged.
+- **Declined, my judgement and not Andy's ruling.** Settings with another saxophone arriving inside one open lick-practice window (main does the same); the rescan cost of boundary runs; the light-theme contrast of the listening mixer (the page is dark in both themes, 5.0:1 at least); a fixed 12 s wait in one test; the unlabelled raw notes in Diagnostics.
+- **Open for Andy.** `deploy/app/release.sh` installs into the one shared dependency folder in place. An install cut short leaves no release restartable until the next deploy finishes, and a surviving installer can write beside a retry. CodeRabbit rated it major at the end.
+- **Flaky, not from this release.** `record-lick.spec.ts:25` (even triplets) sometimes gets an extra note at the end of the take: 4 of 20 runs on main's code, 1 of 8 on this one. Not investigated.
+- **The real-time job failed once on the final head.** `speaker-room.spec.ts`, lick practice in Chromium, three attempts on one node: calibration saved, first listen with a silent microphone window (`micRms` 0), the second timed out. With two workers in the sandbox the same assertion fails on main (b8d60459) 2 of 12 and on 42fa13ff 3 of 12, so it was there before. The failed job passed when run again on the same commit. Not fixed.
+- **Not covered.** No test simulates settings arriving mid-session; the instrument fixes are held by source checks.
+- **Merged and live.** Merge `8305b971`, 22:19 UTC; production reported it at 22:34 UTC (release `20261216-223152-8305b97`, Node 26.15.0), which includes the shared dependency reinstall.
