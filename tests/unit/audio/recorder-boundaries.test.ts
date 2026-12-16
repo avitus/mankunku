@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { recorderBoundaries } from '$lib/audio/recorder-boundaries';
 import { quantizeRecorderRhythm } from '$lib/audio/recorder-rhythm';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -82,4 +82,41 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	// An attack starting from silence instead of continuing the waveform.
 	for (let i = 0; i < 220; i++) signal.samples[cut + gap + i] *= i / 220;
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);
+});
+
+describe('a missing packet on a held tone', () => {
+	const sampleRate = 44100;
+	const gap = 441;
+	const notes = [note(62, 0, 0.57), note(62, 0.57, 0.25)];
+	const frames = Array.from({ length: 50 }, (_, i) => ({ ...frame(62, i / 60), shapeBreak: 0.8 }));
+	const hz = 440 * 2 ** ((62 - 69) / 12);
+	const period = sampleRate / hz;
+	const tones = { pure: [1], reed: Array.from({ length: 12 }, (_, h) => 0.55 / (h + 1) ** 1.2) };
+	/** A D4 the stream cut at `cut`, then resumed `lost` samples further on, with `edge` shaping the level either side. */
+	function held(partials: number[], cut: number, lost = 0, edge: (distance: number) => number = () => 1) {
+		const samples = new Float32Array(sampleRate);
+		for (let i = 0; i < sampleRate; i++) {
+			if (i >= cut && i < cut + gap) continue;
+			const played = i < cut ? i : i - gap + lost;
+			const level = 0.2 * edge(i < cut ? cut - i : i - cut - gap);
+			for (const [h, a] of partials.entries()) samples[i] += level * a * Math.sin(2 * Math.PI * hz * (h + 1) * played / sampleRate + h);
+		}
+		return recorderBoundaries(notes, frames, 120, { samples, sampleRate, anchorOffset: 0 }).reasons[1];
+	}
+	/** Every fourth sample of one cycle, so the cut lands on the crossings too. */
+	const cuts = Array.from({ length: Math.ceil(period / 4) }, (_, i) => 22050 + 4 * i);
+
+	it.each(Object.entries(tones))('is recognised wherever in the cycle the %s tone is cut', (_, partials) => {
+		expect(cuts.filter(cut => held(partials, cut) !== 'sample discontinuity')).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed when the %s tone comes back elsewhere in its cycle', (_, partials) => {
+		const found = cuts.filter(cut => held(partials, cut, Math.round(period / 3)) === 'sample discontinuity');
+		expect(found).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed when the %s tone fades out and in around the gap', (_, partials) => {
+		const found = cuts.filter(cut => held(partials, cut, 0, d => Math.min(1, d / 441)) === 'sample discontinuity');
+		expect(found).toEqual([]);
+	});
 });

@@ -102,8 +102,11 @@ export function transcribeTakeWithKey({
 	const additions = recorderPassingNotes(segmented.notes, readings, weak, tempo);
 	const lastSegment = segmented.notes.at(-1);
 	// Tier deduplication can retain a nearby onset instead of the reset's
-	// timestamp. Use the segmenter's 75 ms same-pitch attack window.
-	const protectRepeat = !!lastSegment && lastSegment.midi === segmented.notes.at(-2)?.midi &&
+	// timestamp. Use the segmenter's 75 ms same-pitch attack window. A
+	// boundary already traced to lost samples is not a tongue: the gap breaks
+	// the waveform and the band level exactly as a reset does.
+	const protectRepeat = !!lastSegment && segmented.reasons.at(-1) !== 'sample discontinuity' &&
+		lastSegment.midi === segmented.notes.at(-2)?.midi &&
 		[...reedResets].some(time => Math.abs(time - lastSegment.onsetTime) <= 0.075);
 	const candidates = refineRecorderNotes(segmented, additions, protectRepeat);
 	const last = candidates.notes.at(-1);

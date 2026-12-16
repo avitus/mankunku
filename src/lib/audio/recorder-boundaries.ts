@@ -1,3 +1,4 @@
+import { midiToFrequency } from '$lib/music/intervals';
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from './pitch-frame';
 
@@ -17,23 +18,43 @@ export interface RecorderSignal {
 	anchorOffset: number;
 }
 
+/** How far the cycle after a missing packet may differ from the one before
+ * it, as a share of the tone's level. Neighbouring cycles of a held note are
+ * alike; a tone that resumes elsewhere in its cycle differs by its whole
+ * level and more. */
+const RESUME_DIFFERENCE = 0.35;
+/** Level of the half cycle at the cut against the two cycles at that edge.
+ * A fade or an attack is under it: the tone was not cut, it stopped. */
+const CUT_LEVEL = 0.5;
+
 /** A missing microphone packet can insert a short run of exact zeros. Only
- * identify a digital pause if both cut edges are loud and the waveform
- * resumes the value and slope it had immediately before the missing packet.
- * A fading release or a new attack fails that continuity check. */
-function hasMissingPacket(samples: Float32Array, start: number, end: number, sampleRate: number) {
+ * identify a digital pause if the tone ran at its level right up to both cut
+ * edges and, with the zeros taken out, its next cycle repeats the last one.
+ * A fading release or a new attack fails those checks. Both are read from
+ * the cycles around the cut and not from the two samples at it: until
+ * 2026-12-16 a cut near a zero crossing was never recognised. */
+function hasMissingPacket(samples: Float32Array, start: number, end: number, sampleRate: number, hz: number) {
+	const cycle = Math.round(sampleRate / hz);
+	const half = Math.round(cycle / 2);
+	const rms = (from: number, to: number) => {
+		let power = 0;
+		for (let i = from; i < to; i++) power += samples[i] ** 2;
+		return Math.sqrt(power / (to - from));
+	};
 	for (let i = start; i < end; i++) {
 		if (samples[i] !== 0) continue;
 		const left = i;
 		while (i < end && samples[i] === 0) i++;
 		const length = i - left;
-		if (length < 0.002 * sampleRate || length > 0.025 * sampleRate || i + 1 >= end) continue;
-		const last = samples[left - 1];
-		const first = samples[i];
-		const level = Math.min(Math.abs(last), Math.abs(first));
-		const slope = last - samples[left - 2];
-		if (level > 0.015 && Math.abs(first - last - slope) < level * 0.04 &&
-			Math.abs(samples[i + 1] - first - slope) < level * 0.08) return true;
+		if (length < 0.002 * sampleRate || length > 0.025 * sampleRate || i >= end) continue;
+		if (left < 2 * cycle || i + 2 * cycle > samples.length) continue;
+		const before = rms(left - 2 * cycle, left);
+		const after = rms(i, i + 2 * cycle);
+		if (Math.min(before, after) < 0.01 || rms(left - half, left) < CUT_LEVEL * before ||
+			rms(i, i + half) < CUT_LEVEL * after) continue;
+		let difference = 0;
+		for (let k = 0; k < cycle; k++) difference += (samples[i + k] - samples[left - cycle + k]) ** 2;
+		if (Math.sqrt(difference / cycle) <= RESUME_DIFFERENCE * Math.min(before, after)) return true;
 	}
 	return false;
 }
@@ -42,14 +63,14 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
  * disturbs pitch periodicity just like a tongue. Look for the two adjacent
  * curvature outliers of a waveform step, surrounded by a steady envelope.
  * Musical attacks and fades carry energy over many more samples. */
-function hasSampleDiscontinuity(signal: RecorderSignal, onset: number): boolean {
+function hasSampleDiscontinuity(signal: RecorderSignal, onset: number, hz: number): boolean {
 	const { samples, sampleRate, anchorOffset } = signal;
 	const center = Math.round((onset + anchorOffset) * sampleRate);
 	const radius = Math.round(0.08 * sampleRate);
 	const start = center - radius;
 	const end = center + radius;
 	if (start < 2 || end >= samples.length) return false;
-	if (hasMissingPacket(samples, Math.max(2, start - Math.round(sampleRate * 0.025)), end, sampleRate)) return true;
+	if (hasMissingPacket(samples, Math.max(2, start - Math.round(sampleRate * 0.025)), end, sampleRate, hz)) return true;
 	const curvature = (i: number) => Math.abs(samples[i] - 2 * samples[i - 1] + samples[i - 2]);
 	let peak = start;
 	for (let i = start + 1; i <= end; i++) {
@@ -135,7 +156,7 @@ export function recorderBoundaries(input: DetectedNote[], readings: PitchReading
 		// A tracked, continuously periodic tone through the boundary can be
 		// one note. Never make a gap, tongue disturbance, or energy stop
 		// optional solely because two adjacent notes share a pitch.
-		if (signal && near.every(f => f.r.midi === note.midi) && hasSampleDiscontinuity(signal, note.onsetTime)) {
+		if (signal && near.every(f => f.r.midi === note.midi) && hasSampleDiscontinuity(signal, note.onsetTime, midiToFrequency(note.midi + note.cents / 100))) {
 			// The exact sample discontinuity is positive evidence for a single
 			// note, even when its click happens to land on a legal grid slot.
 			skipCosts[i] = -0.12;

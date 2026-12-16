@@ -2940,9 +2940,13 @@ const TIMBRE_MAX_SWELL = 1.3;
  *      level, and rules 3 on are read there: a brighter level later in the
  *      window can belong to another touch.
  *   3. UPPER_MIN_SUSTAIN — the full-band level never falls: the lowest `rms`
- *      from the trough to the return and the `rms` at the return both hold
- *      this share of the level at the bright point before, and the tone
- *      does not come back more than TIMBRE_MAX_SWELL louder. A hairpin
+ *      from the trough to the end of the return's median and the `rms` at
+ *      the return both hold this share of the level at the bright point
+ *      before, and the tone does not come back more than TIMBRE_MAX_SWELL
+ *      louder. Until 2026-12-16 the lowest level was read only as far as the
+ *      return's middle reading, and a release passed for a return: a dropout
+ *      click, then the release click half a second later, 0.94 of the level
+ *      at the middle reading and 0.72 two readings on. A hairpin
  *      darkens and brightens because the whole note got quieter and louder;
  *      a tongue with a level dip is the envelope tier's, which takes this V
  *      as a corroborator (`dampsReed`, 2026-12-16 root-climb).
@@ -4148,11 +4152,14 @@ function findReArticulationsInSegment(
 
 			// The note held its level through the touch and came back no
 			// quieter and not swelling. The lowest level is read all the way
-			// from the trough to the return: a sag between the two is a note
-			// that did not hold, whatever both ends read.
+			// from the trough to the last reading the return was judged on: a
+			// sag between the two is a note that did not hold, whatever both
+			// ends read, and a level falling inside the return's own median is
+			// the note ending. The click of a release lights the upper band as
+			// a tone coming back does.
 			const preRms = around(levelRms, pre);
 			let troughRms = Infinity;
-			for (let k = from; k <= Math.max(to, ret); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
+			for (let k = from; k <= Math.max(to, ret + half); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
 			const sustain = preRms > 0 ? around(levelRms, ret) / preRms : 0;
 			if (
 				preRms <= 0 ||
