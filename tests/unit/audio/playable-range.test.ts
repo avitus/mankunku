@@ -247,4 +247,35 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
 		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
 	});
+
+	it('ear training scores, rescores and saves a take as the instrument its detector was made for', () => {
+		// The detector outlives a take, so one made for another instrument is
+		// replaced before the next take opens, and a take keeps its own.
+		const page = readFileSync('src/routes/ear-training/+page.svelte', 'utf8');
+		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
+		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
+		expect(page.includes('if (session.isDetecting && detectorInstrumentId !== getInstrumentId()) stopDetection();')).toBe(true);
+		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
+		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+		expect(page.includes('const instrumentForRescore = INSTRUMENTS[instrumentIdForSave];')).toBe(true);
+	});
+
+	it('tune practice scores a window as the instrument its detector was made for', () => {
+		const component = readFileSync('src/lib/components/tune-practice/TunePracticeSession.svelte', 'utf8');
+		expect(component.includes('lockBands: harmonicLockBandsFor(instrument)')).toBe(true);
+		expect(component.includes('detectorInstrument = instrument;')).toBe(true);
+		expect(calls(component)).toHaveLength(1);
+		expect(calls(component)[0]).toContain('instrument: detectorInstrument');
+	});
+
+	it.each(['src/routes/progress/+page.svelte', 'src/routes/diagnostics/+page.svelte'])(
+		'%s replays and names a take by a known instrument',
+		(path) => {
+			// A stored ID the app does not know makes the replay fall back to the
+			// default bands while the export names whatever is selected later.
+			const page = readFileSync(path, 'utf8');
+			expect(page).toMatch(/replayRecording\(full, ctx, getInstrumentId\(\)\)/);
+			expect(page).toMatch(/instrument: \{ id: getInstrumentId\(\), name:/);
+		}
+	);
 });

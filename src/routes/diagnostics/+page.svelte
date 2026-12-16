@@ -9,7 +9,7 @@
 	import { midiToDisplayName } from '$lib/music/notation';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { session } from '$lib/state/session.svelte';
-	import { getInstrument, settings } from '$lib/state/settings.svelte';
+	import { getInstrument, getInstrumentId } from '$lib/state/settings.svelte';
 	import {
 		getAllRecordingSummaries,
 		getRecordingFull,
@@ -169,7 +169,7 @@
 			localAudioUrl = URL.createObjectURL(full.blob);
 			audioUrl = localAudioUrl;
 			const ctx = isAudioInitialized() ? await getAudioContext() : undefined;
-			const replayed = await replayRecording(full, ctx, settings.instrumentId);
+			const replayed = await replayRecording(full, ctx, getInstrumentId());
 			if (requestId !== replayRequestId || expandedId !== id) return;
 			replay = { sessionId: id, ...replayed };
 		} catch (err) {
@@ -244,7 +244,7 @@
 		try {
 			const inst = getInstrument();
 			const payload = buildDiagnosticsPayload(rec, replay, {
-				instrument: { id: settings.instrumentId, name: inst.name, key: inst.key }
+				instrument: { id: getInstrumentId(), name: inst.name, key: inst.key }
 			});
 			const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
 			await triggerDownload(blob, fixtureName(rec).replace(/\.wav$/, '.json'));

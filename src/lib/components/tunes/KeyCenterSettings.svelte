@@ -246,12 +246,12 @@
 	}
 	@media (max-width: 440px) {
 		.hc-groups { gap: 16px; }
-		.hc-option-name { font-size: 12px; }
+		.hc-option-name { font-size: 0.75rem; }
 		.hc-center { font-size: 13px; }
 		.hc-sample { padding-block: 5px; }
 	}
 	@media (max-width: 359px) {
-		.hc-option-name { font-size: 11px; gap: 4px; padding: 9px 4px; }
+		.hc-option-name { font-size: 0.6875rem; gap: 4px; padding: 9px 4px; }
 		.hc-option input { width: 13px; height: 13px; }
 	}
 </style>
