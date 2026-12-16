@@ -8,7 +8,8 @@ const directories: string[] = [];
 afterEach(() => directories.splice(0).forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
 /** Exercise the real runner against a fake Docker daemon in a throwaway Git checkout. */
-function fixture(exitCode: number, { copyFailure = false, junit = false, missingEngine = false } = {}) {
+function fixture(exitCode: number, { copyFailure = false, junit = false, missingEngine = false,
+	failing = '', interruptBuild = false } = {}) {
 	const root = mkdtempSync(path.join(tmpdir(), 'sandbox-lifecycle-'));
 	directories.push(root);
 	mkdirSync(path.join(root, 'scripts'), { recursive: true });
@@ -32,6 +33,7 @@ const fs = require('node:fs');
 let args = process.argv.slice(2);
 if (args[0] === '--context') args = args.slice(2);
 fs.appendFileSync(process.env.CALL_LOG, JSON.stringify(args) + '\\n');
+if (args[0] === ${JSON.stringify(failing)}) process.exit(1);
 switch (args[0]) {
   case 'info': ${missingEngine ? 'process.exit(1);' : "console.log('linux');"} break;
   case 'build': {
@@ -39,6 +41,7 @@ switch (args[0]) {
     if (!fs.existsSync(snapshot + '/uncommitted.txt') || !fs.existsSync(snapshot + '/tests/unit/build/source.test.ts') || fs.existsSync(snapshot + '/deleted.txt') ||
         fs.existsSync(snapshot + '/.env.test') || fs.readFileSync(snapshot + '/.npmrc', 'utf8').includes('never-copy')) process.exit(99);
     fs.writeFileSync(args[args.indexOf('--iidfile') + 1], 'sha256:fixture');
+    ${interruptBuild ? "process.kill(process.ppid, 'SIGTERM'); setTimeout(() => {}, 30_000);" : ''}
     break;
   }
   case 'start': process.exit(${exitCode});
@@ -70,7 +73,7 @@ describe('Sandbox lifecycle', () => {
 		expect(create).not.toContain('--network=host');
 		expect(create).not.toContain('--publish');
 		expect(create.at(-1)).toBe('Two words | $(never-execute)');
-		expect(calls.slice(-4).map((args) => args[0])).toEqual(['stop', 'cp', 'cp', 'rm']);
+		expect(calls.slice(-5).map((args) => args[0])).toEqual(['stop', 'cp', 'cp', 'rm', 'image']);
 		const snapshot = calls.find((args) => args[0] === 'build')!.at(-1)!;
 		expect(existsSync(snapshot)).toBe(false);
 	});
@@ -79,6 +82,45 @@ describe('Sandbox lifecycle', () => {
 		expect(result.status).toBe(7);
 		expect(result.stderr).toContain('Artifact recovery failed; container retained');
 		expect(calls.some((args) => args[0] === 'rm')).toBe(false);
+		expect(calls.some((args) => args[0] === 'image')).toBe(false);
+	});
+	it('removes the image it built, and never by force', () => {
+		const { calls } = fixture(0);
+		expect(calls.at(-1)).toEqual(['image', 'rm', 'sha256:fixture']);
+	});
+	it('labels each build with its run, so two runs of one checkout never share an image', () => {
+		const { calls } = fixture(0);
+		const build = calls.find((args) => args[0] === 'build')!;
+		const create = calls.find((args) => args[0] === 'create')!;
+		const name = create[create.indexOf('--name') + 1];
+		expect(name).toMatch(/^mankunku-test-[0-9a-f-]{36}$/);
+		expect(build[build.indexOf('--label') + 1]).toBe(`mankunku-test-run=${name}`);
+	});
+	it('removes the image when its container could not be created', () => {
+		const { result, calls } = fixture(0, { failing: 'create' });
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('Could not create the test container.');
+		expect(calls.at(-1)).toEqual(['image', 'rm', 'sha256:fixture']);
+	});
+	it('removes an image whose build finished as the run was interrupted', () => {
+		const { result, calls } = fixture(0, { interruptBuild: true });
+		expect(result.status).toBe(143);
+		expect(calls.map((args) => args[0])).toEqual(['info', 'build', 'image']);
+	});
+	it('has no image to remove when the build fails', () => {
+		const { result, calls } = fixture(0, { failing: 'build' });
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('Sandbox image build failed.');
+		expect(calls.map((args) => args[0])).toEqual(['info', 'build']);
+	});
+	it('keeps the image while its container could not be removed', () => {
+		const { calls } = fixture(0, { failing: 'rm' });
+		expect(calls.at(-1)![0]).toBe('rm');
+	});
+	it.each([0, 7])('keeps test status %s and says so when the image could not be removed', (exitCode) => {
+		const { result } = fixture(exitCode, { failing: 'image' });
+		expect(result.status).toBe(exitCode);
+		expect(result.stderr).toContain('Sandbox image was not removed: sha256:fixture');
 	});
 	it('maps Smarter Testing output into the sandbox and copies it to the requested caller path', () => {
 		const { result, calls, root } = fixture(0, { junit: true });

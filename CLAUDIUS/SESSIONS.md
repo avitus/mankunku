@@ -6762,3 +6762,13 @@ Follow-up from release PR #329, where CodeRabbit rated it major. `release.sh` ra
 - **Real npm, in a container.** The production lockfile installs to 328 MB and its native module loads. With the release shell killed, npm kept its lock, the retry waited, and a process a package script left running did not hold the lock.
 - **First deploy.** It installs once even with an unchanged lockfile, because the old tree is not adopted: a rerun of an old pipeline brings the old script, which rebuilds `shared/deps` in place. The old tree goes when the last release using it is pruned.
 - **Not done.** Nothing was run on the server. Whether anything else there reads `shared/deps` (the `mankunku-pilot` service is not documented here) is worth a look before the old tree goes.
+
+## 2026-12-16 — Sandbox runs no longer leave their images behind
+
+Andy asked why a session had to pick between Docker hosts. The test VMs were full: every `npm run test:sandbox` / `test:e2e` run left one untagged image of about 4.7 GB (as listed; most layers are shared).
+
+- **Done.** `scripts/test-sandbox.mjs` removes the image it built once its container is gone, never by force. It keeps it when artifact recovery failed or the container could not be removed, and says so when the removal fails, without changing the test status.
+- **One image per run.** Two runs of an unchanged checkout could build the same image ID, so the first to finish might have removed it before the second created its container. Each build is now labelled with its run, which makes the IDs differ and leaves the layer cache alone.
+- **Checked on real engines.** Docker Desktop and a Colima VM: later runs still build from cache, two at once both pass, and SIGTERM during a run leaves no container or image. Eight of the new assertions failed on the old script.
+- **Still left behind.** A runner killed with SIGKILL, and runs from checkouts older than this change.
+- **Cleanup, on Andy's yes.** Deleted three stopped Colima VMs (`mankunku-musicality-tests`, `mankunku-ink-tests`, `veetbot-adr0317`), nine disks with no VM, and 186 untagged images. Colima's disks went from 273 to 108 GB.

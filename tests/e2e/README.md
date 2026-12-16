@@ -82,10 +82,14 @@ Open a saved report explicitly with:
 npm run test:e2e:report -- test-results/sandbox/<run-id>/playwright-report
 ```
 
-Containers are removed after artifact recovery. If copying fails, the stopped
-container is retained and its name is printed for `docker cp` recovery and
-`docker rm` cleanup. Docker image caches persist; periodically use your engine's
-normal cache management. Do not prune containers belonging to another session.
+Each run removes its container after artifact recovery, then the image it built.
+If copying fails, the stopped container is retained with its image, and its name
+is printed for `docker cp` recovery. Afterwards remove the container with
+`docker rm`, then the image, which
+`docker images -a --filter label=mankunku-test-run=<container name>` finds. A
+runner killed outright (`SIGKILL`) leaves both behind. The layer cache persists,
+so the next build stays fast; periodically use your engine's normal cache
+management. Do not prune containers or images belonging to another session.
 
 Direct host `npx playwright test` is blocked in `playwright.config.ts`, including
 headless runs and `CI=1`. A missing Docker engine fails with setup guidance and
