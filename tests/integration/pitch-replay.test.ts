@@ -5567,3 +5567,144 @@ for (const take of [
 		});
 	});
 }
+
+/**
+ * Root Climb, soprano, concert F, 100 BPM, backing on (2026-12-16 export,
+ * played 2026-12-15).
+ *
+ * F4 · Ab4 · Bb4 · Bb4 · C5 (written G · Bb · C · C · D), the Bbs swung
+ * eighths. Andy flagged "Articulation between C and C was missed". The app
+ * saved F4 · Ab4 · Bb4 · C5: one 0.62 s Bb, 4 of 5, 0.792 "good".
+ *
+ * The tongue is in the level. The first Bb sits at 0.20; from 1.83 s the
+ * sub-window floor falls to 0.58 of that for about 100 ms (the window level
+ * to 0.80), and the second Bb comes back at 1.77× the first and holds until
+ * the C. The envelope tier found that dip and its recovery and refused it,
+ * because a dip that recovers is also a breath pulse on a held note and none
+ * of its three corroborators moved: tongue noise 1.2× the run (it asks 2×),
+ * the fundamental 0.02 st (0.08), cycle shape 0.991 on a 0.99 tone.
+ *
+ * What the tongue did before it stopped the air is rest on the reed. The
+ * 1.5–5 kHz level (`upperRms`) starts down at 1.75 s, while the window level
+ * is still steady, reaches 10 dB under the note's bright level at the bottom
+ * of the dip and is back 11 dB above that 80 ms later, at the level it left,
+ * on a note now 1.7× louder. That is the 2026-12-12 damped-reed V, and the
+ * damped-reed tier refuses it by its own rule: the level dipped and came
+ * back swelling, and "a tongue with a level dip is the envelope tier's".
+ * Each tier held half the evidence, as the envelope and shape tiers did on
+ * 2026-09-18. `dampsReed` is the envelope tier's fourth corroborator; the
+ * ENV_DAMPED_DB block in note-segmenter.ts has the corpus margins.
+ *
+ * This export carries `upperRms` (it postdates 2026-12-12), so the saved
+ * readings show the fix too.
+ */
+describe('pitch replay regression: Root Climb — a tongued Bb pair whose dip only the upper partials corroborate (concert F, 2026-12-16)', () => {
+	const fixture = 'recordings/2026-12-16-root-climb';
+	const take = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = take.context;
+	const readings: PitchReading[] = take.detection.readings;
+	/** The score the app would save for these notes against the take's phrase. */
+	const score = (detected: DetectedNote[], scored: PitchReading[]) => runScorePipeline({
+		detected, readings: scored, phrase: take.phrase, tempo, transportSeconds, swing
+	}).chosen;
+	/** Amplitude ratio in decibels. */
+	const db = (x: number) => 20 * Math.log10(x);
+	/** Upper median of a list. */
+	const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+	/** Five of five, both Bbs, the repeat where the level comes back. */
+	function expectBothBbs(detected: DetectedNote[], articulationOnsets: number[], scored: PitchReading[]) {
+		expect(detected.map((n) => n.midi)).toEqual([65, 68, 70, 70, 72]);
+		expect(articulationOnsets).toHaveLength(1);
+		expect(articulationOnsets[0]).toBeCloseTo(1.93, 2);
+		expect(detected[3].onsetTime).toBeCloseTo(1.93, 2);
+		const result = score(detected, scored);
+		expect(result).toMatchObject({ notesHit: 5, extrasCharged: 0, pitchAccuracy: 1 });
+		expect(result.noteResults.some((nr) => nr.missed || nr.extra)).toBe(false);
+		expect(result.overall).toBeGreaterThan(0.9);
+	}
+
+	it('the app saved one long Bb4 (4 of 5, 0.792)', () => {
+		expect(take.flag.note).toMatch(/articulation between C and C was missed/i);
+		expect(take.context.instrument.id).toBe('soprano-sax');
+		expect(take.scoring.savedDetectedNotes.map((n: DetectedNote) => n.midi)).toEqual([65, 68, 70, 72]);
+		expect(take.scoring.savedDetectedNotes[2].duration).toBeCloseTo(0.617, 3);
+		expect(take.scoring.savedScore.notesHit).toBe(4);
+		expect(take.scoring.savedScore.noteResults[3].missed).toBe(true);
+		expect(take.scoring.savedScore.overall).toBeCloseTo(0.792, 3);
+	});
+
+	it('holds the evidence: a level dip that comes back louder, with no tongue noise, wobble or shape break', () => {
+		const bb = readings.filter((r) => !r.warmup && r.midi === 70);
+		/** The Bb's confident readings in [from, to) seconds. */
+		const at = (from: number, to: number) => bb.filter((r) => r.time >= from && r.time < to);
+		const before = at(1.69, 1.83);
+		const dip = at(1.83, 1.94);
+		const after = at(1.98, 2.06);
+		expect(before).toHaveLength(8);
+		expect(dip).toHaveLength(7);
+		expect(after.length).toBeGreaterThanOrEqual(4);
+		const level = median(before.map((r) => r.rms));
+		// The floor falls under the envelope tier's 0.72; the window level
+		// only to 0.80. No reading is lost.
+		expect(Math.min(...dip.map((r) => r.rmsMin!)) / level).toBeCloseTo(0.585, 2);
+		expect(Math.min(...dip.map((r) => r.rms)) / level).toBeCloseTo(0.80, 2);
+		const times = at(1.6, 2.11).map((r) => r.time);
+		expect(Math.max(...times.slice(1).map((t, i) => t - times[i]))).toBeLessThan(0.02);
+		// It comes back at 1.7× the first Bb and holds.
+		expect(median(after.map((r) => r.rms)) / level).toBeGreaterThan(1.7);
+		// None of the three corroborators the tier had: tongue noise under 2×
+		// the run, the fundamental inside 0.08 st, the cycle shape unbroken.
+		const runHf = median(bb.map((r) => r.hfRms!));
+		expect(Math.max(...dip.map((r) => r.hfRms!)) / runHf).toBeLessThan(1.3);
+		const pitch = median(before.map((r) => r.midiFloat));
+		expect(Math.max(...dip.map((r) => Math.abs(r.midiFloat - pitch)))).toBeLessThan(0.03);
+		expect(Math.min(...dip.map((r) => r.shapeBreak!))).toBeGreaterThan(0.99);
+	});
+
+	it('holds the evidence: the upper partials fall before the level does, 10 dB in all, and come back', () => {
+		const bb = readings.filter((r) => !r.warmup && r.midi === 70);
+		/** The Bb's confident readings in [from, to) seconds. */
+		const at = (from: number, to: number) => bb.filter((r) => r.time >= from && r.time < to);
+		/** Median 1.5–5 kHz level of the readings, in dB. */
+		const upper = (rs: PitchReading[]) => median(rs.map((r) => db(r.upperRms!)));
+		const bright = upper(at(1.6, 1.69));
+		const trough = Math.min(...at(1.83, 1.94).map((r) => db(r.upperRms!)));
+		// Already 5.9 dB down by 1.82 s, over five readings whose window level
+		// stays within 8% of the held note's.
+		const leadIn = at(1.75, 1.83);
+		const steady = median(at(1.6, 1.75).map((r) => r.rms));
+		expect(leadIn).toHaveLength(5);
+		expect(bright - db(leadIn[leadIn.length - 1].upperRms!)).toBeGreaterThan(5.5);
+		for (const r of leadIn) expect(Math.abs(r.rms / steady - 1)).toBeLessThan(0.08);
+		expect(bright - trough).toBeGreaterThan(10);
+		// Back where it was, not brighter: the swell did not make this.
+		const back = upper(at(1.96, 2.06));
+		expect(back - trough).toBeGreaterThan(10);
+		expect(Math.abs(back - bright)).toBeLessThan(1.5);
+	});
+
+	it('scores both Bbs from the saved readings', () => {
+		const { rawWorkletOnsets, weakReadings } = take.detection;
+		const { detected, articulationOnsets } = segmentPerformance({
+			readings, duration: take.audio.duration, workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets, weakReadings
+		});
+		expectBothBbs(detected, articulationOnsets, readings);
+		// The notes it already had are untouched.
+		const saved: DetectedNote[] = take.scoring.savedDetectedNotes;
+		expect(detected[0]).toEqual(saved[0]);
+		expect(detected[1]).toEqual(saved[1]);
+		expect(detected[2].onsetTime).toBe(saved[2].onsetTime);
+		expect(detected[4].midi).toBe(saved[3].midi);
+		expect(detected[4].onsetTime).toBe(saved[3].onsetTime);
+	});
+
+	it.each([false, true])('scores both Bbs from the WAV (live clock %s)', async (live) => {
+		const { trimmed, articulationOnsets, detected } = await replayEarTrainingTake(
+			`${fixture}.wav`, transportSeconds, tempo, { live, bleedOnsets: backingBleedOnsets }
+		);
+		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds + (live ? 4096 / 44100 : 0), 3);
+		expectBothBbs(detected, articulationOnsets, trimmed.readings);
+	});
+});

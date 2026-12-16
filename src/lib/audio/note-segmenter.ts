@@ -2188,7 +2188,7 @@ const HF_BLEED_SUPPRESS_AFTER = 0.28;
  * ENV_DIP_RATIO × the trailing local RMS level, recovering to
  * ENV_RECOVER_RATIO × that level within a few frames.
  *
- * Three corroborators keep it specific — a bare amplitude dip also matches a
+ * Four corroborators keep it specific — a bare amplitude dip also matches a
  * breath pulse or diaphragm wobble on a held note (the 2026-07-23 Blue Monk
  * held E contains a 42%/25 ms dip at ~4.0 s that must NOT split):
  *   - a broadband burst (hfRms ≥ ENV_HF_CORROBORATION × run median: tongue
@@ -2206,9 +2206,44 @@ const HF_BLEED_SUPPRESS_AFTER = 0.28;
  *     exists for tongues that leave no energy evidence. A breath pulse keeps
  *     the reed vibrating, so its shape does not move: the Blue Monk take's
  *     one uncorroborated dip (its opening G, 0.45 s into the recording)
- *     never reads below its 0.993 baseline.
+ *     never reads below its 0.993 baseline, OR
+ *   - a damped reed (`dampsReed`): the 1.5–5 kHz level (`upperRms`) falls
+ *     ENV_DAMPED_DB from where the note sat and comes back as far — the
+ *     damped-reed tier's V (see the UPPER_* block), on a note whose level
+ *     did dip. The 2026-12-16 "root-climb" Bb pair moved none of the three
+ *     gates above (tongue noise 1.16×, wobble 0.021 st, shape 0.991 on a
+ *     0.99 tone): the tongue rested on the reed, so the upper partials were
+ *     6 dB down before the level moved, then the floor fell to 0.58 of the
+ *     note for 100 ms and the repeat came back at 1.77×. The damped-reed
+ *     tier refuses that V by its own rule, a level that holds (here ×0.80
+ *     at the trough and ×1.77 at the return), and hands a tongue with a
+ *     level dip to this tier, so each held half the evidence. A breath
+ *     pulse darkens the tone with the level and far less: the Blue Monk G
+ *     falls as deep in level (floor 0.55) and 2.5 dB in the band.
  * A metronome click can fabricate the perturbation but never the dip
  * (clicks ADD energy), so the pass is click-immune by construction.
+ *
+ * ENV_DAMPED_DB, measured 2026-12-15 on every dip in both corpora that
+ * recovered and that the three older gates left uncorroborated (63
+ * ear-training and lick-practice WAVs on both time bases, with worklet
+ * onsets and with none, the saved readings of every export, and the 14
+ * recorder takes), as dB down / dB back:
+ *
+ *   root-climb tongued Bb4 .................. 9.9 / 10.9
+ *   Dexter Gordon's Bb3 (4.97 s) ............ 7.2 / 7.1
+ *   octave-flat-seven-drop D4 ............... 7.8 / 4.0
+ *   four-to-five final A, fading ............ 10.1 / 1.7
+ *   locrian-descent F3, fading .............. 9.2 / 2.5
+ *   every other one ......................... under 2 on the shallower side
+ *
+ * It sits between the tongue and Dexter Gordon's Bb3, which is also the
+ * deepest V the damped-reed tier must not split, and both sides are asked
+ * for because a fade goes down as far and never comes back. Only the
+ * root-climb dip changes, on every one of its variants. Tongues the older
+ * gates find read either way: 10.9 or more on both sides for the four whose
+ * floor fell under a third (2026-11-15, 2026-11-25), 6.6 and less on the
+ * rest, so the V is one tongue's signature and not a test every tongue
+ * passes.
  *
  * The Blue Monk take no longer depends on the corroborators: the replayed
  * corpus passes with them removed (2026-09-10). They are pinned by
@@ -2232,6 +2267,7 @@ const ENV_LOCAL_FRAMES = 8;
 const ENV_MIN_LEVEL = 0.03;
 const ENV_HF_CORROBORATION = 2.0;
 const ENV_PITCH_PERTURB = 0.08;
+const ENV_DAMPED_DB = 8.5;
 
 /**
  * High-frequency-transient re-articulation tier. The softest legato ("doodle")
@@ -2388,6 +2424,71 @@ function resetsReed(stable: PitchReading[], from: number, to: number): boolean {
 		if (before.length < ENV_LOCAL_FRAMES || median(before) < SHAPE_CLEAN_BASELINE) return false;
 	}
 	return bandFloorDips(stable, from, to) && bandFloorRecovers(stable, from, to);
+}
+
+/**
+ * How deep a V the 1.5–5 kHz level (`upperRms`) cuts at the dip span
+ * [from, to): `down`, the dB from the brightest level the note sat at in the
+ * UPPER_PRE_WINDOW before the span's darkest reading to that reading, and
+ * `back`, the dB from it up to the brightest level in the UPPER_POST_WINDOW
+ * after. Both bright levels are medians of UPPER_SMOOTH_FRAMES readings, the
+ * damped-reed tier's measure and its windows and guards, so a level the tone
+ * did not stay at does not count, and one that cannot be measured (the edge
+ * of the run, a reading with no band level) reads as no depth. Null when a
+ * span reading carries no band level: readings restored from pre-2026-12-12
+ * diagnostic JSON.
+ */
+function upperBandV(
+	stable: PitchReading[],
+	from: number,
+	to: number,
+	segStart: number
+): { down: number; back: number } | null {
+	let trough = -1;
+	for (let p = from; p < to; p++) {
+		const u = stable[p].upperRms;
+		if (u == null || u <= 0) return null;
+		if (trough === -1 || u < stable[trough].upperRms!) trough = p;
+	}
+	if (trough === -1) return null;
+	const half = (UPPER_SMOOTH_FRAMES - 1) / 2;
+	/** Median dB level of the UPPER_SMOOTH_FRAMES readings centred on `k`. */
+	const around = (k: number): number => {
+		if (k - half < 0 || k + half >= stable.length) return NaN;
+		const levels: number[] = [];
+		for (let q = k - half; q <= k + half; q++) {
+			const u = stable[q].upperRms;
+			if (u == null || u <= 0) return NaN;
+			levels.push(20 * Math.log10(u));
+		}
+		return median(levels);
+	};
+	const t = stable[trough].time;
+	let before = -Infinity;
+	let after = -Infinity;
+	for (let k = 0; k < stable.length; k++) {
+		const tk = stable[k].time;
+		if (tk > t + UPPER_POST_WINDOW) break;
+		if (tk >= segStart + SHAPE_EDGE_GUARD && tk >= t - UPPER_PRE_WINDOW && tk <= t - UPPER_GUARD) {
+			const level = around(k);
+			if (level > before) before = level;
+		} else if (tk >= t + UPPER_GUARD) {
+			const level = around(k);
+			if (level > after) after = level;
+		}
+	}
+	const floor = 20 * Math.log10(stable[trough].upperRms!);
+	return { down: before - floor, back: after - floor };
+}
+
+/**
+ * The envelope tier's fourth corroborator: the tongue rested on the reed.
+ * Across the dip span [from, to) the 1.5–5 kHz level falls ENV_DAMPED_DB
+ * from where the note sat and comes back as far (`upperBandV`).
+ */
+function dampsReed(stable: PitchReading[], from: number, to: number, segStart: number): boolean {
+	const v = upperBandV(stable, from, to, segStart);
+	return v !== null && v.down >= ENV_DAMPED_DB && v.back >= ENV_DAMPED_DB;
 }
 
 /**
@@ -2670,7 +2771,8 @@ const TIMBRE_MAX_SWELL = 1.3;
  *      this share of the level at the bright point before, and the tone
  *      does not come back more than TIMBRE_MAX_SWELL louder. A hairpin
  *      darkens and brightens because the whole note got quieter and louder;
- *      a tongue with a level dip is the envelope tier's.
+ *      a tongue with a level dip is the envelope tier's, which takes this V
+ *      as a corroborator (`dampsReed`, 2026-12-16 root-climb).
  * plus the shape tier's settle gate from the run start, no reading gap from
  * the bright point to the return (the gap tiers own that evidence), and it
  * defers to any onset within SHAPE_SETTLE_TIME either side. The onset is the
@@ -3437,8 +3539,9 @@ function findReArticulationsInSegment(
 
 			// Corroborator: tongue noise (hfRms burst over the run baseline),
 			// or a reed reset — a fundamental perturbation against the trailing
-			// local median, or a shallow waveform-shape break. A breath pulse on
-			// a held note has none of them.
+			// local median, or a shallow waveform-shape break — or a damped
+			// reed, the upper partials falling and coming back. A breath pulse
+			// on a held note has none of them.
 			let corroborated = false;
 			if (runHf > 0) {
 				for (let k = e; k < j && !corroborated; k++) {
@@ -3454,7 +3557,8 @@ function findReArticulationsInSegment(
 				}
 			}
 			const reedReset = (!corroborated || !!onReedReset) && resetsReed(stable, e, j);
-			if (!corroborated && !reedReset) {
+			const damped = !corroborated && !reedReset && dampsReed(stable, e, j, segStart);
+			if (!corroborated && !reedReset && !damped) {
 				e = j + 1;
 				continue;
 			}

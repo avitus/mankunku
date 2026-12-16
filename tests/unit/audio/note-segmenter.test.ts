@@ -969,6 +969,51 @@ describe('findReArticulations: envelope dip-recover tier', () => {
 	});
 
 	/**
+	 * `dipRun` with a 1.5–5 kHz level on every reading: −28 dB on the held
+	 * tone, `down` dB under that from two frames before the level dip to its
+	 * end (the tongue rests on the reed before it stops the air: the 2026-12-16
+	 * Root Climb Bb darkened 6 dB before its level moved), and `back` dB above
+	 * the trough from the recovery on.
+	 */
+	function dampedDipRun(down: number, back: number, opts: Parameters<typeof dipRun>[0] = { rebloom: true }): PitchReading[] {
+		return dipRun(opts).map((r, i) => {
+			const dark = i >= DIP[0] - 2 && i <= DIP[DIP.length - 1];
+			const after = i > DIP[DIP.length - 1];
+			return { ...r, upperRms: Math.pow(10, (-28 - (dark ? down : after ? down - back : 0)) / 20) };
+		});
+	}
+
+	it('splits a floor dip that recovers when the reed was damped — the upper partials fall and come back (2026-12-16 root-climb)', () => {
+		// 9.9 dB down and 11.5 back on the take; no tongue noise, no wobble,
+		// no shape break.
+		for (const opts of [{ rebloom: true }, {}]) {
+			const onsets = findReArticulations(dampedDipRun(10, 10, opts), [0.1]);
+			expect(onsets).toHaveLength(1);
+			expect(onsets[0]).toBeCloseTo(recovery - 0.02, 3);
+		}
+	});
+
+	it('does not credit a shallow V in the upper partials — a breath pulse darkens the tone with the level (Dexter Gordon\'s Bb3: 7.2 down, 7.1 back)', () => {
+		expect(findReArticulations(dampedDipRun(7.2, 7.1), [0.1])).toEqual([]);
+	});
+
+	it('does not credit upper partials that fall and stay down, or that only rise', () => {
+		// A tone that darkens and stays darker is a decay (2026-10-03
+		// four-to-five's final A: 10.1 dB down, 1.7 back).
+		expect(findReArticulations(dampedDipRun(10, 2), [0.1])).toEqual([]);
+		// A tone that brightens after the dip without having darkened into it
+		// is a swell.
+		expect(findReArticulations(dampedDipRun(2, 10), [0.1])).toEqual([]);
+	});
+
+	it('a damped reed needs the level dip: the same V on a level that holds is the damped-reed tier\'s, with its own depth', () => {
+		// No floor dip, level steady: the envelope tier has no span to
+		// corroborate, and 9.5 dB is under the damped-reed tier's 10.
+		const held = dampedDipRun(9.5, 9.5).map((r) => ({ ...r, rms: 0.1, rmsMin: 0.095 }));
+		expect(findReArticulations(held, [0.1])).toEqual([]);
+	});
+
+	/**
 	 * A tongued repeat that lands SOFTER than the note before it (2026-10-03
 	 * four-to-five: the second G came back at 0.897 of the first, a hair under
 	 * the 0.9 recovery ratio). Frames 30–33 are the stop: the window RMS sinks
