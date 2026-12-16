@@ -10,8 +10,6 @@
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
 	import MicLimitCaption from '$lib/components/practice/MicLimitCaption.svelte';
 	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
-	import ExtraDetections from '$lib/components/practice/ExtraDetections.svelte';
-	import { extraDetections, reportNoteName, type ExtraDetection } from '$lib/ui/extra-detections';
 	import KeyProgressRing from '$lib/components/lick-practice/KeyProgressRing.svelte';
 	import LickHeader from '$lib/components/lick-practice/LickHeader.svelte';
 	import SessionTimer from '$lib/components/lick-practice/SessionTimer.svelte';
@@ -178,8 +176,6 @@
 	const setupIsCurrent = (generation: number): boolean => !destroyed && generation === setupGeneration;
 	let currentBeat = $state(0);
 	let sessionReport: SessionReport | null = $state(null);
-	// Only the end screen needs this summary. Saved take detail uses the original score.
-	let sessionExtras: ExtraDetection[] = $state([]);
 	const useKeyMap = $derived.by(() => !!sessionReport && lickPractice.phase === 'complete' && !sessionReport.licks.some(lick => isTrickReportEntry(lick.lickId)));
 
 	// Reset-a-struggling-lick UI state on the final report. A low-scoring lick
@@ -1460,17 +1456,6 @@
 			if (window.finalPass) {
 				try {
 					recordKeyAttempt(score, window.sessionId);
-					if (windowItem.kind !== 'trick' && score.noteResults.some(r => r.extra)) {
-						const displayKey = concertKeyToWritten(window.key, instrument);
-						const mode = progressionMode(windowItem.progressionType ?? currentProgressionType);
-						const take = [windowItem.phraseName, keyLabel(displayKey, mode),
-							...(lickPractice.mode === 'single-lick' ? [`Round ${window.cycle}`] : [])].join(' · ');
-						sessionExtras.push(...extraDetections(score.noteResults, score.timing, (midi, offset) =>
-							reportNoteName(midi, offset, {
-								displayKey, mode, harmony: window.phrase.harmony,
-								transpositionSemitones: instrument.transpositionSemitones
-							}), take));
-					}
 					// The last window immediately builds the actual next stack.
 					// Earlier misses are visible while the remaining keys play.
 					if (usesDeepRetryQueue() && window.keyIndex < windowItem.keys.length - 1) {
@@ -1798,7 +1783,6 @@
 	 * field leaves the new session animating against the old session's ticks.
 	 */
 	function resetPageLocalSessionState(): void {
-		sessionExtras = [];
 		plannedKeysForLick = [];
 		precedingKey = null;
 		projectedRows = [];
@@ -2014,7 +1998,7 @@
 	{#if lickPractice.phase === 'complete' && sessionReport}
 		{#if useKeyMap}
 			{@const steps = getNextSteps(sessionReport, lickPracticeSessionLogId, completedRecommendationContext)}
-			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument} extras={sessionExtras}
+			<SessionKeyMap report={sessionReport} progress={lickPractice.progress} plan={lickPractice.plan} {instrument}
 				{steps}
 				onstart={handleStartNextStep} ondone={handleDone} onreset={handleReportReset} {confirmingResetId} {resetLickIds}>
 				{@render deepReportSummary(sessionReport)}
@@ -2046,7 +2030,6 @@
 		</div>
 
 		{@render deepReportSummary(sessionReport)}
-		<ExtraDetections extras={sessionExtras} />
 
 		<!-- Per-lick breakdown -->
 		{#each sessionReport.licks as lick}

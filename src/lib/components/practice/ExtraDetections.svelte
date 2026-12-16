@@ -10,7 +10,6 @@
 	<ul>
 		{#each items as item}
 			<li>
-				{#if item.take}<span class="take">{item.take}</span>{/if}
 				<b>{item.pitch}</b>
 				{#if item.seconds !== undefined}<span>{item.seconds.toFixed(2)}s</span>{/if}
 				<span class:counted={item.counted}>{item.counted ? 'Counted' : 'Ignored'}</span>
@@ -47,7 +46,6 @@
 	p, summary, .heading span, li span { color: var(--color-text-secondary); }
 	p { margin-top: 4px; }
 	li { margin-top: 6px; }
-	.take { flex: 1 1 12rem; overflow-wrap: anywhere; }
 	li span:last-child { margin-left: auto; }
 	.counted { color: var(--color-brass-soft); font-weight: 600; }
 	summary { cursor: pointer; padding: 8px 0 2px; }

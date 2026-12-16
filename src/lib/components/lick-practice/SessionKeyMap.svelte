@@ -1,7 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { ExtraDetection } from '$lib/ui/extra-detections';
-	import ExtraDetections from '$lib/components/practice/ExtraDetections.svelte';
 	import type { LickPracticePlanItem, LickPracticeProgress, LickReport, SessionReport } from '$lib/types/lick-practice';
 	import type { InstrumentConfig } from '$lib/types/instruments';
 	import type { PitchClass, Mode } from '$lib/types/music';
@@ -15,8 +13,7 @@
 	import { scoreToGrade } from '$lib/scoring/grades';
 
 	let { report, progress, plan, instrument, steps, onstart, ondone, onreset, confirmingResetId = null,
-		resetLickIds = [], extras = [], children }: {
-		extras?: ExtraDetection[];
+		resetLickIds = [], children }: {
 		report: SessionReport; progress: LickPracticeProgress; plan: readonly LickPracticePlanItem[];
 		instrument: InstrumentConfig; steps: NextStep[]; onstart: (action: NextStepAction) => void;
 		ondone: () => void; onreset: (id: string) => void; confirmingResetId?: string | null;
@@ -88,9 +85,6 @@
 		</div>
 	{:else}<div class="empty">No attempts recorded this session.<p>Start a new session to record your first take.</p></div>{/if}
 
-	{#if extras.length}
-		<div class="mt-4"><ExtraDetections {extras} /></div>
-	{/if}
 	{#if actions.length}
 		<section class="next-practice" aria-label="Further practice">
 			<div class="section-heading"><h2>Go deeper</h2><span>Choose your next focus</span></div>

@@ -6701,3 +6701,11 @@ Andy flagged a soprano ear-training take (export dated 2026-12-16 UTC): "Articul
 - **Old takes.** They stored none. They replay as the selected instrument, as before, and the export now says so: `context.instrumentSource` is `selected`, or `recording` when the take carried it.
 - **Tests first.** Nine unit tests red before the change (the save, the resolver, the payload, the replay's bands), green after. Browser tests: the saved take names the tenor in both ear training and lick practice, and a take seeded as soprano exports as soprano with the tenor selected.
 - **Not done.** The diagnostics page does not show which instrument it replayed a take as. The cloud copy of a recording carries no metadata, so this lives on the device that made the take.
+
+## 2026-12-15 — Extra detections off the lick-practice summary
+
+Andy: the list of extra notes on the end-of-session report is scrappy, most users won't be interested, and it only serves a diagnostic purpose. "Remove it from there."
+
+- **Done.** Removed from both forms of the report (the key map and the older card layout), with the page state that collected it and the take label only that list used. It had been there since 2026-12-13 (051e99d5).
+- **Kept.** The same list under a single take's note comparison on Progress and Diagnostics. Scoring is unchanged: a counted extra still costs pitch and rhythm.
+- **Checks.** Type check clean; 950 unit tests in lick-practice and ui; the focus-drill, Progress key-detail and Diagnostics browser specs in Chromium.

@@ -3,7 +3,7 @@ import type { Fraction } from '$lib/types/music';
 import { fractionToFloat } from '$lib/music/intervals';
 import { midiToDisplayName, resolveUseFlats, spellingContextAt, type SpellingContextArgs } from '$lib/music/notation';
 
-/** Use the same written register and spelling for the report and the saved take. */
+/** Use the same written register and spelling wherever a saved take is shown. */
 export function reportNoteName(midi: number, offset: Fraction, context: SpellingContextArgs): string {
 	const written = midi + (context.transpositionSemitones ?? 0);
 	const spelling = spellingContextAt({ ...context, offset: fractionToFloat(offset) });
@@ -14,7 +14,6 @@ export interface ExtraDetection {
 	pitch: string;
 	seconds?: number;
 	counted: boolean;
-	take?: string;
 }
 
 /** Preserve the saved decision. An extra's expected note is a placeholder,
@@ -22,8 +21,7 @@ export interface ExtraDetection {
 export function extraDetections(
 	results: readonly NoteResult[],
 	timing: TimingDiagnostics | undefined,
-	name: (midi: number, offset: Fraction) => string,
-	take?: string
+	name: (midi: number, offset: Fraction) => string
 ): ExtraDetection[] {
 	const extras: ExtraDetection[] = [];
 	let offset: Fraction = [0, 1];
@@ -36,8 +34,7 @@ export function extraDetections(
 			extras.push({
 				pitch: name(result.detected.midi, offset),
 				seconds: Number.isFinite(seconds) ? seconds : undefined,
-				counted: result.charged === true,
-				take
+				counted: result.charged === true
 			});
 		}
 	}
