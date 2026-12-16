@@ -1,29 +1,30 @@
 // @ts-nocheck — loaded directly by AudioWorkletGlobalScope.
 class RoomCalibrationCapture extends AudioWorkletProcessor {
-	constructor({ processorOptions: { start, frames } }) {
+	/** One message of three channels for the whole capture, or two when an `opening` is wanted early. */
+	constructor({ processorOptions: { start, frames, opening = 0 } }) {
 		super();
-		this.start = start;
-		this.frames = frames;
-		this.channels = Array.from({ length: 3 }, () => new Float32Array(frames));
+		this.parts = [];
+		for (const length of opening ? [opening, frames - opening] : [frames]) {
+			this.parts.push({ start, length, channels: Array.from({ length: 3 }, () => new Float32Array(length)) });
+			start += length;
+		}
 	}
 	process(inputs, outputs) {
-		if (!this.channels) return false;
 		const n = outputs[0][0].length;
-		const from = Math.max(0, this.start - currentFrame);
-		const to = Math.min(n, this.start + this.frames - currentFrame);
-		if (to > from) {
-			const sources = [inputs[0][0], inputs[1][0], inputs[1][1]];
-			for (let i = 0; i < 3; i++) {
-				if (sources[i])
-					this.channels[i].set(sources[i].subarray(from, to), currentFrame + from - this.start);
+		const sources = [inputs[0][0], inputs[1][0], inputs[1][1]];
+		while (this.parts.length > 0) {
+			const { start, length, channels } = this.parts[0];
+			const from = Math.max(0, start - currentFrame);
+			const to = Math.min(n, start + length - currentFrame);
+			if (to > from) {
+				for (let i = 0; i < 3; i++) {
+					if (sources[i]) channels[i].set(sources[i].subarray(from, to), currentFrame + from - start);
+				}
 			}
+			if (currentFrame + n < start + length) return true;
+			this.port.postMessage(channels, channels.map((x) => x.buffer));
+			this.parts.shift();
 		}
-		if (currentFrame + n < this.start + this.frames) return true;
-		this.port.postMessage(
-			this.channels,
-			this.channels.map((x) => x.buffer)
-		);
-		this.channels = null;
 		return false;
 	}
 }

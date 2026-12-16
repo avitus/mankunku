@@ -2,7 +2,7 @@ import type { MicCapture } from './capture';
 import { getMasterGain, getNativeAudioContext } from './audio-context';
 import { ownRoomGraph, roomChecks, roomInputs, setRoomActive } from './room-scoring-state.svelte';
 import { speakerJournalScope, speakerCaptureUntil, recordSpeakerCheck, type SpeakerCheck } from '$lib/diagnostics/speaker-checks';
-import type { RoomFilter, RoomSamples, RoomSession, RoomTimingCheck } from './room-filter';
+import { joinSamples, openingFrames, type RoomFilter, type RoomSamples, type RoomSession, type RoomTimingCheck } from './room-filter';
 import { loadWorklet } from './load-worklet';
 import { readProfile, restoreProfile, roomSetup, saveProfile } from './room-profile';
 
@@ -10,6 +10,8 @@ const duration = 5.6;
 const captureLead = 0.025;
 const verificationBudget = 0.4;
 const minimumListenCapture = 1;
+/** A running audio clock that has not moved for this long has stopped. */
+const stoppedClockSeconds = 2;
 interface Measurement {
 	timedOut?: boolean;
 	captureAudio?: boolean;
@@ -45,8 +47,37 @@ function probe(ctx: AudioContext): AudioBuffer {
 	return buffer;
 }
 
+/**
+ * Run `expire` when the audio clock reaches `deadline`, and return its cancel.
+ * A timer counts wall time, and the audio clock falls behind it whenever the
+ * computer cannot render in time: one timer for the whole interval ended checks
+ * up to 0.29 s early, out of the 0.4 s the verifier has (2026-12-16). So each
+ * timer only asks the audio clock again. A clock that has stopped for good, with
+ * no state change to say so, ends the wait too.
+ */
+function onAudioDeadline(ctx: AudioContext, deadline: number, expire: () => void): () => void {
+	let timer: ReturnType<typeof setTimeout>;
+	let seen = ctx.currentTime;
+	let movedAt = performance.now();
+	function arm(): void {
+		// At least one render period, so a clock that reads just short is not asked in a spin.
+		timer = setTimeout(ask, Math.max(0.005, deadline - ctx.currentTime) * 1000);
+	}
+	function ask(): void {
+		const now = ctx.currentTime;
+		if (now !== seen) {
+			seen = now;
+			movedAt = performance.now();
+		}
+		if (now >= deadline || performance.now() - movedAt >= stoppedClockSeconds * 1000) expire();
+		else arm();
+	}
+	arm();
+	return () => clearTimeout(timer);
+}
+
 /** Collect both speakers and the microphone over one exact audio-clock interval. */
-async function measure(
+export async function measure(
 	ctx: AudioContext,
 	mic: AudioNode,
 	master: AudioNode,
@@ -63,10 +94,10 @@ async function measure(
 		numberOfInputs: 2,
 		numberOfOutputs: 1,
 		outputChannelCount: [1],
-		processorOptions: { start, frames }
+		processorOptions: { start, frames, opening: filter ? openingFrames(filter, frames) : 0 }
 	});
 	let worker: Worker | undefined;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let cancelDeadline: (() => void) | undefined;
 	let interrupt: (() => void) | undefined;
 	try {
 		mic.connect(capture, 0, 0);
@@ -79,24 +110,37 @@ async function measure(
 			const verifier = new Worker(new URL('./room-calibration-worker.ts', import.meta.url), { type: 'module' });
 			worker = verifier;
 			let clip: RoomSamples | undefined;
+			/** Set once the first half of a Listen capture has gone to the verifier; holds it when the clip is wanted. */
+			let opening: { retained?: RoomSamples } | undefined;
 			verifier.onmessage = ({ data }) => {
 				if (data.error) reject(new Error(data.error));
 				else resolve(clip ? { ...data, samples: clip, captureAudio: true, captureUntil } : data);
 			};
 			verifier.onerror = (event) => reject(new Error(event.message || 'Room estimation worker failed'));
-			timer = setTimeout(() => {
+			cancelDeadline = onAudioDeadline(ctx, deadline, () => {
 				if (clip) resolve({ timedOut: true, samples: clip, captureAudio: true, captureUntil });
 				else reject(new Error('Room measurement timed out'));
-			}, Math.max(0, deadline - ctx.currentTime) * 1000);
+			});
 			capture.onprocessorerror = () => reject(new Error('Room capture processor failed'));
 			capture.port.onmessage = ({ data: [input, left, right] }) => {
 				try {
-					if (captureUntil > 0) clip = { mic: input, left, right, rate: ctx.sampleRate };
+					const part: RoomSamples = { mic: input, left, right, rate: ctx.sampleRate };
+					if (filter && !opening) {
+						// The verifier works on the first half while the rest is recorded.
+						opening = { retained: captureUntil > 0 ? part : undefined };
+						verifier.postMessage({ ...part, filter, session, opening: true }, opening.retained ? [] : [
+							input.buffer,
+							left.buffer,
+							right.buffer
+						]);
+						return;
+					}
+					if (opening?.retained) clip = joinSamples(opening.retained, part);
 					// A fresh capture needs time for this worker to finish as well as
 					// its own capture lead, acquisition and verification.
 					const freshRetryBudget = verificationBudget + captureLead + minimumListenCapture + verificationBudget;
 					const retryClosing = deadline - ctx.currentTime < freshRetryBudget;
-					verifier.postMessage({ mic: input, left, right, rate: ctx.sampleRate, filter, session, retryClosing, callerRetainedAudio: !!clip }, clip ? [] : [
+					verifier.postMessage({ ...part, filter, session, retryClosing, callerRetainedAudio: !!clip }, [
 						input.buffer,
 						left.buffer,
 						right.buffer
@@ -107,7 +151,7 @@ async function measure(
 			};
 		});
 	} finally {
-		clearTimeout(timer);
+		cancelDeadline?.();
 		if (interrupt) signal.removeEventListener('abort', interrupt);
 		worker?.terminate();
 		capture.port.close();

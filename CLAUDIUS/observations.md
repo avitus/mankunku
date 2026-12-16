@@ -3627,3 +3627,10 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The glide slivers cost nothing in scoring and I would leave them, except in the recorder.
 - The rhythm fit is a different kind of fault from the rest. Identical notes, onsets 10 ms apart, and the clock offset jumps by 64 ms. That is a fit with two nearly equal minima. It wants its own look, by someone holding `recorder-rhythm.ts` open, and I have not done that.
 - Lick practice could rescore from its microphone audio the way ear training does. It would not make the detector better. It would make a take's score the same every time it is replayed, and it would let a fix be checked against the take that prompted it, which today it cannot be: this session's Honeysuckle Rose could only be reproduced by guessing the phase.
+
+## 2026-12-16 — Two clocks, and a test room that drifted
+
+- The deadline was written on the audio clock, compared on the audio clock in every comment, and enforced by `setTimeout`. On a computer that keeps up the two agree to a millisecond, so nothing looks wrong. The gap between them is exactly the audio the computer failed to render, which is to say the check was shortest when it needed the most time.
+- The first fix was true and passed 36 of 36 on one machine. On a busier one 16 of 36 failed. I had called the cause found because I had a cause. The second machine was the test of that, and I nearly did not run it.
+- The second cause was visible in the code without a probe: a 2.4 s capture whose first half decides everything, and a verifier that sat idle until the last sample. Work that depends on half the data should start when half the data is there.
+- The last failure looked like a tolerance to widen: 85 ms where 80 was expected, allowed 5. Noise only cancels at the right sample, so the app's answer was right and the room was wrong. Taking the browser's stream out of the test room made every run read 3528 samples, and the assertion went from 5 ms to half a millisecond.

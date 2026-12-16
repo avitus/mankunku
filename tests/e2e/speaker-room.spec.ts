@@ -152,7 +152,8 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 				Worker.prototype.postMessage = function (message, options) {
 					if (message?.filter && message.mic instanceof Float32Array && !sessionStorage.getItem('quietListen')) {
 						message.mic.fill(0);
-						sessionStorage.setItem('quietListen', 'true');
+						// A capture arrives in two parts. Silence both.
+						if (!message.opening) sessionStorage.setItem('quietListen', 'true');
 					}
 					return Reflect.apply(post, this, [message, options]);
 				};
@@ -194,6 +195,18 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 				MediaDevices.prototype.getUserMedia = async () => {
 					const ctx = master.context as AudioContext;
 					const dest = ctx.createMediaStreamDestination();
+					const room = ctx.createGain();
+					room.connect(dest);
+					if (delayed) {
+						// The browser adds a few ms between a stream and its source node, and a
+						// different few each time one is opened: 76 to 85 ms was read for the
+						// 80 ms added below. Take the room straight, so that the delay is known.
+						ctx.createMediaStreamSource = (mediaStream) => {
+							const source = ctx.createGain();
+							room.connect(source);
+							return Object.assign(source, { mediaStream });
+						};
+					}
 					const track = dest.stream.getAudioTracks()[0];
 					Object.defineProperty(track, 'label', { value: 'Test room mic' });
 					const trackSettings = track.getSettings();
@@ -219,8 +232,8 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 							shelf.frequency.value = 1800;
 							shelf.gain.value = -9;
 							gain.connect(shelf);
-							shelf.connect(dest);
-						} else gain.connect(dest);
+							shelf.connect(room);
+						} else gain.connect(room);
 					}
 					const controls = window as unknown as { startBand: () => void; playNote: () => void };
 					function tone(hz: number, destination: AudioNode): void {
@@ -250,7 +263,7 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 						source.start();
 						tone(173, physicalMaster);
 					};
-					controls.playNote = () => tone(440, dest);
+					controls.playNote = () => tone(440, room);
 					return dest.stream;
 				};
 			},
@@ -366,8 +379,9 @@ for (const scenario of ['ear-training', 'lick-practice', 'delayed ear-training']
 			]);
 			const report = JSON.parse(readFileSync(await download.path(), 'utf8'));
 			const active = report.checks.find((row: { result: string }) => row.result === 'active');
-			expect(active.check.recoveredDelaySamples / active.rate).toBeCloseTo(0.08, 2);
-			expect(active.check.offset / active.rate).toBeCloseTo(0.08, 2);
+			// Within half a millisecond.
+			expect(active.check.recoveredDelaySamples / active.rate).toBeCloseTo(0.08, 3);
+			expect(active.check.offset / active.rate).toBeCloseTo(0.08, 3);
 			expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBe('1');
 			return;
 		}
