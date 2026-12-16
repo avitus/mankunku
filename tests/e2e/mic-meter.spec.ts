@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedStorage, seedOnboardedAnonymous, seedUserLicks, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples, audibleSample } from './fixtures/audio';
@@ -26,6 +26,12 @@ async function expectLimitPalette(meter: Locator): Promise<void> {
 	)).toEqual([...Array(11).fill('rgb(77, 219, 195)'), 'rgb(255, 98, 92)']);
 	await expect(meter.locator('.lamp')).toHaveCSS('background-color', 'rgb(255, 98, 92)');
 }
+
+/** The microphones the page asked for, and how many of them are still open. */
+const microphones = (page: Page) => page.evaluate(() => {
+	const probe = window as unknown as { __gumCount: number; __mockMicTracks: MediaStreamTrack[] };
+	return { asked: probe.__gumCount, open: probe.__mockMicTracks.filter((track) => track.readyState === 'live').length };
+});
 
 test.describe('microphone meter', () => {
 	test.beforeEach(({ browserName }) => {
@@ -151,5 +157,43 @@ test.describe('microphone meter', () => {
 		await page.getByRole('button', { name: 'Calibrate speakers' }).click();
 		await expect(check.getByRole('button', { name: 'Check level of microphone' })).toBeVisible();
 		await expect(check.getByTestId('mic-check-status')).toHaveText('Play your loudest notes.');
+	});
+
+	test('settings: a check stopped before the microphone opens never asks for it', async ({ page }) => {
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page, { countGetUserMediaCalls: true, trackMicrophoneStreams: true });
+		await page.goto('/settings');
+
+		const check = page.getByTestId('mic-level-check');
+		const button = check.getByRole('button', { name: 'Check level of microphone' });
+		await expect(button).toBeVisible();
+		// Start and stop in one task: the check is still loading its code.
+		await button.evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
+		// The next check opens the one microphone of the page.
+		await button.click();
+		await expect(check.getByTestId('mic-check-status')).not.toHaveText('Allow microphone access.', { timeout: 30_000 });
+		await expect(check.getByRole('button', { name: 'Stop microphone check' })).toBeVisible();
+		expect(await microphones(page)).toEqual({ asked: 1, open: 1 });
+	});
+
+	test('settings: the microphone is released when the meter cannot start', async ({ page }) => {
+		await seedStorage(page, { settings: QUIET_BAND, 'tour-state': TOUR_DISMISSED });
+		await installAudioMock(page, { countGetUserMediaCalls: true, trackMicrophoneStreams: true });
+		await page.goto('/settings');
+
+		const check = page.getByTestId('mic-level-check');
+		const button = check.getByRole('button', { name: 'Check level of microphone' });
+		await expect(button).toBeVisible();
+		await page.evaluate(() => {
+			// Refuse the level watch its first frame, after the microphone is open.
+			const schedule = window.requestAnimationFrame.bind(window);
+			window.requestAnimationFrame = (frame) => {
+				if (String(frame).includes('getFloatTimeDomainData')) throw new Error('no level watch');
+				return schedule(frame);
+			};
+		});
+		await button.click();
+		await expect(check.getByTestId('mic-check-status')).toHaveText('Microphone unavailable. Allow access and try again.', { timeout: 30_000 });
+		expect(await microphones(page)).toEqual({ asked: 1, open: 0 });
 	});
 });

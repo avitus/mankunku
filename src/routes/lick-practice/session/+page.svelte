@@ -88,6 +88,7 @@
 	import { session } from '$lib/state/session.svelte';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { settings, getInstrument, getInstrumentId } from '$lib/state/settings.svelte';
+	import { INSTRUMENTS } from '$lib/types/instruments';
 	import { setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { scoreFluency } from '$lib/scoring/fluency';
@@ -561,6 +562,7 @@
 	 */
 	async function ensurePitchDetector(generation: number): Promise<void> {
 		if (!pitchModule || !micCapture || pitchDetector) return;
+		const instrumentId = getInstrumentId();
 		const detector = await pitchModule.createPitchDetector(
 			micCapture.analyser,
 			() => {
@@ -568,7 +570,7 @@
 			},
 			{
 				inputCeiling: micCeilingMonitor(micCapture.analyser.context.sampleRate),
-				lockBands: harmonicLockBandsFor(instrument)
+				lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])
 			}
 		);
 		// Teardown during creation has already released the capture; a
@@ -576,6 +578,7 @@
 		// publish it (or read `micCapture.context` off a cleared capture).
 		if (!setupIsCurrent(generation) || !micCapture) return;
 		pitchDetector = detector;
+		detectorInstrumentId = instrumentId;
 		// Capture the mic-context time at the exact moment start() sets its
 		// internal recordingStartTime. PitchReading.time is always relative
 		// to that moment, so closeAndScoreWindow needs this to rebase
@@ -1371,7 +1374,7 @@
 			workletOnsets,
 			bleedOnsets,
 			weakReadings: rebasedWeak,
-			instrument
+			instrument: INSTRUMENTS[detectorInstrumentId]
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
@@ -1530,7 +1533,7 @@
 			const tempoForSave = lickPractice.currentTempo;
 			const swingForSave = effectiveSwing;
 			const metronomeForSave = settings.metronomeEnabled;
-			const instrumentIdForSave = getInstrumentId();
+			const instrumentIdForSave = detectorInstrumentId;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
 			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;
@@ -1627,6 +1630,11 @@
 
 	/** Pitch detector start time in mic context seconds (set once at session init). */
 	let sessionPitchStartMicTime = 0;
+	/**
+	 * The instrument the session's detector was made for. Its takes are scored and
+	 * saved as that one, though settings can arrive from the cloud meanwhile.
+	 */
+	let detectorInstrumentId = getInstrumentId();
 
 	/**
 	 * Build the single-key phrase for scoring — uses the same

@@ -182,6 +182,15 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
 		expect(detect(line([...c, ...twelfth, ...c])).map((n) => n.midi)).toEqual([60]);
 	});
 
+	it('folds a harmonic lock that sits on a boundary: settling moves the MIDI number, not the evidence', () => {
+		// The flag is read off the frame's spectrum at its measured frequency,
+		// which settling keeps. Dropped from the frames that change MIDI, the vote
+		// would lose them and the note would be saved an octave high.
+		const locked = line([...eb, 61.56, 61.44, 61.40, 61.55, 61.52, ...f]).map((r, i) =>
+			i >= eb.length && i < eb.length + 5 ? { ...r, octaveUp: true } : r);
+		expect(detect(locked).map((n) => n.midi)).toEqual([63, 49, 53]);
+	});
+
 	it('leaves a run that already holds one MIDI for three frames to the pitch-change rule', () => {
 		// 62 · 62 · 62 · 61 · 61: the D holds, so the split is the old rule's
 		// and the note's semitone is the vote's, as before.

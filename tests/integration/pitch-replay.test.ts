@@ -5947,14 +5947,17 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
  * path that listens to a player passes the bands; the blocks above replay
  * without them, as an export with no instrument would.
  *
- * Two things are held here over every take that names its instrument. The
+ * Two things are held here over every take whose export names an instrument.
+ * The name is a label, not a record: these exports were made before a take
+ * stored its instrument (`instrumentSource`), so it is the one selected when
+ * the take was exported. The
  * notes are the same with the bands as without, so no correction the corpus
  * relies on is lost. And no frame is flagged where the fold would leave the
  * horn: 12 takes lose such flags (attack and release frames; Blue Note
  * Step-Up's release-tail G3 on soprano, which the fixed band folded to G2,
  * goes from 15 flagged frames to 2).
  */
-describe('pitch replay: every take reads the same notes under its own instrument\'s lock bands (2026-12-16)', () => {
+describe('pitch replay: every take reads the same notes under the lock bands of the instrument its export names (2026-12-16)', () => {
 	const dir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'recordings');
 	const takes = readdirSync(dir)
 		.filter((name) => name.endsWith('.json') && existsSync(resolve(dir, name.replace(/\.json$/, '.wav'))))

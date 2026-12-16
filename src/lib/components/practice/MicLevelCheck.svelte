@@ -44,23 +44,30 @@
 		checking = true;
 		message = 'Allow microphone access.';
 		resetMicInput();
+		// Until the microphone is open, letting go means no longer asking for it.
+		const asking = new AbortController();
+		release = () => asking.abort();
 		try {
 			const [{ openMicrophone }, { watchMicLevel }] = await Promise.all([
 				import('$lib/audio/capture'), import('$lib/audio/mic-level-watch')
 			]);
-			const mic = await openMicrophone();
+			asking.signal.throwIfAborted();
+			const mic = await openMicrophone(asking.signal);
 			/** Disconnect and release the microphone this run opened. */
 			const close = () => {
 				mic.source.disconnect();
 				for (const track of mic.stream.getTracks()) track.stop();
 			};
 			if (mine !== run) { close(); return; }
+			release = close;
 			const unwatch = watchMicLevel(mic.analyser, micCeilingMonitor(mic.analyser.context.sampleRate));
 			const timer = setTimeout(() => { if (mine === run) stop(); }, AUTO_STOP_MS);
 			release = () => { clearTimeout(timer); unwatch(); close(); };
 			message = 'Listening. Play your loudest notes.';
 		} catch {
 			if (mine !== run) return;
+			release?.();
+			release = undefined;
 			checking = false;
 			message = 'Microphone unavailable. Allow access and try again.';
 		}

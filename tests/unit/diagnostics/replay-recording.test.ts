@@ -168,7 +168,8 @@ describe('the instrument a take is replayed as', () => {
 	});
 
 	it('uses the selected instrument\'s bands for a take that stored none', async () => {
-		await replayRecording(record({}), undefined, 'alto-sax');
+		const replay = await replayRecording(record({}), undefined, 'alto-sax');
+		expect(replay.instrument).toMatchObject({ id: 'alto-sax', source: 'selected' });
 		expect(lastBands().lockBands).toEqual(harmonicLockBandsFor(INSTRUMENTS['alto-sax']));
 	});
 

@@ -236,4 +236,15 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 	it.each(sites.filter((s) => RAW_ON_PURPOSE.includes(s.path)))('$path keeps every note', ({ call }) => {
 		expect(call).not.toMatch(/\binstrument\b/);
 	});
+
+	it('lick practice scores and saves a take as the instrument its detector was made for', () => {
+		// One detector runs for the whole session, so settings that arrive from
+		// the cloud meanwhile must not relabel takes it read under other bands.
+		const page = readFileSync('src/routes/lick-practice/session/+page.svelte', 'utf8');
+		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
+		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
+		expect(calls(page)).toHaveLength(1);
+		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
+		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+	});
 });

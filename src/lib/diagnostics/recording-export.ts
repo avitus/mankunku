@@ -58,6 +58,11 @@ export interface RecordingReplay {
 	 * recorded before 2026-09-17, which carry no capture timing.
 	 */
 	alignment: CaptureAlignment | null;
+	/**
+	 * The instrument whose harmonic-lock bands this replay used; null when none
+	 * was known. An export names this one, whatever is selected by then.
+	 */
+	instrument: PlayedInstrument | null;
 }
 
 /** What an admin reported when flagging a take as mis-scored. */
@@ -70,9 +75,8 @@ export interface ScoringFlag {
 
 export interface DiagnosticsExportOptions {
 	/**
-	 * The instrument selected now. The export names the take's own instrument
-	 * when the recording stored one (`recordingInstrument`), and this one,
-	 * marked `instrumentSource: 'selected'`, when it did not.
+	 * A label for the selected instrument, used only when the replay knew none
+	 * (`RecordingReplay.instrument`) and marked `instrumentSource: 'selected'`.
 	 */
 	instrument: { id: string; name: string; key: string };
 	/**
@@ -103,9 +107,9 @@ export interface DiagnosticsExport {
 		instrument: { id: string; name: string; key: string };
 		/**
 		 * `recording`: stored with the take. `selected`: the take stored none
-		 * (saved before 2026-12-16) and this is the instrument selected at
-		 * export, which may not be the one that played it. Absent on exports
-		 * made before that date, which are all `selected`.
+		 * (saved before 2026-12-16) and this is the instrument selected when it
+		 * was replayed, which may not be the one that played it. Absent on
+		 * exports made before that date, which are all `selected`.
 		 */
 		instrumentSource?: 'recording' | 'selected';
 		concertKey: string | null;
@@ -173,6 +177,13 @@ export async function loadScoringAudio(full: RecordingRecord, ctx?: BaseAudioCon
 	return { samples, sampleRate, toWav: () => new Blob([encodeWavMono16(samples, sampleRate)], { type: 'audio/wav' }) };
 }
 
+/** An instrument the app knows, and whether the take stored it or the selection supplied it. */
+export interface PlayedInstrument {
+	id: InstrumentId;
+	config: InstrumentConfig;
+	source: 'recording' | 'selected';
+}
+
 /**
  * The instrument a saved take belongs to: the one stored with it, else the
  * one selected now (`selectedId`), for takes saved before 2026-12-16. The ONE
@@ -183,7 +194,7 @@ export async function loadScoringAudio(full: RecordingRecord, ctx?: BaseAudioCon
 export function recordingInstrument(
 	metadata: Pick<RecordingMetadata, 'instrumentId'> | null | undefined,
 	selectedId: string | undefined
-): { id: InstrumentId; config: InstrumentConfig; source: 'recording' | 'selected' } | null {
+): PlayedInstrument | null {
 	const stored: string | undefined = metadata?.instrumentId;
 	if (stored !== undefined && isInstrumentId(stored)) {
 		return { id: stored, config: INSTRUMENTS[stored], source: 'recording' };
@@ -259,7 +270,8 @@ export async function replayRecording(
 		sampleRate: raw.sampleRate,
 		toWav: audio.toWav,
 		trimOffset: trimmed.offset,
-		alignment
+		alignment,
+		instrument
 	};
 }
 
@@ -270,7 +282,7 @@ export function buildDiagnosticsPayload(
 	opts: DiagnosticsExportOptions
 ): DiagnosticsExport {
 	const md = rec.metadata;
-	const played = recordingInstrument(md, undefined);
+	const played = replay.instrument;
 	return {
 		version: 1,
 		exportedAt: new Date().toISOString(),
@@ -287,7 +299,7 @@ export function buildDiagnosticsPayload(
 			instrument: played
 				? { id: played.id, name: played.config.name, key: played.config.key }
 				: { ...opts.instrument },
-			instrumentSource: played ? 'recording' : 'selected',
+			instrumentSource: played?.source ?? 'selected',
 			concertKey: md?.key ?? null,
 			tempo: md?.tempo ?? null,
 			swing: md?.swing ?? null,

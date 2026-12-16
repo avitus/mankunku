@@ -130,13 +130,16 @@ describe('buildDiagnosticsPayload', () => {
 			sampleRate: 44100,
 			trimOffset: 1.4666666666666668,
 			alignment: null,
+			instrument: recordingInstrument(null, INSTRUMENT.id),
 			...over
 		};
 	}
 
 	it('names the instrument the take was played on, not the one selected at export', () => {
 		const soprano = buildDiagnosticsPayload(
-			summary({ ...metadata(), instrumentId: 'soprano-sax' }), replay(), { instrument: INSTRUMENT }
+			summary({ ...metadata(), instrumentId: 'soprano-sax' }),
+			replay({ instrument: recordingInstrument({ instrumentId: 'soprano-sax' }, INSTRUMENT.id) }),
+			{ instrument: INSTRUMENT }
 		).context;
 		expect(soprano.instrument).toEqual({ id: 'soprano-sax', name: 'Soprano Saxophone', key: 'Bb' });
 		expect(soprano.instrumentSource).toBe('recording');
@@ -146,6 +149,19 @@ describe('buildDiagnosticsPayload', () => {
 		const legacy = buildDiagnosticsPayload(summary(), replay(), { instrument: INSTRUMENT }).context;
 		expect(legacy.instrument).toEqual(INSTRUMENT);
 		expect(legacy.instrumentSource).toBe('selected');
+	});
+
+	it('names the instrument the take was replayed as when the selection has changed since', () => {
+		const replayed = replay({ instrument: recordingInstrument(null, 'alto-sax') });
+		const { context } = buildDiagnosticsPayload(summary(), replayed, { instrument: INSTRUMENT });
+		expect(context.instrument).toEqual({ id: 'alto-sax', name: 'Alto Saxophone', key: 'Eb' });
+		expect(context.instrumentSource).toBe('selected');
+	});
+
+	it('falls back to the label the caller gives when the replay knew no instrument', () => {
+		const { context } = buildDiagnosticsPayload(summary(), replay({ instrument: null }), { instrument: INSTRUMENT });
+		expect(context.instrument).toEqual(INSTRUMENT);
+		expect(context.instrumentSource).toBe('selected');
 	});
 
 	it('describes the take in the replay frame: the stored transport stamp plus the trim', () => {
