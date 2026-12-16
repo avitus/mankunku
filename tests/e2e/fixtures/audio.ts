@@ -110,8 +110,8 @@ export async function installAudioMock(
 			const fixtureUint8 = new Uint8Array(fixtureBytes);
 			if (countCalls) (window as unknown as { __gumCount: number }).__gumCount = 0;
 
-			const probe = window as unknown as { __mockMicTracks: MediaStreamTrack[]; __mockMicPending: boolean; __releaseMockMic: () => void };
-			if (trackStreams) probe.__mockMicTracks = [];
+			const probe = window as unknown as { __mockMicTracks: MediaStreamTrack[]; __mockMicPeakLive: number; __mockMicPending: boolean; __releaseMockMic: () => void };
+			if (trackStreams) { probe.__mockMicTracks = []; probe.__mockMicPeakLive = 0; }
 			if (delayPermission) probe.__mockMicPending = false;
 
 			// ── getUserMedia stub ───────────────────────────────────────
@@ -123,6 +123,7 @@ export async function installAudioMock(
 			// and a pending macOS permission prompt froze the process's whole
 			// audio path for an evening (see the module comment) — and a
 			// rejected race leaves the request pending.
+			/** The page's microphone: a synthetic stream, never the machine's. */
 			const syntheticGetUserMedia = async (): Promise<MediaStream> => {
 				if (countCalls) (window as unknown as { __gumCount: number }).__gumCount++;
 				// Build a synthetic stream from an oscillator. This is enough
@@ -154,7 +155,12 @@ export async function installAudioMock(
 					source.connect(dest);
 				}
 				source.start();
-				if (trackStreams) probe.__mockMicTracks.push(...dest.stream.getTracks());
+				if (trackStreams) {
+					probe.__mockMicTracks.push(...dest.stream.getTracks());
+					// How many microphones the page holds at once, at most.
+					probe.__mockMicPeakLive = Math.max(probe.__mockMicPeakLive,
+						probe.__mockMicTracks.filter((track) => track.readyState === 'live').length);
+				}
 				if (delayPermission) await new Promise<void>(resolve => {
 					probe.__mockMicPending = true;
 					probe.__releaseMockMic = resolve;

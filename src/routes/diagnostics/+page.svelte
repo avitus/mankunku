@@ -21,6 +21,7 @@
 		buildDiagnosticsPayload,
 		loadScoringAudio,
 		fixtureBaseName,
+		recordingInstrument,
 		replayRecording,
 		triggerDownload,
 		type RecordingReplay
@@ -290,10 +291,11 @@
 		return `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} ms`;
 	}
 
-	function displayKey(concertKey: string | undefined): string {
+	/** A concert key as `instrument` reads it: the take's own where it stored one, else the selected one. */
+	function displayKey(concertKey: string | undefined, instrument = getInstrument()): string {
 		if (!concertKey) return '—';
 		try {
-			return concertKeyToWritten(concertKey as PitchClass, getInstrument());
+			return concertKeyToWritten(concertKey as PitchClass, instrument);
 		} catch {
 			return concertKey;
 		}
@@ -474,7 +476,7 @@
 									{md?.phraseName ?? 'Untitled recording'}
 								</span>
 								<span class="text-xs text-[var(--color-accent)] font-mono">
-									{displayKey(md?.key)}
+									{displayKey(md?.key, recordingInstrument(md, getInstrumentId())?.config)}
 								</span>
 							</div>
 							<div class="mt-1 text-xs text-[var(--color-text-secondary)] flex flex-wrap gap-x-3 gap-y-0.5">

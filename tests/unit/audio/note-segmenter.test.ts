@@ -140,6 +140,17 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
 		expect(detect(line([...eb, ...sag])).map((n) => n.midi)).toEqual([63]);
 	});
 
+	it('leaves a held note that bends to a boundary and comes back whole', () => {
+		// No attack, and the line returns to the note it left: a bend, where the
+		// slurred Db went on to another note.
+		const bend = [61.56, 61.44, 61.40, 61.55, 61.44, 61.52];
+		expect(detect(line([...eb, ...bend, ...eb])).map((n) => n.midi)).toEqual([63]);
+		// The frames on the way back up hold no pitch of their own.
+		expect(detect(line([...eb, ...bend.slice(0, 5), 62.2, 62.7, ...eb])).map((n) => n.midi)).toEqual([63]);
+		const c = Array.from({ length: 12 }, () => 60.1);
+		expect(detect(line([...c, ...bend, ...c])).map((n) => n.midi)).toEqual([60]);
+	});
+
 	it('asks three frames of the run, as a pitch change on one MIDI does', () => {
 		expect(detect(line([...eb, 61.56, 61.44, ...f])).map((n) => n.midi)).toEqual([63, 53]);
 	});
@@ -1110,6 +1121,31 @@ describe('findReArticulations: envelope dip-recover tier', () => {
 		// A tone that brightens after the dip without having darkened into it
 		// is a swell.
 		expect(findReArticulations(dampedDipRun(2, 10), [0.1])).toEqual([]);
+	});
+
+	it('does not take the upper partials from across a reading gap', () => {
+		/** The run with a 120 ms hole before frame `at` and every frame `bright` says at the held tone's level. */
+		const holed = (readings: PitchReading[], at: number, bright: (i: number) => boolean): PitchReading[] =>
+			readings.map((r, i) => ({
+				...r,
+				time: r.time + (i >= at ? 0.12 : 0),
+				upperRms: bright(i) ? Math.pow(10, -28 / 20) : r.upperRms
+			}));
+		/** Whether an onset sits where the envelope recovers, `shift` s later than in the whole run. */
+		const atRecovery = (readings: PitchReading[], shift = 0) =>
+			findReArticulations(readings, [0.1]).some((t) => Math.abs(t - (recovery + shift - 0.02)) < 0.03);
+		const last = DIP[DIP.length - 1];
+		// The tone stays dark after the dip and is bright again only past the hole.
+		const after = last + 8;
+		expect(atRecovery(holed(dampedDipRun(10, 2), after, (i) => i >= after))).toBe(false);
+		// The tone was bright only before the hole, and dark from there to the dip.
+		const before = DIP[0] - 8;
+		const dark = dampedDipRun(10, 10).map((r, i) =>
+			i >= before && i < DIP[0] ? { ...r, upperRms: Math.pow(10, -38 / 20) } : r
+		);
+		expect(atRecovery(holed(dark, before, () => false), 0.12)).toBe(false);
+		// The same hole clear of the tongue's own frames hides nothing.
+		expect(atRecovery(holed(dampedDipRun(10, 10), after, () => false))).toBe(true);
 	});
 
 	it('a damped reed needs the level dip: the same V on a level that holds is the damped-reed tier\'s, with its own depth', () => {

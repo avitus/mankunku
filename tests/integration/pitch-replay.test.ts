@@ -2211,10 +2211,10 @@ async function replayEarTrainingTake(
 	file: string,
 	transportSeconds: number,
 	tempo: number,
-	opts: { live?: boolean; bleedOnsets?: number[] } = {}
+	opts: { live?: boolean; bleedOnsets?: number[]; lockBands?: ReturnType<typeof harmonicLockBandsFor> } = {}
 ) {
 	const wav = loadWavFixture(file);
-	const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate));
+	const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate), { lockBands: opts.lockBands });
 	// `live` moves each frame from its window start to its window end, as the
 	// live detector stamps it, carrying `shapeBreakAt` and `brightnessLiftAt`
 	// with it.
@@ -5557,7 +5557,7 @@ for (const take of [
 		});
 
 		it('reads the Ab4 in its own octave from the WAV', async () => {
-			const { trimmed, detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { bleedOnsets: backingBleedOnsets });
+			const { trimmed, detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { bleedOnsets: backingBleedOnsets, lockBands: harmonicLockBandsFor(INSTRUMENTS['soprano-sax']) });
 			expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
 			const ab = trimmed.readings.filter((r) => r.frequency > 825 && r.frequency < 850);
 			expect(ab.filter((r) => r.octaveUp).length / ab.length).toBeGreaterThan(0.9);
@@ -5565,7 +5565,7 @@ for (const take of [
 		});
 
 		it('and on the live time base', async () => {
-			const { detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets });
+			const { detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets, lockBands: harmonicLockBandsFor(INSTRUMENTS['soprano-sax']) });
 			expectThePlayedNotes(detected);
 		});
 	});

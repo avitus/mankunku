@@ -161,6 +161,13 @@ test.describe('microphone meter', () => {
 		await expect(check.getByRole('button', { name: 'Stop microphone check' })).toBeVisible();
 		await page.getByRole('button', { name: 'Calibrate speakers' }).click();
 		await expect.poll(firstTrack).toBe('ended');
+		// The speaker check opens its own microphone, after the first is let go.
+		/** Microphones opened so far, and the most held at once. */
+		const microphonesHeld = () => page.evaluate(() => {
+			const probe = window as unknown as { __mockMicTracks: MediaStreamTrack[]; __mockMicPeakLive: number };
+			return { opened: probe.__mockMicTracks.length, peak: probe.__mockMicPeakLive };
+		});
+		await expect.poll(microphonesHeld, { timeout: 30_000 }).toEqual({ opened: 2, peak: 1 });
 		await expect(check.getByRole('button', { name: 'Check level of microphone' })).toBeVisible();
 		await expect(check.getByTestId('mic-check-status')).toHaveText('Play your loudest notes.');
 	});

@@ -1006,7 +1006,9 @@ function boundaryBelow(r: PitchReading): number | null {
  *     boundary is one note (`mergeSemitoneBoundaryFragments` joins those),
  *     and here the run is at least 1.35 st from the note it left;
  *   - neither semitone is an octave, a twelfth or two octaves from that
- *     note (`isBoundaryRunAfter`).
+ *     note (`isBoundaryRunAfter`);
+ *   - the next pitch held after it is not that note again: a held note bent
+ *     to the boundary and back with no attack is one note (`nextHeldMidi`).
  * The run takes the semitone FARTHER from that note. A frame after a slur
  * still holds the note it left, which pulls the reading towards it, so of
  * two sides within 0.15 st the far one is the less contaminated: the take's
@@ -1060,7 +1062,13 @@ function settleBoundaryRuns(readings: PitchReading[]): PitchReading[] {
 				if (readings[k].midi === low) sawLow = true;
 				else sawHigh = true;
 			}
-			if (j - i >= PITCH_CHANGE_MIN_HOLD && sawLow && sawHigh && !held) {
+			if (
+				j - i >= PITCH_CHANGE_MIN_HOLD &&
+				sawLow &&
+				sawHigh &&
+				!held &&
+				nextHeldMidi(readings, streak, j) !== stableMidi
+			) {
 				const settled: number = stableMidi > low ? low : low + 1;
 				if (out === readings) out = readings.slice();
 				for (let k = i; k < j; k++) {
@@ -1085,6 +1093,18 @@ function settleBoundaryRuns(readings: PitchReading[]): PitchReading[] {
 		i++;
 	}
 	return out;
+}
+
+/**
+ * The first MIDI held PITCH_CHANGE_MIN_HOLD frames in a row from reading
+ * `from` on, or null when none is. `streak` is how many frames in a row share
+ * each frame's MIDI.
+ */
+function nextHeldMidi(readings: PitchReading[], streak: number[], from: number): number | null {
+	for (let k = from; k < readings.length; k++) {
+		if (streak[k] >= PITCH_CHANGE_MIN_HOLD) return readings[k].midi;
+	}
+	return null;
 }
 
 /** Semitones from a note to its 2nd, 3rd and 4th harmonics. */
@@ -2581,7 +2601,9 @@ function resetsReed(stable: PitchReading[], from: number, to: number): boolean {
  * after. Both bright levels are medians of UPPER_SMOOTH_FRAMES readings, the
  * damped-reed tier's measure and its windows and guards, so a level the tone
  * did not stay at does not count, and one that cannot be measured (the edge
- * of the run, a reading with no band level) reads as no depth. Null when a
+ * of the run, a reading with no band level) reads as no depth. Only readings
+ * joined to the darkest one without a reading gap count, in the medians too:
+ * the tone past a gap is the gap tiers' evidence. Null when a
  * span reading carries no band level: readings restored from pre-2026-12-12
  * diagnostic JSON.
  */
@@ -2598,10 +2620,14 @@ function upperBandV(
 		if (trough === -1 || u < stable[trough].upperRms!) trough = p;
 	}
 	if (trough === -1) return null;
+	let first = trough;
+	while (first > 0 && stable[first].time - stable[first - 1].time < READING_GAP_SPLIT_THRESHOLD) first--;
+	let last = trough;
+	while (last + 1 < stable.length && stable[last + 1].time - stable[last].time < READING_GAP_SPLIT_THRESHOLD) last++;
 	const half = (UPPER_SMOOTH_FRAMES - 1) / 2;
 	/** Median dB level of the UPPER_SMOOTH_FRAMES readings centred on `k`. */
 	const around = (k: number): number => {
-		if (k - half < 0 || k + half >= stable.length) return NaN;
+		if (k - half < first || k + half > last) return NaN;
 		const levels: number[] = [];
 		for (let q = k - half; q <= k + half; q++) {
 			const u = stable[q].upperRms;
@@ -2613,7 +2639,7 @@ function upperBandV(
 	const t = stable[trough].time;
 	let before = -Infinity;
 	let after = -Infinity;
-	for (let k = 0; k < stable.length; k++) {
+	for (let k = first; k <= last; k++) {
 		const tk = stable[k].time;
 		if (tk > t + UPPER_POST_WINDOW) break;
 		if (tk >= segStart + SHAPE_EDGE_GUARD && tk >= t - UPPER_PRE_WINDOW && tk <= t - UPPER_GUARD) {

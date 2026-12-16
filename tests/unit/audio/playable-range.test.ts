@@ -254,6 +254,7 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 	it('record-a-lick transcribes a take under the bands its detector listened with', () => {
 		const page = readFileSync('src/routes/licks/record/+page.svelte', 'utf8');
 		expect(page.match(/harmonicLockBandsFor\(/g)).toHaveLength(1);
+		expect(page).toContain('{ lockBands: takeLockBands }');
 		expect(page).toContain('analysis.signal, takeLockBands)');
 	});
 
