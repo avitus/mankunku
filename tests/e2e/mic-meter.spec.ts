@@ -148,13 +148,19 @@ test.describe('microphone meter', () => {
 
 	test('settings: the speaker sound check and the microphone check never hold the microphone together', async ({ page }) => {
 		await seedStorage(page, { settings: { ...QUIET_BAND, backingTrackEnabled: true, backingTrackVolume: 0.25 }, 'tour-state': TOUR_DISMISSED });
-		await installAudioMock(page);
+		await installAudioMock(page, { trackMicrophoneStreams: true });
 		await page.goto('/settings');
 
 		const check = page.getByTestId('mic-level-check');
 		await check.getByRole('button', { name: 'Check level of microphone' }).click();
+		/** State of the first microphone track the page opened. */
+		const firstTrack = () => page.evaluate(() =>
+			(window as unknown as { __mockMicTracks: MediaStreamTrack[] }).__mockMicTracks[0]?.readyState);
+		// The button turns to Stop before the microphone opens: wait for a live one.
+		await expect.poll(firstTrack, { timeout: 30_000 }).toBe('live');
 		await expect(check.getByRole('button', { name: 'Stop microphone check' })).toBeVisible();
 		await page.getByRole('button', { name: 'Calibrate speakers' }).click();
+		await expect.poll(firstTrack).toBe('ended');
 		await expect(check.getByRole('button', { name: 'Check level of microphone' })).toBeVisible();
 		await expect(check.getByTestId('mic-check-status')).toHaveText('Play your loudest notes.');
 	});

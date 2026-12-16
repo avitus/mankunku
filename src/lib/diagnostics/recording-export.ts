@@ -208,8 +208,9 @@ export function recordingInstrument(
 /**
  * Replay a saved recording's blob through the current detector and
  * segmenter, framed and bleed-matched the way its own scoring path did, weak
- * readings included — so the result reproduces the saved score instead of
- * disagreeing with it. `ctx` is the shared AudioContext when the app has one;
+ * readings included. One difference is on purpose: a note under the
+ * instrument's floor stays in this list as evidence, where the scorer drops
+ * it. The notes that were scored are the export's `savedDetectedNotes`. `ctx` is the shared AudioContext when the app has one;
  * otherwise the replay decodes through a context of its own.
  * `selectedInstrumentId` is the instrument selected now, used only for a take
  * that stored none.

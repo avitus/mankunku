@@ -237,15 +237,24 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 		expect(call).not.toMatch(/\binstrument\b/);
 	});
 
-	it('lick practice scores and saves a take as the instrument its detector was made for', () => {
+	it('lick practice saves the instrument its detector was made for, and drops notes by the one its targets are placed on', () => {
 		// One detector runs for the whole session, so settings that arrive from
 		// the cloud meanwhile must not relabel takes it read under other bands.
+		// The targets do follow them (`buildPhraseFor`): a soprano's floor over a
+		// tenor's line would drop correct low notes.
 		const page = readFileSync('src/routes/lick-practice/session/+page.svelte', 'utf8');
 		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
 		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
 		expect(calls(page)).toHaveLength(1);
-		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
+		expect(page.includes('const instrument = $derived(getInstrument());')).toBe(true);
+		expect(calls(page)[0]).toMatch(/\binstrument$/m);
 		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+	});
+
+	it('record-a-lick transcribes a take under the bands its detector listened with', () => {
+		const page = readFileSync('src/routes/licks/record/+page.svelte', 'utf8');
+		expect(page.match(/harmonicLockBandsFor\(/g)).toHaveLength(1);
+		expect(page).toContain('analysis.signal, takeLockBands)');
 	});
 
 	it('ear training scores, rescores and saves a take as the instrument its detector was made for', () => {

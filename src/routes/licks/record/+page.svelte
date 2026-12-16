@@ -46,6 +46,8 @@
 	// Audio handles
 	let micCapture: MicCapture | null = null;
 	let pitchDetector: PitchDetectorHandle | null = null;
+	/** The bands this take's detector listens with; its transcription replays the samples under the same ones. */
+	let takeLockBands: ReturnType<typeof harmonicLockBandsFor> | undefined;
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let metronomeModule: typeof import('$lib/audio/metronome') | null = null;
 
@@ -350,6 +352,7 @@
 			// Start the pitch detector for the whole session — it must already be
 			// running at the entrance, or an on-the-downbeat attack loses its
 			// first analyser window to warmup.
+			takeLockBands = harmonicLockBandsFor(instrument);
 			pitchDetector = await pitchModule.createPitchDetector(
 				micCapture!.analyser,
 				(reading) => {
@@ -366,7 +369,7 @@
 						currentPitchMidi = null;
 					}
 				},
-				{ lockBands: harmonicLockBandsFor(instrument) }
+				{ lockBands: takeLockBands }
 			);
 			if (!isCurrent()) { pitchDetector.stop(); pitchDetector = null; return; }
 			pitchDetector.start();
@@ -476,7 +479,7 @@
 			originalAudio = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
 			analysis = new AbortController();
 			try {
-				result = await transcribeCapturedTake(pcm, anchorContextTime, tempo, analysis.signal, harmonicLockBandsFor(instrument));
+				result = await transcribeCapturedTake(pcm, anchorContextTime, tempo, analysis.signal, takeLockBands);
 			} catch (error) {
 				if (!destroyed && thisRun === run) console.warn('Sample replay unavailable; using live pitch readings', error);
 			} finally { analysis = null; }

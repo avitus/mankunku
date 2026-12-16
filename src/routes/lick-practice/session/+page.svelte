@@ -1374,7 +1374,9 @@
 			workletOnsets,
 			bleedOnsets,
 			weakReadings: rebasedWeak,
-			instrument: INSTRUMENTS[detectorInstrumentId]
+			// The one `getPhraseFor` placed the target for, which follows settings
+			// that arrive mid-session; the detector's may not.
+			instrument
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
@@ -1631,8 +1633,9 @@
 	/** Pitch detector start time in mic context seconds (set once at session init). */
 	let sessionPitchStartMicTime = 0;
 	/**
-	 * The instrument the session's detector was made for. Its takes are scored and
-	 * saved as that one, though settings can arrive from the cloud meanwhile.
+	 * The instrument the session's detector was made for. Its takes are saved as
+	 * that one, because a replay needs the same lock bands, though settings can
+	 * arrive from the cloud meanwhile.
 	 */
 	let detectorInstrumentId = getInstrumentId();
 
