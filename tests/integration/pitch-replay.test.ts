@@ -5424,3 +5424,146 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 		expectTwoNotesAndNoExtra(detected);
 	});
 });
+
+/**
+ * Reach for the High Cry on soprano, two takes eleven seconds apart
+ * (2026-12-16 UTC, the afternoon of the 15th) — a lower-register note read
+ * an octave high, above the octave-up test's tenor ceiling.
+ *
+ * The line is concert C4 · Eb4 · F4 · Bb4 (written D4 · F4 · G4 · C5). Andy
+ * flagged both takes because the low D was marked missed. The recordings
+ * hold four notes each and neither holds a C4: the microphone is at room
+ * level (−45 to −60 dBFS, the click's bleed) until the first note, which
+ * sounds at 313 Hz, and the notes are Eb4 · F4 · Ab4 · Bb4 in the take saved
+ * 0.533 and Eb4 · F4 · Ab4 · C5 in the one saved 0.476 — the written line a
+ * pentatonic step up on its first three notes. The live analyser, a separate
+ * path from the scoring capture, heard the same first note at the same time
+ * (`captureAlignment`: 132 and 138 frames matched, within 0.01 st). So the
+ * miss charged for the D is what the microphone recorded, and no rule here
+ * changes it.
+ *
+ * What the detector did get wrong is the third note. The Ab4 (419 Hz, written
+ * Bb4, no octave key) reached the microphone with its 2nd harmonic 20 dB over
+ * its fundamental; McLeod reported 838 Hz on every frame, and both takes were
+ * saved with an Ab5: a leap of a tenth inside a stepwise line. `isOctaveUpLock`
+ * never looked: its odd-partial test stopped at 500 Hz, the 2nd harmonic of
+ * the TENOR's lower-register top. A soprano's lower register runs to concert
+ * B4, so its locks report up to 988 Hz, and every note from its low D (262 Hz
+ * → 523 Hz) up was outside the rule.
+ *
+ * The odd-partial rank, (mag(1.5f) + mag(2.5f)) / (mag(f) + mag(2f)), on
+ * every confident frame reported above 500 Hz:
+ *   - these two Ab4s, 66 frames: 0.047, 0.053, 0.058, then 0.087–0.246;
+ *   - the corpus's genuine notes there (a tenor C5 with its leaked first
+ *     mode; soprano C5s and D5s; 372 frames in 10 runs): one attack frame at
+ *     0.068, every other frame under 0.04;
+ *   - the app's soprano demo samples, another horn in a studio (MTG Solo
+ *     Sax): the 34 genuine notes from 500 to 1340 Hz read 0.059 at most
+ *     (about 7000 frames), and each of the 24 lower-register notes read at
+ *     twice its pitch is at 0.08 or over on 96–100% of its frames.
+ * So above 500 Hz the test asks 0.08 where it asks 0.12 below (genuine frames
+ * in 370–500 Hz reach 0.11), and it runs to 1020 Hz. At 0.12 the second take's
+ * Ab4 flags 52% of its frames, under the 60% vote; at 0.08, 97% and 94%.
+ *
+ * Neither score moves much: an Ab is not in the line in any octave. The
+ * exports' flags are the old rule's, so the saved-readings path pins only the
+ * miss.
+ */
+for (const take of [
+	{
+		name: 'the take saved 0.533',
+		fixture: 'recordings/2026-12-16-reach-for-the-high-cry',
+		saved: [63, 65, 80, 70], played: [63, 65, 68, 70], savedOverall: 0.5333, savedHit: 3, hit: 3
+	},
+	{
+		name: 'the take saved 0.476',
+		fixture: 'recordings/2026-12-16-reach-for-the-high-cry-2',
+		saved: [63, 65, 80, 72], played: [63, 65, 68, 72], savedOverall: 0.4763, savedHit: 2, hit: 2
+	}
+]) {
+	describe(`pitch replay regression: Reach for the High Cry — a soprano Ab4 read as Ab5, ${take.name} (concert F, 2026-12-16)`, () => {
+		const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${take.fixture}.json`), 'utf8'));
+		const phrase: Phrase = json.phrase;
+		const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+		const readings: PitchReading[] = json.detection.readings;
+		/** Score detected notes against the take's phrase, bleed filter off. */
+		const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+			detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+		}).chosen;
+
+		/** The four notes the recording holds, the third in its own octave. */
+		function expectThePlayedNotes(detected: DetectedNote[]) {
+			expect(detected.map((n) => n.midi)).toEqual(take.played);
+			const score = scoreOf(detected);
+			expect(score.notesHit).toBe(take.hit);
+			// The C4 the line opens on is not in the recording.
+			const first = score.noteResults.find((r) => !r.extra && r.expected.pitch === 60);
+			expect(first?.missed).toBe(true);
+		}
+
+		it('was saved with the third note an octave high', () => {
+			expect(phrase.notes.map((n) => n.pitch)).toEqual([60, 63, 65, 70]);
+			expect(json.context.instrument.id).toBe('soprano-sax');
+			const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+			expect(saved.map((n) => n.midi)).toEqual(take.saved);
+			expect(json.scoring.savedScore.notesHit).toBe(take.savedHit);
+			expect(json.scoring.savedScore.overall).toBeCloseTo(take.savedOverall, 4);
+			expect(scoreOf(saved).overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+		});
+
+		it('holds the evidence: 838 Hz across the note, no frame flagged, since the test stopped at 500 Hz', () => {
+			const ab = readings.filter((r) => r.midi === 80);
+			expect(ab.length).toBeGreaterThan(30);
+			// McLeod picked the 419 Hz fundamental once, on the second take's last
+			// frame of the note, and the stabilizer held that frame on Ab5 too.
+			const onTheSecondHarmonic = ab.filter((r) => r.frequency > 825 && r.frequency < 850);
+			expect(ab.length - onTheSecondHarmonic.length).toBeLessThanOrEqual(1);
+			expect(ab.filter((r) => r.octaveUp)).toEqual([]);
+		});
+
+		it('holds no C4: the recording opens on the Eb4, and nothing sounds before it', async () => {
+			const wav = loadWavFixture(`${take.fixture}.wav`);
+			const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate));
+			expect(raw.readings[0].midi).toBe(63);
+			// No frame reads C4 until the line is past its third note. (The second
+			// take's last note, a C5, is held an octave low for three frames as it
+			// speaks; that is the end of the line, not its opening.)
+			const third = raw.readings.find((r) => r.frequency > 800)!.time;
+			expect(raw.readings.filter((r) => r.midi === 60 && r.time < third)).toEqual([]);
+			expect(raw.weakReadings.filter((r) => r.midi === 60 && r.time < third)).toEqual([]);
+			// Room level until the note: 30 dB and more under it.
+			const rms = (from: number, to: number) => {
+				const a = Math.round(from * wav.sampleRate);
+				const b = Math.round(to * wav.sampleRate);
+				let sum = 0;
+				for (let i = a; i < b; i++) sum += wav.channel[i] * wav.channel[i];
+				return Math.sqrt(sum / (b - a));
+			};
+			const start = raw.readings[0].time;
+			expect(start).toBeGreaterThan(0.5);
+			expect(20 * Math.log10(rms(0, start - 0.05) / rms(start + 0.1, start + 0.5))).toBeLessThan(-30);
+		});
+
+		it('from the saved readings the note is still an Ab5: the export carries the old flags', () => {
+			const { rawWorkletOnsets, weakReadings } = json.detection;
+			const { detected } = segmentPerformance({
+				readings, duration: json.audio.duration, workletOnsets: rawWorkletOnsets,
+				bleedOnsets: backingBleedOnsets, weakReadings
+			});
+			expect(detected.map((n) => n.midi)).toEqual(take.saved);
+		});
+
+		it('reads the Ab4 in its own octave from the WAV', async () => {
+			const { trimmed, detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { bleedOnsets: backingBleedOnsets });
+			expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+			const ab = trimmed.readings.filter((r) => r.frequency > 825 && r.frequency < 850);
+			expect(ab.filter((r) => r.octaveUp).length / ab.length).toBeGreaterThan(0.9);
+			expectThePlayedNotes(detected);
+		});
+
+		it('and on the live time base', async () => {
+			const { detected } = await replayEarTrainingTake(`${take.fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets });
+			expectThePlayedNotes(detected);
+		});
+	});
+}

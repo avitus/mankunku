@@ -684,10 +684,11 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * dragged down an octave.
  *
  * Bounded to a reported-frequency window. The floor holds the corrected
- * `g = f/2` at or above the supported minimum pitch. The odd-partial test runs
- * up to OCTAVE_UP_ODD_MAX_FREQUENCY, the 2nd harmonic of the tenor's
- * lower-register top (concert B3, 247 Hz → 494 Hz). Until 2026-11-02 both tests
- * stopped at 370 Hz on the belief that notes from G3 up detect their own strong
+ * `g = f/2` at or above the supported minimum pitch. From 2026-11-02 to
+ * 2026-12-16 the odd-partial test ran up to 500 Hz, the 2nd harmonic of the
+ * tenor's lower-register top (concert B3, 247 Hz → 494 Hz); it now runs to
+ * OCTAVE_UP_ODD_MAX_FREQUENCY, the soprano's (see "Above 500 Hz" below).
+ * Until 2026-11-02 both tests stopped at 370 Hz on the belief that notes from G3 up detect their own strong
  * fundamental and never mislock; the Root–Flat Third Ab3 (207.6 Hz) locked
  * onto its 416 Hz partial for its first 0.2 s and its whole decay — 36 of 72
  * frames, the fundamental at clarity 1.00 between — and was saved as Ab4.
@@ -702,9 +703,8 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * Drop's genuine C5 at 526 Hz carries 0.13–0.16 of its partials at 263 Hz,
  * ranked 4.5–8.5 over the bins between, with the odd bins at 0.02 — the series
  * test would have flagged 28 of its 34 frames and voted a correct note down to
- * C4. That C5 sits above the odd test's 500 Hz gate as well, so the ceiling
- * itself decides only 370–500 Hz. Below 370 Hz the corpus margins quoted above
- * stand.
+ * C4. The odd test refuses that C5 too, at 0.01–0.04 against the 0.08 it asks
+ * above 500 Hz. Below 370 Hz the corpus margins quoted above stand.
  *
  * A lock can also leave the 3rd and 5th partials too weak for that rank: the
  * 2026-10-24 Slow Climb to the Third E3 carried them strongly for a stretch
@@ -723,11 +723,37 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * Lift's. On the rest of the corpus it passes 31 of 4498 in-band frames of
  * genuine notes (noise-floor and attack frames) and never more than 26% of
  * one note's — under the 60% vote; the two locks reach 81% and 87%.
+ *
+ * Above 500 Hz (2026-12-16, Reach for the High Cry on soprano). The 500 Hz
+ * ceiling was the tenor's. A soprano's lower register runs to concert B4
+ * (494 Hz), so its locks report up to 988 Hz, and every note from its low D
+ * (262 Hz → 523 Hz) up was outside the rule: an Ab4 (419 Hz, written Bb4)
+ * that reached the microphone with its 2nd harmonic 20 dB over its
+ * fundamental was reported at 838 Hz on every frame of two takes and saved
+ * as Ab5. The odd test now runs to OCTAVE_UP_ODD_MAX_FREQUENCY, that B4's
+ * 2nd harmonic played half a semitone sharp, and above
+ * OCTAVE_UP_HIGH_BAND_FREQUENCY it asks OCTAVE_UP_HIGH_BAND_RATIO. Measured
+ * on every confident frame reported above 500 Hz:
+ *   - the two Ab4s, 66 frames: 0.047, 0.053, 0.058, then 0.087–0.246;
+ *   - the corpus's genuine notes (the Octave–Flat-Seven Drop's tenor C5 and
+ *     seven soprano C5s and D5s, 372 frames): one attack frame at 0.068,
+ *     every other under 0.04;
+ *   - the soprano demo samples, another horn in a studio (MTG Solo Sax,
+ *     `static/samples/soprano-sax`): the 34 genuine notes from 500 to
+ *     1340 Hz read 0.059 at most over about 7000 frames, and each of the 24
+ *     lower-register notes read at twice its pitch reaches 0.08 on 96–100%
+ *     of its frames.
+ * 0.08 sits in the gap between 0.068 and 0.087. The 0.12 asked below 500 Hz
+ * would flag 52% of the second take's frames, under the 60% vote; 0.08 flags
+ * 97% and 94%. Below 500 Hz the ratio stays 0.12: genuine frames there reach
+ * 0.11. The series test keeps its 370 Hz ceiling.
  */
 const OCTAVE_UP_MIN_FREQUENCY = 160;
-const OCTAVE_UP_ODD_MAX_FREQUENCY = 500;
+const OCTAVE_UP_ODD_MAX_FREQUENCY = 1020;
+const OCTAVE_UP_HIGH_BAND_FREQUENCY = 500;
 const OCTAVE_UP_SERIES_MAX_FREQUENCY = 370;
 const OCTAVE_UP_ODD_HARMONIC_RATIO = 0.12;
+const OCTAVE_UP_HIGH_BAND_RATIO = 0.08;
 const OCTAVE_UP_SERIES_RATIO = 0.05;
 const OCTAVE_UP_SERIES_RANK = 4;
 
@@ -1027,7 +1053,12 @@ export function isOctaveUpLock(buffer: Float32Array, frequency: number, sampleRa
 	const fifth = goertzelMagnitude(buffer, frequency * 2.5, sampleRate); // 5g
 	const even = second + fourth;
 	if (even <= 0) return false;
-	if ((third + fifth) / even >= OCTAVE_UP_ODD_HARMONIC_RATIO) return true;
+	// Above the tenor's lower register a genuine note leaves those bins emptier
+	// still, and a soprano's lock fills them less: a lower bar there.
+	const oddRatio = frequency > OCTAVE_UP_HIGH_BAND_FREQUENCY
+		? OCTAVE_UP_HIGH_BAND_RATIO
+		: OCTAVE_UP_ODD_HARMONIC_RATIO;
+	if ((third + fifth) / even >= oddRatio) return true;
 	// The odd partials can fade while the fundamental holds: read g's whole odd
 	// series, and only as a series — the bins between its partials stay empty.
 	// Not above the series ceiling: there an octave-key note's leaked first
