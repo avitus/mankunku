@@ -756,9 +756,9 @@ fi
 exec "$(command -v flock)" "\$@"
 EOF
     chmod +x "${LOCK_BIN}/flock"
-    ID28="20260128-000000-aaa2828"
-    stage_release "$ID28" "2.1111111.js" "deps-lock-handover"
-    PATH="${LOCK_BIN}:${PATH}" bash "$RELEASE_SH" "$ID28" >/dev/null || fail "lock-handover deploy failed"
+    ID31="20260126-000000-aaa3131"
+    stage_release "$ID31" "2.3131313.js" "deps-lock-handover"
+    PATH="${LOCK_BIN}:${PATH}" bash "$RELEASE_SH" "$ID31" >/dev/null || fail "lock-handover deploy failed"
     [[ "$(cat "$LOCK_LOG" 2>/dev/null)" == held ]] \
         || fail "the installer let go of the deploy lock before it held its tree's lock"
     ok "an installer holds the deploy lock until it holds its own"
@@ -774,8 +774,9 @@ EOF
     kill -9 "$SHELL_PID"
     wait "$SHELL_PID" 2>/dev/null || true
     kill -9 "$CUT_PID"
-    has_deps "$ID24" "deps-orphaned" || fail "an interrupted deploy left the live release on a partial tree"
-    has_deps "$ID25" "deps-serialize-b" || fail "an interrupted deploy left the previous release on a partial tree"
+    [[ "$(readlink "${MANKUNKU_ROOT}/current")" == "releases/${ID31}" ]] || fail "an interrupted deploy moved current"
+    has_deps "$ID31" "deps-lock-handover" || fail "an interrupted deploy left the live release on a partial tree"
+    has_deps "$ID24" "deps-orphaned" || fail "an interrupted deploy left the previous release on a partial tree"
     ok "a deploy killed outright leaves the current and previous releases their whole trees"
     cut_dir=$(awk '$2=="start" && $3=="CUT" {print $5}' "$NPM_LOG")
     ID27="20260127-000000-aaa2727"
