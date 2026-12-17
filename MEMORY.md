@@ -712,3 +712,15 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Cost.** Sonny Stitt - Indiana's second Eb (a 0.8 st scoop over three frames) is no longer found at phase zero.
 - **Open.** `extractOnsetsFromReadings` makes an onset at any MIDI change. Two-frame played notes are still lost at some phases. `pitch-drift` (Wail) is a different thing: three frames that stay put on the neighbouring semitone.
 - **Pattern for this family.** Replace a frame count or a padded span with a measure of the property itself, and survey its distribution for a gap; a count has none.
+
+## The attack detector asks every block placement (2026-12-17)
+
+- **Cause.** 128-sample blocks are shorter than a cycle of most notes; one placement's level swings 2–4× on a steady tone, so its threshold and silence decisions flipped with block position. 55 of 371 corpus onsets were phase-dependent.
+- **Fix.** `onset-core.ts`: the same detector at all 128 placements (`judgePlacementBlock`, running block sums), onset when more than `PLACEMENT_MAJORITY` (0.5) have found an attack within `MIN_ONSET_INTERVAL`. `createOnsetState(sampleRate)`; `processOnsetFrame`'s time argument is the END of its input and the event is stamped on a sample. Worklet mirrored, four functions compared token for token.
+- **Measured.** 316/316 solid onsets kept, 0 added, 0 phase-dependent. Hits 1037 → 1039, recorder corrections 85 → 83, sweep list 25 → 20. Archive 277 × 5: 6550 → 6482.
+- **Dropped, with numbers.** 6 ms sliding level (new detector: 9 pins moved, archive neutral). EMA that follows quiet (lost 29 solid onsets). Votes of 2%, 20%, 35%, 65%, 80% (all worse than half).
+- **Re-pinned because phase zero was the minority placement.** Blue Step Down (click on the held C at 86/128; trio grids now handed over `STAMP_LEAD` 0.09 s early as the app stamps them), Sharp 9 Flat 9 Dom (entrance at 0.173 s, 125/128), Climb Through the Blue (63/128; `repeated-note-recordings` WAV path passes notches), Sonny Stitt (recorder baseline 0 → 1).
+- **Open.** Soft entrances are onsets where they cross the silence floor. A notch-born tongue is stamped at the notch's middle, ahead of the attack.
+- **Method.** When an answer depends on an accident, first try the same component averaged over the accident. Count the placements for a marginal event before trusting a pin on it.
+- **Vote rule, exactly.** Outside the cooldown, more than half the placements found an attack within the last 60 ms; findings made during the cooldown are counted when it ends. Discarding them was archive-worse (6546 vs 6482) with identical corpus totals. Internal clock is the sample count (ties at exactly 2646 samples).
+- **Re-measure the final code.** A prototype's numbers are not the commit's numbers.

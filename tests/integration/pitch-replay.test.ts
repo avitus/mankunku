@@ -1452,11 +1452,27 @@ describe('pitch replay regression: 2026-07-25 metronome-click / soft-tongue trio
 	const TEMPO = 105;
 	const SWING = 0.6;
 	const BEAT = 60 / TEMPO;
+	/**
+	 * These three exports carry no transport stamp, and the grids below were
+	 * fitted to where each click sounds in the audio. The app stamps a grid
+	 * one Tone lookahead AHEAD of the sound (0.077–0.101 s on every fixture
+	 * that has a stamp, settled 2026-10-03), and `isLikelyBleed` looks for a
+	 * click 50–200 ms after its stamp. So the grid is handed over that much
+	 * early, as the app would have stamped it.
+	 *
+	 * It made no difference until 2026-12-17, because the attack detector
+	 * found none of the clicks that land on a note. It finds the one on Blue
+	 * Step Down's held C at 86 of its 128 block placements; the placement
+	 * the recording's first sample sets was one of the 42 that miss it. Now
+	 * that every placement is asked, the onset is there, and it is the click
+	 * grid that says it is a click.
+	 */
+	const STAMP_LEAD = 0.09;
 
 	interface TrioCase {
 		name: string;
 		file: string;
-		/** Reproduces the observed click grid via getMetronomeBleedOnsets. */
+		/** Reproduces the observed click grid (where each click SOUNDS) via getMetronomeBleedOnsets. */
 		recordingTransportSeconds: number;
 		phrase: Phrase;
 		expectedMidis: number[];
@@ -1544,10 +1560,10 @@ describe('pitch replay regression: 2026-07-25 metronome-click / soft-tongue trio
 			// Mirror the production ear-training path with metronome enabled:
 			// resolveOnsets → bleed onsets → findReArticulations(…, bleed) →
 			// segmentNotes(…, worklet, bleed, articulations).
-			async function detectFromFixture(): Promise<DetectedNote[]> {
+			async function detectFromFixture(lead = STAMP_LEAD): Promise<DetectedNote[]> {
 				const { readings, onsets, duration } = await replayFromAudioBuffer(loadFixture());
 				const bleedOnsets = getMetronomeBleedOnsets(
-					c.recordingTransportSeconds,
+					c.recordingTransportSeconds + lead,
 					TEMPO,
 					duration
 				);
@@ -1567,6 +1583,23 @@ describe('pitch replay regression: 2026-07-25 metronome-click / soft-tongue trio
 					expect(detected[idx].onsetTime).toBeLessThan(max);
 				}
 			});
+
+			it('reads the same notes wherever in its window the stamp falls', async () => {
+				for (const lead of [0.077, 0.101]) {
+					expect((await detectFromFixture(lead)).map((n) => n.midi), `lead ${lead}`).toEqual(c.expectedMidis);
+				}
+			});
+
+			if (c.name === 'blue-step-down') {
+				it('with the grid on the click\'s own sound, the click on the held C reads as an attack', async () => {
+					// A stamp that does not lead the sound is outside the window a
+					// click is looked for in, and nothing else says the onset at
+					// 2.10 s is not the horn.
+					const detected = await detectFromFixture(0);
+					expect(detected.map((n) => n.midi)).toEqual([67, 65, 65, 63, 60, 60]);
+					expect(detected[5].onsetTime).toBeCloseTo(2.103, 2);
+				});
+			}
 
 			it('scores every note as a hit with a high overall', async () => {
 				const detected = await detectFromFixture();
@@ -3177,7 +3210,7 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs in Deep Pra
 		});
 	});
 
-	it('the first D cracks: raw D3 through the stabilizer warmup and two confirmed frames, then D4 with no attack', async () => {
+	it('the first D cracks: raw D3 through the stabilizer warmup, then D4 with no attack at the switch', async () => {
 		// Documents the evidence the octave-crack rule acts on.
 		const { raw } = await lickPracticeTake();
 		/** The raw pick's nearest MIDI — `midi` carries the stabilizer's octave. */
@@ -3185,20 +3218,30 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs in Deep Pra
 		const lower = raw.readings.filter((r) => r.time < 0.25);
 		expect(lower).toHaveLength(7);
 		expect(lower.every((r) => rawMidi(r) === 50 && r.midi === 50)).toBe(true);
-		expect(lower.filter((r) => !r.warmup)).toHaveLength(2);
-		// From 0.25 the raw pick is D4; the stabilizer reports it from 0.283.
+		// Two onsets, the kick at 0.093 and the horn's entrance at 0.173: the
+		// attack detector finds the entrance at 125 of its 128 block placements.
+		// Until 2026-12-17 it read one placement, the one this recording's first
+		// sample sets, which was one of the three that miss it, and this take
+		// was pinned with the kick as its only onset and two of the D3 frames
+		// confirmed. The stabilizer starts again at the entrance, so every D3
+		// frame is still in its warmup.
+		expect(raw.onsets.filter((o) => o < 0.45).map((o) => +o.toFixed(3))).toEqual([0.093, 0.173]);
+		expect(lower.filter((r) => !r.warmup)).toHaveLength(0);
+		// From 0.25 the raw pick is D4; the stabilizer reports it from 0.300.
 		const upper = raw.readings.filter((r) => r.time >= 0.25 && r.time < 0.42);
 		expect(upper.every((r) => rawMidi(r) === 62)).toBe(true);
-		expect(upper.filter((r) => r.midi === 50)).toHaveLength(2);
-		// The click at 0.093 is the only onset: nothing marks the entrance or the switch.
-		expect(raw.onsets.filter((o) => o < 0.45).map((o) => +o.toFixed(3))).toEqual([0.093]);
+		expect(upper.filter((r) => r.midi === 50)).toHaveLength(3);
+		// Nothing marks the switch.
+		expect(raw.onsets.some((o) => o > 0.2 && o < 0.45)).toBe(false);
 	});
 
 	it('plays the first D from its attack, not as a D3 ahead of a late D4 (replay before the fix: D3 @0.093, D4 @0.283)', async () => {
 		const { detected } = await lickPracticeTake();
 		expect(detected.some((n) => n.midi === 50)).toBe(false);
 		expect(detected[0].midi).toBe(62);
-		expect(detected[0].onsetTime).toBeCloseTo(0.093, 3);
+		// The horn's entrance, 80 ms after the kick it comes in on (0.093, where
+		// this note was timed from while the entrance went unfound).
+		expect(detected[0].onsetTime).toBeCloseTo(0.173, 3);
 		// It runs on to the first ghosted C.
 		expect(detected[1].ghost).toBe(true);
 		expect(detected[0].onsetTime + detected[0].duration).toBeCloseTo(detected[1].onsetTime, 5);
@@ -3241,7 +3284,7 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs in Deep Pra
 		expect(cSlots.map((nr) => nr.detected?.midi)).toEqual([61, 61, 60]);
 		expect(cSlots.map((nr) => nr.pitchScore)).toEqual([0, 0, 1]);
 		expect(score.notesHit).toBe(7);
-		// Measured 0.844 (pitch 0.778, rhythm 0.943).
+		// Measured 0.845 (pitch 0.778, rhythm 0.946).
 		expect(score.overall).toBeGreaterThan(0.8);
 		expect(score.grade).toBe('good');
 	});
@@ -3252,11 +3295,11 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs in Deep Pra
 		// The octave crack folds here too, though the head's span grows by a
 		// whole analyser window when frames are stamped at their end.
 		expect(detected[0].midi).toBe(62);
-		expect(detected[0].onsetTime).toBeCloseTo(0.093, 3);
+		expect(detected[0].onsetTime).toBeCloseTo(0.173, 3);
 		expect(detected.some((n) => n.midi === 50)).toBe(false);
 		expect(score.notesHit).toBe(7);
 		for (const nr of score.noteResults) expect(nr.missed).toBe(false);
-		// Measured 0.828.
+		// Measured 0.835 (0.828 with the first D timed from the kick).
 		expect(score.overall).toBeGreaterThan(0.8);
 	});
 
@@ -5081,7 +5124,9 @@ describe('pitch replay regression: Climb to Five — written D repeat (2026-11-2
 		expect(detected.every(note => note.clarity >= 0.92)).toBe(true);
 		const result = score(detected, trimmed.readings);
 		expect(result).toMatchObject({ notesHit: 4, extrasCharged: 0, pitchAccuracy: 1 });
-		expect(result.overall).toBeCloseTo(live ? 0.9820 : 0.9949, 4);
+		// The first note's onset is stamped on the sample that completes it,
+		// 1 ms before the block boundary it used to be stamped on.
+		expect(result.overall).toBeCloseTo(live ? 0.9819 : 0.9948, 4);
 	});
 });
 

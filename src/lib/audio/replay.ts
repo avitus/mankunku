@@ -123,7 +123,7 @@ export async function replaySamples(
 	// each note boundary (Phase 4b). Matches the worklet's 128-sample block
 	// granularity so timestamps line up with the live path. Worklet
 	// currentTime starts at the context's clock; in replay we start at 0.
-	const onsetState = createOnsetState();
+	const onsetState = createOnsetState(sampleRate);
 	const onsets: number[] = [];
 	const block = new Float32Array(WORKLET_BLOCK_SIZE);
 

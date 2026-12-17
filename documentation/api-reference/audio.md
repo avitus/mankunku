@@ -487,22 +487,30 @@ Clear collected onsets and synchronize the timestamp reference with the pitch de
 
 `AudioWorkletProcessor` running on the audio thread for low-latency onset detection. Deliberately plain JavaScript (not TypeScript): Vite loads it as a raw asset via `new URL('./onset-worklet.js', import.meta.url)` and does not transpile it, so it keeps its algorithm in sync with `onset-core.ts` without a build step.
 
-**Algorithm (energy-based with HFC):**
+**Algorithm (energy-based with HFC), at one block placement:**
 1. Compute **High-Frequency Content**: `sum(|sample[i]| * (i + 1)) / N`
 2. Maintain **EMA** with smoothing factor `0.85`
-3. If `HFC / EMA > 3.0` and >= 60ms since last onset, fire event
+3. If `HFC / EMA > 3.0` and >= 60ms since that placement's last attack, it is an attack
 4. Skip frames with energy below `0.001`
 5. Allow EMA to settle for 5 frames
+
+It runs at all 128 block placements at once, and an onset is posted when more than half of them have found an attack within 60 ms (see `onset-core.ts`). The processor builds its state with the context's `sampleRate` and hands the detector the time at the END of each render quantum (`currentTime + input.length / sampleRate`), so the posted time is that of the sample that completed the onset.
 
 ---
 
 ## onset-core.ts
 
-The same algorithm as a pure TypeScript module, used by the offline replay harness (and mirrored by hand in the worklet). Constants: `ENERGY_SMOOTHING` (0.85), `ONSET_THRESHOLD` (3.0), `MIN_ONSET_INTERVAL` (0.06 s), `SILENCE_THRESHOLD` (0.001), `SETTLE_FRAMES` (5), `SILENCE_DECAY` (0.95 — the EMA decays through silence so the next loud frame produces a large ratio; that is how silence → signal registers, and settling can complete through silence).
+The same algorithm as a pure TypeScript module, used by the offline replay harness (and mirrored by hand in the worklet; `onset-worklet.test.ts` compares the four functions token for token). Constants: `ENERGY_SMOOTHING` (0.85), `ONSET_THRESHOLD` (3.0), `MIN_ONSET_INTERVAL` (0.06 s), `SILENCE_THRESHOLD` (0.001), `SETTLE_FRAMES` (5), `SILENCE_DECAY` (0.95 — the EMA decays through silence so the next loud frame produces a large ratio; that is how silence → signal registers, and settling can complete through silence), `BLOCK_SIZE` (128) and `PLACEMENT_MAJORITY` (0.5).
 
-### `createOnsetState(): OnsetState` · `processOnsetFrame(input, state, currentTime): OnsetEvent | null`
+### `createOnsetState(sampleRate): OnsetState` · `processOnsetFrame(input, state, currentTime): OnsetEvent | null`
 
-`OnsetState` is `{ smoothedEnergy, lastOnsetTime, frameCount }`. `processOnsetFrame` consumes one block (128 samples in the worklet), mutates `state`, and returns `{ onset: true, time }` when the block triggers an onset.
+`processOnsetFrame` takes the next samples (a render quantum of 128 in the worklet and in replay; any length up to 60 ms gives the same onsets), mutates `state`, and returns `{ onset: true, time }` when they complete an onset. `currentTime` is the time at the END of `input`, and the event's time is that of the sample at which the onset was completed.
+
+Since 2026-12-17 the detector runs at every block placement at once. A block is shorter than a cycle of most notes, so one placement's level swings on a steady tone, and whether a swell reached the threshold depended on where the blocks started (55 of 371 onsets in the recording corpora were found at some frame phases only). `OnsetState` holds the last 128 samples with their running sums, 128 `PlacementState`s (`{ smoothedEnergy, lastOnsetSample, frameCount }`, the single detector's whole state), the sample each placement last found an attack on, and the sample of the last onset. Outside the `MIN_ONSET_INTERVAL` after an onset, an onset is declared when more than `PLACEMENT_MAJORITY` of the placements have found an attack within the last `MIN_ONSET_INTERVAL`. The detector's clock is its count of samples (`seen`), so no comparison depends on rounding.
+
+### `createPlacementState(): PlacementState` · `judgePlacementBlock(energy, hfc, state, sample, interval): boolean`
+
+One block at one placement, from the block's mean s² and its HFC: the detector as it stood before it ran at every placement. `sample` is the count of the block's last sample and `interval` the cooldown in samples. Returns whether the block is an attack at that placement.
 
 ---
 
