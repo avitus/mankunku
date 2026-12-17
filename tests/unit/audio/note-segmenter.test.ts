@@ -210,6 +210,80 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
 	});
 });
 
+/**
+ * Octave-off fragments at a note's attack, as the frame-phase sweep found
+ * them (2026-12-16): each was handled at the phase the fixtures replay at and
+ * slipped past a rule's edge at another.
+ */
+describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
+	const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+	/** Frames sixty a second from `start`: [reported MIDI, raw MIDI, warmup?]. */
+	function frames(list: Array<[number, number, boolean?]>, start = 0): PitchReading[] {
+		return list.map(([midi, raw, warmup], i) => ({
+			...reading(midi, start + i / 60, { warmup }),
+			frequency: hz(raw)
+		}));
+	}
+	const run = (midi: number, n: number): Array<[number, number]> => Array.from({ length: n }, () => [midi, midi]);
+
+	it('folds a fragment two octaves under the note it starts (recorder corpus, Chromatic Below Chord Tones)', () => {
+		// One frame of F#2 and the two the octave stabilizer holds after it,
+		// ahead of an F#4: three frames, so a sub-segment of its own.
+		const readings = frames([...run(61, 10), [42, 42], [42, 66], [42, 66], ...run(66, 12)]);
+		const notes = segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([61, 66]);
+		// The note starts where its attack did.
+		expect(notes[1].onsetTime).toBeCloseTo(10 / 60);
+	});
+
+	it('still keeps a note two octaves down that lasts', () => {
+		const readings = frames([...run(61, 10), ...run(42, 12), ...run(66, 12)]);
+		const notes = segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([61, 42, 66]);
+	});
+
+	it('measures a fragment from its first frame, not from an onset placed ahead of it (2026-07-25 Root Frame)', () => {
+		// A reading-derived onset sits 50 ms before the first frame after a
+		// hole. Six frames of C3 (0.1 s) ahead of a C4 then span 0.15 s from the
+		// onset, the durable-note line itself, and stood as a note.
+		const readings = [
+			...frames(run(58, 10)),
+			...frames([...run(48, 4), [48, 60], [48, 60]], 0.30),
+			...frames(run(60, 20), 0.40)
+		];
+		const notes = segmentNotes(readings, [0, 0.25, 0.40], 0.40 + 20 / 60);
+		expect(0.40 - 0.25).toBeGreaterThanOrEqual(0.15);
+		expect(notes.map((n) => n.midi)).toEqual([58, 60]);
+	});
+
+	it('keeps an octave-low note whose own frames last 0.15 s', () => {
+		const readings = [
+			...frames(run(58, 10)),
+			...frames(run(48, 9), 0.25),
+			...frames(run(60, 20), 0.40)
+		];
+		expect(segmentNotes(readings, [0, 0.25, 0.40], 0.40 + 20 / 60).map((n) => n.midi)).toEqual([58, 48, 60]);
+	});
+
+	it('does not fold the note a crack settles on into the crack (2026-10-10 Climb Through the Blue)', () => {
+		// Five warmup frames an octave low, then five of the note: two the
+		// stabilizer still reports low, three it reports. A tie in raw frames,
+		// which the crack rule declines; the note must still stand.
+		const readings = frames([
+			...Array.from({ length: 5 }, (): [number, number, boolean] => [50, 50, true]),
+			[50, 62], [50, 62], [62, 62], [62, 62], [62, 62]
+		]);
+		const notes = segmentNotes(readings, [0], 10 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([50, 62]);
+	});
+
+	it('still folds a short octave glitch into the confirmed note before it', () => {
+		const readings = frames([...run(50, 12), ...run(62, 3)]);
+		const notes = segmentNotes(readings, [0], 15 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([50]);
+	});
+});
+
 describe('findReArticulations: instrument-band evidence at a baseline onset', () => {
 	const onset = 0.6;
 	/** Energy evidence survives an octave glitch and the following warmup. */

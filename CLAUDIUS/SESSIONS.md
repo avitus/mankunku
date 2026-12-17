@@ -6813,3 +6813,14 @@ From the PR #329 session: "Find why recording a lick sometimes saves one extra s
 - **Packets in real horns after that change.** 682 of 698 recognised, 1 of 2094 that resume elsewhere (0 before it).
 - **Still wrong.** One take of the 160: the stream lost audio at nine places in a second, and the take is saved with two extra notes.
 - **Verified in the sandbox.** 160 of 160 repeats in Chromium with retries off; whole unit suite 678 files, 10608 passed, 41 expected failures, with the new frame-phase sweep's list unchanged; svelte-check clean. WebKit and the other browser specs not run here.
+
+## 2026-12-16 — Octave fragments, and a sort I got partly wrong
+
+Andy picked the wrong-octave fragments, then: "Fix the repeated notes in an adjacent session." Started that session (`repeat-checks`, its own worktree) with a brief; it is to bring him a design before building.
+
+- **The sort was wrong in places.** I had filed each take under the first pipeline step at which two phases part. For the octave class I then traced each fragment through every pass and found that in four of the ten the early difference is cleaned up later and the final notes differ for another reason: Fifth-Sixth Step is an envelope-check repeat, Blue Step Down and Up to the Seventh are attack-detector onsets, Eric Alexander is the rhythm fit, Sonny Stitt is short notes. Sharp 9 Flat 9 Dom moved from repeat check to ghost recovery. Re-traced all 36 by the final difference and corrected `CAUSE`, the comments and the counts. Told Andy, and sent the corrected list to the other session.
+- **Four edges fixed, tests first** (four unit tests red). Two octaves count as one in the short-fragment folds; the cross-segment walk times a fragment from its first reading; nothing folds into an octave the stabilizer never confirmed; `resolveRepeatedOctaveAttacks` times an attack by its raw-low frames and accepts a warmup settle.
+- **One thing I tried and took back.** Making a crack-rule tie go to the settled octave. It broke a 2026-09-16 pin, and `pickMidi` voted the merged note low anyway, so the note was lost outright. The narrower rule keeps the pin.
+- **Result.** Root Frame, Climb to Five (2026-11-25) and Chromatic Below Chord Tones read alike at five phases and left the list. Climb Through the Blue no longer loses its D at 294. 33 entries remain. On/off survey, 3120 replays: only the intended takes move.
+- **Left open.** Honeysuckle Rose (G)'s first note (voted D3 at phase zero, D4 elsewhere), and the twelfth-up fragment in Up to the Seventh (2026-10-24).
+- **Verified in the sandbox** on the commit rebased onto dev (three recorder commits had landed): 680 files, 10626 passed, 41 expected failures; svelte-check clean.

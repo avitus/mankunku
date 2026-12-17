@@ -15,15 +15,22 @@ function rawMidi(reading: PitchReading): number {
  * Require the ratio to halve, with independent raw picks in both octaves. */
 function fadesIntoOctave(attack: PitchReading[], sustain: PitchReading[]): boolean {
 	const first = attack[0];
-	if (attack[attack.length - 1].time - first.time >= MAX_ATTACK_SECONDS) return false;
-
 	const lower = attack.filter(r => rawMidi(r) === first.midi);
+	// The attack lasts as long as the lower octave was PICKED. The run reported
+	// on it is two frames longer, the ones the octave stabilizer holds after
+	// the raw pick has moved up, and timing that run put the first Climb to
+	// Five attack (eight frames low, ten reported, 0.150 s) on the limit at
+	// one frame phase of five.
+	if (lower.length > 0 && lower[lower.length - 1].time - lower[0].time >= MAX_ATTACK_SECONDS) return false;
 	if (lower.length < OCTAVE_CONFIRM_FRAMES || !attack.every(r =>
 		rawMidi(r) === first.midi ? r.maskedOddRank !== undefined : rawMidi(r) === first.midi + 12)) return false;
 	const initialRank = lower[0].maskedOddRank!;
 	const finalRank = lower[lower.length - 1].maskedOddRank!;
+	// The sustain may be warmup frames: an onset at the settle resets the
+	// stabilizer, and a warmup frame reports its raw pick. At one frame phase
+	// of five the attack detector fires on Climb to Five's second settle.
 	return finalRank < initialRank / 2 && sustain.length === OCTAVE_CONFIRM_FRAMES &&
-		sustain.every(r => !r.warmup && rawMidi(r) === r.midi);
+		sustain.every(r => rawMidi(r) === r.midi);
 }
 
 /**

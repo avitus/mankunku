@@ -663,8 +663,18 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 ## The 36 phase-fragile takes by cause (2026-12-16)
 
 - **Where.** `CAUSE` and a comment per entry in `tests/integration/pitch-replay-frame-phase.test.ts`.
-- **Counts.** 9 repeat checks, 10 octave fragments, 6 glide slivers, 3 short notes (three-frame hold), 3 attack-detector onsets, 2 ghost recoveries, 3 recorder rhythm fits. Lost hits (11): 7 repeat checks, 2 octave fragments, 1 ghost recovery, 1 attack detector.
+- **Counts.** Superseded the same day: the first sort went by the first step that differs and misfiled five takes. See "Octave fragments at an attack" below for the corrected counts.
 - **Repeat checks.** Spread over five of the seven tiers (never timbre or damped reed) and the reading-gap split; the shared design (a 93 ms window, 17 ms steps, a 20–100 ms tongue) is the cause, not a threshold. Down to the Third, Blues Curl Up and Flat Five Chromatic Down find their repeat at two phases of five.
 - **Vote across phases.** 24 listed scored takes, 100 notes: 91 hits at phase zero, 86 for the majority reading. Stability, not more credit.
 - **How to trace again.** Temporarily push `{ tier, t }` at each `onsets.push` in `findReArticulationsInSegment`, and the note list after each pass of `segmentNotes`, onto a `globalThis` object; compare two phases stage by stage. Revert before committing.
 - **Not tried.** 120 frames a second: the segmenter's holds and windows are counted in frames.
+
+## Octave fragments at an attack: four edges (2026-12-16)
+
+- **Fixed.** `isOctaveArtifactInterval` (12 or 24) in `collapseOctaveArtifacts` and the cross-segment walk; the walk times a fragment from its first reading (reading-derived onsets sit 50 ms early); `isOctaveConfirmed(last)` guards the fold of a short sub into the sub before it; `resolveRepeatedOctaveAttacks` times the attack over raw-low frames and accepts a warmup settle.
+- **Takes.** Root Frame, Climb to Five 2026-11-25, Chromatic Below Chord Tones left the sweep's list (33 remain). Climb Through the Blue keeps 4 of 4 at phase 294 with the crack as an uncharged D3.
+- **Do not** make the crack-rule tie go to the settled octave: it breaks the 2026-09-16 pin and `pickMidi` votes the merged sub low.
+- **Cause sorting.** Sort by the final difference (per unshared note, the step that made or lost it at one phase only), never by the first step that differs. The first sort misfiled 5 of 36.
+- **Corrected counts (first run, 36 takes).** 9 repeat checks, 5 octave fragments, 6 glide slivers, 4 short notes, 5 attack-detector onsets, 3 ghost recoveries, 4 rhythm fits. Lost hits (11): 6 repeat, 2 octave, 2 ghost, 1 attack.
+- **`haveAttackEvidence`** in `segmentNotes` is a whole-take switch for the same-pitch merge; one tier onset anywhere flips it.
+- **Repeat checks** are being worked in a separate session started 2026-12-16 (`repeat-checks`), design to Andy first.

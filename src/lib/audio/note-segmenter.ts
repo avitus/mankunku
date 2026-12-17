@@ -240,16 +240,21 @@ export function segmentNotes(
 	// so apply the same shape here. Walk in reverse so an earlier splice
 	// doesn't reindex elements still under inspection. Threshold mirrors
 	// MIN_DURABLE_SUB_DURATION (0.15s) — real grace notes ≥ 150ms are kept.
+	//
+	// The fragment is as long as its own frames, not as its segment: a
+	// reading-derived onset sits ATTACK_LATENCY ahead of the first frame after
+	// a hole, and the 2026-07-25 Root Frame C3 head, six frames (0.1 s), then
+	// spanned exactly 0.15 s from its onset at two frame phases of five and
+	// stood as a note. Two octaves count as one does: a pick at a quarter of
+	// the pitch is the same artifact (see `isOctaveArtifactInterval`).
 	for (let k = notes.length - 2; k >= 0; k--) {
 		const cur = notes[k];
 		const next = notes[k + 1];
-		if (
-			Math.abs(cur.midi - next.midi) === 12 &&
-			cur.duration < next.duration &&
-			cur.duration < MIN_DURABLE_SUB_DURATION
-		) {
-			notes.splice(k, 1);
-		}
+		if (!isOctaveArtifactInterval(cur.midi, next.midi) || cur.duration >= next.duration) continue;
+		const end = cur.onsetTime + cur.duration;
+		const first = readings.find((r) => r.time >= cur.onsetTime && r.time < end);
+		const sounded = first ? Math.min(cur.duration, end - first.time) : cur.duration;
+		if (sounded < MIN_DURABLE_SUB_DURATION) notes.splice(k, 1);
 	}
 
 	// Octave RESPELL of a re-attacked sliver — the counterpart of the deletion
@@ -885,6 +890,20 @@ const EPHEMERAL_FLANKING_GAP = 0.05;
  */
 const MIN_DURABLE_SUB_DURATION = 0.15;
 
+/**
+ * Whether two pitches are an octave or two octaves apart: the intervals at
+ * which a short fragment beside a note is taken for that note read on a
+ * multiple of its period. McLeod can pick twice the period at an attack and,
+ * more rarely, four times it: the recorder corpus's Chromatic Below Chord
+ * Tones starts its last F#4 with one frame of F#2, which the octave
+ * stabilizer holds for two more, and at two frame phases of five those three
+ * frames were a 50 ms note of their own because the fold asked exactly 12.
+ */
+function isOctaveArtifactInterval(a: number, b: number): boolean {
+	const interval = Math.abs(a - b);
+	return interval === 12 || interval === 24;
+}
+
 interface SubSegment {
 	start: number;
 	end: number;
@@ -1364,16 +1383,25 @@ const OCTAVE_ARTIFACT_RAW_MATCH = 0.25;
  * times, which lengthens a head sub by a whole analyser window.
  */
 function isUnconfirmedOctaveCrack(cur: SubSegment, next: SubSegment): boolean {
-	let confirmed = 0;
-	for (const r of cur.readings) {
-		if (r.warmup) continue;
-		if (Math.round(12 * Math.log2(r.frequency / 440) + 69) !== cur.primaryMidi) continue;
-		if (++confirmed >= OCTAVE_CONFIRM_FRAMES) return false;
-	}
+	if (isOctaveConfirmed(cur)) return false;
 	const crack = rawMidiMatchCount(cur.readings, cur.primaryMidi);
 	const settled =
 		rawMidiMatchCount(cur.readings, next.primaryMidi) + rawMidiMatchCount(next.readings, next.primaryMidi);
 	return settled > crack;
+}
+
+/**
+ * Whether the octave stabilizer confirmed a sub-segment's pitch: at least
+ * OCTAVE_CONFIRM_FRAMES frames past the warmup window whose raw pick is it.
+ */
+function isOctaveConfirmed(sub: SubSegment): boolean {
+	let confirmed = 0;
+	for (const r of sub.readings) {
+		if (r.warmup) continue;
+		if (Math.round(12 * Math.log2(r.frequency / 440) + 69) !== sub.primaryMidi) continue;
+		if (++confirmed >= OCTAVE_CONFIRM_FRAMES) return true;
+	}
+	return false;
 }
 
 /**
@@ -1427,7 +1455,7 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 
 		if (
 			next &&
-			Math.abs(cur.primaryMidi - next.primaryMidi) === 12 &&
+			isOctaveArtifactInterval(cur.primaryMidi, next.primaryMidi) &&
 			((next.end - next.start > curDuration &&
 				(isShort || rawMidiMatchFraction(cur.readings, next.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH)) ||
 				isUnconfirmedOctaveCrack(cur, next))
@@ -1442,9 +1470,16 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 		}
 		if (
 			last &&
-			Math.abs(cur.primaryMidi - last.primaryMidi) === 12 &&
+			isOctaveArtifactInterval(cur.primaryMidi, last.primaryMidi) &&
 			last.end - last.start > curDuration &&
-			(isShort || rawMidiMatchFraction(cur.readings, last.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH)
+			(isShort || rawMidiMatchFraction(cur.readings, last.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH) &&
+			// Never into an octave the stabilizer did not confirm: that sub is an
+			// attack's crack, and what follows it is the note. The 2026-10-10
+			// Climb Through the Blue D4 cracks for five frames and is tracked
+			// for five more before a hole. The crack rule above declines a tie,
+			// and at one frame phase of five this branch then folded the D4
+			// into its own crack, because the crack's span was the longer.
+			isOctaveConfirmed(last)
 		) {
 			result[result.length - 1] = {
 				start: last.start,
