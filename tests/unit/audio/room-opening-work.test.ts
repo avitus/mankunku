@@ -31,7 +31,9 @@ vi.mock('fft.js', async (original) => {
 	const { default: Real } = await original<{ default: new (size: number) => Record<string, (...args: unknown[]) => unknown> & { size: number } }>();
 	/** The real transform, counting the samples it goes over: a clock that no busy computer can move. */
 	class Counted extends Real {
+		/** Count, then run the real forward transform. */
 		realTransform(...args: unknown[]): unknown { work.samplesTransformed += this.size; return super.realTransform(...args); }
+		/** Count, then run the real inverse transform. */
 		inverseTransform(...args: unknown[]): unknown { work.samplesTransformed += this.size; return super.inverseTransform(...args); }
 	}
 	return { default: Counted };
@@ -56,6 +58,7 @@ function noise(length: number, seed: number, level: number): Float32Array {
  * and only a corrected one verifies; 0 leaves the room as it was.
  */
 function room(dulled: number): { filter: RoomFilter; samples: RoomSamples } {
+	/** Sample `i` of a steady 173 Hz tone. */
 	const tone = (i: number): number => 0.12 * Math.sin((2 * Math.PI * 173 * i) / RATE);
 	const left = noise(FRAMES + RATE, 14893, 0.075).map((x, i) => x + tone(i));
 	const right = noise(FRAMES + RATE, 991, 0.075).map((x, i) => x + tone(i));
@@ -71,6 +74,7 @@ function room(dulled: number): { filter: RoomFilter; samples: RoomSamples } {
 	});
 	return { filter, samples: { rate: RATE, left: left.slice(RATE), right: right.slice(RATE), mic: mic.slice(RATE) } };
 }
+/** The samples of a capture in `[from, to)`. */
 const part = (samples: RoomSamples, from: number, to?: number): RoomSamples => ({
 	rate: samples.rate, mic: samples.mic.slice(from, to), left: samples.left.slice(from, to), right: samples.right.slice(from, to)
 });
@@ -151,6 +155,7 @@ describe('the first half of a Listen capture', () => {
 		runInNewContext(readFileSync(new URL('../../../src/lib/audio/room-calibration-worklet.js', import.meta.url), 'utf8'), scope);
 		const start = 300;
 		const node = new construct({ processorOptions: { start, frames: FRAMES, opening } });
+		/** One 128-sample render block of `x` at context frame `at`. */
 		const block = (x: Float32Array, at: number): Float32Array => Float32Array.from({ length: 128 }, (_, i) => x[at + i - start] ?? 0);
 		let running = true;
 		for (; running; scope.currentFrame += 128) {
@@ -169,6 +174,7 @@ describe('the first half of a Listen capture', () => {
 		const self: { onmessage?: (event: { data: object }) => void; postMessage: (data: object) => void } = { postMessage: (data) => replies.push(data) };
 		vi.stubGlobal('self', self);
 		await import('$lib/audio/room-calibration-worker');
+		/** A capture part as the page posts it to the worker. */
 		const message = ([mic, left, right]: Float32Array[]): object => ({ mic, left, right, rate: RATE, filter });
 		work.fits = 0;
 		self.onmessage!({ data: { ...message(parts[0].data), opening: true } });

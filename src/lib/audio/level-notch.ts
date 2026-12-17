@@ -126,6 +126,7 @@ function hornBand(samples: Float32Array, sampleRate: number): Float32Array {
 	return band;
 }
 
+/** The middle value of `values[from, to)`, or NaN when the range is empty. */
 function median(values: ArrayLike<number>, from: number, to: number): number {
 	const slice = Array.prototype.slice.call(values, Math.max(0, from), to) as number[];
 	if (slice.length === 0) return NaN;
@@ -241,6 +242,7 @@ export function findLevelNotches(
 			if (hasZeroRun(samples, first + from * STEP_SAMPLES - half, first + to * STEP_SAMPLES + half,
 				Math.round(LOST_AUDIO_SECONDS * sampleRate))) continue;
 
+			/** Cycle likeness at every `stride`-th step from `a` to `b`. */
 			const likeness = (x: Float32Array, a: number, b: number, stride: number): number[] => {
 				const out: number[] = [];
 				for (let j = a; j <= b; j += stride) out.push(cycleLikeness(x, first + j * STEP_SAMPLES, period));

@@ -59,10 +59,12 @@ function onAudioDeadline(ctx: AudioContext, deadline: number, expire: () => void
 	let timer: ReturnType<typeof setTimeout>;
 	let seen = ctx.currentTime;
 	let movedAt = performance.now();
+	/** Wait, in wall-clock time, for as long as the audio clock still has to run. */
 	function arm(): void {
 		// At least one render period, so a clock that reads just short is not asked in a spin.
 		timer = setTimeout(ask, Math.max(0.005, deadline - ctx.currentTime) * 1000);
 	}
+	/** Expire if the audio clock has reached the deadline or has stopped; otherwise wait again. */
 	function ask(): void {
 		const now = ctx.currentTime;
 		if (now !== seen) {

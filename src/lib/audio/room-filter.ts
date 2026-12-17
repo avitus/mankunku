@@ -475,6 +475,7 @@ export function prepareOpening(samples: RoomSamples, filter: RoomFilter, session
 	const alignment = alignOpening(samples, filter, predicted, middle);
 	const opening: RoomOpening = { predicted, alignment };
 	if (!alignment) return opening;
+	/** Validate one prediction at one alignment, on the capture's middle. */
 	const judge = (prediction: Float32Array, { broadbandOffset, offset, gain }: RoomAlignment): RoomTimingCheck =>
 		validateAlignment(samples, filter, prediction, broadbandOffset, offset, gain, middle);
 	const saved = judge(predicted, alignment);
@@ -493,6 +494,7 @@ export function prepareOpening(samples: RoomSamples, filter: RoomFilter, session
 
 /** Put the two parts of a capture back together. */
 export function joinSamples(opening: RoomSamples, rest: RoomSamples): RoomSamples {
+	/** One channel: `b` straight after `a`. */
 	const join = (a: Float32Array, b: Float32Array): Float32Array => {
 		const whole = new Float32Array(a.length + b.length);
 		whole.set(a);

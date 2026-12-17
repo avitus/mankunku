@@ -3252,6 +3252,7 @@ export function findReArticulations(
 	if (notches) {
 		for (const notch of notches) {
 			if (!isTonguedNotch(notch)) continue;
+			/** Whether a boundary at `t` was made by the tongue this notch shows. */
 			const sameTongue = (t: number) =>
 				t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
 				t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);

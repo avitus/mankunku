@@ -217,6 +217,7 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
  * slipped past a rule's edge at another.
  */
 describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
+	/** Frequency in hertz of a MIDI number. */
 	const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 	/** Frames sixty a second from `start`: [reported MIDI, raw MIDI, warmup?]. */
 	function frames(list: Array<[number, number, boolean?]>, start = 0): PitchReading[] {
@@ -225,6 +226,7 @@ describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
 			frequency: hz(raw)
 		}));
 	}
+	/** `n` frames reported and picked on one MIDI number. */
 	const run = (midi: number, n: number): Array<[number, number]> => Array.from({ length: n }, () => [midi, midi]);
 
 	it('folds a fragment two octaves under the note it starts (recorder corpus, Chromatic Below Chord Tones)', () => {
@@ -304,8 +306,10 @@ describe('segmentNotes: a pitch passing through is not a pitch held', () => {
 			frequency: 440 * 2 ** ((pitch - 69) / 12)
 		}));
 	}
+	/** Segment the readings as one take with a single attack at zero. */
 	const detect = (readings: PitchReading[]) =>
 		segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+	/** `n` frames held on one pitch. */
 	const hold = (pitch: number, n = 12) => Array.from({ length: n }, () => pitch);
 
 	it('does not make a note of the semitone a slur crosses in three frames (2026-10-03 Honeysuckle Rose, G to F)', () => {
@@ -1962,11 +1966,12 @@ describe('findReArticulations: damped-reed tier', () => {
 });
 
 describe('findReArticulations: a tongue read from the samples', () => {
-	// One held note, 1.2 s of steady frames: no frame tier has anything to find.
+	/** One held note, 1.2 s of steady frames: no frame tier has anything to find. */
 	const held = (): PitchReading[] => Array.from({ length: 72 }, (_, i) => ({
 		...reading(60, 0.1 + i / 60),
 		frequency: 261.6, rmsMin: 0.09, bandRmsMin: 0.08, hfRms: 0.01, shapeBreak: 0.99, shapeBreakAt: 0.05
 	}));
+	/** A clear tongued notch in the held note, with the given measures changed. */
 	const notch = (over: Partial<StretchNotch> = {}): StretchNotch => ({
 		time: 0.7, depth: 8, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
 		transient: 0.98, transientBase: 0.99, stretchEnd: 1.28, ...over
@@ -2002,6 +2007,7 @@ describe('findReArticulations: a tongue read from the samples', () => {
 
 	it('splits the note there: two notes where the frames alone gave one', () => {
 		const readings = held();
+		/** The notes the segmenter makes of the held note with these notches, as MIDI numbers. */
 		const segment = (notches?: StretchNotch[]) => {
 			const articulations = findReArticulations(readings, [0.1], undefined, undefined, notches);
 			return segmentNotes(readings, [0.1, ...articulations], 1.3, undefined, undefined, undefined, [0.1], undefined, articulations)
@@ -2013,6 +2019,7 @@ describe('findReArticulations: a tongue read from the samples', () => {
 });
 
 describe('samePitchStretches', () => {
+	/** `count` frames of one MIDI number from `from` seconds. */
 	const run = (midi: number, from: number, count: number): PitchReading[] =>
 		Array.from({ length: count }, (_, i) => ({ ...reading(midi, from + i / 60), midiFloat: midi + 0.1 }));
 

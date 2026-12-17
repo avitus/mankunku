@@ -31,29 +31,34 @@ let stall = { at: 0, seconds: 0 };
 /** How long the verifier works on a capture; undefined means it never answers. */
 let verifierSeconds: number | undefined;
 
+/** Wall-clock time in seconds. */
 const wall = (): number => performance.now() / 1000;
 /** Rendered audio time: the wall clock less whatever the stall has cost so far. */
 const audio = (): number => wall() - Math.min(stall.seconds, Math.max(0, wall() - stall.at));
-const ctx = { get currentTime() { return audio(); }, sampleRate: RATE, destination: {} } as unknown as AudioContext;
+const ctx = { /** The audio clock, stall included. */ get currentTime() { return audio(); }, sampleRate: RATE, destination: {} } as unknown as AudioContext;
 const node = { connect: vi.fn(), disconnect: vi.fn() } as unknown as AudioNode;
 
 /** Delivers each half of its samples when the audio clock reaches the end of it. */
 class CaptureNode {
-	port: { onmessage?: (event: { data: Float32Array[] }) => void; close(): void } = { close() {} };
+	port: { onmessage?: (event: { data: Float32Array[] }) => void; close(): void } = { /** Nothing to close. */ close() {} };
 	constructor() {
 		if (!Number.isFinite(stall.seconds)) return;
 		for (const end of [START + FRAMES / RATE / 2, CAPTURE_END]) setTimeout(() =>
 			this.port.onmessage?.({ data: [new Float32Array(1), new Float32Array(1), new Float32Array(1)] }),
 			(end + stall.seconds) * 1000);
 	}
+	/** Nothing to connect: the samples come from the timers above. */
 	connect(): void {}
+	/** Nothing to disconnect. */
 	disconnect(): void {}
 }
 class Verifier {
 	onmessage?: (event: { data: object }) => void;
+	/** Answer the whole capture after `verifierSeconds`; the opening half gets no answer. */
 	postMessage({ opening }: { opening?: boolean }): void {
 		if (!opening && verifierSeconds !== undefined) setTimeout(() => this.onmessage?.({ data: { check } }), verifierSeconds * 1000);
 	}
+	/** Nothing to stop. */
 	terminate(): void {}
 }
 

@@ -225,6 +225,7 @@ describe('trimToPerformance', () => {
 	});
 
 	it('rebases the sample notches with the onsets and drops those in the lead-in', () => {
+		/** A clear tongued notch at `time`. */
 		const notch = (time: number): StretchNotch => ({
 			time, depth: 7, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
 			transient: 0.98, transientBase: 0.99, stretchEnd: time + 0.4

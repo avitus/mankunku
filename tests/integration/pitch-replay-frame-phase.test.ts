@@ -331,6 +331,7 @@ const CAUSE: Record<string, Cause> = {
 /** Every notch each replay below read from the samples, by take and phase, on the samples' own clock. */
 const NOTCHES = new Map<string, Map<number, LevelNotch[]>>();
 
+/** File one replay's notches under its take and phase, moved onto the samples' own clock. */
 function keepNotches(name: string, skip: number, notches: LevelNotch[], toSamples: number): void {
 	if (!NOTCHES.has(name)) NOTCHES.set(name, new Map());
 	NOTCHES.get(name)!.set(skip, notches.map((n) => ({ ...n, time: n.time + toSamples })));
@@ -609,6 +610,7 @@ describe('frame phase: what is open', () => {
  */
 describe('frame phase: what the samples hold', () => {
 	interface Place { take: string; time: number; byPhase: Map<number, LevelNotch> }
+	/** Every notch in the corpus, grouped across phases by its place in the recording. */
 	const places = (): Place[] => {
 		const out: Place[] = [];
 		for (const [take, phases] of NOTCHES) {
@@ -624,6 +626,7 @@ describe('frame phase: what the samples hold', () => {
 		}
 		return out;
 	};
+	/** A place as the lists below name it: the take and the time in seconds. */
 	const label = (place: Place) => `${place.take} ${place.time.toFixed(2)}`;
 
 	it('was fed by every replay', () => {

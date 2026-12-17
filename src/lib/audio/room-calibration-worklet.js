@@ -9,6 +9,7 @@ class RoomCalibrationCapture extends AudioWorkletProcessor {
 			start += length;
 		}
 	}
+	/** Copy this render block into the part being captured, and post each part once it is full. */
 	process(inputs, outputs) {
 		const n = outputs[0][0].length;
 		const sources = [inputs[0][0], inputs[1][0], inputs[1][1]];

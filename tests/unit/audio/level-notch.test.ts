@@ -126,6 +126,7 @@ describe('findLevelNotches: the level of the horn band, followed in the samples'
 });
 
 describe('isTonguedNotch', () => {
+	/** A clear notch in a clean tone, with the given measures changed. */
 	const notch = (over: Partial<LevelNotch>): LevelNotch => ({
 		time: 1, depth: 7, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
 		transient: 0.98, transientBase: 0.99, ...over

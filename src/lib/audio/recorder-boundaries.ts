@@ -45,6 +45,7 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 	// the cut. On a low note a block is too little of the cycle to tell a
 	// tone that resumed from one that did not, so there the cycle stands.
 	const span = cycle <= 2 * RENDER_BLOCK ? Math.min(cycle, RENDER_BLOCK) : cycle;
+	/** RMS level of the samples in `[from, to)`. */
 	const rms = (from: number, to: number) => {
 		let power = 0;
 		for (let i = from; i < to; i++) power += samples[i] ** 2;
