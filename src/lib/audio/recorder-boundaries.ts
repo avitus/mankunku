@@ -26,16 +26,25 @@ const RESUME_DIFFERENCE = 0.35;
 /** Level of the half cycle at the cut against the two cycles at that edge.
  * A fade or an attack is under it: the tone was not cut, it stopped. */
 const CUT_LEVEL = 0.5;
+/** Web Audio renders in blocks this long, and a stream that falls behind
+ * drops samples one block ahead of the zeros it puts in (about a quarter of
+ * the takes one browser test saved, 2026-12-16). Only the last block before the zeros is sure
+ * to belong to one piece of the tone. */
+const RENDER_BLOCK = 128;
 
 /** A missing microphone packet can insert a short run of exact zeros. Only
  * identify a digital pause if the tone ran at its level right up to both cut
- * edges and, with the zeros taken out, its next cycle repeats the last one.
+ * edges and, with the zeros taken out, goes on from where it stopped.
  * A fading release or a new attack fails those checks. Both are read from
  * the cycles around the cut and not from the two samples at it: until
  * 2026-12-16 a cut near a zero crossing was never recognised. */
 function hasMissingPacket(samples: Float32Array, start: number, end: number, sampleRate: number, hz: number) {
 	const cycle = Math.round(sampleRate / hz);
 	const half = Math.round(cycle / 2);
+	// Compare the last whole block and not the cycle that reaches back over
+	// the cut. On a low note a block is too little of the cycle to tell a
+	// tone that resumed from one that did not, so there the cycle stands.
+	const span = cycle <= 2 * RENDER_BLOCK ? Math.min(cycle, RENDER_BLOCK) : cycle;
 	const rms = (from: number, to: number) => {
 		let power = 0;
 		for (let i = from; i < to; i++) power += samples[i] ** 2;
@@ -53,8 +62,8 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 		if (Math.min(before, after) < 0.01 || rms(left - half, left) < CUT_LEVEL * before ||
 			rms(i, i + half) < CUT_LEVEL * after) continue;
 		let difference = 0;
-		for (let k = 0; k < cycle; k++) difference += (samples[i + k] - samples[left - cycle + k]) ** 2;
-		if (Math.sqrt(difference / cycle) <= RESUME_DIFFERENCE * Math.min(before, after)) return true;
+		for (let k = cycle - span; k < cycle; k++) difference += (samples[i + k] - samples[left - cycle + k]) ** 2;
+		if (Math.sqrt(difference / span) <= RESUME_DIFFERENCE * Math.min(before, after)) return true;
 	}
 	return false;
 }

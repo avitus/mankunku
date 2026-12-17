@@ -119,4 +119,23 @@ describe('a missing packet on a held tone', () => {
 		const found = cuts.filter(cut => held(partials, cut, 0, d => Math.min(1, d / 441)) === 'sample discontinuity');
 		expect(found).toEqual([]);
 	});
+
+	/** The stream drops 128 samples, plays 128 more, then loses a packet: how its blank blocks arrive. */
+	function afterCut(partials: number[], cut: number, lost = 0) {
+		const samples = new Float32Array(sampleRate);
+		for (let i = 0; i < sampleRate; i++) {
+			if (i >= cut && i < cut + gap) continue;
+			const played = i < cut - 128 ? i : i < cut ? i + 128 : i + 128 - gap + lost;
+			for (const [h, a] of partials.entries()) samples[i] += 0.2 * a * Math.sin(2 * Math.PI * hz * (h + 1) * played / sampleRate + h);
+		}
+		return recorderBoundaries(notes, frames, 120, { samples, sampleRate, anchorOffset: 0 }).reasons[1];
+	}
+
+	it.each(Object.entries(tones))('is recognised on the %s tone when the stream cut it 128 samples earlier', (_, partials) => {
+		expect(cuts.filter(cut => afterCut(partials, cut) !== 'sample discontinuity')).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed after a cut when the %s tone comes back elsewhere in its cycle', (_, partials) => {
+		expect(cuts.filter(cut => afterCut(partials, cut, Math.round(period / 3)) === 'sample discontinuity')).toEqual([]);
+	});
 });

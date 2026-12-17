@@ -5,7 +5,7 @@ import { replaySamples } from '$lib/audio/replay';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import { loadWavFixture } from '../../helpers/audio-fixtures';
 
-// Two takes the browser test "even triplets" saved when it failed
+// Takes the browser test "even triplets" saved when it failed
 // (2026-12-16, record-lick.spec.ts). One player, five notes, the last a D4
 // held for two beats; the microphone stream lost audio inside that D. Each
 // was saved with a sixth note that nobody played. Frames are 735 samples
@@ -46,5 +46,18 @@ describe('a held last note the microphone stream dropped audio from', () => {
 	// and then kept as a tongued final repeat.
 	it.each(PHASES)('is one note when a whole packet is missing (phase %i)', async phase => {
 		expect(await transcribe('even-triplets-packet-dropout.wav', phase)).toEqual(played);
+	});
+
+	// 128 samples dropped, 128 played, then 11.6 ms of zeros and the tone
+	// again from where it stopped. The cycle before the zeros holds the cut,
+	// so compared whole it never matched the cycle after them.
+	it.each(PHASES)('is one note when a packet goes missing just after a cut (phase %i)', async phase => {
+		expect(await transcribe('even-triplets-cut-and-packet-dropout.wav', phase)).toEqual(played);
+	});
+
+	// A missing packet at 2.03 s and the same cut-and-zeros at 2.40 s: the
+	// first was recognised, the second made a note on beat 4.
+	it.each(PHASES)('is one note when the stream drops audio twice (phase %i)', async phase => {
+		expect(await transcribe('even-triplets-two-dropouts.wav', phase)).toEqual(played);
 	});
 });
