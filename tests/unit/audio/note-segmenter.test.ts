@@ -285,6 +285,73 @@ describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
 	});
 });
 
+/**
+ * A pitch passing through a semitone is not a pitch held there (2026-12-16).
+ * A slur crosses the semitone between its two notes in about three frames,
+ * and three frames on one MIDI was the whole test of a pitch change: at some
+ * frame phases the crossing took three and stood as a 50 ms note, at others
+ * two and did not. Thirteen such notes in both corpora at five phases, each
+ * moving 0.57–0.93 st over its three frames; no note that lasts moves more
+ * than 0.50 over its first three, and no short played note more than 0.26.
+ */
+describe('segmentNotes: a pitch passing through is not a pitch held', () => {
+	/** One confident frame per pitch, sixty a second. */
+	function line(pitches: number[]): PitchReading[] {
+		return pitches.map((pitch, i) => ({
+			...reading(Math.round(pitch), i / 60),
+			midiFloat: pitch,
+			cents: Math.round((pitch - Math.round(pitch)) * 100),
+			frequency: 440 * 2 ** ((pitch - 69) / 12)
+		}));
+	}
+	const detect = (readings: PitchReading[]) =>
+		segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+	const hold = (pitch: number, n = 12) => Array.from({ length: n }, () => pitch);
+
+	it('does not make a note of the semitone a slur crosses in three frames (2026-10-03 Honeysuckle Rose, G to F)', () => {
+		const crossing = [66.41, 66.13, 65.73];
+		expect(crossing.map(Math.round)).toEqual([66, 66, 66]);
+		const notes = detect(line([...hold(67.1), ...crossing, 65.42, 65.08, ...hold(64.93)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 65]);
+	});
+
+	it('reads the same slur alike when the crossing takes two frames', () => {
+		const notes = detect(line([...hold(67.1), 66.3, 65.9, 65.45, 65.1, ...hold(64.93)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 65]);
+	});
+
+	it('keeps a played note of three frames that stays where it is (recorder corpus, Basis of Everything)', () => {
+		const notes = detect(line([...hold(53.1), 67.72, 67.98, 67.96, ...hold(60.2)]));
+		expect(notes.map((n) => n.midi)).toEqual([53, 68, 60]);
+	});
+
+	it('starts a note that scoops in where its run started, once it settles', () => {
+		const notes = detect(line([...hold(70.1), 72.6, 72.9, 73.1, ...hold(73.0)]));
+		expect(notes.map((n) => n.midi)).toEqual([70, 73]);
+		expect(notes[1].onsetTime).toBeCloseTo(12 / 60);
+	});
+
+	it('does not take a hole in a slur for a repeat when the old pitch does not come back (2026-08-13 Blue Note Roll-Off)', () => {
+		// One window after the hole still reads the note being left, 62.98,
+		// then the slur: 62.26 · 61.72. The reading-gap split saw the old pitch
+		// on both sides of the hole and cut a three-frame piece that voted 62.
+		const readings = [
+			...line(hold(63.1, 10)),
+			...line([62.98, 62.26, 61.72, ...hold(61.1, 10)]).map((r) => ({ ...r, time: r.time + 10 / 60 + 0.1 }))
+		];
+		const notes = segmentNotes(readings, [0], readings[readings.length - 1].time + 1 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([63, 61]);
+	});
+
+	it('holds nothing through a fall of several semitones until the pitch stops', () => {
+		const fall = [66.6, 66.2, 65.8, 65.4, 65.0, 64.6, 64.2, 63.8, 63.4];
+		// The fall sits on 65 for three frames on its way down.
+		expect(fall.map(Math.round).filter((m) => m === 65)).toHaveLength(3);
+		const notes = detect(line([...hold(67.1), ...fall, ...hold(63.0)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 63]);
+	});
+});
+
 describe('findReArticulations: instrument-band evidence at a baseline onset', () => {
 	const onset = 0.6;
 	/** Energy evidence survives an octave glitch and the following warmup. */

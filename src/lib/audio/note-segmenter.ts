@@ -872,6 +872,52 @@ function collapseSandwichArtifacts(notes: DetectedNote[]): DetectedNote[] {
 const PITCH_CHANGE_MIN_HOLD = 3;
 
 /**
+ * How far the pitch may move across the PITCH_CHANGE_MIN_HOLD frames that
+ * establish a note, in semitones.
+ *
+ * Three frames on one MIDI used to be the whole test of a pitch change, and a
+ * slur crosses the semitone between its two notes in about three frames. At
+ * some frame phases the crossing took three and stood as a 50 ms note of
+ * that semitone; at others it took two and did not. Scoring frees such a
+ * sliver, but it can take a slot from the note beside it (the 2026-10-03
+ * Honeysuckle Rose read 2 of 5 with its F# sliver and 4 of 5 without, pinned
+ * `it.fails` for two months), and the recorder writes it down as a note.
+ *
+ * A pitch passing through moves; a pitch held does not. Every pitch change in
+ * both corpora at five frame phases (1248 of them), measured over the first
+ * three frames of the run:
+ *   - the 13 crossings (50 ms, between the notes either side): 0.57–0.93 st;
+ *   - every note that lasts 0.12 s or more: 0.50 at most (a note that scoops
+ *     in), and it settles a frame or two later;
+ *   - every other note under 0.12 s: 0.26 at most.
+ * 0.4 is the middle of the gap for the short ones. A run that moves more
+ * goes on being tested, three frames at a time, so a note that scoops or
+ * bends in is established as soon as it settles and still starts where its
+ * run started; a fall or a glissando establishes nothing until it stops.
+ *
+ * On and off over both corpora at five phases, both clocks, trimmed or not,
+ * with worklet onsets and without (3120 replays): 136 differ, every one by
+ * a 50–100 ms note of the semitone a slur crosses and nothing else. Five
+ * scored takes left the frame-phase list. On a private archive of 277
+ * practice takes through the recorder, at five phases, with the hole rule
+ * in `splitOnReadingGaps`: 256 fewer notes of 16809, 6548 corrections
+ * before and 6514 after, 19 takes better and 9 worse.
+ */
+const PITCH_HOLD_SPAN = 0.4;
+
+/** Whether the three frames ending at `end` stay within PITCH_HOLD_SPAN of each other. */
+function holdsPitch(readings: PitchReading[], end: number): boolean {
+	let low = Infinity;
+	let high = -Infinity;
+	for (let k = end - PITCH_CHANGE_MIN_HOLD + 1; k <= end; k++) {
+		low = Math.min(low, readings[k].midiFloat);
+		high = Math.max(high, readings[k].midiFloat);
+	}
+	// A hair over the span for the sum of two rounded readings.
+	return high - low <= PITCH_HOLD_SPAN + 1e-9;
+}
+
+/**
  * Minimum frames for a stable run that is flanked by clarity-dropout gaps
  * on both sides. Real but brief notes (transient pitches during fast
  * lines) often only register 2 frames before the detector loses
@@ -950,8 +996,10 @@ function splitByPitchChange(
 			runStartIdx = i;
 		}
 
-		if (runCount === PITCH_CHANGE_MIN_HOLD) {
-			if (stableMidi !== null && runMidi !== stableMidi) {
+		// A new pitch is held once three frames in a row on it stay put
+		// (`holdsPitch`); until then the run is a pitch on its way somewhere.
+		if (runCount >= PITCH_CHANGE_MIN_HOLD && runMidi !== stableMidi && holdsPitch(segReadings, i)) {
+			if (stableMidi !== null) {
 				const splitTime = segReadings[runStartIdx].time;
 				subs.push({
 					start: subStart,
@@ -1555,7 +1603,15 @@ function splitOnReadingGaps(
 			const bothOnPrimary =
 				sub.readings[i - 1].midi === sub.primaryMidi &&
 				sub.readings[i].midi === sub.primaryMidi;
-			if (gap >= threshold && bothOnPrimary) {
+			// And the pitch has to come BACK after the hole, not just be read once
+			// more: the first window after a hole in a slur can still hold the
+			// note being left. The 2026-08-13 Blue Note Roll-Off read 62.98 after
+			// its hole and then 62.26 · 61.72 on the way to the Db; at four frame
+			// phases of five that one reading made the hole a repeat of the Eb,
+			// and the three-frame piece it cut voted D. The last reading of a
+			// sub-segment has nothing after it and splits as it did.
+			const resumes = i + 1 >= sub.readings.length || sub.readings[i + 1].midi === sub.primaryMidi;
+			if (gap >= threshold && bothOnPrimary && resumes) {
 				result.push({
 					start: curStart,
 					end: sub.readings[i].time,

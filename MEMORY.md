@@ -702,3 +702,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Still open.** 158 of 277 archive takes differ across phases, mostly from notes the segmenter finds or loses.
 
 - **Lick practice and the sample check (scoped 2026-12-16, not built).** Lines in the book hold almost no repeated pitches (1 of 356 windows, 14 licks), so the notch check has nothing to find there. A window scores inside Tone's 0.1 s lookahead and Deep Practice decides the next cycle in the same callback; a worker replay returns 0.3–1 s later and can only correct a score after the fact.
+
+## A pitch passing through is not a pitch held (2026-12-16)
+
+- **`holdsPitch` / `PITCH_HOLD_SPAN` 0.4 st** in `splitByPitchChange`: three frames in a row on a new MIDI establish a note only if they stay within 0.4 st of each other; re-tested as each frame arrives. Slur crossings move 0.57–0.93 st over three frames, lasting notes ≤ 0.50 over their first three, other short notes ≤ 0.26 (1248 pitch changes, both corpora, five phases).
+- **`splitOnReadingGaps`**: a hole splits a sub only if the reading after the first post-hole reading is on the pitch too (Blue Note Roll-Off).
+- **Result.** Sweep list 30 → 25 (16 scored, 9 recorder). The 2026-10-03 Honeysuckle Rose (C) `it.fails` is now a passing test (4 of 5). Archive 277 × 5: 6548 → 6514 corrections, 256 fewer notes.
+- **Cost.** Sonny Stitt - Indiana's second Eb (a 0.8 st scoop over three frames) is no longer found at phase zero.
+- **Open.** `extractOnsetsFromReadings` makes an onset at any MIDI change. Two-frame played notes are still lost at some phases. `pitch-drift` (Wail) is a different thing: three frames that stay put on the neighbouring semitone.
+- **Pattern for this family.** Replace a frame count or a padded span with a measure of the property itself, and survey its distribution for a gap; a count has none.

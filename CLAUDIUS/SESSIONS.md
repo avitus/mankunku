@@ -6876,3 +6876,17 @@ Andy, on whether Lick Practice should rescore from its microphone audio: "Scope 
 - **The timing is the obstacle.** A window closes inside Tone's 0.1 s lookahead and scores in that same callback, and in Deep Practice the next cycle is decided and scheduled there too, with 15 ms to spare for a join on the downbeat. A replay in a worker comes back 0.3 to 1 s later. So a rescore cannot drive the flash, the retry queue, the tempo step or the join; it could only correct the saved score afterwards, and then one take has two scores.
 - **The benefit is close to nothing for repeats.** Of 356 lick-practice windows on this machine (14 licks, July to October), one line holds a repeated pitch. The check only looks inside a stretch of one pitch.
 - **Recommendation given:** do not build it for repeated notes. If steady lick-practice scores matter for their own sake, that is a different and larger piece of work, and it should start from the 365 of 3657 notes not credited in those windows, sorted by cause.
+
+## 2026-12-16 — The three-frame rule: a pitch passing through
+
+Andy chose the three-snapshot rule.
+
+- **Surveyed first.** Every pitch-change split in both corpora at five phases, 1248 of them, by how far the pitch moves over the run's first three frames. The 13 slur crossings: 0.57–0.93 st. Lasting notes: 0.50 at most. Other short notes: 0.26 at most.
+- **Rule.** `holdsPitch`: three frames within 0.4 st of each other, tested again as each frame arrives. Two unit tests red first.
+- **Second place.** Blue Note Roll-Off's sliver did not come from that rule. A hole in the slur, one window after it still reading the old note, and `splitOnReadingGaps` took the hole for a repeat. The pitch now has to come back. One more unit test, red first.
+- **On/off.** 3120 replays: 136 changed by the first rule, all 50–100 ms crossing notes; 15 by the second, all Roll-Off.
+- **The October pin.** Honeysuckle Rose in C had been `it.fails` since 2026-10-06 for exactly this F#. It is a passing test now: 4 of 5 at every phase.
+- **List.** 30 → 25. Five scored takes left. Recorder baseline at phase zero unchanged at 12.
+- **Archive.** 277 takes × five phases on the host: 256 fewer notes, 6548 → 6514 corrections, 19 better, 9 worse.
+- **Cost, stated.** Sonny Stitt's second Eb scooped 0.8 st in three frames and is no longer found at phase zero (it never was at the others). The baseline's edit count for that take did not change.
+- **Not done.** `extractOnsetsFromReadings` still starts a segment at any change of MIDI. The short played notes at two frames (Locrian, Basis of Everything) are untouched: this rule removes notes that are not there and does not find notes that are.

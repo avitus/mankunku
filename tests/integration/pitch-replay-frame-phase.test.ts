@@ -125,14 +125,6 @@ const KNOWN: Record<string, Readings> = {
 		441: '52 52 52 55 | 2 of 2, 0 charged',
 		588: '52 52 52 55 | 2 of 2, 0 charged'
 	},
-	// The 63 to 61 slur holds 62 for three frames everywhere but phase 0.
-	'2026-08-13-blue-note-roll-off': {
-		0: '65 63 63 61 | 4 of 4, 0 charged',
-		147: '65 63 63 62 61 | 4 of 4, 0 charged',
-		294: '65 63 63 62 61 | 4 of 4, 0 charged',
-		441: '65 63 63 62 61 | 4 of 4, 0 charged',
-		588: '65 63 63 62 61 | 4 of 4, 0 charged'
-	},
 	// The clarity check misses the re-tongued 55 at 147; the shape check adds a 57 at 2.03 s at 294 and 441. The second 55 is 80 ms long and runs into the 57: the sample scan judges nothing within 100 ms of a change of pitch.
 	'2026-09-09-climb-to-five': {
 		0: '53 55 55 57 | 4 of 4, 0 charged',
@@ -147,11 +139,6 @@ const KNOWN: Record<string, Readings> = {
 		294: '62 62 62 62 59 57 56 56 | 6 of 9, 0 charged',
 		441: '62 61 62 62 59 57 56 56 | 6 of 9, 0 charged',
 		588: '62 62 62 61 62 59 57 56 56 | 6 of 9, 0 charged'
-	},
-	// The 67 to 65 slur holds 66 for three frames everywhere but 147, where the take reads 4 of 5.
-	'2026-10-03-honeysuckle-rose': {
-		0: '67 66 65 57 64 | 2 of 5, 0 charged',
-		147: '67 65 57 64 | 4 of 5, 0 charged'
 	},
 	// The cracked first note is voted 50 at phase 0 (seven raw frames low against five) and 62 elsewhere; any octave counts in this mode. The tongue-noise check adds a 59 at 294 and 588.
 	'2026-10-03-honeysuckle-rose-b': {
@@ -202,30 +189,10 @@ const KNOWN: Record<string, Readings> = {
 		0: '53 53 55 58 60 | 5 of 5, 0 charged',
 		588: '53 53 55 58 58 60 | 5 of 5, 0 charged'
 	},
-	// The 72 to 74 slur holds 73 for three frames at 441 and 588.
-	'2026-12-14-blue-note-step-up': {
-		0: '72 74 | 2 of 3, 0 charged',
-		441: '72 73 74 | 2 of 3, 0 charged',
-		588: '72 73 74 | 2 of 3, 0 charged'
-	},
-	// A third 72 at 147 and a 73 sliver in the 72 to 74 slur at the three phases after it. (The second 72 is read from the samples at 588, where the attack detector misses it.)
+	// A third 72 at 147: the piece a clarity-check onset cuts from the first 72 reads 60 at phase 0, where it is dropped as an octave fragment, and 72 at 147, where it stays.
 	'2026-12-14-cry-on-the-blue': {
 		0: '72 72 74 | 3 of 3, 0 charged',
-		147: '72 72 72 74 | 3 of 3, 0 charged',
-		294: '72 72 73 74 | 3 of 3, 0 charged',
-		441: '72 72 73 74 | 3 of 3, 0 charged',
-		588: '72 72 73 74 | 3 of 3, 0 charged'
-	},
-	// The 53 to 56 slur, read on its second harmonic, holds 66 at 294.
-	'2026-12-16-honeysuckle-rose': {
-		0: '63 61 53 68 60 | 5 of 5, 0 charged',
-		294: '63 61 53 66 68 60 | 5 of 5, 0 charged'
-	},
-	// The 68 to 70 slur holds 69 for three frames at 441 and 588.
-	'2026-12-16-reach-for-the-high-cry': {
-		0: '63 65 68 70 | 3 of 4, 1 charged',
-		441: '63 65 68 69 70 | 3 of 4, 1 charged',
-		588: '63 65 68 69 70 | 3 of 4, 1 charged'
+		147: '72 72 72 74 | 3 of 3, 0 charged'
 	},
 	// The recorder corpus: notes segmented | corrections its transcription needs.
 	// The same notes; at 294 the last note's release reads an eighth shorter.
@@ -251,20 +218,20 @@ const KNOWN: Record<string, Readings> = {
 		294: '46 48 51 54 55 56 57 58 55 56 54 55 | 1 edits',
 		441: '46 48 51 54 55 56 57 58 55 56 54 55 | 1 edits'
 	},
-	// A 61 sliver in the 60 to 62 slur and a shape-check repeat of 54 at three phases, which the transcription drops: 1 edit everywhere.
+	// A shape-check repeat of 54 at three phases, which the transcription drops: 1 edit everywhere.
 	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': {
 		0: '66 67 69 66 62 64 66 62 59 60 62 59 54 55 57 54 | 1 edits',
-		294: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits',
-		441: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits',
-		588: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits'
+		294: '66 67 69 66 62 64 66 62 59 60 62 59 54 54 55 57 54 | 1 edits',
+		441: '66 67 69 66 62 64 66 62 59 60 62 59 54 54 55 57 54 | 1 edits',
+		588: '66 67 69 66 62 64 66 62 59 60 62 59 54 54 55 57 54 | 1 edits'
 	},
-	// Slivers in four slurs (67, 55, 64, 61) and a repeat of 53 at an attack-detector onset both phases have.
+	// Notes whose ends drift half a semitone and read as their neighbour for three frames that stay put (a 67 under the first 68, a 61 over the 60), a 55 where the locked 56 lets go, and a repeat of 53 at an attack-detector onset both phases have.
 	'2026-10-06-fats-navarro-wail-beba69': {
 		0: '68 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
 		147: '68 55 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
 		294: '68 55 53 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
 		441: '68 53 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 2 edits',
-		588: '68 67 53 53 54 68 58 61 65 64 63 62 60 61 52 55 59 57 55 56 | 3 edits'
+		588: '68 67 53 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 3 edits'
 	},
 	// The 53 between 55 and 52 holds three frames or two; the rhythm fit moves with it.
 	'2026-10-06-sharp-9-flat-9-dom-c36a96': {
@@ -273,9 +240,9 @@ const KNOWN: Record<string, Readings> = {
 		441: '58 56 58 56 58 56 55 52 | 3 edits',
 		588: '58 56 58 56 58 56 55 52 | 3 edits'
 	},
-	// Two 63s of about 0.1 s that the reference has: the one at 1.27 s is missing at 294 and 441, the one at 10.49 s everywhere but phase 0. The attack detector's onset at 13.88 s, phase 0 only, makes the last 55 two.
+	// A 63 of about 0.1 s that the reference has, at 1.27 s, is missing at 294 and 441; the attack detector's onset at 13.88 s, phase 0 only, makes the last 55 two.
 	'2026-11-04-sonny-stitt-indiana-a6b07e': {
-		0: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 63 58 58 60 57 58 58 57 69 55 55 | 0 edits',
+		0: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 55 | 0 edits',
 		147: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 3 edits',
 		294: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
 		441: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
@@ -311,7 +278,13 @@ const KNOWN: Record<string, Readings> = {
  *     filed here were fixed on 2026-12-16 and left the list (Root Frame,
  *     Climb to Five 2026-11-25, the recorder's Chromatic Below Chord Tones).
  *   - glide-sliver: a slur passes through a semitone for about three frames,
- *     and whether it is three decides if the semitone becomes a note.
+ *     and whether it was three decided if the semitone became a note. All
+ *     nine takes filed here left the list or this class on 2026-12-16, when
+ *     three frames on a MIDI stopped establishing a note unless they stay
+ *     within `PITCH_HOLD_SPAN` of each other, and a hole in a slur stopped
+ *     counting as a repeat unless the old pitch comes back after it.
+ *   - pitch-drift: the end of a note drifts half a semitone and reads as its
+ *     neighbour for three frames that do stay put.
  *   - short-note: a played note that holds two or three frames.
  *   - attack-detector: the onset worklet fires at one phase and not another.
  *   - ghost-recovery: the ghost-note pass recovers a note at some phases.
@@ -325,7 +298,7 @@ const KNOWN: Record<string, Readings> = {
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
-type Cause = 'repeat-check' | 'octave-fragment' | 'glide-sliver' | 'short-note' | 'attack-detector' | 'ghost-recovery' | 'rhythm-fit';
+type Cause = 'repeat-check' | 'octave-fragment' | 'pitch-drift' | 'short-note' | 'attack-detector' | 'ghost-recovery' | 'rhythm-fit';
 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
@@ -333,10 +306,8 @@ const CAUSE: Record<string, Cause> = {
 	'2026-06-30-fifth-sixth-step': 'repeat-check',
 	'2026-07-25-blue-step-down': 'attack-detector',
 	'2026-07-29-sixth-octave-lift': 'repeat-check',
-	'2026-08-13-blue-note-roll-off': 'glide-sliver',
 	'2026-09-09-climb-to-five': 'repeat-check',
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
-	'2026-10-03-honeysuckle-rose': 'glide-sliver',
 	'2026-10-03-honeysuckle-rose-b': 'octave-fragment',
 	'2026-10-10-climb-through-the-blue': 'octave-fragment',
 	'2026-10-17-third-walks-back-to-root': 'ghost-recovery',
@@ -345,16 +316,13 @@ const CAUSE: Record<string, Cause> = {
 	'2026-11-15-blue-note-step-up': 'repeat-check',
 	'2026-11-15-through-the-blue-to-the-root': 'attack-detector',
 	'2026-11-15-through-the-blue-to-the-root-3': 'attack-detector',
-	'2026-12-14-blue-note-step-up': 'glide-sliver',
-	'2026-12-14-cry-on-the-blue': 'glide-sliver',
-	'2026-12-16-honeysuckle-rose': 'glide-sliver',
-	'2026-12-16-reach-for-the-high-cry': 'glide-sliver',
+	'2026-12-14-cry-on-the-blue': 'octave-fragment',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
 	'2026-10-06-blue-monk-a0ada5': 'attack-detector',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
-	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'glide-sliver',
-	'2026-10-06-fats-navarro-wail-beba69': 'glide-sliver',
+	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'repeat-check',
+	'2026-10-06-fats-navarro-wail-beba69': 'pitch-drift',
 	'2026-10-06-sharp-9-flat-9-dom-c36a96': 'short-note',
 	'2026-11-04-sonny-stitt-indiana-a6b07e': 'short-note',
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': 'rhythm-fit'
@@ -597,12 +565,12 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 5 repeat checks, 2 octave fragments, 8 glide slivers, 4 short notes, 5 attack detector, 3 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 6 repeat checks, 3 octave fragments, 1 pitch drift, 4 short notes, 5 attack detector, 3 ghost recovery, 3 rhythm fit', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
-			'repeat-check': 5, 'octave-fragment': 2, 'glide-sliver': 8, 'short-note': 4,
+			'repeat-check': 6, 'octave-fragment': 3, 'pitch-drift': 1, 'short-note': 4,
 			'attack-detector': 5, 'ghost-recovery': 3, 'rhythm-fit': 3
 		});
 	});
@@ -618,12 +586,12 @@ describe('frame phase: what is open', () => {
 		expect(tally).toEqual({ 'repeat-check': 1, 'ghost-recovery': 2 });
 	});
 
-	it('21 of the scored takes read other notes at another phase; 3 lose a hit there and one gains', () => {
+	it('16 of the scored takes read other notes at another phase; 3 lose a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(21);
+		expect(takes).toHaveLength(16);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
 		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(3);
-		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(1);
+		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
 	});
 
 	it('9 of the recorder takes differ; 7 need more corrections at another phase and one fewer at one', () => {
