@@ -84,6 +84,45 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);
 });
 
+/**
+ * Every note is timed by its first pitched window (2026-12-16). A slurred
+ * note's boundary reaches the recorder from one of two places: a
+ * re-articulation check that fired where the fingers moved, or the pitch
+ * change, stamped at the END of the first window on the new pitch. The two
+ * are about 100 ms apart, and which one a note got depended on where the
+ * detector's frames fell. Dexter Gordon - Go's last 54 started at 5.924 s at
+ * one frame phase and 6.022 s at four, and the rhythm fit read its pickup
+ * as a triplet or as eighths accordingly (0 edits or 5).
+ */
+describe('a note starts at its first pitched window, whatever placed its boundary', () => {
+	/** A 56 slurred to a 54 whose first window on the new pitch is centred at 5.97 s. */
+	const slur = [
+		...Array.from({ length: 30 }, (_, i) => frame(56, 5.4 + i / 60)),
+		...Array.from({ length: 20 }, (_, i) => frame(54, 5.97 + i / 60))
+	];
+
+	it('gives one start to a boundary placed early by a check and one placed late by the pitch change', () => {
+		const early = recorderBoundaries([note(56, 5.3, 0.624), note(54, 5.924, 0.4)], slur, 78).notes[1];
+		const late = recorderBoundaries([note(56, 5.3, 0.722), note(54, 6.022, 0.302)], slur, 78).notes[1];
+		expect(early.onsetTime).toBeCloseTo(5.97, 6);
+		expect(late.onsetTime).toBeCloseTo(5.97, 6);
+		// Each note still ends where it ended.
+		expect(early.onsetTime + early.duration).toBeCloseTo(6.324, 6);
+		expect(late.onsetTime + late.duration).toBeCloseTo(6.324, 6);
+	});
+
+	it('leaves a repeated note where its attack was found: no window can see that boundary', () => {
+		const held = Array.from({ length: 50 }, (_, i) => frame(56, 5.4 + i / 60));
+		const repeat = recorderBoundaries([note(56, 5.3, 0.624), note(56, 5.924, 0.4)], held, 78).notes[1];
+		expect(repeat.onsetTime).toBe(5.924);
+	});
+
+	it('does not move a start past the midpoint to the note after it', () => {
+		const notes = [note(56, 5.3, 0.624), note(54, 5.924, 0.06), note(53, 5.984, 0.3)];
+		expect(recorderBoundaries(notes, slur, 78).notes[1].onsetTime).toBe(5.924);
+	});
+});
+
 describe('a missing packet on a held tone', () => {
 	const sampleRate = 44100;
 	const gap = 441;

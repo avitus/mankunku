@@ -14,11 +14,17 @@ const TEMPO = 120; // beat = 0.5 s
 /** The entrance in the capture's own timebase: 8 count-in beats at 120. */
 const ANCHOR = RECORD_COUNT_IN_BEATS * (60 / TEMPO); // 4 s
 
-/** Steady 60 fps readings for one held note over [start, end) in RAW capture time. */
+/**
+ * Steady 60 fps readings for one held note over [start, end) in RAW capture
+ * time. Each is stamped at the instant it describes, so its window has no
+ * length: the recorder times a note by the CENTRE of its first pitched window
+ * (`recorderBoundaries`), and a real window-end stamp can never fall on the
+ * instant its note begins.
+ */
 function steadyNote(midi: number, start: number, end: number): PitchReading[] {
 	const out: PitchReading[] = [];
 	for (let t = start; t < end - 1e-9; t += 1 / 60) {
-		out.push({ midiFloat: midi, midi, cents: 0, clarity: 0.95, time: t, frequency: 440, rms: 0.1 });
+		out.push({ midiFloat: midi, midi, cents: 0, clarity: 0.95, time: t, frequency: 440, rms: 0.1, analysisWindowSeconds: 0 });
 	}
 	return out;
 }

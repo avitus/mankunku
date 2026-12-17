@@ -6854,3 +6854,16 @@ A session started from the octave-fragment one, with a brief: make repeated-note
 - **Not fixed.** Climb to Five (2026-09-09): its repeat is 80 ms long and runs into the next pitch, inside the 100 ms the scan does not judge. Repeats the frame checks ADD on a held note at some phases (five takes): the notch rule removes nothing. Lick practice.
 - **Left for the octave session** (shared notes folder): the cross-segment octave collapse drops a fragment and leaves the next note its own onset, away from the attack evidence.
 - **Verified in the sandbox** on the commit rebased onto dev at 03f8c4b8: 681 files, 10671 passed, 41 expected failures; svelte-check 0 errors, 0 warnings. No browser spec was run: the change is in the replay path and has no page of its own.
+
+## 2026-12-16 — "Rhythm fit next": the fit was fine, its input was not
+
+Andy chose the recorder's rhythm fit.
+
+- **Measured the fit alone first.** Moved every candidate's onset and release at random by up to 17 ms, 200 trials a take. 11 of 14 baseline takes never change their edit count. So frame-sized timing noise does not explain 2 edits becoming 8.
+- **Then the input.** For notes that keep the same pitches at every phase, onsets move by a frame (median 13.6 ms) except 7 of 65 that jump 30 to 104 ms. Those are slurs. A slurred note's boundary comes from a check that fires where the fingers move, or from the pitch change stamped at the end of the first window on the new pitch. `recorderBoundaries` already computed the consistent measure (the centre of the first pitched window) and only used it when the boundary was 65 ms or more away.
+- **Fix.** Use it for every note that does not repeat the pitch class before it. One unit test red first. A synthetic transcription test stamped its readings at the instant each note began; with a window length that cannot happen, so its readings now say their window has no length.
+- **Baseline at five phases.** 111 corrections to 85. Phase zero 12 and 12. No take worse anywhere. The baseline report changed only in its clock-offset column.
+- **The private archive.** 277 other practice takes of the same licks (main checkout, never in the repo), on the host with the repo's own evaluation script and then at five phases with a scratch script: 6579 to 6548, the 90%-and-over takes 3460 to 3458, 119 takes constant across phases where 106 were. Small.
+- **What the archive showed that I did not expect.** Phase zero is no better than the other phases there. The phase-zero advantage is confined to the 14 baseline takes.
+- **Left.** Last-note lengths that flip by an eighth; Loverly's near-tie; 158 of 277 archive takes still differ across phases.
+- **Rebased onto the repeat-check session's push** (`level-notch.ts`, 7954d4eb), which had rewritten the sweep's list. Took its version of that file and re-applied my four recorder entries and counts on top; the same four entries moved the same way on the combined code. Every figure above was measured before that push landed. Whole suite on the combined commit: 681 files, 10674 passed, 41 expected failures; svelte-check clean.

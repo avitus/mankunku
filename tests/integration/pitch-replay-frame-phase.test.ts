@@ -228,12 +228,10 @@ const KNOWN: Record<string, Readings> = {
 		588: '63 65 68 69 70 | 3 of 4, 1 charged'
 	},
 	// The recorder corpus: notes segmented | corrections its transcription needs.
-	// The same notes with onsets up to 12 ms apart cost one more edit.
+	// The same notes; at 294 the last note's release reads an eighth shorter.
 	'2026-10-06-apple-jump-6bc44e': {
 		0: '64 61 59 57 58 67 66 64 59 59 | 0 edits',
-		294: '64 61 59 57 58 67 66 64 59 59 | 1 edits',
-		441: '64 61 59 57 58 67 66 64 59 59 | 1 edits',
-		588: '64 61 59 57 58 67 66 64 59 59 | 1 edits'
+		294: '64 61 59 57 58 67 66 64 59 59 | 1 edits'
 	},
 	// The 68 at 0.40 s holds exactly three frames at phases 0 and 588 and fewer at the others.
 	'2026-11-04-basis-of-everything-2d1dd1': {
@@ -247,18 +245,17 @@ const KNOWN: Record<string, Readings> = {
 		0: '63 65 63 62 61 51 59 60 60 | 2 edits',
 		588: '63 65 63 62 61 51 59 60 | 2 edits'
 	},
-	// The same notes; the fitted clock offset moves from 0.128 s to 0.160 s or 0.192 s.
+	// The same notes; at 294 and 441 the last note's release reads an eighth shorter. (Until every note start was timed by its first pitched window, the pickup was fitted as eighths at 147: 5 edits.)
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': {
 		0: '46 48 51 54 55 56 57 58 55 56 54 55 | 0 edits',
-		147: '46 48 51 54 55 56 57 58 55 56 54 55 | 5 edits',
 		294: '46 48 51 54 55 56 57 58 55 56 54 55 | 1 edits',
 		441: '46 48 51 54 55 56 57 58 55 56 54 55 | 1 edits'
 	},
-	// A 61 sliver in the 60 to 62 slur and a shape-check repeat of 54 at the other phases cost nothing; at 441 the fit needs 4 edits for those same notes.
+	// A 61 sliver in the 60 to 62 slur and a shape-check repeat of 54 at three phases, which the transcription drops: 1 edit everywhere.
 	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': {
 		0: '66 67 69 66 62 64 66 62 59 60 62 59 54 55 57 54 | 1 edits',
 		294: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits',
-		441: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 4 edits',
+		441: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits',
 		588: '66 67 69 66 62 64 66 62 59 60 61 62 59 54 54 55 57 54 | 1 edits'
 	},
 	// Slivers in four slurs (67, 55, 64, 61) and a repeat of 53 at an attack-detector onset both phases have.
@@ -284,13 +281,12 @@ const KNOWN: Record<string, Readings> = {
 		441: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
 		588: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits'
 	},
-	// A reading gap repeats the last 51 at phase 0 only; with the same notes the fit needs 5 to 8 edits at the others.
+	// Two readings of the rhythm cost nearly the same (a late triplet pickup, or straight eighths from the and of one), and the recovered 52 comes and goes: 2 edits at phases 0 and 588, 1 to 4 between.
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': {
 		0: '54 56 54 53 54 58 56 54 51 | 2 edits',
-		147: '54 56 54 53 54 58 56 54 51 | 7 edits',
-		294: '54 56 54 53 54 58 56 54 51 | 5 edits',
-		441: '54 56 54 53 54 58 56 54 51 | 8 edits',
-		588: '54 56 54 53 54 58 56 54 51 | 6 edits'
+		147: '54 56 54 53 54 58 56 54 51 | 3 edits',
+		294: '54 56 54 53 54 58 56 54 51 | 1 edits',
+		441: '54 56 54 53 54 58 56 54 51 | 4 edits'
 	}
 };
 
@@ -319,7 +315,13 @@ const KNOWN: Record<string, Readings> = {
  *   - short-note: a played note that holds two or three frames.
  *   - attack-detector: the onset worklet fires at one phase and not another.
  *   - ghost-recovery: the ghost-note pass recovers a note at some phases.
- *   - rhythm-fit: the recorder fits another rhythm to the same notes.
+ *   - rhythm-fit: the recorder fits another rhythm to the same notes. The
+ *     fit itself holds under timing noise (11 of 14 takes never change with
+ *     every note moved at random by up to 17 ms); what moved it was the note
+ *     starts it was handed, timed two ways about 100 ms apart. Since
+ *     2026-12-16 `recorderBoundaries` times every start by its first pitched
+ *     window, and the corrections over 14 takes at five phases fell from 111
+ *     to 85 (12 at phase zero before and after).
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
@@ -351,7 +353,7 @@ const CAUSE: Record<string, Cause> = {
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
 	'2026-10-06-blue-monk-a0ada5': 'attack-detector',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
-	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'rhythm-fit',
+	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'glide-sliver',
 	'2026-10-06-fats-navarro-wail-beba69': 'glide-sliver',
 	'2026-10-06-sharp-9-flat-9-dom-c36a96': 'short-note',
 	'2026-11-04-sonny-stitt-indiana-a6b07e': 'short-note',
@@ -595,13 +597,13 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 5 repeat checks, 2 octave fragments, 7 glide slivers, 4 short notes, 5 attack detector, 3 ghost recovery, 4 rhythm fit', () => {
+	it('every entry names its cause: 5 repeat checks, 2 octave fragments, 8 glide slivers, 4 short notes, 5 attack detector, 3 ghost recovery, 3 rhythm fit', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
-			'repeat-check': 5, 'octave-fragment': 2, 'glide-sliver': 7, 'short-note': 4,
-			'attack-detector': 5, 'ghost-recovery': 3, 'rhythm-fit': 4
+			'repeat-check': 5, 'octave-fragment': 2, 'glide-sliver': 8, 'short-note': 4,
+			'attack-detector': 5, 'ghost-recovery': 3, 'rhythm-fit': 3
 		});
 	});
 
@@ -624,12 +626,12 @@ describe('frame phase: what is open', () => {
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(1);
 	});
 
-	it('9 of the recorder takes differ; 8 need more corrections at another phase and none fewer', () => {
+	it('9 of the recorder takes differ; 7 need more corrections at another phase and one fewer at one', () => {
 		const takes = entries.filter(([name]) => !scored.includes(name));
 		expect(takes).toHaveLength(9);
 		const edits = takes.map(([, readings]) => results(readings, /(\d+) edits/));
-		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(8);
-		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(0);
+		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(7);
+		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
 	});
 });
 

@@ -40,20 +40,20 @@ Of 150 reference notes, the original beat-local algorithm required 143 edits. Cu
 
 | Lick | Reserved | Previous edits | Clock only | Current edits | Clock offset (ms) | Collisions before → after |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| Apple Jump |  | 3 | 6 | 0 | 205 | 0 → 0 |
-| Art Pepper — Stardust |  | 3 | 4 | 1 | 222 | 0 → 0 |
-| Basis of Everything |  | 5 | 7 | 1 | 168 | 0 → 0 |
-| Blue Monk |  | 4 | 3 | 2 | 144 | 0 → 0 |
+| Apple Jump |  | 3 | 6 | 0 | 159 | 0 → 0 |
+| Art Pepper — Stardust |  | 3 | 4 | 1 | 190 | 0 → 0 |
+| Basis of Everything |  | 5 | 7 | 1 | 140 | 0 → 0 |
+| Blue Monk |  | 4 | 3 | 2 | 96 | 0 → 0 |
 | Chromatic Below Chord Tones |  | 1 | 1 | 0 | 167 | 0 → 0 |
 | Cry Me a River | Yes | 0 | 0 | 0 | 139 | 0 → 0 |
 | Dexter Gordon - Go Chromatic | Yes | 1 | 1 | 0 | 128 | 0 → 0 |
-| Do Nothing Till You Hear From Me |  | 6 | 6 | 2 | 150 | 1 → 0 |
-| Eric Alexander Chord Tone Lick |  | 1 | 1 | 1 | 164 | 0 → 0 |
+| Do Nothing Till You Hear From Me |  | 6 | 6 | 2 | 100 | 1 → 0 |
+| Eric Alexander Chord Tone Lick |  | 1 | 1 | 1 | 123 | 0 → 0 |
 | Fats Navarro - Wail | Yes | 4 | 4 | 2 | 150 | 0 → 0 |
-| Honeysuckle Rose |  | 3 | 4 | 0 | 235 | 0 → 0 |
-| Sharp 9 Flat 9 Dom |  | 5 | 5 | 1 | 160 | 0 → 0 |
-| Sonny Stitt - Indiana |  | 18 | 9 | 0 | 200 | 1 → 0 |
-| Wouldn't It Be Loverly | Yes | 5 | 7 | 2 | 250 | 0 → 0 |
+| Honeysuckle Rose |  | 3 | 4 | 0 | 206 | 0 → 0 |
+| Sharp 9 Flat 9 Dom |  | 5 | 5 | 1 | 142 | 0 → 0 |
+| Sonny Stitt - Indiana |  | 18 | 9 | 0 | 150 | 1 → 0 |
+| Wouldn't It Be Loverly | Yes | 5 | 7 | 2 | 217 | 0 → 0 |
 
 ## Note agreement
 

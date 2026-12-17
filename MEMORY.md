@@ -691,3 +691,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Tests.** `pitch-replay-frame-phase.test.ts` "what the samples hold": the 25 tongued notches, each at every phase, nothing in the gaps (4.15–4.55 dB; 0.69–0.80; 13.5–20 ms). A take landing in a gap is evidence, not a reason to move a line.
 - **Open.** Climb to Five 2026-09-09 (80 ms repeat running into the next pitch); repeats the frame tiers ADD on held notes at some phases (5 takes); lick practice (would need a rescore from its microphone audio).
 
+## The recorder times every note start one way (2026-12-16)
+
+- **Change.** `recorderBoundaries` anchors every note that does not repeat the previous pitch class to the centre of its first pitched window; the 65 ms dead zone is gone.
+- **Why.** Slur boundaries arrived timed two ways about 100 ms apart (a re-articulation check at the finger movement; the pitch change stamped at the end of the first window), chosen by frame phase.
+- **The rhythm fit is not fragile.** 11 of 14 baseline takes are unchanged under ±17 ms random jitter of every onset and release. Test a suspected stage by perturbing its input before blaming it.
+- **Evidence.** Baseline 14 takes × 5 phases: 111 → 85 corrections, phase zero 12 → 12. Private archive, 277 takes × 5 phases: 6579 → 6548; ≥ 90% takes 3460 → 3458; constant across phases 106 → 119.
+- **Archive, how to run.** `node scripts/recorder-review/evaluate-archives.mjs <account-uuid> <main checkout>/research/audio-scoring/takes/firefox` from a worktree (host Node, phase zero); the account id is the suffix of `context.importedFrom` in any archive JSON. For five phases, load the helpers through a vite SSR server as that script does and replay `wav.channel.subarray(skip)` with times shifted.
+- **Baseline is optimistic.** On the archive phase zero is no better than other phases; on the 14 baseline takes it was 12 against 21–29. The baseline was tuned at phase zero.
+- **Still open.** 158 of 277 archive takes differ across phases, mostly from notes the segmenter finds or loses.

@@ -117,17 +117,31 @@ export function recorderBoundaries(input: DetectedNote[], readings: PitchReading
 		const end = note.onsetTime + note.duration;
 		const inside = frames.filter(f => f.t >= note.onsetTime && f.t < end);
 		const matching = inside.filter(f => (f.r.midi - note.midi) % 12 === 0);
-		// An early click or an onset on the previous pitch can lead the
-		// instrument. Anchor to the first pitched window when the gap is
-		// appreciable, allowing half a window for the physical attack.
+		// Time every note by ONE measure: the first pitched window on it. A
+		// boundary reaches here from an attack onset, from a re-articulation
+		// check that fired where the fingers moved, or from the pitch change,
+		// which the segmenter stamps at the END of the first window on the new
+		// pitch. Those differ by up to 100 ms on the same slur, and which one
+		// a note got moved with the frame phase: Dexter Gordon - Go's last 54
+		// started at 5.924 s at one phase of five and 6.022 s at the others,
+		// and its pickup was fitted as a triplet or as eighths (0 edits or 5).
+		// Until 2026-12-16 a boundary within 65 ms of that window was left
+		// alone, which kept both. Over the 14 recorder takes at five frame
+		// phases the corrections needed fell from 111 to 85, the same 12 at
+		// the phase the baseline replays at, and no take is worse at any.
+		// Over 277 other practice takes of the same licks (a private
+		// archive, not in the repository) the effect is small: 6579
+		// corrections before and 6548 after at five phases, 3460 and 3458 on
+		// the 208 that scored 90% or more, and 119 takes read alike at every
+		// phase where 106 did.
+		// A repeated note keeps its attack: no window can see that boundary.
 		if (!prev || prev.midi % 12 !== note.midi % 12) {
 			const left = Math.max(note.onsetTime - 0.14, prev ? (prev.onsetTime + note.onsetTime) / 2 : 0);
 			const near = frames.filter(f => f.t >= left && f.t < Math.min(end, note.onsetTime + 0.22));
 			const stable = near.find((f, j) => (f.r.midi - note.midi) % 12 === 0 &&
 				j + 1 < near.length && (near[j + 1].r.midi - note.midi) % 12 === 0 &&
 				near[j + 1].t - f.t < 0.04);
-			if (stable && Math.abs(stable.t - note.onsetTime) >= 0.065 &&
-				(!next || stable.t < (note.onsetTime + next.onsetTime) / 2)) {
+			if (stable && (!next || stable.t < (note.onsetTime + next.onsetTime) / 2)) {
 				notes[i].onsetTime = stable.t;
 				notes[i].duration = end - stable.t;
 			}
