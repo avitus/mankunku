@@ -724,3 +724,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Method.** When an answer depends on an accident, first try the same component averaged over the accident. Count the placements for a marginal event before trusting a pin on it.
 - **Vote rule, exactly.** Outside the cooldown, more than half the placements found an attack within the last 60 ms; findings made during the cooldown are counted when it ends. Discarding them was archive-worse (6546 vs 6482) with identical corpus totals. Internal clock is the sample count (ties at exactly 2646 samples).
 - **Re-measure the final code.** A prototype's numbers are not the commit's numbers.
+
+## Ghost notes, the same wherever the frames fall (2026-12-17)
+
+- **Three faults, three takes.** Third Walks: a flank's third harmonic (picked pitch = flank + 19.02 st) taken for a ghost; `isTwelfthUpLock` cannot flag it in a two-note mixture. Pent Turn: `findOpeningGhost` and `emitNote` disagreed on a complete warmup; both use `isCompletedWarmup` now. Sharp 9: a ghost's own confident frame ended its hole.
+- **Holes run between notes.** `strayConfidentFrames` (runs ≤ 2) join the weak frames; `flankPitch` is the median of three readings. Also recovers real notes of one or two confident frames (Locrian Descent's A3, recorder Sharp 9's F3, Basis of Everything's Ab3).
+- **Dropped with numbers.** Two-frame plateaus (recorder corrections 77 → 83, ghosts on glides). Octave from the stray confident frame (Basis of Everything 2 → 3: those frames are a harmonic lock).
+- **Result.** Hits 1039 → 1040, recorder corrections 83 → 77, sweep list 20 → 18.
+- **Open, a limit not a threshold.** Sharp 9's first and third ghosts are ~50 ms: two or three usable frames by phase. Lick practice has no samples to read finer.
+- **Method.** A sweep class is a symptom; trace each take. Check a belief about the detector on a take before building on it.
+- **Archive.** 277 × 5: 6482 → 6446 corrections.

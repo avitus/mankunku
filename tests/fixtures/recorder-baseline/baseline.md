@@ -26,7 +26,7 @@ Drafts exceeding the recorder editor’s four-bar limit: none.
 
 ## Comparing recorder versions
 
-With the previous acoustic recorder, these takes need 23 edits. Updating just the tonic guess gives 19. Adding octave evidence gives 15. Recovering short passing notes and joining sustained endings gives 12. The comparison page uses the 15-edit recorder as its previous version.
+With the previous acoustic recorder, these takes need 21 edits. Updating just the tonic guess gives 17. Adding octave evidence gives 13. Recovering short passing notes and joining sustained endings gives 12. The comparison page uses the 13-edit recorder as its previous version.
 
 Previous is the first phrase-level release (59 edits). Clock only is the older beat-local quantizer given that release’s clock offset. Current also considers acoustic support for each boundary. A grid collision and an optional acoustic boundary are counted separately.
 

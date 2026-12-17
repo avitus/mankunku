@@ -6918,3 +6918,16 @@ Andy chose the attack-detector class from the sweep's list.
 - **Andy asked "What is going on?" mid-run.** I had been silent for a long stretch of measurement. Told him plainly, including that the job had grown; he said continue.
 - **Open.** A soft entrance is still an onset where it crosses the silence floor. A tongue found only in the samples is stamped at the middle of its notch (88 ms ahead of the attack on Climb Through the Blue). I tried the notch's end; the repeat-checks session pinned the middle on purpose, so I put it back.
 - **The finished code was not the prototype.** I had tidied the vote: discard a placement's finding if it comes during the cooldown, clear the votes after an onset. The corpus totals were identical; the archive was not (6546 against the prototype's 6482). Put the prototype's rule back (count what was found during the cooldown when it ends) and the archive reproduced to the digit. Then one onset differed at one phase: "exactly 60 ms later" is 2646 samples, and I was comparing rounded seconds. The detector's clock is now its sample count.
+
+## 2026-12-17 — Ghost-note recovery: three faults in three takes
+
+Andy chose ghost-note recovery from the list.
+
+- **Traced hole by hole at five phases.** Three takes, three different faults.
+- **Third Walks.** The "ghost" was the D3 read on its third harmonic for two or three frames. Tried the lock flag on weak frames first: it flags none, because the next note fills the bins the test reads as empty. Read the interval instead (a flank + 19.02 st, on the pitch as picked).
+- **Pent Turn.** Two rules with two ideas of a complete warmup; a five-frame mixed-octave burst belonged to neither. One shared test now.
+- **Sharp 9.** The second ghost's own frame cleared the clarity line and ended its hole. Holes now run between notes; flanks are measured where they settle. That also recovers real two-frame notes in three other takes.
+- **Tried and dropped.** Two-frame plateaus (finds Sharp 9's first ghost, adds ghosts on glides; recorder 77 → 83). Octave from the confident frame (wrong: Basis of Everything's frames are a harmonic lock; 2 → 3 corrections).
+- **Numbers.** Hits 1039 → 1040, recorder corrections 83 → 77, list 20 → 18.
+- **Left open and said so.** Sharp 9's first and third ghosts are 50 ms long. Three frames 17 ms apart can miss that, and lick practice has only frames.
+- **Archive, on the committed code.** 277 takes × five phases: 6482 → 6446 corrections.

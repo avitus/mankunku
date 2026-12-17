@@ -88,10 +88,10 @@ it('replays one production practice window per lick through the recorder', async
 	expect(10 * totalEdits / sum('expected')).toBeLessThanOrEqual(2.3);
 	const priorTotal = rows.reduce((sum, row) => sum + row.priorEdits.total, 0);
 	const keyOnlyTotal = rows.reduce((sum, row) => sum + row.keyOnlyEdits.total, 0);
-	expect(priorTotal).toBe(23);
+	expect(priorTotal).toBe(21);
 	expect(keyOnlyTotal).toBeLessThan(priorTotal);
 	const lastTotal = rows.reduce((sum, row) => sum + row.lastEdits.total, 0);
-	expect(lastTotal).toBe(15);
+	expect(lastTotal).toBe(13);
 	expect(totalEdits).toBeLessThan(lastTotal);
 	const find = (name: string) => rows.find(row => row.take.name === name)!;
 	// One: its last note is two G3s in the reference and one here. The attack

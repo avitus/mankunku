@@ -98,11 +98,9 @@ const KNOWN: Record<string, Readings> = {
 		0: '60 62 60',
 		588: '60 62 60 60'
 	},
-	// The 57 holds two frames at phases 0 and 147 and is gone at the others. The three 53s the player made are read at every phase since 2026-12-16: the third from a 6.5 dB notch in the samples, which no frame check found at any phase.
+	// The 57 is two confident frames and a few weak ones. It is a note at phases 0 and 147, and since 2026-12-17 the ghost pass reads it from those frames at 294 and 441; at 588 only two frames of any kind agree on it. The three 53s the player made are read at every phase since 2026-12-16: the third from a 6.5 dB notch in the samples, which no frame check found at any phase.
 	'2026-05-07-locrian-descent': {
 		0: '65 62 60 57 55 53 53 53',
-		294: '65 62 60 55 53 53 53',
-		441: '65 62 60 55 53 53 53',
 		588: '65 62 60 55 53 53 53'
 	},
 	// The envelope check splits the 55 at 1.55 s at 294 and 441, on a note held through: the samples hold no notch there. (The 67 its release reads there is dropped as a release tail.)
@@ -124,12 +122,12 @@ const KNOWN: Record<string, Readings> = {
 		294: '53 55 55 57 57 | 4 of 4, 0 charged',
 		441: '53 55 55 57 57 | 4 of 4, 0 charged'
 	},
-	// The ghosted notes are recovered as 61, 61 and 60 at phase 0 and as fewer, or on another pitch, at the others; the envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
+	// Three ghosted notes, each about 50 ms of agreeing frames. The second is read at every phase since 2026-12-17. The first has two agreeing frames at 294 and 588, where a third reads the note two octaves down, under the detector's floor, or has no pick; the third has two at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
 	'2026-09-16-sharp-9-flat-9-dom': {
 		0: '62 61 62 61 62 60 59 57 56 56 | 7 of 9, 0 charged',
 		147: '62 61 62 61 62 62 61 59 57 56 56 | 6 of 9, 0 charged',
-		294: '62 62 62 62 59 57 56 56 | 6 of 9, 0 charged',
-		441: '62 61 62 62 59 57 56 56 | 6 of 9, 0 charged',
+		294: '62 62 62 61 62 59 57 56 56 | 6 of 9, 0 charged',
+		441: '62 61 62 61 62 59 57 56 56 | 6 of 9, 0 charged',
 		588: '62 62 62 61 62 59 57 56 56 | 6 of 9, 0 charged'
 	},
 	// The cracked first note is voted 50 at phase 0 (seven raw frames low against five) and 62 elsewhere; any octave counts in this mode. The tongue-noise check adds a 59 at 294 and 588.
@@ -144,16 +142,6 @@ const KNOWN: Record<string, Readings> = {
 	'2026-10-10-climb-through-the-blue': {
 		0: '60 60 62 65 | 4 of 4, 0 charged',
 		294: '60 60 50 62 65 | 4 of 4, 0 charged'
-	},
-	// A 67 ms ghost on 45 at 2.93 s at 441.
-	'2026-10-17-third-walks-back-to-root': {
-		0: '50 54 52 50 | 4 of 4, 0 charged',
-		441: '50 45 54 52 50 | 4 of 4, 0 charged'
-	},
-	// The opening 60 is recovered at every phase but 588.
-	'2026-10-30-pent-turn-syncopated': {
-		0: '60 58 55 55 58 | 4 of 4, 0 charged',
-		588: '58 55 55 58 | 3 of 4, 0 charged'
 	},
 	// The shape and gap checks add 67s to the held last note at four phases, which the notch rule never removes. The second 65 is read from the samples at every phase (2026-12-16).
 	'2026-11-15-blue-note-step-up': {
@@ -174,12 +162,12 @@ const KNOWN: Record<string, Readings> = {
 		0: '64 61 59 57 58 67 66 64 59 59 | 0 edits',
 		294: '64 61 59 57 58 67 66 64 59 59 | 1 edits'
 	},
-	// The 68 at 0.40 s holds exactly three frames at phases 0 and 588 and fewer at the others.
+	// The second note, an Ab3 read an octave up, holds exactly three confident frames at phases 0 and 588 and is a note there. At 441 it holds two and the ghost pass reads it; at 147 and 294 its three confident frames glide in and establish nothing.
 	'2026-11-04-basis-of-everything-2d1dd1': {
 		0: '53 68 60 63 62 58 55 55 | 1 edits',
 		147: '53 60 63 62 58 55 55 | 4 edits',
 		294: '53 60 63 62 58 55 55 | 4 edits',
-		441: '53 60 63 62 58 55 55 | 4 edits'
+		441: '53 60 63 62 58 55 55 | 2 edits'
 	},
 	// The same notes; at 294 and 441 the last note's release reads an eighth shorter. (Until every note start was timed by its first pitched window, the pickup was fitted as eighths at 147: 5 edits.)
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': {
@@ -202,12 +190,10 @@ const KNOWN: Record<string, Readings> = {
 		441: '68 53 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 2 edits',
 		588: '68 67 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 3 edits'
 	},
-	// The 53 between 55 and 52 holds three frames or two; the rhythm fit moves with it.
+	// The 53 between 55 and 52 holds three confident frames at 147 and two at the other phases, where the ghost pass reads it since 2026-12-17: 1 edit everywhere.
 	'2026-10-06-sharp-9-flat-9-dom-c36a96': {
 		0: '58 56 58 56 58 56 55 52 | 1 edits',
-		147: '58 56 58 56 58 56 55 53 52 | 1 edits',
-		441: '58 56 58 56 58 56 55 52 | 3 edits',
-		588: '58 56 58 56 58 56 55 52 | 3 edits'
+		147: '58 56 58 56 58 56 55 53 52 | 1 edits'
 	},
 	// A 63 of about 0.1 s that the reference has, at 1.27 s, is missing at 294 and 441, and the 0.15 s C3 fragment at 8.3 s stands as a 48 at 147 and as a 60 at 294. (The last 55 is two in the reference; the attack onset that split it was found at phase 0 only, and by a minority of the detector's block placements.)
 	'2026-11-04-sonny-stitt-indiana-a6b07e': {
@@ -261,6 +247,10 @@ const KNOWN: Record<string, Readings> = {
  *     2026-12-17, when it began to ask every placement and take the majority
  *     (onset-core.ts); the last describe in this file holds that.
  *   - ghost-recovery: the ghost-note pass recovers a note at some phases.
+ *     Two of the three takes filed here left the list on 2026-12-17 (a
+ *     third-harmonic reading taken for a ghost, and an opening burst that
+ *     fell between two rules' ideas of a complete warmup). The one left has
+ *     ghosts of about 50 ms, which three frames 17 ms apart can miss.
  *   - rhythm-fit: the recorder fits another rhythm to the same notes. The
  *     fit itself holds under timing noise (11 of 14 takes never change with
  *     every note moved at random by up to 17 ms); what moved it was the note
@@ -282,8 +272,6 @@ const CAUSE: Record<string, Cause> = {
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
 	'2026-10-03-honeysuckle-rose-b': 'octave-fragment',
 	'2026-10-10-climb-through-the-blue': 'octave-fragment',
-	'2026-10-17-third-walks-back-to-root': 'ghost-recovery',
-	'2026-10-30-pent-turn-syncopated': 'ghost-recovery',
 	'2026-11-15-blue-note-step-up': 'repeat-check',
 	'2026-12-14-cry-on-the-blue': 'octave-fragment',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
@@ -544,17 +532,17 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 6 repeat checks, 3 octave fragments, 1 pitch drift, 4 short notes, 3 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 6 repeat checks, 3 octave fragments, 1 pitch drift, 4 short notes, 1 ghost recovery, 3 rhythm fit', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
 			'repeat-check': 6, 'octave-fragment': 3, 'pitch-drift': 1, 'short-note': 4,
-			'ghost-recovery': 3, 'rhythm-fit': 3
+			'ghost-recovery': 1, 'rhythm-fit': 3
 		});
 	});
 
-	it('of the 3 scored takes that lose a hit, 1 is a repeat check and 2 are ghost recovery', () => {
+	it('of the 2 scored takes that lose a hit, 1 is a repeat check and 1 is ghost recovery', () => {
 		const losing = entries.filter(([name, readings]) => {
 			if (!scored.includes(name)) return false;
 			const { zero, others } = results(readings, /(\d+) of/);
@@ -562,22 +550,22 @@ describe('frame phase: what is open', () => {
 		});
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const [name] of losing) tally[CAUSE[name]] = (tally[CAUSE[name]] ?? 0) + 1;
-		expect(tally).toEqual({ 'repeat-check': 1, 'ghost-recovery': 2 });
+		expect(tally).toEqual({ 'repeat-check': 1, 'ghost-recovery': 1 });
 	});
 
-	it('12 of the scored takes read other notes at another phase; 3 lose a hit there and none gains', () => {
+	it('10 of the scored takes read other notes at another phase; 2 lose a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(12);
+		expect(takes).toHaveLength(10);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
-		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(3);
+		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(2);
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
 	});
 
-	it('8 of the recorder takes differ; 6 need more corrections at another phase and none fewer', () => {
+	it('8 of the recorder takes differ; 5 need more corrections at another phase and none fewer', () => {
 		const takes = entries.filter(([name]) => !scored.includes(name));
 		expect(takes).toHaveLength(8);
 		const edits = takes.map(([, readings]) => results(readings, /(\d+) edits/));
-		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(6);
+		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(5);
 		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(0);
 	});
 });

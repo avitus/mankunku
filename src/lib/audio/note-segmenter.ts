@@ -4497,6 +4497,20 @@ const GHOST_ABSORB_TOLERANCE = 0.5;
  */
 const GHOST_MAX_ABSORBED = 2;
 
+/**
+ * How far a third harmonic sits over its fundamental: a twelfth and two
+ * cents. In a hole between two notes the weak frames can read the dying
+ * note's third harmonic (2026-10-17 Third Walks Back to Root: 441 Hz over a
+ * D3 at 147), and folded by octaves that is a pitch a fourth under the note,
+ * well clear of both flanks. `isTwelfthUpLock` cannot flag those frames,
+ * because the next note coming in fills the bins it reads as empty, so the
+ * pass reads the interval itself.
+ */
+const THIRD_HARMONIC_SEMITONES = 12 * Math.log2(3);
+
+/** Readings a note's pitch is read from at the edge of a hole: its median over these. */
+const GHOST_FLANK_FRAMES = 3;
+
 /** Fractional MIDI of a reading's raw pick — `midiFloat` carries stabilizer corrections. */
 function rawMidiFloat(r: PitchReading): number {
 	return 12 * Math.log2(r.frequency / 440) + 69;
@@ -4596,6 +4610,12 @@ function skipAbsorbed(
  * 47 WAVs this is the only incomplete opening burst with a preceding plateau;
  * complete warmups and uncorroborated startup noise remain untouched.
  *
+ * "Complete" is what `emitNote` keeps: a warmup window on ONE MIDI
+ * (`isCompletedWarmup`). Until 2026-12-17 this rule counted frames of one
+ * pitch CLASS and stepped aside at five, and at one frame phase of five the
+ * same take's burst was five frames, C3 C3 C3 C4 C3: complete for this rule,
+ * incomplete for that one, and the C was lost between them.
+ *
  * The level gate includes the frame the note stabilizes on, because `next` can
  * be noise too: untrimmed, a 2026-11-04 Through the Blue to the Root take (not
  * kept in the corpus) opened on pre-entrance frames at rms 0.001, `next` among
@@ -4612,8 +4632,15 @@ function findOpeningGhost(readings: PitchReading[], weak: PitchReading[]): Detec
 		pitchClassDistance(readings[end].midi, first.midi) === 0
 	)
 		end++;
-	// A complete warmup already belongs to the ordinary segmentation path.
-	if (end < GHOST_MIN_FRAMES || end >= WARMUP_FRAMES || end === readings.length) return null;
+	// A warmup window completed on one MIDI already belongs to the ordinary
+	// segmentation path, and a burst longer than a window is not a startup.
+	if (
+		end < GHOST_MIN_FRAMES ||
+		end > WARMUP_FRAMES ||
+		end === readings.length ||
+		isCompletedWarmup(readings.slice(0, end))
+	)
+		return null;
 	const next = readings[end];
 	if (pitchClassDistance(first.midi, next.midi) < GHOST_MIN_FLANK_DISTANCE) return null;
 	// The following pitch must actually stabilize, not be another startup blip.
@@ -4654,17 +4681,64 @@ function findOpeningGhost(readings: PitchReading[], weak: PitchReading[]): Detec
 }
 
 /**
+ * The confident readings that stand in runs too short to be a note: at most
+ * `GHOST_MAX_ABSORBED` in a row, a frame step apart. A ghost reads under the
+ * clarity line for most of its length, and which of its frames clear it
+ * depends on where they fall; one that does is still the ghost's.
+ */
+function strayConfidentFrames(readings: PitchReading[]): Set<PitchReading> {
+	const stray = new Set<PitchReading>();
+	let runStart = 0;
+	for (let i = 1; i <= readings.length; i++) {
+		if (i < readings.length && readings[i].time - readings[i - 1].time <= GHOST_MAX_FRAME_STEP) continue;
+		if (i - runStart <= GHOST_MAX_ABSORBED) {
+			for (let k = runStart; k < i; k++) stray.add(readings[k]);
+		}
+		runStart = i;
+	}
+	return stray;
+}
+
+/**
+ * Where the note at one edge of a hole sits: the median pitch of its
+ * `GHOST_FLANK_FRAMES` readings nearest the hole, as far as they run a frame
+ * step apart. One reading is not the note: the last before a hole sags and
+ * the first after it is still on its way up.
+ */
+function flankPitch(readings: PitchReading[], from: number, step: 1 | -1): number {
+	const run = [readings[from].midiFloat];
+	for (let k = from + step; k >= 0 && k < readings.length && run.length < GHOST_FLANK_FRAMES; k += step) {
+		if (Math.abs(readings[k].time - readings[k - step].time) > GHOST_MAX_FRAME_STEP) break;
+		run.push(readings[k].midiFloat);
+	}
+	return median(run);
+}
+
+/**
  * Recover ghosted notes from sub-threshold frames inside reading holes, or
  * at the opening edge when an incomplete warmup corroborates the plateau
  * (`findOpeningGhost`). Interior recovery follows the rules below.
  *
- * A hole between consecutive readings, `GHOST_MIN_HOLE`–`GHOST_MAX_HOLE` long,
- * yields a ghost when its weak frames hold a plateau (`findGhostPlateau`) that
- * sits `GHOST_MIN_FLANK_DISTANCE` or more from the confident note on each side
- * (ignoring octave, after absorbing up to `GHOST_MAX_ABSORBED` confident frames
- * on the plateau's own pitch) at `GHOST_MIN_LEVEL` or more of the louder of
- * them. The ghost runs from its first frame — or the first absorbed frame
- * before the hole — to the next note's first reading.
+ * A hole between two notes, `GHOST_MIN_HOLE`–`GHOST_MAX_HOLE` long, yields a
+ * ghost when its frames hold a plateau (`findGhostPlateau`) that sits
+ * `GHOST_MIN_FLANK_DISTANCE` or more from the note on each side (ignoring
+ * octave, after absorbing up to `GHOST_MAX_ABSORBED` confident frames on the
+ * plateau's own pitch) at `GHOST_MIN_LEVEL` or more of the louder of them.
+ * The ghost runs from its first frame — or the first absorbed frame before
+ * the hole — to the next note's first reading.
+ *
+ * Three rules keep the answer the same wherever the detector's frames fall
+ * (2026-12-17, from the frame-phase sweep):
+ *   - The hole runs between NOTES. A confident reading in a run too short to
+ *     be one (`strayConfidentFrames`) is a frame of the hole, read beside the
+ *     weak ones. Its octave is not taken over the line's register: the
+ *     recorder's Basis of Everything has an Ab3 whose two confident frames
+ *     read Ab4, a second-harmonic lock, and folded toward the F3 before it
+ *     the note comes out where it was played.
+ *   - A note's pitch at the hole's edge is `flankPitch`, not one reading's.
+ *   - A plateau a third harmonic over either note is that note
+ *     (`THIRD_HARMONIC_SEMITONES`), read on the pitch as picked: an octave
+ *     fold would turn it into another pitch class.
  *
  * Its pitch is the plateau median, kept as measured: `midi` is the nearest
  * semitone and `cents` the rest. The scorer judges it like any other note, so
@@ -4684,35 +4758,48 @@ export function findGhostNotes(
 
 	const opening = findOpeningGhost(readings, weak);
 	const ghosts: DetectedNote[] = opening ? [opening] : [];
-	for (let i = 1; i < readings.length; i++) {
-		const holeStart = readings[i - 1].time;
-		const holeEnd = readings[i].time;
+	const stray = strayConfidentFrames(readings);
+	const notes = readings.filter((r) => !stray.has(r));
+	const loose = stray.size > 0 ? [...weak, ...stray].sort((a, b) => a.time - b.time) : weak;
+	for (let i = 1; i < notes.length; i++) {
+		const holeStart = notes[i - 1].time;
+		const holeEnd = notes[i].time;
 		const hole = holeEnd - holeStart;
 		if (hole < GHOST_MIN_HOLE || hole > GHOST_MAX_HOLE) continue;
 
-		const frames = weak.filter((w) => w.time > holeStart && w.time < holeEnd);
+		const frames = loose.filter((w) => w.time > holeStart && w.time < holeEnd);
 		if (frames.length < GHOST_MIN_FRAMES) continue;
 
-		const register = readings[i - 1].midi;
+		const register = notes[i - 1].midi;
 		const plateau = findGhostPlateau(
 			frames,
 			frames.map((w) => foldToward(rawMidiFloat(w), register))
 		);
 		if (!plateau) continue;
 
-		const before = skipAbsorbed(readings, i - 1, -1, plateau.pitch);
-		const after = skipAbsorbed(readings, i, 1, plateau.pitch);
+		const before = skipAbsorbed(notes, i - 1, -1, plateau.pitch);
+		const after = skipAbsorbed(notes, i, 1, plateau.pitch);
 		if (before === null || after === null) continue;
-		const prevNote = readings[before];
-		const nextNote = readings[after];
-		if (pitchClassDistance(plateau.pitch, prevNote.midi) < GHOST_MIN_FLANK_DISTANCE) continue;
-		if (pitchClassDistance(plateau.pitch, nextNote.midi) < GHOST_MIN_FLANK_DISTANCE) continue;
+		const prevNote = notes[before];
+		const nextNote = notes[after];
+		const prevPitch = flankPitch(notes, before, -1);
+		const nextPitch = flankPitch(notes, after, 1);
+		if (pitchClassDistance(plateau.pitch, Math.round(prevPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
+		if (pitchClassDistance(plateau.pitch, Math.round(nextPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
 
 		const plateauFrames = frames.slice(plateau.start, plateau.end);
+		const picked = median(plateauFrames.map(rawMidiFloat));
+		if (
+			[prevPitch, nextPitch].some(
+				(note) => Math.abs(picked - note - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE
+			)
+		)
+			continue;
+
 		const level = median(plateauFrames.map((w) => w.rms));
 		if (level < GHOST_MIN_LEVEL * Math.max(prevNote.rms, nextNote.rms)) continue;
 
-		const onsetTime = before < i - 1 ? readings[before + 1].time : plateauFrames[0].time;
+		const onsetTime = before < i - 1 ? notes[before + 1].time : plateauFrames[0].time;
 		const midi = Math.round(plateau.pitch);
 		ghosts.push({
 			midi,
