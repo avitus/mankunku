@@ -6867,3 +6867,12 @@ Andy chose the recorder's rhythm fit.
 - **What the archive showed that I did not expect.** Phase zero is no better than the other phases there. The phase-zero advantage is confined to the 14 baseline takes.
 - **Left.** Last-note lengths that flip by an eighth; Loverly's near-tie; 158 of 277 archive takes still differ across phases.
 - **Rebased onto the repeat-check session's push** (`level-notch.ts`, 7954d4eb), which had rewritten the sweep's list. Took its version of that file and re-applied my four recorder entries and counts on top; the same four entries moved the same way on the combined code. Every figure above was measured before that push landed. Whole suite on the combined commit: 681 files, 10674 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — Scoping the sample check for lick practice
+
+Andy, on whether Lick Practice should rescore from its microphone audio: "Scope it first." Read only; nothing built.
+
+- **The audio is already there.** Each final-pass window keeps microphone-only samples, anchored on the audio clock at the window's opening. They stay in the capture worklet until the window stops.
+- **The timing is the obstacle.** A window closes inside Tone's 0.1 s lookahead and scores in that same callback, and in Deep Practice the next cycle is decided and scheduled there too, with 15 ms to spare for a join on the downbeat. A replay in a worker comes back 0.3 to 1 s later. So a rescore cannot drive the flash, the retry queue, the tempo step or the join; it could only correct the saved score afterwards, and then one take has two scores.
+- **The benefit is close to nothing for repeats.** Of 356 lick-practice windows on this machine (14 licks, July to October), one line holds a repeated pitch. The check only looks inside a stretch of one pitch.
+- **Recommendation given:** do not build it for repeated notes. If steady lick-practice scores matter for their own sake, that is a different and larger piece of work, and it should start from the 365 of 3657 notes not credited in those windows, sorted by cause.

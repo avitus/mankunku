@@ -700,3 +700,5 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Archive, how to run.** `node scripts/recorder-review/evaluate-archives.mjs <account-uuid> <main checkout>/research/audio-scoring/takes/firefox` from a worktree (host Node, phase zero); the account id is the suffix of `context.importedFrom` in any archive JSON. For five phases, load the helpers through a vite SSR server as that script does and replay `wav.channel.subarray(skip)` with times shifted.
 - **Baseline is optimistic.** On the archive phase zero is no better than other phases; on the 14 baseline takes it was 12 against 21–29. The baseline was tuned at phase zero.
 - **Still open.** 158 of 277 archive takes differ across phases, mostly from notes the segmenter finds or loses.
+
+- **Lick practice and the sample check (scoped 2026-12-16, not built).** Lines in the book hold almost no repeated pitches (1 of 356 windows, 14 licks), so the notch check has nothing to find there. A window scores inside Tone's 0.1 s lookahead and Deep Practice decides the next cycle in the same callback; a worker replay returns 0.3–1 s later and can only correct a score after the fact.
