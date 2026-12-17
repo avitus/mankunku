@@ -2033,6 +2033,34 @@ describe('findReArticulations: a tongue read from the samples', () => {
 			.toEqual([0.6, 0.78]);
 	});
 
+	describe('where the band floor already vouches for a baseline onset', () => {
+		/**
+		 * The held note with the instrument band stopped for the three frames before 0.64 s.
+		 * The level never moves, so no frame tier fires and only `hasBandStopAtOnset` can.
+		 */
+		const stopped = (): PitchReading[] =>
+			held().map((r) => (r.time > 0.585 && r.time < 0.64 ? { ...r, bandRmsMin: 0.02 } : r));
+
+		it('returns that onset and nothing else without a notch', () => {
+			expect(findReArticulations(stopped(), [0.1])).toEqual([]);
+			expect(findReArticulations(stopped(), [0.1, 0.64])).toEqual([0.64]);
+		});
+
+		it('takes one notch on the same tongue for that onset, once', () => {
+			expect(findReArticulations(stopped(), [0.1, 0.64], undefined, undefined, [notch({ time: 0.6 })])).toEqual([0.64]);
+		});
+
+		it('gives the second of two tongues a boundary of its own', () => {
+			expect(findReArticulations(stopped(), [0.1, 0.64], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.69 })]))
+				.toEqual([0.64, 0.69]);
+		});
+
+		it('serves that onset before one nothing vouches for', () => {
+			// 0.58 alone would take the notch, and 0.64 would then stand beside it as a second boundary.
+			expect(findReArticulations(stopped(), [0.1, 0.58, 0.64], undefined, undefined, [notch({ time: 0.6 })])).toEqual([0.64]);
+		});
+	});
+
 	it('splits the note there: two notes where the frames alone gave one', () => {
 		const readings = held();
 		/** The notes the segmenter makes of the held note with these notches, as MIDI numbers. */

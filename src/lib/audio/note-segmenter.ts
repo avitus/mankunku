@@ -3235,9 +3235,7 @@ export function findReArticulations(
 
 	const onsets: number[] = [];
 	const runs = findSameMidiRuns(readings);
-	for (const onset of sortedBase) {
-		if (hasBandStopAtOnset(readings, onset)) onsets.push(onset);
-	}
+	const bandStops = sortedBase.filter((onset) => hasBandStopAtOnset(readings, onset));
 	for (const run of runs) {
 		// Pass the FULL reading stream so the gap pass can distinguish a true
 		// detector silence from a warmup-bridged hole (findSameMidiRuns drops
@@ -3270,15 +3268,20 @@ export function findReArticulations(
 			if (tongues.some((o) => Math.abs(o.time - notch.time) <= RE_ARTICULATION_MIN_INTERVAL)) continue;
 			tongues.push(notch);
 		}
+		// A baseline onset answers for one tongue, one the band floor vouches for
+		// included: it is returned whatever the notches say, and it must not
+		// also hide a second tongue beside it. Those are served first, so an
+		// onset nothing vouches for cannot take their notch.
 		const vouched = new Map<StretchNotch, number>();
-		for (const t of sortedBase) {
+		for (const t of new Set([...bandStops, ...sortedBase])) {
 			const [nearest] = tongues
 				.filter((n) => sameTongue(n, t))
 				.sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t));
 			if (nearest && !vouched.has(nearest)) vouched.set(nearest, t);
 		}
-		onsets.push(...tongues.map((n) => vouched.get(n) ?? n.time));
+		onsets.push(...tongues.map((n) => vouched.get(n) ?? n.time).filter((t) => !bandStops.includes(t)));
 	}
+	onsets.push(...bandStops);
 
 	// Articulation onsets that coincide with an existing baseline onset (within
 	// ATTACK_DEDUP_WINDOW) don't create a new boundary, but we keep them in the
