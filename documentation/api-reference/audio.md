@@ -247,11 +247,15 @@ After segmentation `segmentPerformance` applies two note-level drops, in this or
 - `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
 - `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it (a note the first drop removed is never that reference), peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level. A release-tail note under the horn is reported as `unplayable` when the caller passes `instrument`.
 
+`notches` is the one input only a replay has: the sample-level notches of `level-notch.ts` (`ReplayResult.notches`, on the readings' clock, trimmed or rebased with the onsets). The Ear Training rescore, the recorder and the diagnostics replay pass them; the live Ear Training pass, Lick Practice and Tune Practice have none and keep the frame tiers alone.
+
 ## capture-window.ts
 
 Pure trims for pre-armed captures. Both flows arm the detectors *before* the user's entrance — a capture triggered by its own first note can never hold that note's attack, because the trigger (a confident pitch reading) needs most of an analyser window (~93 ms) of the note first — and then discard the lead-in afterwards. Two counterparts, one per entrance style:
 
-### `trimToPerformance(readings, workletOnsets, duration, preroll?, weakReadings?): TrimmedCapture`
+### `trimToPerformance(readings, workletOnsets, duration, preroll?, weakReadings?, notches?): TrimmedCapture`
+
+`notches` (the replay's `ReplayResult.notches`) are rebased with the onsets, `time` and `stretchEnd` both, and those in the discarded lead-in dropped; `TrimmedCapture.notches` is undefined when none were passed, which is the live capture.
 
 For **reacted** entrances (ear training — the user comes in on their own reaction time). Drops the runs of readings that never reach performance level (see `dropSubFloorRuns` below), then everything more than `preroll` ahead of the first surviving reading, and rebases what is left to the new origin. `PERFORMANCE_PREROLL_SECONDS` (0.35) is bounded on both sides: it must exceed the ~190 ms detection lag it undoes, and stay under the ~250 ms where DTW alignment starts to flip (`rhythmDistance` saturates at one beat; 12 of the 21 scored diagnostic fixtures change grade between a 0.25 s and 0.5 s lead-in). Deliberately a **pure function of the capture** — gate, then first surviving reading minus a constant — so the live path, the authoritative replay rescore and /diagnostics (for ear-training recordings — see `diagnosticsReplayFrame`) all derive the same offset without persisting one. Returns `{ readings, weakReadings, workletOnsets, duration, offset }`; `offset` is the seconds removed from the front (add it to `recordingTransportSeconds` to keep bleed evidence on the beat grid). `weakReadings` (the detector's sub-threshold frames, default none) ride the same offset with the lead-in dropped and are not floor-gated — they are only read inside the holes of `readings` (`findGhostNotes`); pass them whenever the result is segmented. Captures with no readings, or recorded before pre-arming existed (first reading already at ~0), come back untouched.
 
@@ -268,7 +272,7 @@ The frame /diagnostics replays a saved recording in — the one its own scoring 
 | `source` | Trim + gate | Duration | Why |
 |---|---|---|---|
 | `'ear-training'` | `trimToPerformance`, weak readings included | the blob's, less the trim | what the authoritative blob rescore segments |
-| `'lick-practice'` | none, `offset` 0 | `durationThroughLastReading(readings)` | the close path segments its window untrimmed and ungated, and has no rescore |
+| `'lick-practice'` | none, `offset` 0, no `notches` | `durationThroughLastReading(readings)` | the close path segments its window untrimmed and ungated, scores its live frames and never held the samples, and has no rescore |
 | none (no metadata) | none, `offset` 0 | the blob's | such a record predates pre-arming, so it is an ear-training take the trim would not move |
 
 Trimming a lick-practice take on the panel moved every time and let the gate and pre-roll change its segmentation whenever the first note landed more than `PERFORMANCE_PREROLL_SECONDS` into the window; the blob's length stretched its last note's segment to wherever the recorder stopped. The panel adds `offset` to the stored `transportSeconds` to rebuild the click grid, and the diagnostic JSON export stamps `offset` as `audio.captureTrimSeconds` and the duration as `audio.duration`. The export's `context.transportSeconds` is that sum already (stored stamp + `offset`): a test replaying the export hands it to `getMetronomeBleedOnsets` as it is and must NOT add the trim again (doing so shifts the grid by trim mod beat — the 2026-09/10 "grid drift"). For a lick-practice take they are 0 and the through-last-reading duration, so a fixture test replays that take's WAV untrimmed over that duration.
@@ -315,7 +319,9 @@ The grid error the measured offset implies, observed − predicted: `transportSe
 
 The record-a-lick transcription tail, extracted from `/licks/record` so the whole pipeline is one pure, Node-testable function. The page owns audio plumbing and UI state; this owns everything from raw capture to `Phrase`.
 
-### `transcribeTake({ readings, weakReadings?, workletOnsets, anchorOffset, tempo }): Phrase | null`
+### `transcribeTake({ readings, weakReadings?, workletOnsets, notches?, anchorOffset, tempo }): Phrase | null`
+
+`notches` are the replay's sample-level notches (`level-notch.ts`); the recorder's worker passes them, rebased onto the entrance with the readings.
 
 Rebases the raw capture onto the scheduled entrance (`rebaseToAnchor`), computes the take duration (guarded to ≥ 0 — the rebase keeps readings down to −tolerance), then runs the SAME segmentation pipeline as ear training: `resolveOnsets` → `findReArticulations` → `segmentNotes`, with `getMetronomeBleedOnsets` over the take as bleed evidence at a transport offset of `RECORD_COUNT_IN_BEATS` (8 — the two woodblock bars). The kit clicks through the whole take, so dropping that grid restores phantom splits. It then quantizes in 4/4 and normalizes to concert C (`inferRecorderKey` → shift, `key: 'C'`) with `calculateDifficulty` stamped. Returns `null` when no readings survive the anchor or nothing survives segmentation — the page returns to idle. The phrase comes back with an empty `name` and `id`; the page assigns the name, and the id is stamped when the lick is saved (`saveUserLick`).
 
@@ -572,7 +578,9 @@ The baseline onset list for segmentation — **no bleed argument**. Worklet onse
 
 Fallback onset extractor for when the worklet produced nothing useful: the first reading, then every reading after a hole > 0.1 s (backdated 50 ms for attack latency) or on a MIDI change, at least 80 ms apart.
 
-### `findReArticulations(readings, baseOnsets, bleedOnsets?, onReedReset?): number[]`
+### `findReArticulations(readings, baseOnsets, bleedOnsets?, onReedReset?, notches?): number[]`
+
+`notches` are the sample-level notches of `level-notch.ts`, on the readings' clock (`ReplayResult.notches`, passed by every path that replays a recording). After the seven frame tiers have run, each notch that `isTonguedNotch` accepts is compared with the onsets already found: an onset from `NOTCH_SAME_TONGUE_BEFORE` (0.1 s) ahead of the notch to `NOTCH_SAME_TONGUE_AFTER` (0.2 s) past it, and no later than the notch's `stretchEnd`, is the same tongue (the frames report a tongue where the tone comes back, which after a long stop is well past the notch: 2026-08-11 Blue Note Climb, 1.65 s and 1.79 s). If a frame tier's onset is there, nothing is added. If a baseline onset is there, its time is returned as attack evidence, as `hasBandStopAtOnset` does, so a click's onset on the same instant is not merged away. Otherwise the notch's own time is returned. The notches add onsets and remove none. A live capture passes none.
 
 The optional callback reports the recovered onset of an envelope dip with a reed reset and a drop and recovery in instrument-band energy. The lick recorder uses this evidence to protect a tongued final note during rhythm transcription.
 
@@ -699,13 +707,46 @@ Fans out both sources into a `MediaStreamDestinationNode` without disturbing exi
 
 ---
 
+## level-notch.ts
+
+Tongued repeats read from the samples, with no frame grid (2026-12-16). Every re-articulation tier in `note-segmenter.ts` reads the detector's frames, and swept over five frame phases eight tongued repeats in the corpus were found at some phases and missed at others (`tests/integration/pitch-replay-frame-phase.test.ts`). This module follows the level of the horn band (250–5000 Hz, `bandRmsMin`'s corners, the whole recording filtered once) in `STEP_SAMPLES` (64, 1.5 ms) steps, each the RMS over two whole cycles of the note, inside each stretch of one pitch.
+
+### `findLevelNotches(samples, sampleRate, stretches: PitchStretch[]): LevelNotch[]`
+
+A notch is a step whose level sits under BOTH shoulders, the median level `SHOULDER_NEAR`–`SHOULDER_FAR` (30–100 ms) before and after; every local maximum of that depth of `REPORT_DB` (1.5) or more is reported, on the samples' clock:
+
+| Field | Meaning |
+|---|---|
+| `time` | the middle of the span the level spends more than half the depth down (the lowest point itself wanders along a flat floor) |
+| `depth` | dB under the lower shoulder |
+| `width` | seconds more than half the depth down |
+| `step` | dB from the shoulder before to the shoulder after (under zero: the note is fading) |
+| `level` | dB from the stretch's median level to the shoulder before (far under zero: a tail) |
+| `toneBefore`, `toneAfter` | cycle-to-cycle likeness of the band over each shoulder (best normalised correlation of the cycle before a point with the cycle after it, lags within 4% of the period and of twice the period) |
+| `transient`, `transientBase` | the lowest such likeness of the FULL band within 20 ms of the notch, and its median over the shoulder before |
+
+Nothing within `SHOULDER_FAR` of a stretch's ends is judged, which is what makes a frame more or less at either end irrelevant, and a notch holding a run of exact zeros of 2 ms or more (audio the stream lost) is not reported. `PitchStretch` is `{ start, end, frequency }` on the samples' clock; `samePitchStretches(readings, windowCentre)` in `note-segmenter.ts` builds them: neighbouring same-MIDI runs, lock runs folded, joined across a hole of up to 0.5 s, runs an octave or two apart joined at the lower pitch.
+
+### `isTonguedNotch(notch): boolean` · `isNotchInNote(notch): boolean`
+
+A notch must first sit in a note: `toneBefore` ≥ `NOTCH_TONE_BEFORE` (0.92), `toneAfter` ≥ `NOTCH_TONE_AFTER` (0.8), `transientBase` ≥ `NOTCH_CLEAN_BEFORE` (0.85), `step` ≥ `NOTCH_MAX_FADE` (−6 dB), `level` ≥ `NOTCH_MAX_TAIL` (−10 dB). Then one of two rules:
+
+1. **Clear**: `depth` ≥ `NOTCH_CLEAR_DB` (5.5). Both corpora at five phases: every such notch is a played repeat; the rule is needed from 6.4 dB (2026-11-25 Climb to Five) and finds a repeat no frame tier found at any phase (the third F of 2026-05-07 Locrian Descent, 6.5). The deepest notch on a held note is 4.1 dB (2026-09-18 Blues Curl Up's Bb), then 3.8. Tongued repeats of 4.6–5.4 dB exist in four takes; the frame tiers find each at all five phases, so the line stands clear of the held notes and not among those tongues.
+2. **Slight, under a transient**: `depth` ≥ `NOTCH_SLIGHT_DB` (1.8), `width` in [`NOTCH_SLIGHT_MIN_WIDTH`, `NOTCH_SLIGHT_MAX_WIDTH`] (20–60 ms), `transient` ≤ `NOTCH_TRANSIENT` (0.75) and `transientBase` ≥ `NOTCH_SLIGHT_CLEAN` (0.95). The tongue on the beat, under the click: Down to the Third (2.3 dB, 38 ms, 0.68), Blues Curl Up 2026-08-18 (2.1, 32, 0.44), Flat Five Chromatic Down 2026-10-10 (2.3, 32, 0.33), each found by the frame tiers at two phases of five. A kick on a held note makes a notch as deep and as broken that lasts 6–12 ms; a wobble as deep and as long reads 0.81 and up.
+
+`pitch-replay-frame-phase.test.ts` ("what the samples hold") keeps the list of all 25 tongued notches in the corpora, that each is one at every phase, and that no notch lies in the gaps the lines were put in. A new take that lands in a gap is evidence about that notch.
+
+`StretchNotch` is a `LevelNotch` on the readings' clock with `stretchEnd`, the latest time on that clock at which an onset can still belong to the notch's stretch; `replaySamples` builds them.
+
+---
+
 ## replay.ts
 
 Offline replay of a captured buffer through the same pitch + onset pipeline as the live path (`detectFrame`, `processOnsetFrame`). Deterministic — no rAF jitter or worklet scheduling. Ear Training uses a completed microphone-only capture for its authoritative post-hoc score, falling back to the live score when capture fails; it does not rescore the listening mix. Lick Practice scores live microphone readings. Also drives `tests/integration/pitch-replay.test.ts` and the /diagnostics Pitch Replay panel.
 
 ### `replayFromAudioBuffer(buffer, opts?: ReplayOptions): Promise<ReplayResult>`
 
-Onsets are computed first, in 128-sample blocks to match the worklet, so the pitch loop can reset the octave stabilizer at each onset and every note warms up independently. `ReplayOptions` is `{ hopSize?, fftSize?, clarityThreshold?, minFrequency?, maxFrequency? }` — `hopSize` defaults to `sampleRate / 60` (the live 60 fps), `fftSize` to 4096 (the `AnalyserNode` size). Returns `ReplayResult = { readings, weakReadings, onsets, duration, sampleRate }` (`weakReadings`: the sub-threshold frames, as `getWeakReadings()` on the live path), time base starting at 0 (readings stamped at their window START — the live path stamps the END; see `FrameOptions.windowAnchor`). Accepts any AudioBuffer-like `{ sampleRate, length, numberOfChannels, duration, getChannelData }`, so tests pass a shim.
+Onsets are computed first, in 128-sample blocks to match the worklet, so the pitch loop can reset the octave stabilizer at each onset and every note warms up independently. `ReplayOptions` is `{ hopSize?, fftSize?, clarityThreshold?, minFrequency?, maxFrequency? }` — `hopSize` defaults to `sampleRate / 60` (the live 60 fps), `fftSize` to 4096 (the `AnalyserNode` size). Returns `ReplayResult = { readings, weakReadings, onsets, notches, duration, sampleRate }` (`weakReadings`: the sub-threshold frames, as `getWeakReadings()` on the live path; `notches`: the sample-level notches of `level-notch.ts` inside each stretch of one pitch, moved onto the readings' clock by half a window, the sign following `windowAnchor`), time base starting at 0 (readings stamped at their window START — the live path stamps the END; see `FrameOptions.windowAnchor`). Accepts any AudioBuffer-like `{ sampleRate, length, numberOfChannels, duration, getChannelData }`, so tests pass a shim.
 
 ### `replayFromBlob(blob, audioCtx?, opts?): Promise<ReplayResult>`
 

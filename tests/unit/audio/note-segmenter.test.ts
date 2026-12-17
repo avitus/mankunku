@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { findReArticulations, findSameMidiRuns, mergeWholeNoteOctaveUpLocks, segmentNotes } from '$lib/audio/note-segmenter';
+import { findReArticulations, findSameMidiRuns, mergeWholeNoteOctaveUpLocks, samePitchStretches, segmentNotes } from '$lib/audio/note-segmenter';
+import type { StretchNotch } from '$lib/audio/level-notch';
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from '$lib/audio/pitch-frame';
 
@@ -1890,5 +1891,80 @@ describe('findReArticulations: damped-reed tier', () => {
 		expect(onsets).toHaveLength(2);
 		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
 		expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+	});
+});
+
+describe('findReArticulations: a tongue read from the samples', () => {
+	// One held note, 1.2 s of steady frames: no frame tier has anything to find.
+	const held = (): PitchReading[] => Array.from({ length: 72 }, (_, i) => ({
+		...reading(60, 0.1 + i / 60),
+		frequency: 261.6, rmsMin: 0.09, bandRmsMin: 0.08, hfRms: 0.01, shapeBreak: 0.99, shapeBreakAt: 0.05
+	}));
+	const notch = (over: Partial<StretchNotch> = {}): StretchNotch => ({
+		time: 0.7, depth: 8, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
+		transient: 0.98, transientBase: 0.99, stretchEnd: 1.28, ...over
+	});
+
+	it('finds nothing in the frames of the held note', () => {
+		expect(findReArticulations(held(), [0.1])).toEqual([]);
+	});
+
+	it('makes a tongued notch a boundary, at the middle of the notch', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch()])).toEqual([0.7]);
+	});
+
+	it('leaves a notch that is no tongue alone', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ depth: 3 })])).toEqual([]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ toneBefore: 0.5 })])).toEqual([]);
+	});
+
+	it('vouches for a baseline onset on the same tongue and adds no boundary of its own', () => {
+		// The frames report a tongue where the tone comes back: up to 0.2 s after the notch.
+		expect(findReArticulations(held(), [0.1, 0.85], undefined, undefined, [notch()])).toEqual([0.85]);
+		expect(findReArticulations(held(), [0.1, 0.62], undefined, undefined, [notch()])).toEqual([0.62]);
+	});
+
+	it('does not take an onset further off for the same tongue', () => {
+		expect(findReArticulations(held(), [0.1, 0.95], undefined, undefined, [notch()])).toEqual([0.7]);
+		expect(findReArticulations(held(), [0.1, 0.55], undefined, undefined, [notch()])).toEqual([0.7]);
+	});
+
+	it('does not take the next note\'s onset, past the end of the stretch, for the same tongue', () => {
+		expect(findReArticulations(held(), [0.1, 0.85], undefined, undefined, [notch({ stretchEnd: 0.8 })])).toEqual([0.7]);
+	});
+
+	it('splits the note there: two notes where the frames alone gave one', () => {
+		const readings = held();
+		const segment = (notches?: StretchNotch[]) => {
+			const articulations = findReArticulations(readings, [0.1], undefined, undefined, notches);
+			return segmentNotes(readings, [0.1, ...articulations], 1.3, undefined, undefined, undefined, [0.1], undefined, articulations)
+				.map((n) => n.midi);
+		};
+		expect(segment()).toEqual([60]);
+		expect(segment([notch()])).toEqual([60, 60]);
+	});
+});
+
+describe('samePitchStretches', () => {
+	const run = (midi: number, from: number, count: number): PitchReading[] =>
+		Array.from({ length: count }, (_, i) => ({ ...reading(midi, from + i / 60), midiFloat: midi + 0.1 }));
+
+	it('joins runs of one pitch across a hole and stops at another pitch', () => {
+		const stretches = samePitchStretches([...run(60, 0, 20), ...run(60, 0.5, 20), ...run(62, 1, 20)], 0.046);
+		expect(stretches).toHaveLength(2);
+		expect(stretches[0].start).toBeCloseTo(0.046);
+		expect(stretches[0].end).toBeCloseTo(0.5 + 19 / 60 + 0.046);
+		expect(stretches[0].frequency).toBeCloseTo(440 * 2 ** ((60.1 - 69) / 12), 3);
+		expect(stretches[1].start).toBeCloseTo(1.046);
+	});
+
+	it('does not join across more than half a second', () => {
+		expect(samePitchStretches([...run(60, 0, 20), ...run(60, 1, 20)], 0)).toHaveLength(2);
+	});
+
+	it('joins a run an octave away, at the lower pitch', () => {
+		const stretches = samePitchStretches([...run(60, 0, 20), ...run(48, 0.4, 6), ...run(60, 0.5, 20)], 0);
+		expect(stretches).toHaveLength(1);
+		expect(stretches[0].frequency).toBeCloseTo(440 * 2 ** ((48.1 - 69) / 12), 3);
 	});
 });

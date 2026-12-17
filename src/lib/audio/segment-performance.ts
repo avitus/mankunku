@@ -2,6 +2,7 @@ import { findReArticulations, resolveOnsets, segmentNotes } from './note-segment
 import { dropReleaseTailNotes } from './release-tail';
 import { dropUnplayableNotes } from './playable-range';
 import type { PitchReading } from './pitch-frame';
+import type { StretchNotch } from './level-notch';
 import type { InstrumentConfig } from '$lib/types/instruments';
 
 interface PerformanceWindow {
@@ -18,6 +19,12 @@ interface PerformanceWindow {
 	 * dropped: transcription and raw diagnostics keep every note.
 	 */
 	instrument?: Pick<InstrumentConfig, 'concertRangeLow' | 'mechanicalFloor'>;
+	/**
+	 * Notches read from the samples (level-notch.ts), on the readings' clock.
+	 * Every path that replays a recording passes them (`ReplayResult.notches`);
+	 * a live capture has none and keeps the frame checks alone.
+	 */
+	notches?: StretchNotch[];
 }
 
 /**
@@ -27,9 +34,9 @@ interface PerformanceWindow {
  * dropped, in that order: a release-tail note below the horn is reported as
  * unplayable.
  */
-export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument }: PerformanceWindow) {
+export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument, notches }: PerformanceWindow) {
 	const baseOnsets = resolveOnsets(workletOnsets, readings);
-	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, onReedReset);
+	const articulationOnsets = findReArticulations(readings, baseOnsets, bleedOnsets, onReedReset, notches);
 	const resolvedOnsets = [...baseOnsets, ...articulationOnsets].sort((a, b) => a - b);
 	const segmented = segmentNotes(
 		readings, resolvedOnsets, duration, undefined, undefined, undefined,

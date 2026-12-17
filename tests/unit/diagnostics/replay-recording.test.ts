@@ -53,7 +53,7 @@ const WEAK: PitchReading = {
 
 /** A 4 s blob whose note enters 2 s in — an armed ear-training lead-in. */
 function rawReplay(): ReplayResult {
-	return { readings: heldNote(2, 1), weakReadings: [WEAK], onsets: [2], duration: 4, sampleRate: 44100 };
+	return { readings: heldNote(2, 1), weakReadings: [WEAK], onsets: [2], notches: [], duration: 4, sampleRate: 44100 };
 }
 
 function record(md: Partial<RecordingMetadata>): RecordingRecord {

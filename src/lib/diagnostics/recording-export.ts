@@ -239,7 +239,7 @@ export async function replayRecording(
 	// `metadata.transportSeconds` always describes the blob's first sample,
 	// hence the offset is added back on top of it.
 	const trimmed = diagnosticsReplayFrame(full.metadata?.source, raw);
-	const { readings, weakReadings, workletOnsets: onsets, duration } = trimmed;
+	const { readings, weakReadings, workletOnsets: onsets, duration, notches } = trimmed;
 	// Reconstruct the bleed evidence the app scored against. Backing
 	// recordings store their transient onsets directly (the metronome is
 	// count-in only when backing plays, so the click grid would be false
@@ -259,7 +259,7 @@ export async function replayRecording(
 				)
 			: undefined);
 	const { detected: segmented, resolvedOnsets } = segmentPerformance({
-		readings, duration, workletOnsets: onsets, bleedOnsets, weakReadings
+		readings, duration, workletOnsets: onsets, bleedOnsets, weakReadings, notches
 	});
 	return {
 		readings,

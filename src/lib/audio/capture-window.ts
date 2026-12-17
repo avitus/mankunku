@@ -50,6 +50,7 @@
  */
 
 import type { PitchReading } from './pitch-frame';
+import type { StretchNotch } from './level-notch';
 
 /**
  * Audio kept ahead of the first confident pitch reading.
@@ -153,6 +154,8 @@ export interface TrimmedCapture {
 	weakReadings: PitchReading[];
 	/** Worklet onsets, rebased and with anything before the window dropped. */
 	workletOnsets: number[];
+	/** Sample-level notches (level-notch.ts), rebased like the onsets. Absent on a live capture. */
+	notches?: StretchNotch[];
 	duration: number;
 	/**
 	 * Seconds removed from the front. Add to the capture's
@@ -179,16 +182,17 @@ export function trimToPerformance(
 	workletOnsets: number[],
 	duration: number,
 	preroll: number = PERFORMANCE_PREROLL_SECONDS,
-	weakReadings: PitchReading[] = []
+	weakReadings: PitchReading[] = [],
+	notches?: StretchNotch[]
 ): TrimmedCapture {
 	const performance = dropSubFloorRuns(readings);
 	if (performance.length === 0) {
-		return { readings: performance, weakReadings, workletOnsets, duration, offset: 0 };
+		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
 	}
 
 	const offset = performance[0].time - preroll;
 	if (offset < MIN_TRIM_SECONDS) {
-		return { readings: performance, weakReadings, workletOnsets, duration, offset: 0 };
+		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
 	}
 
 	return {
@@ -199,6 +203,9 @@ export function trimToPerformance(
 		// Onsets inside the discarded lead-in describe audio the segmenter can
 		// no longer see; keeping them would place attacks at negative times.
 		workletOnsets: workletOnsets.filter((t) => t >= offset).map((t) => t - offset),
+		notches: notches
+			?.filter((n) => n.time >= offset)
+			.map((n) => ({ ...n, time: n.time - offset, stretchEnd: n.stretchEnd - offset })),
 		duration: Math.max(0, duration - offset),
 		offset
 	};
@@ -246,20 +253,22 @@ export function durationThroughLastReading(readings: PitchReading[]): number {
  */
 export function diagnosticsReplayFrame(
 	source: string | null | undefined,
-	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number }
+	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number; notches?: StretchNotch[] }
 ): TrimmedCapture {
 	if (source === 'ear-training') {
-		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings);
+		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches);
 	}
 	const untrimmed: TrimmedCapture = {
 		readings: raw.readings,
 		weakReadings: raw.weakReadings,
 		workletOnsets: raw.onsets,
+		notches: raw.notches,
 		duration: raw.duration,
 		offset: 0
 	};
 	if (source === 'lick-practice') {
-		return { ...untrimmed, duration: durationThroughLastReading(raw.readings) };
+		// Its close path scores the live frames: it never held the samples.
+		return { ...untrimmed, notches: undefined, duration: durationThroughLastReading(raw.readings) };
 	}
 	return untrimmed;
 }

@@ -39,6 +39,7 @@ export async function replayTake(take: Pick<RecorderCase, 'file' | 'tempo'>) {
 		readings: replay.readings,
 		weakReadings: replay.weakReadings,
 		workletOnsets: replay.onsets,
+		notches: replay.notches,
 		anchorOffset: 0,
 		tempo: take.tempo
 	}, evidence => { segmented = evidence; });

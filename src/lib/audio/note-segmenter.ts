@@ -22,6 +22,7 @@ const BLEED_LATENCY_MAX = 0.200;
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from './pitch-detector';
 import { OCTAVE_CONFIRM_FRAMES, WARMUP_FRAMES } from './pitch-frame';
+import { isTonguedNotch, type PitchStretch, type StretchNotch } from './level-notch';
 import { median } from '$lib/util/median';
 
 /**
@@ -3059,6 +3060,22 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
 }
 
 /**
+ * A tongue read from the samples (`isTonguedNotch`, level-notch.ts) and an
+ * onset the frames already hold are the same tongue when the onset falls
+ * from NOTCH_SAME_TONGUE_BEFORE ahead of the middle of the notch to
+ * NOTCH_SAME_TONGUE_AFTER past it, inside the notch's own stretch. The
+ * frames report a tongue where the tone comes BACK, and after a long stop
+ * that is well past the notch: 2026-08-11 Blue Note Climb's C is down at
+ * 1.65 s and tracked again at 1.79 s. Then the notch adds no
+ * boundary of its own. If the onset is a frame tier's it stands as it is; if
+ * it is a baseline onset the notch vouches for it as an attack, as
+ * `hasBandStopAtOnset` does, so a click's onset on the same instant is not
+ * merged away. With no onset there, the notch is the boundary.
+ */
+const NOTCH_SAME_TONGUE_BEFORE = 0.1;
+const NOTCH_SAME_TONGUE_AFTER = 0.2;
+
+/**
  * Detect re-articulations (tongued repeats of the same pitch) within same-MIDI
  * runs of the pitch readings, through seven evidence tiers.
  *
@@ -3108,6 +3125,14 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  *      (UPPER_*); last, so it defers to every onset found above.
  * Each run's onsets from all tiers are merged, sorted and deduped within
  * RE_ARTICULATION_MIN_INTERVAL; runs are concatenated in time order.
+ *
+ * Those seven read the detector's frames, and where the frames fall against
+ * the playing changes what several of them find (pitch-replay-frame-phase
+ * .test.ts). On a path that holds the samples the caller also passes
+ * `notches`, read from the samples with no frame grid (level-notch.ts): a
+ * tongued notch no tier marked becomes an onset, or vouches for a baseline
+ * onset on the same tongue (NOTCH_SAME_TONGUE_*). It adds; it removes nothing
+ * a tier found.
  * `bleedOnsets` (scheduled click times) feed tier 1's click rule and the click
  * suppression in tiers 2 and 5 — dropping them at a call site restores phantoms.
  */
@@ -3115,7 +3140,8 @@ export function findReArticulations(
 	rawReadings: PitchReading[],
 	baseOnsets: number[],
 	bleedOnsets?: number[],
-	onReedReset?: (time: number) => void
+	onReedReset?: (time: number) => void,
+	notches?: StretchNotch[]
 ): number[] {
 	if (rawReadings.length === 0) return [];
 
@@ -3163,6 +3189,20 @@ export function findReArticulations(
 				onReedReset
 			)
 		);
+	}
+
+	// Sample-level notches — see the NOTCH_SAME_TONGUE_* block comment. After
+	// every frame tier, so a tongue a tier already marked keeps the tier's time.
+	if (notches) {
+		for (const notch of notches) {
+			if (!isTonguedNotch(notch)) continue;
+			const sameTongue = (t: number) =>
+				t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
+				t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
+			if (onsets.some(sameTongue)) continue;
+			const boundary = sortedBase.find(sameTongue);
+			onsets.push(boundary ?? notch.time);
+		}
 	}
 
 	// Articulation onsets that coincide with an existing baseline onset (within
@@ -3277,6 +3317,67 @@ export function findSameMidiRuns(readings: PitchReading[]): SameMidiRun[] {
 	}
 	flush();
 	return runs;
+}
+
+/** Two runs this far apart at most are one stretch of a pitch. */
+const STRETCH_MAX_GAP = 0.5;
+
+/**
+ * The stretches of one pitch in a reading stream, for the sample-level notch
+ * scan (level-notch.ts): neighbouring same-MIDI runs, lock runs folded as
+ * the re-articulation tiers see them, joined across a hole of up to
+ * STRETCH_MAX_GAP. A tongue's own hole is inside its stretch that way, and
+ * where a run happens to end at one frame phase and not at another changes
+ * only the stretch's far ends, which the scan does not judge.
+ *
+ * Runs an octave or two apart join as well, at the lower pitch: a few frames
+ * on another partial at a tongue are the same note (2026-11-25 Climb to
+ * Five reads the first of its two Cs an octave low at one phase of five),
+ * and two whole cycles of the lower note are whole cycles of the upper.
+ *
+ * `windowCentre` is what to add to a reading's time to reach the centre of
+ * its analysis window on the samples' clock: half a window when frames are
+ * stamped at their start, minus half when at their end.
+ */
+export function samePitchStretches(rawReadings: PitchReading[], windowCentre: number): PitchStretch[] {
+	// A run has no gap rule of its own: cut each at a hole too long to be a tongue.
+	const pieces: PitchReading[][] = [];
+	for (const run of findSameMidiRuns(foldHarmonicLockRuns(rawReadings))) {
+		let from = 0;
+		for (let i = 1; i <= run.readings.length; i++) {
+			if (i === run.readings.length || run.readings[i].time - run.readings[i - 1].time > STRETCH_MAX_GAP) {
+				pieces.push(run.readings.slice(from, i));
+				from = i;
+			}
+		}
+	}
+	const groups: { midi: number; start: number; end: number; readings: PitchReading[] }[] = [];
+	for (const piece of pieces) {
+		const midi = piece[0].midi;
+		const start = piece[0].time + windowCentre;
+		const end = piece[piece.length - 1].time + windowCentre;
+		const last = groups[groups.length - 1];
+		const interval = last ? Math.abs(last.midi - midi) : -1;
+		if (last && (interval === 0 || interval === 12 || interval === 24) && start - last.end <= STRETCH_MAX_GAP) {
+			last.end = end;
+			if (midi < last.midi) {
+				last.midi = midi;
+				last.readings = [...piece];
+			} else if (midi === last.midi) {
+				last.readings.push(...piece);
+			}
+		} else {
+			groups.push({ midi, start, end, readings: [...piece] });
+		}
+	}
+	return groups.map((group) => {
+		const pitches = group.readings.map((r) => r.midiFloat).sort((a, b) => a - b);
+		return {
+			start: group.start,
+			end: group.end,
+			frequency: 440 * 2 ** ((pitches[pitches.length >> 1] - 69) / 12)
+		};
+	});
 }
 
 /**

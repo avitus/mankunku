@@ -678,3 +678,16 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Corrected counts (first run, 36 takes).** 9 repeat checks, 5 octave fragments, 6 glide slivers, 4 short notes, 5 attack-detector onsets, 3 ghost recoveries, 4 rhythm fits. Lost hits (11): 6 repeat, 2 octave, 2 ghost, 1 attack.
 - **`haveAttackEvidence`** in `segmentNotes` is a whole-take switch for the same-pitch merge; one tier onset anywhere flips it.
 - **Repeat checks** are being worked in a separate session started 2026-12-16 (`repeat-checks`), design to Andy first.
+
+## Tongued repeats read from the samples (2026-12-16)
+
+- **What.** `src/lib/audio/level-notch.ts`: the level of the 250–5000 Hz band in 1.5 ms steps over two whole cycles; a NOTCH is a step under both shoulders (median level 30–100 ms either side). `replaySamples` returns `notches`; `segmentPerformance({ notches })` → `findReArticulations(..., notches)`. Adds onsets, removes none.
+- **Rules (`isTonguedNotch`).** In a note first (tone before/after, not fading, not a tail). CLEAR ≥ 5.5 dB. SLIGHT ≥ 1.8 dB for 20–60 ms with full-band cycle likeness ≤ 0.75 out of a clean tone (the tongue on the beat, under the click).
+- **Margins, both corpora, five phases.** Every notch ≥ 4.6 dB is a played repeat; deepest on a held note 4.1. Slight rule: the three tongues 2.1–2.3 dB, 32–38 ms, likeness ≤ 0.68; a kick's notch lasts 6–12 ms; a wobble reads ≥ 0.81. Narrow on the slight rule.
+- **Only paths with samples**: ear-training rescore, recorder, diagnostics. Lick practice and tune practice have none.
+- **Dead end.** Cycle-to-cycle likeness in the band as the tongue's signature: on the hardest three the break was the metronome click they were tongued on, and a kick breaks the band to 0.6.
+- **Do not** stamp a notch at its lowest point (wanders along a flat floor): the middle of the half-depth span.
+- **Do not** compute a take's trim from the first raw reading in a probe: `trimToPerformance` drops sub-floor runs first. Take evidence from the path the app uses.
+- **Tests.** `pitch-replay-frame-phase.test.ts` "what the samples hold": the 25 tongued notches, each at every phase, nothing in the gaps (4.15–4.55 dB; 0.69–0.80; 13.5–20 ms). A take landing in a gap is evidence, not a reason to move a line.
+- **Open.** Climb to Five 2026-09-09 (80 ms repeat running into the next pitch); repeats the frame tiers ADD on held notes at some phases (5 takes); lick practice (would need a rescore from its microphone audio).
+
