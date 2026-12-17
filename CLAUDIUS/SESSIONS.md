@@ -6901,4 +6901,5 @@ Andy: "Open a PR from dev to main, handle every review comment, merge to main wh
 - **Declined.** Two notes about the first deploy over the old dependency layout (an incomplete old tree; a surviving old installer). Checked against production just before the merge: the last old-layout deploy had succeeded, its release was serving, and nothing was running on main. CodeRabbit kept them open and raised its risk label to Moderate.
 - **My choice, not Andy's.** Two dips within 60 ms count as one tongue. CodeRabbit saved it as a learning under his name; the thread now says whose it is.
 - **Verified.** Sandbox on the final tree: 681 files, 10691 passed, 40 expected failures; svelte-check clean; no corpus recording moved at any frame phase. CI on the final head green, with the full real-time run (80 nodes, Chromium and WebKit).
-- **Merged** as `7988a039`.
+- **Merged** as `7988a039`. Main's `e2e-realtime` then failed with no test failing: one of 80 nodes got a 429 from CircleCI's own API before it started. A rerun from failed passed, the deploy ran, and `/api/health` reports `20261217-192542-7988a03`. The first install into a directory of its own took 11 s and went live.
+- **#328 (Gen2 machine classes) was merged to dev at 19:07Z**, after this release; it is not on main.
