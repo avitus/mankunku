@@ -22,6 +22,7 @@ const BLEED_LATENCY_MAX = 0.200;
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from './pitch-detector';
 import { OCTAVE_CONFIRM_FRAMES, WARMUP_FRAMES } from './pitch-frame';
+import { isTonguedNotch, type PitchStretch, type StretchNotch } from './level-notch';
 import { median } from '$lib/util/median';
 
 /**
@@ -240,16 +241,22 @@ export function segmentNotes(
 	// so apply the same shape here. Walk in reverse so an earlier splice
 	// doesn't reindex elements still under inspection. Threshold mirrors
 	// MIN_DURABLE_SUB_DURATION (0.15s) — real grace notes ≥ 150ms are kept.
+	//
+	// The fragment is as long as its own frames, not as its segment: a
+	// reading-derived onset sits ATTACK_LATENCY ahead of the first frame after
+	// a hole, and the 2026-07-25 Root Frame C3 head, six frames (0.1 s), then
+	// spanned exactly 0.15 s from its onset at two frame phases of five and
+	// stood as a note. Two octaves count as one does: a pick at a quarter of
+	// the pitch is the same artifact (see `isOctaveArtifactInterval`).
 	for (let k = notes.length - 2; k >= 0; k--) {
 		const cur = notes[k];
 		const next = notes[k + 1];
-		if (
-			Math.abs(cur.midi - next.midi) === 12 &&
-			cur.duration < next.duration &&
-			cur.duration < MIN_DURABLE_SUB_DURATION
-		) {
-			notes.splice(k, 1);
-		}
+		if (cur.duration >= next.duration) continue;
+		const end = cur.onsetTime + cur.duration;
+		const own = readings.filter((r) => r.time >= cur.onsetTime && r.time < end);
+		if (!isOctaveArtifactInterval(cur.midi, next.midi, own)) continue;
+		const sounded = own.length > 0 ? Math.min(cur.duration, end - own[0].time) : cur.duration;
+		if (sounded < MIN_DURABLE_SUB_DURATION) notes.splice(k, 1);
 	}
 
 	// Octave RESPELL of a re-attacked sliver — the counterpart of the deletion
@@ -866,6 +873,52 @@ function collapseSandwichArtifacts(notes: DetectedNote[]): DetectedNote[] {
 const PITCH_CHANGE_MIN_HOLD = 3;
 
 /**
+ * How far the pitch may move across the PITCH_CHANGE_MIN_HOLD frames that
+ * establish a note, in semitones.
+ *
+ * Three frames on one MIDI used to be the whole test of a pitch change, and a
+ * slur crosses the semitone between its two notes in about three frames. At
+ * some frame phases the crossing took three and stood as a 50 ms note of
+ * that semitone; at others it took two and did not. Scoring frees such a
+ * sliver, but it can take a slot from the note beside it (the 2026-10-03
+ * Honeysuckle Rose read 2 of 5 with its F# sliver and 4 of 5 without, pinned
+ * `it.fails` for two months), and the recorder writes it down as a note.
+ *
+ * A pitch passing through moves; a pitch held does not. Every pitch change in
+ * both corpora at five frame phases (1248 of them), measured over the first
+ * three frames of the run:
+ *   - the 13 crossings (50 ms, between the notes either side): 0.57–0.93 st;
+ *   - every note that lasts 0.12 s or more: 0.50 at most (a note that scoops
+ *     in), and it settles a frame or two later;
+ *   - every other note under 0.12 s: 0.26 at most.
+ * 0.4 is the middle of the gap for the short ones. A run that moves more
+ * goes on being tested, three frames at a time, so a note that scoops or
+ * bends in is established as soon as it settles and still starts where its
+ * run started; a fall or a glissando establishes nothing until it stops.
+ *
+ * On and off over both corpora at five phases, both clocks, trimmed or not,
+ * with worklet onsets and without (3120 replays): 136 differ, every one by
+ * a 50–100 ms note of the semitone a slur crosses and nothing else. Five
+ * scored takes left the frame-phase list. On a private archive of 277
+ * practice takes through the recorder, at five phases, with the hole rule
+ * in `splitOnReadingGaps`: 256 fewer notes of 16809, 6548 corrections
+ * before and 6514 after, 19 takes better and 9 worse.
+ */
+const PITCH_HOLD_SPAN = 0.4;
+
+/** Whether the three frames ending at `end` stay within PITCH_HOLD_SPAN of each other. */
+function holdsPitch(readings: PitchReading[], end: number): boolean {
+	let low = Infinity;
+	let high = -Infinity;
+	for (let k = end - PITCH_CHANGE_MIN_HOLD + 1; k <= end; k++) {
+		low = Math.min(low, readings[k].midiFloat);
+		high = Math.max(high, readings[k].midiFloat);
+	}
+	// A hair over the span for the sum of two rounded readings.
+	return high - low <= PITCH_HOLD_SPAN + 1e-9;
+}
+
+/**
  * Minimum frames for a stable run that is flanked by clarity-dropout gaps
  * on both sides. Real but brief notes (transient pitches during fast
  * lines) often only register 2 frames before the detector loses
@@ -884,6 +937,24 @@ const EPHEMERAL_FLANKING_GAP = 0.05;
  * longer than a PITCH_CHANGE_MIN_HOLD window (~50 ms at 60 fps).
  */
 const MIN_DURABLE_SUB_DURATION = 0.15;
+
+/**
+ * Whether two pitches are an octave or two octaves apart: the intervals at
+ * which a short fragment beside a note is taken for that note read on a
+ * multiple of its period. McLeod can pick twice the period at an attack and,
+ * more rarely, four times it: the recorder corpus's Chromatic Below Chord
+ * Tones starts its last F#4 with one frame of F#2, which the octave
+ * stabilizer holds for two more, and at two frame phases of five those three
+ * frames were a 50 ms note of their own because the fold asked exactly 12.
+ *
+ * Two octaves count only while the fragment's own `frames` do not bear it out:
+ * fewer than OCTAVE_CONFIRM_FRAMES of them picked its pitch (one, in that
+ * F#2). A short note that its frames read is a leap, and stays.
+ */
+function isOctaveArtifactInterval(fragment: number, neighbour: number, frames: PitchReading[]): boolean {
+	const interval = Math.abs(fragment - neighbour);
+	return interval === 12 || (interval === 24 && rawMidiMatchCount(frames, fragment) < OCTAVE_CONFIRM_FRAMES);
+}
 
 interface SubSegment {
 	start: number;
@@ -930,8 +1001,10 @@ function splitByPitchChange(
 			runStartIdx = i;
 		}
 
-		if (runCount === PITCH_CHANGE_MIN_HOLD) {
-			if (stableMidi !== null && runMidi !== stableMidi) {
+		// A new pitch is held once three frames in a row on it stay put
+		// (`holdsPitch`); until then the run is a pitch on its way somewhere.
+		if (runCount >= PITCH_CHANGE_MIN_HOLD && runMidi !== stableMidi && holdsPitch(segReadings, i)) {
+			if (stableMidi !== null) {
 				const splitTime = segReadings[runStartIdx].time;
 				subs.push({
 					start: subStart,
@@ -1364,16 +1437,25 @@ const OCTAVE_ARTIFACT_RAW_MATCH = 0.25;
  * times, which lengthens a head sub by a whole analyser window.
  */
 function isUnconfirmedOctaveCrack(cur: SubSegment, next: SubSegment): boolean {
-	let confirmed = 0;
-	for (const r of cur.readings) {
-		if (r.warmup) continue;
-		if (Math.round(12 * Math.log2(r.frequency / 440) + 69) !== cur.primaryMidi) continue;
-		if (++confirmed >= OCTAVE_CONFIRM_FRAMES) return false;
-	}
+	if (isOctaveConfirmed(cur)) return false;
 	const crack = rawMidiMatchCount(cur.readings, cur.primaryMidi);
 	const settled =
 		rawMidiMatchCount(cur.readings, next.primaryMidi) + rawMidiMatchCount(next.readings, next.primaryMidi);
 	return settled > crack;
+}
+
+/**
+ * Whether the octave stabilizer confirmed a sub-segment's pitch: at least
+ * OCTAVE_CONFIRM_FRAMES frames past the warmup window whose raw pick is it.
+ */
+function isOctaveConfirmed(sub: SubSegment): boolean {
+	let confirmed = 0;
+	for (const r of sub.readings) {
+		if (r.warmup) continue;
+		if (Math.round(12 * Math.log2(r.frequency / 440) + 69) !== sub.primaryMidi) continue;
+		if (++confirmed >= OCTAVE_CONFIRM_FRAMES) return true;
+	}
+	return false;
 }
 
 /**
@@ -1427,7 +1509,7 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 
 		if (
 			next &&
-			Math.abs(cur.primaryMidi - next.primaryMidi) === 12 &&
+			isOctaveArtifactInterval(cur.primaryMidi, next.primaryMidi, cur.readings) &&
 			((next.end - next.start > curDuration &&
 				(isShort || rawMidiMatchFraction(cur.readings, next.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH)) ||
 				isUnconfirmedOctaveCrack(cur, next))
@@ -1442,9 +1524,16 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 		}
 		if (
 			last &&
-			Math.abs(cur.primaryMidi - last.primaryMidi) === 12 &&
+			isOctaveArtifactInterval(cur.primaryMidi, last.primaryMidi, cur.readings) &&
 			last.end - last.start > curDuration &&
-			(isShort || rawMidiMatchFraction(cur.readings, last.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH)
+			(isShort || rawMidiMatchFraction(cur.readings, last.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH) &&
+			// Never into an octave the stabilizer did not confirm: that sub is an
+			// attack's crack, and what follows it is the note. The 2026-10-10
+			// Climb Through the Blue D4 cracks for five frames and is tracked
+			// for five more before a hole. The crack rule above declines a tie,
+			// and at one frame phase of five this branch then folded the D4
+			// into its own crack, because the crack's span was the longer.
+			isOctaveConfirmed(last)
 		) {
 			result[result.length - 1] = {
 				start: last.start,
@@ -1519,7 +1608,15 @@ function splitOnReadingGaps(
 			const bothOnPrimary =
 				sub.readings[i - 1].midi === sub.primaryMidi &&
 				sub.readings[i].midi === sub.primaryMidi;
-			if (gap >= threshold && bothOnPrimary) {
+			// And the pitch has to come BACK after the hole, not just be read once
+			// more: the first window after a hole in a slur can still hold the
+			// note being left. The 2026-08-13 Blue Note Roll-Off read 62.98 after
+			// its hole and then 62.26 · 61.72 on the way to the Db; at four frame
+			// phases of five that one reading made the hole a repeat of the Eb,
+			// and the three-frame piece it cut voted D. The last reading of a
+			// sub-segment has nothing after it and splits as it did.
+			const resumes = i + 1 >= sub.readings.length || sub.readings[i + 1].midi === sub.primaryMidi;
+			if (gap >= threshold && bothOnPrimary && resumes) {
 				result.push({
 					start: curStart,
 					end: sub.readings[i].time,
@@ -2940,9 +3037,13 @@ const TIMBRE_MAX_SWELL = 1.3;
  *      level, and rules 3 on are read there: a brighter level later in the
  *      window can belong to another touch.
  *   3. UPPER_MIN_SUSTAIN — the full-band level never falls: the lowest `rms`
- *      from the trough to the return and the `rms` at the return both hold
- *      this share of the level at the bright point before, and the tone
- *      does not come back more than TIMBRE_MAX_SWELL louder. A hairpin
+ *      from the trough to the end of the return's median and the `rms` at
+ *      the return both hold this share of the level at the bright point
+ *      before, and the tone does not come back more than TIMBRE_MAX_SWELL
+ *      louder. Until 2026-12-16 the lowest level was read only as far as the
+ *      return's middle reading, and a release passed for a return: a dropout
+ *      click, then the release click half a second later, 0.94 of the level
+ *      at the middle reading and 0.72 two readings on. A hairpin
  *      darkens and brightens because the whole note got quieter and louder;
  *      a tongue with a level dip is the envelope tier's, which takes this V
  *      as a corroborator (`dampsReed`, 2026-12-16 root-climb).
@@ -3020,6 +3121,27 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
 }
 
 /**
+ * A tongue read from the samples (`isTonguedNotch`, level-notch.ts) and an
+ * onset the frames already hold are the same tongue when the onset falls
+ * from NOTCH_SAME_TONGUE_BEFORE ahead of the middle of the notch to
+ * NOTCH_SAME_TONGUE_AFTER past it, inside the notch's own stretch. The
+ * frames report a tongue where the tone comes BACK, and after a long stop
+ * that is well past the notch: 2026-08-11 Blue Note Climb's C is down at
+ * 1.65 s and tracked again at 1.79 s. Then the notch adds no
+ * boundary of its own. If the onset is a frame tier's it stands as it is; if
+ * it is a baseline onset the notch vouches for it as an attack, as
+ * `hasBandStopAtOnset` does, so a click's onset on the same instant is not
+ * merged away. With no onset there, the notch is the boundary.
+ *
+ * Two tongues can fall inside one such window, so a baseline onset goes to the
+ * nearest notch and to that one only, and a boundary one notch made never
+ * answers for another. Two dips within RE_ARTICULATION_MIN_INTERVAL are one
+ * tongue, as in every frame tier.
+ */
+const NOTCH_SAME_TONGUE_BEFORE = 0.1;
+const NOTCH_SAME_TONGUE_AFTER = 0.2;
+
+/**
  * Detect re-articulations (tongued repeats of the same pitch) within same-MIDI
  * runs of the pitch readings, through seven evidence tiers.
  *
@@ -3069,6 +3191,14 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  *      (UPPER_*); last, so it defers to every onset found above.
  * Each run's onsets from all tiers are merged, sorted and deduped within
  * RE_ARTICULATION_MIN_INTERVAL; runs are concatenated in time order.
+ *
+ * Those seven read the detector's frames, and where the frames fall against
+ * the playing changes what several of them find (pitch-replay-frame-phase
+ * .test.ts). On a path that holds the samples the caller also passes
+ * `notches`, read from the samples with no frame grid (level-notch.ts): a
+ * tongued notch no tier marked becomes an onset, or vouches for a baseline
+ * onset on the same tongue (NOTCH_SAME_TONGUE_*). It adds; it removes nothing
+ * a tier found.
  * `bleedOnsets` (scheduled click times) feed tier 1's click rule and the click
  * suppression in tiers 2 and 5 — dropping them at a call site restores phantoms.
  */
@@ -3076,7 +3206,8 @@ export function findReArticulations(
 	rawReadings: PitchReading[],
 	baseOnsets: number[],
 	bleedOnsets?: number[],
-	onReedReset?: (time: number) => void
+	onReedReset?: (time: number) => void,
+	notches?: StretchNotch[]
 ): number[] {
 	if (rawReadings.length === 0) return [];
 
@@ -3104,9 +3235,7 @@ export function findReArticulations(
 
 	const onsets: number[] = [];
 	const runs = findSameMidiRuns(readings);
-	for (const onset of sortedBase) {
-		if (hasBandStopAtOnset(readings, onset)) onsets.push(onset);
-	}
+	const bandStops = sortedBase.filter((onset) => hasBandStopAtOnset(readings, onset));
 	for (const run of runs) {
 		// Pass the FULL reading stream so the gap pass can distinguish a true
 		// detector silence from a warmup-bridged hole (findSameMidiRuns drops
@@ -3125,6 +3254,34 @@ export function findReArticulations(
 			)
 		);
 	}
+
+	// Sample-level notches — see the NOTCH_SAME_TONGUE_* block comment. After
+	// every frame tier, so a tongue a tier already marked keeps the tier's time.
+	if (notches) {
+		/** Whether a boundary at `t` was made by the tongue this notch shows. */
+		const sameTongue = (notch: StretchNotch, t: number): boolean =>
+			t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
+			t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
+		const tongues: StretchNotch[] = [];
+		for (const notch of notches) {
+			if (!isTonguedNotch(notch) || onsets.some((t) => sameTongue(notch, t))) continue;
+			if (tongues.some((o) => Math.abs(o.time - notch.time) <= RE_ARTICULATION_MIN_INTERVAL)) continue;
+			tongues.push(notch);
+		}
+		// A baseline onset answers for one tongue, one the band floor vouches for
+		// included: it is returned whatever the notches say, and it must not
+		// also hide a second tongue beside it. Those are served first, so an
+		// onset nothing vouches for cannot take their notch.
+		const vouched = new Map<StretchNotch, number>();
+		for (const t of new Set([...bandStops, ...sortedBase])) {
+			const [nearest] = tongues
+				.filter((n) => sameTongue(n, t))
+				.sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t));
+			if (nearest && !vouched.has(nearest)) vouched.set(nearest, t);
+		}
+		onsets.push(...tongues.map((n) => vouched.get(n) ?? n.time).filter((t) => !bandStops.includes(t)));
+	}
+	onsets.push(...bandStops);
 
 	// Articulation onsets that coincide with an existing baseline onset (within
 	// ATTACK_DEDUP_WINDOW) don't create a new boundary, but we keep them in the
@@ -3238,6 +3395,67 @@ export function findSameMidiRuns(readings: PitchReading[]): SameMidiRun[] {
 	}
 	flush();
 	return runs;
+}
+
+/** Two runs this far apart at most are one stretch of a pitch. */
+const STRETCH_MAX_GAP = 0.5;
+
+/**
+ * The stretches of one pitch in a reading stream, for the sample-level notch
+ * scan (level-notch.ts): neighbouring same-MIDI runs, lock runs folded as
+ * the re-articulation tiers see them, joined across a hole of up to
+ * STRETCH_MAX_GAP. A tongue's own hole is inside its stretch that way, and
+ * where a run happens to end at one frame phase and not at another changes
+ * only the stretch's far ends, which the scan does not judge.
+ *
+ * Runs an octave or two apart join as well, at the lower pitch: a few frames
+ * on another partial at a tongue are the same note (2026-11-25 Climb to
+ * Five reads the first of its two Cs an octave low at one phase of five),
+ * and two whole cycles of the lower note are whole cycles of the upper.
+ *
+ * `windowCentre` is what to add to a reading's time to reach the centre of
+ * its analysis window on the samples' clock: half a window when frames are
+ * stamped at their start, minus half when at their end.
+ */
+export function samePitchStretches(rawReadings: PitchReading[], windowCentre: number): PitchStretch[] {
+	// A run has no gap rule of its own: cut each at a hole too long to be a tongue.
+	const pieces: PitchReading[][] = [];
+	for (const run of findSameMidiRuns(foldHarmonicLockRuns(rawReadings))) {
+		let from = 0;
+		for (let i = 1; i <= run.readings.length; i++) {
+			if (i === run.readings.length || run.readings[i].time - run.readings[i - 1].time > STRETCH_MAX_GAP) {
+				pieces.push(run.readings.slice(from, i));
+				from = i;
+			}
+		}
+	}
+	const groups: { midi: number; start: number; end: number; readings: PitchReading[] }[] = [];
+	for (const piece of pieces) {
+		const midi = piece[0].midi;
+		const start = piece[0].time + windowCentre;
+		const end = piece[piece.length - 1].time + windowCentre;
+		const last = groups[groups.length - 1];
+		const interval = last ? Math.abs(last.midi - midi) : -1;
+		if (last && (interval === 0 || interval === 12 || interval === 24) && start - last.end <= STRETCH_MAX_GAP) {
+			last.end = end;
+			if (midi < last.midi) {
+				last.midi = midi;
+				last.readings = [...piece];
+			} else if (midi === last.midi) {
+				last.readings.push(...piece);
+			}
+		} else {
+			groups.push({ midi, start, end, readings: [...piece] });
+		}
+	}
+	return groups.map((group) => {
+		const pitches = group.readings.map((r) => r.midiFloat).sort((a, b) => a - b);
+		return {
+			start: group.start,
+			end: group.end,
+			frequency: 440 * 2 ** ((pitches[pitches.length >> 1] - 69) / 12)
+		};
+	});
 }
 
 /**
@@ -4148,11 +4366,14 @@ function findReArticulationsInSegment(
 
 			// The note held its level through the touch and came back no
 			// quieter and not swelling. The lowest level is read all the way
-			// from the trough to the return: a sag between the two is a note
-			// that did not hold, whatever both ends read.
+			// from the trough to the last reading the return was judged on: a
+			// sag between the two is a note that did not hold, whatever both
+			// ends read, and a level falling inside the return's own median is
+			// the note ending. The click of a release lights the upper band as
+			// a tone coming back does.
 			const preRms = around(levelRms, pre);
 			let troughRms = Infinity;
-			for (let k = from; k <= Math.max(to, ret); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
+			for (let k = from; k <= Math.max(to, ret + half); k++) if (levelRms[k] < troughRms) troughRms = levelRms[k];
 			const sustain = preRms > 0 ? around(levelRms, ret) / preRms : 0;
 			if (
 				preRms <= 0 ||

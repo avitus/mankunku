@@ -28,6 +28,7 @@ export interface RecorderCase {
 export const corpus = new URL('../fixtures/recorder-baseline/', import.meta.url);
 export const cases: RecorderCase[] = JSON.parse(readFileSync(new URL('takes.json', corpus), 'utf8'));
 
+/** Replay one recorder take from its WAV and transcribe it as record-a-lick does. */
 export async function replayTake(take: Pick<RecorderCase, 'file' | 'tempo'>) {
 	const { channel, sampleRate } = loadWavFixture(`recorder-baseline/${take.file}`);
 	const replay = await replayFromAudioBuffer(makeFakeAudioBuffer(channel, sampleRate), {
@@ -39,6 +40,7 @@ export async function replayTake(take: Pick<RecorderCase, 'file' | 'tempo'>) {
 		readings: replay.readings,
 		weakReadings: replay.weakReadings,
 		workletOnsets: replay.onsets,
+		notches: replay.notches,
 		anchorOffset: 0,
 		tempo: take.tempo
 	}, evidence => { segmented = evidence; });

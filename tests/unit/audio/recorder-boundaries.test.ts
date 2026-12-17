@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { recorderBoundaries } from '$lib/audio/recorder-boundaries';
 import { quantizeRecorderRhythm } from '$lib/audio/recorder-rhythm';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -82,4 +82,99 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	// An attack starting from silence instead of continuing the waveform.
 	for (let i = 0; i < 220; i++) signal.samples[cut + gap + i] *= i / 220;
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);
+});
+
+/**
+ * Every note is timed by its first pitched window (2026-12-16). A slurred
+ * note's boundary reaches the recorder from one of two places: a
+ * re-articulation check that fired where the fingers moved, or the pitch
+ * change, stamped at the END of the first window on the new pitch. The two
+ * are about 100 ms apart, and which one a note got depended on where the
+ * detector's frames fell. Dexter Gordon - Go's last 54 started at 5.924 s at
+ * one frame phase and 6.022 s at four, and the rhythm fit read its pickup
+ * as a triplet or as eighths accordingly (0 edits or 5).
+ */
+describe('a note starts at its first pitched window, whatever placed its boundary', () => {
+	/** A 56 slurred to a 54 whose first window on the new pitch is centred at 5.97 s. */
+	const slur = [
+		...Array.from({ length: 30 }, (_, i) => frame(56, 5.4 + i / 60)),
+		...Array.from({ length: 20 }, (_, i) => frame(54, 5.97 + i / 60))
+	];
+
+	it('gives one start to a boundary placed early by a check and one placed late by the pitch change', () => {
+		const early = recorderBoundaries([note(56, 5.3, 0.624), note(54, 5.924, 0.4)], slur, 78).notes[1];
+		const late = recorderBoundaries([note(56, 5.3, 0.722), note(54, 6.022, 0.302)], slur, 78).notes[1];
+		expect(early.onsetTime).toBeCloseTo(5.97, 6);
+		expect(late.onsetTime).toBeCloseTo(5.97, 6);
+		// Each note still ends where it ended.
+		expect(early.onsetTime + early.duration).toBeCloseTo(6.324, 6);
+		expect(late.onsetTime + late.duration).toBeCloseTo(6.324, 6);
+	});
+
+	it('leaves a repeated note where its attack was found: no window can see that boundary', () => {
+		const held = Array.from({ length: 50 }, (_, i) => frame(56, 5.4 + i / 60));
+		const repeat = recorderBoundaries([note(56, 5.3, 0.624), note(56, 5.924, 0.4)], held, 78).notes[1];
+		expect(repeat.onsetTime).toBe(5.924);
+	});
+
+	it('does not move a start past the midpoint to the note after it', () => {
+		const notes = [note(56, 5.3, 0.624), note(54, 5.924, 0.06), note(53, 5.984, 0.3)];
+		expect(recorderBoundaries(notes, slur, 78).notes[1].onsetTime).toBe(5.924);
+	});
+});
+
+describe('a missing packet on a held tone', () => {
+	const sampleRate = 44100;
+	const gap = 441;
+	const notes = [note(62, 0, 0.57), note(62, 0.57, 0.25)];
+	const frames = Array.from({ length: 50 }, (_, i) => ({ ...frame(62, i / 60), shapeBreak: 0.8 }));
+	const hz = 440 * 2 ** ((62 - 69) / 12);
+	const period = sampleRate / hz;
+	const tones = { pure: [1], reed: Array.from({ length: 12 }, (_, h) => 0.55 / (h + 1) ** 1.2) };
+	/** A D4 the stream cut at `cut`, then resumed `lost` samples further on, with `edge` shaping the level either side. */
+	function held(partials: number[], cut: number, lost = 0, edge: (distance: number) => number = () => 1) {
+		const samples = new Float32Array(sampleRate);
+		for (let i = 0; i < sampleRate; i++) {
+			if (i >= cut && i < cut + gap) continue;
+			const played = i < cut ? i : i - gap + lost;
+			const level = 0.2 * edge(i < cut ? cut - i : i - cut - gap);
+			for (const [h, a] of partials.entries()) samples[i] += level * a * Math.sin(2 * Math.PI * hz * (h + 1) * played / sampleRate + h);
+		}
+		return recorderBoundaries(notes, frames, 120, { samples, sampleRate, anchorOffset: 0 }).reasons[1];
+	}
+	/** Every fourth sample of one cycle, so the cut lands on the crossings too. */
+	const cuts = Array.from({ length: Math.ceil(period / 4) }, (_, i) => 22050 + 4 * i);
+
+	it.each(Object.entries(tones))('is recognised wherever in the cycle the %s tone is cut', (_, partials) => {
+		expect(cuts.filter(cut => held(partials, cut) !== 'sample discontinuity')).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed when the %s tone comes back elsewhere in its cycle', (_, partials) => {
+		const found = cuts.filter(cut => held(partials, cut, Math.round(period / 3)) === 'sample discontinuity');
+		expect(found).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed when the %s tone fades out and in around the gap', (_, partials) => {
+		const found = cuts.filter(cut => held(partials, cut, 0, d => Math.min(1, d / 441)) === 'sample discontinuity');
+		expect(found).toEqual([]);
+	});
+
+	/** The stream drops 128 samples, plays 128 more, then loses a packet: how its blank blocks arrive. */
+	function afterCut(partials: number[], cut: number, lost = 0) {
+		const samples = new Float32Array(sampleRate);
+		for (let i = 0; i < sampleRate; i++) {
+			if (i >= cut && i < cut + gap) continue;
+			const played = i < cut - 128 ? i : i < cut ? i + 128 : i + 128 - gap + lost;
+			for (const [h, a] of partials.entries()) samples[i] += 0.2 * a * Math.sin(2 * Math.PI * hz * (h + 1) * played / sampleRate + h);
+		}
+		return recorderBoundaries(notes, frames, 120, { samples, sampleRate, anchorOffset: 0 }).reasons[1];
+	}
+
+	it.each(Object.entries(tones))('is recognised on the %s tone when the stream cut it 128 samples earlier', (_, partials) => {
+		expect(cuts.filter(cut => afterCut(partials, cut) !== 'sample discontinuity')).toEqual([]);
+	});
+
+	it.each(Object.entries(tones))('is not assumed after a cut when the %s tone comes back elsewhere in its cycle', (_, partials) => {
+		expect(cuts.filter(cut => afterCut(partials, cut, Math.round(period / 3)) === 'sample discontinuity')).toEqual([]);
+	});
 });

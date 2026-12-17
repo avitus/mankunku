@@ -39,6 +39,78 @@ if [[ ! -d "$STAGE" ]]; then
     exit 2
 fi
 
+# --- Dependency trees ---
+#
+# One directory per INSTALL under shared/deps-trees, never written to again once
+# the install finishes. Each release's node_modules links straight to the tree
+# its lockfile was installed as. See "Production dependencies" below for why
+# trees are shared and how one is chosen; these helpers are up here because the
+# EXIT trap needs them.
+#
+# It used to be ONE tree, shared/deps, that `npm ci` rebuilt in place with
+# every release on disk linked to it. `npm ci` starts by deleting node_modules,
+# so an install that died part-way left no release able to restart until a
+# later deploy finished (2026-12-16, CodeRabbit on PR #329).
+DEPS_TREES="${ROOT}/shared/deps-trees"
+# That old tree. Releases deployed before this layout still link to it.
+LEGACY_DEPS="${ROOT}/shared/deps"
+# The tree this run is installing, for the EXIT trap. Empty when it isn't.
+DEPS_ATTEMPT=""
+
+# flock ships with util-linux, always present on the Ubuntu server. macOS lacks
+# it; there the local test harness warns and runs unserialized.
+HAVE_FLOCK=""
+if command -v flock >/dev/null 2>&1; then
+    HAVE_FLOCK=1
+fi
+
+# The Node version is the LAST thing written to a tree, after the install has
+# succeeded. A tree without it is a partial one, whatever else it holds.
+tree_is_complete() {
+    [[ -s "$1/.installed-node-version" ]]
+}
+
+# An installer holds a flock on its own tree for as long as it lives, whether or
+# not the release.sh that started it still does. `flock -n <file> true` fails
+# exactly when somebody holds it.
+installer_is_running() {
+    [[ -n "$HAVE_FLOCK" && -e "$1/.installer.lock" ]] \
+        && ! flock -n "$1/.installer.lock" true 2>/dev/null
+}
+
+# `-ef` compares through the symlinks. Every directory under releases/ counts,
+# hand-made snapshots included, and so does wherever `current` points.
+tree_is_linked() {
+    local link
+    for link in "${ROOT}"/releases/*/node_modules "${ROOT}/current/node_modules"; do
+        if [[ "$link" -ef "$1/node_modules" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Remove every tree no release links to: the dependencies of pruned releases,
+# and attempts abandoned by a deploy that was killed outright. Never one whose
+# installer is still writing; without flock there is no telling, so partial
+# trees are left alone there. Only ever called with the deploy lock held. A
+# tree that will not go is disk, not a reason to fail a deploy.
+sweep_dependency_trees() {
+    local tree
+    for tree in "$DEPS_TREES"/* "$LEGACY_DEPS"; do
+        if [[ ! -d "$tree" ]] || tree_is_linked "$tree"; then
+            continue
+        fi
+        if [[ "$tree" != "$LEGACY_DEPS" ]] && ! tree_is_complete "$tree"; then
+            if [[ -z "$HAVE_FLOCK" ]] || installer_is_running "$tree"; then
+                continue
+            fi
+        fi
+        echo "    removing unused dependencies ${tree#"${ROOT}/"}"
+        rm -rf -- "$tree" || echo "warn: could not remove ${tree}" >&2
+    done
+}
+
 # --- Clean up a failed deploy's staged release ---
 #
 # `npm ci` and the pool merge both run BEFORE the `current` swap, while the
@@ -65,6 +137,14 @@ cleanup_failed_stage() {
     local rc=$?
     if (( rc == 0 )); then
         return 0
+    fi
+    # A partial dependency tree goes too, but never from under an installer
+    # that outlived this shell: the next deploy that installs waits for that
+    # one, and then removes its tree.
+    if [[ -n "$DEPS_ATTEMPT" ]] && ! tree_is_complete "$DEPS_ATTEMPT" \
+        && ! installer_is_running "$DEPS_ATTEMPT"; then
+        echo "==> Deploy failed; removing partial ${DEPS_ATTEMPT#"${ROOT}/"}" >&2
+        rm -rf -- "$DEPS_ATTEMPT" || true
     fi
     if [[ "${ROOT}/current" -ef "$STAGE" ]]; then
         echo "==> Deploy failed after the current swap; keeping releases/${RELEASE_ID} (it is live)" >&2
@@ -100,9 +180,6 @@ trap cleanup_failed_stage EXIT
 #
 # The lock file itself is never deleted — unlinking a flock'd path lets the
 # next opener lock a different inode and defeats the mutex.
-#
-# flock ships with util-linux, always present on the Ubuntu server. macOS
-# lacks it; there the local test harness warns and runs unserialized.
 DEPLOY_LOCK_FILE="${ROOT}/.deploy.lock"
 DEPLOY_LOCK_WAIT_SECS="${DEPLOY_LOCK_WAIT_SECS:-900}"
 # Guard to a number (same convention as the stat-mtime guard below): a bare
@@ -114,7 +191,7 @@ DEPLOY_LOCK_WAIT_SECS="${DEPLOY_LOCK_WAIT_SECS:-900}"
 # Force base-10: a leading zero ("0900") passes the regex but (( )) would
 # parse it as octal and error, making the give-up branch unreachable.
 DEPLOY_LOCK_WAIT_SECS=$(( 10#$DEPLOY_LOCK_WAIT_SECS ))
-if command -v flock >/dev/null 2>&1; then
+if [[ -n "$HAVE_FLOCK" ]]; then
     exec 9>"$DEPLOY_LOCK_FILE"
     waited=0
     until flock -n 9; do
@@ -162,30 +239,18 @@ snapshot_ecosystem() {
 
 snapshot_ecosystem "after rsync" "${STAGE}/ecosystem.config.cjs"
 
-# `9>&-` here and on the PM2 subshell below: don't let child processes
-# inherit the deploy-lock fd. A child that outlives this script (the PM2
-# God daemon when `pm2 start` has to spawn it; in principle an npm
-# lifecycle script) would keep the flock held forever, timing out every
-# subsequent deploy. Closing the fd in the subshell doesn't release the
-# parent's lock — flock lives on the parent's open file description.
 # --- Production dependencies, shared across releases ---
 #
 # `npm ci --omit=dev` installs 378MB across ~22k files and peaks near 500MB
-# RSS, on a 961MB droplet. It was the OOM victim on 2026-08-07/08 — and the
-# lockfile was byte-identical across all three of those deploys, so it rebuilt
-# the identical tree from scratch every time, twice fatally. Most deploys ship
-# code, not dependencies.
+# RSS. On the 961MB droplet of the time it was the OOM victim on
+# 2026-08-07/08 — and the lockfile was byte-identical across all three of those
+# deploys, so it rebuilt the identical tree from scratch every time, twice
+# fatally. Most deploys ship code, not dependencies.
 #
-# So install once into shared/deps and symlink that into each release, keyed on
-# the lockfile ITSELF rather than a separate hash file that could drift from
-# what is actually installed. The recorded copy is cleared before an install
-# and written only after one succeeds, so a half-finished tree (or another OOM
-# kill) can never be mistaken for a satisfied one.
-#
-# Deliberate tradeoff: releases share one tree, so flipping `current` back to
-# an older release gives it the newer deps. That is the standard Capistrano
-# bargain, and the alternative — a 378MB tree per retained release — is what
-# put `releases/` at 4.5GB.
+# So install once per lockfile and link that tree into each release that ships
+# the lockfile. The key is the lockfile ITSELF, compared byte for byte with the
+# copy recorded in the tree, rather than a hash file that could drift from what
+# is actually installed.
 #
 # Keyed on the Node version as well as the lockfile. Native bindings are
 # compiled against a Node ABI and nothing in the lockfile records which runtime
@@ -193,41 +258,97 @@ snapshot_ecosystem "after rsync" "${STAGE}/ecosystem.config.cjs"
 # reuse a tree built for the old ABI. Not hypothetical here: this box went
 # 18 -> 26 on 2026-08-06, Node upgrades are a manual step, and two production
 # incidents (MANKUNKU-1F, 1G) were Node skew.
-DEPS_DIR="${ROOT}/shared/deps"
-INSTALLED_LOCK="${DEPS_DIR}/.installed-package-lock.json"
-INSTALLED_NODE="${DEPS_DIR}/.installed-node-version"
-mkdir -p "$DEPS_DIR"
-
+#
+# Rolling `current` back gives that release the dependencies it was deployed
+# with. The price is disk: one tree per DISTINCT key among the retained
+# releases, usually one or two and at most KEEP_RELEASES + 1 while a deploy is
+# installing. A tree per release whatever its lockfile is what once put
+# `releases/` at 4.5GB.
+mkdir -p "$DEPS_TREES"
 node_version="$(node --version 2>/dev/null || echo unknown)"
 
-if [[ -d "${DEPS_DIR}/node_modules" ]] \
-    && cmp -s "${STAGE}/package-lock.json" "$INSTALLED_LOCK" \
-    && [[ "$(cat "$INSTALLED_NODE" 2>/dev/null)" == "$node_version" ]]; then
-    echo "==> Dependencies unchanged (${node_version}); reusing shared/deps/node_modules"
+DEPS_TREE=""
+for tree in "$DEPS_TREES"/*; do
+    if tree_is_complete "$tree" && [[ -d "${tree}/node_modules" ]] \
+        && cmp -s "${STAGE}/package-lock.json" "${tree}/.installed-package-lock.json" \
+        && [[ "$(cat "${tree}/.installed-node-version")" == "$node_version" ]]; then
+        DEPS_TREE="$tree"
+        break
+    fi
+done
+
+if [[ -n "$DEPS_TREE" ]]; then
+    echo "==> Dependencies unchanged (${node_version}); reusing ${DEPS_TREE#"${ROOT}/"}"
 else
-    echo "==> Dependencies or runtime changed; installing into shared/deps (${node_version})"
-    rm -f "$INSTALLED_LOCK" "$INSTALLED_NODE"
-    cp "${STAGE}/package.json" "${STAGE}/package-lock.json" "${DEPS_DIR}/"
-    # `9>&-` here and on the PM2 subshell below: don't let child processes
+    # We hold the deploy lock, so an installer running now belongs to a
+    # release.sh that died and left it behind. It cannot harm this install,
+    # which gets a directory of its own, but two `npm ci` at once is what took
+    # the site down on 2026-07-13. Wait for it, on the deploy lock's terms:
+    # keep talking, and fail rather than start a second one.
+    waited=0
+    while true; do
+        orphan=""
+        for tree in "$DEPS_TREES"/*; do
+            if [[ -d "$tree" ]] && ! tree_is_complete "$tree" && installer_is_running "$tree"; then
+                orphan="$tree"
+                break
+            fi
+        done
+        if [[ -z "$orphan" ]]; then
+            break
+        fi
+        if (( waited >= DEPLOY_LOCK_WAIT_SECS )); then
+            echo "error: an installer left by an earlier deploy still runs in ${orphan} after ${waited}s; giving up" >&2
+            echo "       end it with: fuser -k ${orphan}/.installer.lock" >&2
+            exit 1
+        fi
+        if (( waited % 30 == 0 )); then
+            echo "==> An installer left by an earlier deploy is still running; waiting (${waited}s elapsed)"
+        fi
+        sleep 5
+        waited=$((waited + 5))
+    done
+
+    # Before installing, not only after a successful deploy: a run of deploys
+    # that fail would otherwise stack up 378MB each.
+    sweep_dependency_trees
+
+    echo "==> Dependencies or runtime changed; installing (${node_version})"
+    DEPS_ATTEMPT="$(mktemp -d "${DEPS_TREES}/${RELEASE_ID}.XXXXXX")"
+    chmod 755 "$DEPS_ATTEMPT"   # mktemp makes it 700; shared/deps never was
+    cp "${STAGE}/package.json" "${STAGE}/package-lock.json" "${DEPS_ATTEMPT}/"
+    # Close fd 9 here and on the PM2 subshell below: don't let child processes
     # inherit the deploy-lock fd. A child that outlives this script (the PM2
     # God daemon when `pm2 start` has to spawn it; in principle an npm
     # lifecycle script) would keep the flock held forever, timing out every
     # subsequent deploy. Closing the fd in the subshell doesn't release the
     # parent's lock — flock lives on the parent's open file description.
+    #
+    # npm inherits fd 8 instead, on purpose: a lock on this one tree, opened in
+    # the subshell so that this shell never holds it. It says "still being
+    # installed" for as long as the installer lives, and nobody asks once the
+    # tree is complete. Taken BEFORE fd 9 is closed: an installer whose shell
+    # dies in between would hold neither lock, and look like nobody at work.
     (
-        cd "$DEPS_DIR"
+        if [[ -n "$HAVE_FLOCK" ]]; then
+            exec 8>"${DEPS_ATTEMPT}/.installer.lock"
+            flock 8
+        fi
+        exec 9>&-
+        cd "$DEPS_ATTEMPT"
         npm ci --omit=dev
-    ) 9>&-
-    # Both records written only AFTER a successful install, so a killed one
-    # (the 2026-08-07/08 OOMs) can never look satisfied.
-    cp "${STAGE}/package-lock.json" "$INSTALLED_LOCK"
-    printf '%s\n' "$node_version" > "$INSTALLED_NODE"
+    )
+    # Both records written only AFTER a successful install, the version last,
+    # so a killed one (the 2026-08-07/08 OOMs) can never look satisfied.
+    cp "${STAGE}/package-lock.json" "${DEPS_ATTEMPT}/.installed-package-lock.json"
+    printf '%s\n' "$node_version" > "${DEPS_ATTEMPT}/.installed-node-version"
+    DEPS_TREE="$DEPS_ATTEMPT"
 fi
 
 # Replace rather than link into: a release staged before this change has a real
 # node_modules directory here, and `ln -s` at an existing dir nests inside it.
 rm -rf -- "${STAGE}/node_modules"
-ln -s "${DEPS_DIR}/node_modules" "${STAGE}/node_modules"
+ln -s "${DEPS_TREE}/node_modules" "${STAGE}/node_modules"
 
 snapshot_ecosystem "after npm ci" "${STAGE}/ecosystem.config.cjs"
 
@@ -439,9 +560,9 @@ echo "==> Restarting PM2 against new release"
 # the one serving traffic. /api/health reports it for precisely this reason.
 #
 # Failure leaves `current` on the new release rather than rolling back: the
-# cleanup trap above spares it (it is what `current` points at), and an
-# automatic rollback onto a release whose shared deps have since changed is a
-# worse failure mode than stopping loudly with the command to do it by hand.
+# cleanup trap above spares it (it is what `current` points at), and stopping
+# loudly with the command to roll back by hand beats a second restart nobody
+# asked for. The previous release still has its own dependencies.
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/api/health}"
 HEALTH_TIMEOUT_SECS="${HEALTH_TIMEOUT_SECS:-60}"
 # Same numeric guard as the deploy-lock budget: a non-integer would make (( ))
@@ -510,5 +631,7 @@ ls -1t | { grep -E '^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$' || true; } | tail -n +$((KE
     echo "    pruning releases/${dir}"
     rm -rf -- "$dir"
 done
+# After the releases, so that the trees only they linked to go with them.
+sweep_dependency_trees
 
 echo "==> Done. Live release: $(readlink "${ROOT}/current")"

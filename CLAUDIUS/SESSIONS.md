@@ -6722,3 +6722,171 @@ Andy sent a tenor Deep Practice take (export dated 2026-12-16 UTC): "I believe t
 - **Left open, pinned `it.fails`.** The Ab3 reads Ab4 on every frame. Its odd partials rank 0.10–0.15 around the 0.12 line and the vote never forms. A candidate rule folded it at 63–67% of its frames and also reached two recorder notes I could not show to be locks. One take is not enough to ship that.
 - **Verified in the sandbox.** Whole suite before the commit: 676 files, 10467 passed, 41 expected failures; svelte-check clean. Dev had moved by one commit (the lick-practice report); rebased, session-log conflict kept both entries, and the whole suite ran again on the rebased commit: 676 files, 10466 passed, 41 expected failures; svelte-check clean.
 - **Branch.** The worktree branch sat on main's merge commit again. Clean tree, so I moved it to `origin/dev` before touching anything.
+
+## 2026-12-16 — Release PR #329: instrument-aware detection, the microphone check, stored instruments
+
+Andy: "Open a PR from dev to main, handle every review comment, merge when don[e]."
+
+- **Opened as a draft, documented first.** 16 functions the release touches got docstrings before CodeRabbit saw it. #328 (CircleCI Gen2) targets dev and stayed out.
+- **Fixed from review.** `0a6a9308`: a stopped microphone check no longer asks for the microphone, and one whose meter cannot start releases it; lick practice keeps its detector's instrument. `ac9f8db7`: ear training and tune practice do the same. `d3468215`: record-a-lick transcribes under its detector's bands; lick practice's range gate follows its targets again. `42fa13ff`: the two new segmenter rules refuse more.
+- **My regression.** `0a6a9308` tied lick practice's range gate to the detector's instrument. The targets follow the instrument selected now, so after a soprano → tenor change mid-session correct low notes would have been dropped. The next full review caught it. It never left dev.
+- **My wrong claim.** I told CodeRabbit that ear training makes a new detector for every take. One detector serves the page visit. Corrected on the PR, then fixed.
+- **Two real segmenter defects, both in rules new to this release.** A held note bent to a rounding boundary and back was cut in three (63 · 61 · 63), and `dampsReed` could read its rebound from past a reading gap. Both reproduced red, both fixed by narrowing. The recorded takes are unchanged.
+- **Declined, my judgement and not Andy's ruling.** Settings with another saxophone arriving inside one open lick-practice window (main does the same); the rescan cost of boundary runs; the light-theme contrast of the listening mixer (the page is dark in both themes, 5.0:1 at least); a fixed 12 s wait in one test; the unlabelled raw notes in Diagnostics.
+- **Open for Andy.** `deploy/app/release.sh` installs into the one shared dependency folder in place. An install cut short leaves no release restartable until the next deploy finishes, and a surviving installer can write beside a retry. CodeRabbit rated it major at the end.
+- **Flaky, not from this release.** `record-lick.spec.ts:25` (even triplets) sometimes gets an extra note at the end of the take: 4 of 20 runs on main's code, 1 of 8 on this one. Not investigated.
+- **The real-time job failed once on the final head.** `speaker-room.spec.ts`, lick practice in Chromium, three attempts on one node: calibration saved, first listen with a silent microphone window (`micRms` 0), the second timed out. With two workers in the sandbox the same assertion fails on main (b8d60459) 2 of 12 and on 42fa13ff 3 of 12, so it was there before. The failed job passed when run again on the same commit. Not fixed.
+- **Not covered.** No test simulates settings arriving mid-session; the instrument fixes are held by source checks.
+- **Merged and live.** Merge `8305b971`, 22:19 UTC; production reported it at 22:34 UTC (release `20261216-223152-8305b97`, Node 26.15.0), which includes the shared dependency reinstall.
+
+## 2026-12-16 — The frame-phase sweep, and what its first run held
+
+Andy asked whether the sweep was test-only (yes: one test file and two lines in `test-suites.yml`), then: "Ok, build it. Do not push anything to dev until the open PR has merged." Two PRs were open, #329 (the release, dev to main) and #328 (a CI branch into dev). I took "the open PR" to be #329 and said so.
+
+- **Built.** `tests/integration/pitch-replay-frame-phase.test.ts`: every corpus recording at phases 0, 147, 294, 441, 588, each on its own scoring path, compared with phase zero by notes and by score (notes hit and extras charged, or the recorder's edit count). A `KNOWN` table lists each take that differs, with its readings. The test fails when an entry changes or a new take appears.
+- **First run.** 26 of 64 scored takes read other notes at another phase; 11 lose a hit and one gains two. 10 of 14 recorder takes differ; 9 need more corrections elsewhere and none fewer.
+- **A mistake of mine in the first recorder version.** I cut the samples and left the times on the cut clock, which also moved the recorder's anchor. Kept the samples whole and moved the times instead. Two takes' counts changed and the other eight did not, so the finding is the recorder's and not my harness's.
+- **Phrases.** 39 of the 60 exports carry no `phrase`. I rebuilt it from the saved score's expected rows, which hold pitch, offset and duration. Two takes with no export are compared by notes alone.
+- **CI.** The file is on both lists in `test-suites.yml` and in `circleci-analysis-exclusions.test.ts`. 83 s in the sandbox.
+- **Held, then pushed.** Committed locally until #329 merged (2026-12-16 22:19 UTC). The release review had changed `settleBoundaryRuns` (a run that returns to the note it left is not settled) and `upperBandV` meanwhile. Rebased onto dev at 3fdf440a, both notes files kept both sides, and the sweep's table held without an edit. Whole suite on the rebased commit: 677 files, 10560 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — An install that dies no longer takes every release's dependencies with it
+
+Follow-up from release PR #329, where CodeRabbit rated it major. `release.sh` ran `npm ci` in `shared/deps`, the one tree every release on the server linked to.
+
+- **Done.** Each install gets its own directory, `shared/deps-trees/<release>.<random>`, and a release links to it once it is complete. Nothing writes to a finished tree, so there is no swap. Releases with the same lockfile and Node version still share one tree.
+- **A surviving installer.** npm holds a flock on its own tree. If the release shell dies and npm does not, the next deploy that has to install waits for it, and fails after the deploy lock's budget rather than run two installs at once (2026-07-13). A deploy with nothing to install goes ahead.
+- **Rollback changed for the better.** A rolled-back release gets the dependencies it was deployed with. It used to get the newest ones.
+- **Disk.** One tree per distinct lockfile and Node version among the retained releases, one more during an install. The last 12 merges to main hold two lockfiles. Unused trees and abandoned attempts are removed before an install and after the prune.
+- **Tests first.** 17 new assertions (62 in all). Run without stopping at the first failure, the old script failed the killed-install and surviving-installer cases among others; the new one passes all 62 in the sandbox. Taking out either sweep turns a test red.
+- **Real npm, in a container.** The production lockfile installs to 328 MB and its native module loads. With the release shell killed, npm kept its lock, the retry waited, and a process a package script left running did not hold the lock.
+- **First deploy.** It installs once even with an unchanged lockfile, because the old tree is not adopted: a rerun of an old pipeline brings the old script, which rebuilds `shared/deps` in place. The old tree goes when the last release using it is pruned.
+- **Not done.** Nothing was run on the server. Whether anything else there reads `shared/deps` (the `mankunku-pilot` service is not documented here) is worth a look before the old tree goes.
+
+## 2026-12-16 — Sandbox runs no longer leave their images behind
+
+Andy asked why a session had to pick between Docker hosts. The test VMs were full: every `npm run test:sandbox` / `test:e2e` run left one untagged image of about 4.7 GB (as listed; most layers are shared).
+
+- **Done.** `scripts/test-sandbox.mjs` removes the image it built once its container is gone, never by force. It keeps it when artifact recovery failed or the container could not be removed, and says so when the removal fails, without changing the test status.
+- **One image per run.** Two runs of an unchanged checkout could build the same image ID, so the first to finish might have removed it before the second created its container. Each build is now labelled with its run, which makes the IDs differ and leaves the layer cache alone.
+- **Checked on real engines.** Docker Desktop and a Colima VM: later runs still build from cache, two at once both pass, and SIGTERM during a run leaves no container or image. Eight of the new assertions failed on the old script.
+- **Still left behind.** A runner killed with SIGKILL, and runs from checkouts older than this change.
+- **Cleanup, on Andy's yes.** Deleted three stopped Colima VMs (`mankunku-musicality-tests`, `mankunku-ink-tests`, `veetbot-adr0317`), nine disks with no VM, and 186 untagged images. Colima's disks went from 273 to 108 GB.
+
+## 2026-12-16 — Sorting the 36 by cause
+
+Andy: "Sort them."
+
+- **Method.** Temporary tracing in the segmenter (never committed): the tier behind each re-articulation onset, the note list after each pass, the onsets at each stage. For each take and each distinct other reading, the first stage at which the two phases part, and the notes and evidence there. 61 comparisons.
+- **Result.** Of 36 takes: 9 repeat checks, 10 octave fragments, 6 glide slivers, 3 short notes at the three-frame hold, 3 attack-detector onsets, 2 ghost recoveries, 3 recorder rhythm fits. Of the 11 that lose a hit: 7 repeat checks, 2 octave fragments, 1 ghost recovery, 1 attack detector.
+- **No one check is at fault.** I expected a tier or two to stand out. The repeat differences are spread over five of the seven (tongue noise 4, gap 6, clarity 4, envelope 3, shape 3; never timbre or damped reed) and the reading-gap split.
+- **The vote.** Over the 24 listed takes with a score (100 notes): 91 hits at phase zero, 89, 86, 83, 85 at the others, 86 for the majority reading. A vote removes the luck and shows the rules to be weaker than phase zero says.
+- **Not done.** Finer frames. The rules are written in frames, so it cannot be tried by changing the hop.
+- **In the repo.** `CAUSE` and a comment per entry in the sweep's test file, with two tests that count them. AGENTS.md has the summary. No app code changed; the tracing was reverted before the commit (`git diff src` empty).
+
+## 2026-12-16 — Speaker cancellation that never switched on under CPU load
+
+Follow-up to release PR #329, whose real-time job failed once on `speaker-room.spec.ts`: the "Backing cancellation on" lamp never came on in 25 s. Asked for: the cause, whether a player on a slow computer is affected, a failing test first, and no raised timeout or loosened assertion.
+
+- **Reproduced.** 3 of 36 with two workers in the sandbox, on dev's code.
+- **Cause 1: the wrong clock.** A Listen check must answer by a moment on the audio clock, and one wall-clock timer, armed before the capture, enforced it. Under load the audio clock falls behind (0.44 s at worst over one capture) and the timer does not. Checks were ended with up to 0.29 s of their 0.4 s left. `onAudioDeadline` asks the audio clock again each time its timer fires.
+- **Cause 2: all the work after the capture.** With only the first fix, 36 of 36 passed on one sandbox machine and 16 of 36 failed on the other, two CPUs shared with another session. Timeouts there came at the true deadline. The verifier sat idle through the capture and then had to predict, align, fit a correction and judge in 0.4 s. The first half alone chooses the delay, the level and the correction, so the worklet now sends it as soon as it is recorded and the worker does that work while the rest comes in (`prepareOpening`). Same gates, same audio, same deadline.
+- **Real players.** The mechanism is not the test's. A computer a few times slower than this Mac, or one that drops audio, would meet it, and cancellation would stay off for that Listen. None is known to have: 790 production Listen checks in 68 sessions from 2026-11-24 to 2026-12-16 hold no `timeout`. Of the 533 that switched on, 364 needed more than the saved calibration, the expensive path. Not tried on a slow computer.
+- **A third failure, the test's own.** Delayed ear training reported 85.2 ms, and on the other machine 72.0 ms, for the 80 ms the test adds. The browser's hop from a media stream to its source node has a latency of its own that changes each time one is opened (76.5 to 83.6 ms over 18 earlier readings; the code that reads it did not change). That scenario now takes the simulated room without the hop. Twelve runs read 3528 samples, which is 80 ms exactly, and the assertion is ±0.5 ms where it was ±5.
+- **Tests first.** `room-measure-deadline.test.ts` (2 of 4 red before the first fix) and `room-opening-work.test.ts` (5 red before the second). The e2e hook that silences the first capture now silences both of its parts.
+- **Verified in the sandbox.** The test from the task, 12 repeats of its three scenarios with two workers and no retries: 36 of 36 on each of the two machines. Unit suite 679 files, 10579 passed, 41 expected failures; svelte-check clean; the eight speaker browser tests in Chromium.
+
+## 2026-12-16 — Record-a-lick: the extra note at the end was lost audio
+
+From the PR #329 session: "Find why recording a lick sometimes saves one extra short note at the end of the take, and fix the cause." The browser test `record-lick.spec.ts` "even triplets" failed 4 of 20 on the old release, 1 of 8 on the new one, 2 of 20 here.
+
+- **It is the app, set off by the microphone stream.** Both saved WAVs hold the five notes and nothing more, but the stream lost audio inside the held last D: a 10 ms packet of exact zeros in one, a blank 128-sample block with a cut either side in the other. Replayed in Node, each gives its extra note at every frame phase, so it was never a timing flake in the browser.
+- **Three rules, not one.** (1) The recorder had already traced the split to lost samples and then protected it as a tongued final repeat. (2) The damped-reed tier took the dropout's click, the dark tone and the release click half a second later for a tongue, because its level test stopped two readings short of the return it was judging. (3) The missing-packet check looked only at the sample at the cut, so a cut near a zero crossing was never recognised.
+- **Tests first.** 14 red on the two WAVs (seven frame phases each), then 2 red for a packet cut at every point of the cycle.
+- **My first version of (3) was too loose.** It compared bends at the join, and on a bright tone it accepted 3 of 38 cuts that resumed elsewhere in the cycle. The specificity test caught it. The next cycle must now repeat the last one.
+- **Evidence.** A generated take with a dropout at 35 places in the held note, two tones: 10 ms packets put in were wrong in 60 of 70 and are wrong in none; blocks of 2.9 ms were wrong in up to 7 of 35 and are in none. (A finer pass of 82 places, on the first version of (3), had one skipped block of 164 still wrong.) Packets put into the two corpora's real horns: 682 of 698 recognised, 0 of 2094 that resume elsewhere.
+- **Corpora unchanged.** Old and new code side by side on all 78 recordings, five frame phases, both clocks, with worklet onsets and none: 1560 segmentations and 780 recorder transcriptions, no difference.
+- **Left as it is.** Ten milliseconds of tone LOST, not delayed, still splits the note (the tone comes back elsewhere in its cycle). An existing test calls that a tongue stop on purpose, and none of the four saved failures was one.
+- **Seen, not fixed.** `bandRmsMin` can be NaN on a window that holds exact digital silence (the block energies are running sums, and rounding takes one a hair under zero).
+- **"40 of 40" was luck.** The first version passed 40 repeats, then failed one of the next 40 after the rebase. The command still exited 0, because the sandbox sets CI and CI retries twice. I had read the pass count and not the odds: a fault in one take of a hundred passes 40 repeats two times in three.
+- **So I read the audio instead of counting passes.** 160 repeats with every take saved, and every dropout in them measured against the tone that was played. The stream damages about half the takes, and (one collapsed take aside) in two ways only: zeros put in, with the tone resuming exactly, or exactly 128 samples dropped. They mostly come together, the drop one block before the zeros. My check compared a whole cycle across that cut and failed. It now compares the last block. 11 of the 14 replays of the two new takes were red first, and so were the cut-then-zeros tests.
+- **Packets in real horns after that change.** 682 of 698 recognised, 1 of 2094 that resume elsewhere (0 before it).
+- **Still wrong.** One take of the 160: the stream lost audio at nine places in a second, and the take is saved with two extra notes.
+- **Verified in the sandbox.** 160 of 160 repeats in Chromium with retries off; whole unit suite 678 files, 10608 passed, 41 expected failures, with the new frame-phase sweep's list unchanged; svelte-check clean. WebKit and the other browser specs not run here.
+
+## 2026-12-16 — Octave fragments, and a sort I got partly wrong
+
+Andy picked the wrong-octave fragments, then: "Fix the repeated notes in an adjacent session." Started that session (`repeat-checks`, its own worktree) with a brief; it is to bring him a design before building.
+
+- **The sort was wrong in places.** I had filed each take under the first pipeline step at which two phases part. For the octave class I then traced each fragment through every pass and found that in four of the ten the early difference is cleaned up later and the final notes differ for another reason: Fifth-Sixth Step is an envelope-check repeat, Blue Step Down and Up to the Seventh are attack-detector onsets, Eric Alexander is the rhythm fit, Sonny Stitt is short notes. Sharp 9 Flat 9 Dom moved from repeat check to ghost recovery. Re-traced all 36 by the final difference and corrected `CAUSE`, the comments and the counts. Told Andy, and sent the corrected list to the other session.
+- **Four edges fixed, tests first** (four unit tests red). Two octaves count as one in the short-fragment folds; the cross-segment walk times a fragment from its first reading; nothing folds into an octave the stabilizer never confirmed; `resolveRepeatedOctaveAttacks` times an attack by its raw-low frames and accepts a warmup settle.
+- **One thing I tried and took back.** Making a crack-rule tie go to the settled octave. It broke a 2026-09-16 pin, and `pickMidi` voted the merged note low anyway, so the note was lost outright. The narrower rule keeps the pin.
+- **Result.** Root Frame, Climb to Five (2026-11-25) and Chromatic Below Chord Tones read alike at five phases and left the list. Climb Through the Blue no longer loses its D at 294. 33 entries remain. On/off survey, 3120 replays: only the intended takes move.
+- **Left open.** Honeysuckle Rose (G)'s first note (voted D3 at phase zero, D4 elsewhere), and the twelfth-up fragment in Up to the Seventh (2026-10-24).
+- **Verified in the sandbox** on the commit rebased onto dev (three recorder commits had landed): 680 files, 10626 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — The microphone warning that never cleared
+
+Andy: "If I step back and play a bit softer, will the message disappear if the problem is resolved. During my ear training session today it was on the whole time even after I took corrective measures."
+
+- **It was a bug.** The notice went off when the share of time on the ceiling faded under 3%, and that share moved only while the playing was over −11 dBFS. Softer playing did not count, so doing what the message says froze the count.
+- **Reproduced on four recorded takes that reach the limit.** Played 9 dB softer or more, never cleared in 300 takes. At 3 dB softer, 14 to 26 takes, 55 to 109 s.
+- **Fix.** Once on, it clears after 5 s of playing at or over −25 dBFS that leaves the ceiling alone; each second on the ceiling undoes 33. What turns it on is unchanged. The same four takes clear in three (12 to 13 s); the softest one needs four to six from 9 dB down. Unchanged playing never clears it.
+- **Where −25 comes from.** In the 17 takes since November nothing in the lead-in (room, band, click) reaches it for a single 4 ms block, and the playing sits above it nearly all the time.
+- **Tests first**, six red.
+- **Not known.** Which level Andy was playing at today; nothing from the session was read.
+- **Verified in the sandbox.** 680 files, 10638 passed, 41 expected failures; svelte-check clean; the eight microphone-meter browser tests in Chromium. WebKit not run here.
+
+## 2026-12-16 — Tongued repeats read from the samples
+
+A session started from the octave-fragment one, with a brief: make repeated-note detection give the same answer wherever the frames fall, and bring Andy the design first. While the first measurement ran he wrote: "There is no need to stop once you have settled on a design. Go ahead and implement it and push to dev when done. This is an important task because repeated-note detection has been the most common problem during ear training. Jazz always uses subtle articulations." So the design went straight to a build.
+
+- **Measured first.** Temporary tracing gave the tier behind every repeat at each of five phases: 26 same-pitch boundaries in 21 takes are there at some phases and not others. Then each one in the samples at a 1.5 to 4 ms step: level, the 250–5000 Hz band, the band above 1.5 kHz, cycle-to-cycle likeness.
+- **My first idea was wrong.** At a 4 ms step every tongue I looked at showed a break in the waveform's likeness, and the wrongly added repeats were clicks. I told Andy so mid-run. Over the whole corpus it fell apart: on the three takes found at two phases of five the break is in the full band only, which is the click the tongue landed on, and a kick breaks the band's likeness to 0.6. I had looked at the cases that agreed with me.
+- **What holds.** A short notch in the level of the horn band, each step the RMS over two whole cycles: a place under both shoulders, 30–100 ms either side. The same depth at every phase to under 1 dB. Every notch of 4.6 dB or more in both corpora is a played repeat; the deepest on a held note is 4.1.
+- **Two rules.** Clear: 5.5 dB or more. Slight under a transient: 1.8 dB for 20–60 ms where the full-band waveform breaks. The second is the tongue on the beat, under the click, and it is what the three hardest takes are (2.1–2.3 dB, 32–38 ms).
+- **Where it runs.** `replaySamples` computes the notches, so the ear-training rescore, the recorder and the diagnostics replay have them. Lick practice and tune practice score live frames and do not. It only adds onsets.
+- **Result at five phases.** Down to the Third, Blues Curl Up and Flat Five Chromatic Down read alike everywhere; Blue Note Step Up, Through the Blue 3 and Cry on the Blue lose a hit nowhere; Locrian Descent has its three Fs at every phase, the third found by no frame check at any. Scored takes that lose a hit at some phase: 3, from 9. No recorder take moved.
+- **Survey.** On and off, five phases, both clocks, trimmed or not, with and without worklet onsets: 2060 comparisons, 99 changed in 9 takes, 62 gain a hit, one loses one, in a combination the app cannot produce (notches with no worklet onsets). I ran it three times: on the prototype, on the final code, and again after the rebase over the octave fixes.
+- **A mistake in my own harness.** My probe computed the trim from the first raw reading, which is wrong when a quiet run is dropped ahead of the performance. For a while I believed there was a tongue inside a held Bb. The sweep test, which takes the notches from the replay as the app does, showed it was the take's real F repeat.
+- **Rebase.** The octave session had pushed and reclassified the table. I took its file and put my changes back on top by script; its Climb to Five fix and mine agree on that take.
+- **Tests.** Unit tests for the scan, the rule, the stretch builder and the wiring; with the rule switched off 13 tests go red. The sweep file now also lists all 25 tongued notches, checks each is one at every phase, and checks nothing lies in the gaps the lines stand in.
+- **Not fixed.** Climb to Five (2026-09-09): its repeat is 80 ms long and runs into the next pitch, inside the 100 ms the scan does not judge. Repeats the frame checks ADD on a held note at some phases (five takes): the notch rule removes nothing. Lick practice.
+- **Left for the octave session** (shared notes folder): the cross-segment octave collapse drops a fragment and leaves the next note its own onset, away from the attack evidence.
+- **Verified in the sandbox** on the commit rebased onto dev at 03f8c4b8: 681 files, 10671 passed, 41 expected failures; svelte-check 0 errors, 0 warnings. No browser spec was run: the change is in the replay path and has no page of its own.
+
+## 2026-12-16 — "Rhythm fit next": the fit was fine, its input was not
+
+Andy chose the recorder's rhythm fit.
+
+- **Measured the fit alone first.** Moved every candidate's onset and release at random by up to 17 ms, 200 trials a take. 11 of 14 baseline takes never change their edit count. So frame-sized timing noise does not explain 2 edits becoming 8.
+- **Then the input.** For notes that keep the same pitches at every phase, onsets move by a frame (median 13.6 ms) except 7 of 65 that jump 30 to 104 ms. Those are slurs. A slurred note's boundary comes from a check that fires where the fingers move, or from the pitch change stamped at the end of the first window on the new pitch. `recorderBoundaries` already computed the consistent measure (the centre of the first pitched window) and only used it when the boundary was 65 ms or more away.
+- **Fix.** Use it for every note that does not repeat the pitch class before it. One unit test red first. A synthetic transcription test stamped its readings at the instant each note began; with a window length that cannot happen, so its readings now say their window has no length.
+- **Baseline at five phases.** 111 corrections to 85. Phase zero 12 and 12. No take worse anywhere. The baseline report changed only in its clock-offset column.
+- **The private archive.** 277 other practice takes of the same licks (main checkout, never in the repo), on the host with the repo's own evaluation script and then at five phases with a scratch script: 6579 to 6548, the 90%-and-over takes 3460 to 3458, 119 takes constant across phases where 106 were. Small.
+- **What the archive showed that I did not expect.** Phase zero is no better than the other phases there. The phase-zero advantage is confined to the 14 baseline takes.
+- **Left.** Last-note lengths that flip by an eighth; Loverly's near-tie; 158 of 277 archive takes still differ across phases.
+- **Rebased onto the repeat-check session's push** (`level-notch.ts`, 7954d4eb), which had rewritten the sweep's list. Took its version of that file and re-applied my four recorder entries and counts on top; the same four entries moved the same way on the combined code. Every figure above was measured before that push landed. Whole suite on the combined commit: 681 files, 10674 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — Scoping the sample check for lick practice
+
+Andy, on whether Lick Practice should rescore from its microphone audio: "Scope it first." Read only; nothing built.
+
+- **The audio is already there.** Each final-pass window keeps microphone-only samples, anchored on the audio clock at the window's opening. They stay in the capture worklet until the window stops.
+- **The timing is the obstacle.** A window closes inside Tone's 0.1 s lookahead and scores in that same callback, and in Deep Practice the next cycle is decided and scheduled there too, with 15 ms to spare for a join on the downbeat. A replay in a worker comes back 0.3 to 1 s later. So a rescore cannot drive the flash, the retry queue, the tempo step or the join; it could only correct the saved score afterwards, and then one take has two scores.
+- **The benefit is close to nothing for repeats.** Of 356 lick-practice windows on this machine (14 licks, July to October), one line holds a repeated pitch. The check only looks inside a stretch of one pitch.
+- **Recommendation given:** do not build it for repeated notes. If steady lick-practice scores matter for their own sake, that is a different and larger piece of work, and it should start from the 365 of 3657 notes not credited in those windows, sorted by cause.
+
+## 2026-12-16 — The three-frame rule: a pitch passing through
+
+Andy chose the three-snapshot rule.
+
+- **Surveyed first.** Every pitch-change split in both corpora at five phases, 1248 of them, by how far the pitch moves over the run's first three frames. The 13 slur crossings: 0.57–0.93 st. Lasting notes: 0.50 at most. Other short notes: 0.26 at most.
+- **Rule.** `holdsPitch`: three frames within 0.4 st of each other, tested again as each frame arrives. Two unit tests red first.
+- **Second place.** Blue Note Roll-Off's sliver did not come from that rule. A hole in the slur, one window after it still reading the old note, and `splitOnReadingGaps` took the hole for a repeat. The pitch now has to come back. One more unit test, red first.
+- **On/off.** 3120 replays: 136 changed by the first rule, all 50–100 ms crossing notes; 15 by the second, all Roll-Off.
+- **The October pin.** Honeysuckle Rose in C had been `it.fails` since 2026-10-06 for exactly this F#. It is a passing test now: 4 of 5 at every phase.
+- **List.** 30 → 25. Five scored takes left. Recorder baseline at phase zero unchanged at 12.
+- **Archive.** 277 takes × five phases on the host: 256 fewer notes, 6548 → 6514 corrections, 19 better, 9 worse.
+- **Cost, stated.** Sonny Stitt's second Eb scooped 0.8 st in three frames and is no longer found at phase zero (it never was at the others). The baseline's edit count for that take did not change.
+- **Not done.** `extractOnsetsFromReadings` still starts a segment at any change of MIDI. The short played notes at two frames (Locrian, Basis of Everything) are untouched: this rule removes notes that are not there and does not find notes that are.

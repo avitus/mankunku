@@ -16,6 +16,7 @@ describe('files left out of unit impact collection', () => {
 	it('include the recorded-solo files that timed out under coverage (2026-12-12: main\'s unit-analysis failed twice)', () => {
 		expect(excluded).toEqual(expect.arrayContaining([
 			'tests/integration/pitch-replay.test.ts',
+			'tests/integration/pitch-replay-frame-phase.test.ts',
 			'tests/integration/recorder-baseline.test.ts',
 			'tests/unit/audio/solo-listener.test.ts',
 			'tests/unit/musicality/keys-answer-guide.test.ts',

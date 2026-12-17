@@ -13,6 +13,7 @@ import {
 } from '$lib/audio/capture-window';
 import { validateOnsets } from '$lib/audio/note-segmenter';
 import type { PitchReading } from '$lib/audio/pitch-frame';
+import type { StretchNotch } from '$lib/audio/level-notch';
 
 function makeReading(midi: number, time: number, clarity = 0.95, rms = 0.1): PitchReading {
 	return { midi, midiFloat: midi, cents: 0, clarity, time, frequency: 440, rms };
@@ -223,6 +224,26 @@ describe('trimToPerformance', () => {
 		expect(trimToPerformance(run(60, 2.0, 3.0), [], 3.1).weakReadings).toEqual([]);
 	});
 
+	it('rebases the sample notches with the onsets and drops those in the lead-in', () => {
+		/** A clear tongued notch at `time`. */
+		const notch = (time: number): StretchNotch => ({
+			time, depth: 7, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
+			transient: 0.98, transientBase: 0.99, stretchEnd: time + 0.4
+		});
+		const result = trimToPerformance(run(60, 2.0, 3.0), [], 3.1, undefined, [], [notch(0.8), notch(2.5)]);
+
+		expect(result.notches).toHaveLength(1);
+		expect(result.notches![0].time).toBeCloseTo(2.5 - result.offset, 10);
+		expect(result.notches![0].stretchEnd).toBeCloseTo(2.9 - result.offset, 10);
+		expect(result.notches![0].depth).toBe(7);
+	});
+
+	it('hands the sample notches back untouched when nothing is trimmed, and none when none came', () => {
+		const notches: StretchNotch[] = [];
+		expect(trimToPerformance(run(60, 0, 0.5), [], 0.6, undefined, [], notches).notches).toBe(notches);
+		expect(trimToPerformance(run(60, 2.0, 3.0), [], 3.1).notches).toBeUndefined();
+	});
+
 	it('anchors the pre-roll on the first performance-level reading, not a click ring', () => {
 		// The 2026-09-03 tonic-turn shape: the metronome's ringing tail reads
 		// as a confident pitch 1.2 s before the user comes in. Anchoring on it
@@ -315,6 +336,19 @@ describe('diagnosticsReplayFrame', () => {
 			trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings)
 		);
 		expect(frame.offset).toBeCloseTo(1.5 - PERFORMANCE_PREROLL_SECONDS, 10);
+	});
+
+	it('carries a replay\'s sample notches into the frame, trimmed with an ear-training take, and gives lick practice none', () => {
+		const notch: StretchNotch = {
+			time: 2.0, depth: 7, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
+			transient: 0.98, transientBase: 0.99, stretchEnd: 2.4
+		};
+		const raw = { ...lateEntryReplay(), notches: [notch] };
+		const trimmed = diagnosticsReplayFrame('ear-training', raw);
+		expect(trimmed.notches![0].time).toBeCloseTo(2.0 - trimmed.offset, 10);
+		expect(diagnosticsReplayFrame(undefined, raw).notches).toEqual([notch]);
+		// Lick practice scores its live frames and never held the samples.
+		expect(diagnosticsReplayFrame('lick-practice', raw).notches).toBeUndefined();
 	});
 
 	it('replays a lick-practice take untrimmed and ungated — its close path segments the raw window', () => {

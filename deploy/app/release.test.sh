@@ -27,16 +27,33 @@ mkdir -p "$STUB_BIN"
 cat > "${STUB_BIN}/npm" <<'EOF'
 #!/bin/sh
 # Record every invocation so tests can assert an install was SKIPPED, and
-# materialise node_modules the way a real `npm ci` would.
+# materialise node_modules the way a real `npm ci` does: delete what is there
+# FIRST, write files for a while, and have a whole tree only at the end.
+# .stub-complete is the last file written and carries the lockfile it was
+# installed from, so a test can tell a whole tree from a partial one and one
+# release's dependencies from another's.
 if [ -n "${NPM_STUB_CALLS:-}" ]; then
     echo "npm $*" >> "$NPM_STUB_CALLS"
 fi
+rm -rf node_modules
 mkdir -p node_modules && echo "installed" > node_modules/.stub-marker
 if [ -n "${NPM_STUB_LOG:-}" ]; then
-    echo "$(date +%s) start ${NPM_STUB_MARKER:-npm}" >> "$NPM_STUB_LOG"
+    echo "$(date +%s) start ${NPM_STUB_MARKER:-npm} $$ $(pwd -P)" >> "$NPM_STUB_LOG"
 fi
 if [ -n "${NPM_STUB_DELAY:-}" ]; then
     sleep "$NPM_STUB_DELAY"
+fi
+# Stay mid-install until the test removes this file. Also ends any installer a
+# failed test left behind, since the file goes with the work directory.
+while [ -n "${NPM_STUB_HOLD:-}" ] && [ -e "${NPM_STUB_HOLD:-}" ]; do
+    sleep 0.1
+done
+# The OOM killer's shape: no exit path of its own, half a tree on disk.
+if [ -n "${NPM_STUB_KILLED:-}" ]; then
+    kill -9 $$
+fi
+if [ "${NPM_STUB_EXIT:-0}" = 0 ]; then
+    cp package-lock.json node_modules/.stub-complete
 fi
 if [ -n "${NPM_STUB_LOG:-}" ]; then
     echo "$(date +%s) end ${NPM_STUB_MARKER:-npm}" >> "$NPM_STUB_LOG"
@@ -117,6 +134,36 @@ stage_release() {
         > "${dir}/ecosystem.config.cjs"
     printf '{"name":"mankunku","version":"0.0.1"}\n' > "${dir}/package.json"
     printf '{"lockfileVersion":3,"payload":"%s"}\n' "$lock" > "${dir}/package-lock.json"
+}
+
+# Does this release reach a WHOLE dependency tree, installed from lockfile $2?
+has_deps() {
+    grep -q "\"payload\":\"$2\"" \
+        "${MANKUNKU_ROOT}/releases/$1/node_modules/.stub-complete" 2>/dev/null
+}
+# Dependency trees on disk, whole or abandoned.
+count_trees() {
+    { find "${MANKUNKU_ROOT}/shared/deps-trees" -mindepth 1 -maxdepth 1 2>/dev/null || true; } \
+        | wc -l | tr -d ' '
+}
+# The distinct trees the releases on disk link to.
+count_linked_trees() {
+    local link
+    for link in "${MANKUNKU_ROOT}"/releases/*/node_modules; do
+        ( cd "$link" 2>/dev/null && pwd -P ) || true
+    done | sort -u | wc -l | tr -d ' '
+}
+# Block until the npm stub logs "start <marker>", then print its pid.
+wait_for_install() {
+    local log="$1" marker="$2"
+    for _ in $(seq 1 100); do
+        if grep -q "start ${marker} " "$log" 2>/dev/null; then
+            awk -v m="$marker" '$2=="start" && $3==m {print $4}' "$log"
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
 }
 
 ID1="20260101-000000-aaaaaaa"
@@ -303,9 +350,8 @@ ok "install runs when the shared tree is cold"
 # release must reach deps through a symlink into the shared tree.
 [[ -L "${MANKUNKU_ROOT}/releases/${ID10}/node_modules" ]] \
     || fail "release node_modules is a real directory, not a link to the shared tree"
-[[ "${MANKUNKU_ROOT}/releases/${ID10}/node_modules" -ef "${MANKUNKU_ROOT}/shared/deps/node_modules" ]] \
-    || fail "release node_modules does not resolve to the shared tree"
-ok "release resolves node_modules through the shared tree"
+has_deps "$ID10" "deps-v1" || fail "release does not reach the tree its lockfile installed"
+ok "release resolves node_modules through a link to the installed tree"
 
 ID11="20260111-000000-bbb2222"
 : > "$CALLS"
@@ -316,6 +362,9 @@ ok "install is skipped when the lockfile is unchanged"
 [[ -e "${MANKUNKU_ROOT}/releases/${ID11}/node_modules/.stub-marker" ]] \
     || fail "reused deps not reachable from the new release"
 ok "reused deps reachable from the new release"
+[[ "${MANKUNKU_ROOT}/releases/${ID11}/node_modules" -ef "${MANKUNKU_ROOT}/releases/${ID10}/node_modules" ]] \
+    || fail "two releases with one lockfile do not share one tree"
+ok "releases with the same lockfile share one tree"
 
 ID12="20260112-000000-ccc3333"
 : > "$CALLS"
@@ -323,6 +372,33 @@ stage_release "$ID12" "2.LLLLLLL.js" "deps-v2"   # dependencies actually changed
 NPM_STUB_CALLS="$CALLS" bash "$RELEASE_SH" "$ID12" >/dev/null
 grep -q "npm ci" "$CALLS" || fail "npm ci skipped despite a changed lockfile"
 ok "install runs again when the lockfile changes"
+
+# Rollback. `npm ci` starts by deleting node_modules, so installing in place
+# took the old tree away from every release on disk, and flipping `current`
+# back gave the old release the new dependencies. Each keeps its own now.
+has_deps "$ID12" "deps-v2" || fail "new release does not have the new dependencies"
+has_deps "$ID11" "deps-v1" || fail "previous release lost the dependencies it was deployed with"
+ok "a rolled-back release gets the dependencies it was deployed with"
+
+# An installer killed part-way (the 2026-08-07/08 OOM kills) must cost only the
+# deploy it belonged to. In place, it left every release on disk linked to half
+# a tree, none of them able to restart until a later deploy finished.
+ID21="20260121-000000-aaa2121"
+stage_release "$ID21" "2.UUUUUUU.js" "deps-killed-installer"
+trees_before="$(count_trees)"
+set +e
+NPM_STUB_KILLED=1 bash "$RELEASE_SH" "$ID21" >/dev/null 2>&1
+rc=$?
+set -e
+[[ $rc -ne 0 ]] || fail "deploy reported success though its installer was killed"
+[[ "$(readlink "${MANKUNKU_ROOT}/current")" == "releases/${ID12}" ]] \
+    || fail "a killed install moved current"
+has_deps "$ID12" "deps-v2" || fail "a killed install left the CURRENT release on a partial tree"
+has_deps "$ID11" "deps-v1" || fail "a killed install left the PREVIOUS release on a partial tree"
+ok "a killed install leaves the current and previous releases their whole trees"
+[[ "$(count_trees)" == "$trees_before" ]] \
+    || fail "a killed install left its partial tree on disk"
+ok "a killed install's partial tree is removed"
 
 # A failed install must not be recorded as satisfying the new lockfile, or the
 # next deploy would happily reuse a half-installed tree.
@@ -351,20 +427,23 @@ NPM_STUB_CALLS="$CALLS" NODE_STUB_VERSION="v28.0.0" \
 grep -q "npm ci" "$CALLS" || fail "shared tree reused across a Node version change"
 ok "install runs again when the Node version changes"
 
-# The stage now contains a SYMLINK into shared/deps. Cleanup must unlink it,
+# The stage now contains a SYMLINK into shared/deps-trees. Cleanup must unlink it,
 # never follow it — wiping the shared tree on every failed deploy would be far
 # worse than the leak the cleanup exists to fix. Needs a failure that lands
 # after deps are linked but before the current swap, and there is a real one:
 # release.sh refuses to swap when `current` is a directory instead of a symlink.
+# It ships the live release's lockfile, so the tree it links is the live one.
 PREV_CURRENT="$(readlink "${MANKUNKU_ROOT}/current")"
 ID17="20260117-000000-777bbbb"
-stage_release "$ID17" "2.QQQQQQQ.js"
+stage_release "$ID17" "2.QQQQQQQ.js" "deps-v3"
+export NODE_STUB_VERSION="v28.0.0"
 rm -f "${MANKUNKU_ROOT}/current"
 mkdir -p "${MANKUNKU_ROOT}/current"
 set +e
 bash "$RELEASE_SH" "$ID17" >/dev/null 2>&1
 rc=$?
 set -e
+unset NODE_STUB_VERSION
 rmdir "${MANKUNKU_ROOT}/current"
 ln -sfn "$PREV_CURRENT" "${MANKUNKU_ROOT}/current"
 [[ $rc -ne 0 ]] || fail "deploy swapped current even though it was a real directory"
@@ -372,9 +451,37 @@ ok "deploy refuses to swap when current is not a symlink"
 [[ ! -d "${MANKUNKU_ROOT}/releases/${ID17}" ]] \
     || fail "failure after dependency linking leaked its stage"
 ok "stage cleaned up after a failure that follows dependency linking"
-[[ -e "${MANKUNKU_ROOT}/shared/deps/node_modules/.stub-marker" ]] \
+has_deps "$ID19" "deps-v3" \
     || fail "cleanup followed the symlink and destroyed the shared dependency tree"
-ok "cleanup unlinks node_modules rather than following it into shared/deps"
+ok "cleanup unlinks node_modules rather than following it into the shared tree"
+
+# Disk: a deploy that installs and THEN fails leaves a whole tree no release
+# links to. Worth keeping for a retry of the same lockfile; a run of failures
+# on different lockfiles must not stack up 378MB each, since pruning happens
+# only at the end of a deploy that succeeds.
+rm -f "${MANKUNKU_ROOT}/current"
+mkdir -p "${MANKUNKU_ROOT}/current"
+linked_before="$(count_linked_trees)"
+for n in 1 2 3; do
+    id="20260122-00000${n}-aaa2222"
+    stage_release "$id" "2.VVVVVVV.js" "deps-fails-late-${n}"
+    bash "$RELEASE_SH" "$id" >/dev/null 2>&1 && fail "deploy swapped a real directory"
+done
+(( $(count_trees) <= linked_before + 1 )) \
+    || fail "failed deploys stacked up trees: $(count_trees) on disk, ${linked_before} linked"
+ok "failed deploys do not stack up dependency trees"
+rmdir "${MANKUNKU_ROOT}/current"
+ln -sfn "$PREV_CURRENT" "${MANKUNKU_ROOT}/current"
+# The retry has to go live on that tree: a retry that failed before it reached
+# npm would leave the call log just as empty.
+: > "$CALLS"
+ID22="20260122-000004-aaa2222"
+stage_release "$ID22" "2.VVVVVVV.js" "deps-fails-late-3"
+NPM_STUB_CALLS="$CALLS" bash "$RELEASE_SH" "$ID22" >/dev/null || fail "the retry of a late failure failed"
+[[ "$(readlink "${MANKUNKU_ROOT}/current")" == "releases/${ID22}" ]] || fail "the retry did not go live"
+has_deps "$ID22" "deps-fails-late-3" || fail "the retry has no whole dependency tree"
+[[ ! -s "$CALLS" ]] || fail "a retry reinstalled a tree the failed deploy had finished"
+ok "a retry reuses the tree a failed deploy finished installing"
 
 # --- Post-restart smoke check ---
 # `pm2 start` returns 0 the moment the process is SPAWNED. Without a check, an
@@ -461,7 +568,42 @@ ok "prune spares the live release"
 [[ -f "${MANKUNKU_ROOT}/releases/notes.txt" ]] \
     || fail "prune deleted a stray file under releases/"
 ok "prune skips anything that is not a CI-generated release id"
+# Trees go with the releases that used them: exactly the linked ones remain.
+[[ "$(count_trees)" == "$(count_linked_trees)" ]] \
+    || fail "prune left $(count_trees) dependency trees for $(count_linked_trees) in use"
+has_deps "$ID20" "baseline-deps" || fail "prune deleted the live release's dependencies"
+ok "prune removes dependency trees no retained release links to, and no others"
 rm -rf "${MANKUNKU_ROOT}/releases/pre-migration-20260422-211746" "${MANKUNKU_ROOT}/releases/notes.txt"
+
+# --- The layout before per-install trees (2026-12-16) ---
+# Every release on the server links to one tree at shared/deps/node_modules.
+# The first deploy of this script must leave it alone while a release still
+# uses it, and take the 378MB back once none does.
+(
+    export MANKUNKU_ROOT="${WORK}/legacy"
+    OLD="20251201-000000-0000001"
+    stage_release "$OLD" "2.OLD0000.js" "deps-legacy"
+    mkdir -p "${MANKUNKU_ROOT}/shared/deps/node_modules"
+    cp "${MANKUNKU_ROOT}/releases/${OLD}/package-lock.json" "${MANKUNKU_ROOT}/shared/deps/.installed-package-lock.json"
+    cp "${MANKUNKU_ROOT}/releases/${OLD}/package-lock.json" "${MANKUNKU_ROOT}/shared/deps/node_modules/.stub-complete"
+    echo "v26.5.1" > "${MANKUNKU_ROOT}/shared/deps/.installed-node-version"
+    ln -s "${MANKUNKU_ROOT}/shared/deps/node_modules" "${MANKUNKU_ROOT}/releases/${OLD}/node_modules"
+    ln -s "releases/${OLD}" "${MANKUNKU_ROOT}/current"
+    touch -t 202512010000 "${MANKUNKU_ROOT}/releases/${OLD}"
+
+    NEW1="20251202-000000-0000002"
+    stage_release "$NEW1" "2.NEW0001.js" "deps-after-legacy"
+    bash "$RELEASE_SH" "$NEW1" >/dev/null || fail "first deploy over the old layout failed"
+    has_deps "$NEW1" "deps-after-legacy" || fail "new release has no dependencies over the old layout"
+    has_deps "$OLD" "deps-legacy" || fail "the old layout's tree was changed under the release using it"
+
+    NEW2="20251203-000000-0000003"
+    stage_release "$NEW2" "2.NEW0002.js" "deps-after-legacy"
+    KEEP_RELEASES=1 bash "$RELEASE_SH" "$NEW2" >/dev/null || fail "second deploy over the old layout failed"
+    [[ ! -e "${MANKUNKU_ROOT}/shared/deps" ]] || fail "the old layout's tree was never removed"
+    has_deps "$NEW2" "deps-after-legacy" || fail "removing the old tree took the live one"
+)
+ok "the old shared/deps tree stays while a release uses it, then goes"
 
 # --- Whole-deploy lock (2026-07-13 incident) ---
 # Two release.sh runs must serialize: concurrent npm ci's memory-thrashed the
@@ -538,6 +680,137 @@ if command -v flock >/dev/null 2>&1; then
     [[ $rc -ne 0 ]] || fail "deploy succeeded despite a held deploy lock"
     echo "$OUT" | grep -q "giving up" || fail "no giving-up message on lock timeout"
     ok "waiter gives up cleanly on a stuck live holder"
+
+    # --- A release shell that dies while its installer lives on ---
+    # SIGKILL, the OOM killer picking bash, a dropped session: the kernel frees
+    # the deploy lock with the shell, and npm, which must not hold it, goes on
+    # writing. The retry used to install into the same directory beside it.
+    LIVE="${MANKUNKU_ROOT}/current"
+    LIVE_ID="$(readlink "$LIVE")"; LIVE_ID="${LIVE_ID#releases/}"
+    live_payload="$(cat "${LIVE}/node_modules/.stub-complete")"
+    HOLD="${WORK}/npm-hold"
+    : > "$NPM_LOG"
+    : > "$HOLD"
+    ID23="20260123-000000-aaa2323"
+    ID24="20260124-000000-aaa2424"
+    stage_release "$ID23" "2.WWWWWWW.js" "deps-orphaned"
+    NPM_STUB_LOG="$NPM_LOG" NPM_STUB_MARKER=ORPHAN NPM_STUB_HOLD="$HOLD" \
+        bash "$RELEASE_SH" "$ID23" >/dev/null 2>&1 &
+    SHELL_PID=$!
+    ORPHAN_PID="$(wait_for_install "$NPM_LOG" ORPHAN)" || fail "orphan install never started"
+    kill -9 "$SHELL_PID"
+    wait "$SHELL_PID" 2>/dev/null || true
+    kill -0 "$ORPHAN_PID" 2>/dev/null || fail "the installer died with its shell; nothing to test"
+
+    # A deploy that installs nothing has no reason to wait for it.
+    ID25="20260125-000000-aaa2525"
+    stage_release "$ID25" "2.XXXXXXX.js" "deps-serialize-b"   # what LIVE_ID runs
+    : > "$CALLS"
+    NPM_STUB_CALLS="$CALLS" bash "$RELEASE_SH" "$ID25" >/dev/null || fail "deploy beside an orphan installer failed"
+    [[ ! -s "$CALLS" ]] || fail "deploy with unchanged dependencies reinstalled them"
+    kill -0 "$ORPHAN_PID" 2>/dev/null || fail "a deploy with nothing to install waited for the orphan installer"
+    ok "an orphan installer does not hold up a deploy that installs nothing"
+
+    # The retry ships the lockfile the orphan is installing.
+    stage_release "$ID24" "2.YYYYYYY.js" "deps-orphaned"
+    RETRY_OUT="${WORK}/retry.log"
+    NPM_STUB_LOG="$NPM_LOG" NPM_STUB_MARKER=RETRY bash "$RELEASE_SH" "$ID24" >"$RETRY_OUT" 2>&1 &
+    RETRY_SHELL=$!
+    for _ in $(seq 1 100); do
+        grep -q "installer left by an earlier deploy" "$RETRY_OUT" && break
+        kill -0 "$RETRY_SHELL" 2>/dev/null || break
+        sleep 0.1
+    done
+    grep -q "installer left by an earlier deploy" "$RETRY_OUT" \
+        || fail "retry did not say it was waiting for the orphan: $(cat "$RETRY_OUT")"
+    ok "the wait for an orphan installer is announced"
+    grep -q "start RETRY " "$NPM_LOG" && fail "retry installed beside the orphan"
+    rm -f "$HOLD"
+    wait "$RETRY_SHELL" || fail "retry after an orphan installer failed: $(cat "$RETRY_OUT")"
+    [[ "$(awk '$3=="ORPHAN" || $3=="RETRY" {printf "%s %s;", $2, $3}' "$NPM_LOG")" \
+        == "start ORPHAN;end ORPHAN;start RETRY;end RETRY;" ]] \
+        || fail "orphan and retry installs overlapped: $(cat "$NPM_LOG")"
+    ok "a retry waits for the installer a dead deploy left running"
+    orphan_dir=$(awk '$2=="start" && $3=="ORPHAN" {print $5}' "$NPM_LOG")
+    retry_dir=$(awk '$2=="start" && $3=="RETRY" {print $5}' "$NPM_LOG")
+    [[ "$orphan_dir" != "$retry_dir" ]] || fail "retry installed into the orphan's directory"
+    has_deps "$ID24" "deps-orphaned" || fail "retry did not end with a whole tree"
+    ok "a retry installs into a directory of its own"
+    [[ ! -e "$orphan_dir" ]] || fail "the orphan's unrecorded tree was left on disk"
+    ok "an orphan's tree is removed once its installer has gone"
+    [[ "$(cat "${MANKUNKU_ROOT}/releases/${LIVE_ID}/node_modules/.stub-complete")" == "$live_payload" ]] \
+        || fail "the previous release's dependencies changed"
+    ok "the previous release keeps its tree through a dead deploy and its retry"
+
+    # An installer that outlives its shell must be covered by one lock or the
+    # other at every instant, or the next deploy sees nobody at work. So when it
+    # takes its tree's lock (`flock 8`) it must still hold the deploy lock, fd 9.
+    LOCK_BIN="${WORK}/lock-bin"
+    LOCK_LOG="${WORK}/lock-handover.log"
+    mkdir -p "$LOCK_BIN"
+    cat > "${LOCK_BIN}/flock" <<EOF
+#!/bin/sh
+if [ "\$*" = 8 ]; then
+    if [ -e /proc/self/fd/9 ]; then echo held; else echo dropped; fi >> "$LOCK_LOG"
+fi
+exec "$(command -v flock)" "\$@"
+EOF
+    chmod +x "${LOCK_BIN}/flock"
+    ID31="20260126-000000-aaa3131"
+    stage_release "$ID31" "2.3131313.js" "deps-lock-handover"
+    PATH="${LOCK_BIN}:${PATH}" bash "$RELEASE_SH" "$ID31" >/dev/null || fail "lock-handover deploy failed"
+    [[ "$(cat "$LOCK_LOG" 2>/dev/null)" == held ]] \
+        || fail "the installer let go of the deploy lock before it held its tree's lock"
+    ok "an installer holds the deploy lock until it holds its own"
+
+    # Shell and installer both gone (a reboot): nothing was there to clean up.
+    ID26="20260126-000000-aaa2626"
+    stage_release "$ID26" "2.ZZZZZZZ.js" "deps-power-cut"
+    : > "$HOLD"
+    NPM_STUB_LOG="$NPM_LOG" NPM_STUB_MARKER=CUT NPM_STUB_HOLD="$HOLD" \
+        bash "$RELEASE_SH" "$ID26" >/dev/null 2>&1 &
+    SHELL_PID=$!
+    CUT_PID="$(wait_for_install "$NPM_LOG" CUT)" || fail "install never started"
+    kill -9 "$SHELL_PID"
+    wait "$SHELL_PID" 2>/dev/null || true
+    kill -9 "$CUT_PID"
+    [[ "$(readlink "${MANKUNKU_ROOT}/current")" == "releases/${ID31}" ]] || fail "an interrupted deploy moved current"
+    has_deps "$ID31" "deps-lock-handover" || fail "an interrupted deploy left the live release on a partial tree"
+    has_deps "$ID24" "deps-orphaned" || fail "an interrupted deploy left the previous release on a partial tree"
+    ok "a deploy killed outright leaves the current and previous releases their whole trees"
+    cut_dir=$(awk '$2=="start" && $3=="CUT" {print $5}' "$NPM_LOG")
+    ID27="20260127-000000-aaa2727"
+    stage_release "$ID27" "2.0000000.js" "deps-power-cut"
+    bash "$RELEASE_SH" "$ID27" >/dev/null || fail "deploy after an interrupted one failed"
+    has_deps "$ID27" "deps-power-cut" || fail "the interrupted install was taken for a finished one"
+    [[ ! -e "$cut_dir" ]] || fail "the abandoned attempt was left on disk"
+    ok "the next deploy reinstalls and removes the abandoned attempt"
+
+    # An orphan that never finishes: fail after the budget, never a second
+    # installer beside it, and leave production alone.
+    ID28="20260128-000000-aaa2828"
+    ID29="20260129-000000-aaa2929"
+    stage_release "$ID28" "2.1111111.js" "deps-hung"
+    NPM_STUB_LOG="$NPM_LOG" NPM_STUB_MARKER=HUNG NPM_STUB_HOLD="$HOLD" \
+        bash "$RELEASE_SH" "$ID28" >/dev/null 2>&1 &
+    SHELL_PID=$!
+    HUNG_PID="$(wait_for_install "$NPM_LOG" HUNG)" || fail "install never started"
+    kill -9 "$SHELL_PID"
+    wait "$SHELL_PID" 2>/dev/null || true
+    stage_release "$ID29" "2.2222222.js" "deps-after-hung"
+    : > "$CALLS"
+    set +e
+    OUT=$(NPM_STUB_CALLS="$CALLS" DEPLOY_LOCK_WAIT_SECS=2 bash "$RELEASE_SH" "$ID29" 2>&1)
+    rc=$?
+    set -e
+    kill -0 "$HUNG_PID" 2>/dev/null || fail "the hung installer died; nothing was tested"
+    kill -9 "$HUNG_PID"
+    [[ $rc -ne 0 ]] || fail "deploy succeeded beside an installer that never finished"
+    [[ ! -s "$CALLS" ]] || fail "a second installer ran beside one that never finished"
+    echo "$OUT" | grep -q "giving up" || fail "no giving-up message for a hung installer: $OUT"
+    [[ "$(readlink "$LIVE")" == "releases/${ID27}" ]] || fail "a hung installer moved current"
+    has_deps "$ID27" "deps-power-cut" || fail "a hung installer cost the live release its tree"
+    ok "deploy gives up on an installer that never finishes, without starting another"
 else
     echo "skip - flock not available; deploy-lock tests skipped (run on Linux/CI)"
 fi

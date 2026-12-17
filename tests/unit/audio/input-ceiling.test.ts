@@ -19,7 +19,10 @@ import {
 	createFreshSampleReader,
 	CEILING_PEAK,
 	CEILING_ON_SECONDS,
-	CEILING_MEMORY_SECONDS
+	CEILING_MEMORY_SECONDS,
+	CEILING_CLEAR_SECONDS,
+	LOUD_RMS,
+	PLAYED_RMS
 } from '$lib/audio/input-ceiling';
 import { loadWavFixture } from '../../helpers/audio-fixtures';
 
@@ -85,6 +88,63 @@ describe('createCeilingMonitor', () => {
 		expect(monitor.state().atLimit).toBe(false);
 	});
 
+	// 2026-12-16: Andy stepped back and played softer, and the notice stayed on
+	// for the whole session. Only playing over LOUD_RMS moved the count, so the
+	// softer he played the less of it was heard, and 9 dB down nothing was.
+	it('lets go when the player steps back or plays softer, however much softer', () => {
+		for (const amplitude of [0.8, 0.5, 0.35, 0.2, 0.1]) {
+			const monitor = createCeilingMonitor(SR);
+			monitor.push(tone(20, 0.99));
+			expect(monitor.state().atLimit).toBe(true);
+			monitor.push(tone(CEILING_CLEAR_SECONDS + 0.1, amplitude));
+			expect(monitor.state().atLimit, `at ${amplitude}`).toBe(false);
+		}
+		expect(0.35 / Math.SQRT2).toBeLessThan(LOUD_RMS);
+	});
+
+	it('is not cleared by the room: a rest proves nothing about the level', () => {
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(2, 0.99));
+		monitor.push(tone(60, 0.05)); // 29 dB under full scale
+		expect(0.05 / Math.SQRT2).toBeLessThan(PLAYED_RMS);
+		expect(monitor.state().atLimit).toBe(true);
+	});
+
+	it('stays on while the playing keeps returning to the ceiling', () => {
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(2, 0.99));
+		for (let i = 0; i < 20; i++) {
+			monitor.push(tone(1.9, 0.3));
+			monitor.push(tone(0.1, 0.99)); // a twentieth of the playing
+			expect(monitor.state().atLimit).toBe(true);
+		}
+	});
+
+	it('is not cleared by playing whose peaks still reach the ceiling, however low its level', () => {
+		// Blocks that hold one peak at full scale over a soft tone: above the
+		// level that counts as playing, under the one that counts as loud.
+		const spiky = tone(CEILING_CLEAR_SECONDS * 2, 0.14);
+		for (let i = 0; i < spiky.length; i += 80) spiky[i] = 0.99;
+		const rms = Math.sqrt(spiky.reduce((sum, v) => sum + v * v, 0) / spiky.length);
+		expect(rms).toBeGreaterThan(PLAYED_RMS);
+		expect(rms).toBeLessThan(LOUD_RMS);
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(2, 0.99));
+		monitor.push(spiky);
+		expect(monitor.state().atLimit).toBe(true);
+	});
+
+	it('comes back when the player is at the limit again', () => {
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(20, 0.99));
+		monitor.push(tone(CEILING_CLEAR_SECONDS + 0.1, 0.3));
+		expect(monitor.state().atLimit).toBe(false);
+		monitor.push(tone(0.2, 0.99)); // one attack is still not it
+		expect(monitor.state().atLimit).toBe(false);
+		monitor.push(tone(1.5, 0.99));
+		expect(monitor.state().atLimit).toBe(true);
+	});
+
 	it('reports each change once', () => {
 		const onChange = vi.fn();
 		const monitor = createCeilingMonitor(SR, onChange);
@@ -141,6 +201,34 @@ describe('recorded takes', () => {
 		expect(state.atLimit).toBe(false);
 		expect(state.share).toBeLessThan(0.03);
 	});
+});
+
+describe('a recorded take at the limit, then the same line played softer', () => {
+	for (const file of ['2026-11-17-third-fifth-rise', '2026-12-12-up-to-the-seventh', '2026-12-14-blue-note-step-up', '2026-12-14-cry-on-the-blue']) {
+		it(`${file}: clears within a few takes, 3 to 15 dB down`, () => {
+			// Three takes, but for Third-Fifth Rise from 9 dB down: it is the softest
+			// line of the four (median -13 dBFS) and takes four, five and six.
+			const { channel, sampleRate } = loadWavFixture(`recordings/${file}.wav`);
+			for (const db of [-3, -6, -9, -12, -15]) {
+				const monitor = createCeilingMonitor(sampleRate);
+				for (let i = 0; i < 5; i++) monitor.push(channel);
+				expect(monitor.state().atLimit).toBe(true);
+				const softer = channel.map((v) => v * 10 ** (db / 20));
+				const takes = file.includes('third-fifth') && db <= -9 ? 6 : 3;
+				for (let i = 0; i < takes; i++) monitor.push(softer);
+				expect(monitor.state().atLimit, `${db} dB`).toBe(false);
+			}
+		});
+
+		it(`${file}: stays on when nothing changes`, () => {
+			const { channel, sampleRate } = loadWavFixture(`recordings/${file}.wav`);
+			const monitor = createCeilingMonitor(sampleRate);
+			for (let i = 0; i < 10; i++) {
+				monitor.push(channel);
+				expect(monitor.state().atLimit).toBe(true);
+			}
+		});
+	}
 });
 
 describe('the live level, for the meter', () => {

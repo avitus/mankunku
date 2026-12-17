@@ -209,6 +209,22 @@ export function roomReduction(
 	return 10 * Math.log10((before + 1e-15) / (after + 1e-15));
 }
 
+/** The prediction from sample `from` on. Earlier samples are left at zero, and cost nothing. */
+function predictRoomFrom(filter: RoomFilter, samples: RoomSamples, from: number): Float32Array<ArrayBuffer> {
+	// Each output sample needs the inputs one response length back.
+	const at = Math.max(0, from - filter.left.length + 1);
+	const result = new Float32Array(samples.left.length);
+	result.set(predictRoom(filter, samples.left.subarray(at), samples.right.subarray(at)).subarray(from - at), from);
+	return result;
+}
+
+/** The whole prediction, given the part already worked out for the opening. */
+function extendPrediction(filter: RoomFilter, samples: RoomSamples, opening: Float32Array): Float32Array<ArrayBuffer> {
+	const result = predictRoomFrom(filter, samples, opening.length);
+	result.set(opening);
+	return result;
+}
+
 /** Report the weaker result from the two independently held-out calibration windows. */
 export function validateRoom(samples: RoomSamples, filter: RoomFilter, start: number): number {
 	const prediction = predictRoom(filter, samples.left, samples.right);
@@ -259,11 +275,23 @@ function alignmentPeak(mic: Float32Array, predicted: Float32Array, start: number
 	return { offset, best, scores };
 }
 
-/** Align a frozen prediction on quiet Listen audio. Only the first half chooses
- * the delay. An independent second half must also benefit from subtraction. */
-export function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array = predictRoom(filter, samples.left, samples.right)): RoomTimingCheck | null {
+/** The delay and level that the first half of a capture chooses for a prediction. */
+interface RoomAlignment {
+	broadbandOffset: number;
+	offset: number;
+	gain: number;
+}
+
+/**
+ * Samples in the first half of a capture of `frames`: the part that chooses the
+ * delay, the level and any fitted correction. The rest only judges them, so this
+ * much can be worked on while the rest is still being recorded.
+ */
+export const openingFrames = (filter: RoomFilter, frames: number): number => Math.floor((filter.left.length + frames) / 2);
+
+/** Align a frozen prediction on the first half of quiet Listen audio, which ends at `middle`. */
+function alignOpening(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array, middle: number): RoomAlignment | null {
 	const start = filter.left.length;
-	const middle = Math.floor((start + predicted.length) / 2);
 	const n = middle - start;
 	if (n < samples.rate * minimumFitSeconds) return null;
 	const limit = Math.round(samples.rate * 0.02);
@@ -301,7 +329,14 @@ export function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predic
 			gain = level;
 		}
 	}
-	return validateAlignment(samples, filter, predicted, broadbandOffset, offset, gain);
+	return { broadbandOffset, offset, gain };
+}
+
+/** Align a frozen prediction on quiet Listen audio. Only the first half chooses
+ * the delay. An independent second half must also benefit from subtraction. */
+function checkRoomTiming(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array,
+	alignment = alignOpening(samples, filter, predicted, openingFrames(filter, predicted.length))): RoomTimingCheck | null {
+	return alignment && validateAlignment(samples, filter, predicted, alignment.broadbandOffset, alignment.offset, alignment.gain);
 }
 
 function validateAlignment(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array,
@@ -408,19 +443,81 @@ interface RoomVerification {
 	correction?: RoomFilter;
 }
 
+/** What the first half of a capture settled before the rest of it was recorded. */
+export interface RoomOpening {
+	predicted: Float32Array;
+	alignment: RoomAlignment | null;
+	/** The session's learned correction: its own prediction, and the delay and level of the two together. */
+	learned?: { extra: Float32Array; alignment: RoomAlignment | null };
+	/** Null when no correction could be fitted; absent when none was tried. */
+	correction?: RoomFilter | null;
+}
+
+/** Fit a correction for this cue to the first half of its capture. */
+function fitOpening(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array, { offset, gain }: Pick<RoomAlignment, 'offset' | 'gain'>, middle: number): RoomFilter | null {
+	const first = filter.left.findIndex((v, i) => v !== 0 || filter.right[i] !== 0);
+	const guard = Math.round(samples.rate * 0.02);
+	return fitRoomCorrection(samples, predicted, first, filter.left.length - first, offset, gain,
+		filter.left.length + guard, middle - guard);
+}
+
+/**
+ * Do the work that needs only the first half of a capture (`openingFrames` of
+ * it), for `verifyRoom` to judge once the rest is in. The check has 0.4 s after
+ * its capture, and left until then a fitted correction alone takes a quarter of
+ * that on a fast computer and all of it on a slow one. A correction is fitted
+ * here only when the opening itself shows that the saved and learned responses
+ * will not do; if just the ending fails, `verifyRoom` fits it as before.
+ */
+export function prepareOpening(samples: RoomSamples, filter: RoomFilter, session?: RoomSession): RoomOpening {
+	const middle = samples.mic.length;
+	const predicted = predictRoom(filter, samples.left, samples.right);
+	const alignment = alignOpening(samples, filter, predicted, middle);
+	const opening: RoomOpening = { predicted, alignment };
+	if (!alignment) return opening;
+	/** Validate one prediction at one alignment, on the capture's middle. */
+	const judge = (prediction: Float32Array, { broadbandOffset, offset, gain }: RoomAlignment): RoomTimingCheck =>
+		validateAlignment(samples, filter, prediction, broadbandOffset, offset, gain, middle);
+	const saved = judge(predicted, alignment);
+	if (!saved.failure || saved.failure === 'timing') return opening;
+	if (session) {
+		const extra = predictRoom(session.correction, samples.left, samples.right);
+		const combined = extra.slice();
+		addSavedPrediction(combined, predicted, filter.left.findIndex((v, i) => v !== 0 || filter.right[i] !== 0));
+		const learned = alignOpening(samples, filter, combined, middle);
+		opening.learned = { extra, alignment: learned };
+		if (learned && judge(combined, learned).accepted) return opening;
+	}
+	if (saved.reduction >= 1) opening.correction = fitOpening(samples, filter, predicted, alignment, middle);
+	return opening;
+}
+
+/** Put the two parts of a capture back together. */
+export function joinSamples(opening: RoomSamples, rest: RoomSamples): RoomSamples {
+	/** One channel: `b` straight after `a`. */
+	const join = (a: Float32Array, b: Float32Array): Float32Array => {
+		const whole = new Float32Array(a.length + b.length);
+		whole.set(a);
+		whole.set(b, a.length);
+		return whole;
+	};
+	return { rate: opening.rate, mic: join(opening.mic, rest.mic), left: join(opening.left, rest.left), right: join(opening.right, rest.right) };
+}
+
 /** Verify the saved response first. A cue-local correction can rescue a
  * recognizable return only if it also passes every gate on unheard audio. */
 function verifyPrediction(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array, session?: RoomSession,
-	initial: RoomTimingCheck | null = checkRoomTiming(samples, filter, predicted)): RoomVerification {
+	initial: RoomTimingCheck | null = checkRoomTiming(samples, filter, predicted), opening?: RoomOpening): RoomVerification {
 	if (!initial || !initial.failure || initial.failure === 'timing') return { check: initial };
 	const first = filter.left.findIndex((v, i) => v !== 0 || filter.right[i] !== 0);
 	const { reduction, transientReduction, validationGain, failure } = initial;
 	const original = { reduction, transientReduction, validationGain, failure };
-	const middle = Math.floor((filter.left.length + predicted.length) / 2);
+	const middle = openingFrames(filter, predicted.length);
 	if (session) {
-		const learned = predictRoom(session.correction, samples.left, samples.right);
+		const learned = opening?.learned ? extendPrediction(session.correction, samples, opening.learned.extra)
+			: predictRoom(session.correction, samples.left, samples.right);
 		addSavedPrediction(learned, predicted, first);
-		const aligned = checkRoomTiming(samples, filter, learned);
+		const aligned = checkRoomTiming(samples, filter, learned, opening?.learned?.alignment);
 		// Both predictions must locate the same physical return. A musical pitch
 		// alone can correlate at a different cycle even when the speakers moved.
 		if (aligned && aligned.failure !== 'timing' && Math.abs(aligned.offset - initial.offset) <= samples.rate * 0.001) {
@@ -437,11 +534,11 @@ function verifyPrediction(samples: RoomSamples, filter: RoomFilter, predicted: F
 		}
 	}
 	if (initial.reduction < 1) return { check: initial };
-	const guard = Math.round(samples.rate * 0.02);
-	const correction = fitRoomCorrection(samples, predicted, first, filter.left.length - first,
-		initial.offset, initial.gain, filter.left.length + guard, middle - guard);
+	const correction = opening?.correction !== undefined ? opening.correction
+		: fitOpening(samples, filter, predicted, initial, middle);
 	if (!correction) return { check: initial };
-	const combined = predictRoom(correction, samples.left, samples.right);
+	// Only the second half judges the fit, so only that much is predicted.
+	const combined = predictRoomFrom(correction, samples, middle - first);
 	addSavedPrediction(combined, predicted, first);
 	if (!correctionWithinRoom(predicted, combined, filter.left.length, samples.rate, initial.offset)) return { check: initial };
 	const check = validateAlignment(samples, filter, combined, initial.broadbandOffset, initial.offset, initial.gain);
@@ -502,22 +599,24 @@ function recoverDelayedReturn(samples: RoomSamples, filter: RoomFilter, predicte
  * is fitted to the cue. A return that late fails near calibration whatever is
  * fitted to it, and the fits are most of the time a check has: with a pitch in
  * the cue they ran twice and took the scoring deadline with them (PR #327).
+ * `opening` is `prepareOpening`'s work on this capture's first half, with the
+ * same filter and session. It saves that work here and changes no verdict.
  */
-export function verifyRoom(samples: RoomSamples, filter: RoomFilter, session?: RoomSession, retryClosing = false): RoomVerification {
-	const predicted = predictRoom(filter, samples.left, samples.right);
-	const initial = checkRoomTiming(samples, filter, predicted);
+export function verifyRoom(samples: RoomSamples, filter: RoomFilter, session?: RoomSession, retryClosing = false, opening?: RoomOpening): RoomVerification {
+	const predicted = opening ? extendPrediction(filter, samples, opening.predicted) : predictRoom(filter, samples.left, samples.right);
+	const initial = checkRoomTiming(samples, filter, predicted, opening?.alignment);
 	if (initial?.failure) {
 		const recovered = recoverDelayedReturn(samples, filter, predicted);
 		if (recovered) return { check: recovered };
 	}
-	return verifyNearCalibration(samples, filter, predicted, session, retryClosing, initial);
+	return verifyNearCalibration(samples, filter, predicted, session, retryClosing, initial, opening);
 }
 
 /** Check the full cue first. When there is no time for another capture, a
  * closing-window candidate must also pass on the independent opening. */
 function verifyNearCalibration(samples: RoomSamples, filter: RoomFilter, predicted: Float32Array,
-	session: RoomSession | undefined, retryClosing: boolean, initial: RoomTimingCheck | null): RoomVerification {
-	const full = verifyPrediction(samples, filter, predicted, session, initial);
+	session: RoomSession | undefined, retryClosing: boolean, initial: RoomTimingCheck | null, opening?: RoomOpening): RoomVerification {
+	const full = verifyPrediction(samples, filter, predicted, session, initial, opening);
 	const original = full.check;
 	if (!original?.failure || original.failure === 'timing') return full;
 
@@ -528,8 +627,8 @@ function verifyNearCalibration(samples: RoomSamples, filter: RoomFilter, predict
 	if (original.gain !== 1) {
 		const calibrated = validateAlignment(samples, filter, predicted, original.broadbandOffset, original.offset, 1);
 		if (calibrated.accepted) {
-			const opening = validateAlignment(samples, filter, predicted, original.broadbandOffset, original.offset, 1, middle);
-			if (opening.reduction >= minimumReductionDb && opening.transientReduction >= minimumTransientReductionDb) {
+			const start = validateAlignment(samples, filter, predicted, original.broadbandOffset, original.offset, 1, middle);
+			if (start.reduction >= minimumReductionDb && start.transientReduction >= minimumTransientReductionDb) {
 				const { reduction, transientReduction, validationGain, failure } = original;
 				return { check: { ...calibrated, calibratedGain: true, initial: { reduction, transientReduction, validationGain, failure } } };
 			}
@@ -577,8 +676,8 @@ function verifyNearCalibration(samples: RoomSamples, filter: RoomFilter, predict
 			return full;
 		}
 	}
-	const opening = validateAlignment(samples, filter, combined, check.broadbandOffset, check.offset, check.gain, split);
-	if (!opening.accepted) return rejectedWindow('opening', opening);
+	const start = validateAlignment(samples, filter, combined, check.broadbandOffset, check.offset, check.gain, split);
+	if (!start.accepted) return rejectedWindow('opening', start);
 	check.retryStage = 'verified';
 	check.retryOffsetDeltaSamples = offsetDelta;
 	check.closingStartSeconds = closingStartSeconds;

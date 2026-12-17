@@ -201,13 +201,13 @@ Production is a single Node process (SvelteKit's Node adapter) under PM2 on a Di
 
 The `deploy` job rsyncs `build/` and the package files into `releases/<id>/` on `$DEPLOY_HOST`, ships `ecosystem.config.cjs` (checksum-verified) and `deploy/app/release.sh`, and runs the script **on the server**. It:
 
-1. Installs production dependencies once into `shared/deps`, keyed on the lockfile **and** the Node version, and symlinks them into the release — so most deploys install nothing.
+1. Installs production dependencies once per lockfile **and** Node version into a directory of their own under `shared/deps-trees`, and symlinks them into the release — so most deploys install nothing, and an install that dies part-way touches no other release.
 2. Merges the build's content-hashed `_app/immutable` chunks into a shared pool and links the pool into the release, so a tab opened against an older deploy can still load its chunks.
 3. Swaps the `current` symlink to the new release and restarts the app with `pm2 delete` + `pm2 start ecosystem.config.cjs --env production` (runtime secrets load from `shared/runtime.env` on the server).
 4. Polls `http://127.0.0.1:3000/api/health` until it reports the **new release id** — `pm2 start` returning 0 only means the process spawned.
-5. Prunes old releases (keeps 5). A failed deploy removes its own staged release, unless `current` already points at it.
+5. Prunes old releases (keeps 5) and the dependency trees only they used. A failed deploy removes its own staged release, unless `current` already points at it.
 
-Deploys are serialized with `flock`. The job then fetches the public `https://mankunkujazz.com/api/health` and requires it to report the commit SHA. `/api/health` is unauthenticated and returns the commit, the live release id, the Node version and uptime. `npm run test:deploy` covers `release.sh`'s invariants. To roll back, from the app root on the server: `ln -sfn releases/<previous-id> current && pm2 restart mankunku` (the rolled-back release runs on the newer shared dependencies).
+Deploys are serialized with `flock`. The job then fetches the public `https://mankunkujazz.com/api/health` and requires it to report the commit SHA. `/api/health` is unauthenticated and returns the commit, the live release id, the Node version and uptime. `npm run test:deploy` covers `release.sh`'s invariants. To roll back, from the app root on the server: `ln -sfn releases/<previous-id> current && pm2 restart mankunku` (the rolled-back release runs on the dependencies it was deployed with).
 
 ### Nginx
 

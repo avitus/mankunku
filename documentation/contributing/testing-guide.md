@@ -298,23 +298,25 @@ is its regression suite — plain bash, no test framework — and CI runs it in 
 It builds a throwaway `MANKUNKU_ROOT` under `mktemp -d` and puts stub `npm`,
 `pm2`, `curl` and `node` binaries on `PATH`, so it runs anywhere without touching
 a real server. Stub behaviour is driven by env knobs — `NPM_STUB_EXIT`,
-`PM2_STUB_EXIT`, `CURL_STUB_DOWN`, `CURL_STUB_RELEASE`, `CURL_STUB_DELAY`,
-`NODE_STUB_VERSION` — which is how a failed install, a stale-release health
+`NPM_STUB_KILLED`, `NPM_STUB_HOLD`, `PM2_STUB_EXIT`, `CURL_STUB_DOWN`, `CURL_STUB_RELEASE`, `CURL_STUB_DELAY`,
+`NODE_STUB_VERSION` — which is how a failed, killed or still-running install, a stale-release health
 response, or a Node upgrade get simulated.
 
 Two things to know before you trust a local green run:
 
 - `npm test` does **not** run it. It is a separate command.
-- **4 of the 45 assertions skip on stock macOS**, because the deploy-lock tests
-  need `flock` (util-linux). You get `skip - flock not available…` and 41
-  assertions; Linux and CI run all 45.
+- **13 of the 62 assertions skip on stock macOS**, because the deploy-lock and
+  surviving-installer tests need `flock` (util-linux). You get `skip - flock not
+  available…` and 49 assertions; Linux and CI run all 62.
 
 What it pins: the immutable chunk pool (retention, eviction-before-hydration,
 hardlink hydration, self-repair of a truncated chunk, stale-lock breaking), the
 `current` swap and its refusal when `current` is a real directory, the
 shared-`node_modules` cache key (install once, skip on an unchanged lockfile,
 reinstall on a changed lockfile *or* a changed Node version, never record a
-failed install as satisfied), failed-deploy stage cleanup **and its exception**
+failed install as satisfied), each release keeping its own whole dependency tree
+through a killed install, a dead deploy whose installer lives on, a reboot and a
+rollback, the sweep of unused trees, failed-deploy stage cleanup **and its exception**
 when `current` already points at the stage, the `/api/health` smoke check —
 app down, wrong release id, and the budget being wall clock rather than
 accumulated sleep — argument validation (a malformed release id or a missing
@@ -350,6 +352,17 @@ that gets blindly refreshed defeats the entire mechanism. See
   is a regression pin; so is anything a comment says "pins". Never delete one as
   redundant, and never delete an `it.fails` expected failure — it documents an open
   problem and flips to passing when the problem is fixed.
+- **A detector or segmenter change is checked at five frame phases.** The
+  detector takes a frame every 735 samples, and where the first one falls
+  against the playing is arbitrary. `tests/integration/pitch-replay-frame-phase.test.ts`
+  replays every corpus recording with 0, 147, 294, 441 and 588 samples dropped
+  before the first frame and compares the notes and the score with phase zero.
+  Its `KNOWN` table lists every take that reads otherwise at another phase. It is
+  a list of open faults: when your change moves an entry, paste the received
+  value from the failure over it and say in the commit which way it moved; when
+  a take starts to read alike at every phase, delete its entry. A rule surveyed
+  only at phase zero can be clean there and wrong elsewhere (the first form of
+  the 2026-12-16 boundary-run rule was, on two recordings).
 - **Every diagnosed take joins the corpus.** When a real recording is mis-scored,
   its WAV (and its diagnostic JSON, kept for provenance) go to
   `tests/fixtures/recordings/` and a test in `tests/integration/pitch-replay.test.ts`

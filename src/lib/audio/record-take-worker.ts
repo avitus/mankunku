@@ -7,7 +7,7 @@ self.onmessage = async ({ data }) => {
 		const replay = await replaySamples(samples, sampleRate, { windowAnchor: 'end', lockBands });
 		const result = transcribeTakeWithKey({
 			pcm: { samples, sampleRate },
-			readings: replay.readings, weakReadings: replay.weakReadings, workletOnsets: replay.onsets, anchorOffset, tempo
+			readings: replay.readings, weakReadings: replay.weakReadings, workletOnsets: replay.onsets, notches: replay.notches, anchorOffset, tempo
 		});
 		self.postMessage({ result });
 	} catch (error) {

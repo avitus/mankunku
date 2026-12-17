@@ -9,6 +9,7 @@ import type { DetectedNote } from '$lib/types/audio';
 import type { Note, Phrase, PitchClass } from '$lib/types/music';
 import { PITCH_CLASSES } from '$lib/types/music';
 import type { PitchReading } from './pitch-frame';
+import type { StretchNotch } from './level-notch';
 import { rebaseToAnchor } from './capture-window';
 import { segmentPerformance } from '$lib/audio/segment-performance';
 import {
@@ -35,6 +36,8 @@ export interface RecordedTake {
 	weakReadings?: PitchReading[];
 	pcm?: Pick<RecorderSignal, 'samples' | 'sampleRate'>;
 	workletOnsets: number[];
+	/** Notches the replay read from the samples (`ReplayResult.notches`), in the capture's timebase. */
+	notches?: StretchNotch[];
 	/**
 	 * The entrance in the capture's own timebase: the bar-3 downbeat's
 	 * context time minus the detectors' shared epoch.
@@ -58,6 +61,7 @@ export function transcribeTakeWithKey({
 	weakReadings = [],
 	pcm,
 	workletOnsets: rawWorkletOnsets,
+	notches: rawNotches,
 	anchorOffset,
 	tempo
 }: RecordedTake, onSegmented?: (evidence: BoundaryEvidence) => void) {
@@ -83,7 +87,11 @@ export function transcribeTakeWithKey({
 		duration: recordingDuration,
 		workletOnsets,
 		bleedOnsets,
-		onReedReset: time => reedResets.add(time)
+		onReedReset: time => reedResets.add(time),
+		// Onto the entrance with the readings; nothing before them is judged.
+		notches: rawNotches
+			?.filter(notch => notch.time >= readings[0].time + anchorOffset)
+			.map(notch => ({ ...notch, time: notch.time - anchorOffset, stretchEnd: notch.stretchEnd - anchorOffset }))
 	});
 	if (detected.length === 0) return null;
 
@@ -102,8 +110,11 @@ export function transcribeTakeWithKey({
 	const additions = recorderPassingNotes(segmented.notes, readings, weak, tempo);
 	const lastSegment = segmented.notes.at(-1);
 	// Tier deduplication can retain a nearby onset instead of the reset's
-	// timestamp. Use the segmenter's 75 ms same-pitch attack window.
-	const protectRepeat = !!lastSegment && lastSegment.midi === segmented.notes.at(-2)?.midi &&
+	// timestamp. Use the segmenter's 75 ms same-pitch attack window. A
+	// boundary already traced to lost samples is not a tongue: the gap breaks
+	// the waveform and the band level exactly as a reset does.
+	const protectRepeat = !!lastSegment && segmented.reasons.at(-1) !== 'sample discontinuity' &&
+		lastSegment.midi === segmented.notes.at(-2)?.midi &&
 		[...reedResets].some(time => Math.abs(time - lastSegment.onsetTime) <= 0.075);
 	const candidates = refineRecorderNotes(segmented, additions, protectRepeat);
 	const last = candidates.notes.at(-1);

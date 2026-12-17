@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { findReArticulations, findSameMidiRuns, mergeWholeNoteOctaveUpLocks, segmentNotes } from '$lib/audio/note-segmenter';
+import { findReArticulations, findSameMidiRuns, mergeWholeNoteOctaveUpLocks, samePitchStretches, segmentNotes } from '$lib/audio/note-segmenter';
+import type { StretchNotch } from '$lib/audio/level-notch';
 import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from '$lib/audio/pitch-frame';
 
@@ -207,6 +208,161 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
 		// and the note's semitone is the vote's, as before.
 		const notes = detect(line([...eb, 61.56, 61.55, 61.52, 61.44, 61.40, ...f]));
 		expect(notes.map((n) => n.midi)).toEqual([63, 62, 53]);
+	});
+});
+
+/**
+ * Octave-off fragments at a note's attack, as the frame-phase sweep found
+ * them (2026-12-16): each was handled at the phase the fixtures replay at and
+ * slipped past a rule's edge at another.
+ */
+describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
+	/** Frequency in hertz of a MIDI number. */
+	const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+	/** Frames sixty a second from `start`: [reported MIDI, raw MIDI, warmup?]. */
+	function frames(list: Array<[number, number, boolean?]>, start = 0): PitchReading[] {
+		return list.map(([midi, raw, warmup], i) => ({
+			...reading(midi, start + i / 60, { warmup }),
+			frequency: hz(raw)
+		}));
+	}
+	/** `n` frames reported and picked on one MIDI number. */
+	const run = (midi: number, n: number): Array<[number, number]> => Array.from({ length: n }, () => [midi, midi]);
+
+	it('folds a fragment two octaves under the note it starts (recorder corpus, Chromatic Below Chord Tones)', () => {
+		// One frame of F#2 and the two the octave stabilizer holds after it,
+		// ahead of an F#4: three frames, so a sub-segment of its own.
+		const readings = frames([...run(61, 10), [42, 42], [42, 66], [42, 66], ...run(66, 12)]);
+		const notes = segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([61, 66]);
+		// The note starts where its attack did.
+		expect(notes[1].onsetTime).toBeCloseTo(10 / 60);
+	});
+
+	it('keeps a short note two octaves from its neighbour that its own frames read', () => {
+		// Six frames, 0.1 s, all picked where they are reported: played, not a
+		// mis-pick. Slurred up, with an attack at the leap, and slurred down.
+		const up = frames([...run(48, 6), ...run(72, 18)]);
+		expect(segmentNotes(up, [0], 24 / 60, undefined, undefined, undefined, [0], [], []).map((n) => n.midi)).toEqual([48, 72]);
+		expect(segmentNotes(up, [0, 0.1], 24 / 60).map((n) => n.midi)).toEqual([48, 72]);
+		const down = frames([...run(72, 18), ...run(48, 6)]);
+		expect(segmentNotes(down, [0], 24 / 60, undefined, undefined, undefined, [0], [], []).map((n) => n.midi)).toEqual([72, 48]);
+	});
+
+	it('still keeps a note two octaves down that lasts', () => {
+		const readings = frames([...run(61, 10), ...run(42, 12), ...run(66, 12)]);
+		const notes = segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([61, 42, 66]);
+	});
+
+	it('measures a fragment from its first frame, not from an onset placed ahead of it (2026-07-25 Root Frame)', () => {
+		// A reading-derived onset sits 50 ms before the first frame after a
+		// hole. Six frames of C3 (0.1 s) ahead of a C4 then span 0.15 s from the
+		// onset, the durable-note line itself, and stood as a note.
+		const readings = [
+			...frames(run(58, 10)),
+			...frames([...run(48, 4), [48, 60], [48, 60]], 0.30),
+			...frames(run(60, 20), 0.40)
+		];
+		const notes = segmentNotes(readings, [0, 0.25, 0.40], 0.40 + 20 / 60);
+		expect(0.40 - 0.25).toBeGreaterThanOrEqual(0.15);
+		expect(notes.map((n) => n.midi)).toEqual([58, 60]);
+	});
+
+	it('keeps an octave-low note whose own frames last 0.15 s', () => {
+		const readings = [
+			...frames(run(58, 10)),
+			...frames(run(48, 9), 0.25),
+			...frames(run(60, 20), 0.40)
+		];
+		expect(segmentNotes(readings, [0, 0.25, 0.40], 0.40 + 20 / 60).map((n) => n.midi)).toEqual([58, 48, 60]);
+	});
+
+	it('does not fold the note a crack settles on into the crack (2026-10-10 Climb Through the Blue)', () => {
+		// Five warmup frames an octave low, then five of the note: two the
+		// stabilizer still reports low, three it reports. A tie in raw frames,
+		// which the crack rule declines; the note must still stand.
+		const readings = frames([
+			...Array.from({ length: 5 }, (): [number, number, boolean] => [50, 50, true]),
+			[50, 62], [50, 62], [62, 62], [62, 62], [62, 62]
+		]);
+		const notes = segmentNotes(readings, [0], 10 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([50, 62]);
+	});
+
+	it('still folds a short octave glitch into the confirmed note before it', () => {
+		const readings = frames([...run(50, 12), ...run(62, 3)]);
+		const notes = segmentNotes(readings, [0], 15 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([50]);
+	});
+});
+
+/**
+ * A pitch passing through a semitone is not a pitch held there (2026-12-16).
+ * A slur crosses the semitone between its two notes in about three frames,
+ * and three frames on one MIDI was the whole test of a pitch change: at some
+ * frame phases the crossing took three and stood as a 50 ms note, at others
+ * two and did not. Thirteen such notes in both corpora at five phases, each
+ * moving 0.57–0.93 st over its three frames; no note that lasts moves more
+ * than 0.50 over its first three, and no short played note more than 0.26.
+ */
+describe('segmentNotes: a pitch passing through is not a pitch held', () => {
+	/** One confident frame per pitch, sixty a second. */
+	function line(pitches: number[]): PitchReading[] {
+		return pitches.map((pitch, i) => ({
+			...reading(Math.round(pitch), i / 60),
+			midiFloat: pitch,
+			cents: Math.round((pitch - Math.round(pitch)) * 100),
+			frequency: 440 * 2 ** ((pitch - 69) / 12)
+		}));
+	}
+	/** Segment the readings as one take with a single attack at zero. */
+	const detect = (readings: PitchReading[]) =>
+		segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
+	/** `n` frames held on one pitch. */
+	const hold = (pitch: number, n = 12) => Array.from({ length: n }, () => pitch);
+
+	it('does not make a note of the semitone a slur crosses in three frames (2026-10-03 Honeysuckle Rose, G to F)', () => {
+		const crossing = [66.41, 66.13, 65.73];
+		expect(crossing.map(Math.round)).toEqual([66, 66, 66]);
+		const notes = detect(line([...hold(67.1), ...crossing, 65.42, 65.08, ...hold(64.93)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 65]);
+	});
+
+	it('reads the same slur alike when the crossing takes two frames', () => {
+		const notes = detect(line([...hold(67.1), 66.3, 65.9, 65.45, 65.1, ...hold(64.93)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 65]);
+	});
+
+	it('keeps a played note of three frames that stays where it is (recorder corpus, Basis of Everything)', () => {
+		const notes = detect(line([...hold(53.1), 67.72, 67.98, 67.96, ...hold(60.2)]));
+		expect(notes.map((n) => n.midi)).toEqual([53, 68, 60]);
+	});
+
+	it('starts a note that scoops in where its run started, once it settles', () => {
+		const notes = detect(line([...hold(70.1), 72.6, 72.9, 73.1, ...hold(73.0)]));
+		expect(notes.map((n) => n.midi)).toEqual([70, 73]);
+		expect(notes[1].onsetTime).toBeCloseTo(12 / 60);
+	});
+
+	it('does not take a hole in a slur for a repeat when the old pitch does not come back (2026-08-13 Blue Note Roll-Off)', () => {
+		// One window after the hole still reads the note being left, 62.98,
+		// then the slur: 62.26 · 61.72. The reading-gap split saw the old pitch
+		// on both sides of the hole and cut a three-frame piece that voted 62.
+		const readings = [
+			...line(hold(63.1, 10)),
+			...line([62.98, 62.26, 61.72, ...hold(61.1, 10)]).map((r) => ({ ...r, time: r.time + 10 / 60 + 0.1 }))
+		];
+		const notes = segmentNotes(readings, [0], readings[readings.length - 1].time + 1 / 60, undefined, undefined, undefined, [0], [], []);
+		expect(notes.map((n) => n.midi)).toEqual([63, 61]);
+	});
+
+	it('holds nothing through a fall of several semitones until the pitch stops', () => {
+		const fall = [66.6, 66.2, 65.8, 65.4, 65.0, 64.6, 64.2, 63.8, 63.4];
+		// The fall sits on 65 for three frames on its way down.
+		expect(fall.map(Math.round).filter((m) => m === 65)).toHaveLength(3);
+		const notes = detect(line([...hold(67.1), ...fall, ...hold(63.0)]));
+		expect(notes.map((n) => n.midi)).toEqual([67, 63]);
 	});
 });
 
@@ -1816,5 +1972,129 @@ describe('findReArticulations: damped-reed tier', () => {
 		expect(onsets).toHaveLength(2);
 		expect(onsets[0]).toBeCloseTo(0.1 + 30 / 60, 6);
 		expect(onsets[1]).toBeCloseTo(0.1 + 43 / 60, 6);
+	});
+});
+
+describe('findReArticulations: a tongue read from the samples', () => {
+	/** One held note, 1.2 s of steady frames: no frame tier has anything to find. */
+	const held = (): PitchReading[] => Array.from({ length: 72 }, (_, i) => ({
+		...reading(60, 0.1 + i / 60),
+		frequency: 261.6, rmsMin: 0.09, bandRmsMin: 0.08, hfRms: 0.01, shapeBreak: 0.99, shapeBreakAt: 0.05
+	}));
+	/** A clear tongued notch in the held note, with the given measures changed. */
+	const notch = (over: Partial<StretchNotch> = {}): StretchNotch => ({
+		time: 0.7, depth: 8, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
+		transient: 0.98, transientBase: 0.99, stretchEnd: 1.28, ...over
+	});
+
+	it('finds nothing in the frames of the held note', () => {
+		expect(findReArticulations(held(), [0.1])).toEqual([]);
+	});
+
+	it('makes a tongued notch a boundary, at the middle of the notch', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch()])).toEqual([0.7]);
+	});
+
+	it('leaves a notch that is no tongue alone', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ depth: 3 })])).toEqual([]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ toneBefore: 0.5 })])).toEqual([]);
+	});
+
+	it('vouches for a baseline onset on the same tongue and adds no boundary of its own', () => {
+		// The frames report a tongue where the tone comes back: up to 0.2 s after the notch.
+		expect(findReArticulations(held(), [0.1, 0.85], undefined, undefined, [notch()])).toEqual([0.85]);
+		expect(findReArticulations(held(), [0.1, 0.62], undefined, undefined, [notch()])).toEqual([0.62]);
+	});
+
+	it('does not take an onset further off for the same tongue', () => {
+		expect(findReArticulations(held(), [0.1, 0.95], undefined, undefined, [notch()])).toEqual([0.7]);
+		expect(findReArticulations(held(), [0.1, 0.55], undefined, undefined, [notch()])).toEqual([0.7]);
+	});
+
+	it('does not take the next note\'s onset, past the end of the stretch, for the same tongue', () => {
+		expect(findReArticulations(held(), [0.1, 0.85], undefined, undefined, [notch({ stretchEnd: 0.8 })])).toEqual([0.7]);
+	});
+
+	it('gives each of two close tongues a boundary of its own', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.68 })]))
+			.toEqual([0.6, 0.68]);
+	});
+
+	it('reads two dips closer than any two tongues as one', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.64 })]))
+			.toEqual([0.6]);
+		// Nor does the second dip take the onset the tongue already has.
+		expect(findReArticulations(held(), [0.1, 0.65], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.64 })]))
+			.toEqual([0.65]);
+	});
+
+	it('gives a baseline onset to the nearer of two tongues, and to one only', () => {
+		expect(findReArticulations(held(), [0.1, 0.78], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.75 })]))
+			.toEqual([0.6, 0.78]);
+	});
+
+	describe('where the band floor already vouches for a baseline onset', () => {
+		/**
+		 * The held note with the instrument band stopped for the three frames before 0.64 s.
+		 * The level never moves, so no frame tier fires and only `hasBandStopAtOnset` can.
+		 */
+		const stopped = (): PitchReading[] =>
+			held().map((r) => (r.time > 0.585 && r.time < 0.64 ? { ...r, bandRmsMin: 0.02 } : r));
+
+		it('returns that onset and nothing else without a notch', () => {
+			expect(findReArticulations(stopped(), [0.1])).toEqual([]);
+			expect(findReArticulations(stopped(), [0.1, 0.64])).toEqual([0.64]);
+		});
+
+		it('takes one notch on the same tongue for that onset, once', () => {
+			expect(findReArticulations(stopped(), [0.1, 0.64], undefined, undefined, [notch({ time: 0.6 })])).toEqual([0.64]);
+		});
+
+		it('gives the second of two tongues a boundary of its own', () => {
+			expect(findReArticulations(stopped(), [0.1, 0.64], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.69 })]))
+				.toEqual([0.64, 0.69]);
+		});
+
+		it('serves that onset before one nothing vouches for', () => {
+			// 0.58 alone would take the notch, and 0.64 would then stand beside it as a second boundary.
+			expect(findReArticulations(stopped(), [0.1, 0.58, 0.64], undefined, undefined, [notch({ time: 0.6 })])).toEqual([0.64]);
+		});
+	});
+
+	it('splits the note there: two notes where the frames alone gave one', () => {
+		const readings = held();
+		/** The notes the segmenter makes of the held note with these notches, as MIDI numbers. */
+		const segment = (notches?: StretchNotch[]) => {
+			const articulations = findReArticulations(readings, [0.1], undefined, undefined, notches);
+			return segmentNotes(readings, [0.1, ...articulations], 1.3, undefined, undefined, undefined, [0.1], undefined, articulations)
+				.map((n) => n.midi);
+		};
+		expect(segment()).toEqual([60]);
+		expect(segment([notch()])).toEqual([60, 60]);
+	});
+});
+
+describe('samePitchStretches', () => {
+	/** `count` frames of one MIDI number from `from` seconds. */
+	const run = (midi: number, from: number, count: number): PitchReading[] =>
+		Array.from({ length: count }, (_, i) => ({ ...reading(midi, from + i / 60), midiFloat: midi + 0.1 }));
+
+	it('joins runs of one pitch across a hole and stops at another pitch', () => {
+		const stretches = samePitchStretches([...run(60, 0, 20), ...run(60, 0.5, 20), ...run(62, 1, 20)], 0.046);
+		expect(stretches).toHaveLength(2);
+		expect(stretches[0].start).toBeCloseTo(0.046);
+		expect(stretches[0].end).toBeCloseTo(0.5 + 19 / 60 + 0.046);
+		expect(stretches[0].frequency).toBeCloseTo(440 * 2 ** ((60.1 - 69) / 12), 3);
+		expect(stretches[1].start).toBeCloseTo(1.046);
+	});
+
+	it('does not join across more than half a second', () => {
+		expect(samePitchStretches([...run(60, 0, 20), ...run(60, 1, 20)], 0)).toHaveLength(2);
+	});
+
+	it('joins a run an octave away, at the lower pitch', () => {
+		const stretches = samePitchStretches([...run(60, 0, 20), ...run(48, 0.4, 6), ...run(60, 0.5, 20)], 0);
+		expect(stretches).toHaveLength(1);
+		expect(stretches[0].frequency).toBeCloseTo(440 * 2 ** ((48.1 - 69) / 12), 3);
 	});
 });

@@ -962,7 +962,7 @@
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.
-		const trimmed = trimToPerformance(rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined, rawReplay.weakReadings);
+		const trimmed = trimToPerformance(rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined, rawReplay.weakReadings, rawReplay.notches);
 		const replay = {
 			readings: trimmed.readings,
 			weakReadings: trimmed.weakReadings,
@@ -998,7 +998,9 @@
 			workletOnsets: replay.onsets,
 			bleedOnsets,
 			weakReadings: replay.weakReadings,
-			instrument
+			instrument,
+			// The replay read these from the samples; the live pass above had none.
+			notches: trimmed.notches
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)

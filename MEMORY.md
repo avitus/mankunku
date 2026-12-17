@@ -650,3 +650,64 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **`OCTAVE_UP_FUNDAMENTAL_FLOOR`** 0.0135 (pitch-frame.ts): both octave-up tests first ask mag(g) ≥ 0.0135 × (mag(2g) + mag(4g)). Backing-track energy at 1.5f over an empty f/2 had folded the Db to Db3 at 4 phases. Real locks ≥ 0.0169 (1480 frames), empty runs ≤ 0.0110 (15 frames), both corpora at five phases.
 - **Open (`it.fails`).** The take's Ab3 reads Ab4: odd rank 0.10–0.15 around 0.12, 3–4 of 9 frames flagged. A series-under-odd rule above 370 Hz (odd ≥ 0.09, rank ≥ 4) folds it at 63–67% and reaches Sonny Stitt - Indiana's A4 (33%) and Wail's first Ab (36%). Not shipped.
 - **Survey rule.** A segmenter or detector rule is surveyed at several frame phases, not only phase zero: the first form of `settleBoundaryRuns` was clean at phase zero and wrong on two other recordings at phases 245 and 490. Climb to Five (2026-11-25) read its C4 pair as one C3 at three of five phases until the floor.
+
+## The frame-phase sweep (2026-12-16)
+
+- **File.** `tests/integration/pitch-replay-frame-phase.test.ts`. Every corpus recording (64 scored, 14 recorder) at phases 0, 147, 294, 441, 588 samples, each on its own path; a reading is the notes' MIDI numbers plus hits and charged extras (or recorder edits). `KNOWN` lists every take that differs from phase zero, with each reading. On both lists in `.circleci/test-suites.yml`.
+- **Rule.** A detector or segmenter change must hold at five phases. When it moves a `KNOWN` entry, paste the received value from the failure and say in the commit which way it moved. Delete an entry when the take reads alike everywhere.
+- **First run.** 26 of 64 scored takes differ, 11 lose a hit, 1 gains (2026-10-03 Honeysuckle Rose: 2 of 5 at zero, 4 of 5 at 147). 10 of 14 recorder takes differ, 9 need more edits elsewhere, none fewer. Phase zero is the best phase nearly everywhere: the rules were fitted there.
+- **What it means for the app.** Ear-training rescore and the recorder replay from the first sample, so a saved take reproduces phase zero. Lick practice scores live frames: random phase on every take.
+- **Harness detail.** For the recorder, keep the PCM whole and shift the times (`transcribeTakeWithKey` reads samples under each reading); cutting the samples moves its anchor.
+- **Held push.** Andy, 2026-12-16: nothing to dev until the open PR (#329, the release) has merged. The sweep is committed locally on the worktree branch.
+
+## The 36 phase-fragile takes by cause (2026-12-16)
+
+- **Where.** `CAUSE` and a comment per entry in `tests/integration/pitch-replay-frame-phase.test.ts`.
+- **Counts.** Superseded the same day: the first sort went by the first step that differs and misfiled five takes. See "Octave fragments at an attack" below for the corrected counts.
+- **Repeat checks.** Spread over five of the seven tiers (never timbre or damped reed) and the reading-gap split; the shared design (a 93 ms window, 17 ms steps, a 20–100 ms tongue) is the cause, not a threshold. Down to the Third, Blues Curl Up and Flat Five Chromatic Down find their repeat at two phases of five.
+- **Vote across phases.** 24 listed scored takes, 100 notes: 91 hits at phase zero, 86 for the majority reading. Stability, not more credit.
+- **How to trace again.** Temporarily push `{ tier, t }` at each `onsets.push` in `findReArticulationsInSegment`, and the note list after each pass of `segmentNotes`, onto a `globalThis` object; compare two phases stage by stage. Revert before committing.
+- **Not tried.** 120 frames a second: the segmenter's holds and windows are counted in frames.
+
+## Octave fragments at an attack: four edges (2026-12-16)
+
+- **Fixed.** `isOctaveArtifactInterval` (12 or 24) in `collapseOctaveArtifacts` and the cross-segment walk; the walk times a fragment from its first reading (reading-derived onsets sit 50 ms early); `isOctaveConfirmed(last)` guards the fold of a short sub into the sub before it; `resolveRepeatedOctaveAttacks` times the attack over raw-low frames and accepts a warmup settle.
+- **Takes.** Root Frame, Climb to Five 2026-11-25, Chromatic Below Chord Tones left the sweep's list (33 remain). Climb Through the Blue keeps 4 of 4 at phase 294 with the crack as an uncharged D3.
+- **Do not** make the crack-rule tie go to the settled octave: it breaks the 2026-09-16 pin and `pickMidi` votes the merged sub low.
+- **Cause sorting.** Sort by the final difference (per unshared note, the step that made or lost it at one phase only), never by the first step that differs. The first sort misfiled 5 of 36.
+- **Corrected counts (first run, 36 takes).** 9 repeat checks, 5 octave fragments, 6 glide slivers, 4 short notes, 5 attack-detector onsets, 3 ghost recoveries, 4 rhythm fits. Lost hits (11): 6 repeat, 2 octave, 2 ghost, 1 attack.
+- **`haveAttackEvidence`** in `segmentNotes` is a whole-take switch for the same-pitch merge; one tier onset anywhere flips it.
+- **Repeat checks** are being worked in a separate session started 2026-12-16 (`repeat-checks`), design to Andy first.
+
+## Tongued repeats read from the samples (2026-12-16)
+
+- **What.** `src/lib/audio/level-notch.ts`: the level of the 250–5000 Hz band in 1.5 ms steps over two whole cycles; a NOTCH is a step under both shoulders (median level 30–100 ms either side). `replaySamples` returns `notches`; `segmentPerformance({ notches })` → `findReArticulations(..., notches)`. Adds onsets, removes none.
+- **Rules (`isTonguedNotch`).** In a note first (tone before/after, not fading, not a tail). CLEAR ≥ 5.5 dB. SLIGHT ≥ 1.8 dB for 20–60 ms with full-band cycle likeness ≤ 0.75 out of a clean tone (the tongue on the beat, under the click).
+- **Margins, both corpora, five phases.** Every notch ≥ 4.6 dB is a played repeat; deepest on a held note 4.1. Slight rule: the three tongues 2.1–2.3 dB, 32–38 ms, likeness ≤ 0.68; a kick's notch lasts 6–12 ms; a wobble reads ≥ 0.81. Narrow on the slight rule.
+- **Only paths with samples**: ear-training rescore, recorder, diagnostics. Lick practice and tune practice have none.
+- **Dead end.** Cycle-to-cycle likeness in the band as the tongue's signature: on the hardest three the break was the metronome click they were tongued on, and a kick breaks the band to 0.6.
+- **Do not** stamp a notch at its lowest point (wanders along a flat floor): the middle of the half-depth span.
+- **Do not** compute a take's trim from the first raw reading in a probe: `trimToPerformance` drops sub-floor runs first. Take evidence from the path the app uses.
+- **Tests.** `pitch-replay-frame-phase.test.ts` "what the samples hold": the 25 tongued notches, each at every phase, nothing in the gaps (4.15–4.55 dB; 0.69–0.80; 13.5–20 ms). A take landing in a gap is evidence, not a reason to move a line.
+- **Open.** Climb to Five 2026-09-09 (80 ms repeat running into the next pitch); repeats the frame tiers ADD on held notes at some phases (5 takes); lick practice (would need a rescore from its microphone audio).
+
+## The recorder times every note start one way (2026-12-16)
+
+- **Change.** `recorderBoundaries` anchors every note that does not repeat the previous pitch class to the centre of its first pitched window; the 65 ms dead zone is gone.
+- **Why.** Slur boundaries arrived timed two ways about 100 ms apart (a re-articulation check at the finger movement; the pitch change stamped at the end of the first window), chosen by frame phase.
+- **The rhythm fit is not fragile.** 11 of 14 baseline takes are unchanged under ±17 ms random jitter of every onset and release. Test a suspected stage by perturbing its input before blaming it.
+- **Evidence.** Baseline 14 takes × 5 phases: 111 → 85 corrections, phase zero 12 → 12. Private archive, 277 takes × 5 phases: 6579 → 6548; ≥ 90% takes 3460 → 3458; constant across phases 106 → 119.
+- **Archive, how to run.** `node scripts/recorder-review/evaluate-archives.mjs <account-uuid> <main checkout>/research/audio-scoring/takes/firefox` from a worktree (host Node, phase zero); the account id is the suffix of `context.importedFrom` in any archive JSON. For five phases, load the helpers through a vite SSR server as that script does and replay `wav.channel.subarray(skip)` with times shifted.
+- **Baseline is optimistic.** On the archive phase zero is no better than other phases; on the 14 baseline takes it was 12 against 21–29. The baseline was tuned at phase zero.
+- **Still open.** 158 of 277 archive takes differ across phases, mostly from notes the segmenter finds or loses.
+
+- **Lick practice and the sample check (scoped 2026-12-16, not built).** Lines in the book hold almost no repeated pitches (1 of 356 windows, 14 licks), so the notch check has nothing to find there. A window scores inside Tone's 0.1 s lookahead and Deep Practice decides the next cycle in the same callback; a worker replay returns 0.3–1 s later and can only correct a score after the fact.
+
+## A pitch passing through is not a pitch held (2026-12-16)
+
+- **`holdsPitch` / `PITCH_HOLD_SPAN` 0.4 st** in `splitByPitchChange`: three frames in a row on a new MIDI establish a note only if they stay within 0.4 st of each other; re-tested as each frame arrives. Slur crossings move 0.57–0.93 st over three frames, lasting notes ≤ 0.50 over their first three, other short notes ≤ 0.26 (1248 pitch changes, both corpora, five phases).
+- **`splitOnReadingGaps`**: a hole splits a sub only if the reading after the first post-hole reading is on the pitch too (Blue Note Roll-Off).
+- **Result.** Sweep list 30 → 25 (16 scored, 9 recorder). The 2026-10-03 Honeysuckle Rose (C) `it.fails` is now a passing test (4 of 5). Archive 277 × 5: 6548 → 6514 corrections, 256 fewer notes.
+- **Cost.** Sonny Stitt - Indiana's second Eb (a 0.8 st scoop over three frames) is no longer found at phase zero.
+- **Open.** `extractOnsetsFromReadings` makes an onset at any MIDI change. Two-frame played notes are still lost at some phases. `pitch-drift` (Wail) is a different thing: three frames that stay put on the neighbouring semitone.
+- **Pattern for this family.** Replace a frame count or a padded span with a measure of the property itself, and survey its distribution for a gap; a count has none.

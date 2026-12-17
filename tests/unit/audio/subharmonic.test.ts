@@ -197,6 +197,44 @@ describe('repeated octave-low attacks', () => {
 		expect(resolveRepeatedOctaveAttacks(separated)).toBe(separated);
 	});
 
+	/**
+	 * Two attacks whose lower octave sounds `low` frames, followed by the two
+	 * frames the octave stabilizer still reports low after the raw pick has
+	 * moved up, then four frames of the note.
+	 */
+	function longPair(low: number): PitchReading[] {
+		const attack = [
+			...Array.from({ length: low }, (_, k) => ({ midi: 48, raw: 48, rank: 0.8 - (0.6 * k) / (low - 1) })),
+			{ midi: 48, raw: 60 }, { midi: 48, raw: 60 },
+			...Array.from({ length: 4 }, () => ({ midi: 60, raw: 60 }))
+		] as Array<{ midi: number; raw: number; rank?: number }>;
+		return [...attack, ...attack].map(({ midi, raw, rank }, i) => ({
+			midi, midiFloat: midi + 0.2, cents: 20, rms: 0.2, clarity: 0.98, time: i / 60,
+			frequency: midiToFrequency(raw + 0.2),
+			...(rank !== undefined ? { maskedOddRank: rank } : {})
+		}));
+	}
+
+	it('times an attack by the frames its lower octave sounded, not by the two the stabilizer holds after them (2026-11-25 Climb to Five at another frame phase)', () => {
+		// Eight frames an octave low, reported for ten: 0.15 s from first to
+		// last, the limit itself, where the lower octave sounded 0.117 s.
+		const input = longPair(8);
+		expect(input[9].time - input[0].time).toBeCloseTo(0.15, 10);
+		const result = resolveRepeatedOctaveAttacks(input);
+		expect(result.map(r => r.midi)).toEqual(input.map(() => 60));
+	});
+
+	it('accepts a settle the attack detector reset the stabilizer on', () => {
+		// The four frames after each attack are warmup frames: raw passthrough.
+		const input = longPair(8).map((r) => (r.midi === 60 ? { ...r, warmup: true } : r));
+		expect(resolveRepeatedOctaveAttacks(input).map(r => r.midi)).toEqual(input.map(() => 60));
+	});
+
+	it('still leaves a lower octave that sounded 0.15 s', () => {
+		const input = longPair(10);
+		expect(resolveRepeatedOctaveAttacks(input)).toBe(input);
+	});
+
 	it('requires a masked, fading lower fundamental on both attacks', () => {
 		const audibleLow = pair();
 		delete audibleLow[7].maskedOddRank;

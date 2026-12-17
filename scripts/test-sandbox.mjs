@@ -126,9 +126,14 @@ async function main() {
 		throw new Error('A running Linux Docker engine is required; browser tests never fall back to the host. See tests/e2e/README.md for setup.');
 	}
 	const version = playwrightVersion(JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8')));
-	const snapshot = await mkdtemp(path.join(tmpdir(), 'mankunku-test-'));
+	const work = await mkdtemp(path.join(tmpdir(), 'mankunku-test-'));
+	const snapshot = path.join(work, 'snapshot');
+	await mkdir(snapshot);
 	const name = `mankunku-test-${randomUUID()}`;
 	const artifacts = path.join(root, 'test-results', 'sandbox', name);
+	// Outside the snapshot: cleanup removes the image this file names, so no file
+	// of the checkout may stand in for it.
+	const imageFile = path.join(work, 'image-id');
 	// CircleCI Smarter Testing expects these files at the paths it allocated on
 	// the caller. Give the container private paths, then copy each result back.
 	const outputs = [
@@ -171,9 +176,12 @@ async function main() {
 		// Preserve engine checks without forwarding a developer's registry credentials.
 		await writeFile(path.join(snapshot, '.npmrc'), 'engine-strict=true\n');
 		// No build context can accidentally include host dependencies or .env files.
-		const imageFile = path.join(snapshot, 'image-id');
 		if (interrupted) return interrupted;
+		// The label gives every run an image of its own. Two runs of an unchanged
+		// checkout would otherwise build one ID, and the first to finish could
+		// remove it before the second creates its container.
 		if (await execute('docker', [...dockerArgs, 'build', '--progress=plain', '--build-arg', `PLAYWRIGHT_VERSION=${version}`,
+			'--label', `mankunku-test-run=${name}`,
 			'--file', path.join(snapshot, 'scripts/test-sandbox/Dockerfile'),
 			'--iidfile', imageFile, snapshot], { signal: buildAbort.signal })) throw new Error('Sandbox image build failed.');
 		if (interrupted) return interrupted;
@@ -212,6 +220,7 @@ async function main() {
 		if (interrupted) return interrupted;
 		throw error;
 	} finally {
+		let containerGone = true;
 		if (created) {
 			await docker('stop', '--time', '5', name);
 			await mkdir(artifacts, { recursive: true });
@@ -226,9 +235,17 @@ async function main() {
 			}
 			console.log(`Sandbox artifacts: ${artifacts}`);
 			if (copyFailed) console.error(`Artifact recovery failed; container retained: ${name}`);
-			else await docker('rm', name);
+			containerGone = !copyFailed && await docker('rm', name) === 0;
 		}
-		await rm(snapshot, { recursive: true, force: true });
+		// Each run builds an untagged image that no later run reuses; the layer cache
+		// is kept apart from it. Left behind, they fill the engine's disk. Read the ID
+		// from the file, which a build interrupted at its very end has also written.
+		const image = (await readFile(imageFile, 'utf8').catch(() => '')).trim();
+		if (image && containerGone &&
+			await execute('docker', [...dockerArgs, 'image', 'rm', image], { stdio: ['ignore', 'ignore', 'inherit'] })) {
+			console.error(`Sandbox image was not removed: ${image}`);
+		}
+		await rm(work, { recursive: true, force: true });
 		process.off('SIGINT', onInt);
 		process.off('SIGTERM', onTerm);
 	}

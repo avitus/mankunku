@@ -20,6 +20,8 @@ import {
 	type PitchReading
 } from './pitch-frame';
 import { resolveRepeatedOctaveAttacks } from './repeated-octave-attacks';
+import { samePitchStretches } from './note-segmenter';
+import { findLevelNotches, type StretchNotch } from './level-notch';
 import {
 	createOnsetState,
 	processOnsetFrame
@@ -47,6 +49,13 @@ export interface ReplayResult {
 	/** Sub-threshold frames (`PitchReading.weak`) — the live detector's `getWeakReadings()`. */
 	weakReadings: PitchReading[];
 	onsets: number[];
+	/**
+	 * Notches in the horn-band level inside each stretch of one pitch, read
+	 * from the samples with no frame grid (level-notch.ts), on the readings'
+	 * clock. The segmenter's evidence for a tongued repeat on the paths that
+	 * hold the samples.
+	 */
+	notches: StretchNotch[];
 	duration: number;
 	sampleRate: number;
 }
@@ -145,10 +154,27 @@ export async function replaySamples(
 		else if (weakReading) weakReadings.push(weakReading);
 	}
 
+	const resolved = resolveRepeatedOctaveAttacks(readings);
+	// From a reading's time to the centre of its window on the samples' clock.
+	const windowCentre = ((opts.windowAnchor === 'end' ? -1 : 1) * fftSize) / sampleRate / 2;
+	const notches: StretchNotch[] = [];
+	for (const stretch of samePitchStretches(resolved, windowCentre)) {
+		for (const notch of findLevelNotches(channel, sampleRate, [stretch])) {
+			notches.push({
+				...notch,
+				time: notch.time - windowCentre,
+				// The attack detector stamps the next note's onset on the samples'
+				// clock, which runs ahead of end-stamped readings.
+				stretchEnd: stretch.end - windowCentre + Math.min(0, windowCentre)
+			});
+		}
+	}
+
 	return {
-		readings: resolveRepeatedOctaveAttacks(readings),
+		readings: resolved,
 		weakReadings,
 		onsets,
+		notches,
 		duration: totalSamples / sampleRate,
 		sampleRate
 	};

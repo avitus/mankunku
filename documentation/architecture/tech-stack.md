@@ -165,34 +165,49 @@ verify step caught it. The server-side layout the script maintains:
 ├── current -> releases/<YYYYMMDD-HHMMSS-sha7>
 ├── releases/<id>/
 │   ├── build/                      # rsynced bundle
-│   └── node_modules -> ../../shared/deps/node_modules
+│   └── node_modules -> shared/deps-trees/<tree>/node_modules   (absolute link)
 └── shared/
-    ├── deps/                       # ONE install, shared by every release
-    │   ├── node_modules/
-    │   ├── .installed-package-lock.json
-    │   └── .installed-node-version
+    ├── deps-trees/
+    │   └── <release-id>.<random>/  # ONE install, shared by releases with its lockfile
+    │       ├── node_modules/
+    │       ├── .installer.lock     # flocked while npm runs
+    │       ├── .installed-package-lock.json
+    │       └── .installed-node-version   # written last: the tree is complete
     ├── _app/immutable/             # accumulating chunk pool
     └── runtime.env                 # secrets, read by ecosystem.config.cjs
 ```
 
 `release.sh` is covered by `npm run test:deploy` (`deploy/app/release.test.sh`,
-wired into the CI `test` job). Four invariants it exists to protect, each learned
-from an incident:
+wired into the CI `test` job). The invariants it exists to protect:
 
 - **Dependencies are shared, not per-release.** `npm ci` installs 378 MB across
   ~22k files and peaks near 500 MB — enough to be OOM-killed on the 961 MB droplet of the time (4 GB since 2026-09-08),
   which happened twice on 2026-08-07/08 while the lockfile was byte-identical
-  across all three live releases. Deps now install once into `shared/deps` and are
-  symlinked into each release, keyed on **both** the lockfile and the Node version.
+  across all three live releases. Deps now install once per lockfile into
+  `shared/deps-trees/` and are symlinked into each release that ships it, keyed on
+  **both** the lockfile and the Node version.
   Node is part of the key because native bindings compile against an ABI the
   lockfile says nothing about; without it a Node upgrade would silently reuse a
   tree built for the old runtime. Both marker files are written *only after* a
-  successful install, so a killed one can never look satisfied. Tradeoff: rolling
-  `current` back gives that older release the newer dependency tree.
+  successful install, so a killed one can never look satisfied. Rolling `current`
+  back gives that release the dependencies it was deployed with.
+- **An install never touches a tree a release uses** (since 2026-12-16). Each one
+  gets a directory of its own, and a release links to it only once it is complete.
+  Before, every release linked to one `shared/deps` that `npm ci` rebuilt in place,
+  starting by deleting `node_modules`: an install that died part-way left no release
+  able to restart. The installer holds a flock on its own tree for as long as it
+  lives, so if the release shell dies and npm does not, the next deploy that needs
+  an install waits for it, within the deploy lock's budget, then fails rather than
+  run two installs at once. A deploy with nothing to install does not wait. Trees
+  no release links to are swept before an install and after the prune, so disk
+  holds one tree (about 330 MB) per distinct lockfile and Node version among the
+  retained releases, and one more while installing. The old `shared/deps` goes when
+  the last release linking to it is pruned; the first deploy of this layout installs
+  once even if nothing changed.
 - **A failed deploy removes its own staged release — unless `current` already
   points at it**, in which case that directory *is* production and deleting it
   would turn a failed deploy into an outage. Cleanup unlinks the `node_modules`
-  symlink; it never follows it into `shared/deps`. Best-effort, not guaranteed:
+  symlink; it never follows it into the shared tree. Best-effort, not guaranteed:
   the handler cannot run if the script is `SIGKILL`ed or OOM-killed — the exact
   failure that motivated shared deps — so an orphaned staged release can survive
   until a later prune.
@@ -235,8 +250,11 @@ was upgraded.
 
 Three things keep the old version in memory until they next restart: the PM2 daemon,
 `pm2-logrotate`, and `mankunku-pilot.service`, which runs the same `/usr/local/bin/node`.
-The first deploy after an upgrade reinstalls `shared/deps`, because its marker names the
-old version.
+The first deploy after an upgrade installs a new dependency tree, because the markers of
+the existing ones name the old version. Releases from before the upgrade keep the tree the
+old version installed. Every native module in the production lockfile is a Node-API
+prebuild, which does not depend on the Node version, so rolling back to one still works;
+check that again before adding a module that compiles at install time.
 
 Runtime secrets are not baked into the bundle: `ecosystem.config.cjs` reads
 `shared/runtime.env` (git-ignored, `chmod 600`, one `KEY=VALUE` per line) into

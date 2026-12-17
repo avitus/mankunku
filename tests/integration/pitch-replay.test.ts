@@ -3804,21 +3804,23 @@ describe('pitch replay regression: Honeysuckle Rose — a cracked attack shifted
 	});
 
 	/**
-	 * The recording's own segmentation adds a stray the aligner does NOT see
-	 * through: the G→F slur reads as a 50 ms F# (66 @0.426) a semitone from
-	 * the F, so pairing it into the F's slot costs 0.5, and the F and A after
-	 * it are stamped 0.16 s and 0.14 s behind their slots (the sliver ate the
-	 * F's head, the A's onset is its crescendo). With the delay removed the
-	 * shifted pairing costs ~3.1 against ~3.8 for the notes, and the take
-	 * reads 2 of 5 here where the saved live notes (no sliver) read 4. A
-	 * semitone sliver at a note's slot is the stray this change does not
-	 * cover; it is a segmentation question (the slur's glide frames), pinned
-	 * until that is addressed.
+	 * Until 2026-12-16 the recording's own segmentation added a stray the
+	 * aligner did not see through: the G→F slur read as a 50 ms F# (66 @0.426)
+	 * a semitone from the F, so pairing it into the F's slot cost 0.5, and
+	 * with the F and A stamped 0.16 s and 0.14 s behind their slots the
+	 * shifted pairing was the cheaper one. The take read 2 of 5 here where the
+	 * saved live notes (no sliver) read 4, and this test was an `it.fails`
+	 * for two months ("a segmentation question, the slur's glide frames").
+	 *
+	 * The F# is the slur crossing a semitone in three frames (66.30 · 65.97 ·
+	 * 65.53), a pitch passing through. Three frames on one MIDI no longer
+	 * establish a note unless they stay within `PITCH_HOLD_SPAN` of each
+	 * other, and at every frame phase the take now reads the four notes
+	 * played.
 	 */
-	it.fails("concert C replayed: the pairing holds on the recording's own segmentation (a 50 ms F# from the slur sits in the F's slot)", async () => {
+	it("concert C replayed: G, F, A and E, with the C missed (the F# the slur passes through is not a note)", async () => {
 		const { detected, score } = await replayTake(TAKES.C);
-		expect(detected.map((n) => n.midi)).toEqual([67, 66, 65, 57, 64]);
-		expect(detected[1].duration).toBeLessThan(0.06);
+		expect(detected.map((n) => n.midi)).toEqual([67, 65, 57, 64]);
 		expect(score.notesHit).toBe(4);
 		expect(rowFor(score, 60).missed).toBe(true);
 	});

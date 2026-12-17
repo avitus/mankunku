@@ -1,23 +1,34 @@
 import {
 	fitRoom,
+	joinSamples,
 	learnRoomSession,
+	prepareOpening,
 	validateRoom,
 	verifyRoom,
 	type RoomFilter,
+	type RoomOpening,
 	type RoomSession,
 	type RoomSamples
 } from './room-filter';
 
-self.onmessage = ({ data }: MessageEvent<RoomSamples & { filter?: RoomFilter; session?: RoomSession; learnOffset?: number; retryClosing?: boolean; callerRetainedAudio?: boolean }>): void => {
+/** The first half of a Listen capture and the work done on it while the rest is recorded. */
+let opening: { samples: RoomSamples; work: RoomOpening } | undefined;
+
+self.onmessage = ({ data }: MessageEvent<RoomSamples & { filter?: RoomFilter; session?: RoomSession; learnOffset?: number; opening?: boolean; retryClosing?: boolean; callerRetainedAudio?: boolean }>): void => {
 	try {
 		if (data.filter) {
 			if (data.learnOffset !== undefined) {
 				self.postMessage({ session: learnRoomSession(data, data.filter, data.learnOffset, data.session) });
 				return;
 			}
-			const result = verifyRoom(data, data.filter, data.session, data.retryClosing);
+			if (data.opening) {
+				opening = { samples: data, work: prepareOpening(data, data.filter, data.session) };
+				return;
+			}
+			const samples = opening ? joinSamples(opening.samples, data) : data;
+			const result = verifyRoom(samples, data.filter, data.session, data.retryClosing, opening?.work);
 			if (!data.callerRetainedAudio && result.check?.accepted) {
-				const { mic, left, right, rate } = data;
+				const { mic, left, right, rate } = samples;
 				self.postMessage({ ...result, samples: { mic, left, right, rate } },
 					{ transfer: [mic.buffer, left.buffer, right.buffer] });
 			} else self.postMessage(result);
