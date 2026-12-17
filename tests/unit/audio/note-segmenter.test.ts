@@ -239,6 +239,16 @@ describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
 		expect(notes[1].onsetTime).toBeCloseTo(10 / 60);
 	});
 
+	it('keeps a short note two octaves from its neighbour that its own frames read', () => {
+		// Six frames, 0.1 s, all picked where they are reported: played, not a
+		// mis-pick. Slurred up, with an attack at the leap, and slurred down.
+		const up = frames([...run(48, 6), ...run(72, 18)]);
+		expect(segmentNotes(up, [0], 24 / 60, undefined, undefined, undefined, [0], [], []).map((n) => n.midi)).toEqual([48, 72]);
+		expect(segmentNotes(up, [0, 0.1], 24 / 60).map((n) => n.midi)).toEqual([48, 72]);
+		const down = frames([...run(72, 18), ...run(48, 6)]);
+		expect(segmentNotes(down, [0], 24 / 60, undefined, undefined, undefined, [0], [], []).map((n) => n.midi)).toEqual([72, 48]);
+	});
+
 	it('still keeps a note two octaves down that lasts', () => {
 		const readings = frames([...run(61, 10), ...run(42, 12), ...run(66, 12)]);
 		const notes = segmentNotes(readings, [0], readings.length / 60, undefined, undefined, undefined, [0], [], []);
@@ -2003,6 +2013,24 @@ describe('findReArticulations: a tongue read from the samples', () => {
 
 	it('does not take the next note\'s onset, past the end of the stretch, for the same tongue', () => {
 		expect(findReArticulations(held(), [0.1, 0.85], undefined, undefined, [notch({ stretchEnd: 0.8 })])).toEqual([0.7]);
+	});
+
+	it('gives each of two close tongues a boundary of its own', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.68 })]))
+			.toEqual([0.6, 0.68]);
+	});
+
+	it('reads two dips closer than any two tongues as one', () => {
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.64 })]))
+			.toEqual([0.6]);
+		// Nor does the second dip take the onset the tongue already has.
+		expect(findReArticulations(held(), [0.1, 0.65], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.64 })]))
+			.toEqual([0.65]);
+	});
+
+	it('gives a baseline onset to the nearer of two tongues, and to one only', () => {
+		expect(findReArticulations(held(), [0.1, 0.78], undefined, undefined, [notch({ time: 0.6 }), notch({ time: 0.75 })]))
+			.toEqual([0.6, 0.78]);
 	});
 
 	it('splits the note there: two notes where the frames alone gave one', () => {

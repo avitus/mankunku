@@ -470,13 +470,18 @@ done
 (( $(count_trees) <= linked_before + 1 )) \
     || fail "failed deploys stacked up trees: $(count_trees) on disk, ${linked_before} linked"
 ok "failed deploys do not stack up dependency trees"
-: > "$CALLS"
-stage_release "20260122-000004-aaa2222" "2.VVVVVVV.js" "deps-fails-late-3"
-NPM_STUB_CALLS="$CALLS" bash "$RELEASE_SH" "20260122-000004-aaa2222" >/dev/null 2>&1 || true
-[[ ! -s "$CALLS" ]] || fail "a retry reinstalled a tree the failed deploy had finished"
-ok "a retry reuses the tree a failed deploy finished installing"
 rmdir "${MANKUNKU_ROOT}/current"
 ln -sfn "$PREV_CURRENT" "${MANKUNKU_ROOT}/current"
+# The retry has to go live on that tree: a retry that failed before it reached
+# npm would leave the call log just as empty.
+: > "$CALLS"
+ID22="20260122-000004-aaa2222"
+stage_release "$ID22" "2.VVVVVVV.js" "deps-fails-late-3"
+NPM_STUB_CALLS="$CALLS" bash "$RELEASE_SH" "$ID22" >/dev/null || fail "the retry of a late failure failed"
+[[ "$(readlink "${MANKUNKU_ROOT}/current")" == "releases/${ID22}" ]] || fail "the retry did not go live"
+has_deps "$ID22" "deps-fails-late-3" || fail "the retry has no whole dependency tree"
+[[ ! -s "$CALLS" ]] || fail "a retry reinstalled a tree the failed deploy had finished"
+ok "a retry reuses the tree a failed deploy finished installing"
 
 # --- Post-restart smoke check ---
 # `pm2 start` returns 0 the moment the process is SPAWNED. Without a check, an
@@ -736,6 +741,27 @@ if command -v flock >/dev/null 2>&1; then
     [[ "$(cat "${MANKUNKU_ROOT}/releases/${LIVE_ID}/node_modules/.stub-complete")" == "$live_payload" ]] \
         || fail "the previous release's dependencies changed"
     ok "the previous release keeps its tree through a dead deploy and its retry"
+
+    # An installer that outlives its shell must be covered by one lock or the
+    # other at every instant, or the next deploy sees nobody at work. So when it
+    # takes its tree's lock (`flock 8`) it must still hold the deploy lock, fd 9.
+    LOCK_BIN="${WORK}/lock-bin"
+    LOCK_LOG="${WORK}/lock-handover.log"
+    mkdir -p "$LOCK_BIN"
+    cat > "${LOCK_BIN}/flock" <<EOF
+#!/bin/sh
+if [ "\$*" = 8 ]; then
+    if [ -e /proc/self/fd/9 ]; then echo held; else echo dropped; fi >> "$LOCK_LOG"
+fi
+exec "$(command -v flock)" "\$@"
+EOF
+    chmod +x "${LOCK_BIN}/flock"
+    ID28="20260128-000000-aaa2828"
+    stage_release "$ID28" "2.1111111.js" "deps-lock-handover"
+    PATH="${LOCK_BIN}:${PATH}" bash "$RELEASE_SH" "$ID28" >/dev/null || fail "lock-handover deploy failed"
+    [[ "$(cat "$LOCK_LOG" 2>/dev/null)" == held ]] \
+        || fail "the installer let go of the deploy lock before it held its tree's lock"
+    ok "an installer holds the deploy lock until it holds its own"
 
     # Shell and installer both gone (a reboot): nothing was there to clean up.
     ID26="20260126-000000-aaa2626"

@@ -9,7 +9,7 @@ afterEach(() => directories.splice(0).forEach((directory) => rmSync(directory, {
 
 /** Exercise the real runner against a fake Docker daemon in a throwaway Git checkout. */
 function fixture(exitCode: number, { copyFailure = false, junit = false, missingEngine = false,
-	failing = '', interruptBuild = false } = {}) {
+	failing = '', interruptBuild = false, imageIdInCheckout = false } = {}) {
 	const root = mkdtempSync(path.join(tmpdir(), 'sandbox-lifecycle-'));
 	directories.push(root);
 	mkdirSync(path.join(root, 'scripts'), { recursive: true });
@@ -22,6 +22,7 @@ function fixture(exitCode: number, { copyFailure = false, junit = false, missing
 	writeFileSync(path.join(root, 'deleted.txt'), 'Deleted before the run');
 	writeFileSync(path.join(root, '.env.test'), 'PRIVATE_TOKEN=never-copy');
 	writeFileSync(path.join(root, '.npmrc'), '//registry.npmjs.org/:_authToken=never-copy');
+	if (imageIdInCheckout) writeFileSync(path.join(root, 'image-id'), 'sha256:another-run');
 	spawnSync('git', ['init', '-q'], { cwd: root });
 	spawnSync('git', ['add', '.'], { cwd: root });
 	rmSync(path.join(root, 'deleted.txt'));
@@ -111,6 +112,10 @@ describe('Sandbox lifecycle', () => {
 		const { result, calls } = fixture(0, { failing: 'build' });
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain('Sandbox image build failed.');
+		expect(calls.map((args) => args[0])).toEqual(['info', 'build']);
+	});
+	it('never takes a file of the checkout for the ID of an image it built', () => {
+		const { calls } = fixture(0, { failing: 'build', imageIdInCheckout: true });
 		expect(calls.map((args) => args[0])).toEqual(['info', 'build']);
 	});
 	it('keeps the image while its container could not be removed', () => {

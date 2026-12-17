@@ -147,7 +147,8 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 			clear = 0;
 		} else {
 			if (rms < PLAYED_RMS) return;
-			clear = onCeiling ? Math.max(0, clear - blockSeconds / CEILING_OFF_SHARE) : clear + blockSeconds;
+			// On the peak alone: a block can reach the ceiling without being loud.
+			clear = blockPeak >= CEILING_PEAK ? Math.max(0, clear - blockSeconds / CEILING_OFF_SHARE) : clear + blockSeconds;
 			if (clear < CEILING_CLEAR_SECONDS) return;
 			atLimit = false;
 			// Or what was remembered from before would turn it straight back on.

@@ -327,13 +327,14 @@ else
     # npm inherits fd 8 instead, on purpose: a lock on this one tree, opened in
     # the subshell so that this shell never holds it. It says "still being
     # installed" for as long as the installer lives, and nobody asks once the
-    # tree is complete.
+    # tree is complete. Taken BEFORE fd 9 is closed: an installer whose shell
+    # dies in between would hold neither lock, and look like nobody at work.
     (
-        exec 9>&-
         if [[ -n "$HAVE_FLOCK" ]]; then
             exec 8>"${DEPS_ATTEMPT}/.installer.lock"
             flock 8
         fi
+        exec 9>&-
         cd "$DEPS_ATTEMPT"
         npm ci --omit=dev
     )

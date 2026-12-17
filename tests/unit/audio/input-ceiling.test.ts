@@ -120,6 +120,20 @@ describe('createCeilingMonitor', () => {
 		}
 	});
 
+	it('is not cleared by playing whose peaks still reach the ceiling, however low its level', () => {
+		// Blocks that hold one peak at full scale over a soft tone: above the
+		// level that counts as playing, under the one that counts as loud.
+		const spiky = tone(CEILING_CLEAR_SECONDS * 2, 0.14);
+		for (let i = 0; i < spiky.length; i += 80) spiky[i] = 0.99;
+		const rms = Math.sqrt(spiky.reduce((sum, v) => sum + v * v, 0) / spiky.length);
+		expect(rms).toBeGreaterThan(PLAYED_RMS);
+		expect(rms).toBeLessThan(LOUD_RMS);
+		const monitor = createCeilingMonitor(SR);
+		monitor.push(tone(2, 0.99));
+		monitor.push(spiky);
+		expect(monitor.state().atLimit).toBe(true);
+	});
+
 	it('comes back when the player is at the limit again', () => {
 		const monitor = createCeilingMonitor(SR);
 		monitor.push(tone(20, 0.99));

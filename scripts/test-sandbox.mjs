@@ -126,10 +126,14 @@ async function main() {
 		throw new Error('A running Linux Docker engine is required; browser tests never fall back to the host. See tests/e2e/README.md for setup.');
 	}
 	const version = playwrightVersion(JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8')));
-	const snapshot = await mkdtemp(path.join(tmpdir(), 'mankunku-test-'));
+	const work = await mkdtemp(path.join(tmpdir(), 'mankunku-test-'));
+	const snapshot = path.join(work, 'snapshot');
+	await mkdir(snapshot);
 	const name = `mankunku-test-${randomUUID()}`;
 	const artifacts = path.join(root, 'test-results', 'sandbox', name);
-	const imageFile = path.join(snapshot, 'image-id');
+	// Outside the snapshot: cleanup removes the image this file names, so no file
+	// of the checkout may stand in for it.
+	const imageFile = path.join(work, 'image-id');
 	// CircleCI Smarter Testing expects these files at the paths it allocated on
 	// the caller. Give the container private paths, then copy each result back.
 	const outputs = [
@@ -241,7 +245,7 @@ async function main() {
 			await execute('docker', [...dockerArgs, 'image', 'rm', image], { stdio: ['ignore', 'ignore', 'inherit'] })) {
 			console.error(`Sandbox image was not removed: ${image}`);
 		}
-		await rm(snapshot, { recursive: true, force: true });
+		await rm(work, { recursive: true, force: true });
 		process.off('SIGINT', onInt);
 		process.off('SIGTERM', onTerm);
 	}

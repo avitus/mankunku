@@ -251,10 +251,11 @@ export function segmentNotes(
 	for (let k = notes.length - 2; k >= 0; k--) {
 		const cur = notes[k];
 		const next = notes[k + 1];
-		if (!isOctaveArtifactInterval(cur.midi, next.midi) || cur.duration >= next.duration) continue;
+		if (cur.duration >= next.duration) continue;
 		const end = cur.onsetTime + cur.duration;
-		const first = readings.find((r) => r.time >= cur.onsetTime && r.time < end);
-		const sounded = first ? Math.min(cur.duration, end - first.time) : cur.duration;
+		const own = readings.filter((r) => r.time >= cur.onsetTime && r.time < end);
+		if (!isOctaveArtifactInterval(cur.midi, next.midi, own)) continue;
+		const sounded = own.length > 0 ? Math.min(cur.duration, end - own[0].time) : cur.duration;
 		if (sounded < MIN_DURABLE_SUB_DURATION) notes.splice(k, 1);
 	}
 
@@ -945,10 +946,14 @@ const MIN_DURABLE_SUB_DURATION = 0.15;
  * Tones starts its last F#4 with one frame of F#2, which the octave
  * stabilizer holds for two more, and at two frame phases of five those three
  * frames were a 50 ms note of their own because the fold asked exactly 12.
+ *
+ * Two octaves count only while the fragment's own `frames` do not bear it out:
+ * fewer than OCTAVE_CONFIRM_FRAMES of them picked its pitch (one, in that
+ * F#2). A short note that its frames read is a leap, and stays.
  */
-function isOctaveArtifactInterval(a: number, b: number): boolean {
-	const interval = Math.abs(a - b);
-	return interval === 12 || interval === 24;
+function isOctaveArtifactInterval(fragment: number, neighbour: number, frames: PitchReading[]): boolean {
+	const interval = Math.abs(fragment - neighbour);
+	return interval === 12 || (interval === 24 && rawMidiMatchCount(frames, fragment) < OCTAVE_CONFIRM_FRAMES);
 }
 
 interface SubSegment {
@@ -1504,7 +1509,7 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 
 		if (
 			next &&
-			isOctaveArtifactInterval(cur.primaryMidi, next.primaryMidi) &&
+			isOctaveArtifactInterval(cur.primaryMidi, next.primaryMidi, cur.readings) &&
 			((next.end - next.start > curDuration &&
 				(isShort || rawMidiMatchFraction(cur.readings, next.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH)) ||
 				isUnconfirmedOctaveCrack(cur, next))
@@ -1519,7 +1524,7 @@ function collapseOctaveArtifacts(subs: SubSegment[]): SubSegment[] {
 		}
 		if (
 			last &&
-			isOctaveArtifactInterval(cur.primaryMidi, last.primaryMidi) &&
+			isOctaveArtifactInterval(cur.primaryMidi, last.primaryMidi, cur.readings) &&
 			last.end - last.start > curDuration &&
 			(isShort || rawMidiMatchFraction(cur.readings, last.primaryMidi) >= OCTAVE_ARTIFACT_RAW_MATCH) &&
 			// Never into an octave the stabilizer did not confirm: that sub is an
@@ -3127,6 +3132,11 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  * it is a baseline onset the notch vouches for it as an attack, as
  * `hasBandStopAtOnset` does, so a click's onset on the same instant is not
  * merged away. With no onset there, the notch is the boundary.
+ *
+ * Two tongues can fall inside one such window, so a baseline onset goes to the
+ * nearest notch and to that one only, and a boundary one notch made never
+ * answers for another. Two dips within RE_ARTICULATION_MIN_INTERVAL are one
+ * tongue, as in every frame tier.
  */
 const NOTCH_SAME_TONGUE_BEFORE = 0.1;
 const NOTCH_SAME_TONGUE_AFTER = 0.2;
@@ -3250,16 +3260,24 @@ export function findReArticulations(
 	// Sample-level notches — see the NOTCH_SAME_TONGUE_* block comment. After
 	// every frame tier, so a tongue a tier already marked keeps the tier's time.
 	if (notches) {
+		/** Whether a boundary at `t` was made by the tongue this notch shows. */
+		const sameTongue = (notch: StretchNotch, t: number): boolean =>
+			t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
+			t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
+		const tongues: StretchNotch[] = [];
 		for (const notch of notches) {
-			if (!isTonguedNotch(notch)) continue;
-			/** Whether a boundary at `t` was made by the tongue this notch shows. */
-			const sameTongue = (t: number) =>
-				t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
-				t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
-			if (onsets.some(sameTongue)) continue;
-			const boundary = sortedBase.find(sameTongue);
-			onsets.push(boundary ?? notch.time);
+			if (!isTonguedNotch(notch) || onsets.some((t) => sameTongue(notch, t))) continue;
+			if (tongues.some((o) => Math.abs(o.time - notch.time) <= RE_ARTICULATION_MIN_INTERVAL)) continue;
+			tongues.push(notch);
 		}
+		const vouched = new Map<StretchNotch, number>();
+		for (const t of sortedBase) {
+			const [nearest] = tongues
+				.filter((n) => sameTongue(n, t))
+				.sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t));
+			if (nearest && !vouched.has(nearest)) vouched.set(nearest, t);
+		}
+		onsets.push(...tongues.map((n) => vouched.get(n) ?? n.time));
 	}
 
 	// Articulation onsets that coincide with an existing baseline onset (within
