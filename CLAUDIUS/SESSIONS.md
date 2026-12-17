@@ -6824,3 +6824,15 @@ Andy picked the wrong-octave fragments, then: "Fix the repeated notes in an adja
 - **Result.** Root Frame, Climb to Five (2026-11-25) and Chromatic Below Chord Tones read alike at five phases and left the list. Climb Through the Blue no longer loses its D at 294. 33 entries remain. On/off survey, 3120 replays: only the intended takes move.
 - **Left open.** Honeysuckle Rose (G)'s first note (voted D3 at phase zero, D4 elsewhere), and the twelfth-up fragment in Up to the Seventh (2026-10-24).
 - **Verified in the sandbox** on the commit rebased onto dev (three recorder commits had landed): 680 files, 10626 passed, 41 expected failures; svelte-check clean.
+
+## 2026-12-16 — The microphone warning that never cleared
+
+Andy: "If I step back and play a bit softer, will the message disappear if the problem is resolved. During my ear training session today it was on the whole time even after I took corrective measures."
+
+- **It was a bug.** The notice went off when the share of time on the ceiling faded under 3%, and that share moved only while the playing was over −11 dBFS. Softer playing did not count, so doing what the message says froze the count.
+- **Reproduced on four recorded takes that reach the limit.** Played 9 dB softer or more, never cleared in 300 takes. At 3 dB softer, 14 to 26 takes, 55 to 109 s.
+- **Fix.** Once on, it clears after 5 s of playing at or over −25 dBFS that leaves the ceiling alone; each second on the ceiling undoes 33. What turns it on is unchanged. The same four takes clear in three (12 to 13 s); the softest one needs four to six from 9 dB down. Unchanged playing never clears it.
+- **Where −25 comes from.** In the 17 takes since November nothing in the lead-in (room, band, click) reaches it for a single 4 ms block, and the playing sits above it nearly all the time.
+- **Tests first**, six red.
+- **Not known.** Which level Andy was playing at today; nothing from the session was read.
+- **Verified in the sandbox.** 680 files, 10638 passed, 41 expected failures; svelte-check clean; the eight microphone-meter browser tests in Chromium. WebKit not run here.

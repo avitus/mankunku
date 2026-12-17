@@ -3642,3 +3642,9 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The four fixes are all the same kind of fault and it is worth naming: a rule with a line (150 ms, exactly 12 semitones, a strict greater-than) whose inputs are measured in a way that moves with the frame grid (a span from a padded onset, a reported run two frames longer than the raw one). None of them needed a new threshold. They needed the measure to be about the sound and not about where a frame or an onset happened to be stamped.
 - The pin from 2026-09-16 did its job. I wanted the tie to go the other way, the test said someone had decided otherwise, and when I pushed through anyway the result was worse than the fault. A boundary pin is a record of a decision and I should have read it as one before changing the comparison.
 - `haveAttackEvidence` is a switch for the whole take: one articulation onset anywhere and every unsupported same-pitch boundary is merged; none, and none is. I found it while tracing Blue Step Down. It belongs to the repeat work and I passed it on, but it is the kind of thing nobody would design on purpose.
+
+## 2026-12-16 — A warning that could not hear you obey it
+
+- The notice asked for less level and then counted only high level as evidence. Every test I had for "lets go" backed off by 4 dB, to a tone still over the loud line, for forty seconds. The test described the mechanism (four time constants) and not the player (steps back, plays three phrases, looks up).
+- The documentation said "about half a minute of playing with room above". That was true of the arithmetic and no one had converted it to takes: half a minute of LOUD time is fifteen phrases. A time constant on a conditional clock should be quoted in what the user does.
+- On and off are different questions. On asks "is this a pattern or one accent", which wants memory. Off asks "has it stopped", which wants recent evidence and nothing from before.

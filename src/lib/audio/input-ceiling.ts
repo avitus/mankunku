@@ -18,37 +18,60 @@
  * take at a time over 300 tenor takes, 0.3 s on the ceiling and a tenth of
  * the loud time flags 11 of 73 and 33 of 110 on the two affected days and
  * none on the clean day, where no take holds even 50 ms there.
+ *
+ * Turning OFF is a separate measure (2026-12-16). It used to wait for the
+ * share to fade under 3%, counted over loud playing only, so a player who
+ * stepped back or played softer fell under `LOUD_RMS` and froze the count:
+ * 9 dB down the notice never cleared, and at 3 dB down it took 14 to 26 takes.
+ * Now it clears after `CEILING_CLEAR_SECONDS` of playing at any level above
+ * the room (`PLAYED_RMS`) with the ceiling left alone.
  */
 
 /** A block peaking at or above this is on the ceiling: within 1 dB of full scale. */
 export const CEILING_PEAK = 10 ** (-1 / 20);
 /** A block at or above this level is playing, not room (about −11 dBFS). */
 export const LOUD_RMS = 9000 / 32768;
+/**
+ * While the notice is on, a block at or above this is playing too (−25 dBFS).
+ * A player who does as the notice says falls under `LOUD_RMS`, and that
+ * playing is the evidence that clears it. Over the microphone takes in the
+ * corpus nothing before the first note reaches it (the room, the band and the
+ * click) and 85% or more of the time over −35 dBFS does.
+ */
+export const PLAYED_RMS = 10 ** (-25 / 20);
 /** Block length; long enough to hold a crest of any note down to 250 Hz. */
 export const CEILING_BLOCK_SECONDS = 0.004;
 /**
  * How much loud playing the monitor remembers, as a time constant. Quiet
- * time does not count, so a rest forgets nothing. Backing off clears the
- * notice after roughly three of these.
+ * time does not count, so a rest forgets nothing. It decides when the notice
+ * comes on; `CEILING_CLEAR_SECONDS` decides when it goes.
  */
 export const CEILING_MEMORY_SECONDS = 10;
 /** The notice needs this long on the ceiling: one loud attack is not it. */
 export const CEILING_ON_SECONDS = 0.3;
 /** ...and this share of the remembered loud time. */
 export const CEILING_ON_SHARE = 0.1;
-/** Once on, it stays until the share falls under this. */
+/**
+ * Once on, the notice clears after this much playing clear of the ceiling:
+ * about three ear-training takes.
+ */
+export const CEILING_CLEAR_SECONDS = 5;
+/**
+ * ...and playing that spends more than this share of its time on the ceiling
+ * never clears it: each second there undoes 1/0.03 = 33 clear ones.
+ */
 export const CEILING_OFF_SHARE = 0.03;
 /** How fast the live level falls back once the sound stops, for the meter. */
 export const LEVEL_FALL_DB_PER_SECOND = 36;
 
 export interface InputCeiling {
-	/** The notice: on at `CEILING_ON_*`, held until `CEILING_OFF_SHARE`. */
+	/** The notice: on at `CEILING_ON_*`, off after `CEILING_CLEAR_SECONDS` clear of the ceiling. */
 	atLimit: boolean;
 	/** Share of the remembered loud time spent on the ceiling, 0–1. */
 	share: number;
 	/** Remembered loud time, seconds (fades with `CEILING_MEMORY_SECONDS`). */
 	loudSeconds: number;
-	/** Remembered time on the ceiling, seconds. */
+	/** Remembered time on the ceiling, seconds; forgotten when the notice clears. */
 	ceilingSeconds: number;
 }
 
@@ -84,6 +107,8 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 	let loud = 0;
 	let ceiling = 0;
 	let atLimit = false;
+	/** While at the limit: playing heard clear of the ceiling, seconds. */
+	let clear = 0;
 	// The block being filled across calls.
 	let filled = 0;
 	let sumSquares = 0;
@@ -99,7 +124,8 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 
 	/**
 	 * Close the filled block: move the level, add the block to the decaying loud
-	 * and ceiling totals when it is loud enough, and report a change of verdict.
+	 * and ceiling totals when it is loud enough, count playing clear of the
+	 * ceiling while the notice is on, and report a change of verdict.
 	 */
 	function closeBlock(): void {
 		const rms = Math.sqrt(sumSquares / blockSize);
@@ -109,15 +135,25 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 		filled = 0;
 		sumSquares = 0;
 		peak = 0;
-		if (rms < LOUD_RMS) return;
-		loud = loud * keep + blockSeconds;
-		ceiling = ceiling * keep + (blockPeak >= CEILING_PEAK ? blockSeconds : 0);
-		const share = ceiling / loud;
-		const next = atLimit ? share >= CEILING_OFF_SHARE : ceiling >= CEILING_ON_SECONDS && share >= CEILING_ON_SHARE;
-		if (next !== atLimit) {
-			atLimit = next;
-			onChange?.(state());
+		const isLoud = rms >= LOUD_RMS;
+		const onCeiling = isLoud && blockPeak >= CEILING_PEAK;
+		if (isLoud) {
+			loud = loud * keep + blockSeconds;
+			ceiling = ceiling * keep + (onCeiling ? blockSeconds : 0);
 		}
+		if (!atLimit) {
+			if (ceiling < CEILING_ON_SECONDS || ceiling / loud < CEILING_ON_SHARE) return;
+			atLimit = true;
+			clear = 0;
+		} else {
+			if (rms < PLAYED_RMS) return;
+			clear = onCeiling ? Math.max(0, clear - blockSeconds / CEILING_OFF_SHARE) : clear + blockSeconds;
+			if (clear < CEILING_CLEAR_SECONDS) return;
+			atLimit = false;
+			// Or what was remembered from before would turn it straight back on.
+			ceiling = 0;
+		}
+		onChange?.(state());
 	}
 
 	return {
@@ -138,6 +174,7 @@ export function createCeilingMonitor(sampleRate: number, onChange?: (state: Inpu
 		reset() {
 			loud = 0;
 			ceiling = 0;
+			clear = 0;
 			level = 0;
 			seen = 0;
 			filled = 0;
