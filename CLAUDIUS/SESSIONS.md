@@ -6890,3 +6890,15 @@ Andy chose the three-snapshot rule.
 - **Archive.** 277 takes × five phases on the host: 256 fewer notes, 6548 → 6514 corrections, 19 better, 9 worse.
 - **Cost, stated.** Sonny Stitt's second Eb scooped 0.8 st in three frames and is no longer found at phase zero (it never was at the others). The baseline's edit count for that take did not change.
 - **Not done.** `extractOnsetsFromReadings` still starts a segment at any change of MIDI. The short played notes at two frames (Locrian, Basis of Everything) are untouched: this rule removes notes that are not there and does not find notes that are.
+
+## 2026-12-17 — Release PR #330: dev to main
+
+Andy: "Open a PR from dev to main, handle every review comment, merge to main when done."
+
+- **Before the review.** Docstrings for 13 files (`85a384c0`), then a draft PR so CircleCI ran first.
+- **Four review rounds.** Six threads and one note with no thread, all fixed: the installer takes its tree lock before it lets go of the deploy lock; a retry after a late failure is tested through to live; the microphone notice counts only blocks at the ceiling against clearing; a two-octave fold needs an octave the detector never confirmed; two close tongues each get a boundary; the power-cut test checks the release that is live; the sandbox keeps its image id outside the snapshot. Each behaviour fix had a red test first, except the retry, which passed on the old script: the old test was weak and the code was right.
+- **The one I nearly missed.** CodeRabbit answered inside a thread I had already resolved: an onset that `hasBandStopAtOnset` vouches for still hid every notch near it. The status script counts unresolved threads, so it said nothing was open. Found by reading the difference between two dumps of all comments. Fixed in `853cb6bb`.
+- **Declined.** Two notes about the first deploy over the old dependency layout (an incomplete old tree; a surviving old installer). Checked against production just before the merge: the last old-layout deploy had succeeded, its release was serving, and nothing was running on main. CodeRabbit kept them open and raised its risk label to Moderate.
+- **My choice, not Andy's.** Two dips within 60 ms count as one tongue. CodeRabbit saved it as a learning under his name; the thread now says whose it is.
+- **Verified.** Sandbox on the final tree: 681 files, 10691 passed, 40 expected failures; svelte-check clean; no corpus recording moved at any frame phase. CI on the final head green, with the full real-time run (80 nodes, Chromium and WebKit).
+- **Merged** as `7988a039`.
