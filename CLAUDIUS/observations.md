@@ -3716,3 +3716,16 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - 39 upper-band notches in 79 recordings and nearly every one on a known tongue: that band is the cleanest single tongue signal I have seen in this corpus. Worth asking whether the live path could afford it.
 - Then the archive: 8 of 277 takes hold the same notch where the lick has one note. I wrote the "unchanged" figure into the docs before the run finished, for the second time in two days, and for the second time it was wrong. The habit to break is writing a result I expect.
 - My vibrato theory lasted one measurement. What is left is less comfortable and probably true: the detector found what it was built to find, and the player does that sometimes without meaning a new note. Whether a touch of the tongue is a note is not in the audio. It is in what the audio is for. Scoring against a line can take it; transcription cannot.
+
+## 2026-12-18 — A vote samples; it does not know
+
+- Five streams a fifth of a hop apart are five samples of one function of phase. They agree with any other five only when the event is clearly on or clearly off. I had the arithmetic (under 40% or over 60%) before the run and still needed the off-grid test to believe it: Sixth–Octave Lift reads one way at all five voted phases and the other way at all five between.
+- The sweep would have told me the vote was perfect. Its phases are the voters. A check built from the same samples as the thing it checks is a mirror.
+- Majority has a price that union and unanimity each avoid in one direction. The shape check's four-of-five split on a held note is now permanent. I think that is the right trade (a real tongue found at four of five is now always found), but the trade is symmetric and I should say so each time.
+- Choosing a whole stream instead of editing one felt wasteful when I first wrote it. It is what makes the thing safe: every guard in the segmenter reads frames near an onset, and an onset from elsewhere is a foreign object.
+
+## 2026-12-18 — "The longest" is a choice
+
+- A function that returns the best candidate hides every case where the best is refused for reasons the second-best does not share. The ghost pass had exactly one candidate per hole for three months and nobody (me) asked what else was in the hole.
+- The same lick, two days apart, a minor third apart, lost a different note each time for a different reason. That line sits where this detector is weakest: fast, slurred, crossing into the bottom of the horn at low level. It is worth keeping every take of it.
+- Disjointness was the design decision, not iteration. Iterating over sub-plateaus would have rebuilt the two-frame-plateau mistake I measured and dropped yesterday.

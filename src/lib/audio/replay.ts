@@ -17,7 +17,8 @@ import {
 	createOctaveStabilizer,
 	detectFrame,
 	type FrameOptions,
-	type PitchReading
+	type PitchReading,
+	type ReadingStream
 } from './pitch-frame';
 import { resolveRepeatedOctaveAttacks } from './repeated-octave-attacks';
 import { samePitchStretches } from './note-segmenter';
@@ -42,6 +43,13 @@ export interface ReplayOptions {
 	maxFrequency?: number;
 	/** The played instrument's harmonic-lock bands (`harmonicLockBandsFor`). */
 	lockBands?: FrameOptions['lockBands'];
+	/**
+	 * How many frame phases to read the take at, the first sample's included
+	 * (default 1). The others start evenly spaced fractions of a hop later and
+	 * come back as `ReplayResult.alternates`, for the segmenter's vote
+	 * (phase-vote.ts). Each is one more pass of the pitch detector.
+	 */
+	votePhases?: number;
 }
 
 export interface ReplayResult {
@@ -56,6 +64,11 @@ export interface ReplayResult {
 	 * hold the samples.
 	 */
 	notches: StretchNotch[];
+	/**
+	 * The take read at the other frame phases, on the same clock; present
+	 * when `votePhases` asked for more than one.
+	 */
+	alternates?: ReadingStream[];
 	duration: number;
 	sampleRate: number;
 }
@@ -107,8 +120,6 @@ export async function replaySamples(
 	const hopSize = opts.hopSize ?? Math.max(1, Math.round(sampleRate / 60));
 
 	const detector = Pitchy.PitchDetector.forFloat32Array(fftSize);
-	const stabilizer = createOctaveStabilizer();
-
 	const frameOpts: FrameOptions = {
 		sampleRate,
 		windowAnchor: opts.windowAnchor,
@@ -137,24 +148,31 @@ export async function replaySamples(
 	// ─── Pitch readings ──────────────────────────
 	// Reset the stabilizer when we cross an onset so each note warms up
 	// independently; no cross-note octave leak.
-	const readings: PitchReading[] = [];
-	const weakReadings: PitchReading[] = [];
 	const window = new Float32Array(fftSize);
-	let nextOnsetIdx = 0;
-
-	for (let start = 0; start + fftSize <= totalSamples; start += hopSize) {
-		const time = (opts.windowAnchor === 'end' ? start + fftSize : start) / sampleRate;
-		while (nextOnsetIdx < onsets.length && onsets[nextOnsetIdx] <= time) {
-			stabilizer.reset();
-			nextOnsetIdx++;
+	/** One pass of the pitch detector, its first frame `lead` samples in. */
+	const readFrom = (lead: number): ReadingStream => {
+		const stabilizer = createOctaveStabilizer();
+		const readings: PitchReading[] = [];
+		const weakReadings: PitchReading[] = [];
+		let nextOnsetIdx = 0;
+		for (let start = lead; start + fftSize <= totalSamples; start += hopSize) {
+			const time = (opts.windowAnchor === 'end' ? start + fftSize : start) / sampleRate;
+			while (nextOnsetIdx < onsets.length && onsets[nextOnsetIdx] <= time) {
+				stabilizer.reset();
+				nextOnsetIdx++;
+			}
+			for (let i = 0; i < fftSize; i++) window[i] = channel[start + i];
+			const { reading, weakReading } = detectFrame(window, time, detector, stabilizer, frameOpts);
+			if (reading) readings.push(reading);
+			else if (weakReading) weakReadings.push(weakReading);
 		}
-		for (let i = 0; i < fftSize; i++) window[i] = channel[start + i];
-		const { reading, weakReading } = detectFrame(window, time, detector, stabilizer, frameOpts);
-		if (reading) readings.push(reading);
-		else if (weakReading) weakReadings.push(weakReading);
-	}
+		return { readings: resolveRepeatedOctaveAttacks(readings), weakReadings };
+	};
+	const { readings: resolved, weakReadings } = readFrom(0);
+	const phases = Math.max(1, Math.floor(opts.votePhases ?? 1));
+	const alternates: ReadingStream[] = [];
+	for (let j = 1; j < phases; j++) alternates.push(readFrom(Math.round((j * hopSize) / phases)));
 
-	const resolved = resolveRepeatedOctaveAttacks(readings);
 	// From a reading's time to the centre of its window on the samples' clock.
 	const windowCentre = ((opts.windowAnchor === 'end' ? -1 : 1) * fftSize) / sampleRate / 2;
 	const notches: StretchNotch[] = [];
@@ -175,6 +193,7 @@ export async function replaySamples(
 		weakReadings,
 		onsets,
 		notches,
+		...(phases > 1 ? { alternates } : {}),
 		duration: totalSamples / sampleRate,
 		sampleRate
 	};

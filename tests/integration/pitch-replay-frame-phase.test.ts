@@ -7,6 +7,7 @@ import { segmentPerformance } from '$lib/audio/segment-performance';
 import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 import { transcribeTakeWithKey } from '$lib/audio/record-transcription';
 import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, UPPER_NOTCH_DB, type LevelNotch } from '$lib/audio/level-notch';
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
@@ -93,7 +94,7 @@ type Readings = Record<number, string>;
 
 const KNOWN: Record<string, Readings> = {
 	// Ear training and lick practice: notes | notes hit, extras charged.
-	// The tongue-noise check finds a second 60 at 1.73 s at phase 588 only. An export from before the transport stamp, so the check has no click grid to tell a click from a tongue; the samples hold no tongue there (a notch of 1.6–1.8 dB, 8 ms long), and nothing removes a frame check's onset.
+	// The tongue-noise check finds a second 60 at 1.73 s at phase 588 only. A take with no export, so it is read as replayed: no click grid to tell a click from a tongue, and no vote across phases, which the rescore of an ear-training take has had since 2026-12-18 and which would drop an onset one phase of five found. The samples hold no tongue there (a notch of 1.6–1.8 dB, 8 ms long).
 	'2026-04-19-upper-neighbor-on-root': {
 		0: '60 62 60',
 		588: '60 62 60 60'
@@ -103,25 +104,6 @@ const KNOWN: Record<string, Readings> = {
 		0: '65 62 60 57 55 53 53 53',
 		588: '65 62 60 55 53 53 53'
 	},
-	// The envelope check splits the 55 at 1.55 s at 294 and 441, on a note held through: the samples hold no notch there. (The 67 its release reads there is dropped as a release tail.)
-	'2026-06-30-fifth-sixth-step': {
-		0: '53 55 | 2 of 2, 0 charged',
-		294: '53 55 55 | 2 of 2, 0 charged',
-		441: '53 55 55 | 2 of 2, 0 charged'
-	},
-	// The tongue-noise check splits the locked 52 at 1.26 s at 441 and 588 (and at 0.70 s at every phase). No click grid in this export either; the samples hold no notch of 1.5 dB anywhere in the note.
-	'2026-07-29-sixth-octave-lift': {
-		0: '52 52 55 | 2 of 2, 0 charged',
-		441: '52 52 52 55 | 2 of 2, 0 charged',
-		588: '52 52 52 55 | 2 of 2, 0 charged'
-	},
-	// The clarity check misses the re-tongued 55 at 147; the shape check adds a 57 at 2.03 s at 294 and 441. The second 55 is 80 ms long and runs into the 57: the sample scan judges nothing within 100 ms of a change of pitch.
-	'2026-09-09-climb-to-five': {
-		0: '53 55 55 57 | 4 of 4, 0 charged',
-		147: '53 55 57 | 3 of 4, 0 charged',
-		294: '53 55 55 57 57 | 4 of 4, 0 charged',
-		441: '53 55 55 57 57 | 4 of 4, 0 charged'
-	},
 	// Three ghosted notes, each about 50 ms of agreeing frames. The second is read at every phase since 2026-12-17. The first has two agreeing frames at 294 and 588, where a third reads the note two octaves down, under the detector's floor, or has no pick; the third has two at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
 	'2026-09-16-sharp-9-flat-9-dom': {
 		0: '62 61 62 61 62 60 59 57 56 | 7 of 9, 0 charged',
@@ -130,19 +112,17 @@ const KNOWN: Record<string, Readings> = {
 		441: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
 		588: '62 62 61 62 59 57 56 | 6 of 9, 0 charged'
 	},
-	// The tongue-noise check adds a 59 at 294 and 588. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.)
+	// A 59 is added at 294 and 588, and the vote across phases (2026-12-18) leaves it: the note is cut there in the frames themselves, not by a re-articulation onset. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.)
 	'2026-10-03-honeysuckle-rose-b': {
 		0: '62 52 59 | 3 of 5, 0 charged',
 		294: '62 52 59 59 | 3 of 5, 0 charged',
 		588: '62 52 59 59 | 3 of 5, 0 charged'
 	},
-	// The shape and gap checks add 67s to the held last note at four phases, which the notch rule never removes. The second 65 is read from the samples at every phase (2026-12-16).
-	'2026-11-15-blue-note-step-up': {
-		0: '60 63 65 65 67 | 5 of 5, 0 charged',
-		147: '60 63 65 65 67 67 | 5 of 5, 0 charged',
-		294: '60 63 65 65 67 67 67 | 5 of 5, 0 charged',
-		441: '60 63 65 65 67 67 67 | 5 of 5, 0 charged',
-		588: '60 63 65 65 67 67 | 5 of 5, 0 charged'
+	// Lick practice, 165 BPM. The D3 is a soft eighth of about 0.1 s: three confident frames at 294 and 441, a note; two with a weak one either side at 0, 147 and 588, which the ghost pass reads since 2026-12-18 (it used to judge only the longest plateau in the hole, the dying tail of the Bb) in the line's register, a D4. Any octave counts in lick practice: 5 of 5 at every phase, where three read 4.
+	'2026-12-18-honeysuckle-rose': {
+		0: '60 58 62 53 57 | 5 of 5, 0 charged',
+		294: '60 58 50 53 57 | 5 of 5, 0 charged',
+		441: '60 58 50 53 57 | 5 of 5, 0 charged'
 	},
 	// The recorder corpus: notes segmented | corrections its transcription needs.
 	// The same notes; at 294 the last note's release reads an eighth shorter.
@@ -215,6 +195,12 @@ const KNOWN: Record<string, Readings> = {
  *     each for the reason its comment gives: a repeat too close to a change
  *     of pitch, no click grid in the export, or a repeat the frame checks
  *     ADD on a held note, which the notch rule never removes.
+ *     Since 2026-12-18 an ear-training take is read here as its rescore
+ *     reads it: at five frame phases, a repeat being one the majority found
+ *     (phase-vote.ts). Four takes left the list by it. The three still
+ *     filed here are a take with no export (read as replayed, no vote), a
+ *     note the frames themselves cut in two, and a recorder take (the
+ *     recorder reads one phase).
  *   - octave-fragment: a few frames on another partial at a note's attack
  *     either become a note of their own or win the note's vote. Three takes
  *     filed here were fixed on 2026-12-16 and left the list (Root Frame,
@@ -258,12 +244,9 @@ type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
 	'2026-05-07-locrian-descent': 'short-note',
-	'2026-06-30-fifth-sixth-step': 'repeat-check',
-	'2026-07-29-sixth-octave-lift': 'repeat-check',
-	'2026-09-09-climb-to-five': 'repeat-check',
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
 	'2026-10-03-honeysuckle-rose-b': 'repeat-check',
-	'2026-11-15-blue-note-step-up': 'repeat-check',
+	'2026-12-18-honeysuckle-rose': 'short-note',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
@@ -341,14 +324,18 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 	const ctx = take?.context;
 	const id: string | undefined = ctx?.instrument?.id;
 	const instrument = id && isInstrumentId(id) ? INSTRUMENTS[id] : undefined;
+	// An ear-training take as the rescore reads it: at several frame phases,
+	// its repeats voted on (phase-vote.ts).
 	const raw = await replaySamples(wav.channel.subarray(skip), wav.sampleRate, {
-		lockBands: instrument ? harmonicLockBandsFor(instrument) : undefined
+		lockBands: instrument ? harmonicLockBandsFor(instrument) : undefined,
+		votePhases: ctx?.source === 'ear-training' ? REPLAY_VOTE_PHASES : 1
 	});
 	const live = ctx?.source === 'lick-practice';
 	const lead = skip / wav.sampleRate;
 	const by = lead + (live ? ANALYSER_WINDOW : 0);
-	if (!live) keepNotches(name, skip, raw.notches, lead + ANALYSER_WINDOW / 2);
-	keepOnsets(name, skip, raw.onsets, lead);
+	// The stores below hold the five phases of the sweep, not the off-grid ones.
+	if (!live && PHASES.includes(skip)) keepNotches(name, skip, raw.notches, lead + ANALYSER_WINDOW / 2);
+	if (PHASES.includes(skip)) keepOnsets(name, skip, raw.onsets, lead);
 	const frame = diagnosticsReplayFrame(ctx?.source, {
 		readings: raw.readings.map((r) => shifted(r, by, live)),
 		weakReadings: raw.weakReadings.map((r) => shifted(r, by, live)),
@@ -356,7 +343,11 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 		duration: raw.duration + lead,
 		// The rescore holds the samples and their notches; lick practice scores
 		// its live frames and has neither, and the frame hands it none.
-		notches: raw.notches.map((n) => ({ ...n, time: n.time + by, stretchEnd: n.stretchEnd + by }))
+		notches: raw.notches.map((n) => ({ ...n, time: n.time + by, stretchEnd: n.stretchEnd + by })),
+		alternates: raw.alternates?.map((stream) => ({
+			readings: stream.readings.map((r) => shifted(r, by, live)),
+			weakReadings: stream.weakReadings.map((r) => shifted(r, by, live))
+		}))
 	});
 	const bleedOnsets: number[] | undefined = ctx?.backingBleedOnsets ??
 		(ctx?.metronomeEnabled && ctx.transportSeconds != null
@@ -369,7 +360,8 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 		bleedOnsets,
 		weakReadings: frame.weakReadings,
 		instrument,
-		notches: frame.notches
+		notches: frame.notches,
+		alternates: frame.alternates
 	});
 	const notes = detected.map((n) => n.midi).join(' ');
 	const phrase = phraseOf(take);
@@ -545,6 +537,74 @@ describe('frame phase: every scored take reads the same notes wherever its frame
 	}, 120_000);
 });
 
+/**
+ * The rescore reads a take at five frame phases a fifth of a hop apart and
+ * votes (phase-vote.ts), so at the five phases above it is handed the same
+ * five streams in another order, and agreeing there proves little about the
+ * vote. These phases fall half-way between: five other streams. The takes
+ * are the ones a repeat check made unsteady before the vote (the entries
+ * that were filed `repeat-check`), and the two takes the samples' upper band
+ * fixed.
+ */
+const OFF_GRID_PHASES = [73, 220, 367, 514, 661];
+const VOTED_TAKES = [
+	'2026-06-30-fifth-sixth-step',
+	'2026-07-29-sixth-octave-lift',
+	'2026-08-11-curl-to-the-floor',
+	'2026-09-09-climb-to-five',
+	'2026-10-03-honeysuckle-rose-b',
+	'2026-10-10-blue-note-step-up',
+	'2026-11-15-blue-note-step-up',
+	'2026-12-14-blue-note-step-up',
+	'2026-12-18-step-up-blue'
+];
+/** What each of those takes reads at phase zero, which at the five phases above it reads at every one. */
+const VOTED_READING: Record<string, string> = {
+	// The envelope check's repeat on the held 55, found at two phases of five, is gone.
+	'2026-06-30-fifth-sixth-step': '53 55 | 2 of 2, 0 charged',
+	// See OFF_GRID_KNOWN: this reading holds at the sweep's five phases only.
+	'2026-07-29-sixth-octave-lift': '52 52 55 | 2 of 2, 0 charged',
+	'2026-08-11-curl-to-the-floor': '62 60 60 58 55 | 5 of 5, 0 charged',
+	// The re-tongued 55, missed at one phase of five, is read at every one; the shape check's second 57, found at two, is gone.
+	'2026-09-09-climb-to-five': '53 55 55 57 | 4 of 4, 0 charged',
+	'2026-10-03-honeysuckle-rose-b': '62 52 59 | 3 of 5, 0 charged',
+	'2026-10-10-blue-note-step-up': '60 60 62 | 3 of 3, 0 charged',
+	// The price of a majority: the shape check splits the held last 67 at four phases of five, so that split is now read at every phase, phase zero included (uncharged). The gap check's third 67, found at two, is gone.
+	'2026-11-15-blue-note-step-up': '60 63 65 65 67 67 | 5 of 5, 0 charged',
+	'2026-12-14-blue-note-step-up': '72 72 74 | 3 of 3, 0 charged',
+	'2026-12-18-step-up-blue': '63 65 65 67 | 4 of 4, 0 charged'
+};
+/** What a voted take reads at an off-grid phase when that is not what it reads at phase zero. */
+const OFF_GRID_KNOWN: Record<string, Readings> = {
+	// The tongue-noise check's second repeat of the locked 52, at 1.26 s, is found at about half of all frame phases: two of the five the sweep reads and three of these five. A vote of five cannot settle an even split; no click grid in this export.
+	'2026-07-29-sixth-octave-lift': {
+		0: '52 52 55 | 2 of 2, 0 charged',
+		73: '52 52 52 55 | 2 of 2, 0 charged',
+		220: '52 52 52 55 | 2 of 2, 0 charged',
+		367: '52 52 52 55 | 2 of 2, 0 charged',
+		514: '52 52 52 55 | 2 of 2, 0 charged',
+		661: '52 52 52 55 | 2 of 2, 0 charged'
+	},
+	// The 59 its frames cut in two at some phases (see KNOWN): not an onset the vote reads.
+	'2026-10-03-honeysuckle-rose-b': {
+		0: '62 52 59 | 3 of 5, 0 charged',
+		367: '62 52 59 59 | 3 of 5, 0 charged'
+	}
+};
+
+describe('frame phase: the vote holds between the phases it reads', () => {
+	it.each(VOTED_TAKES)('%s', async (name) => {
+		const reference = await scoredReading(name, 0);
+		expect(reference).toBe(VOTED_READING[name]);
+		const out: Readings = {};
+		for (const skip of OFF_GRID_PHASES) {
+			const reading = await scoredReading(name, skip);
+			if (reading !== reference) out[skip] = reading;
+		}
+		expect(Object.keys(out).length === 0 ? out : { 0: reference, ...out }).toEqual(OFF_GRID_KNOWN[name] ?? {});
+	}, 240_000);
+});
+
 describe('frame phase: every recorder take segments into the same notes wherever its frames fall', () => {
 	it('covers the recorder corpus', () => {
 		expect(recorderCases.length).toBeGreaterThanOrEqual(14);
@@ -577,17 +637,17 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 7 repeat checks, 1 pitch drift, 4 short notes, 1 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 5 short notes, 1 ghost recovery, 3 rhythm fit', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
-			'repeat-check': 7, 'pitch-drift': 1, 'short-note': 4,
+			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 5,
 			'ghost-recovery': 1, 'rhythm-fit': 3
 		});
 	});
 
-	it('of the 2 scored takes that lose a hit, 1 is a repeat check and 1 is ghost recovery', () => {
+	it('the 1 scored take that loses a hit is ghost recovery', () => {
 		const losing = entries.filter(([name, readings]) => {
 			if (!scored.includes(name)) return false;
 			const { zero, others } = results(readings, /(\d+) of/);
@@ -595,14 +655,14 @@ describe('frame phase: what is open', () => {
 		});
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const [name] of losing) tally[CAUSE[name]] = (tally[CAUSE[name]] ?? 0) + 1;
-		expect(tally).toEqual({ 'repeat-check': 1, 'ghost-recovery': 1 });
+		expect(tally).toEqual({ 'ghost-recovery': 1 });
 	});
 
-	it('8 of the scored takes read other notes at another phase; 2 lose a hit there and none gains', () => {
+	it('5 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(8);
+		expect(takes).toHaveLength(5);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
-		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(2);
+		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
 	});
 

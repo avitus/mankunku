@@ -3697,7 +3697,9 @@ describe('pitch replay regression: ghost notes appear only where they were playe
 	const wavs = readdirSync(recordings).filter((f) => f.endsWith('.wav'));
 	const EXPECTED_GHOSTS: Record<string, number> = {
 		'2026-09-16-sharp-9-flat-9-dom.wav': 3,
-		'2026-10-30-pent-turn-syncopated.wav': 1
+		'2026-10-30-pent-turn-syncopated.wav': 1,
+		// The soft D3 behind the dying Bb, at this frame phase two confident frames.
+		'2026-12-18-honeysuckle-rose.wav': 1
 	};
 
 	it.each(wavs)('%s', async (file) => {
@@ -5908,6 +5910,119 @@ describe('pitch replay regression: Root Climb — a tongued Bb pair whose dip on
 		);
 		expect(trimmed.offset).toBeCloseTo(take.audio.captureTrimSeconds + (live ? 4096 / 44100 : 0), 3);
 		expectBothBbs(detected, articulationOnsets, trimmed.readings);
+	});
+});
+
+/**
+ * Honeysuckle Rose, lick practice (continuous, any octave), tenor, concert
+ * F, 165 BPM, backing on (2026-12-18).
+ *
+ * C4 · Bb3 · D3 · F3 · A3, saved 3 of 5 (0.584): the Bb ran 0.46 s through
+ * the D's and the F's time. Two days after the take above, the same lick a
+ * minor third down, and another note lost.
+ *
+ * The F is read by the code since: four confident frames, a note at every
+ * frame phase. The D is a soft eighth of about 0.1 s, a quarter of the
+ * level of the notes around it. At three frame phases of five it holds two
+ * confident frames with a weak one either side, which is a ghost's shape
+ * and not a note's. The ghost pass did not take it. It judged one plateau
+ * to a hole, the longest, and here the longest is the Bb dying away through
+ * six weak frames (57.3 to 57.75): too near the Bb to be a ghost, rightly.
+ * The D's three frames behind it were never looked at. `findGhostPlateaus`
+ * now offers every plateau of a hole, longest first, none sharing a frame
+ * with another, so a refused plateau is refused whole.
+ *
+ * Both corpora at five frame phases, each take on its own path: only this
+ * take changes, at those three phases. It reads 5 of 5 at all five, the D
+ * as a ghost in the line's register (D4) at three and as a D3 at two; any
+ * octave counts here.
+ */
+describe('pitch replay regression: Honeysuckle Rose — a soft D behind the dying Bb (concert F, lick practice, 2026-12-18)', () => {
+	const fixture = 'recordings/2026-12-18-honeysuckle-rose';
+	const take = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = take.context;
+	const tenor = INSTRUMENTS['tenor-sax'];
+	const ANALYSER_WINDOW = 4096 / 44100;
+	const phrase: Phrase = {
+		id: take.context.phraseId,
+		name: take.context.phraseName,
+		timeSignature: [4, 4],
+		key: take.context.concertKey,
+		// The export of a lick-practice take names no phrase; the saved score's rows hold its notes.
+		notes: take.scoring.savedScore.noteResults.filter((r: { extra?: boolean }) => !r.extra).map((r: { expected: Phrase['notes'][number] }) => r.expected),
+		harmony: [],
+		difficulty: { level: 30, pitchComplexity: 30, rhythmComplexity: 20, lengthBars: 1 },
+		category: 'ii-V-I-major',
+		tags: [],
+		source: 'user'
+	};
+	const score = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
+	}).chosen;
+
+	/** The lick-practice close path over the recording, its first frame `skip` samples in. */
+	async function closePath(skip: number) {
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const raw = await replayFromAudioBuffer(
+			makeFakeAudioBuffer(wav.channel.subarray(skip), wav.sampleRate),
+			{ lockBands: harmonicLockBandsFor(tenor) }
+		);
+		const by = skip / wav.sampleRate + ANALYSER_WINDOW;
+		const restamp = (r: PitchReading): PitchReading => ({
+			...r,
+			time: r.time + by,
+			...(r.shapeBreakAt !== undefined ? { shapeBreakAt: r.shapeBreakAt - ANALYSER_WINDOW } : {}),
+			...(r.brightnessLiftAt !== undefined ? { brightnessLiftAt: r.brightnessLiftAt - ANALYSER_WINDOW } : {})
+		});
+		const readings = raw.readings.map(restamp);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: durationThroughLastReading(readings),
+			workletOnsets: raw.onsets.map((t) => t + skip / wav.sampleRate),
+			bleedOnsets: backingBleedOnsets,
+			weakReadings: raw.weakReadings.map(restamp),
+			instrument: tenor
+		});
+		return { detected, readings, weak: raw.weakReadings.map(restamp) };
+	}
+
+	it('was saved 3 of 5: the Bb through the D\'s and the F\'s time', () => {
+		expect(take.context.source).toBe('lick-practice');
+		expect(phrase.notes.map((n) => n.pitch)).toEqual([60, 58, 50, 53, 57]);
+		const saved: DetectedNote[] = take.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([60, 58, 57]);
+		expect(saved[1].duration).toBeGreaterThan(0.45);
+		expect(take.scoring.savedScore.notesHit).toBe(3);
+		expect(take.scoring.savedScore.overall).toBeCloseTo(0.5835, 4);
+	});
+
+	it('the D is two confident frames a quarter as loud as the Bb, behind six weak frames of the Bb dying', async () => {
+		const { readings, weak } = await closePath(0);
+		const d = readings.filter((r) => r.midi === 50);
+		expect(d).toHaveLength(2);
+		const bb = readings.filter((r) => r.midi === 58);
+		expect(Math.max(...d.map((r) => r.rms)) / Math.max(...bb.map((r) => r.rms))).toBeLessThan(0.3);
+		// Between the Bb's last confident frame and the D's first.
+		const tail = weak.filter((r) => r.time > bb[bb.length - 1].time && r.time < d[0].time && r.midiFloat > 57 && r.midiFloat < 58);
+		expect(tail.length).toBeGreaterThanOrEqual(5);
+	});
+
+	it.each([0, 147, 294, 441, 588])('reads all five notes with the first frame %i samples in', async (skip) => {
+		const { detected } = await closePath(skip);
+		expect(detected.map((n) => n.midi % 12)).toEqual([0, 10, 2, 5, 9]);
+		const result = score(detected);
+		expect(result.notesHit).toBe(5);
+		expect(result.extrasCharged).toBe(0);
+		expect(result.overall).toBeGreaterThan(0.9);
+	});
+
+	it('the D is a ghost in the line\'s register where it holds two confident frames, a note where it holds three', async () => {
+		const ghosted = (await closePath(0)).detected[2];
+		expect(ghosted.ghost).toBe(true);
+		expect(ghosted.midi).toBe(62);
+		const played = (await closePath(294)).detected[2];
+		expect(played.ghost).toBeUndefined();
+		expect(played.midi).toBe(50);
 	});
 });
 

@@ -756,5 +756,16 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Not in the recorder.** With it the private archive went 6396 → 6418 (11 added boundaries in 8 of 277 takes, takes scored 98–99%). Same depth, length and steady tone before as the real two: a touch on the reed inside one written note. `transcribeTake` drops `upper` notches; scoring keeps them (an uncharged split, or a credited repeat).
 - **Do not write a figure into the docs before its run finishes.** Did it again here.
 - **Margin.** Held notes reach 7.4 dB (a ripple), tongues only this finds start at 9.6. One take each side.
-- **Phase vote: measured, not built.** Majority of five phases via a consensus stream: varying takes 14 → 7 over ten phases, hits +2 of 2230, five detector passes per rescore. Andy's call.
+- **Phase vote: built the same evening** (`audio/phase-vote.ts`, `REPLAY_VOTE_PHASES` 5). Rescore and diagnostics only. `segmentPerformance` returns the chosen `stream`/`readings`. Sweep list 16 → 13 with the new takes; four repeat-check takes left it.
+- **Test a vote at phases it does not read.** Sixth–Octave Lift holds at the five voted phases and flips at all five between: found at about half of all phases.
+- **Price.** Blue Note Step Up's four-of-five held-note split is read at every phase now.
+- **Andy is judging the wait in a session.** Set `REPLAY_VOTE_PHASES` to 1 to turn it off.
 - **Never insert another phase's onset into a stream.** Little Cry lost its F that way.
+
+## The ghost pass judges every plateau of a hole (2026-12-18)
+
+- **Take.** 2026-12-18 Honeysuckle Rose (lick practice, concert F, 165 BPM), saved 3 of 5; a soft 0.1 s D3 behind the Bb's dying tail.
+- **Cause.** `findGhostPlateau` returned only the longest plateau of a hole; the tail was longest and refused.
+- **Fix.** `findGhostPlateaus`: longest first, then the frames before and after it, none sharing a frame. A refused plateau is refused whole.
+- **Result.** Only this take changes; 5 of 5 at all five phases (D4 ghost at three, D3 note at two). Live frames, so Lick Practice has it. Archive 6396 → 6397.
+- **Keep every take of this lick.** Two takes, two different lost notes.

@@ -198,6 +198,42 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(0.5, 5);
 	});
 
+	/**
+	 * 2026-12-18 Honeysuckle Rose (lick practice, 165 BPM): Bb3 · D3 · F3, the
+	 * D a soft eighth of about 0.1 s with two confident frames and two weak
+	 * ones. The Bb dies away through six weak frames first, a longer plateau
+	 * than the D's, and too near the Bb to be a ghost. Only that plateau was
+	 * judged, and the D behind it was never looked at.
+	 */
+	it('looks past the dying tail of the note before for a plateau behind it', () => {
+		const readings = [
+			...held(58, 0, 0.3),
+			confident(50.11, 0.42, 0.04),
+			confident(50.27, 0.42 + HOP, 0.04),
+			...held(53, 0.52, 0.8)
+		];
+		const tail = weak([57.75, 57.64, 57.4, 57.29, 57.28, 57.32], 0.3);
+		const d = [...weak([49.96], 0.42 - HOP), ...weak([50.56], 0.42 + 2 * HOP)];
+		// The tail alone is no ghost: it is the Bb.
+		expect(findGhostNotes(readings.filter((r) => r.midi !== 50), tail)).toEqual([]);
+		const ghosts = findGhostNotes(readings, [...tail, ...d]);
+		expect(ghosts).toHaveLength(1);
+		// A D, in the line's register (the fold toward the note before).
+		expect(ghosts[0].midi).toBe(62);
+		expect(ghosts[0].onsetTime).toBeCloseTo(0.42 - HOP, 5);
+		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(0.52, 2);
+	});
+
+	it('does not take a piece of a plateau it has refused', () => {
+		// One glide down from the Bb, eight weak frames, each 0.1 st under the
+		// last. Its longest plateau is too near the Bb; the frames left over at
+		// its low end are fewer than three, so there is nothing else to judge,
+		// and no three-frame piece of the refused plateau is tried in its place.
+		const readings = [...held(58, 0, 0.3), ...held(53, 0.52, 0.8)];
+		const glide = weak([57.9, 57.8, 57.7, 57.6, 57.5, 57.4, 57.3, 57.2, 57.1], 0.3);
+		expect(findGhostNotes(readings, glide)).toEqual([]);
+	});
+
 	it('keeps the line\'s register over that frame\'s octave', () => {
 		// The recorder's Basis of Everything: an Ab3 after an F3 whose frames
 		// read Ab4, a second-harmonic lock, two of them at full clarity. A note

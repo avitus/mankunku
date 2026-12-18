@@ -11,6 +11,7 @@
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
+	import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
 	import { createRecorder, type RecorderHandle } from '$lib/audio/recorder';
@@ -987,11 +988,20 @@
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId
 	): Promise<boolean> {
-		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), { lockBands: harmonicLockBandsFor(instrument) });
+		// Read at several frame phases, so a tongued repeat is one the majority
+		// of them found and not one that depends on where the first frame fell
+		// (phase-vote.ts). One detector pass per phase, in the worker.
+		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), {
+			lockBands: harmonicLockBandsFor(instrument),
+			votePhases: REPLAY_VOTE_PHASES
+		});
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.
-		const trimmed = trimToPerformance(rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined, rawReplay.weakReadings, rawReplay.notches);
+		const trimmed = trimToPerformance(
+			rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined,
+			rawReplay.weakReadings, rawReplay.notches, rawReplay.alternates
+		);
 		const replay = {
 			readings: trimmed.readings,
 			weakReadings: trimmed.weakReadings,
@@ -1021,7 +1031,7 @@
 			return false;
 		}
 
-		const { detected } = segmentPerformance({
+		const { detected, readings: scoredReadings } = segmentPerformance({
 			readings: replay.readings,
 			duration: replay.duration,
 			workletOnsets: replay.onsets,
@@ -1029,7 +1039,8 @@
 			weakReadings: replay.weakReadings,
 			instrument,
 			// The replay read these from the samples; the live pass above had none.
-			notches: trimmed.notches
+			notches: trimmed.notches,
+			alternates: trimmed.alternates
 		});
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)
@@ -1042,7 +1053,8 @@
 			transportSeconds: trimmedTransportSeconds,
 			swing,
 			bleedResult,
-			readings: replay.readings
+			// The stream the notes were read from, which the vote may have changed.
+			readings: scoredReadings
 		});
 
 		const authoritativeNotes = result.useFiltered ? result.filteredNotes : result.detected;

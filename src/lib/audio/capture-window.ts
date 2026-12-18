@@ -49,7 +49,7 @@
  * reading is already at ~0, so the offset clamps to 0 and nothing moves.
  */
 
-import type { PitchReading } from './pitch-frame';
+import type { PitchReading, ReadingStream } from './pitch-frame';
 import type { StretchNotch } from './level-notch';
 
 /**
@@ -175,6 +175,12 @@ export interface TrimmedCapture {
 	workletOnsets: number[];
 	/** Sample-level notches (level-notch.ts), rebased like the onsets. Absent on a live capture. */
 	notches?: StretchNotch[];
+	/**
+	 * The take read at other frame phases (`ReplayResult.alternates`), each
+	 * floor-gated as `readings` is and moved by the same offset. Absent unless
+	 * the replay was asked for them.
+	 */
+	alternates?: ReadingStream[];
 	duration: number;
 	/**
 	 * Seconds removed from the front. Add to the capture's
@@ -202,19 +208,33 @@ export function trimToPerformance(
 	duration: number,
 	preroll: number = PERFORMANCE_PREROLL_SECONDS,
 	weakReadings: PitchReading[] = [],
-	notches?: StretchNotch[]
+	notches?: StretchNotch[],
+	alternates?: ReadingStream[]
 ): TrimmedCapture {
 	const performance = dropSubFloorRuns(readings);
+	/** The other phases' streams, gated as the first is and moved onto its trimmed clock. */
+	const others = (offset: number): { alternates?: ReadingStream[] } =>
+		alternates
+			? {
+					alternates: alternates.map((stream) => ({
+						readings: dropSubFloorRuns(stream.readings).map((r) => (offset ? { ...r, time: r.time - offset } : r)),
+						weakReadings: offset
+							? stream.weakReadings.filter((r) => r.time >= offset).map((r) => ({ ...r, time: r.time - offset }))
+							: stream.weakReadings
+					}))
+				}
+			: {};
 	if (performance.length === 0) {
 		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
 	}
 
 	const offset = performance[0].time - preroll;
 	if (offset < MIN_TRIM_SECONDS) {
-		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
+		return { readings: performance, weakReadings, workletOnsets, notches, ...others(0), duration, offset: 0 };
 	}
 
 	return {
+		...others(offset),
 		readings: performance.map((r) => ({ ...r, time: r.time - offset })),
 		weakReadings: weakReadings
 			.filter((r) => r.time >= offset)
@@ -272,10 +292,11 @@ export function durationThroughLastReading(readings: PitchReading[]): number {
  */
 export function diagnosticsReplayFrame(
 	source: string | null | undefined,
-	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number; notches?: StretchNotch[] }
+	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number; notches?: StretchNotch[]; alternates?: ReadingStream[] }
 ): TrimmedCapture {
 	if (source === 'ear-training') {
-		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches);
+		// The rescore's frame, other frame phases included when the replay read them.
+		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches, raw.alternates);
 	}
 	const untrimmed: TrimmedCapture = {
 		readings: raw.readings,

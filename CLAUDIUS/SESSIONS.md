@@ -6967,3 +6967,25 @@ Andy: "it would be really good to fix the repeat checks because that has been a 
 - **The vote, measured and left for Andy.** Majority of five phases, consensus stream: takes varying over ten phases 14 → 7, hits +2 of 2230. Costs five detector passes per rescore. Not built.
 - **Inserting another phase's onset is wrong.** First prototype did; Little Cry lost a note. An onset belongs to its own stream's frames.
 - **Order slipped.** I wrote the scan before its tests, off the prototype's numbers. The red state was the survey's "off" column, not a test run.
+
+## 2026-12-18 — The vote, built
+
+Andy: "Build the vote and I will determine in a real session whether the extra wait is untenable."
+
+- **Shape.** Five pitch passes in `replaySamples`, the checks on each stream, `voteOnArticulations`, then ONE stream segmented whole. No onset crosses streams.
+- **Tests first this time.** `phase-vote.test.ts` before the module; the synthetic gap-check streams split and merge as the vote says.
+- **Sweep.** Four takes left the list (13 remain). Sweep time 100 s → 335 s.
+- **Checked the vote against phases it does not read.** The sweep's five phases are its own five streams reordered. At five phases half-way between, seven of nine takes hold; Sixth–Octave Lift flips completely (an event found at about half of all phases).
+- **Price.** Blue Note Step Up's held-note split, found at four of five, is now read at phase zero too.
+- **Not in the recorder.** Five passes per transcription for two corrections in 155.
+- **A second take arrived mid-run** (Honeysuckle Rose, lick practice, 3 of 5). Not a repeat: a soft 0.1 s D3. The ghost pass judges only the longest plateau in a hole, and the longest was the previous note's tail.
+
+## 2026-12-18 — Honeysuckle Rose in F: the ghost pass looked at one plateau
+
+Andy sent a lick-practice take (3 of 5) mid-run and asked whether the current fixes would have scored it.
+
+- **Answer given first.** No, not reliably: 4 of 5 at three phases, 5 of 5 at two. The F was already fixed by this week's work; the D was not.
+- **Cause.** `findGhostPlateau` returned the longest plateau in a hole. Here that is the Bb's dying tail, refused; the D's three frames behind it were never judged.
+- **Fix.** Every plateau of a hole, longest first, none sharing a frame. First to pass the existing gates wins.
+- **On/off.** Only this take changes, at three phases. 5 of 5 everywhere. Recorder 77.
+- **A corpus test caught the new ghost.** "Ghost notes appear only where they were played" lists ghosts per fixture; added this one.

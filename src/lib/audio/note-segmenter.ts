@@ -4621,10 +4621,10 @@ interface GhostPlateau {
  * median, or null when no run reaches `GHOST_MIN_FRAMES`. Ties keep the
  * earliest run.
  */
-function findGhostPlateau(frames: PitchReading[], pitches: number[]): GhostPlateau | null {
+function findGhostPlateau(frames: PitchReading[], pitches: number[], from = 0, to = frames.length): GhostPlateau | null {
 	let best: GhostPlateau | null = null;
-	for (let s = 0; s < frames.length; s++) {
-		for (let e = s + GHOST_MIN_FRAMES; e <= frames.length; e++) {
+	for (let s = from; s < to; s++) {
+		for (let e = s + GHOST_MIN_FRAMES; e <= to; e++) {
 			// Every gap inside the first window, then only the gap each wider
 			// window adds. Checking the newest gap alone let a stray frame ahead
 			// of a hole lead the plateau, and the ghost's onset with it.
@@ -4644,6 +4644,35 @@ function findGhostPlateau(frames: PitchReading[], pitches: number[]): GhostPlate
 		}
 	}
 	return best;
+}
+
+/**
+ * Every plateau a hole holds, the longest first: the longest of all its
+ * frames, then the longest of the frames before it and of the frames after
+ * it, and so on. They share no frame, so a plateau that is refused is
+ * refused whole and no piece of it is offered again in its place (a glide
+ * away from a note is one long plateau by its near end and would be a
+ * "ghost" by its far end).
+ *
+ * Until 2026-12-18 only the longest was judged. 2026-12-18 Honeysuckle Rose
+ * (lick practice, 165 BPM) has a soft D3 of about 0.1 s between a Bb3 and an
+ * F3: two confident frames and two weak ones. The Bb dies away through six
+ * weak frames before it, which is the longer plateau and is rightly refused
+ * as the Bb itself; the D's three frames behind it were never looked at, and
+ * the take read 4 of 5 at three frame phases of five.
+ */
+function findGhostPlateaus(frames: PitchReading[], pitches: number[]): GhostPlateau[] {
+	const found: GhostPlateau[] = [];
+	const search = (from: number, to: number): void => {
+		const plateau = findGhostPlateau(frames, pitches, from, to);
+		if (!plateau) return;
+		found.push(plateau);
+		search(from, plateau.start);
+		search(plateau.end, to);
+	};
+	search(0, frames.length);
+	// Longest first; the earlier of two as long, as a stable sort leaves them.
+	return found.sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start);
 }
 
 /**
@@ -4842,44 +4871,42 @@ export function findGhostNotes(
 		if (frames.length < GHOST_MIN_FRAMES) continue;
 
 		const register = notes[i - 1].midi;
-		const plateau = findGhostPlateau(
-			frames,
-			frames.map((w) => foldToward(rawMidiFloat(w), register))
-		);
-		if (!plateau) continue;
+		// The first plateau that passes every test below is the ghost: one to a hole.
+		for (const plateau of findGhostPlateaus(frames, frames.map((w) => foldToward(rawMidiFloat(w), register)))) {
+			const before = skipAbsorbed(notes, i - 1, -1, plateau.pitch);
+			const after = skipAbsorbed(notes, i, 1, plateau.pitch);
+			if (before === null || after === null) continue;
+			const prevNote = notes[before];
+			const nextNote = notes[after];
+			const prevPitch = flankPitch(notes, before, -1);
+			const nextPitch = flankPitch(notes, after, 1);
+			if (pitchClassDistance(plateau.pitch, Math.round(prevPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
+			if (pitchClassDistance(plateau.pitch, Math.round(nextPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
 
-		const before = skipAbsorbed(notes, i - 1, -1, plateau.pitch);
-		const after = skipAbsorbed(notes, i, 1, plateau.pitch);
-		if (before === null || after === null) continue;
-		const prevNote = notes[before];
-		const nextNote = notes[after];
-		const prevPitch = flankPitch(notes, before, -1);
-		const nextPitch = flankPitch(notes, after, 1);
-		if (pitchClassDistance(plateau.pitch, Math.round(prevPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
-		if (pitchClassDistance(plateau.pitch, Math.round(nextPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
-
-		const plateauFrames = frames.slice(plateau.start, plateau.end);
-		const picked = median(plateauFrames.map(rawMidiFloat));
-		if (
-			[prevPitch, nextPitch].some(
-				(note) => Math.abs(picked - note - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE
+			const plateauFrames = frames.slice(plateau.start, plateau.end);
+			const picked = median(plateauFrames.map(rawMidiFloat));
+			if (
+				[prevPitch, nextPitch].some(
+					(note) => Math.abs(picked - note - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE
+				)
 			)
-		)
-			continue;
+				continue;
 
-		const level = median(plateauFrames.map((w) => w.rms));
-		if (level < GHOST_MIN_LEVEL * Math.max(prevNote.rms, nextNote.rms)) continue;
+			const level = median(plateauFrames.map((w) => w.rms));
+			if (level < GHOST_MIN_LEVEL * Math.max(prevNote.rms, nextNote.rms)) continue;
 
-		const onsetTime = before < i - 1 ? notes[before + 1].time : plateauFrames[0].time;
-		const midi = Math.round(plateau.pitch);
-		ghosts.push({
-			midi,
-			cents: Math.round((plateau.pitch - midi) * 100),
-			onsetTime,
-			duration: nextNote.time - onsetTime,
-			clarity: plateauFrames.reduce((sum, w) => sum + w.clarity, 0) / plateauFrames.length,
-			ghost: true
-		});
+			const onsetTime = before < i - 1 ? notes[before + 1].time : plateauFrames[0].time;
+			const midi = Math.round(plateau.pitch);
+			ghosts.push({
+				midi,
+				cents: Math.round((plateau.pitch - midi) * 100),
+				onsetTime,
+				duration: nextNote.time - onsetTime,
+				clarity: plateauFrames.reduce((sum, w) => sum + w.clarity, 0) / plateauFrames.length,
+				ghost: true
+			});
+			break;
+		}
 	}
 	return ghosts;
 }
