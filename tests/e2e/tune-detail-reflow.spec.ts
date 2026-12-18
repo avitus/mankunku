@@ -3,8 +3,8 @@ import { seedOnboardedAnonymous, seedTunes } from './fixtures/storage';
 
 test('tune detail reflows a three-bar PDF into four-bar rows with the last endings stacked', async ({ page }) => {
 	await seedOnboardedAnonymous(page);
-	await seedTunes(page, [{
-		id: 'pdf-reflow', title: 'PDF reflow', source: 'imported-pdf', key: 'C', timeSignature: [4, 4], tags: [],
+	await seedTunes(page, ['pdf-reflow', 'pdf-printed-nc'].map(id => ({
+		id, title: 'PDF reflow', source: 'imported-pdf', key: 'C', timeSignature: [4, 4], tags: [],
 		sections: [
 			{ bars: 1, pickupLength: [1, 4], notes: [{ pitch: 60, offset: [3, 4], duration: [1, 4] }] },
 			{ bars: 11, repeatStart: true, directions: [{ offset: [10, 1], text: 'Fine' }],
@@ -12,12 +12,12 @@ test('tune detail reflows a three-bar PDF into four-bar rows with the last endin
 				notes: Array.from({ length: 11 }, (_, i) =>
 					({ pitch: 60, offset: [i, 1], duration: [1, 1] })) },
 			{ bars: 1, ending: 1, repeatEnd: true, notes: [{ pitch: 60, offset: [0, 1], duration: [1, 1] }],
-				directions: [{ offset: [0, 1], text: 'N.C.' }] },
+				directions: id === 'pdf-printed-nc' ? [{ offset: [0, 1], text: 'N.C.' }] : [] },
 			{ bars: 1, ending: 2, endingAtLeftMargin: true, notes: [],
 				directions: [{ offset: [0, 1], text: 'Solo break', extendsToBarline: true }] }
 		].map(section => ({ label: '', harmony: [], printedBarsPerLine: 3, ...section,
 			...(section.ending && { printedEndingBracket: { width: 8, height: 5 } }) }))
-	}]);
+	})));
 	await page.goto('/tunes/pdf-reflow');
 	const rows = page.locator('.abcjs-container g.abcjs-staff-wrapper');
 	await expect(rows).toHaveCount(4);
@@ -53,4 +53,10 @@ test('tune detail reflows a three-bar PDF into four-bar rows with the last endin
 	await expect(rows).toHaveCount(7);
 	await expect(rows.nth(1).locator('.abcjs-bar-number')).toHaveText(['3']);
 	await checkEndings();
+
+	await page.goto('/tunes/pdf-printed-nc');
+	await expect(rows.nth(-2)).toContainText('N.C.');
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(rows).toHaveCount(4);
+	await expect(rows.nth(-2)).toContainText('N.C.');
 });

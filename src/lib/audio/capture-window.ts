@@ -155,8 +155,8 @@ export function dropSubFloorRuns(
  * 0.09 s after the window opened, at 1% of the level of the notes; the player
  * came in 1.9 s later and the take's 3.6 s ran out inside the fourth note of
  * five. The floor is relative to the loudest reading so far, so a caller asks
- * again as readings arrive: the answer moves later once, when the first note
- * shows what came before it to be under the floor, and never earlier.
+ * again as readings arrive. Successively louder runs can move this estimate
+ * more than once. The listening timer accepts only the first correction.
  */
 export function listeningDeadline(readings: PitchReading[], allowedSeconds: number): number | null {
 	const performance = dropSubFloorRuns(readings);
@@ -217,7 +217,9 @@ export function trimToPerformance(
 		alternates
 			? {
 					alternates: alternates.map((stream) => ({
-						readings: dropSubFloorRuns(stream.readings).map((r) => (offset ? { ...r, time: r.time - offset } : r)),
+						readings: dropSubFloorRuns(stream.readings)
+							.filter((r) => !offset || r.time >= offset)
+							.map((r) => (offset ? { ...r, time: r.time - offset } : r)),
 						weakReadings: offset
 							? stream.weakReadings.filter((r) => r.time >= offset).map((r) => ({ ...r, time: r.time - offset }))
 							: stream.weakReadings

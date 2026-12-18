@@ -223,17 +223,14 @@
 	const deskSheet = $derived.by(() => {
 		if (sheet?.source !== 'imported-pdf') return sheet;
 		const printed = sheet.sections[0]?.printedBarsPerLine;
-		const reflow = printed !== undefined && printed < BARS_PER_LINE_DEFAULT;
+		if (printed === undefined || printed >= BARS_PER_LINE_DEFAULT) return sheet;
+		// An empty harmony can accompany a printed N.C. Preserve all source
+		// directions when discarding the PDF's row and bracket geometry.
 		return {
 			...sheet,
-			sections: sheet.sections.map((section, i, sections) => {
-				const carry = section.ending === 1 && !section.harmony.length && sections[i - 1]?.harmony.length;
-				return {
-					...section,
-					...(carry && { directions: section.directions?.filter(d => d.text !== 'N.C.') }),
-					...(reflow && { printedBarsPerLine: undefined, endingAtLeftMargin: undefined, printedEndingBracket: undefined })
-				};
-			})
+			sections: sheet.sections.map(section => ({
+				...section, printedBarsPerLine: undefined, endingAtLeftMargin: undefined, printedEndingBracket: undefined
+			}))
 		};
 	});
 	const jamCharts = $derived(deskSheet ? jamSheets(deskSheet, player.playHead, player.playOutro) : null);

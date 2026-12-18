@@ -117,6 +117,16 @@ describe('dropSubFloorRuns', () => {
 });
 
 describe('trimToPerformance', () => {
+	it('discards alternate frames before the primary trim and keeps the boundary itself', () => {
+		const readings = run(60, 2, 3);
+		const offset = 2 - PERFORMANCE_PREROLL_SECONDS;
+		const frames = [makeReading(61, 0.5), makeReading(62, offset), makeReading(63, 2)];
+		const result = trimToPerformance(readings, [], 3.1, undefined, [], undefined,
+			[{ readings: frames, weakReadings: frames }]);
+		const expected = [{ ...frames[1], time: 0 }, { ...frames[2], time: 2 - offset }];
+		expect(result.alternates).toEqual([{ readings: expected, weakReadings: expected }]);
+	});
+
 	it('leaves a capture that already starts at the performance untouched', () => {
 		const readings = run(60, 0, 0.5);
 		const result = trimToPerformance(readings, [0.02], 0.6);

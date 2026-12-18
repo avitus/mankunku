@@ -4854,7 +4854,7 @@ export function findGhostNotes(
 	readings: PitchReading[],
 	weakReadings: PitchReading[]
 ): DetectedNote[] {
-	if (readings.length < 2 || weakReadings.length < GHOST_MIN_FRAMES) return [];
+	if (readings.length < 2) return [];
 	const weak = [...weakReadings].sort((a, b) => a.time - b.time);
 
 	const opening = findOpeningGhost(readings, weak);

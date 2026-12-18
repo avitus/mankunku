@@ -248,6 +248,16 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 		expect(ghosts[0].midi).toBe(56);
 	});
 
+	it('judges two weak frames together with two isolated confident frames', () => {
+		const readings = [
+			...held(62, 0, 0.3),
+			confident(60.3, 0.35), confident(60.3, 0.35 + HOP),
+			...held(62, 0.5, 0.8)
+		];
+		expect(findGhostNotes(readings, weak([60.3, 60.3], 0.35 + 2 * HOP)))
+			.toMatchObject([{ midi: 60, onsetTime: 0.35, ghost: true }]);
+	});
+
 	it('counts a pair of them, and no more: three confident frames in a row are a note', () => {
 		/** Place a burst of confident frames between two sustained notes. */
 		const around = (count: number): PitchReading[] => [
