@@ -138,7 +138,11 @@ Two kinds of notch count as a tongue:
 
 A notch reads the same wherever the frames fall, to within 1 dB, so a repeat found this way is found every time. The check only adds repeats; it never removes one the frame checks found. Nothing within a tenth of a second of a change of pitch is judged, so a very short repeated note that runs straight into the next pitch is still left to the frame checks.
 
-Lick Practice and Tune Practice score the live frames as you play and do not go back to the recording, so they do not have this check.
+**A tongue that only rests on the reed (2026-12-18).** Some repeats barely touch the level at all. The tongue rests on the reed without stopping it: the note keeps sounding, the level gives a decibel or two, and what drops is the brightness, the part of the tone above 1.5 kHz, which falls about 10 dB and comes back within a tenth of a second. The frame checks look for that shape too, but through 93 ms windows a dip 40 ms wide reads at half its depth and gets lost among ordinary changes of tone. So the same sample-level scan now follows that upper band as well, in 6 ms steps. A notch of 8.5 dB or more there, lasting at least 20 ms, inside a note that goes on at its level, is a tongue. In the test recordings 25 such notches exist; 23 sit on repeats the other checks already found, and the other two are repeats that had been missed at every frame position (a soprano Step Up Blue and a soprano Blue Note Step-Up, both flagged as missed articulations). What that band does on a held note is smaller: 7.4 dB at most, and that one is the tone settling just after a tongue. A note that is ending drops the band further than any tongue, but its level does not come back, so it is not taken for one.
+
+Only the Ear Training score uses this second kind of notch. The lick recorder does not: measured on 277 other practice takes, players touch the reed like this now and then inside a note the lick holds as one (8 takes in 277), and a transcription that wrote each touch down as a new note needed more corrections, not fewer. In scoring the same touch costs nothing, because a held note that reads as two is not charged, while a repeat the line asks for is credited.
+
+Lick Practice and Tune Practice score the live frames as you play and do not go back to the recording, so they do not have these checks.
 
 The net result: legato held notes stay one note, repeated notes stay separate, and you don't have to tongue hard to make the app hear what you're doing.
 

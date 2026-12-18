@@ -1999,6 +1999,25 @@ describe('findReArticulations: a tongue read from the samples', () => {
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch()])).toEqual([0.7]);
 	});
 
+	it('makes a tongued notch of the upper band a boundary too', () => {
+		const upper = notch({ upper: true, depth: 11, width: 0.04 });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper])).toEqual([0.7]);
+		// Not deep enough for that band, though a level notch this deep is a tongue.
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ upper: true, depth: 7 })])).toEqual([]);
+	});
+
+	it('takes the two bands\' notches on one tongue for one boundary, the level\'s', () => {
+		const upper = notch({ upper: true, depth: 11, time: 0.76 });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper, notch()])).toEqual([0.7]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch(), upper])).toEqual([0.7]);
+	});
+
+	it('takes the upper band\'s ripple after a tongue for that tongue, and a later notch for another', () => {
+		const upper = (time: number) => notch({ upper: true, depth: 11, time });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.74)])).toEqual([0.6]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.8)])).toEqual([0.6, 0.8]);
+	});
+
 	it('leaves a notch that is no tongue alone', () => {
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ depth: 3 })])).toEqual([]);
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ toneBefore: 0.5 })])).toEqual([]);

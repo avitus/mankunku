@@ -89,8 +89,12 @@ export function transcribeTakeWithKey({
 		bleedOnsets,
 		onReedReset: time => reedResets.add(time),
 		// Onto the entrance with the readings; nothing before them is judged.
+		// The level's notches only. A notch of the upper band (a tongue resting
+		// on the reed, level-notch.ts) is a repeat where a line asks for one;
+		// a transcription that writes each one down put notes into 8 of 277
+		// archive takes that their licks do not hold (2026-12-18).
 		notches: rawNotches
-			?.filter(notch => notch.time >= readings[0].time + anchorOffset)
+			?.filter(notch => !notch.upper && notch.time >= readings[0].time + anchorOffset)
 			.map(notch => ({ ...notch, time: notch.time - anchorOffset, stretchEnd: notch.stretchEnd - anchorOffset }))
 	});
 	if (detected.length === 0) return null;

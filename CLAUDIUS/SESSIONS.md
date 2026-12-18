@@ -6955,3 +6955,15 @@ Andy: the recording ended before he played the final note; first time he remembe
 - **Not changed.** The trace still starts the 2 s silence timer. A live absolute level gate would fix that and I did not add one: the floor is relative on purpose (auto-gain off).
 - **Tests.** Unit test on the take's live readings (fixture in tests/fixtures/capture-windows/); failed before, passes after. Ear-training e2e in Chromium: 21 passed. The WAV is not in the corpus: the detector read the take correctly.
 
+## 2026-12-18 — Repeat checks: a tongue that rests on the reed, and a vote measured
+
+Andy: "it would be really good to fix the repeat checks because that has been a problem since the inception of the app." Mid-run he sent a soprano take from that day, Step Up Blue, flagged "Missed articulation".
+
+- **Surveyed before changing anything.** Every take at five, then ten, frame phases, with each check's onsets labelled and clustered across phases. Minority clusters (one or two phases of five) were all false or redundant; majority ones all real except two shape-check repeats on held notes.
+- **The new take is not a timing problem.** Missed at all five phases, no check near firing, no level notch of 1.5 dB. In the frames the upper band reads 5.7 dB down; in 6 ms steps it is 11 dB down and back in 41 ms.
+- **Built `findUpperNotches`.** The level-notch scan on the band above 1.5 kHz. One line (8.5 dB, 20 ms, in a note). It also finds the second C of the 2026-12-14 Blue Note Step-Up, which I had written up as too faint to measure.
+- **Numbers.** Exactly two takes change, at every phase. Hits 1055 → 1065. Recorder corrections 77.
+- **The archive said no for the recorder.** I had written "unchanged at 6396" into the docs before the run finished. It came back 6418: 11 added boundaries in 8 takes, on takes scored 98–99%. Vibrato was my guess; the measure I built for it showed the costly ones stand alone on a steady tone, like the real two. Same event. The recorder now drops upper notches; scoring keeps them.
+- **The vote, measured and left for Andy.** Majority of five phases, consensus stream: takes varying over ten phases 14 → 7, hits +2 of 2230. Costs five detector passes per rescore. Not built.
+- **Inserting another phase's onset is wrong.** First prototype did; Little Cry lost a note. An onset belongs to its own stream's frames.
+- **Order slipped.** I wrote the scan before its tests, off the prototype's numbers. The red state was the survey's "off" column, not a test run.

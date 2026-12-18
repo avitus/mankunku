@@ -744,3 +744,17 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Result.** Sweep list 18 → 16; hits 1040 and recorder corrections 77 unchanged. `octave-fragment` is empty.
 - **Price.** A slurred note under 93 ms followed by a tongued repeat of it reads as one note.
 - **Archive.** 277 × 5: 6446 → 6396 corrections.
+
+## A tongue that rests on the reed: the upper band read from the samples (2026-12-18)
+
+- **Take.** 2026-12-18 Step Up Blue (soprano), Eb · F · F · G saved 3 of 4; missed at every frame phase by every check.
+- **Cause.** The tongue only damps the reed: level −1.4 dB, upper band −11 dB for 41 ms. The damped-reed tier reads that band through 93 ms frames (5.7 dB there).
+- **Fix.** `findUpperNotches` in level-notch.ts: the notch scan on 1.5–5 kHz, 6 ms level. `isTonguedNotch`: `upper` notch ≥ `UPPER_NOTCH_DB` 8.5, ≥ 20 ms, in a note. Rides in `ReplayResult.notches`; rescore, recorder and diagnostics only.
+- **Also fixed.** 2026-12-14 Blue Note Step-Up's second C (9.6–10.1 dB), which I had pinned as too faint to measure.
+- **Dedupe.** Level notches first; an upper notch within 0.15 s of a notch-made tongue is that tongue (bands bottom out up to 63 ms apart; the tone ripples 0.14 s after).
+- **Result.** Two takes change, at all five phases; nothing else in the corpora.
+- **Not in the recorder.** With it the private archive went 6396 → 6418 (11 added boundaries in 8 of 277 takes, takes scored 98–99%). Same depth, length and steady tone before as the real two: a touch on the reed inside one written note. `transcribeTake` drops `upper` notches; scoring keeps them (an uncharged split, or a credited repeat).
+- **Do not write a figure into the docs before its run finishes.** Did it again here.
+- **Margin.** Held notes reach 7.4 dB (a ripple), tongues only this finds start at 9.6. One take each side.
+- **Phase vote: measured, not built.** Majority of five phases via a consensus stream: varying takes 14 → 7 over ten phases, hits +2 of 2230, five detector passes per rescore. Andy's call.
+- **Never insert another phase's onset into a stream.** Little Cry lost its F that way.

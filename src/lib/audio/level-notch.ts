@@ -29,6 +29,10 @@
  * depth moves by under 1 dB from phase to phase (0.1–0.3 dB for most: the
  * pitch the frames report, and so the two cycles measured, differs a little).
  *
+ * Since 2026-12-18 the same scan also runs on the band above 1.5 kHz
+ * (`findUpperNotches`): a tongue that rests on the reed without stopping the
+ * note takes the high partials and leaves the level standing.
+ *
  * Only paths that hold the samples have this evidence: `replaySamples`
  * computes it, so the ear-training rescore, the recorder and the diagnostics
  * replay do; lick practice and tune practice score the live frames and keep
@@ -49,11 +53,24 @@ const LOST_AUDIO_SECONDS = 0.002;
 /** Lag search either side of the period, as `measureShapeBreak` allows for a bend. */
 const LAG_TOLERANCE = 0.04;
 
+/** An upper-band notch shallower than this is not reported. */
+const UPPER_REPORT_DB = 6;
+/**
+ * The upper band's level is taken over the whole cycles nearest this long,
+ * two at least: the band holds a note's high partials, whose sum beats
+ * within a cycle, and over two cycles of a soprano's note (4 ms) the curve
+ * still carries that.
+ */
+const UPPER_WINDOW_SECONDS = 0.006;
+
 /** `bandRmsMin`'s band (pitch-frame.ts): under it the kick, over it the cymbals. */
 const BAND_HP_HZ = 250;
 const BAND_HP_STAGES = 2;
 const BAND_LP_HZ = 5000;
 const BAND_LP_STAGES = 4;
+/** `upperRms`'s band (pitch-frame.ts): the partials a resting tongue takes first. */
+const UPPER_HP_HZ = 1500;
+const UPPER_HP_STAGES = 3;
 
 /** A stretch of one pitch to scan, on the samples' own clock. */
 export interface PitchStretch {
@@ -88,6 +105,12 @@ export interface LevelNotch {
 	transient: number;
 	/** The full band's likeness over the shoulder before, the transient's baseline. */
 	transientBase: number;
+	/**
+	 * Set on a notch of the upper band (`findUpperNotches`): `depth` and
+	 * `width` are that band's. Every other measure is the horn band's at the
+	 * same place, as on a level notch.
+	 */
+	upper?: true;
 }
 
 /** One 2-pole Butterworth section in place, as pitch-frame.ts's `biquadInPlace`. */
@@ -123,6 +146,20 @@ function hornBand(samples: Float32Array, sampleRate: number): Float32Array {
 	for (let s = 0; s < BAND_HP_STAGES; s++) biquad(band, sampleRate, BAND_HP_HZ, 'hp');
 	for (let s = 0; s < BAND_LP_STAGES; s++) biquad(band, sampleRate, BAND_LP_HZ, 'lp');
 	filtered = { samples, sampleRate, band };
+	return band;
+}
+
+/** The last recording's upper band, kept as `filtered` is. */
+let filteredUpper: { samples: Float32Array; sampleRate: number; band: Float32Array } | null = null;
+
+/** The 1500–5000 Hz band of a whole recording, filtered from its first sample. */
+function upperBand(samples: Float32Array, sampleRate: number): Float32Array {
+	if (filteredUpper && filteredUpper.samples === samples && filteredUpper.sampleRate === sampleRate &&
+		filteredUpper.band.length === samples.length) return filteredUpper.band;
+	const band = Float32Array.from(samples);
+	for (let s = 0; s < UPPER_HP_STAGES; s++) biquad(band, sampleRate, UPPER_HP_HZ, 'hp');
+	for (let s = 0; s < BAND_LP_STAGES; s++) biquad(band, sampleRate, BAND_LP_HZ, 'lp');
+	filteredUpper = { samples, sampleRate, band };
 	return band;
 }
 
@@ -269,6 +306,118 @@ export function findLevelNotches(
 }
 
 /**
+ * Every notch of at least UPPER_REPORT_DB in the level of the UPPER band
+ * (1500–5000 Hz) inside each stretch: the damped reed, read from the samples
+ * (2026-12-18).
+ *
+ * A tongue that rests on the reed without stopping the note takes the high
+ * partials first: the fundamental holds, the full level gives a decibel or
+ * two, and the band above 1.5 kHz falls 10 dB and comes back inside a tenth
+ * of a second. The frame check for that shape (the damped-reed tier in
+ * note-segmenter.ts) reads the band through 93 ms windows, and a V that is
+ * 40 ms wide is smeared to half its depth there: 2026-12-18 Step Up Blue's
+ * second F reads 5.7 dB down in the frames and 11.4 dB here.
+ *
+ * The scan is `findLevelNotches`'s, on the other band: the same steps, the
+ * same shoulders, nothing judged within SHOULDER_FAR of a stretch's ends,
+ * lost audio skipped. `depth` and `width` are the upper band's; `step`,
+ * `level`, the tone either side and the transient are the horn band's and
+ * the full band's at the same place, so `isNotchInNote` asks of this notch
+ * what it asks of a level notch. Each is marked `upper`.
+ */
+export function findUpperNotches(
+	samples: Float32Array,
+	sampleRate: number,
+	stretches: PitchStretch[]
+): LevelNotch[] {
+	if (stretches.length === 0 || samples.length === 0) return [];
+	const horn = hornBand(samples, sampleRate);
+	const upper = upperBand(samples, sampleRate);
+	const dt = STEP_SAMPLES / sampleRate;
+	const near = Math.round(SHOULDER_NEAR / dt);
+	const far = Math.round(SHOULDER_FAR / dt);
+	const reach = Math.round(TRANSIENT_REACH / dt);
+	const notches: LevelNotch[] = [];
+
+	for (const stretch of stretches) {
+		if (!(stretch.frequency > 0)) continue;
+		const period = sampleRate / stretch.frequency;
+		const cycles = Math.max(2, Math.round((UPPER_WINDOW_SECONDS * sampleRate) / period));
+		const half = Math.round((cycles * period) / 2);
+		const first = Math.max(2 * half, Math.round(stretch.start * sampleRate));
+		const last = Math.min(samples.length - 2 * half - 1, Math.round(stretch.end * sampleRate));
+		const n = Math.floor((last - first) / STEP_SAMPLES) + 1;
+		if (n < 2 * far + 1) continue;
+
+		const origin = first - half;
+		/** RMS of `band` over the window centred on each step. */
+		const levelOf = (band: Float32Array): Float64Array => {
+			const energy = new Float64Array(last + half - origin + 2);
+			for (let i = 0; i + 1 < energy.length; i++) energy[i + 1] = energy[i] + band[origin + i] * band[origin + i];
+			const level = new Float64Array(n);
+			for (let k = 0; k < n; k++) {
+				const c = first + k * STEP_SAMPLES - origin;
+				level[k] = Math.sqrt((energy[c + half] - energy[c - half]) / (2 * half));
+			}
+			return level;
+		};
+		const level = levelOf(upper);
+		const whole = levelOf(horn);
+		const overall = median(whole, 0, n);
+
+		const under = new Float64Array(n);
+		for (let k = far; k < n - far; k++) {
+			const shoulder = Math.min(median(level, k - far, k - near + 1), median(level, k + near, k + far + 1));
+			under[k] = level[k] > 0 ? 20 * Math.log10(shoulder / level[k]) : 0;
+		}
+
+		for (let k = far; k < n - far; k++) {
+			if (under[k] < UPPER_REPORT_DB) continue;
+			let deepest = true;
+			for (let j = Math.max(far, k - near); j <= Math.min(n - far - 1, k + near); j++) {
+				if (under[j] > under[k] || (under[j] === under[k] && j < k)) {
+					deepest = false;
+					break;
+				}
+			}
+			if (!deepest) continue;
+			let from = k;
+			let to = k;
+			while (from > far && under[from - 1] > under[k] / 2) from--;
+			while (to < n - far - 1 && under[to + 1] > under[k] / 2) to++;
+			if (hasZeroRun(samples, first + from * STEP_SAMPLES - half, first + to * STEP_SAMPLES + half,
+				Math.round(LOST_AUDIO_SECONDS * sampleRate))) continue;
+
+			/** Cycle likeness at every `stride`-th step from `a` to `b`. */
+			const likeness = (x: Float32Array, a: number, b: number, stride: number): number[] => {
+				const out: number[] = [];
+				for (let j = a; j <= b; j += stride) out.push(cycleLikeness(x, first + j * STEP_SAMPLES, period));
+				return out;
+			};
+			const toneBefore = likeness(horn, k - far, k - near, 4);
+			const toneAfter = likeness(horn, k + near, k + far, 4);
+			const fullBefore = likeness(samples, k - far, k - near, 4);
+			const fullAt = likeness(samples, k - reach, k + reach, 1);
+			const before = median(whole, k - far, k - near + 1);
+			const after = median(whole, k + near, k + far + 1);
+			notches.push({
+				time: (first + ((from + to) / 2) * STEP_SAMPLES) / sampleRate,
+				depth: under[k],
+				width: (to - from + 1) * dt,
+				step: 20 * Math.log10(after / before),
+				level: 20 * Math.log10(before / overall),
+				toneBefore: median(toneBefore, 0, toneBefore.length),
+				toneAfter: median(toneAfter, 0, toneAfter.length),
+				transient: Math.min(...fullAt),
+				transientBase: median(fullBefore, 0, fullBefore.length),
+				upper: true
+			});
+		}
+	}
+	return notches.sort((a, b) => a.time - b.time);
+}
+
+/**
  * A notch on the detector's clock, as `replaySamples` hands it on: `time`
  * moved onto the readings' clock, and the latest time on that clock at which
  * an onset can still belong to the stretch the notch sits in.
@@ -330,6 +479,33 @@ export const NOTCH_TONE_AFTER = 0.8;
 export const NOTCH_CLEAN_BEFORE = 0.85;
 export const NOTCH_MAX_FADE = -6;
 export const NOTCH_MAX_TAIL = -10;
+/**
+ * A notch of the upper band is a tongue from UPPER_NOTCH_DB down, when it
+ * lasts UPPER_NOTCH_MIN_WIDTH and sits in a note. Measured on both corpora
+ * at five frame phases, 2026-12-18 (pitch-replay-frame-phase.test.ts holds
+ * the list and the gap). The two repeats the rule is for, which no other
+ * check finds at any phase: 2026-12-18 Step Up Blue's second F (11.4 dB,
+ * 41 ms, the full level 1.6 dB down) and the second C of the 2026-12-14
+ * Blue Note Step-Up (9.8 dB, 22 ms), filed until now as too faint to
+ * measure. Every other notch this deep in a note is on a repeat the other
+ * checks find. What must stay refused: the ripple 0.14 s after Step Up
+ * Blue's tongue (7.1 dB), a held E3 of the 2026-10-24 Slow Climb to the
+ * Third (6.1), and a 4 ms blip (6.5 dB, 2026-09-18 Blues Curl Up). A note
+ * that is ending drops this band further than any tongue (12 to 15 dB);
+ * `isNotchInNote` refuses those by the full level, which does not come back.
+ *
+ * The recorder does not use this rule (`transcribeTake` drops `upper`
+ * notches). On a private archive of 277 other practice takes, replayed
+ * through the recorder, it added a note at 11 places in 8 takes and cost 22
+ * corrections, on takes that had scored 98–99%. Those notches are 8.5 to
+ * 12 dB deep, 21 to 43 ms long and alone on a tone steady to 2 dB: nothing
+ * measured here tells them from the two tongues. A player touches the reed
+ * like this inside a note the line holds as one, and a transcription should
+ * not write that touch down. Scoring can afford it: a split of a held note
+ * is not charged, and a repeat the line asks for is credited.
+ */
+export const UPPER_NOTCH_DB = 8.5;
+export const UPPER_NOTCH_MIN_WIDTH = 0.02;
 
 /** Whether a notch sits in a note that was sounding before it and goes on after. */
 export function isNotchInNote(notch: LevelNotch): boolean {
@@ -345,6 +521,7 @@ export function isNotchInNote(notch: LevelNotch): boolean {
 /** Whether a notch is a tongue: see the constants above. */
 export function isTonguedNotch(notch: LevelNotch): boolean {
 	if (!isNotchInNote(notch)) return false;
+	if (notch.upper) return notch.depth >= UPPER_NOTCH_DB && notch.width >= UPPER_NOTCH_MIN_WIDTH;
 	if (notch.depth >= NOTCH_CLEAR_DB) return true;
 	return (
 		notch.depth >= NOTCH_SLIGHT_DB &&
@@ -354,3 +531,4 @@ export function isTonguedNotch(notch: LevelNotch): boolean {
 		notch.transientBase >= NOTCH_SLIGHT_CLEAN
 	);
 }
+

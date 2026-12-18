@@ -8,7 +8,7 @@ import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 import { transcribeTakeWithKey } from '$lib/audio/record-transcription';
-import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, type LevelNotch } from '$lib/audio/level-notch';
+import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, UPPER_NOTCH_DB, type LevelNotch } from '$lib/audio/level-notch';
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -274,8 +274,10 @@ const CAUSE: Record<string, Cause> = {
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': 'rhythm-fit'
 };
 
-/** Every notch each replay below read from the samples, by take and phase, on the samples' own clock. */
+/** Every notch of the horn band's level each replay below read from the samples, by take and phase, on the samples' own clock. */
 const NOTCHES = new Map<string, Map<number, LevelNotch[]>>();
+/** The same for the notches of the band above 1.5 kHz (`findUpperNotches`). */
+const UPPER_NOTCHES = new Map<string, Map<number, LevelNotch[]>>();
 /** The attack detector's onsets at each replay, on the recording's own clock. */
 const ONSETS = new Map<string, Map<number, number[]>>();
 
@@ -287,8 +289,10 @@ function keepOnsets(name: string, skip: number, onsets: number[], lead: number):
 
 /** File one replay's notches under its take and phase, moved onto the samples' own clock. */
 function keepNotches(name: string, skip: number, notches: LevelNotch[], toSamples: number): void {
-	if (!NOTCHES.has(name)) NOTCHES.set(name, new Map());
-	NOTCHES.get(name)!.set(skip, notches.map((n) => ({ ...n, time: n.time + toSamples })));
+	for (const [store, upper] of [[NOTCHES, false], [UPPER_NOTCHES, true]] as const) {
+		if (!store.has(name)) store.set(name, new Map());
+		store.get(name)!.set(skip, notches.filter((n) => Boolean(n.upper) === upper).map((n) => ({ ...n, time: n.time + toSamples })));
+	}
 }
 
 /** A reading moved `by` seconds later, its in-window offsets kept on the same samples. */
@@ -470,6 +474,57 @@ const TONGUES_UNDER_THE_LINE = [
 	'2026-10-24-up-to-the-seventh 2.39'
 ];
 
+/**
+ * Tongues only the band above 1.5 kHz shows (2026-12-18): the tongue rests on
+ * the reed, the full level gives under 2 dB, and no frame check and no level
+ * notch finds the repeat at any phase. Andy flagged both takes.
+ */
+const DAMPED_TONGUES = [
+	'2026-12-14-blue-note-step-up 1.23',
+	'2026-12-18-step-up-blue 2.40'
+];
+
+/**
+ * Every other place where that band's notch is a tongue at some phase. Each
+ * is a repeat in TONGUES or TONGUES_UNDER_THE_LINE above, or one the frame
+ * checks find at every phase; the upper notch adds no boundary there. A
+ * place that joins this list is a new boundary until shown otherwise.
+ */
+const UPPER_TONGUES_FOUND_ANYWAY = [
+	'2026-05-07-locrian-descent 1.75',
+	'2026-05-20-blues-curl-down 0.57',
+	'2026-05-20-blues-curl-up 1.20',
+	'2026-05-22-blues-curl-up 1.15',
+	'2026-05-22-blues-curl-up-b 1.07',
+	'2026-06-24-blues-curl-up 1.08',
+	'2026-07-30-climb-to-five 0.87',
+	'2026-08-01-flat-five-chromatic-down 1.23',
+	'2026-08-11-blue-note-climb 1.63',
+	'2026-08-11-curl-to-the-floor 2.66',
+	'2026-09-18-blues-curl-up 3.02',
+	'2026-10-03-four-to-five 1.83',
+	'2026-10-10-climb-through-the-blue 1.13',
+	'2026-11-04-sonny-stitt-indiana-a6b07e 12.30',
+	'2026-11-04-through-the-blue-to-the-root-2 2.15',
+	'2026-11-10-blue-note-drop 1.75',
+	'2026-11-15-blue-note-step-up 2.69',
+	'2026-11-15-blue-note-step-up-2 2.76',
+	'2026-11-15-through-the-blue-to-the-root 2.16',
+	'2026-11-15-through-the-blue-to-the-root-2 2.20',
+	'2026-11-25-climb-to-five 1.53',
+	'2026-12-14-cry-on-the-blue 1.24',
+	'2026-12-16-root-climb 3.44'
+];
+
+/**
+ * What the band does with no tongue: the ripple 0.14 s after Step Up Blue's
+ * tongue (6.9–7.4 dB), and a held E3 (6.0–6.4).
+ */
+const HELD_UPPER_NOTCHES = [
+	'2026-12-18-step-up-blue 2.54',
+	'2026-10-24-slow-climb-to-the-third 2.28'
+];
+
 const scored = readdirSync(RECORDINGS)
 	.filter((file) => file.endsWith('.wav'))
 	.map((file) => file.replace(/\.wav$/, ''))
@@ -619,10 +674,10 @@ describe('frame phase: the attack detector finds the same onsets wherever its bl
 
 describe('frame phase: what the samples hold', () => {
 	interface Place { take: string; time: number; byPhase: Map<number, LevelNotch> }
-	/** Every notch in the corpus, grouped across phases by its place in the recording. */
-	const places = (): Place[] => {
+	/** Every notch of one band in the corpus, grouped across phases by its place in the recording. */
+	const places = (store = NOTCHES): Place[] => {
 		const out: Place[] = [];
-		for (const [take, phases] of NOTCHES) {
+		for (const [take, phases] of store) {
 			const mine: Place[] = [];
 			for (const [phase, notches] of phases) {
 				for (const notch of notches) {
@@ -700,5 +755,36 @@ describe('frame phase: what the samples hold', () => {
 		// ...and a kick's notch lasts 12 ms at most, a tongue's 20 at least.
 		expect(clean.filter(({ notch }) => notch.transient <= 0.75 && notch.width > 0.0135 && notch.width < 0.02)
 			.map(({ place }) => label(place))).toEqual([]);
+	});
+
+	it('the band above 1.5 kHz holds two tongues nothing else finds, at every phase and clear of the line', () => {
+		const upper = places(UPPER_NOTCHES);
+		for (const name of DAMPED_TONGUES) {
+			const place = upper.find((p) => label(p) === name);
+			expect(place, name).toBeDefined();
+			expect([...place!.byPhase.keys()].sort((a, b) => a - b), name).toEqual(PHASES);
+			for (const notch of place!.byPhase.values()) {
+				expect(isTonguedNotch(notch), name).toBe(true);
+				expect(notch.depth, name).toBeGreaterThan(UPPER_NOTCH_DB + 1);
+			}
+		}
+	});
+
+	it('every other tongue of that band is on a repeat the other checks find', () => {
+		const tongues = places(UPPER_NOTCHES)
+			.filter((place) => [...place.byPhase.values()].some(isTonguedNotch))
+			.map(label)
+			.filter((name) => !DAMPED_TONGUES.includes(name))
+			.sort();
+		expect(tongues).toEqual(UPPER_TONGUES_FOUND_ANYWAY);
+	});
+
+	it('what that band does on a held note stays a decibel under the line', () => {
+		const upper = places(UPPER_NOTCHES);
+		for (const name of HELD_UPPER_NOTCHES) {
+			const place = upper.find((p) => label(p) === name);
+			expect(place, name).toBeDefined();
+			for (const notch of place!.byPhase.values()) expect(notch.depth, name).toBeLessThan(UPPER_NOTCH_DB - 1);
+		}
 	});
 });

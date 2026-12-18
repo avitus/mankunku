@@ -18,6 +18,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goertzelMagnitude, type PitchReading } from '$lib/audio/pitch-frame';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { isTonguedNotch, UPPER_NOTCH_DB } from '$lib/audio/level-notch';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import { loadWavFixture, makeFakeAudioBuffer, type FakeAudioBuffer } from '../helpers/audio-fixtures';
 
@@ -2246,7 +2247,17 @@ async function replayEarTrainingTake(
 	file: string,
 	transportSeconds: number,
 	tempo: number,
-	opts: { live?: boolean; bleedOnsets?: number[]; lockBands?: ReturnType<typeof harmonicLockBandsFor> } = {}
+	opts: {
+		live?: boolean;
+		bleedOnsets?: number[];
+		lockBands?: ReturnType<typeof harmonicLockBandsFor>;
+		/**
+		 * Hand the segmenter the notches the replay read from the samples, as the
+		 * app's rescore does (window-start stamps only). The older blocks leave
+		 * them out on purpose: they hold the frame checks themselves.
+		 */
+		notches?: boolean;
+	} = {}
 ) {
 	const wav = loadWavFixture(file);
 	const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate), { lockBands: opts.lockBands });
@@ -2268,7 +2279,8 @@ async function replayEarTrainingTake(
 		raw.onsets,
 		raw.duration,
 		undefined,
-		raw.weakReadings.map(restamp)
+		raw.weakReadings.map(restamp),
+		opts.notches && !opts.live ? raw.notches : undefined
 	);
 	// `transportSeconds` is the diagnostic export's `context.transportSeconds`,
 	// which already describes the TRIMMED frame (stamp + capture trim, since
@@ -2283,9 +2295,10 @@ async function replayEarTrainingTake(
 		duration: trimmed.duration,
 		workletOnsets: trimmed.workletOnsets,
 		bleedOnsets,
-		weakReadings: trimmed.weakReadings
+		weakReadings: trimmed.weakReadings,
+		notches: trimmed.notches
 	});
-	return { trimmed, articulationOnsets, detected };
+	return { trimmed, articulationOnsets, detected, notches: raw.notches };
 }
 
 describe('pitch replay regression: Third–Fifth Rise — soprano semitone-boundary flutter (2026-11-17)', () => {
@@ -5363,14 +5376,20 @@ describe('pitch replay regression: Cry on the Blue — a backing partial read on
  * note is dropped only when a backing onset falls within 50 ms of it, and
  * none did. `dropReleaseTailNotes` drops it.
  *
- * The two Cs were saved as one 1.17 s note, and still are. Where the second
- * C should begin (about 1.0 s) the level dips 1.2 dB for 25 ms, the 1.5–5 kHz
- * band 2.6 dB, `shapeBreak` reads 0.989 and no frame is lost. The same note
- * moves more than that with no tongue at all: its upper band falls 3.6 dB
- * over 1.38–1.50 s on the way into the slur to D. This is the 2026-11-03
- * class, a repeat too subtle to measure, which Andy declined to credit. The
- * tests below pin what the recording holds; a rule that finds this tongue
- * must also leave 1.38–1.50 s alone.
+ * The two Cs were saved as one 1.17 s note, and the frames still read them
+ * so. Where the second C should begin (about 1.0 s) the level dips 1.2 dB
+ * for 25 ms, the 1.5–5 kHz band 2.6 dB as the frames measure it,
+ * `shapeBreak` reads 0.989 and no frame is lost. The same note moves more
+ * than that in the frames with no tongue at all: its upper band falls 3.6 dB
+ * over 1.38–1.50 s on the way into the slur to D. It was filed with the
+ * 2026-11-03 class, a repeat too subtle to measure.
+ *
+ * It is measurable in the samples (2026-12-18, `findUpperNotches`). In 6 ms
+ * steps the band above 1.5 kHz falls 9.6–10.1 dB and is back within 22 ms at
+ * the tongue, a V that 93 ms frames smear to a quarter of its depth, and
+ * holds no notch of 6 dB anywhere on the way into the slur. The rescore,
+ * which holds the samples, reads both Cs; the frame checks alone, which is
+ * all Lick Practice has, still read one.
  *
  * Every take since the microphone-only capture began (2026-11-16) peaks at
  * full scale with a crest factor of 1.6–2.1, and here both notes hold
@@ -5476,6 +5495,134 @@ describe('pitch replay regression: Blue Note Step-Up — a release-tail G folded
 	it('and on the live time base', async () => {
 		const { detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, { live: true, bleedOnsets: backingBleedOnsets });
 		expectTwoNotesAndNoExtra(detected);
+	});
+
+	it('the rescore reads the second C from the samples: three of three, and the slur left alone', async () => {
+		const { detected, notches } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			bleedOnsets: backingBleedOnsets, notches: true, lockBands: harmonicLockBandsFor(INSTRUMENTS['soprano-sax'])
+		});
+		expect(detected.map((n) => n.midi)).toEqual([72, 72, 74]);
+		const score = scoreOf(detected);
+		expect(score.notesHit).toBe(3);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.overall).toBeGreaterThan(0.9);
+		// One tongue in the upper band, where the level's own notch is no tongue.
+		const tongued = notches.filter(isTonguedNotch);
+		expect(tongued).toHaveLength(1);
+		expect(tongued[0].upper).toBe(true);
+		expect(tongued[0].depth).toBeGreaterThan(9.5);
+		expect(tongued[0].depth).toBeLessThan(10.5);
+	});
+});
+
+/**
+ * Step Up Blue, soprano, concert C, 100 BPM, backing on (2026-12-18).
+ *
+ * Eb4 · F4 · F4 · G4 in quarter notes, saved 3 of 4 (0.748) with the two Fs
+ * as one 1.18 s note. Andy flagged it: "Missed articulation".
+ *
+ * The second F is tongued by resting on the reed. Across it the frames lose
+ * nothing: the level gives 1.4 dB over a tenth of a second (0.454 → 0.386),
+ * the floor 1.6 dB, `shapeBreak` stays at 0.993, the pitch moves 3 cents and
+ * the attack detector, which found one onset in the whole take, hears
+ * nothing. The 1.5–5 kHz band reads 5.7 dB down and 5.2 back in the frames,
+ * where the damped-reed check asks 10 and 9, and the same note's upper band
+ * wanders 3.5 dB with no tongue. No check fires at any of five frame phases.
+ *
+ * In the samples the tongue is plain. In 6 ms steps the band above 1.5 kHz
+ * falls 11.2–11.6 dB and comes back inside 41 ms, 0.76 s into the trimmed
+ * take, 0.55 s after the first F began. It ripples once more 0.14 s later
+ * (6.9–7.4 dB), and the only other notch of 6 dB in the take is the slur
+ * into the G; the 1.8 s G holds none. `findUpperNotches` reads that band and
+ * the rescore takes a notch of UPPER_NOTCH_DB in a note for a tongue.
+ *
+ * Lick Practice scores live frames and has no samples: there this tongue is
+ * still missed.
+ */
+describe('pitch replay regression: Step Up Blue — a tongue that only rests on the reed (concert C, 2026-12-18)', () => {
+	const fixture = 'recordings/2026-12-18-step-up-blue';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	const soprano = harmonicLockBandsFor(INSTRUMENTS['soprano-sax']);
+	/** Score detected notes against the take's phrase, bleed filter off. */
+	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+	}).chosen;
+
+	it('was saved with three of four: the two Fs as one note', () => {
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([63, 65, 67]);
+		expect(saved[1].duration).toBeGreaterThan(1.1);
+		expect(json.scoring.savedScore.notesHit).toBe(3);
+		expect(json.scoring.savedScore.notesTotal).toBe(4);
+		expect(json.scoring.savedScore.overall).toBeCloseTo(0.7477, 4);
+		expect(json.flag.note).toBe('Missed articulation');
+	});
+
+	it('the frames hold nothing a check can use: the level 1.4 dB down, the upper band under 6', () => {
+		const readings: PitchReading[] = json.detection.readings;
+		const f = readings.filter((r) => r.midi === 65);
+		/** The F's readings from `from` up to `to` seconds. */
+		const at = (from: number, to: number) => f.filter((r) => r.time >= from && r.time < to);
+		const before = at(1.3, 1.45);
+		const tongue = at(1.45, 1.7);
+		const db = (a: number, b: number) => 20 * Math.log10(a / b);
+		const level = Math.max(...before.map((r) => r.rms));
+		expect(db(Math.min(...tongue.map((r) => r.rms)), level)).toBeGreaterThan(-1.7);
+		expect(Math.min(...tongue.map((r) => r.shapeBreak ?? 1))).toBeGreaterThan(0.985);
+		const upper = Math.max(...before.map((r) => r.upperRms ?? 0));
+		const dip = db(Math.min(...tongue.map((r) => r.upperRms ?? 1)), upper);
+		expect(dip).toBeGreaterThan(-6.5);
+		expect(dip).toBeLessThan(-5);
+		// No frame is lost across it.
+		for (let i = 1; i < f.length; i++) expect(f[i].time - f[i - 1].time).toBeLessThan(0.02);
+	});
+
+	it('the frame checks alone still read three notes, on both clocks', async () => {
+		for (const live of [false, true]) {
+			const { detected, articulationOnsets } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+				live, bleedOnsets: backingBleedOnsets, lockBands: soprano
+			});
+			expect(articulationOnsets).toEqual([]);
+			expect(detected.map((n) => n.midi)).toEqual([63, 65, 67]);
+			expect(scoreOf(detected).notesHit).toBe(3);
+		}
+	});
+
+	it('the samples hold the tongue: the upper band 11 dB down and back, the level\'s notch no tongue', async () => {
+		const { trimmed, notches } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			bleedOnsets: backingBleedOnsets, notches: true, lockBands: soprano
+		});
+		expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+		const tongued = notches.filter(isTonguedNotch);
+		expect(tongued).toHaveLength(1);
+		expect(tongued[0].upper).toBe(true);
+		expect(tongued[0].depth).toBeGreaterThan(11);
+		expect(tongued[0].depth).toBeLessThan(12);
+		expect(tongued[0].width).toBeGreaterThan(0.035);
+		// Seconds into the trimmed take, by the readings' clock.
+		expect(tongued[0].time - trimmed.offset).toBeCloseTo(1.53, 1);
+		expect(notches.filter((n) => !n.upper && isTonguedNotch(n))).toEqual([]);
+		// The ripple after it is reported and is under the line.
+		const ripple = notches.filter((n) => n.upper && n !== tongued[0] && Math.abs(n.time - tongued[0].time) < 0.2);
+		expect(ripple).toHaveLength(1);
+		expect(ripple[0].depth).toBeLessThan(UPPER_NOTCH_DB - 1);
+	});
+
+	it('the rescore reads four of four', async () => {
+		const { detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			bleedOnsets: backingBleedOnsets, notches: true, lockBands: soprano
+		});
+		expect(detected.map((n) => n.midi)).toEqual([63, 65, 65, 67]);
+		// The second F starts a beat (0.6 s) after the first, less the tongue's own
+		// length: a notch is stamped at its middle, ahead of the tone's return.
+		expect(detected[2].onsetTime - detected[1].onsetTime).toBeGreaterThan(0.45);
+		expect(detected[2].onsetTime - detected[1].onsetTime).toBeLessThan(0.65);
+		const score = scoreOf(detected);
+		expect(score.notesHit).toBe(4);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.overall).toBeGreaterThan(0.95);
 	});
 });
 

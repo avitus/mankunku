@@ -3129,6 +3129,12 @@ const TIMBRE_MAX_SWELL = 1.3;
  * `bandRmsMin`'s low-pass, an octave under the hi-hat's corner, and a click
  * can only add energy for one window, which a 5-reading median outlasts
  * only when it also outweighs the horn's own upper partials.
+ *
+ * These are frames, 93 ms each, and a V narrower than that reads at a
+ * fraction of its depth: 2026-12-18 Step Up Blue's tongue is 11 dB deep for
+ * 41 ms in the samples and 5.7 dB here. Where the samples are held,
+ * `findUpperNotches` (level-notch.ts) reads the same band in 6 ms steps and
+ * finds it; this tier is all the live paths have.
  */
 const UPPER_DIP_DB = 10;
 const UPPER_REBOUND_DB = 9;
@@ -3192,6 +3198,14 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  */
 const NOTCH_SAME_TONGUE_BEFORE = 0.1;
 const NOTCH_SAME_TONGUE_AFTER = 0.2;
+/**
+ * An upper-band notch (`findUpperNotches`) within this of a tongue another
+ * notch already made is that tongue: the two bands bottom out up to 63 ms
+ * apart on one tongue (2026-06-24 Blues Curl Up), and the high partials
+ * ripple once more as the note settles (0.14 s after 2026-12-18 Step Up
+ * Blue's tongue).
+ */
+const NOTCH_UPPER_SAME_TONGUE = 0.15;
 
 /**
  * Detect re-articulations (tongued repeats of the same pitch) within same-MIDI
@@ -3250,7 +3264,9 @@ const NOTCH_SAME_TONGUE_AFTER = 0.2;
  * `notches`, read from the samples with no frame grid (level-notch.ts): a
  * tongued notch no tier marked becomes an onset, or vouches for a baseline
  * onset on the same tongue (NOTCH_SAME_TONGUE_*). It adds; it removes nothing
- * a tier found.
+ * a tier found. Since 2026-12-18 the notches are of two bands: the horn
+ * band's level, and the band above 1.5 kHz, where a tongue that only rests
+ * on the reed shows (the seventh tier's shape, which 93 ms frames smear).
  * `bleedOnsets` (scheduled click times) feed tier 1's click rule and the click
  * suppression in tiers 2 and 5 — dropping them at a call site restores phantoms.
  */
@@ -3315,9 +3331,12 @@ export function findReArticulations(
 			t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
 			t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
 		const tongues: StretchNotch[] = [];
-		for (const notch of notches) {
+		// Level notches first: where both bands show one tongue, the level's
+		// notch is the boundary, as it was before the upper band was read.
+		for (const notch of [...notches].sort((a, b) => Number(a.upper ?? false) - Number(b.upper ?? false))) {
 			if (!isTonguedNotch(notch) || onsets.some((t) => sameTongue(notch, t))) continue;
-			if (tongues.some((o) => Math.abs(o.time - notch.time) <= RE_ARTICULATION_MIN_INTERVAL)) continue;
+			if (tongues.some((o) => Math.abs(o.time - notch.time) <=
+				(notch.upper ? NOTCH_UPPER_SAME_TONGUE : RE_ARTICULATION_MIN_INTERVAL))) continue;
 			tongues.push(notch);
 		}
 		// A baseline onset answers for one tongue, one the band floor vouches for

@@ -21,7 +21,7 @@ import {
 } from './pitch-frame';
 import { resolveRepeatedOctaveAttacks } from './repeated-octave-attacks';
 import { samePitchStretches } from './note-segmenter';
-import { findLevelNotches, type StretchNotch } from './level-notch';
+import { findLevelNotches, findUpperNotches, type StretchNotch } from './level-notch';
 import {
 	createOnsetState,
 	processOnsetFrame
@@ -50,9 +50,9 @@ export interface ReplayResult {
 	weakReadings: PitchReading[];
 	onsets: number[];
 	/**
-	 * Notches in the horn-band level inside each stretch of one pitch, read
-	 * from the samples with no frame grid (level-notch.ts), on the readings'
-	 * clock. The segmenter's evidence for a tongued repeat on the paths that
+	 * Notches in the horn-band level inside each stretch of one pitch, and
+	 * in the level of the band above 1.5 kHz (marked `upper`), read from the
+	 * samples with no frame grid (level-notch.ts), on the readings' clock. The segmenter's evidence for a tongued repeat on the paths that
 	 * hold the samples.
 	 */
 	notches: StretchNotch[];
@@ -159,7 +159,7 @@ export async function replaySamples(
 	const windowCentre = ((opts.windowAnchor === 'end' ? -1 : 1) * fftSize) / sampleRate / 2;
 	const notches: StretchNotch[] = [];
 	for (const stretch of samePitchStretches(resolved, windowCentre)) {
-		for (const notch of findLevelNotches(channel, sampleRate, [stretch])) {
+		for (const notch of [...findLevelNotches(channel, sampleRate, [stretch]), ...findUpperNotches(channel, sampleRate, [stretch])]) {
 			notches.push({
 				...notch,
 				time: notch.time - windowCentre,
