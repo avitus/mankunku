@@ -24,6 +24,7 @@ test('tune detail reflows a three-bar PDF into four-bar rows with the last endin
 	// The pickup shares row one. Only the existing row numbers should appear.
 	await expect(rows.nth(1).locator('.abcjs-bar-number')).toHaveText(['5']);
 	await expect(rows.nth(2).locator('.abcjs-bar-number')).toHaveText(['9']);
+	/** Check the stacked brackets, carried harmony and cue positions after layout. */
 	async function checkEndings() {
 		const firstRow = rows.nth(-2);
 		const secondRow = rows.last();

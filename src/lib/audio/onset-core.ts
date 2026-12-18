@@ -93,10 +93,12 @@ export interface OnsetState {
 	lastOnsetSample: number;
 }
 
+/** Start a separate energy history and attack clock for one block alignment. */
 export function createPlacementState(): PlacementState {
 	return { smoothedEnergy: 0, lastOnsetSample: -Infinity, frameCount: 0 };
 }
 
+/** Allocate the shared sample window and the detector for each possible block alignment. */
 export function createOnsetState(sampleRate = 44100): OnsetState {
 	return {
 		sampleRate,

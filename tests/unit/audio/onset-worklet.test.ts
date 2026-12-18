@@ -55,6 +55,7 @@ function placementBlock(samples: Float32Array, start: number, state: PlacementSt
 	return judgePlacementBlock(energy / BLOCK_SIZE, hfc / BLOCK_SIZE, state, Math.round(time * SR), INTERVAL);
 }
 
+/** Evaluate the first block of the frame at the supplied time. */
 function block(frame: Float32Array, state: PlacementState, time: number): boolean {
 	return placementBlock(frame, 0, state, time);
 }
@@ -276,6 +277,7 @@ describe('onset detection at every placement at once', () => {
 		it.each(takes)('gain $gain: the same onsets wherever the blocks fall', ({ samples }) => {
 			// Past the first tenth of a second, where a stream that starts later
 			// has not settled yet.
+			/** Exclude detections during the first tenth of a second of warmup. */
 			const settled = (onsets: number[]) => onsets.filter((t) => t > 0.1);
 			const reference = settled(onsetsIn(samples));
 			for (const skip of [1, 19, 38, 57, 76, 100, 127, 147, 294, 441, 588]) {

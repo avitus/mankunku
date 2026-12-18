@@ -1563,6 +1563,7 @@ describe('pitch replay regression: 2026-07-25 metronome-click / soft-tongue trio
 			// Mirror the production ear-training path with metronome enabled:
 			// resolveOnsets → bleed onsets → findReArticulations(…, bleed) →
 			// segmentNotes(…, worklet, bleed, articulations).
+			/** Replay the take with metronome bleed aligned to the specified recording lead. */
 			async function detectFromFixture(lead = STAMP_LEAD): Promise<DetectedNote[]> {
 				const { readings, onsets, duration } = await replayFromAudioBuffer(loadFixture());
 				const bleedOnsets = getMetronomeBleedOnsets(
@@ -5569,6 +5570,7 @@ describe('pitch replay regression: Step Up Blue — a tongue that only rests on 
 		const at = (from: number, to: number) => f.filter((r) => r.time >= from && r.time < to);
 		const before = at(1.3, 1.45);
 		const tongue = at(1.45, 1.7);
+		/** Express an amplitude relative to its reference in decibels. */
 		const db = (a: number, b: number) => 20 * Math.log10(a / b);
 		const level = Math.max(...before.map((r) => r.rms));
 		expect(db(Math.min(...tongue.map((r) => r.rms)), level)).toBeGreaterThan(-1.7);
@@ -5956,6 +5958,7 @@ describe('pitch replay regression: Honeysuckle Rose — a soft D behind the dyin
 		tags: [],
 		source: 'user'
 	};
+	/** Score the detected notes using the saved lick practice settings. */
 	const score = (detected: DetectedNote[]) => runScorePipeline({
 		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
 	}).chosen;
@@ -5968,6 +5971,7 @@ describe('pitch replay regression: Honeysuckle Rose — a soft D behind the dyin
 			{ lockBands: harmonicLockBandsFor(tenor) }
 		);
 		const by = skip / wav.sampleRate + ANALYSER_WINDOW;
+		/** Move the reading to the capture clock while keeping feature offsets relative to it. */
 		const restamp = (r: PitchReading): PitchReading => ({
 			...r,
 			time: r.time + by,

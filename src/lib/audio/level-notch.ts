@@ -531,4 +531,3 @@ export function isTonguedNotch(notch: LevelNotch): boolean {
 		notch.transientBase >= NOTCH_SLIGHT_CLEAN
 	);
 }
-

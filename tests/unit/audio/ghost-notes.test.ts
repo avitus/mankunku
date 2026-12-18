@@ -249,11 +249,13 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 	});
 
 	it('counts a pair of them, and no more: three confident frames in a row are a note', () => {
+		/** Place a burst of confident frames between two sustained notes. */
 		const around = (count: number): PitchReading[] => [
 			...held(62, 0, 0.3),
 			...Array.from({ length: count }, (_, k) => confident(60.5, 0.35 + k * HOP)),
 			...held(62, 0.55, 0.8)
 		];
+		/** Start the weak plateau immediately after the confident burst. */
 		const after = (count: number) => weak([60.55, 60.6, 60.5], 0.35 + count * HOP);
 		expect(findGhostNotes(around(2), after(2))).toHaveLength(1);
 		// Three are a note the detector heard; the frames after it are its tail.
@@ -337,6 +339,7 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 	 * reads one MIDI, so the C belonged to neither rule.
 	 */
 	describe('at the opening', () => {
+		/** Follow the opening warmup frames with a steady note. */
 		const opening = (burst: number[]): PitchReading[] => [
 			...burst.map((midi, k) => confident(midi, 4 * HOP + k * HOP, 0.06, { warmup: true })),
 			...held(58, 0.3, 0.6, 0.08)

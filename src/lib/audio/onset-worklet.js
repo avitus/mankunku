@@ -20,10 +20,12 @@ const SILENCE_DECAY = 0.95;
 const BLOCK_SIZE = 128;
 const PLACEMENT_MAJORITY = 0.5;
 
+/** Start a separate energy history and attack clock for one block alignment. */
 function createPlacementState() {
 	return { smoothedEnergy: 0, lastOnsetSample: -Infinity, frameCount: 0 };
 }
 
+/** Allocate the shared sample window and the detector for each possible block alignment. */
 function createOnsetState(sampleRate = 44100) {
 	return {
 		sampleRate,
@@ -41,6 +43,7 @@ function createOnsetState(sampleRate = 44100) {
 	};
 }
 
+/** Update one alignment’s energy history and return its vote for an attack. */
 function judgePlacementBlock(energy, hfc, state, sample, interval) {
 	if (energy < SILENCE_THRESHOLD) {
 		state.smoothedEnergy *= SILENCE_DECAY;
@@ -68,6 +71,7 @@ function judgePlacementBlock(energy, hfc, state, sample, interval) {
 	return attack;
 }
 
+/** Advance all alignments and timestamp the first majority onset relative to the frame end. */
 function processOnsetFrame(input, state, currentTime) {
 	const n = input.length;
 	if (n === 0) return null;
@@ -129,6 +133,7 @@ class OnsetDetectorProcessor extends AudioWorkletProcessor {
 		};
 	}
 
+	/** Post onsets from the first input channel until the processor is disposed. */
 	process(inputs) {
 		if (!this.active) return false;
 		const input = inputs[0] && inputs[0][0];

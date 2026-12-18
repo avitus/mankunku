@@ -188,6 +188,7 @@ describe('findUpperNotches: the level above 1.5 kHz, followed in the samples', (
 
 	it('does not take a note that is ending for a tongue', () => {
 		// The high partials dip and come back while the whole note falls 12 dB and stays there.
+		/** Drop both bands by 12 dB at the start of the release. */
 		const ending = (t: number) => (t < 0.7 ? 1 : 0.25);
 		const samples = twoBandTone(1.5, (t) => notchGain(0.7, 12, 0.08)(t) * ending(t), ending);
 		expect(findUpperNotches(samples, RATE, [stretch]).filter(isTonguedNotch)).toEqual([]);

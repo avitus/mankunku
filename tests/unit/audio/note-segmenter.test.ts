@@ -2013,6 +2013,7 @@ describe('findReArticulations: a tongue read from the samples', () => {
 	});
 
 	it('takes the upper band\'s ripple after a tongue for that tongue, and a later notch for another', () => {
+		/** Place an 11 dB dip in the upper band at the given time. */
 		const upper = (time: number) => notch({ upper: true, depth: 11, time });
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.74)])).toEqual([0.6]);
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.8)])).toEqual([0.6, 0.8]);
@@ -2136,6 +2137,7 @@ describe('samePitchStretches', () => {
  */
 describe('segmentNotes: one note marked twice is one note', () => {
 	const HOP = 1 / 60;
+	/** Hold a constant pitch for the requested number of frames at 60 Hz. */
 	const held = (midi: number, count: number): PitchReading[] =>
 		Array.from({ length: count }, (_, i) => ({
 			midiFloat: midi,

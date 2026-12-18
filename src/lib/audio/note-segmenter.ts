@@ -509,6 +509,9 @@ function mergeSemitoneBoundaryFragments(
 	return result;
 }
 
+/** How far a note's start may sit from the onset that made it and still be that onset. */
+const ONSET_MATCH_TOLERANCE = 0.005;
+
 /**
  * Merge consecutive same-MIDI notes whose boundary has no worklet onset
  * within ±window. The merged note spans the union of the two; cents and
@@ -525,9 +528,6 @@ function mergeSemitoneBoundaryFragments(
  * caused collapses. Without this, a metronome click sitting in the
  * middle of a sustained note manufactures a phantom re-articulation.
  */
-/** How far a note's start may sit from the onset that made it and still be that onset. */
-const ONSET_MATCH_TOLERANCE = 0.005;
-
 export function mergeSamePitchWithoutAttack(
 	notes: DetectedNote[],
 	workletOnsets: number[],
@@ -4663,6 +4663,7 @@ function findGhostPlateau(frames: PitchReading[], pitches: number[], from = 0, t
  */
 function findGhostPlateaus(frames: PitchReading[], pitches: number[]): GhostPlateau[] {
 	const found: GhostPlateau[] = [];
+	/** Collect the longest plateau in this range and search both remaining intervals. */
 	const search = (from: number, to: number): void => {
 		const plateau = findGhostPlateau(frames, pitches, from, to);
 		if (!plateau) return;

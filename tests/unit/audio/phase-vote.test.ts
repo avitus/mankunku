@@ -70,6 +70,7 @@ describe('segmentPerformance: the same take read at several frame phases', () =>
 	const through = (shift: number) => ({ readings: held(60, 0.1, 1.4, shift), weakReadings: [] });
 	/** The same C with a hole of 0.2 s in the frames at 0.7 s, level held across it: a tongue by the gap check. */
 	const tongued = (shift: number) => ({ readings: [...held(60, 0.1, 0.7, shift), ...held(60, 0.9, 1.4, shift)], weakReadings: [] });
+	/** Segment the first stream with the remaining frame phases as alternate readings. */
 	const segment = (streams: { readings: PitchReading[]; weakReadings: PitchReading[] }[]) =>
 		segmentPerformance({ ...streams[0], workletOnsets: [0.1], duration: 1.5, alternates: streams.slice(1) });
 

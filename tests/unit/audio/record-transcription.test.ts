@@ -142,6 +142,7 @@ describe('transcribeTake', () => {
 			time: ANCHOR + 0.5, depth: 11, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
 			transient: 0.98, transientBase: 0.99, stretchEnd: ANCHOR + 1.0
 		};
+		/** Count pitched notes transcribed from the same take with the supplied notches. */
 		const pitched = (notches: StretchNotch[]) =>
 			transcribeTake({ readings, workletOnsets: [ANCHOR], notches, anchorOffset: ANCHOR, tempo: TEMPO })!
 				.notes.filter((n) => n.pitch !== null).length;
