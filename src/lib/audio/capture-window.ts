@@ -144,6 +144,25 @@ export function dropSubFloorRuns(
 	return dropped ? kept : readings;
 }
 
+/**
+ * When a listening window that allows `allowedSeconds` for the line should
+ * close, on the readings' clock: that long after the first reading of the
+ * performance, which is the reading `trimToPerformance` anchors the take on.
+ * Null with no readings.
+ *
+ * The window used to be counted from the first confident reading of any
+ * level. On the 2026-12-18 Root Climb take the band's decay read as a pitch
+ * 0.09 s after the window opened, at 1% of the level of the notes; the player
+ * came in 1.9 s later and the take's 3.6 s ran out inside the fourth note of
+ * five. The floor is relative to the loudest reading so far, so a caller asks
+ * again as readings arrive: the answer moves later once, when the first note
+ * shows what came before it to be under the floor, and never earlier.
+ */
+export function listeningDeadline(readings: PitchReading[], allowedSeconds: number): number | null {
+	const performance = dropSubFloorRuns(readings);
+	return performance.length === 0 ? null : performance[0].time + allowedSeconds;
+}
+
 export interface TrimmedCapture {
 	readings: PitchReading[];
 	/**

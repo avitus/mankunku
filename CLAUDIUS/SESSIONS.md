@@ -6944,3 +6944,14 @@ Andy chose octave fragments from the list.
 - **Three old pins were artefacts.** Blue Monk's "harmless extra" low G, Pent Turn's doubled G, Sharp 9's doubled G#. All three now read the played line and the pins say so.
 - **Numbers.** List 18 → 16. Hits and recorder corrections unchanged (1040, 77).
 - **Archive, on the committed code.** 277 takes × five phases: 6446 → 6396 corrections.
+
+## 2026-12-17 — Soprano take cut off before its last note (Root Climb, export dated 12-18 UTC)
+
+Andy: the recording ended before he played the final note; first time he remembers it.
+
+- **Cause, from the export.** WAV is 3.70 s; the line allows 3.6 s (one bar + two beats at 100 BPM). Live readings start at 0.087 s: the band's decay, confident pitch, RMS 0.002 against 0.2 for the notes. That reading began the take and its timer. He came in at 1.95 s; the timer ran out at 3.69 s inside note four.
+- **Why rarely seen.** A trace like this is common; it only costs a note when the player enters later than the two beats of grace after it.
+- **Fix.** `listeningDeadline` in capture-window.ts: the allowance counts from the first reading that survives `dropSubFloorRuns`, the same reading the trim anchors on. The page re-asks on each reading and moves the timer later, never earlier.
+- **Not changed.** The trace still starts the 2 s silence timer. A live absolute level gate would fix that and I did not add one: the floor is relative on purpose (auto-gain off).
+- **Tests.** Unit test on the take's live readings (fixture in tests/fixtures/capture-windows/); failed before, passes after. Ear-training e2e in Chromium: 21 passed. The WAV is not in the corpus: the detector read the take correctly.
+

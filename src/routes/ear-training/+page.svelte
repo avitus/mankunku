@@ -24,7 +24,7 @@
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
 	import { segmentPerformance } from '$lib/audio/segment-performance';
-	import { durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
+	import { durationThroughLastReading, listeningDeadline, trimToPerformance } from '$lib/audio/capture-window';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { filterBleed } from '$lib/audio/bleed-filter';
 	import { getTodaysTonality, isTonalityUnlocked, dateHash, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
@@ -105,6 +105,10 @@
 	let detectorInstrumentId = getInstrumentId();
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let recordingTimeout: ReturnType<typeof setTimeout> | null = null;
+	/** Seconds a take may run from the player's entry: the line plus two beats. */
+	let listeningAllowedSeconds = 0;
+	/** When the current take's time runs out, on the detector's clock. */
+	let listeningDeadlineSeconds: number | null = null;
 	let silenceTimeout: ReturnType<typeof setTimeout> | null = null;
 	let recorderHandle: RecorderHandle | null = null;
 	let awaitingInput = $state(false);
@@ -420,6 +424,7 @@
 						clearTimeout(silenceTimeout);
 						silenceTimeout = setTimeout(finishRecording, 2000);
 					}
+					if (session.isRecording) extendListeningWindow(reading.time);
 				} else {
 					session.currentPitchMidi = null;
 					session.currentPitchCents = 0;
@@ -661,8 +666,32 @@
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
 		const graceTime = 2 * (60 / session.tempo);
-		recordingTimeout = setTimeout(finishRecording, (phraseDuration + graceTime) * 1000);
+		listeningAllowedSeconds = phraseDuration + graceTime;
+		listeningDeadlineSeconds = null;
+		recordingTimeout = setTimeout(finishRecording, listeningAllowedSeconds * 1000);
 		silenceTimeout = setTimeout(finishRecording, 2000);
+	}
+
+	/**
+	 * Count the take's time from the first note at performance level. The
+	 * reading that opened the take can be a faint trace of the band's decay,
+	 * heard well before the player comes in (2026-12-18 Root Climb: the take
+	 * ended inside its fourth note of five). `now` is the latest reading's time,
+	 * on the detector's clock.
+	 */
+	function extendListeningWindow(now: number) {
+		if (!pitchDetector) return;
+		const deadline = listeningDeadline(pitchDetector.getReadings(), listeningAllowedSeconds);
+		if (deadline === null) return;
+		if (listeningDeadlineSeconds === null) {
+			// The first reading: beginRecording's timer already counts from it.
+			listeningDeadlineSeconds = deadline;
+			return;
+		}
+		if (deadline <= listeningDeadlineSeconds) return;
+		listeningDeadlineSeconds = deadline;
+		if (recordingTimeout) clearTimeout(recordingTimeout);
+		recordingTimeout = setTimeout(finishRecording, Math.max(0, deadline - now) * 1000);
 	}
 
 	function stopRecording() {
