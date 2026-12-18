@@ -734,3 +734,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Open, a limit not a threshold.** Sharp 9's first and third ghosts are ~50 ms: two or three usable frames by phase. Lick practice has no samples to read finer.
 - **Method.** A sweep class is a symptom; trace each take. Check a belief about the detector on a take before building on it.
 - **Archive.** 277 × 5: 6482 → 6446 corrections.
+
+## Cracked attacks by order; one note marked twice (2026-12-17)
+
+- **Crack rule.** `isUnconfirmedOctaveCrack` and `pickMidi`'s unconfirmed clause also accept ORDER: the other octave picked for 3 frames since the unconfirmed one was last picked (`rawPicksSince`). "More frames" tied on quick notes (Climb Through the Blue, Honeysuckle Rose in G).
+- **One note marked twice.** In `mergeSamePitchWithoutAttack`: two same-MIDI boundaries within one analyser window (93 ms) are one note unless both are attack-detector onsets. Keeps both marks; the sliver joins the note after it.
+- **Do not make a frame check defer to the attack onset.** Tried: Climb to Five (2026-09-09) loses its real repeat, because there the attack detector is 78 ms late.
+- **Three pins were artefacts and now read the played line.** Blue Monk's low-G blip, Pent Turn's doubled G (replay clock), Sharp 9's doubled G#.
+- **Result.** Sweep list 18 → 16; hits 1040 and recorder corrections 77 unchanged. `octave-fragment` is empty.
+- **Price.** A slurred note under 93 ms followed by a tongued repeat of it reads as one note.
+- **Archive.** 277 × 5: 6446 → 6396 corrections.

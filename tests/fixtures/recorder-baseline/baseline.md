@@ -30,13 +30,13 @@ With the previous acoustic recorder, these takes need 21 edits. Updating just th
 
 Previous is the first phrase-level release (59 edits). Clock only is the older beat-local quantizer given that release’s clock offset. Current also considers acoustic support for each boundary. A grid collision and an optional acoustic boundary are counted separately.
 
-Of 150 reference notes, the original beat-local algorithm required 145 edits. Current automatic recognition omits 10 acoustically uncertain boundaries. With the correct written key supplied separately, 7 edits remain before charging for key selection. This last number uses user input and is excluded from the automatic result.
+Of 150 reference notes, the original beat-local algorithm required 145 edits. Current automatic recognition omits 9 acoustically uncertain boundaries. With the correct written key supplied separately, 7 edits remain before charging for key selection. This last number uses user input and is excluded from the automatic result.
 
 | Set | Previous edits | Clock only | Current edits | Previous resizes | Current resizes | Previous collisions | Current collisions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Development | 41 | 45 | 9 | 20 | 4 | 2 | 0 |
+| Development | 41 | 45 | 9 | 20 | 4 | 1 | 0 |
 | Reserved licks | 10 | 11 | 3 | 4 | 1 | 0 | 0 |
-| All | 51 | 56 | 12 | 24 | 5 | 2 | 0 |
+| All | 51 | 56 | 12 | 24 | 5 | 1 | 0 |
 
 | Lick | Reserved | Previous edits | Clock only | Current edits | Clock offset (ms) | Collisions before → after |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -47,7 +47,7 @@ Of 150 reference notes, the original beat-local algorithm required 145 edits. Cu
 | Chromatic Below Chord Tones |  | 1 | 1 | 0 | 167 | 0 → 0 |
 | Cry Me a River | Yes | 0 | 0 | 0 | 139 | 0 → 0 |
 | Dexter Gordon - Go Chromatic | Yes | 1 | 1 | 0 | 128 | 0 → 0 |
-| Do Nothing Till You Hear From Me |  | 6 | 6 | 2 | 100 | 1 → 0 |
+| Do Nothing Till You Hear From Me |  | 6 | 6 | 2 | 100 | 0 → 0 |
 | Eric Alexander Chord Tone Lick |  | 1 | 1 | 1 | 123 | 0 → 0 |
 | Fats Navarro - Wail | Yes | 4 | 4 | 2 | 150 | 0 → 0 |
 | Honeysuckle Rose |  | 3 | 4 | 0 | 206 | 0 → 0 |

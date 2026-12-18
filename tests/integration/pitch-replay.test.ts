@@ -1365,11 +1365,12 @@ describe('pitch replay regression: Blue Monk tied final note (concert C, 2026-07
 	it('captures the tied final E as a single sustained detected note', async () => {
 		const detected = await detectFromFixture();
 
-		// Reproduces the saved diagnostic's segmentation. The doubled 55 is a
-		// pre-existing ~46 ms low-G blip at ~2.97 s (a detector artifact ahead of
-		// the real low G) — orthogonal to the tie fix; it scores as a harmless
-		// extra, never a miss.
-		expect(detected.map((n) => n.midi)).toEqual([67, 69, 67, 66, 65, 55, 55, 63, 64]);
+		// The eight notes played. Until 2026-12-17 the low G was doubled, as in
+		// the saved diagnostic's segmentation: a ~46 ms G at ~2.97 s ahead of
+		// it, read by frames whose windows already held the G's attack. A note
+		// that begins within one analyser window of the attack onset for the
+		// same pitch is that note (`mergeSamePitchWithoutAttack`).
+		expect(detected.map((n) => n.midi)).toEqual([67, 69, 67, 66, 65, 55, 63, 64]);
 
 		// The crux: the tie is ONE detected E, held long — not two notes.
 		expect(detected.filter((n) => n.midi === 64)).toHaveLength(1);
@@ -1390,9 +1391,10 @@ describe('pitch replay regression: Blue Monk tied final note (concert C, 2026-07
 			octaveInsensitive: false
 		});
 
-		// Eight sounding notes after the tie merge, all matched — no missed note.
-		// (One extra: the benign low-G blip above, which doesn't affect scoring.)
+		// Eight sounding notes after the tie merge, all matched — no missed note,
+		// and no extra since the low G stopped being doubled.
 		expect(result.chosen.noteResults.some((n) => n.missed)).toBe(false);
+		expect(result.chosen.noteResults.some((n) => n.extra)).toBe(false);
 		expect(result.chosen.notesHit).toBe(8);
 		expect(result.chosen.notesTotal).toBe(8);
 
@@ -4613,7 +4615,10 @@ describe('pitch replay regression: Pent Turn / Syncopated missed opening C (2026
 				{ live }
 			);
 			expect(trimmed.offset).toBeCloseTo(1.2333333333333334 + (live ? 4096 / 44100 : 0), 6);
-			expect(detected.map((n) => n.midi)).toEqual(live ? [60, 58, 55, 58] : [60, 58, 55, 55, 58]);
+			// The four notes played, on both clocks. Until 2026-12-17 the replay
+			// clock read the G twice: 61 ms of it from frames whose windows already
+			// held its attack, then the attack onset.
+			expect(detected.map((n) => n.midi)).toEqual([60, 58, 55, 58]);
 			expect(detected[0].ghost).toBe(true);
 			const result = score(detected);
 			expect(result.notesHit).toBe(4);

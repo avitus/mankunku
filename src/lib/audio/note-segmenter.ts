@@ -525,6 +525,9 @@ function mergeSemitoneBoundaryFragments(
  * caused collapses. Without this, a metronome click sitting in the
  * middle of a sustained note manufactures a phantom re-articulation.
  */
+/** How far a note's start may sit from the onset that made it and still be that onset. */
+const ONSET_MATCH_TOLERANCE = 0.005;
+
 export function mergeSamePitchWithoutAttack(
 	notes: DetectedNote[],
 	workletOnsets: number[],
@@ -557,7 +560,24 @@ export function mergeSamePitchWithoutAttack(
 		const hasAttack =
 			hasRealAttackNear(sortedOnsets, cur.onsetTime, window, sortedBleed) ||
 			hasOnsetNear(sortedArticulations, cur.onsetTime, window);
-		if (last && last.midi === cur.midi && !hasAttack) {
+		// One note marked twice. A frame holds the analyser window after its
+		// stamp (or before it, on the live clock), so anything read from frames
+		// (a re-articulation check, a change of pitch) can place a note's start
+		// up to a window away from the attack detector's onset for it, and the
+		// piece between the two marks is no note of its own. Two boundaries on
+		// one pitch within a window of each other are one, unless both are the
+		// attack detector's. 2026-12-14 Cry on the Blue: the clarity check at
+		// 1.197 s and the attack at 1.278 s, a 78 ms C5 between them at one
+		// frame phase of five. 2026-09-03 Tonic Turn with Leading Tone: the C4
+		// read from 1.827 s by frames whose windows reach its attack at 1.912 s.
+		const oneNote =
+			last !== undefined &&
+			cur.onsetTime - last.onsetTime <= ANALYSER_WINDOW_SECONDS &&
+			!(
+				hasOnsetNear(sortedOnsets, last.onsetTime, ONSET_MATCH_TOLERANCE) &&
+				hasOnsetNear(sortedOnsets, cur.onsetTime, ONSET_MATCH_TOLERANCE)
+			);
+		if (last && last.midi === cur.midi && (!hasAttack || oneNote)) {
 			const totalDuration = cur.onsetTime + cur.duration - last.onsetTime;
 			const wLast = last.duration;
 			const wCur = cur.duration;
@@ -1417,10 +1437,34 @@ function rawMidiMatchCount(readings: PitchReading[], target: number): number {
 const OCTAVE_ARTIFACT_RAW_MATCH = 0.25;
 
 /**
+ * How many readings pick `midi` after the last one that picks `other`: how
+ * long the raw pick has sat on one octave since it left the other.
+ */
+function rawPicksSince(readings: PitchReading[], midi: number, other: number): number {
+	let count = 0;
+	for (const r of readings) {
+		const raw = Math.round(12 * Math.log2(r.frequency / 440) + 69);
+		if (raw === other) count = 0;
+		else if (raw === midi) count++;
+	}
+	return count;
+}
+
+/**
  * Whether `cur` is an attack that cracked into the octave of the sub-segment
  * `next` that follows it: the octave stabilizer never CONFIRMED `cur`'s pitch,
  * and the raw pick then sat in `next`'s octave on more frames than it ever sat
- * in `cur`'s.
+ * in `cur`'s, or, since 2026-12-17, for `OCTAVE_CONFIRM_FRAMES` frames after
+ * it last sat in `cur`'s.
+ *
+ * The second test is the one that does not depend on where the frames fall.
+ * On a quick note the crack and the note are about as long as each other
+ * (2026-10-10 Climb Through the Blue: about 80 ms and 90; 2026-10-03
+ * Honeysuckle Rose in G: about 110 and 100), so which had the more frames was
+ * three against six at one frame phase and five against five at another, and
+ * the crack stood as a note of its own, or took the note's octave, at one
+ * phase of five. The order holds at every phase: the octave nobody confirmed
+ * comes first, and the pick then stays on the other one.
  *
  * A confirmation is a frame past the warmup window whose raw pick is the
  * pitch. The other frames reported on it are not: a warmup frame is the raw
@@ -1441,7 +1485,10 @@ function isUnconfirmedOctaveCrack(cur: SubSegment, next: SubSegment): boolean {
 	const crack = rawMidiMatchCount(cur.readings, cur.primaryMidi);
 	const settled =
 		rawMidiMatchCount(cur.readings, next.primaryMidi) + rawMidiMatchCount(next.readings, next.primaryMidi);
-	return settled > crack;
+	if (settled > crack) return true;
+	return (
+		rawPicksSince([...cur.readings, ...next.readings], next.primaryMidi, cur.primaryMidi) >= OCTAVE_CONFIRM_FRAMES
+	);
 }
 
 /**
@@ -1810,7 +1857,12 @@ function pickMidi(readings: PitchReading[], prevMidi: number | null): number {
 		for (const midi of octaveWeights.keys()) {
 			if (Math.abs(midi - bestMidi) !== 12) continue;
 			const rawCount = rawMidiMatchCount(readings, midi);
-			if (rawCount >= OCTAVE_CONFIRM_FRAMES && rawCount > rawMidiMatchCount(readings, bestMidi)) {
+			// More of the note, or the octave the pick settled on after it last
+			// sat on this one (see `isUnconfirmedOctaveCrack`).
+			if (
+				(rawCount >= OCTAVE_CONFIRM_FRAMES && rawCount > rawMidiMatchCount(readings, bestMidi)) ||
+				rawPicksSince(readings, midi, bestMidi) >= OCTAVE_CONFIRM_FRAMES
+			) {
 				bestMidi = midi;
 				break;
 			}

@@ -1553,16 +1553,74 @@ describe('segmentNotes — an attack that cracks into the neighbouring octave', 
 		expect(notes[0].onsetTime).toBe(0);
 	});
 
-	it('leaves the crack alone when the octave it cracks into sounds no longer than it', () => {
-		// The tracker loses the D4 after three frames and finds it for two more:
-		// 173 ms of span, but five D4 frames (seven with the inertia pair)
-		// against the head's seven D3 frames.
+	/**
+	 * Until 2026-12-17 the crack was folded only when the octave it cracks
+	 * into was picked on MORE frames than the crack. The two are about as long
+	 * as each other on a quick note, so that was decided by where the frames
+	 * fell: the 2026-10-10 Climb Through the Blue D4 reads three crack frames
+	 * and six of the note at one frame phase and five of each at another, and
+	 * the 2026-10-03 Honeysuckle Rose in G reads seven and five at one and six
+	 * and seven at the rest. What does not depend on the count is the order: an
+	 * octave never confirmed, and after its last frame the other octave for as
+	 * long as the stabilizer asks of any octave change.
+	 */
+	it('folds a crack as long as the note it cracks into (Climb Through the Blue: five frames each)', () => {
+		const notes = segment(
+			frames([
+				{ midi: 50, count: 5, warmup: true },
+				{ midi: 50, raw: 62, count: 2 },
+				{ midi: 62, count: 3 }
+			]),
+			0.04 + 10 * FRAME
+		);
+		expect(notes.map((n) => n.midi)).toEqual([62]);
+		expect(notes[0].onsetTime).toBe(0);
+	});
+
+	it('and one longer than it (Honeysuckle Rose in G: seven frames low, five high)', () => {
+		const notes = segment(
+			frames([
+				{ midi: 50, count: 7, warmup: true },
+				{ midi: 62, count: 1, warmup: true },
+				{ midi: 50, raw: 62, count: 1, warmup: true },
+				{ midi: 50, raw: 62, count: 2 },
+				{ midi: 62, count: 1 }
+			]),
+			0.04 + 12 * FRAME
+		);
+		expect(notes.map((n) => n.midi)).toEqual([62]);
+	});
+
+	it('across a gap in the tracking too (the same seven frames of each, 173 ms of span)', () => {
+		// The tracker loses the D4 after three frames and finds it for two more.
+		// This was the rule's own tie, pinned as two notes on 2026-09-16.
 		const readings = [
 			...frames([...head(50, 2, 62), { midi: 62, count: 3 }]),
 			...frames([{ midi: 62, count: 2 }], 0.33)
 		];
 		const notes = segment(readings, 0.33 + 2 * FRAME);
-		expect(notes.map((n) => n.midi)).toEqual([50, 62]);
+		expect(notes.map((n) => n.midi)).toEqual([62]);
+	});
+
+	it('leaves the lower octave alone when the upper is picked on fewer frames than the stabilizer asks', () => {
+		// Two frames an octave up at the end of a short low note: a squeak on
+		// its release, not the note it was heading for.
+		const notes = segment(frames(head(50, 2, 62)), 0.04 + 9 * FRAME);
+		expect(notes.map((n) => n.midi)).toEqual([50]);
+	});
+
+	it('and when the upper octave comes first: the order is the evidence', () => {
+		// Three frames an octave up and then seven unconfirmed frames low is no
+		// crack INTO the upper octave, and the lower has the more frames.
+		const notes = segment(
+			frames([
+				{ midi: 62, count: 3, warmup: true },
+				{ midi: 50, count: 2, warmup: true },
+				{ midi: 50, count: 5 }
+			]),
+			0.04 + 10 * FRAME
+		);
+		expect(notes.map((n) => n.midi)).toEqual([50]);
 	});
 });
 

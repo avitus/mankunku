@@ -6931,3 +6931,16 @@ Andy chose ghost-note recovery from the list.
 - **Numbers.** Hits 1039 → 1040, recorder corrections 83 → 77, list 20 → 18.
 - **Left open and said so.** Sharp 9's first and third ghosts are 50 ms long. Three frames 17 ms apart can miss that, and lick practice has only frames.
 - **Archive, on the committed code.** 277 takes × five phases: 6482 → 6446 corrections.
+
+## 2026-12-17 — Octave fragments: order, and one note marked twice
+
+Andy chose octave fragments from the list.
+
+- **Traced frame by frame at five phases.** Two takes were the crack rule; the third was not an octave problem at all.
+- **Crack rule.** It asked which octave had more frames. Crack and note are equally long on a quick note, so the count flipped. Added the order: unconfirmed octave first, then the other one held for three frames.
+- **Cry on the Blue.** Two onsets 81 ms apart for one tongue (a frame check that saw the attack early, then the attack). The sliver between was a note at one phase.
+- **First fix, wrong.** Made the clarity check defer to the attack. Climb to Five (2026-09-09) lost its real repeat: there the attack detector is the late one. Took it out.
+- **Second fix.** Keep both marks; two same-pitch boundaries within one analyser window are one note unless both are attacks. First version asked for one of them to be a re-articulation onset; Tonic Turn showed the same thing with a pitch-change boundary, so widened it to anything read from frames.
+- **Three old pins were artefacts.** Blue Monk's "harmless extra" low G, Pent Turn's doubled G, Sharp 9's doubled G#. All three now read the played line and the pins say so.
+- **Numbers.** List 18 → 16. Hits and recorder corrections unchanged (1040, 77).
+- **Archive, on the committed code.** 277 takes × five phases: 6446 → 6396 corrections.
