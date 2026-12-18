@@ -15,6 +15,7 @@
 import { decodeWavMono16, encodeWavMono16 } from '$lib/audio/wav';
 export { encodeWavMono16 } from '$lib/audio/wav';
 import { decodeRecordingBlob, replaySamples } from '$lib/audio/replay';
+import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 import { segmentPerformance } from '$lib/audio/segment-performance';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
@@ -225,7 +226,12 @@ export async function replayRecording(
 	// them; the detector's defaults when no instrument is known.
 	const instrument = recordingInstrument(full.metadata, selectedInstrumentId);
 	const lockBands = instrument ? harmonicLockBandsFor(instrument.config) : undefined;
-	const raw = await replaySamples(audio.samples, audio.sampleRate, { lockBands });
+	// An ear-training take is rescored from several frame phases
+	// (phase-vote.ts); the replay reads the same ones.
+	const raw = await replaySamples(audio.samples, audio.sampleRate, {
+		lockBands,
+		votePhases: full.metadata?.source === 'ear-training' ? REPLAY_VOTE_PHASES : 1
+	});
 	// Measured on the untrimmed replay: the live readings are stamped from the
 	// arm instant, the replay from the blob's first sample.
 	const timing = full.metadata?.captureTiming;
@@ -239,7 +245,7 @@ export async function replayRecording(
 	// `metadata.transportSeconds` always describes the blob's first sample,
 	// hence the offset is added back on top of it.
 	const trimmed = diagnosticsReplayFrame(full.metadata?.source, raw);
-	const { readings, weakReadings, workletOnsets: onsets, duration, notches } = trimmed;
+	const { workletOnsets: onsets, duration, notches } = trimmed;
 	// Reconstruct the bleed evidence the app scored against. Backing
 	// recordings store their transient onsets directly (the metronome is
 	// count-in only when backing plays, so the click grid would be false
@@ -258,8 +264,11 @@ export async function replayRecording(
 					full.metadata.metronomeGridOriginSeconds
 				)
 			: undefined);
-	const { detected: segmented, resolvedOnsets } = segmentPerformance({
-		readings, duration, workletOnsets: onsets, bleedOnsets, weakReadings, notches
+	// `readings` and `weakReadings` are the stream the notes were read from:
+	// the first, unless the vote across phases picked another.
+	const { detected: segmented, resolvedOnsets, readings, weakReadings } = segmentPerformance({
+		readings: trimmed.readings, duration, workletOnsets: onsets, bleedOnsets,
+		weakReadings: trimmed.weakReadings, notches, alternates: trimmed.alternates
 	});
 	return {
 		readings,

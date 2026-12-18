@@ -456,6 +456,7 @@ The approved Phrase canvas is shared between `/tricks/enclosures` and `/lick-pra
 - **#306 (2026-11-15): a generated data file too large for CodeRabbit is an owner decision, not a filter.** `static/data/weimar-licks.json` (10.5 MB, one line) read "too large to process" in every run, so every check said "incomplete coverage". Its generator (`scripts/build-lickbrowser-corpus.py`) was reviewed. Andy authorized the exception ("Yes, merge"); I recorded it in a completion comment on the PR (head, runs, coverage, feedback) and added no path filter.
 - **svelte-check OOMs in the sandbox** at Node's default 2 GB heap since that JSON is imported by unit tests. Run it in the sandbox image with `--env NODE_OPTIONS=--max-old-space-size=3584` (`docker build` the snapshot with `scripts/test-sandbox/Dockerfile`, then `docker run ... npm run check`): 0 errors.
 - **e2e failure injection on Supabase reads: use 500, never 503.** postgrest-js retries 503/520 GETs itself, so a 503 never surfaces. A signed-in cookie alone (`fixtures/auth.ts`) does not start client cloud hydration; `installStubCloud` does.
+- **#330 (2026-12-17): the review checker counts only unresolved threads.** CodeRabbit objected by replying in a thread I had already resolved, and every count read zero. Each round, dump all reviews and comments, diff against the last dump, and read every reply before merging. When a fix changes who may claim a value, list every writer of it first: the same finding came back for the second path that adds baseline onsets.
 - **After the #306 merge, main's `unit-analysis` failed** (`failed to Stat .svelte-kit/generated/dev/env/public/server.js`). It is off the deploy path; it passed on ce1e86b5. OPEN.
 
 ## Lick detail chart = the session's phrase (2026-10-16)
@@ -711,3 +712,60 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Cost.** Sonny Stitt - Indiana's second Eb (a 0.8 st scoop over three frames) is no longer found at phase zero.
 - **Open.** `extractOnsetsFromReadings` makes an onset at any MIDI change. Two-frame played notes are still lost at some phases. `pitch-drift` (Wail) is a different thing: three frames that stay put on the neighbouring semitone.
 - **Pattern for this family.** Replace a frame count or a padded span with a measure of the property itself, and survey its distribution for a gap; a count has none.
+
+## The attack detector asks every block placement (2026-12-17)
+
+- **Cause.** 128-sample blocks are shorter than a cycle of most notes; one placement's level swings 2–4× on a steady tone, so its threshold and silence decisions flipped with block position. 55 of 371 corpus onsets were phase-dependent.
+- **Fix.** `onset-core.ts`: the same detector at all 128 placements (`judgePlacementBlock`, running block sums), onset when more than `PLACEMENT_MAJORITY` (0.5) have found an attack within `MIN_ONSET_INTERVAL`. `createOnsetState(sampleRate)`; `processOnsetFrame`'s time argument is the END of its input and the event is stamped on a sample. Worklet mirrored, four functions compared token for token.
+- **Measured.** 316/316 solid onsets kept, 0 added, 0 phase-dependent. Hits 1037 → 1039, recorder corrections 85 → 83, sweep list 25 → 20. Archive 277 × 5: 6550 → 6482.
+- **Dropped, with numbers.** 6 ms sliding level (new detector: 9 pins moved, archive neutral). EMA that follows quiet (lost 29 solid onsets). Votes of 2%, 20%, 35%, 65%, 80% (all worse than half).
+- **Re-pinned because phase zero was the minority placement.** Blue Step Down (click on the held C at 86/128; trio grids now handed over `STAMP_LEAD` 0.09 s early as the app stamps them), Sharp 9 Flat 9 Dom (entrance at 0.173 s, 125/128), Climb Through the Blue (63/128; `repeated-note-recordings` WAV path passes notches), Sonny Stitt (recorder baseline 0 → 1).
+- **Open.** Soft entrances are onsets where they cross the silence floor. A notch-born tongue is stamped at the notch's middle, ahead of the attack.
+- **Method.** When an answer depends on an accident, first try the same component averaged over the accident. Count the placements for a marginal event before trusting a pin on it.
+- **Vote rule, exactly.** Outside the cooldown, more than half the placements found an attack within the last 60 ms; findings made during the cooldown are counted when it ends. Discarding them was archive-worse (6546 vs 6482) with identical corpus totals. Internal clock is the sample count (ties at exactly 2646 samples).
+- **Re-measure the final code.** A prototype's numbers are not the commit's numbers.
+
+## Ghost notes, the same wherever the frames fall (2026-12-17)
+
+- **Three faults, three takes.** Third Walks: a flank's third harmonic (picked pitch = flank + 19.02 st) taken for a ghost; `isTwelfthUpLock` cannot flag it in a two-note mixture. Pent Turn: `findOpeningGhost` and `emitNote` disagreed on a complete warmup; both use `isCompletedWarmup` now. Sharp 9: a ghost's own confident frame ended its hole.
+- **Holes run between notes.** `strayConfidentFrames` (runs ≤ 2) join the weak frames; `flankPitch` is the median of three readings. Also recovers real notes of one or two confident frames (Locrian Descent's A3, recorder Sharp 9's F3, Basis of Everything's Ab3).
+- **Dropped with numbers.** Two-frame plateaus (recorder corrections 77 → 83, ghosts on glides). Octave from the stray confident frame (Basis of Everything 2 → 3: those frames are a harmonic lock).
+- **Result.** Hits 1039 → 1040, recorder corrections 83 → 77, sweep list 20 → 18.
+- **Open, a limit not a threshold.** Sharp 9's first and third ghosts are ~50 ms: two or three usable frames by phase. Lick practice has no samples to read finer.
+- **Method.** A sweep class is a symptom; trace each take. Check a belief about the detector on a take before building on it.
+- **Archive.** 277 × 5: 6482 → 6446 corrections.
+
+## Cracked attacks by order; one note marked twice (2026-12-17)
+
+- **Crack rule.** `isUnconfirmedOctaveCrack` and `pickMidi`'s unconfirmed clause also accept ORDER: the other octave picked for 3 frames since the unconfirmed one was last picked (`rawPicksSince`). "More frames" tied on quick notes (Climb Through the Blue, Honeysuckle Rose in G).
+- **One note marked twice.** In `mergeSamePitchWithoutAttack`: two same-MIDI boundaries within one analyser window (93 ms) are one note unless both are attack-detector onsets. Keeps both marks; the sliver joins the note after it.
+- **Do not make a frame check defer to the attack onset.** Tried: Climb to Five (2026-09-09) loses its real repeat, because there the attack detector is 78 ms late.
+- **Three pins were artefacts and now read the played line.** Blue Monk's low-G blip, Pent Turn's doubled G (replay clock), Sharp 9's doubled G#.
+- **Result.** Sweep list 18 → 16; hits 1040 and recorder corrections 77 unchanged. `octave-fragment` is empty.
+- **Price.** A slurred note under 93 ms followed by a tongued repeat of it reads as one note.
+- **Archive.** 277 × 5: 6446 → 6396 corrections.
+
+## A tongue that rests on the reed: the upper band read from the samples (2026-12-18)
+
+- **Take.** 2026-12-18 Step Up Blue (soprano), Eb · F · F · G saved 3 of 4; missed at every frame phase by every check.
+- **Cause.** The tongue only damps the reed: level −1.4 dB, upper band −11 dB for 41 ms. The damped-reed tier reads that band through 93 ms frames (5.7 dB there).
+- **Fix.** `findUpperNotches` in level-notch.ts: the notch scan on 1.5–5 kHz, 6 ms level. `isTonguedNotch`: `upper` notch ≥ `UPPER_NOTCH_DB` 8.5, ≥ 20 ms, in a note. Rides in `ReplayResult.notches`; rescore, recorder and diagnostics only.
+- **Also fixed.** 2026-12-14 Blue Note Step-Up's second C (9.6–10.1 dB), which I had pinned as too faint to measure.
+- **Dedupe.** Level notches first; an upper notch within 0.15 s of a notch-made tongue is that tongue (bands bottom out up to 63 ms apart; the tone ripples 0.14 s after).
+- **Result.** Two takes change, at all five phases; nothing else in the corpora.
+- **Not in the recorder.** With it the private archive went 6396 → 6418 (11 added boundaries in 8 of 277 takes, takes scored 98–99%). Same depth, length and steady tone before as the real two: a touch on the reed inside one written note. `transcribeTake` drops `upper` notches; scoring keeps them (an uncharged split, or a credited repeat).
+- **Do not write a figure into the docs before its run finishes.** Did it again here.
+- **Margin.** Held notes reach 7.4 dB (a ripple), tongues only this finds start at 9.6. One take each side.
+- **Phase vote: built the same evening** (`audio/phase-vote.ts`, `REPLAY_VOTE_PHASES` 5). Rescore and diagnostics only. `segmentPerformance` returns the chosen `stream`/`readings`. Sweep list 16 → 13 with the new takes; four repeat-check takes left it.
+- **Test a vote at phases it does not read.** Sixth–Octave Lift holds at the five voted phases and flips at all five between: found at about half of all phases.
+- **Price.** Blue Note Step Up's four-of-five held-note split is read at every phase now.
+- **Andy is judging the wait in a session.** Set `REPLAY_VOTE_PHASES` to 1 to turn it off.
+- **Never insert another phase's onset into a stream.** Little Cry lost its F that way.
+
+## The ghost pass judges every plateau of a hole (2026-12-18)
+
+- **Take.** 2026-12-18 Honeysuckle Rose (lick practice, concert F, 165 BPM), saved 3 of 5; a soft 0.1 s D3 behind the Bb's dying tail.
+- **Cause.** `findGhostPlateau` returned only the longest plateau of a hole; the tail was longest and refused.
+- **Fix.** `findGhostPlateaus`: longest first, then the frames before and after it, none sharing a frame. A refused plateau is refused whole.
+- **Result.** Only this take changes; 5 of 5 at all five phases (D4 ghost at three, D3 note at two). Live frames, so Lick Practice has it. Archive 6396 → 6397.
+- **Keep every take of this lick.** Two takes, two different lost notes.

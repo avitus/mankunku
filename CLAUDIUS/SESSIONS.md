@@ -6890,3 +6890,102 @@ Andy chose the three-snapshot rule.
 - **Archive.** 277 takes × five phases on the host: 256 fewer notes, 6548 → 6514 corrections, 19 better, 9 worse.
 - **Cost, stated.** Sonny Stitt's second Eb scooped 0.8 st in three frames and is no longer found at phase zero (it never was at the others). The baseline's edit count for that take did not change.
 - **Not done.** `extractOnsetsFromReadings` still starts a segment at any change of MIDI. The short played notes at two frames (Locrian, Basis of Everything) are untouched: this rule removes notes that are not there and does not find notes that are.
+
+## 2026-12-17 — Release PR #330: dev to main
+
+Andy: "Open a PR from dev to main, handle every review comment, merge to main when done."
+
+- **Before the review.** Docstrings for 13 files (`85a384c0`), then a draft PR so CircleCI ran first.
+- **Four review rounds.** Six threads and one note with no thread, all fixed: the installer takes its tree lock before it lets go of the deploy lock; a retry after a late failure is tested through to live; the microphone notice counts only blocks at the ceiling against clearing; a two-octave fold needs an octave the detector never confirmed; two close tongues each get a boundary; the power-cut test checks the release that is live; the sandbox keeps its image id outside the snapshot. Each behaviour fix had a red test first, except the retry, which passed on the old script: the old test was weak and the code was right.
+- **The one I nearly missed.** CodeRabbit answered inside a thread I had already resolved: an onset that `hasBandStopAtOnset` vouches for still hid every notch near it. The status script counts unresolved threads, so it said nothing was open. Found by reading the difference between two dumps of all comments. Fixed in `853cb6bb`.
+- **Declined.** Two notes about the first deploy over the old dependency layout (an incomplete old tree; a surviving old installer). Checked against production just before the merge: the last old-layout deploy had succeeded, its release was serving, and nothing was running on main. CodeRabbit kept them open and raised its risk label to Moderate.
+- **My choice, not Andy's.** Two dips within 60 ms count as one tongue. CodeRabbit saved it as a learning under his name; the thread now says whose it is.
+- **Verified.** Sandbox on the final tree: 681 files, 10691 passed, 40 expected failures; svelte-check clean; no corpus recording moved at any frame phase. CI on the final head green, with the full real-time run (80 nodes, Chromium and WebKit).
+- **Merged** as `7988a039`. Main's `e2e-realtime` then failed with no test failing: one of 80 nodes got a 429 from CircleCI's own API before it started. A rerun from failed passed, the deploy ran, and `/api/health` reports `20261217-192542-7988a03`. The first install into a directory of its own took 11 s and went live.
+- **#328 (Gen2 machine classes) was merged to dev at 19:07Z**, after this release; it is not on main.
+
+## 2026-12-17 — The attack detector: every block placement, majority decides
+
+Andy chose the attack-detector class from the sweep's list.
+
+- **Cause, traced block by block on the five takes.** The detector reads 128-sample blocks (2.9 ms). A cycle of a low tenor note is 4–7 ms. So one block's level swings two- to four-fold on a steady tone, and "three times the recent level" and "under the silence floor" both flip with where the blocks start: 2.8 at one placement, 3.0 at the next. 55 of 371 onsets in both corpora were found at some phases only.
+- **First design, dropped.** A level over a fixed 6 ms, judged at every sample. Steady by construction, and a new detector: nine pinned tests in four takes moved at phase zero, archive accuracy-neutral (6550 → 6547 or 6573).
+- **Second idea, dropped.** Let the reference follow the level through quiet (no silence decay). Lost 29 of 316 solid onsets: quiet attacks after rests are found by that decay.
+- **Adopted.** Run today's detector at all 128 placements, declare an onset when more than half have found an attack within the cooldown. Every threshold kept. 316 of 316 solid onsets kept, none added, none phase-dependent. Vote levels measured: 0.02, 0.2, 0.35, 0.5, 0.65, 0.8; half is best on hits and corrections and is the value with no preference in it.
+- **Numbers.** Corpus × five phases: hits 1037 → 1039, recorder corrections 85 → 83 (12 → 12 at phase zero), sweep list 25 → 20. Archive 277 × 5: 6550 → 6482, 46 better, 21 worse, 123 → 138 steady.
+- **Cost of doing it right.** Running sums so a sample costs a few operations and not a block's worth; otherwise the audio thread and the coverage job both pay 128×.
+- **Phase zero was in the minority on four pinned takes.** Blue Step Down's click (86 of 128; fixed by handing the click grid over a lookahead early, as the app stamps it), Sharp 9's entrance (125 of 128), Climb Through the Blue's repeat (63 of 128), Sonny Stitt's last note (phase zero only). Each re-pinned with its count.
+- **Andy asked "What is going on?" mid-run.** I had been silent for a long stretch of measurement. Told him plainly, including that the job had grown; he said continue.
+- **Open.** A soft entrance is still an onset where it crosses the silence floor. A tongue found only in the samples is stamped at the middle of its notch (88 ms ahead of the attack on Climb Through the Blue). I tried the notch's end; the repeat-checks session pinned the middle on purpose, so I put it back.
+- **The finished code was not the prototype.** I had tidied the vote: discard a placement's finding if it comes during the cooldown, clear the votes after an onset. The corpus totals were identical; the archive was not (6546 against the prototype's 6482). Put the prototype's rule back (count what was found during the cooldown when it ends) and the archive reproduced to the digit. Then one onset differed at one phase: "exactly 60 ms later" is 2646 samples, and I was comparing rounded seconds. The detector's clock is now its sample count.
+
+## 2026-12-17 — Ghost-note recovery: three faults in three takes
+
+Andy chose ghost-note recovery from the list.
+
+- **Traced hole by hole at five phases.** Three takes, three different faults.
+- **Third Walks.** The "ghost" was the D3 read on its third harmonic for two or three frames. Tried the lock flag on weak frames first: it flags none, because the next note fills the bins the test reads as empty. Read the interval instead (a flank + 19.02 st, on the pitch as picked).
+- **Pent Turn.** Two rules with two ideas of a complete warmup; a five-frame mixed-octave burst belonged to neither. One shared test now.
+- **Sharp 9.** The second ghost's own frame cleared the clarity line and ended its hole. Holes now run between notes; flanks are measured where they settle. That also recovers real two-frame notes in three other takes.
+- **Tried and dropped.** Two-frame plateaus (finds Sharp 9's first ghost, adds ghosts on glides; recorder 77 → 83). Octave from the confident frame (wrong: Basis of Everything's frames are a harmonic lock; 2 → 3 corrections).
+- **Numbers.** Hits 1039 → 1040, recorder corrections 83 → 77, list 20 → 18.
+- **Left open and said so.** Sharp 9's first and third ghosts are 50 ms long. Three frames 17 ms apart can miss that, and lick practice has only frames.
+- **Archive, on the committed code.** 277 takes × five phases: 6482 → 6446 corrections.
+
+## 2026-12-17 — Octave fragments: order, and one note marked twice
+
+Andy chose octave fragments from the list.
+
+- **Traced frame by frame at five phases.** Two takes were the crack rule; the third was not an octave problem at all.
+- **Crack rule.** It asked which octave had more frames. Crack and note are equally long on a quick note, so the count flipped. Added the order: unconfirmed octave first, then the other one held for three frames.
+- **Cry on the Blue.** Two onsets 81 ms apart for one tongue (a frame check that saw the attack early, then the attack). The sliver between was a note at one phase.
+- **First fix, wrong.** Made the clarity check defer to the attack. Climb to Five (2026-09-09) lost its real repeat: there the attack detector is the late one. Took it out.
+- **Second fix.** Keep both marks; two same-pitch boundaries within one analyser window are one note unless both are attacks. First version asked for one of them to be a re-articulation onset; Tonic Turn showed the same thing with a pitch-change boundary, so widened it to anything read from frames.
+- **Three old pins were artefacts.** Blue Monk's "harmless extra" low G, Pent Turn's doubled G, Sharp 9's doubled G#. All three now read the played line and the pins say so.
+- **Numbers.** List 18 → 16. Hits and recorder corrections unchanged (1040, 77).
+- **Archive, on the committed code.** 277 takes × five phases: 6446 → 6396 corrections.
+
+## 2026-12-17 — Soprano take cut off before its last note (Root Climb, export dated 12-18 UTC)
+
+Andy: the recording ended before he played the final note; first time he remembers it.
+
+- **Cause, from the export.** WAV is 3.70 s; the line allows 3.6 s (one bar + two beats at 100 BPM). Live readings start at 0.087 s: the band's decay, confident pitch, RMS 0.002 against 0.2 for the notes. That reading began the take and its timer. He came in at 1.95 s; the timer ran out at 3.69 s inside note four.
+- **Why rarely seen.** A trace like this is common; it only costs a note when the player enters later than the two beats of grace after it.
+- **Fix.** `listeningDeadline` in capture-window.ts: the allowance counts from the first reading that survives `dropSubFloorRuns`, the same reading the trim anchors on. The page re-asks on each reading and moves the timer later, never earlier.
+- **Not changed.** The trace still starts the 2 s silence timer. A live absolute level gate would fix that and I did not add one: the floor is relative on purpose (auto-gain off).
+- **Tests.** Unit test on the take's live readings (fixture in tests/fixtures/capture-windows/); failed before, passes after. Ear-training e2e in Chromium: 21 passed. The WAV is not in the corpus: the detector read the take correctly.
+
+## 2026-12-18 — Repeat checks: a tongue that rests on the reed, and a vote measured
+
+Andy: "it would be really good to fix the repeat checks because that has been a problem since the inception of the app." Mid-run he sent a soprano take from that day, Step Up Blue, flagged "Missed articulation".
+
+- **Surveyed before changing anything.** Every take at five, then ten, frame phases, with each check's onsets labelled and clustered across phases. Minority clusters (one or two phases of five) were all false or redundant; majority ones all real except two shape-check repeats on held notes.
+- **The new take is not a timing problem.** Missed at all five phases, no check near firing, no level notch of 1.5 dB. In the frames the upper band reads 5.7 dB down; in 6 ms steps it is 11 dB down and back in 41 ms.
+- **Built `findUpperNotches`.** The level-notch scan on the band above 1.5 kHz. One line (8.5 dB, 20 ms, in a note). It also finds the second C of the 2026-12-14 Blue Note Step-Up, which I had written up as too faint to measure.
+- **Numbers.** Exactly two takes change, at every phase. Hits 1055 → 1065. Recorder corrections 77.
+- **The archive said no for the recorder.** I had written "unchanged at 6396" into the docs before the run finished. It came back 6418: 11 added boundaries in 8 takes, on takes scored 98–99%. Vibrato was my guess; the measure I built for it showed the costly ones stand alone on a steady tone, like the real two. Same event. The recorder now drops upper notches; scoring keeps them.
+- **The vote, measured and left for Andy.** Majority of five phases, consensus stream: takes varying over ten phases 14 → 7, hits +2 of 2230. Costs five detector passes per rescore. Not built.
+- **Inserting another phase's onset is wrong.** First prototype did; Little Cry lost a note. An onset belongs to its own stream's frames.
+- **Order slipped.** I wrote the scan before its tests, off the prototype's numbers. The red state was the survey's "off" column, not a test run.
+
+## 2026-12-18 — The vote, built
+
+Andy: "Build the vote and I will determine in a real session whether the extra wait is untenable."
+
+- **Shape.** Five pitch passes in `replaySamples`, the checks on each stream, `voteOnArticulations`, then ONE stream segmented whole. No onset crosses streams.
+- **Tests first this time.** `phase-vote.test.ts` before the module; the synthetic gap-check streams split and merge as the vote says.
+- **Sweep.** Four takes left the list (13 remain). Sweep time 100 s → 335 s.
+- **Checked the vote against phases it does not read.** The sweep's five phases are its own five streams reordered. At five phases half-way between, seven of nine takes hold; Sixth–Octave Lift flips completely (an event found at about half of all phases).
+- **Price.** Blue Note Step Up's held-note split, found at four of five, is now read at phase zero too.
+- **Not in the recorder.** Five passes per transcription for two corrections in 155.
+- **A second take arrived mid-run** (Honeysuckle Rose, lick practice, 3 of 5). Not a repeat: a soft 0.1 s D3. The ghost pass judges only the longest plateau in a hole, and the longest was the previous note's tail.
+
+## 2026-12-18 — Honeysuckle Rose in F: the ghost pass looked at one plateau
+
+Andy sent a lick-practice take (3 of 5) mid-run and asked whether the current fixes would have scored it.
+
+- **Answer given first.** No, not reliably: 4 of 5 at three phases, 5 of 5 at two. The F was already fixed by this week's work; the D was not.
+- **Cause.** `findGhostPlateau` returned the longest plateau in a hole. Here that is the Bb's dying tail, refused; the D's three frames behind it were never judged.
+- **Fix.** Every plateau of a hole, longest first, none sharing a frame. First to pass the existing gates wins.
+- **On/off.** Only this take changes, at three phases. 5 of 5 everywhere. Recorder 77.
+- **A corpus test caught the new ghost.** "Ghost notes appear only where they were played" lists ghosts per fixture; added this one.

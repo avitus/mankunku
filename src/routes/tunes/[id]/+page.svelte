@@ -4,6 +4,7 @@
 	import { savedTuneKey, saveTuneKey, savedTuneDisplay, saveTuneDisplay, savedTunePracticeStyle, saveTunePracticeStyle } from '$lib/tunes/preferences';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
 	import { jamSheets } from '$lib/tunes/jam-sheets';
+	import { BARS_PER_LINE_DEFAULT } from '$lib/music/chart-layout';
 	import { page } from '$app/state';
 	import { goto, onNavigate } from '$app/navigation';
 	import { onDestroy, onMount } from 'svelte';
@@ -216,16 +217,32 @@
 		void cacheVersion;
 		return practice && baseId ? savedTunePracticeStyle(baseId, tuneStyle) : tuneStyle;
 	});
-	const jamCharts = $derived(sheet ? jamSheets(sheet, player.playHead, player.playOutro) : null);
+	const barsPerLine = $derived(chartWidth < 550 ? 2 : BARS_PER_LINE_DEFAULT);
+	// Reflow only the desk's copy. Keep the imported grid and directions for
+	// print, editing and playback. Resolve the display before joining endings.
+	const deskSheet = $derived.by(() => {
+		if (sheet?.source !== 'imported-pdf') return sheet;
+		const printed = sheet.sections[0]?.printedBarsPerLine;
+		if (printed === undefined || printed >= BARS_PER_LINE_DEFAULT) return sheet;
+		// An empty harmony can accompany a printed N.C. Preserve all source
+		// directions when discarding the PDF's row and bracket geometry.
+		return {
+			...sheet,
+			sections: sheet.sections.map(section => ({
+				...section, printedBarsPerLine: undefined, endingAtLeftMargin: undefined, printedEndingBracket: undefined
+			}))
+		};
+	});
+	const jamCharts = $derived(deskSheet ? jamSheets(deskSheet, player.playHead, player.playOutro) : null);
 	const hasMelody = $derived(sheet?.sections.some(section => section.notes.some(note => note.pitch !== null)) ?? false);
 	const solosOnly = $derived(!player.playHead || !hasMelody);
 	const showChordChart = $derived(player.playing ? player.showSoloChart || (solosOnly && player.phase !== 'outro') : solosOnly);
 	const closingPreview = $derived(player.soloChoruses === 1 && solosOnly && (!hasMelody || !player.playOutro));
 	const playingSheet = $derived(player.closing || (!player.playing && closingPreview) ? jamCharts?.closing
 		: player.phase === 'head' && !player.showSoloChart && jamCharts?.opening ? jamCharts.opening.sheet : jamCharts?.returning);
-	// The saved PDF opens as printed, including both voltas. During a session
+	// The saved PDF opens with both written voltas. During a session
 	// the chart follows the ending chosen for the current chorus.
-	const displayedSheet = $derived(sheet?.source === 'imported-pdf' && !player.playing && !solosOnly ? sheet : playingSheet);
+	const displayedSheet = $derived(deskSheet?.source === 'imported-pdf' && !player.playing && !solosOnly ? deskSheet : playingSheet);
 	const openingBarNumber = $derived(displayedSheet ? firstBarNumber(displayedSheet) : 1);
 	const totalBars = $derived(displayedSheet ? printedBarCount(displayedSheet) : 0);
 	let showKeyCenters = $state(true);
@@ -415,7 +432,7 @@
 					{:else}
 						<NotationDisplay tune={displayedSheet!} instrument={getInstrument()} frameless keyCenterRails
 							staffWidth={chartWidth < 550 ? Math.max(260, chartWidth - 24) : undefined}
-							tuneOptions={{ omitMasthead: true, barsPerLine: chartWidth < 550 ? 2 : 4 }}
+							tuneOptions={{ omitMasthead: true, barsPerLine }}
 							rangeMarkers={markers} keyCenterLaneCount={keyCenters?.laneCount ?? 0}
 							playheadStyle="beat-line" playheadPosition={player.chartBar} autoScrollPlayhead={player.playing} playheadBarFraction={player.followBar} />
 					{/if}

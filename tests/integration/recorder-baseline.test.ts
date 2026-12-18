@@ -88,13 +88,18 @@ it('replays one production practice window per lick through the recorder', async
 	expect(10 * totalEdits / sum('expected')).toBeLessThanOrEqual(2.3);
 	const priorTotal = rows.reduce((sum, row) => sum + row.priorEdits.total, 0);
 	const keyOnlyTotal = rows.reduce((sum, row) => sum + row.keyOnlyEdits.total, 0);
-	expect(priorTotal).toBe(24);
+	expect(priorTotal).toBe(21);
 	expect(keyOnlyTotal).toBeLessThan(priorTotal);
 	const lastTotal = rows.reduce((sum, row) => sum + row.lastEdits.total, 0);
-	expect(lastTotal).toBe(16);
+	expect(lastTotal).toBe(13);
 	expect(totalEdits).toBeLessThan(lastTotal);
 	const find = (name: string) => rows.find(row => row.take.name === name)!;
-	expect(find('Sonny Stitt - Indiana').edits.total).toBe(0);
+	// One: its last note is two G3s in the reference and one here. The attack
+	// detector found the second at one frame phase of five, the one this
+	// recording's first sample sets, and the take read 0 there and 1 to 3 at
+	// the other four. It takes the majority of its block placements since
+	// 2026-12-17 and reads 1 at every phase.
+	expect(find('Sonny Stitt - Indiana').edits.total).toBe(1);
 	expect(find('Sharp 9 Flat 9 Dom').edits).toMatchObject({ insert: 0, duration: 0 });
 	expect(find('Basis of Everything').edits.remove).toBe(0);
 	const all = totals(rows);

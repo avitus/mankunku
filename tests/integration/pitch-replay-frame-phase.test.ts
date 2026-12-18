@@ -7,8 +7,9 @@ import { segmentPerformance } from '$lib/audio/segment-performance';
 import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
+import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 import { transcribeTakeWithKey } from '$lib/audio/record-transcription';
-import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, type LevelNotch } from '$lib/audio/level-notch';
+import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, UPPER_NOTCH_DB, type LevelNotch } from '$lib/audio/level-notch';
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -93,106 +94,35 @@ type Readings = Record<number, string>;
 
 const KNOWN: Record<string, Readings> = {
 	// Ear training and lick practice: notes | notes hit, extras charged.
-	// The tongue-noise check finds a second 60 at 1.73 s at phase 588 only. An export from before the transport stamp, so the check has no click grid to tell a click from a tongue; the samples hold no tongue there (a notch of 1.6–1.8 dB, 8 ms long), and nothing removes a frame check's onset.
+	// The tongue-noise check finds a second 60 at 1.73 s at phase 588 only. A take with no export, so it is read as replayed: no click grid to tell a click from a tongue, and no vote across phases, which the rescore of an ear-training take has had since 2026-12-18 and which would drop an onset one phase of five found. The samples hold no tongue there (a notch of 1.6–1.8 dB, 8 ms long).
 	'2026-04-19-upper-neighbor-on-root': {
 		0: '60 62 60',
 		588: '60 62 60 60'
 	},
-	// The 57 holds two frames at phases 0 and 147 and is gone at the others. The three 53s the player made are read at every phase since 2026-12-16: the third from a 6.5 dB notch in the samples, which no frame check found at any phase.
+	// The 57 is two confident frames and a few weak ones. It is a note at phases 0 and 147, and since 2026-12-17 the ghost pass reads it from those frames at 294 and 441; at 588 only two frames of any kind agree on it. The three 53s the player made are read at every phase since 2026-12-16: the third from a 6.5 dB notch in the samples, which no frame check found at any phase.
 	'2026-05-07-locrian-descent': {
 		0: '65 62 60 57 55 53 53 53',
-		294: '65 62 60 55 53 53 53',
-		441: '65 62 60 55 53 53 53',
 		588: '65 62 60 55 53 53 53'
 	},
-	// The envelope check splits the 55 at 1.55 s at 294 and 441, on a note held through: the samples hold no notch there. (The 67 its release reads there is dropped as a release tail.)
-	'2026-06-30-fifth-sixth-step': {
-		0: '53 55 | 2 of 2, 0 charged',
-		294: '53 55 55 | 2 of 2, 0 charged',
-		441: '53 55 55 | 2 of 2, 0 charged'
-	},
-	// An attack-detector onset at 2.10 s, at every phase but zero, keeps the last 60 in two.
-	'2026-07-25-blue-step-down': {
-		0: '67 65 65 63 60 | 5 of 5, 0 charged',
-		147: '67 65 65 63 60 60 | 5 of 5, 0 charged',
-		294: '67 65 65 63 60 60 | 5 of 5, 0 charged',
-		441: '67 65 65 63 60 60 | 5 of 5, 0 charged',
-		588: '67 65 65 63 60 60 | 5 of 5, 0 charged'
-	},
-	// The tongue-noise check splits the locked 52 at 1.26 s at 441 and 588 (and at 0.70 s at every phase). No click grid in this export either; the samples hold no notch of 1.5 dB anywhere in the note.
-	'2026-07-29-sixth-octave-lift': {
-		0: '52 52 55 | 2 of 2, 0 charged',
-		441: '52 52 52 55 | 2 of 2, 0 charged',
-		588: '52 52 52 55 | 2 of 2, 0 charged'
-	},
-	// The clarity check misses the re-tongued 55 at 147; the shape check adds a 57 at 2.03 s at 294 and 441. The second 55 is 80 ms long and runs into the 57: the sample scan judges nothing within 100 ms of a change of pitch.
-	'2026-09-09-climb-to-five': {
-		0: '53 55 55 57 | 4 of 4, 0 charged',
-		147: '53 55 57 | 3 of 4, 0 charged',
-		294: '53 55 55 57 57 | 4 of 4, 0 charged',
-		441: '53 55 55 57 57 | 4 of 4, 0 charged'
-	},
-	// The ghosted notes are recovered as 61, 61 and 60 at phase 0 and as fewer, or on another pitch, at the others; the envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
+	// Three ghosted notes, each about 50 ms of agreeing frames. The second is read at every phase since 2026-12-17. The first has two agreeing frames at 294 and 588, where a third reads the note two octaves down, under the detector's floor, or has no pick; the third has two at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
 	'2026-09-16-sharp-9-flat-9-dom': {
-		0: '62 61 62 61 62 60 59 57 56 56 | 7 of 9, 0 charged',
-		147: '62 61 62 61 62 62 61 59 57 56 56 | 6 of 9, 0 charged',
-		294: '62 62 62 62 59 57 56 56 | 6 of 9, 0 charged',
-		441: '62 61 62 62 59 57 56 56 | 6 of 9, 0 charged',
-		588: '62 62 62 61 62 59 57 56 56 | 6 of 9, 0 charged'
+		0: '62 61 62 61 62 60 59 57 56 | 7 of 9, 0 charged',
+		147: '62 61 62 61 62 62 61 59 57 56 | 6 of 9, 0 charged',
+		294: '62 62 61 62 59 57 56 | 6 of 9, 0 charged',
+		441: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
+		588: '62 62 61 62 59 57 56 | 6 of 9, 0 charged'
 	},
-	// The cracked first note is voted 50 at phase 0 (seven raw frames low against five) and 62 elsewhere; any octave counts in this mode. The tongue-noise check adds a 59 at 294 and 588.
+	// A 59 is added at 294 and 588, and the vote across phases (2026-12-18) leaves it: the note is cut there in the frames themselves, not by a re-articulation onset. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.)
 	'2026-10-03-honeysuckle-rose-b': {
-		0: '50 52 59 | 3 of 5, 0 charged',
-		147: '62 52 59 | 3 of 5, 0 charged',
+		0: '62 52 59 | 3 of 5, 0 charged',
 		294: '62 52 59 59 | 3 of 5, 0 charged',
-		441: '62 52 59 | 3 of 5, 0 charged',
 		588: '62 52 59 59 | 3 of 5, 0 charged'
 	},
-	// At 294 the cracked attack of the 62 stands as a 50 of its own (five raw frames each, a tie the crack rule declines); at 588 a gap and clarity onset splits the second 60.
-	'2026-10-10-climb-through-the-blue': {
-		0: '60 60 62 65 | 4 of 4, 0 charged',
-		294: '60 60 50 62 65 | 4 of 4, 0 charged',
-		588: '60 60 60 62 65 | 4 of 4, 0 charged'
-	},
-	// A 67 ms ghost on 45 at 2.93 s at 441.
-	'2026-10-17-third-walks-back-to-root': {
-		0: '50 54 52 50 | 4 of 4, 0 charged',
-		441: '50 45 54 52 50 | 4 of 4, 0 charged'
-	},
-	// The attack detector fires at 1.82 s at 588, inside the first 50, on six frames a twelfth up; in a segment of their own they stand as a 69.
-	'2026-10-24-up-to-the-seventh': {
-		0: '50 50 52 55 | 4 of 4, 0 charged',
-		588: '69 50 50 52 55 | 4 of 4, 0 charged'
-	},
-	// The opening 60 is recovered at 0, 147 and 294 only; a reading gap splits the 58 at 588.
-	'2026-10-30-pent-turn-syncopated': {
-		0: '60 58 55 55 58 | 4 of 4, 0 charged',
-		441: '58 55 55 58 | 2 of 4, 0 charged',
-		588: '58 55 55 58 | 3 of 4, 0 charged'
-	},
-	// The shape and gap checks add 67s to the held last note at four phases, which the notch rule never removes. The second 65 is read from the samples at every phase (2026-12-16).
-	'2026-11-15-blue-note-step-up': {
-		0: '60 63 65 65 67 | 5 of 5, 0 charged',
-		147: '60 63 65 65 67 67 | 5 of 5, 0 charged',
-		294: '60 63 65 65 67 67 67 | 5 of 5, 0 charged',
-		441: '60 63 65 65 67 67 67 | 5 of 5, 0 charged',
-		588: '60 63 65 65 67 67 | 5 of 5, 0 charged'
-	},
-	// An onset at 1.89 s at 294 and 441 adds a third 53.
-	'2026-11-15-through-the-blue-to-the-root': {
-		0: '53 53 55 58 60 | 5 of 5, 0 charged',
-		294: '53 53 53 55 58 60 | 5 of 5, 0 charged',
-		441: '53 53 53 55 58 60 | 5 of 5, 0 charged'
-	},
-	// An attack-detector onset at 3.06 s adds a 58 at 588. (The second 53 is read from the samples where the envelope check misses it.)
-	'2026-11-15-through-the-blue-to-the-root-3': {
-		0: '53 53 55 58 60 | 5 of 5, 0 charged',
-		588: '53 53 55 58 58 60 | 5 of 5, 0 charged'
-	},
-	// A third 72 at 147: the piece a clarity-check onset cuts from the first 72 reads 60 at phase 0, where it is dropped as an octave fragment, and 72 at 147, where it stays.
-	'2026-12-14-cry-on-the-blue': {
-		0: '72 72 74 | 3 of 3, 0 charged',
-		147: '72 72 72 74 | 3 of 3, 0 charged'
+	// Lick practice, 165 BPM. The D3 is a soft eighth of about 0.1 s: three confident frames at 294 and 441, a note; two with a weak one either side at 0, 147 and 588, which the ghost pass reads since 2026-12-18 (it used to judge only the longest plateau in the hole, the dying tail of the Bb) in the line's register, a D4. Any octave counts in lick practice: 5 of 5 at every phase, where three read 4.
+	'2026-12-18-honeysuckle-rose': {
+		0: '60 58 62 53 57 | 5 of 5, 0 charged',
+		294: '60 58 50 53 57 | 5 of 5, 0 charged',
+		441: '60 58 50 53 57 | 5 of 5, 0 charged'
 	},
 	// The recorder corpus: notes segmented | corrections its transcription needs.
 	// The same notes; at 294 the last note's release reads an eighth shorter.
@@ -200,17 +130,12 @@ const KNOWN: Record<string, Readings> = {
 		0: '64 61 59 57 58 67 66 64 59 59 | 0 edits',
 		294: '64 61 59 57 58 67 66 64 59 59 | 1 edits'
 	},
-	// The 68 at 0.40 s holds exactly three frames at phases 0 and 588 and fewer at the others.
+	// The second note, an Ab3 read an octave up, holds exactly three confident frames at phases 0 and 588 and is a note there. At 441 it holds two and the ghost pass reads it; at 147 and 294 its three confident frames glide in and establish nothing.
 	'2026-11-04-basis-of-everything-2d1dd1': {
 		0: '53 68 60 63 62 58 55 55 | 1 edits',
 		147: '53 60 63 62 58 55 55 | 4 edits',
 		294: '53 60 63 62 58 55 55 | 4 edits',
-		441: '53 60 63 62 58 55 55 | 4 edits'
-	},
-	// The onset at 5.03 s that makes the third 60 is missing at 588.
-	'2026-10-06-blue-monk-a0ada5': {
-		0: '63 65 63 62 61 51 59 60 60 | 2 edits',
-		588: '63 65 63 62 61 51 59 60 | 2 edits'
+		441: '53 60 63 62 58 55 55 | 2 edits'
 	},
 	// The same notes; at 294 and 441 the last note's release reads an eighth shorter. (Until every note start was timed by its first pitched window, the pickup was fitted as eighths at 147: 5 edits.)
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': {
@@ -225,35 +150,32 @@ const KNOWN: Record<string, Readings> = {
 		441: '66 67 69 66 62 64 66 62 59 60 62 59 54 54 55 57 54 | 1 edits',
 		588: '66 67 69 66 62 64 66 62 59 60 62 59 54 54 55 57 54 | 1 edits'
 	},
-	// Notes whose ends drift half a semitone and read as their neighbour for three frames that stay put (a 67 under the first 68, a 61 over the 60), a 55 where the locked 56 lets go, and a repeat of 53 at an attack-detector onset both phases have.
+	// Notes whose ends drift half a semitone and read as their neighbour for three frames that stay put (a 67 under the first 68, a 61 over the 60), a 55 where the locked 56 lets go.
 	'2026-10-06-fats-navarro-wail-beba69': {
 		0: '68 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
 		147: '68 55 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
-		294: '68 55 53 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
-		441: '68 53 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 2 edits',
-		588: '68 67 53 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 3 edits'
+		294: '68 55 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
+		441: '68 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 2 edits',
+		588: '68 67 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 3 edits'
 	},
-	// The 53 between 55 and 52 holds three frames or two; the rhythm fit moves with it.
+	// The 53 between 55 and 52 holds three confident frames at 147 and two at the other phases, where the ghost pass reads it since 2026-12-17: 1 edit everywhere.
 	'2026-10-06-sharp-9-flat-9-dom-c36a96': {
 		0: '58 56 58 56 58 56 55 52 | 1 edits',
-		147: '58 56 58 56 58 56 55 53 52 | 1 edits',
-		441: '58 56 58 56 58 56 55 52 | 3 edits',
-		588: '58 56 58 56 58 56 55 52 | 3 edits'
+		147: '58 56 58 56 58 56 55 53 52 | 1 edits'
 	},
-	// A 63 of about 0.1 s that the reference has, at 1.27 s, is missing at 294 and 441; the attack detector's onset at 13.88 s, phase 0 only, makes the last 55 two.
+	// A 63 of about 0.1 s that the reference has, at 1.27 s, is missing at 294 and 441, and the 0.15 s C3 fragment at 8.3 s stands as a 48 at 147 and as a 60 at 294. (The last 55 is two in the reference; the attack onset that split it was found at phase 0 only, and by a minority of the detector's block placements.)
 	'2026-11-04-sonny-stitt-indiana-a6b07e': {
-		0: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 55 | 0 edits',
-		147: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 3 edits',
-		294: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
-		441: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
-		588: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits'
+		0: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
+		147: '62 63 58 55 50 50 55 58 62 60 58 57 55 54 57 48 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
+		294: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 60 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits',
+		441: '62 58 55 50 50 55 58 62 60 58 57 55 54 57 60 63 62 58 58 60 57 58 58 57 69 55 | 1 edits'
 	},
-	// Two readings of the rhythm cost nearly the same (a late triplet pickup, or straight eighths from the and of one), and the recovered 52 comes and goes: 2 edits at phases 0 and 588, 1 to 4 between.
+	// Two readings of the rhythm cost nearly the same (a late triplet pickup, or straight eighths from the and of one), and the recovered 52 comes and goes: 1 edit at phases 0 and 294, 2 to 4 at the others.
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': {
-		0: '54 56 54 53 54 58 56 54 51 | 2 edits',
+		0: '54 56 54 53 54 58 56 54 51 | 1 edits',
 		147: '54 56 54 53 54 58 56 54 51 | 3 edits',
-		294: '54 56 54 53 54 58 56 54 51 | 1 edits',
-		441: '54 56 54 53 54 58 56 54 51 | 4 edits'
+		441: '54 56 54 53 54 58 56 54 51 | 4 edits',
+		588: '54 56 54 53 54 58 56 54 51 | 2 edits'
 	}
 };
 
@@ -273,10 +195,20 @@ const KNOWN: Record<string, Readings> = {
  *     each for the reason its comment gives: a repeat too close to a change
  *     of pitch, no click grid in the export, or a repeat the frame checks
  *     ADD on a held note, which the notch rule never removes.
+ *     Since 2026-12-18 an ear-training take is read here as its rescore
+ *     reads it: at five frame phases, a repeat being one the majority found
+ *     (phase-vote.ts). Four takes left the list by it. The three still
+ *     filed here are a take with no export (read as replayed, no vote), a
+ *     note the frames themselves cut in two, and a recorder take (the
+ *     recorder reads one phase).
  *   - octave-fragment: a few frames on another partial at a note's attack
  *     either become a note of their own or win the note's vote. Three takes
  *     filed here were fixed on 2026-12-16 and left the list (Root Frame,
- *     Climb to Five 2026-11-25, the recorder's Chromatic Below Chord Tones).
+ *     Climb to Five 2026-11-25, the recorder's Chromatic Below Chord Tones),
+ *     and the last three on 2026-12-17: a cracked attack about as long as
+ *     its note is now told from it by order and not by which has the more
+ *     frames, and a note that begins within one analyser window of the
+ *     attack onset for the same pitch is that note.
  *   - glide-sliver: a slur passes through a semitone for about three frames,
  *     and whether it was three decided if the semitone became a note. All
  *     nine takes filed here left the list or this class on 2026-12-16, when
@@ -286,8 +218,17 @@ const KNOWN: Record<string, Readings> = {
  *   - pitch-drift: the end of a note drifts half a semitone and reads as its
  *     neighbour for three frames that do stay put.
  *   - short-note: a played note that holds two or three frames.
- *   - attack-detector: the onset worklet fires at one phase and not another.
+ *   - attack-detector: the onset detector fired at one phase and not another.
+ *     It read blocks of 128 samples at one placement, a block is shorter
+ *     than a cycle of most notes, and a swell reached its threshold at some
+ *     placements only. All five takes filed here left the list on
+ *     2026-12-17, when it began to ask every placement and take the majority
+ *     (onset-core.ts); the last describe in this file holds that.
  *   - ghost-recovery: the ghost-note pass recovers a note at some phases.
+ *     Two of the three takes filed here left the list on 2026-12-17 (a
+ *     third-harmonic reading taken for a ghost, and an opening burst that
+ *     fell between two rules' ideas of a complete warmup). The one left has
+ *     ghosts of about 50 ms, which three frames 17 ms apart can miss.
  *   - rhythm-fit: the recorder fits another rhythm to the same notes. The
  *     fit itself holds under timing noise (11 of 14 takes never change with
  *     every note moved at random by up to 17 ms); what moved it was the note
@@ -298,28 +239,16 @@ const KNOWN: Record<string, Readings> = {
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
-type Cause = 'repeat-check' | 'octave-fragment' | 'pitch-drift' | 'short-note' | 'attack-detector' | 'ghost-recovery' | 'rhythm-fit';
+type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit';
 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
 	'2026-05-07-locrian-descent': 'short-note',
-	'2026-06-30-fifth-sixth-step': 'repeat-check',
-	'2026-07-25-blue-step-down': 'attack-detector',
-	'2026-07-29-sixth-octave-lift': 'repeat-check',
-	'2026-09-09-climb-to-five': 'repeat-check',
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
-	'2026-10-03-honeysuckle-rose-b': 'octave-fragment',
-	'2026-10-10-climb-through-the-blue': 'octave-fragment',
-	'2026-10-17-third-walks-back-to-root': 'ghost-recovery',
-	'2026-10-24-up-to-the-seventh': 'attack-detector',
-	'2026-10-30-pent-turn-syncopated': 'ghost-recovery',
-	'2026-11-15-blue-note-step-up': 'repeat-check',
-	'2026-11-15-through-the-blue-to-the-root': 'attack-detector',
-	'2026-11-15-through-the-blue-to-the-root-3': 'attack-detector',
-	'2026-12-14-cry-on-the-blue': 'octave-fragment',
+	'2026-10-03-honeysuckle-rose-b': 'repeat-check',
+	'2026-12-18-honeysuckle-rose': 'short-note',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
-	'2026-10-06-blue-monk-a0ada5': 'attack-detector',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
 	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'repeat-check',
 	'2026-10-06-fats-navarro-wail-beba69': 'pitch-drift',
@@ -328,13 +257,25 @@ const CAUSE: Record<string, Cause> = {
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': 'rhythm-fit'
 };
 
-/** Every notch each replay below read from the samples, by take and phase, on the samples' own clock. */
+/** Every notch of the horn band's level each replay below read from the samples, by take and phase, on the samples' own clock. */
 const NOTCHES = new Map<string, Map<number, LevelNotch[]>>();
+/** The same for the notches of the band above 1.5 kHz (`findUpperNotches`). */
+const UPPER_NOTCHES = new Map<string, Map<number, LevelNotch[]>>();
+/** The attack detector's onsets at each replay, on the recording's own clock. */
+const ONSETS = new Map<string, Map<number, number[]>>();
+
+/** File one replay's detector onsets under its take and phase, `lead` seconds into the recording. */
+function keepOnsets(name: string, skip: number, onsets: number[], lead: number): void {
+	if (!ONSETS.has(name)) ONSETS.set(name, new Map());
+	ONSETS.get(name)!.set(skip, onsets.map((t) => t + lead));
+}
 
 /** File one replay's notches under its take and phase, moved onto the samples' own clock. */
 function keepNotches(name: string, skip: number, notches: LevelNotch[], toSamples: number): void {
-	if (!NOTCHES.has(name)) NOTCHES.set(name, new Map());
-	NOTCHES.get(name)!.set(skip, notches.map((n) => ({ ...n, time: n.time + toSamples })));
+	for (const [store, upper] of [[NOTCHES, false], [UPPER_NOTCHES, true]] as const) {
+		if (!store.has(name)) store.set(name, new Map());
+		store.get(name)!.set(skip, notches.filter((n) => Boolean(n.upper) === upper).map((n) => ({ ...n, time: n.time + toSamples })));
+	}
 }
 
 /** A reading moved `by` seconds later, its in-window offsets kept on the same samples. */
@@ -383,13 +324,18 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 	const ctx = take?.context;
 	const id: string | undefined = ctx?.instrument?.id;
 	const instrument = id && isInstrumentId(id) ? INSTRUMENTS[id] : undefined;
+	// An ear-training take as the rescore reads it: at several frame phases,
+	// its repeats voted on (phase-vote.ts).
 	const raw = await replaySamples(wav.channel.subarray(skip), wav.sampleRate, {
-		lockBands: instrument ? harmonicLockBandsFor(instrument) : undefined
+		lockBands: instrument ? harmonicLockBandsFor(instrument) : undefined,
+		votePhases: ctx?.source === 'ear-training' ? REPLAY_VOTE_PHASES : 1
 	});
 	const live = ctx?.source === 'lick-practice';
 	const lead = skip / wav.sampleRate;
 	const by = lead + (live ? ANALYSER_WINDOW : 0);
-	if (!live) keepNotches(name, skip, raw.notches, lead + ANALYSER_WINDOW / 2);
+	// The stores below hold the five phases of the sweep, not the off-grid ones.
+	if (!live && PHASES.includes(skip)) keepNotches(name, skip, raw.notches, lead + ANALYSER_WINDOW / 2);
+	if (PHASES.includes(skip)) keepOnsets(name, skip, raw.onsets, lead);
 	const frame = diagnosticsReplayFrame(ctx?.source, {
 		readings: raw.readings.map((r) => shifted(r, by, live)),
 		weakReadings: raw.weakReadings.map((r) => shifted(r, by, live)),
@@ -397,7 +343,11 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 		duration: raw.duration + lead,
 		// The rescore holds the samples and their notches; lick practice scores
 		// its live frames and has neither, and the frame hands it none.
-		notches: raw.notches.map((n) => ({ ...n, time: n.time + by, stretchEnd: n.stretchEnd + by }))
+		notches: raw.notches.map((n) => ({ ...n, time: n.time + by, stretchEnd: n.stretchEnd + by })),
+		alternates: raw.alternates?.map((stream) => ({
+			readings: stream.readings.map((r) => shifted(r, by, live)),
+			weakReadings: stream.weakReadings.map((r) => shifted(r, by, live))
+		}))
 	});
 	const bleedOnsets: number[] | undefined = ctx?.backingBleedOnsets ??
 		(ctx?.metronomeEnabled && ctx.transportSeconds != null
@@ -410,7 +360,8 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 		bleedOnsets,
 		weakReadings: frame.weakReadings,
 		instrument,
-		notches: frame.notches
+		notches: frame.notches,
+		alternates: frame.alternates
 	});
 	const notes = detected.map((n) => n.midi).join(' ');
 	const phrase = phraseOf(take);
@@ -437,6 +388,7 @@ async function recorderReading(take: (typeof recorderCases)[number], skip: numbe
 	const lead = skip / wav.sampleRate;
 	const replay = await replaySamples(wav.channel.subarray(skip), wav.sampleRate, { windowAnchor: 'end' });
 	keepNotches(take.file.replace(/\.wav$/, ''), skip, replay.notches, lead - ANALYSER_WINDOW / 2);
+	keepOnsets(take.file.replace(/\.wav$/, ''), skip, replay.onsets, lead);
 	// The recorder reads the samples under each reading, so they stay whole
 	// and every time is moved onto their clock.
 	const result = transcribeTakeWithKey({
@@ -514,6 +466,57 @@ const TONGUES_UNDER_THE_LINE = [
 	'2026-10-24-up-to-the-seventh 2.39'
 ];
 
+/**
+ * Tongues only the band above 1.5 kHz shows (2026-12-18): the tongue rests on
+ * the reed, the full level gives under 2 dB, and no frame check and no level
+ * notch finds the repeat at any phase. Andy flagged both takes.
+ */
+const DAMPED_TONGUES = [
+	'2026-12-14-blue-note-step-up 1.23',
+	'2026-12-18-step-up-blue 2.40'
+];
+
+/**
+ * Every other place where that band's notch is a tongue at some phase. Each
+ * is a repeat in TONGUES or TONGUES_UNDER_THE_LINE above, or one the frame
+ * checks find at every phase; the upper notch adds no boundary there. A
+ * place that joins this list is a new boundary until shown otherwise.
+ */
+const UPPER_TONGUES_FOUND_ANYWAY = [
+	'2026-05-07-locrian-descent 1.75',
+	'2026-05-20-blues-curl-down 0.57',
+	'2026-05-20-blues-curl-up 1.20',
+	'2026-05-22-blues-curl-up 1.15',
+	'2026-05-22-blues-curl-up-b 1.07',
+	'2026-06-24-blues-curl-up 1.08',
+	'2026-07-30-climb-to-five 0.87',
+	'2026-08-01-flat-five-chromatic-down 1.23',
+	'2026-08-11-blue-note-climb 1.63',
+	'2026-08-11-curl-to-the-floor 2.66',
+	'2026-09-18-blues-curl-up 3.02',
+	'2026-10-03-four-to-five 1.83',
+	'2026-10-10-climb-through-the-blue 1.13',
+	'2026-11-04-sonny-stitt-indiana-a6b07e 12.30',
+	'2026-11-04-through-the-blue-to-the-root-2 2.15',
+	'2026-11-10-blue-note-drop 1.75',
+	'2026-11-15-blue-note-step-up 2.69',
+	'2026-11-15-blue-note-step-up-2 2.76',
+	'2026-11-15-through-the-blue-to-the-root 2.16',
+	'2026-11-15-through-the-blue-to-the-root-2 2.20',
+	'2026-11-25-climb-to-five 1.53',
+	'2026-12-14-cry-on-the-blue 1.24',
+	'2026-12-16-root-climb 3.44'
+];
+
+/**
+ * What the band does with no tongue: the ripple 0.14 s after Step Up Blue's
+ * tongue (6.9–7.4 dB), and a held E3 (6.0–6.4).
+ */
+const HELD_UPPER_NOTCHES = [
+	'2026-12-18-step-up-blue 2.54',
+	'2026-10-24-slow-climb-to-the-third 2.28'
+];
+
 const scored = readdirSync(RECORDINGS)
 	.filter((file) => file.endsWith('.wav'))
 	.map((file) => file.replace(/\.wav$/, ''))
@@ -532,6 +535,74 @@ describe('frame phase: every scored take reads the same notes wherever its frame
 	it.each(scored)('%s', async (name) => {
 		expect(await differences((skip) => scoredReading(name, skip))).toEqual(KNOWN[name] ?? {});
 	}, 120_000);
+});
+
+/**
+ * The rescore reads a take at five frame phases a fifth of a hop apart and
+ * votes (phase-vote.ts), so at the five phases above it is handed the same
+ * five streams in another order, and agreeing there proves little about the
+ * vote. These phases fall half-way between: five other streams. The takes
+ * are the ones a repeat check made unsteady before the vote (the entries
+ * that were filed `repeat-check`), and the two takes the samples' upper band
+ * fixed.
+ */
+const OFF_GRID_PHASES = [73, 220, 367, 514, 661];
+const VOTED_TAKES = [
+	'2026-06-30-fifth-sixth-step',
+	'2026-07-29-sixth-octave-lift',
+	'2026-08-11-curl-to-the-floor',
+	'2026-09-09-climb-to-five',
+	'2026-10-03-honeysuckle-rose-b',
+	'2026-10-10-blue-note-step-up',
+	'2026-11-15-blue-note-step-up',
+	'2026-12-14-blue-note-step-up',
+	'2026-12-18-step-up-blue'
+];
+/** What each of those takes reads at phase zero, which at the five phases above it reads at every one. */
+const VOTED_READING: Record<string, string> = {
+	// The envelope check's repeat on the held 55, found at two phases of five, is gone.
+	'2026-06-30-fifth-sixth-step': '53 55 | 2 of 2, 0 charged',
+	// See OFF_GRID_KNOWN: this reading holds at the sweep's five phases only.
+	'2026-07-29-sixth-octave-lift': '52 52 55 | 2 of 2, 0 charged',
+	'2026-08-11-curl-to-the-floor': '62 60 60 58 55 | 5 of 5, 0 charged',
+	// The re-tongued 55, missed at one phase of five, is read at every one; the shape check's second 57, found at two, is gone.
+	'2026-09-09-climb-to-five': '53 55 55 57 | 4 of 4, 0 charged',
+	'2026-10-03-honeysuckle-rose-b': '62 52 59 | 3 of 5, 0 charged',
+	'2026-10-10-blue-note-step-up': '60 60 62 | 3 of 3, 0 charged',
+	// The price of a majority: the shape check splits the held last 67 at four phases of five, so that split is now read at every phase, phase zero included (uncharged). The gap check's third 67, found at two, is gone.
+	'2026-11-15-blue-note-step-up': '60 63 65 65 67 67 | 5 of 5, 0 charged',
+	'2026-12-14-blue-note-step-up': '72 72 74 | 3 of 3, 0 charged',
+	'2026-12-18-step-up-blue': '63 65 65 67 | 4 of 4, 0 charged'
+};
+/** What a voted take reads at an off-grid phase when that is not what it reads at phase zero. */
+const OFF_GRID_KNOWN: Record<string, Readings> = {
+	// The tongue-noise check's second repeat of the locked 52, at 1.26 s, is found at about half of all frame phases: two of the five the sweep reads and three of these five. A vote of five cannot settle an even split; no click grid in this export.
+	'2026-07-29-sixth-octave-lift': {
+		0: '52 52 55 | 2 of 2, 0 charged',
+		73: '52 52 52 55 | 2 of 2, 0 charged',
+		220: '52 52 52 55 | 2 of 2, 0 charged',
+		367: '52 52 52 55 | 2 of 2, 0 charged',
+		514: '52 52 52 55 | 2 of 2, 0 charged',
+		661: '52 52 52 55 | 2 of 2, 0 charged'
+	},
+	// The 59 its frames cut in two at some phases (see KNOWN): not an onset the vote reads.
+	'2026-10-03-honeysuckle-rose-b': {
+		0: '62 52 59 | 3 of 5, 0 charged',
+		367: '62 52 59 59 | 3 of 5, 0 charged'
+	}
+};
+
+describe('frame phase: the vote holds between the phases it reads', () => {
+	it.each(VOTED_TAKES)('%s', async (name) => {
+		const reference = await scoredReading(name, 0);
+		expect(reference).toBe(VOTED_READING[name]);
+		const out: Readings = {};
+		for (const skip of OFF_GRID_PHASES) {
+			const reading = await scoredReading(name, skip);
+			if (reading !== reference) out[skip] = reading;
+		}
+		expect(Object.keys(out).length === 0 ? out : { 0: reference, ...out }).toEqual(OFF_GRID_KNOWN[name] ?? {});
+	}, 240_000);
 });
 
 describe('frame phase: every recorder take segments into the same notes wherever its frames fall', () => {
@@ -566,17 +637,17 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 6 repeat checks, 3 octave fragments, 1 pitch drift, 4 short notes, 5 attack detector, 3 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 5 short notes, 1 ghost recovery, 3 rhythm fit', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
-			'repeat-check': 6, 'octave-fragment': 3, 'pitch-drift': 1, 'short-note': 4,
-			'attack-detector': 5, 'ghost-recovery': 3, 'rhythm-fit': 3
+			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 5,
+			'ghost-recovery': 1, 'rhythm-fit': 3
 		});
 	});
 
-	it('of the 3 scored takes that lose a hit, 1 is a repeat check and 2 are ghost recovery', () => {
+	it('the 1 scored take that loses a hit is ghost recovery', () => {
 		const losing = entries.filter(([name, readings]) => {
 			if (!scored.includes(name)) return false;
 			const { zero, others } = results(readings, /(\d+) of/);
@@ -584,23 +655,23 @@ describe('frame phase: what is open', () => {
 		});
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const [name] of losing) tally[CAUSE[name]] = (tally[CAUSE[name]] ?? 0) + 1;
-		expect(tally).toEqual({ 'repeat-check': 1, 'ghost-recovery': 2 });
+		expect(tally).toEqual({ 'ghost-recovery': 1 });
 	});
 
-	it('16 of the scored takes read other notes at another phase; 3 lose a hit there and none gains', () => {
+	it('5 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(16);
+		expect(takes).toHaveLength(5);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
-		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(3);
+		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
 	});
 
-	it('9 of the recorder takes differ; 7 need more corrections at another phase and one fewer at one', () => {
+	it('8 of the recorder takes differ; 5 need more corrections at another phase and none fewer', () => {
 		const takes = entries.filter(([name]) => !scored.includes(name));
-		expect(takes).toHaveLength(9);
+		expect(takes).toHaveLength(8);
 		const edits = takes.map(([, readings]) => results(readings, /(\d+) edits/));
-		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(7);
-		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
+		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(5);
+		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(0);
 	});
 });
 
@@ -608,12 +679,65 @@ describe('frame phase: what is open', () => {
  * The notches the replays above read from the samples (level-notch.ts). The
  * same place in the recording is the same notch at every phase: within 20 ms.
  */
+/**
+ * The attack detector reads blocks of 128 samples, and until 2026-12-17 it
+ * read them at one placement: the one the first sample of the recording set.
+ * A block is shorter than a cycle of most notes, so a swell that reached
+ * its threshold at one placement fell short at the next, and 55 of the 371
+ * onsets it found in these recordings were found at some phases only. It
+ * now asks every placement and takes the majority (onset-core.ts), so what
+ * it finds is a property of the samples.
+ */
+describe('frame phase: the attack detector finds the same onsets wherever its blocks fall', () => {
+	/** A stream that starts later has not settled in its first tenth of a second. */
+	const SETTLED = 0.1;
+
+	it('was fed by every replay', () => {
+		expect(ONSETS.size).toBeGreaterThanOrEqual(78);
+		for (const phases of ONSETS.values()) expect([...phases.keys()].sort((a, b) => a - b)).toEqual(PHASES);
+	});
+
+	it('every onset is found at every phase, on the same sample', () => {
+		const missing: string[] = [];
+		const moved: string[] = [];
+		let total = 0;
+		for (const [take, phases] of ONSETS) {
+			const reference = phases.get(0)!.filter((t) => t > SETTLED);
+			total += reference.length;
+			for (const phase of PHASES.slice(1)) {
+				const onsets = phases.get(phase)!.filter((t) => t > SETTLED);
+				if (onsets.length !== reference.length) {
+					missing.push(`${take} at ${phase}: ${onsets.map((t) => t.toFixed(4)).join(' ')} against ${reference.map((t) => t.toFixed(4)).join(' ')}`);
+					continue;
+				}
+				// A sample is 23 µs; the times are sums of floats.
+				onsets.forEach((t, i) => {
+					if (Math.abs(t - reference[i]) >= 1e-6) moved.push(`${take} at ${phase}: ${t.toFixed(4)} against ${reference[i].toFixed(4)}`);
+				});
+			}
+		}
+		expect(missing).toEqual([]);
+		// Two first onsets come a block later at 588, the one phase that drops
+		// more than four blocks of the recording's opening: each placement
+		// remembers the level it settled on through the quiet before the first
+		// note, and the settling blocks are other samples there. Both come out
+		// of silence, where the first block over the silence level is the
+		// onset; neither is a different answer about an attack.
+		expect(moved).toEqual([
+			'2026-08-13-slide-back-down at 588: 0.5033 against 0.5017',
+			'2026-11-25-climb-to-five at 588: 0.5837 against 0.5825'
+		]);
+		// The recordings hold a few hundred onsets; an empty comparison would pass.
+		expect(total).toBeGreaterThan(300);
+	});
+});
+
 describe('frame phase: what the samples hold', () => {
 	interface Place { take: string; time: number; byPhase: Map<number, LevelNotch> }
-	/** Every notch in the corpus, grouped across phases by its place in the recording. */
-	const places = (): Place[] => {
+	/** Every notch of one band in the corpus, grouped across phases by its place in the recording. */
+	const places = (store = NOTCHES): Place[] => {
 		const out: Place[] = [];
-		for (const [take, phases] of NOTCHES) {
+		for (const [take, phases] of store) {
 			const mine: Place[] = [];
 			for (const [phase, notches] of phases) {
 				for (const notch of notches) {
@@ -647,7 +771,15 @@ describe('frame phase: what the samples hold', () => {
 			const notches = [...place.byPhase.values()].filter(isNotchInNote);
 			if (notches.length < 2) continue;
 			const depths = notches.map((n) => n.depth);
-			expect(Math.max(...depths) - Math.min(...depths), label(place)).toBeLessThan(1);
+			// One notch is steadier in kind than in depth: Climb Through the Blue's
+			// repeated C reads 8.2–9.7 dB, with three frames of the note an octave
+			// low across it at every phase since 2026-12-17 (the attack detector's
+			// onset there, found at 63 of its 128 block placements, used to start
+			// the stabilizer again at some phases). Every reading is 2.7 dB or more
+			// clear of the line.
+			const spread = label(place) === '2026-10-10-climb-through-the-blue 1.15' ? 1.5 : 1;
+			if (spread > 1) expect(Math.min(...depths), label(place)).toBeGreaterThan(NOTCH_CLEAR_DB + 2.5);
+			expect(Math.max(...depths) - Math.min(...depths), label(place)).toBeLessThan(spread);
 			// A place is 20 ms wide, so the time a tongue is stamped with moves by
 			// about a frame at most: 2026-11-25 Climb to Five's by 17 ms, its notch
 			// two dips that read as one at some phases.
@@ -683,5 +815,36 @@ describe('frame phase: what the samples hold', () => {
 		// ...and a kick's notch lasts 12 ms at most, a tongue's 20 at least.
 		expect(clean.filter(({ notch }) => notch.transient <= 0.75 && notch.width > 0.0135 && notch.width < 0.02)
 			.map(({ place }) => label(place))).toEqual([]);
+	});
+
+	it('the band above 1.5 kHz holds two tongues nothing else finds, at every phase and clear of the line', () => {
+		const upper = places(UPPER_NOTCHES);
+		for (const name of DAMPED_TONGUES) {
+			const place = upper.find((p) => label(p) === name);
+			expect(place, name).toBeDefined();
+			expect([...place!.byPhase.keys()].sort((a, b) => a - b), name).toEqual(PHASES);
+			for (const notch of place!.byPhase.values()) {
+				expect(isTonguedNotch(notch), name).toBe(true);
+				expect(notch.depth, name).toBeGreaterThan(UPPER_NOTCH_DB + 1);
+			}
+		}
+	});
+
+	it('every other tongue of that band is on a repeat the other checks find', () => {
+		const tongues = places(UPPER_NOTCHES)
+			.filter((place) => [...place.byPhase.values()].some(isTonguedNotch))
+			.map(label)
+			.filter((name) => !DAMPED_TONGUES.includes(name))
+			.sort();
+		expect(tongues).toEqual(UPPER_TONGUES_FOUND_ANYWAY);
+	});
+
+	it('what that band does on a held note stays a decibel under the line', () => {
+		const upper = places(UPPER_NOTCHES);
+		for (const name of HELD_UPPER_NOTCHES) {
+			const place = upper.find((p) => label(p) === name);
+			expect(place, name).toBeDefined();
+			for (const notch of place!.byPhase.values()) expect(notch.depth, name).toBeLessThan(UPPER_NOTCH_DB - 1);
+		}
 	});
 });

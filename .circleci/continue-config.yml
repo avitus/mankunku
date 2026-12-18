@@ -133,12 +133,22 @@ commands:
               })();'
 
 jobs:
+  # Every job names its resource class. With none a job ran on the default
+  # CircleCI gave this project, Gen1 `large` (the usage export for
+  # 2026-12-13..15 shows it on every job, Docker and machine). Gen2 is chosen
+  # by the `.gen2` suffix. Docker keeps its size, 4 vCPU and 8 GB, on newer
+  # CPUs at 24 credits a minute in place of 20. The machine class (db-test)
+  # goes from 15 GB at 20 credits a minute to 16 GB at 36. Gen2 Docker has
+  # no IP ranges, which nothing here uses. `circleci config validate` does
+  # not check a class name: only a pipeline shows whether one is accepted.
+  #
   # Dynamic parallelism (the `experimental` stanza at the bottom) sizes the
   # test and e2e jobs from what these select: impacted atoms on branches,
   # everything on main. Discovery is `find`, so a bare image will do.
   list-unit-tests:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - checkout
       # Same flags as the test job's run, so the selection matches.
@@ -147,6 +157,7 @@ jobs:
   list-e2e-tests:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - checkout
       - e2e-scope
@@ -156,6 +167,7 @@ jobs:
   list-e2e-realtime-tests:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - checkout
       - e2e-scope
@@ -165,6 +177,7 @@ jobs:
   test:
     docker:
       - image: cimg/node:26.15.0
+    resource_class: large.gen2
     # Used only when dynamic parallelism cannot size the job.
     parallelism: 3
     steps:
@@ -225,6 +238,7 @@ jobs:
     # refreshed. The flag is explicit: on a branch the default is no analysis.
     docker:
       - image: cimg/node:26.15.0
+    resource_class: large.gen2
     steps:
       - checkout
       - restore_cache:
@@ -244,6 +258,7 @@ jobs:
     # ever happen here. No HF token exists in CI by design.
     docker:
       - image: cimg/python:3.12
+    resource_class: large.gen2
     steps:
       - checkout
       - restore_cache:
@@ -271,6 +286,7 @@ jobs:
   build:
     docker:
       - image: cimg/node:26.15.0
+    resource_class: large.gen2
     steps:
       - checkout
       - restore_cache:
@@ -316,6 +332,7 @@ jobs:
     # bump it with the lockfile, or the browsers won't match the runner.
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
+    resource_class: large.gen2
     # Each node builds the app once (~90s); that duplication is deliberate.
     # Reusing the `build` job's output instead would serialize build → e2e
     # and end up SLOWER, and `build` only runs on main anyway. Dynamic
@@ -368,6 +385,7 @@ jobs:
     # worker would compete for the CPU the audio clock needs.
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
+    resource_class: large.gen2
     # Used only when dynamic parallelism cannot size the job.
     parallelism: 6
     steps:
@@ -393,6 +411,7 @@ jobs:
     # the build (scripts/e2e-realtime-impact.mjs).
     docker:
       - image: cimg/node:26.15.0
+    resource_class: large.gen2
     steps:
       - checkout
       - restore_cache:
@@ -413,6 +432,7 @@ jobs:
     # waits on it, and it runs beside `e2e` (see unit-analysis).
     docker:
       - image: mcr.microsoft.com/playwright:v1.65.2-noble
+    resource_class: large.gen2
     steps:
       - checkout
       - serve-e2e-app:
@@ -426,6 +446,7 @@ jobs:
   db-test:
     machine:
       image: ubuntu-2404:current
+    resource_class: large.gen2
     steps:
       - checkout
       - install-supabase-cli
@@ -441,6 +462,7 @@ jobs:
   db-migrate:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - checkout
       - add_ssh_keys:
@@ -482,6 +504,7 @@ jobs:
   deploy:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - attach_workspace:
           at: /tmp/workspace
@@ -583,6 +606,7 @@ jobs:
   nginx-deploy:
     docker:
       - image: cimg/base:current
+    resource_class: large.gen2
     steps:
       - checkout
       - add_ssh_keys:

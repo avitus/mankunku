@@ -158,6 +158,227 @@ describe('findGhostNotes', () => {
 	});
 });
 
+/** One confident reading at a measured pitch. */
+function confident(midiFloat: number, time: number, rms = 0.09, extra: Partial<PitchReading> = {}): PitchReading {
+	const midi = Math.round(midiFloat);
+	return { midiFloat, midi, cents: Math.round((midiFloat - midi) * 100), clarity: 0.9, time, frequency: hz(midiFloat), rms, ...extra };
+}
+
+/**
+ * 2026-12-17, from the frame-phase sweep: three ways the pass gave another
+ * answer when the detector's frames fell a few milliseconds over.
+ */
+describe('findGhostNotes: the same ghost wherever the frames fall', () => {
+	/**
+	 * 2026-09-16 Sharp 9 Flat 9 Dom, second ghost. At two frame phases of
+	 * five one of the C's own frames cleared the clarity line (60.50 at 0.82).
+	 * It then stood as the note BEFORE a shorter hole, the plateau behind it
+	 * was "too near the note before", and the C was lost.
+	 */
+	it('counts a lone confident frame inside the hole as one of the ghost\'s frames', () => {
+		const readings = [
+			...held(62, 0, 0.3),
+			confident(60.5, 0.35),
+			...held(62, 0.5, 0.8)
+		];
+		// The take's own frames: one dropped after the first, and the last
+		// already on its way up to the D. Without the confident frame no three
+		// of them in a row agree (0.39 st apart against 0.35).
+		const frames = [
+			...weak([61.3], 0.35 - HOP),
+			...weak([60.27], 0.35 + HOP),
+			...weak([60.66, 60.68, 61.07], 0.35 + 3 * HOP)
+		];
+		expect(findGhostNotes(readings.filter((r) => r.time !== 0.35), frames)).toEqual([]);
+		const ghosts = findGhostNotes(readings, frames);
+		expect(ghosts).toHaveLength(1);
+		expect(ghosts[0].midi + ghosts[0].cents / 100).toBeCloseTo(60.58, 2);
+		// From its own first frame, the confident one.
+		expect(ghosts[0].onsetTime).toBeCloseTo(0.35, 5);
+		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(0.5, 5);
+	});
+
+	/**
+	 * 2026-12-18 Honeysuckle Rose (lick practice, 165 BPM): Bb3 · D3 · F3, the
+	 * D a soft eighth of about 0.1 s with two confident frames and two weak
+	 * ones. The Bb dies away through six weak frames first, a longer plateau
+	 * than the D's, and too near the Bb to be a ghost. Only that plateau was
+	 * judged, and the D behind it was never looked at.
+	 */
+	it('looks past the dying tail of the note before for a plateau behind it', () => {
+		const readings = [
+			...held(58, 0, 0.3),
+			confident(50.11, 0.42, 0.04),
+			confident(50.27, 0.42 + HOP, 0.04),
+			...held(53, 0.52, 0.8)
+		];
+		const tail = weak([57.75, 57.64, 57.4, 57.29, 57.28, 57.32], 0.3);
+		const d = [...weak([49.96], 0.42 - HOP), ...weak([50.56], 0.42 + 2 * HOP)];
+		// The tail alone is no ghost: it is the Bb.
+		expect(findGhostNotes(readings.filter((r) => r.midi !== 50), tail)).toEqual([]);
+		const ghosts = findGhostNotes(readings, [...tail, ...d]);
+		expect(ghosts).toHaveLength(1);
+		// A D, in the line's register (the fold toward the note before).
+		expect(ghosts[0].midi).toBe(62);
+		expect(ghosts[0].onsetTime).toBeCloseTo(0.42 - HOP, 5);
+		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(0.52, 2);
+	});
+
+	it('does not take a piece of a plateau it has refused', () => {
+		// One glide down from the Bb, eight weak frames, each 0.1 st under the
+		// last. Its longest plateau is too near the Bb; the frames left over at
+		// its low end are fewer than three, so there is nothing else to judge,
+		// and no three-frame piece of the refused plateau is tried in its place.
+		const readings = [...held(58, 0, 0.3), ...held(53, 0.52, 0.8)];
+		const glide = weak([57.9, 57.8, 57.7, 57.6, 57.5, 57.4, 57.3, 57.2, 57.1], 0.3);
+		expect(findGhostNotes(readings, glide)).toEqual([]);
+	});
+
+	it('keeps the line\'s register over that frame\'s octave', () => {
+		// The recorder's Basis of Everything: an Ab3 after an F3 whose frames
+		// read Ab4, a second-harmonic lock, two of them at full clarity. A note
+		// that short gets no octave vote, and the register is the better guide.
+		const readings = [
+			...held(53, 0, 0.3),
+			confident(68.1, 0.35),
+			...held(60, 0.5, 0.8)
+		];
+		const ghosts = findGhostNotes(readings, weak([68.0, 56.05, 68.05], 0.35 + HOP));
+		expect(ghosts).toHaveLength(1);
+		expect(ghosts[0].midi).toBe(56);
+	});
+
+	it('judges two weak frames together with two isolated confident frames', () => {
+		const readings = [
+			...held(62, 0, 0.3),
+			confident(60.3, 0.35), confident(60.3, 0.35 + HOP),
+			...held(62, 0.5, 0.8)
+		];
+		expect(findGhostNotes(readings, weak([60.3, 60.3], 0.35 + 2 * HOP)))
+			.toMatchObject([{ midi: 60, onsetTime: 0.35, ghost: true }]);
+	});
+
+	it('counts a pair of them, and no more: three confident frames in a row are a note', () => {
+		/** Place a burst of confident frames between two sustained notes. */
+		const around = (count: number): PitchReading[] => [
+			...held(62, 0, 0.3),
+			...Array.from({ length: count }, (_, k) => confident(60.5, 0.35 + k * HOP)),
+			...held(62, 0.55, 0.8)
+		];
+		/** Start the weak plateau immediately after the confident burst. */
+		const after = (count: number) => weak([60.55, 60.6, 60.5], 0.35 + count * HOP);
+		expect(findGhostNotes(around(2), after(2))).toHaveLength(1);
+		// Three are a note the detector heard; the frames after it are its tail.
+		expect(findGhostNotes(around(3), after(3))).toEqual([]);
+	});
+
+	it('does not make a ghost of a note\'s own scattered confident frames', () => {
+		// A held note that drops out and returns a frame or two at a time.
+		const readings = [
+			...held(62, 0, 0.3),
+			confident(62.05, 0.35),
+			confident(61.95, 0.35 + HOP),
+			...held(62, 0.5, 0.8)
+		];
+		expect(findGhostNotes(readings, weak([62.1, 61.9, 62.0], 0.4))).toEqual([]);
+	});
+
+	/**
+	 * Same ghost, same two phases: the first confident frame after the hole
+	 * was the D's attack on its way up (61.38, which rounds to C#), and the
+	 * plateau was measured against that one frame.
+	 */
+	it('measures the note after the hole where it settles, not on its first gliding frame', () => {
+		const readings = [
+			...held(62, 0, 0.3),
+			confident(61.38, 0.45),
+			confident(61.85, 0.45 + HOP),
+			...held(62, 0.45 + 2 * HOP, 0.8)
+		];
+		const ghosts = findGhostNotes(readings, weak([60.66, 60.68, 60.62, 60.7], 0.33));
+		expect(ghosts).toHaveLength(1);
+		expect(ghosts[0].midi).toBe(61);
+		// And a plateau that IS on the settled note is still that note heard early.
+		expect(findGhostNotes(readings, weak([61.7, 61.75, 61.8, 61.72], 0.33))).toEqual([]);
+	});
+
+	it('measures the note before the hole where it had settled, not on its last sagging frame', () => {
+		const readings = [
+			...held(62, 0, 0.3 - 2 * HOP),
+			confident(61.8, 0.3 - 2 * HOP),
+			confident(61.4, 0.3 - HOP),
+			...held(64, 0.45, 0.8)
+		];
+		expect(findGhostNotes(readings, weak([60.66, 60.68, 60.62, 60.7], 0.33))).toHaveLength(1);
+	});
+
+	/**
+	 * 2026-10-17 Third Walks Back to Root. In the hole between its D3 and
+	 * F#3 the weak frames read the D3's third harmonic (441 Hz, 69.17 against
+	 * a D3 at 50.11) for two frames or three. Folded by octaves that is an A,
+	 * a fourth under the D, and at one frame phase of five it stood as a 67 ms
+	 * ghost. The lock test cannot flag those frames: the F#3 coming in fills
+	 * the bins it reads as empty.
+	 */
+	it('does not take the note before, read on its third harmonic, for a ghost', () => {
+		const readings = [
+			...Array.from({ length: 18 }, (_, k) => confident(50.11, k * HOP)),
+			...held(54, 0.4, 0.8)
+		];
+		expect(findGhostNotes(readings, weak([69.17, 69.17, 68.9], 0.32))).toEqual([]);
+		// The pitch as picked is what is read: an A a fourth UNDER the D is no
+		// harmonic of it and is a ghost, though it folds to the same pitch class.
+		const below = findGhostNotes(readings, weak([45.17, 45.17, 44.9], 0.32));
+		expect(below).toHaveLength(1);
+		expect(below[0].midi).toBe(45);
+	});
+
+	it('nor the note after', () => {
+		const readings = [
+			...held(57, 0, 0.3),
+			...Array.from({ length: 18 }, (_, k) => confident(50.11, 0.4 + k * HOP))
+		];
+		expect(findGhostNotes(readings, weak([69.1, 69.17, 69.2], 0.32))).toEqual([]);
+	});
+
+	/**
+	 * 2026-10-30 Pent Turn / Syncopated, the opening C. Its startup burst is
+	 * four warmup frames at four frame phases (C3 C3 C3 C4, or C3 C3 C4 C4) and
+	 * five at the fifth (C3 C3 C3 C4 C3). Five was "a complete warmup, the
+	 * ordinary path's", but that path keeps a warmup window only when all of it
+	 * reads one MIDI, so the C belonged to neither rule.
+	 */
+	describe('at the opening', () => {
+		/** Follow the opening warmup frames with a steady note. */
+		const opening = (burst: number[]): PitchReading[] => [
+			...burst.map((midi, k) => confident(midi, 4 * HOP + k * HOP, 0.06, { warmup: true })),
+			...held(58, 0.3, 0.6, 0.08)
+		];
+		const plateau = weak([47.67, 47.7, 47.72, 47.73], 0, 0.06);
+
+		it('recovers the note from a four-frame burst', () => {
+			const ghosts = findGhostNotes(opening([48, 48, 48, 60]), plateau);
+			expect(ghosts).toHaveLength(1);
+			expect(ghosts[0].midi).toBe(60);
+			expect(ghosts[0].onsetTime).toBeCloseTo(0, 5);
+		});
+
+		it('and from five frames that are not one MIDI, which no other rule keeps', () => {
+			const ghosts = findGhostNotes(opening([48, 48, 48, 60, 48]), plateau);
+			expect(ghosts).toHaveLength(1);
+			expect(ghosts[0].midi).toBe(60);
+		});
+
+		it('leaves a warmup window completed on one MIDI to the ordinary path', () => {
+			expect(findGhostNotes(opening([48, 48, 48, 48, 48]), plateau)).toEqual([]);
+		});
+
+		it('and a burst longer than a warmup window', () => {
+			expect(findGhostNotes(opening([48, 48, 48, 60, 48, 60]), plateau)).toEqual([]);
+		});
+	});
+});
+
 describe('segmentNotes with weak readings', () => {
 	const readings = [...held(62, 0, 0.3), ...held(62, 0.45, 0.8)];
 	const ghostFrames = weak([60.3, 60.35, 60.25, 60.3], 0.33);

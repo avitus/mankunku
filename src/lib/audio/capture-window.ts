@@ -49,7 +49,7 @@
  * reading is already at ~0, so the offset clamps to 0 and nothing moves.
  */
 
-import type { PitchReading } from './pitch-frame';
+import type { PitchReading, ReadingStream } from './pitch-frame';
 import type { StretchNotch } from './level-notch';
 
 /**
@@ -144,6 +144,25 @@ export function dropSubFloorRuns(
 	return dropped ? kept : readings;
 }
 
+/**
+ * When a listening window that allows `allowedSeconds` for the line should
+ * close, on the readings' clock: that long after the first reading of the
+ * performance, which is the reading `trimToPerformance` anchors the take on.
+ * Null with no readings.
+ *
+ * The window used to be counted from the first confident reading of any
+ * level. On the 2026-12-18 Root Climb take the band's decay read as a pitch
+ * 0.09 s after the window opened, at 1% of the level of the notes; the player
+ * came in 1.9 s later and the take's 3.6 s ran out inside the fourth note of
+ * five. The floor is relative to the loudest reading so far, so a caller asks
+ * again as readings arrive. Successively louder runs can move this estimate
+ * more than once. The listening timer accepts only the first correction.
+ */
+export function listeningDeadline(readings: PitchReading[], allowedSeconds: number): number | null {
+	const performance = dropSubFloorRuns(readings);
+	return performance.length === 0 ? null : performance[0].time + allowedSeconds;
+}
+
 export interface TrimmedCapture {
 	readings: PitchReading[];
 	/**
@@ -156,6 +175,12 @@ export interface TrimmedCapture {
 	workletOnsets: number[];
 	/** Sample-level notches (level-notch.ts), rebased like the onsets. Absent on a live capture. */
 	notches?: StretchNotch[];
+	/**
+	 * The take read at other frame phases (`ReplayResult.alternates`), each
+	 * floor-gated as `readings` is and moved by the same offset. Absent unless
+	 * the replay was asked for them.
+	 */
+	alternates?: ReadingStream[];
 	duration: number;
 	/**
 	 * Seconds removed from the front. Add to the capture's
@@ -183,19 +208,32 @@ export function trimToPerformance(
 	duration: number,
 	preroll: number = PERFORMANCE_PREROLL_SECONDS,
 	weakReadings: PitchReading[] = [],
-	notches?: StretchNotch[]
+	notches?: StretchNotch[],
+	alternates?: ReadingStream[]
 ): TrimmedCapture {
 	const performance = dropSubFloorRuns(readings);
-	if (performance.length === 0) {
-		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
-	}
-
-	const offset = performance[0].time - preroll;
+	/** The other phases' streams, gated as the first is and moved onto its trimmed clock. */
+	const others = (offset: number): { alternates?: ReadingStream[] } =>
+		alternates
+			? {
+					alternates: alternates.map((stream) => ({
+						readings: dropSubFloorRuns(stream.readings)
+							.filter((r) => !offset || r.time >= offset)
+							.map((r) => (offset ? { ...r, time: r.time - offset } : r)),
+						weakReadings: offset
+							? stream.weakReadings.filter((r) => r.time >= offset).map((r) => ({ ...r, time: r.time - offset }))
+							: stream.weakReadings
+					}))
+				}
+			: {};
+	// Without a primary anchor the other phases still vote on the original clock.
+	const offset = performance.length ? performance[0].time - preroll : 0;
 	if (offset < MIN_TRIM_SECONDS) {
-		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
+		return { readings: performance, weakReadings, workletOnsets, notches, ...others(0), duration, offset: 0 };
 	}
 
 	return {
+		...others(offset),
 		readings: performance.map((r) => ({ ...r, time: r.time - offset })),
 		weakReadings: weakReadings
 			.filter((r) => r.time >= offset)
@@ -253,10 +291,11 @@ export function durationThroughLastReading(readings: PitchReading[]): number {
  */
 export function diagnosticsReplayFrame(
 	source: string | null | undefined,
-	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number; notches?: StretchNotch[] }
+	raw: { readings: PitchReading[]; weakReadings: PitchReading[]; onsets: number[]; duration: number; notches?: StretchNotch[]; alternates?: ReadingStream[] }
 ): TrimmedCapture {
 	if (source === 'ear-training') {
-		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches);
+		// The rescore's frame, other frame phases included when the replay read them.
+		return trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches, raw.alternates);
 	}
 	const untrimmed: TrimmedCapture = {
 		readings: raw.readings,

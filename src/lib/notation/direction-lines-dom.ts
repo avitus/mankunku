@@ -19,10 +19,21 @@ export function drawDirectionLines(container: ParentNode, tune: Tune): void {
 			const end = [...ends].at(-1)?.getBoundingClientRect();
 			const ctm = wrapper.getScreenCTM();
 			if (!staff || !end || !ctm || ctm.a <= 0 || ctm.d <= 0) continue;
-			const text = label.getBoundingClientRect();
 			const space = staff.height / 4;
+			// A stacked ending compresses the spacer carrying the cue. Seat the
+			// text beside the number before measuring the remaining leader.
+			const ending = label.closest('.abcjs-ending-align')?.querySelector('g.abcjs-ending');
+			const number = ending?.querySelector('text')?.getBoundingClientRect();
+			if (number && cue.offset[0] === 0) {
+				const box = label.getBoundingClientRect();
+				const dx = (number.right + space - box.left) / ctm.a;
+				const dy = (number.bottom - box.bottom) / ctm.d;
+				label.setAttribute('transform', `translate(${dx},${dy})`);
+			}
+			const text = label.getBoundingClientRect();
 			const left = text.right + space * 0.22;
-			const right = end.right - space * 0.18;
+			const right = Math.min(end.right - space * 0.18,
+				ending ? ending.getBoundingClientRect().right - space * 0.6 : Infinity);
 			if (right - left < space * 0.7) continue;
 			const x = (left - ctm.e) / ctm.a;
 			const xEnd = (right - ctm.e) / ctm.a;

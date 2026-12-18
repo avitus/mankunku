@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { transcribeTake, RECORD_COUNT_IN_BEATS } from '$lib/audio/record-transcription';
 import type { PitchReading } from '$lib/audio/pitch-frame';
+import type { StretchNotch } from '$lib/audio/level-notch';
 
 /**
  * End-to-end tests for the record-a-lick transcription tail: rebase onto the
@@ -132,6 +133,24 @@ describe('transcribeTake', () => {
 			expect(n.offset[0]).toBeGreaterThanOrEqual(0);
 			expect(n.duration[0]).toBeGreaterThan(0);
 		}
+	});
+
+	it('takes a notch of the level for a tongue and leaves a notch of the upper band alone', () => {
+		// One D held for two beats, with a notch read from the samples in its middle.
+		const readings = steadyNote(62, ANCHOR, ANCHOR + 1.0);
+		const notch = {
+			time: ANCHOR + 0.5, depth: 11, width: 0.04, step: 0, level: 0, toneBefore: 0.99, toneAfter: 0.99,
+			transient: 0.98, transientBase: 0.99, stretchEnd: ANCHOR + 1.0
+		};
+		/** Count pitched notes transcribed from the same take with the supplied notches. */
+		const pitched = (notches: StretchNotch[]) =>
+			transcribeTake({ readings, workletOnsets: [ANCHOR], notches, anchorOffset: ANCHOR, tempo: TEMPO })!
+				.notes.filter((n) => n.pitch !== null).length;
+		expect(pitched([notch])).toBe(2);
+		// The same notch in the band above 1.5 kHz: a touch of the tongue on the
+		// reed, which a line may hold as one note. Scoring reads it; the recorder
+		// does not write it down.
+		expect(pitched([{ ...notch, upper: true }])).toBe(1);
 	});
 
 	it('hands the click grid to the segmenter — a worklet onset that is metronome bleed does not split a held note', () => {

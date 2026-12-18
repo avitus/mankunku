@@ -280,14 +280,18 @@ describe('segmentNotes: an octave-off fragment at a note\'s attack', () => {
 
 	it('does not fold the note a crack settles on into the crack (2026-10-10 Climb Through the Blue)', () => {
 		// Five warmup frames an octave low, then five of the note: two the
-		// stabilizer still reports low, three it reports. A tie in raw frames,
-		// which the crack rule declines; the note must still stand.
+		// stabilizer still reports low, three it reports. A tie in raw frames.
+		// On 2026-12-16 the crack rule declined the tie and the note was kept
+		// from folding into its own crack, so the two stood side by side; since
+		// 2026-12-17 the crack rule reads the order and the crack folds into
+		// the note.
 		const readings = frames([
 			...Array.from({ length: 5 }, (): [number, number, boolean] => [50, 50, true]),
 			[50, 62], [50, 62], [62, 62], [62, 62], [62, 62]
 		]);
 		const notes = segmentNotes(readings, [0], 10 / 60, undefined, undefined, undefined, [0], [], []);
-		expect(notes.map((n) => n.midi)).toEqual([50, 62]);
+		expect(notes.map((n) => n.midi)).toEqual([62]);
+		expect(notes[0].onsetTime).toBe(0);
 	});
 
 	it('still folds a short octave glitch into the confirmed note before it', () => {
@@ -1995,6 +1999,26 @@ describe('findReArticulations: a tongue read from the samples', () => {
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch()])).toEqual([0.7]);
 	});
 
+	it('makes a tongued notch of the upper band a boundary too', () => {
+		const upper = notch({ upper: true, depth: 11, width: 0.04 });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper])).toEqual([0.7]);
+		// Not deep enough for that band, though a level notch this deep is a tongue.
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ upper: true, depth: 7 })])).toEqual([]);
+	});
+
+	it('takes the two bands\' notches on one tongue for one boundary, the level\'s', () => {
+		const upper = notch({ upper: true, depth: 11, time: 0.76 });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper, notch()])).toEqual([0.7]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch(), upper])).toEqual([0.7]);
+	});
+
+	it('takes the upper band\'s ripple after a tongue for that tongue, and a later notch for another', () => {
+		/** Place an 11 dB dip in the upper band at the given time. */
+		const upper = (time: number) => notch({ upper: true, depth: 11, time });
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.74)])).toEqual([0.6]);
+		expect(findReArticulations(held(), [0.1], undefined, undefined, [upper(0.6), upper(0.8)])).toEqual([0.6, 0.8]);
+	});
+
 	it('leaves a notch that is no tongue alone', () => {
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ depth: 3 })])).toEqual([]);
 		expect(findReArticulations(held(), [0.1], undefined, undefined, [notch({ toneBefore: 0.5 })])).toEqual([]);
@@ -2096,5 +2120,82 @@ describe('samePitchStretches', () => {
 		const stretches = samePitchStretches([...run(60, 0, 20), ...run(48, 0.4, 6), ...run(60, 0.5, 20)], 0);
 		expect(stretches).toHaveLength(1);
 		expect(stretches[0].frequency).toBeCloseTo(440 * 2 ** ((48.1 - 69) / 12), 3);
+	});
+});
+
+/**
+ * 2026-12-14 Cry on the Blue, from the frame-phase sweep (2026-12-17). A
+ * tongued repeat of a C5 was marked twice at three frame phases of five: by
+ * the attack detector on the re-attack (1.278 s), and 80 ms before it by the
+ * clarity check, whose "recovery" was that same re-attack seen early. A
+ * frame stamped at its window's start holds the 93 ms after its stamp, so the
+ * frames just ahead of an attack already rise with it. The 78 ms between the
+ * two onsets stood as a third C at one phase and was dropped as an octave
+ * fragment at two. Either mark may be the true start (in the 2026-09-09
+ * Climb to Five it is the frames' and the attack detector is 78 ms late), so
+ * neither is dropped: the piece between them joins the note after it.
+ */
+describe('segmentNotes: one note marked twice is one note', () => {
+	const HOP = 1 / 60;
+	/** Hold a constant pitch for the requested number of frames at 60 Hz. */
+	const held = (midi: number, count: number): PitchReading[] =>
+		Array.from({ length: count }, (_, i) => ({
+			midiFloat: midi,
+			midi,
+			cents: 0,
+			clarity: 0.98,
+			time: i * HOP,
+			frequency: 440 * Math.pow(2, (midi - 69) / 12),
+			rms: 0.3
+		}));
+	/** A held C5 with a frame check's onset at `check` and attack onsets at 0 and each of `attacks`. */
+	function notes(check: number[], attacks: number[]): DetectedNote[] {
+		const readings = held(72, 90);
+		const onsets = [0, ...check, ...attacks].sort((a, b) => a - b);
+		return segmentNotes(readings, onsets, 1.5, undefined, undefined, undefined, [0, ...attacks], [], check);
+	}
+
+	it('joins the piece between a frame check\'s onset and an attack 80 ms after it to the note that follows', () => {
+		const out = notes([0.5], [0.58]);
+		expect(out.map((n) => n.midi)).toEqual([72, 72]);
+		// From the earlier mark.
+		expect(out[1].onsetTime).toBeCloseTo(0.5, 5);
+		expect(out[1].onsetTime + out[1].duration).toBeCloseTo(1.5, 5);
+	});
+
+	it('and the same with the attack first and the frame check after it', () => {
+		const out = notes([0.58], [0.5]);
+		expect(out.map((n) => n.midi)).toEqual([72, 72]);
+		expect(out[1].onsetTime).toBeCloseTo(0.5, 5);
+	});
+
+	it('keeps two marks further apart than one analyser window: two tongues', () => {
+		expect(notes([0.5], [0.62]).map((n) => n.midi)).toEqual([72, 72, 72]);
+	});
+
+	it('keeps two attack onsets as close as that: nothing was read from frames', () => {
+		expect(notes([], [0.5, 0.58]).map((n) => n.midi)).toEqual([72, 72, 72]);
+	});
+
+	it('joins a note read early by its frames to the attack that follows within a window', () => {
+		// 2026-09-03 Tonic Turn with Leading Tone: frames stamped at their
+		// window's start read the C4 from 85 ms before the attack detector's
+		// onset for it, and the change of pitch made a boundary there.
+		const readings = [
+			...held(61, 30),
+			...held(60, 60).map((r) => ({ ...r, time: r.time + 0.5 }))
+		];
+		const out = segmentNotes(readings, [0, 0.58], 1.5, undefined, undefined, undefined, [0, 0.58], [], []);
+		expect(out.map((n) => n.midi)).toEqual([61, 60]);
+		expect(out[1].onsetTime).toBeCloseTo(0.5, 2);
+	});
+
+	it('but not to an attack further off: a slurred note and then a tongued one', () => {
+		const readings = [
+			...held(61, 30),
+			...held(60, 60).map((r) => ({ ...r, time: r.time + 0.5 }))
+		];
+		const out = segmentNotes(readings, [0, 0.62], 1.5, undefined, undefined, undefined, [0, 0.62], [], []);
+		expect(out.map((n) => n.midi)).toEqual([61, 60, 60]);
 	});
 });

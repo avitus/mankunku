@@ -127,7 +127,7 @@ cents = round((midiFloat - midi) * 100)
 
 **Source:** `src/lib/audio/onset-core.ts` (pure algorithm + constants, shared with the offline replay path), run on the audio thread by the `src/lib/audio/onset-worklet.js` AudioWorklet shim (plain JS by necessity — it executes in `AudioWorkletGlobalScope` and Vite loads its URL as a raw asset, so it can't be TypeScript and its constants are kept in sync with `onset-core.ts`).
 
-An energy-based onset detector running on the audio thread via AudioWorklet.
+An energy-based onset detector running on the audio thread via AudioWorklet. It reads blocks of 128 samples, and since 2026-12-17 it reads them at all 128 placements at once and takes the majority (see "Every block placement" below).
 
 ### High-Frequency Content (HFC)
 
@@ -137,7 +137,7 @@ For each 128-sample frame:
 HFC = sum(|sample[i]| * (i + 1)) / N
 ```
 
-The weighting by `(i + 1)` emphasizes later samples in each frame, which correspond to higher frequencies. Transients (note attacks) have more high-frequency content than sustained notes.
+The weighting by `(i + 1)` makes the newest samples of a block count most, so a level that rises inside the block reads higher than one that falls. It is a ramp over the block's samples and not a frequency weighting, whatever the name says.
 
 ### Detection Logic
 
@@ -156,6 +156,8 @@ EMA = alpha * EMA + (1 - alpha) * HFC
 
 The first `settleFrames` frames only seed the EMA.
 
+That is one block at one placement (`judgePlacementBlock`).
+
 | Parameter | Constant | Value |
 |---|---|---|
 | Alpha (smoothing) | `ENERGY_SMOOTHING` | 0.85 |
@@ -164,6 +166,37 @@ The first `settleFrames` frames only seed the EMA.
 | Silence floor | `SILENCE_THRESHOLD` | 0.001 (mean squared amplitude) |
 | Silence decay | `SILENCE_DECAY` | 0.95 per frame |
 | Settle frames | `SETTLE_FRAMES` | 5 |
+
+### Every block placement
+
+A block is 2.9 ms. One cycle of a tenor's low D is 6.8 ms, so a block holds less than a cycle of most notes and its level swings two- to four-fold on a steady tone. Read at one placement, both decisions above (three times the recent level; under the silence floor) fell either way with where the blocks happened to start. Across the two recording corpora at five frame phases, 55 of the 371 onsets the single detector found were found at some phases only: a swell read 2.8 at one placement and 3.0 at the next.
+
+`processOnsetFrame` therefore runs the detector at every placement: 128 of them, one whose blocks start on each sample of a block, each with its own EMA, settle count and cooldown. Every sample ends one placement's block. The block's sums are carried from the block one sample earlier (and summed afresh once a block, so rounding cannot build up), so a sample costs a handful of operations, as before.
+
+```text
+for each sample:
+  p = the placement whose block ends here
+  if judge(block p) is an attack:
+    found[p] = now
+  if outside the cooldown after the last onset
+     and more than half the placements have found[·] within the last cooldown:
+    fire onset event at this sample's time
+```
+
+The count can only rise when a placement finds an attack, so it is taken then, and once more on the first sample past the cooldown for what was found during it. The placements that made an onset have aged out of the count by the time its cooldown ends. One that finds an attack during the cooldown is counted when it ends, because each placement keeps a cooldown of its own from its own last attack; discarding those findings was tried and cost the whole gain on the archive below (6546 corrections against 6482).
+
+Every interval is counted in samples (`OnsetState.seen` is the clock, `interval` the cooldown in samples). "Exactly 60 ms later" is a whole number of samples, and a comparison of rounded seconds fell either way with where the stream started.
+
+| Parameter | Constant | Value |
+|---|---|---|
+| Block | `BLOCK_SIZE` | 128 samples |
+| Share of placements | `PLACEMENT_MAJORITY` | 0.5 |
+
+Half is the value with no preference in it and the measured one. Over both corpora at five phases: a fifth or a third of the placements gave fewer notes hit and more recorder corrections than the single detector; two thirds gave fewer notes hit; a half gave 1039 notes hit against 1037 and 83 corrections against 85. All 316 onsets the single detector found at every phase are still found, none is added, and none depends on the phase. On a private archive of 277 practice takes through the recorder at five phases, corrections went from 6550 to 6482 and the takes with the same count at every phase from 123 to 138.
+
+An onset's time is that of the sample at which the majority is reached, about 1 ms after the single detector's block boundary on average. The stream's first tenth of a second is not placement-free: each placement settles on its own first five blocks.
+
+What it does not change: a soft entrance is still found where its level crosses the silence floor, because the EMA sinks through the quiet before it. Letting the EMA follow the level through quiet instead lost 29 of the 316 onsets, most of them quiet attacks after rests, and was not adopted.
 
 ### Without the worklet
 

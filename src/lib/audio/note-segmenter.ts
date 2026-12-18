@@ -509,6 +509,9 @@ function mergeSemitoneBoundaryFragments(
 	return result;
 }
 
+/** How far a note's start may sit from the onset that made it and still be that onset. */
+const ONSET_MATCH_TOLERANCE = 0.005;
+
 /**
  * Merge consecutive same-MIDI notes whose boundary has no worklet onset
  * within ±window. The merged note spans the union of the two; cents and
@@ -557,7 +560,24 @@ export function mergeSamePitchWithoutAttack(
 		const hasAttack =
 			hasRealAttackNear(sortedOnsets, cur.onsetTime, window, sortedBleed) ||
 			hasOnsetNear(sortedArticulations, cur.onsetTime, window);
-		if (last && last.midi === cur.midi && !hasAttack) {
+		// One note marked twice. A frame holds the analyser window after its
+		// stamp (or before it, on the live clock), so anything read from frames
+		// (a re-articulation check, a change of pitch) can place a note's start
+		// up to a window away from the attack detector's onset for it, and the
+		// piece between the two marks is no note of its own. Two boundaries on
+		// one pitch within a window of each other are one, unless both are the
+		// attack detector's. 2026-12-14 Cry on the Blue: the clarity check at
+		// 1.197 s and the attack at 1.278 s, a 78 ms C5 between them at one
+		// frame phase of five. 2026-09-03 Tonic Turn with Leading Tone: the C4
+		// read from 1.827 s by frames whose windows reach its attack at 1.912 s.
+		const oneNote =
+			last !== undefined &&
+			cur.onsetTime - last.onsetTime <= ANALYSER_WINDOW_SECONDS &&
+			!(
+				hasOnsetNear(sortedOnsets, last.onsetTime, ONSET_MATCH_TOLERANCE) &&
+				hasOnsetNear(sortedOnsets, cur.onsetTime, ONSET_MATCH_TOLERANCE)
+			);
+		if (last && last.midi === cur.midi && (!hasAttack || oneNote)) {
 			const totalDuration = cur.onsetTime + cur.duration - last.onsetTime;
 			const wLast = last.duration;
 			const wCur = cur.duration;
@@ -1417,10 +1437,34 @@ function rawMidiMatchCount(readings: PitchReading[], target: number): number {
 const OCTAVE_ARTIFACT_RAW_MATCH = 0.25;
 
 /**
+ * How many readings pick `midi` after the last one that picks `other`: how
+ * long the raw pick has sat on one octave since it left the other.
+ */
+function rawPicksSince(readings: PitchReading[], midi: number, other: number): number {
+	let count = 0;
+	for (const r of readings) {
+		const raw = Math.round(12 * Math.log2(r.frequency / 440) + 69);
+		if (raw === other) count = 0;
+		else if (raw === midi) count++;
+	}
+	return count;
+}
+
+/**
  * Whether `cur` is an attack that cracked into the octave of the sub-segment
  * `next` that follows it: the octave stabilizer never CONFIRMED `cur`'s pitch,
  * and the raw pick then sat in `next`'s octave on more frames than it ever sat
- * in `cur`'s.
+ * in `cur`'s, or, since 2026-12-17, for `OCTAVE_CONFIRM_FRAMES` frames after
+ * it last sat in `cur`'s.
+ *
+ * The second test is the one that does not depend on where the frames fall.
+ * On a quick note the crack and the note are about as long as each other
+ * (2026-10-10 Climb Through the Blue: about 80 ms and 90; 2026-10-03
+ * Honeysuckle Rose in G: about 110 and 100), so which had the more frames was
+ * three against six at one frame phase and five against five at another, and
+ * the crack stood as a note of its own, or took the note's octave, at one
+ * phase of five. The order holds at every phase: the octave nobody confirmed
+ * comes first, and the pick then stays on the other one.
  *
  * A confirmation is a frame past the warmup window whose raw pick is the
  * pitch. The other frames reported on it are not: a warmup frame is the raw
@@ -1441,7 +1485,10 @@ function isUnconfirmedOctaveCrack(cur: SubSegment, next: SubSegment): boolean {
 	const crack = rawMidiMatchCount(cur.readings, cur.primaryMidi);
 	const settled =
 		rawMidiMatchCount(cur.readings, next.primaryMidi) + rawMidiMatchCount(next.readings, next.primaryMidi);
-	return settled > crack;
+	if (settled > crack) return true;
+	return (
+		rawPicksSince([...cur.readings, ...next.readings], next.primaryMidi, cur.primaryMidi) >= OCTAVE_CONFIRM_FRAMES
+	);
 }
 
 /**
@@ -1810,7 +1857,12 @@ function pickMidi(readings: PitchReading[], prevMidi: number | null): number {
 		for (const midi of octaveWeights.keys()) {
 			if (Math.abs(midi - bestMidi) !== 12) continue;
 			const rawCount = rawMidiMatchCount(readings, midi);
-			if (rawCount >= OCTAVE_CONFIRM_FRAMES && rawCount > rawMidiMatchCount(readings, bestMidi)) {
+			// More of the note, or the octave the pick settled on after it last
+			// sat on this one (see `isUnconfirmedOctaveCrack`).
+			if (
+				(rawCount >= OCTAVE_CONFIRM_FRAMES && rawCount > rawMidiMatchCount(readings, bestMidi)) ||
+				rawPicksSince(readings, midi, bestMidi) >= OCTAVE_CONFIRM_FRAMES
+			) {
 				bestMidi = midi;
 				break;
 			}
@@ -3077,6 +3129,12 @@ const TIMBRE_MAX_SWELL = 1.3;
  * `bandRmsMin`'s low-pass, an octave under the hi-hat's corner, and a click
  * can only add energy for one window, which a 5-reading median outlasts
  * only when it also outweighs the horn's own upper partials.
+ *
+ * These are frames, 93 ms each, and a V narrower than that reads at a
+ * fraction of its depth: 2026-12-18 Step Up Blue's tongue is 11 dB deep for
+ * 41 ms in the samples and 5.7 dB here. Where the samples are held,
+ * `findUpperNotches` (level-notch.ts) reads the same band in 6 ms steps and
+ * finds it; this tier is all the live paths have.
  */
 const UPPER_DIP_DB = 10;
 const UPPER_REBOUND_DB = 9;
@@ -3140,6 +3198,14 @@ function hasWarmupInOpenInterval(readings: PitchReading[], from: number, to: num
  */
 const NOTCH_SAME_TONGUE_BEFORE = 0.1;
 const NOTCH_SAME_TONGUE_AFTER = 0.2;
+/**
+ * An upper-band notch (`findUpperNotches`) within this of a tongue another
+ * notch already made is that tongue: the two bands bottom out up to 63 ms
+ * apart on one tongue (2026-06-24 Blues Curl Up), and the high partials
+ * ripple once more as the note settles (0.14 s after 2026-12-18 Step Up
+ * Blue's tongue).
+ */
+const NOTCH_UPPER_SAME_TONGUE = 0.15;
 
 /**
  * Detect re-articulations (tongued repeats of the same pitch) within same-MIDI
@@ -3198,7 +3264,9 @@ const NOTCH_SAME_TONGUE_AFTER = 0.2;
  * `notches`, read from the samples with no frame grid (level-notch.ts): a
  * tongued notch no tier marked becomes an onset, or vouches for a baseline
  * onset on the same tongue (NOTCH_SAME_TONGUE_*). It adds; it removes nothing
- * a tier found.
+ * a tier found. Since 2026-12-18 the notches are of two bands: the horn
+ * band's level, and the band above 1.5 kHz, where a tongue that only rests
+ * on the reed shows (the seventh tier's shape, which 93 ms frames smear).
  * `bleedOnsets` (scheduled click times) feed tier 1's click rule and the click
  * suppression in tiers 2 and 5 — dropping them at a call site restores phantoms.
  */
@@ -3263,9 +3331,12 @@ export function findReArticulations(
 			t >= notch.time - NOTCH_SAME_TONGUE_BEFORE &&
 			t <= Math.min(notch.time + NOTCH_SAME_TONGUE_AFTER, notch.stretchEnd);
 		const tongues: StretchNotch[] = [];
-		for (const notch of notches) {
+		// Level notches first: where both bands show one tongue, the level's
+		// notch is the boundary, as it was before the upper band was read.
+		for (const notch of [...notches].sort((a, b) => Number(a.upper ?? false) - Number(b.upper ?? false))) {
 			if (!isTonguedNotch(notch) || onsets.some((t) => sameTongue(notch, t))) continue;
-			if (tongues.some((o) => Math.abs(o.time - notch.time) <= RE_ARTICULATION_MIN_INTERVAL)) continue;
+			if (tongues.some((o) => Math.abs(o.time - notch.time) <=
+				(notch.upper ? NOTCH_UPPER_SAME_TONGUE : RE_ARTICULATION_MIN_INTERVAL))) continue;
 			tongues.push(notch);
 		}
 		// A baseline onset answers for one tongue, one the band floor vouches for
@@ -4497,6 +4568,20 @@ const GHOST_ABSORB_TOLERANCE = 0.5;
  */
 const GHOST_MAX_ABSORBED = 2;
 
+/**
+ * How far a third harmonic sits over its fundamental: a twelfth and two
+ * cents. In a hole between two notes the weak frames can read the dying
+ * note's third harmonic (2026-10-17 Third Walks Back to Root: 441 Hz over a
+ * D3 at 147), and folded by octaves that is a pitch a fourth under the note,
+ * well clear of both flanks. `isTwelfthUpLock` cannot flag those frames,
+ * because the next note coming in fills the bins it reads as empty, so the
+ * pass reads the interval itself.
+ */
+const THIRD_HARMONIC_SEMITONES = 12 * Math.log2(3);
+
+/** Readings a note's pitch is read from at the edge of a hole: its median over these. */
+const GHOST_FLANK_FRAMES = 3;
+
 /** Fractional MIDI of a reading's raw pick — `midiFloat` carries stabilizer corrections. */
 function rawMidiFloat(r: PitchReading): number {
 	return 12 * Math.log2(r.frequency / 440) + 69;
@@ -4536,10 +4621,10 @@ interface GhostPlateau {
  * median, or null when no run reaches `GHOST_MIN_FRAMES`. Ties keep the
  * earliest run.
  */
-function findGhostPlateau(frames: PitchReading[], pitches: number[]): GhostPlateau | null {
+function findGhostPlateau(frames: PitchReading[], pitches: number[], from = 0, to = frames.length): GhostPlateau | null {
 	let best: GhostPlateau | null = null;
-	for (let s = 0; s < frames.length; s++) {
-		for (let e = s + GHOST_MIN_FRAMES; e <= frames.length; e++) {
+	for (let s = from; s < to; s++) {
+		for (let e = s + GHOST_MIN_FRAMES; e <= to; e++) {
 			// Every gap inside the first window, then only the gap each wider
 			// window adds. Checking the newest gap alone let a stray frame ahead
 			// of a hole lead the plateau, and the ghost's onset with it.
@@ -4559,6 +4644,36 @@ function findGhostPlateau(frames: PitchReading[], pitches: number[]): GhostPlate
 		}
 	}
 	return best;
+}
+
+/**
+ * Every plateau a hole holds, the longest first: the longest of all its
+ * frames, then the longest of the frames before it and of the frames after
+ * it, and so on. They share no frame, so a plateau that is refused is
+ * refused whole and no piece of it is offered again in its place (a glide
+ * away from a note is one long plateau by its near end and would be a
+ * "ghost" by its far end).
+ *
+ * Until 2026-12-18 only the longest was judged. 2026-12-18 Honeysuckle Rose
+ * (lick practice, 165 BPM) has a soft D3 of about 0.1 s between a Bb3 and an
+ * F3: two confident frames and two weak ones. The Bb dies away through six
+ * weak frames before it, which is the longer plateau and is rightly refused
+ * as the Bb itself; the D's three frames behind it were never looked at, and
+ * the take read 4 of 5 at three frame phases of five.
+ */
+function findGhostPlateaus(frames: PitchReading[], pitches: number[]): GhostPlateau[] {
+	const found: GhostPlateau[] = [];
+	/** Collect the longest plateau in this range and search both remaining intervals. */
+	const search = (from: number, to: number): void => {
+		const plateau = findGhostPlateau(frames, pitches, from, to);
+		if (!plateau) return;
+		found.push(plateau);
+		search(from, plateau.start);
+		search(plateau.end, to);
+	};
+	search(0, frames.length);
+	// Longest first; the earlier of two as long, as a stable sort leaves them.
+	return found.sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start);
 }
 
 /**
@@ -4596,6 +4711,12 @@ function skipAbsorbed(
  * 47 WAVs this is the only incomplete opening burst with a preceding plateau;
  * complete warmups and uncorroborated startup noise remain untouched.
  *
+ * "Complete" is what `emitNote` keeps: a warmup window on ONE MIDI
+ * (`isCompletedWarmup`). Until 2026-12-17 this rule counted frames of one
+ * pitch CLASS and stepped aside at five, and at one frame phase of five the
+ * same take's burst was five frames, C3 C3 C3 C4 C3: complete for this rule,
+ * incomplete for that one, and the C was lost between them.
+ *
  * The level gate includes the frame the note stabilizes on, because `next` can
  * be noise too: untrimmed, a 2026-11-04 Through the Blue to the Root take (not
  * kept in the corpus) opened on pre-entrance frames at rms 0.001, `next` among
@@ -4612,8 +4733,15 @@ function findOpeningGhost(readings: PitchReading[], weak: PitchReading[]): Detec
 		pitchClassDistance(readings[end].midi, first.midi) === 0
 	)
 		end++;
-	// A complete warmup already belongs to the ordinary segmentation path.
-	if (end < GHOST_MIN_FRAMES || end >= WARMUP_FRAMES || end === readings.length) return null;
+	// A warmup window completed on one MIDI already belongs to the ordinary
+	// segmentation path, and a burst longer than a window is not a startup.
+	if (
+		end < GHOST_MIN_FRAMES ||
+		end > WARMUP_FRAMES ||
+		end === readings.length ||
+		isCompletedWarmup(readings.slice(0, end))
+	)
+		return null;
 	const next = readings[end];
 	if (pitchClassDistance(first.midi, next.midi) < GHOST_MIN_FLANK_DISTANCE) return null;
 	// The following pitch must actually stabilize, not be another startup blip.
@@ -4654,17 +4782,64 @@ function findOpeningGhost(readings: PitchReading[], weak: PitchReading[]): Detec
 }
 
 /**
+ * The confident readings that stand in runs too short to be a note: at most
+ * `GHOST_MAX_ABSORBED` in a row, a frame step apart. A ghost reads under the
+ * clarity line for most of its length, and which of its frames clear it
+ * depends on where they fall; one that does is still the ghost's.
+ */
+function strayConfidentFrames(readings: PitchReading[]): Set<PitchReading> {
+	const stray = new Set<PitchReading>();
+	let runStart = 0;
+	for (let i = 1; i <= readings.length; i++) {
+		if (i < readings.length && readings[i].time - readings[i - 1].time <= GHOST_MAX_FRAME_STEP) continue;
+		if (i - runStart <= GHOST_MAX_ABSORBED) {
+			for (let k = runStart; k < i; k++) stray.add(readings[k]);
+		}
+		runStart = i;
+	}
+	return stray;
+}
+
+/**
+ * Where the note at one edge of a hole sits: the median pitch of its
+ * `GHOST_FLANK_FRAMES` readings nearest the hole, as far as they run a frame
+ * step apart. One reading is not the note: the last before a hole sags and
+ * the first after it is still on its way up.
+ */
+function flankPitch(readings: PitchReading[], from: number, step: 1 | -1): number {
+	const run = [readings[from].midiFloat];
+	for (let k = from + step; k >= 0 && k < readings.length && run.length < GHOST_FLANK_FRAMES; k += step) {
+		if (Math.abs(readings[k].time - readings[k - step].time) > GHOST_MAX_FRAME_STEP) break;
+		run.push(readings[k].midiFloat);
+	}
+	return median(run);
+}
+
+/**
  * Recover ghosted notes from sub-threshold frames inside reading holes, or
  * at the opening edge when an incomplete warmup corroborates the plateau
  * (`findOpeningGhost`). Interior recovery follows the rules below.
  *
- * A hole between consecutive readings, `GHOST_MIN_HOLE`–`GHOST_MAX_HOLE` long,
- * yields a ghost when its weak frames hold a plateau (`findGhostPlateau`) that
- * sits `GHOST_MIN_FLANK_DISTANCE` or more from the confident note on each side
- * (ignoring octave, after absorbing up to `GHOST_MAX_ABSORBED` confident frames
- * on the plateau's own pitch) at `GHOST_MIN_LEVEL` or more of the louder of
- * them. The ghost runs from its first frame — or the first absorbed frame
- * before the hole — to the next note's first reading.
+ * A hole between two notes, `GHOST_MIN_HOLE`–`GHOST_MAX_HOLE` long, yields a
+ * ghost when its frames hold a plateau (`findGhostPlateau`) that sits
+ * `GHOST_MIN_FLANK_DISTANCE` or more from the note on each side (ignoring
+ * octave, after absorbing up to `GHOST_MAX_ABSORBED` confident frames on the
+ * plateau's own pitch) at `GHOST_MIN_LEVEL` or more of the louder of them.
+ * The ghost runs from its first frame — or the first absorbed frame before
+ * the hole — to the next note's first reading.
+ *
+ * Three rules keep the answer the same wherever the detector's frames fall
+ * (2026-12-17, from the frame-phase sweep):
+ *   - The hole runs between NOTES. A confident reading in a run too short to
+ *     be one (`strayConfidentFrames`) is a frame of the hole, read beside the
+ *     weak ones. Its octave is not taken over the line's register: the
+ *     recorder's Basis of Everything has an Ab3 whose two confident frames
+ *     read Ab4, a second-harmonic lock, and folded toward the F3 before it
+ *     the note comes out where it was played.
+ *   - A note's pitch at the hole's edge is `flankPitch`, not one reading's.
+ *   - A plateau a third harmonic over either note is that note
+ *     (`THIRD_HARMONIC_SEMITONES`), read on the pitch as picked: an octave
+ *     fold would turn it into another pitch class.
  *
  * Its pitch is the plateau median, kept as measured: `midi` is the nearest
  * semitone and `cents` the rest. The scorer judges it like any other note, so
@@ -4679,49 +4854,60 @@ export function findGhostNotes(
 	readings: PitchReading[],
 	weakReadings: PitchReading[]
 ): DetectedNote[] {
-	if (readings.length < 2 || weakReadings.length < GHOST_MIN_FRAMES) return [];
+	if (readings.length < 2) return [];
 	const weak = [...weakReadings].sort((a, b) => a.time - b.time);
 
 	const opening = findOpeningGhost(readings, weak);
 	const ghosts: DetectedNote[] = opening ? [opening] : [];
-	for (let i = 1; i < readings.length; i++) {
-		const holeStart = readings[i - 1].time;
-		const holeEnd = readings[i].time;
+	const stray = strayConfidentFrames(readings);
+	const notes = readings.filter((r) => !stray.has(r));
+	const loose = stray.size > 0 ? [...weak, ...stray].sort((a, b) => a.time - b.time) : weak;
+	for (let i = 1; i < notes.length; i++) {
+		const holeStart = notes[i - 1].time;
+		const holeEnd = notes[i].time;
 		const hole = holeEnd - holeStart;
 		if (hole < GHOST_MIN_HOLE || hole > GHOST_MAX_HOLE) continue;
 
-		const frames = weak.filter((w) => w.time > holeStart && w.time < holeEnd);
+		const frames = loose.filter((w) => w.time > holeStart && w.time < holeEnd);
 		if (frames.length < GHOST_MIN_FRAMES) continue;
 
-		const register = readings[i - 1].midi;
-		const plateau = findGhostPlateau(
-			frames,
-			frames.map((w) => foldToward(rawMidiFloat(w), register))
-		);
-		if (!plateau) continue;
+		const register = notes[i - 1].midi;
+		// The first plateau that passes every test below is the ghost: one to a hole.
+		for (const plateau of findGhostPlateaus(frames, frames.map((w) => foldToward(rawMidiFloat(w), register)))) {
+			const before = skipAbsorbed(notes, i - 1, -1, plateau.pitch);
+			const after = skipAbsorbed(notes, i, 1, plateau.pitch);
+			if (before === null || after === null) continue;
+			const prevNote = notes[before];
+			const nextNote = notes[after];
+			const prevPitch = flankPitch(notes, before, -1);
+			const nextPitch = flankPitch(notes, after, 1);
+			if (pitchClassDistance(plateau.pitch, Math.round(prevPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
+			if (pitchClassDistance(plateau.pitch, Math.round(nextPitch)) < GHOST_MIN_FLANK_DISTANCE) continue;
 
-		const before = skipAbsorbed(readings, i - 1, -1, plateau.pitch);
-		const after = skipAbsorbed(readings, i, 1, plateau.pitch);
-		if (before === null || after === null) continue;
-		const prevNote = readings[before];
-		const nextNote = readings[after];
-		if (pitchClassDistance(plateau.pitch, prevNote.midi) < GHOST_MIN_FLANK_DISTANCE) continue;
-		if (pitchClassDistance(plateau.pitch, nextNote.midi) < GHOST_MIN_FLANK_DISTANCE) continue;
+			const plateauFrames = frames.slice(plateau.start, plateau.end);
+			const picked = median(plateauFrames.map(rawMidiFloat));
+			if (
+				[prevPitch, nextPitch].some(
+					(note) => Math.abs(picked - note - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE
+				)
+			)
+				continue;
 
-		const plateauFrames = frames.slice(plateau.start, plateau.end);
-		const level = median(plateauFrames.map((w) => w.rms));
-		if (level < GHOST_MIN_LEVEL * Math.max(prevNote.rms, nextNote.rms)) continue;
+			const level = median(plateauFrames.map((w) => w.rms));
+			if (level < GHOST_MIN_LEVEL * Math.max(prevNote.rms, nextNote.rms)) continue;
 
-		const onsetTime = before < i - 1 ? readings[before + 1].time : plateauFrames[0].time;
-		const midi = Math.round(plateau.pitch);
-		ghosts.push({
-			midi,
-			cents: Math.round((plateau.pitch - midi) * 100),
-			onsetTime,
-			duration: nextNote.time - onsetTime,
-			clarity: plateauFrames.reduce((sum, w) => sum + w.clarity, 0) / plateauFrames.length,
-			ghost: true
-		});
+			const onsetTime = before < i - 1 ? notes[before + 1].time : plateauFrames[0].time;
+			const midi = Math.round(plateau.pitch);
+			ghosts.push({
+				midi,
+				cents: Math.round((plateau.pitch - midi) * 100),
+				onsetTime,
+				duration: nextNote.time - onsetTime,
+				clarity: plateauFrames.reduce((sum, w) => sum + w.clarity, 0) / plateauFrames.length,
+				ghost: true
+			});
+			break;
+		}
 	}
 	return ghosts;
 }

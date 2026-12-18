@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
 	trimToPerformance,
 	diagnosticsReplayFrame,
@@ -6,6 +7,7 @@ import {
 	LAST_READING_TAIL_SECONDS,
 	rebaseToAnchor,
 	dropSubFloorRuns,
+	listeningDeadline,
 	PERFORMANCE_PREROLL_SECONDS,
 	PERFORMANCE_FLOOR_DB,
 	READING_RUN_GAP_SECONDS,
@@ -115,6 +117,16 @@ describe('dropSubFloorRuns', () => {
 });
 
 describe('trimToPerformance', () => {
+	it('discards alternate frames before the primary trim and keeps the boundary itself', () => {
+		const readings = run(60, 2, 3);
+		const offset = 2 - PERFORMANCE_PREROLL_SECONDS;
+		const frames = [makeReading(61, 0.5), makeReading(62, offset), makeReading(63, 2)];
+		const result = trimToPerformance(readings, [], 3.1, undefined, [], undefined,
+			[{ readings: frames, weakReadings: frames }]);
+		const expected = [{ ...frames[1], time: 0 }, { ...frames[2], time: 2 - offset }];
+		expect(result.alternates).toEqual([{ readings: expected, weakReadings: expected }]);
+	});
+
 	it('leaves a capture that already starts at the performance untouched', () => {
 		const readings = run(60, 0, 0.5);
 		const result = trimToPerformance(readings, [0.02], 0.6);
@@ -468,5 +480,50 @@ describe('rebaseToAnchor', () => {
 		expect(tight.readings.length).toBeGreaterThan(0);
 		expect(tight.readings.length).toBeLessThan(wide.readings.length);
 		expect(Math.min(...tight.readings.map((r) => r.time))).toBeGreaterThanOrEqual(-0.05 - 1e-9);
+	});
+});
+
+describe('listeningDeadline', () => {
+	it('times the take from the first note at performance level, not from a faint trace before it', () => {
+		const ring = run(46, 0.37, 0.48, 0.002);
+		const note = run(72, 1.95, 2.3, 0.2);
+		expect(listeningDeadline([...ring, ...note], 3.6)).toBeCloseTo(1.95 + 3.6, 6);
+	});
+
+	it('times the take from its first reading while nothing louder has been heard', () => {
+		const ring = run(46, 0.37, 0.48, 0.002);
+		expect(listeningDeadline(ring, 3.6)).toBeCloseTo(0.37 + 3.6, 6);
+	});
+
+	it('does not move when a later note is louder than a played first note', () => {
+		const soft = run(72, 0.5, 0.9, 0.05);
+		const loud = run(75, 1.2, 1.6, 0.3);
+		expect(listeningDeadline([...soft, ...loud], 3.6)).toBeCloseTo(0.5 + 3.6, 6);
+	});
+
+	it('is null with no readings', () => {
+		expect(listeningDeadline([], 3.6)).toBeNull();
+	});
+
+	// 2026-12-18 Root Climb (soprano, 100 BPM, one bar): the band's decay read as
+	// a confident pitch 0.09 s after the window opened, at 1% of the level of the
+	// notes. The take's 3.6 s were counted from there, the player came in at
+	// 1.95 s, and the recording stopped at 3.69 s inside the fourth note of five.
+	it('2026-12-18 Root Climb: the window outlasts a line entered 1.9 s after a faint trace', () => {
+		const take = JSON.parse(
+			readFileSync('tests/fixtures/capture-windows/2026-12-18-root-climb.json', 'utf8')
+		) as { tempo: number; phraseBars: number; recordedSeconds: number; liveReadings: number[][] };
+		const beat = 60 / take.tempo;
+		const allowed = take.phraseBars * 4 * beat + 2 * beat;
+		const readings = take.liveReadings.map(([time, midiFloat, rms]) =>
+			makeReading(Math.round(midiFloat), time, 0.95, rms)
+		);
+		const entry = readings.find((r) => r.rms > 0.05)!.time;
+		// The trace alone starts the count, as it did that day.
+		const trace = readings.filter((r) => r.time < 1);
+		expect(listeningDeadline(trace, allowed)!).toBeLessThan(take.recordedSeconds + 0.01);
+		// Once the horn is heard, the count is from the horn.
+		expect(listeningDeadline(readings, allowed)).toBeCloseTo(entry + allowed, 6);
+		expect(listeningDeadline(readings, allowed)!).toBeGreaterThan(take.recordedSeconds + 1.5);
 	});
 });

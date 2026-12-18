@@ -11,6 +11,7 @@
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
+	import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
 	import { createRecorder, type RecorderHandle } from '$lib/audio/recorder';
@@ -25,6 +26,7 @@
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
 	import { segmentPerformance } from '$lib/audio/segment-performance';
 	import { durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
+	import { startListeningTimer } from '$lib/audio/listening-timer';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { filterBleed } from '$lib/audio/bleed-filter';
 	import { getTodaysTonality, isTonalityUnlocked, dateHash, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
@@ -104,8 +106,7 @@
 	/** The instrument `pitchDetector` was made for: a take is scored, rescored and saved as this one. */
 	let detectorInstrumentId = getInstrumentId();
 	let onsetDetector: OnsetDetectorHandle | null = null;
-	let recordingTimeout: ReturnType<typeof setTimeout> | null = null;
-	let silenceTimeout: ReturnType<typeof setTimeout> | null = null;
+	let listeningTimer: ReturnType<typeof startListeningTimer> | null = null;
 	let recorderHandle: RecorderHandle | null = null;
 	let awaitingInput = $state(false);
 	let recordingTransportSeconds = 0;
@@ -414,11 +415,9 @@
 					session.currentPitchCents = reading.cents;
 					if (awaitingInput) {
 						awaitingInput = false;
-						beginRecording();
-					}
-					if (session.isRecording && silenceTimeout) {
-						clearTimeout(silenceTimeout);
-						silenceTimeout = setTimeout(finishRecording, 2000);
+						beginRecording(reading.time);
+					} else if (session.isRecording && pitchDetector) {
+						listeningTimer?.hear(reading.time, pitchDetector.getReadings);
 					}
 				} else {
 					session.currentPitchMidi = null;
@@ -655,20 +654,20 @@
 	 * The user has come in. The capture is already running — this only marks
 	 * the take as live and bounds how long it runs for.
 	 */
-	function beginRecording() {
+	function beginRecording(firstTime: number) {
 		if (!pitchDetector || !session.phrase) return;
 		session.isRecording = true;
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
 		const graceTime = 2 * (60 / session.tempo);
-		recordingTimeout = setTimeout(finishRecording, (phraseDuration + graceTime) * 1000);
-		silenceTimeout = setTimeout(finishRecording, 2000);
+		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording);
 	}
 
+	/** Stop the current take and disarm all its deadlines. */
 	function stopRecording() {
 		session.isRecording = false;
-		if (recordingTimeout) { clearTimeout(recordingTimeout); recordingTimeout = null; }
-		if (silenceTimeout) { clearTimeout(silenceTimeout); silenceTimeout = null; }
+		listeningTimer?.stop();
+		listeningTimer = null;
 	}
 
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
@@ -958,11 +957,20 @@
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
 		rescoreId: number = latestRescoreId
 	): Promise<boolean> {
-		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), { lockBands: harmonicLockBandsFor(instrument) });
+		// Read at several frame phases, so a tongued repeat is one the majority
+		// of them found and not one that depends on where the first frame fell
+		// (phase-vote.ts). One detector pass per phase, in the worker.
+		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), {
+			lockBands: harmonicLockBandsFor(instrument),
+			votePhases: REPLAY_VOTE_PHASES
+		});
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.
-		const trimmed = trimToPerformance(rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined, rawReplay.weakReadings, rawReplay.notches);
+		const trimmed = trimToPerformance(
+			rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined,
+			rawReplay.weakReadings, rawReplay.notches, rawReplay.alternates
+		);
 		const replay = {
 			readings: trimmed.readings,
 			weakReadings: trimmed.weakReadings,
@@ -984,15 +992,7 @@
 			recordingDuration: replay.duration
 		});
 		const backingBleedOnsets = schedule ? bleedOnsets : undefined;
-		if (replay.readings.length === 0) {
-			if (sessionId && baseMetadata) {
-				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
-			}
-			return false;
-		}
-
-		const { detected } = segmentPerformance({
+		const { detected, readings: scoredReadings } = segmentPerformance({
 			readings: replay.readings,
 			duration: replay.duration,
 			workletOnsets: replay.onsets,
@@ -1000,8 +1000,17 @@
 			weakReadings: replay.weakReadings,
 			instrument,
 			// The replay read these from the samples; the live pass above had none.
-			notches: trimmed.notches
+			notches: trimmed.notches,
+			alternates: trimmed.alternates
 		});
+		// An alternate phase can win the vote even when the first is silent.
+		if (scoredReadings.length === 0) {
+			if (sessionId && baseMetadata) {
+				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
+			}
+			return false;
+		}
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)
 			: null;
@@ -1013,7 +1022,8 @@
 			transportSeconds: trimmedTransportSeconds,
 			swing,
 			bleedResult,
-			readings: replay.readings
+			// The stream the notes were read from, which the vote may have changed.
+			readings: scoredReadings
 		});
 
 		const authoritativeNotes = result.useFiltered ? result.filteredNotes : result.detected;

@@ -117,62 +117,57 @@ function makeSilentFrame(n = 128): Float32Array {
 // ─── Onset Detection (onset-core) ─────────────────────────────────
 
 describe('onset detection (onset-core)', () => {
-	it('processOnsetFrame detects onset after silence', () => {
-		const state = createOnsetState();
-		// First, build up the EMA with loud frames through the settle window
-		for (let i = 0; i < SETTLE_FRAMES + 2; i++) {
-			processOnsetFrame(makeLoudFrame(128, 0.3), state, i * 0.003);
+	const SR = 44100;
+	/** Feed `count` blocks of `frame` from `time`; returns the onsets and the time reached. */
+	function feed(state: ReturnType<typeof createOnsetState>, frame: Float32Array, count: number, time: number): { onsets: number[]; time: number } {
+		const onsets: number[] = [];
+		for (let i = 0; i < count; i++) {
+			time += frame.length / SR;
+			const event = processOnsetFrame(frame, state, time);
+			if (event) onsets.push(event.time);
 		}
+		return { onsets, time };
+	}
+
+	it('processOnsetFrame detects onset after silence', () => {
+		const state = createOnsetState(SR);
+		// First, build up the EMA with loud frames through the settle window
+		let { time } = feed(state, makeLoudFrame(128, 0.3), SETTLE_FRAMES + 2, 0);
 		// Now feed silence to let the EMA decay — this is what makes the
 		// next loud frame register as an onset (high ratio vs decayed EMA)
-		for (let i = 0; i < 20; i++) {
-			processOnsetFrame(makeSilentFrame(), state, 0.05 + i * 0.003);
-		}
-		// Loud frame after silence — HFC/smoothedEnergy ratio should spike
-		const event = processOnsetFrame(makeLoudFrame(), state, 0.2);
-		expect(event).not.toBeNull();
-		expect(event!.onset).toBe(true);
-		expect(event!.time).toBe(0.2);
+		({ time } = feed(state, makeSilentFrame(), 20, time));
+		// Loud frames after silence — HFC/smoothedEnergy ratio should spike
+		const { onsets } = feed(state, makeLoudFrame(), 4, time);
+		expect(onsets).toHaveLength(1);
+		// Stamped inside the first loud blocks, on a sample.
+		expect(onsets[0]).toBeGreaterThan(time);
+		expect(onsets[0]).toBeLessThan(time + (2 * 128) / SR);
 	});
 
 	it('processOnsetFrame respects MIN_ONSET_INTERVAL', () => {
-		const state = createOnsetState();
+		const state = createOnsetState(SR);
 		// Build up EMA through settle window with moderate signal
-		for (let i = 0; i < SETTLE_FRAMES + 2; i++) {
-			processOnsetFrame(makeLoudFrame(128, 0.3), state, i * 0.003);
-		}
+		let { time } = feed(state, makeLoudFrame(128, 0.3), SETTLE_FRAMES + 2, 0);
 		// Decay EMA with silence so the next loud frame triggers an onset
-		for (let i = 0; i < 20; i++) {
-			processOnsetFrame(makeSilentFrame(), state, 0.050 + i * 0.003);
-		}
+		({ time } = feed(state, makeSilentFrame(), 20, time));
 
-		// First loud frame → onset
-		const first = processOnsetFrame(makeLoudFrame(), state, 0.200);
-		expect(first).not.toBeNull();
+		// First loud frames → onset
+		const first = feed(state, makeLoudFrame(), 2, time);
+		expect(first.onsets).toHaveLength(1);
 
 		// Decay EMA again so the next loud frame would trigger if not for interval
-		for (let i = 0; i < 10; i++) {
-			processOnsetFrame(makeSilentFrame(), state, 0.210 + i * 0.003);
-		}
+		const gap = feed(state, makeSilentFrame(), 6, first.time);
+		expect(gap.time - first.onsets[0]).toBeLessThan(MIN_ONSET_INTERVAL * 0.5);
 
-		// Second loud frame within MIN_ONSET_INTERVAL of first → suppressed
-		const tooSoon = processOnsetFrame(
-			makeLoudFrame(),
-			state,
-			0.200 + MIN_ONSET_INTERVAL * 0.5
-		);
-		expect(tooSoon).toBeNull();
+		// Second loud burst within MIN_ONSET_INTERVAL of first → suppressed
+		const tooSoon = feed(state, makeLoudFrame(), 2, gap.time);
+		expect(tooSoon.onsets).toEqual([]);
 
 		// Decay EMA again, then fire well past MIN_ONSET_INTERVAL
-		for (let i = 0; i < 20; i++) {
-			processOnsetFrame(makeSilentFrame(), state, 0.300 + i * 0.003);
-		}
-		const later = processOnsetFrame(
-			makeLoudFrame(),
-			state,
-			0.200 + MIN_ONSET_INTERVAL + 0.10
-		);
-		expect(later).not.toBeNull();
+		const rest = feed(state, makeSilentFrame(), 40, tooSoon.time);
+		const later = feed(state, makeLoudFrame(), 2, rest.time);
+		expect(later.onsets).toHaveLength(1);
+		expect(later.onsets[0] - first.onsets[0]).toBeGreaterThan(MIN_ONSET_INTERVAL);
 	});
 });
 

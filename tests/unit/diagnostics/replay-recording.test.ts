@@ -150,9 +150,15 @@ it('replays the scoring WAV at its capture rate and exports the exact stored byt
 	take.scoringBlob = new Blob([encodeWavMono16(new Float32Array([-0.5]), 44100)], { type: 'audio/wav' });
 	const replay = await replayRecording(take, { sampleRate: 48000 } as AudioContext);
 	expect(decodeRecordingBlob).not.toHaveBeenCalled();
-	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100, { lockBands: undefined });
+	// An ear-training take, read at the frame phases its rescore voted over.
+	expect(replaySamples).toHaveBeenLastCalledWith(new Float32Array([-0.5]), 44100, { lockBands: undefined, votePhases: 5 });
 	expect(replay.sampleRate).toBe(44100);
 	expect(replay.toWav()).toBe(take.scoringBlob);
+});
+
+it('replays a lick-practice take at one frame phase: its score was read from one stream of live frames', async () => {
+	await replayRecording(record({ source: 'lick-practice' }));
+	expect(vi.mocked(replaySamples).mock.lastCall![2]).toEqual({ lockBands: undefined, votePhases: 1 });
 });
 
 describe('the instrument a take is replayed as', () => {

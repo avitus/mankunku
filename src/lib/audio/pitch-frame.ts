@@ -1437,3 +1437,14 @@ export function detectFrame(
 
 	return { reading, rawClarity: clarity };
 }
+
+/**
+ * One reading of a take: the detector's confident frames and its weak ones,
+ * at one frame phase. A replay asked for several phases
+ * (`ReplayOptions.votePhases`) returns the others as these, on the first
+ * stream's clock (phase-vote.ts).
+ */
+export interface ReadingStream {
+	readings: PitchReading[];
+	weakReadings: PitchReading[];
+}
