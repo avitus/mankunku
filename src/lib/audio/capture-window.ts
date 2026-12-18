@@ -226,11 +226,8 @@ export function trimToPerformance(
 					}))
 				}
 			: {};
-	if (performance.length === 0) {
-		return { readings: performance, weakReadings, workletOnsets, notches, duration, offset: 0 };
-	}
-
-	const offset = performance[0].time - preroll;
+	// Without a primary anchor the other phases still vote on the original clock.
+	const offset = performance.length ? performance[0].time - preroll : 0;
 	if (offset < MIN_TRIM_SECONDS) {
 		return { readings: performance, weakReadings, workletOnsets, notches, ...others(0), duration, offset: 0 };
 	}

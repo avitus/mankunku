@@ -992,14 +992,6 @@
 			recordingDuration: replay.duration
 		});
 		const backingBleedOnsets = schedule ? bleedOnsets : undefined;
-		if (replay.readings.length === 0) {
-			if (sessionId && baseMetadata) {
-				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
-			}
-			return false;
-		}
-
 		const { detected, readings: scoredReadings } = segmentPerformance({
 			readings: replay.readings,
 			duration: replay.duration,
@@ -1011,6 +1003,14 @@
 			notches: trimmed.notches,
 			alternates: trimmed.alternates
 		});
+		// An alternate phase can win the vote even when the first is silent.
+		if (scoredReadings.length === 0) {
+			if (sessionId && baseMetadata) {
+				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
+			}
+			return false;
+		}
 		const bleedResult = schedule
 			? filterBleed(detected, schedule, trimmedTransportSeconds)
 			: null;

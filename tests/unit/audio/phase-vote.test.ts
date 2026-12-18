@@ -86,6 +86,24 @@ describe('segmentPerformance: the same take read at several frame phases', () =>
 		expect(result.readings[0].time).toBeCloseTo(0.103, 6);
 	});
 
+	it('lets the alternate majority recover a repeat when the primary phase is empty', () => {
+		const trimmed = trimToPerformance([], [0.1], 1.5, undefined, [], undefined,
+			[tongued(0.003), tongued(0.006), through(0.009), tongued(0.012)]);
+		expect(trimmed.offset).toBe(0);
+		expect(trimmed.duration).toBe(1.5);
+		expect(trimmed.readings).toEqual([]);
+		const result = segmentPerformance(trimmed);
+		expect(result.stream).toBe(1);
+		expect(result.detected.map(n => n.midi)).toEqual([60, 60]);
+	});
+
+	it('keeps the selected stream empty when every phase is silent', () => {
+		const silent = { readings: [], weakReadings: [] };
+		const trimmed = trimToPerformance([], [0.1], 1.5, undefined, [], undefined, [silent, silent]);
+		expect(trimmed.alternates).toEqual([silent, silent]);
+		expect(segmentPerformance(trimmed)).toMatchObject({ readings: [], detected: [] });
+	});
+
 	it('does not read a repeat only a minority found', () => {
 		const result = segment([tongued(0), through(0.003), through(0.006), tongued(0.009), through(0.012)]);
 		expect(result.detected.map((n) => n.midi)).toEqual([60]);
@@ -136,7 +154,7 @@ describe('trimToPerformance: the other phases are trimmed with the first', () =>
 		expect(trimmed.alternates![0].weakReadings.map((r) => r.time)).toEqual([expect.closeTo(0.85, 6)]);
 	});
 
-	it('hands on none when given none, and none untrimmed when the first stream holds nothing', () => {
+	it('omits alternate streams when none were supplied', () => {
 		expect(trimToPerformance(held(60, 2.0, 3.0), [], 3.2).alternates).toBeUndefined();
 	});
 });
