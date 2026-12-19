@@ -6247,6 +6247,9 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
 	// line, or reading the series under it above 370 Hz, also reaches notes
 	// in the recorder corpus that I could not show to be locks (Sonny Stitt -
 	// Indiana's A4 at a third of its frames, Wail's opening Ab at 36%).
+	// 2026-12-19: both are locks by their takes' written lines. Wail is in Db
+	// and opens on Ab3, and Indiana's line goes A3 · G3 where the A4 was read.
+	// The doubt is gone; the threshold has not been surveyed again since.
 	it.fails('reads the Ab in its own octave (an octave-up lock the 60% vote does not reach)', async () => {
 		const { detected } = await closePath(0);
 		expect(detected.map((n) => n.midi)).toEqual([63, 61, 53, 56, 60]);

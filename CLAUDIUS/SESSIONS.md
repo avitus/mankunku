@@ -7048,3 +7048,20 @@ Andy sent a lick-practice take (7 of 10, tenor, concert Ab, 154 BPM): "This lick
 - **Left open.** With no attack onset (the Ear Training live pass's shape) 18 of 21 phases; pinned `it.fails`.
 - **Dev moved under me.** Another session pushed a dip rule for a Sharp 9 take the same evening. The rebase merged cleanly in the source and broke seven tests, all on the two new takes: its rule read my F from blend frames as an E at 6 of 21 phases, and my pitch rule flipped its coin-toss C at one of five. Fixed by settling ghosts too and adding a rounding-band margin. Its pins hold unchanged.
 - **Five full-suite runs.** Two before the rebase, three after. The numbers in the docs were rewritten for the combined code, not carried over.
+
+## 2026-12-19 — Span or frames: measured, and the answer was no
+
+Andy answered "Look into it" to whether a segment's last piece should be measured by its own frames.
+
+- **Where length is read.** Three octave clean-ups in the segmenter and two tests in the extras gate. Everything else uses onsets.
+- **How common.** 312 of 1325 corpus notes carry more than 0.15 s of silence in their length.
+- **Trial.** Temporary switches in the segmenter, each rule alone and together, plus the extras gate rescored on frame lengths. Both corpora and all 393 archive takes at five phases, scored path and recorder.
+- **Mechanism holds.** Frames remove the morning's G#2 with `isLockRelease` off.
+- **Segmenter result.** Corpus: nothing. Archive: 49 of 1964 scored replays, no hit moved; recorder 38 fewer corrections of 7655, 20 better and 9 worse.
+- **What the diffs were.** Mostly "68 56" becoming "68" where the line has 56. The tail was the right reading. Wail in Db, five takes, its Ab3s.
+- **Narrower form.** Fragment by frames, neighbour by span: same folds, 24 of 30 changed replays.
+- **Extras result.** 39 of 530 charges freed, 13 takes, 15 replays up a grade. Freed notes are 5–14 clear frames. Phase stability unchanged at 27 takes.
+- **Kept.** One unit test that pins the span for a segment-final octave tail. No source change.
+- **Found on the way.** Every case is MIDI 56. And the two notes I could not call locks on 12-16 are locks by their written lines.
+- **Run notes.** One test file is one thread; the archive needed five files. Two other sessions shared the VM and tripled the time.
+

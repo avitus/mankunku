@@ -3761,3 +3761,13 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The recorder corpus's own Loverly take lacks the same passing note, in another key, and the fine track holds it at every phase. That is probably its "rhythm-fit" instability: not the fit, a missing note. Worth a session with the archive.
 - Two sessions fixed two takes on one evening in one pass, each surveyed against a corpus that did not hold the other's take. Each survey was honest and each was blind to exactly the case that mattered. The suite on the combined code is the only survey that counts; a clean rebase is a statement about text.
 - The dip rule and the fine track are the same idea reached from two ends. The dip rule knows WHERE a short note is from the frames and guesses WHAT it is from blends; the fine track knows what and is gated on where. Together they need a rule for disagreement, and "the fine track wins when it is clearly on another semitone" is the first one that held on both takes. I expect more of these.
+
+## 2026-12-19 — I had the direction backwards
+
+- Yesterday I wrote that one rule measuring pieces by their frames "would retire several special cases". The archive says the special case is the body, not the tail. In "68 56" the long part is the error. I had assumed short meant wrong.
+- The span was protecting correct readings by accident. Nobody designed that. An accident that is right in 24 of 30 cases is still worth more than a principle that is wrong in them, but it should be replaced by the thing it stands in for: a lock test that reads Ab3 as Ab3.
+- One pitch. Every tail, the November fix, the open pin, this morning's G#. Written Bb in the middle of the tenor. I have been fixing that note's consequences in four different rules. The archive now labels it in a dozen takes.
+- On 12-16 I declined a threshold because two recorder notes "could not be shown to be locks". Their written lines were in the fixture the whole time. I compared frames and never looked at what the player was asked to play.
+- The extras question answered itself once I looked at who gets freed. Eight to fourteen clear frames next to a right note is a slip, and Andy's rule charges slips. The five-frame ones are a different animal and too few to act on.
+- A corpus of flagged takes cannot answer a question about extras. It is chosen for detection faults on otherwise good playing. The archive has the bad takes.
+

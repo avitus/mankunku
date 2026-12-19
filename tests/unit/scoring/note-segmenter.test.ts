@@ -1963,6 +1963,30 @@ describe('segmentNotes: second-harmonic (octave-up) locks at the edges of a note
 		});
 	});
 
+	describe('a few frames an octave under the note before them, at the end of a segment', () => {
+		/**
+		 * A note's length is its span, to the next onset or the end of the take,
+		 * silence included. The octave clean-ups read that length on purpose
+		 * (measured 2026-12-19). By its own frames this tail is a sliver and
+		 * would fold into the longer note before it, and the tails the span
+		 * keeps are mostly the true octave: a low note read on its second
+		 * harmonic, unflagged, until its release lets the fundamental through.
+		 * In the private archive (393 takes at five frame phases) that is an
+		 * Ab3 of Fats Navarro - Wail in five takes and a G#3 of Chromatic
+		 * Below Chord Tones; folded into the misread body, the one correct
+		 * reading of the note is gone, which costs a hit wherever the octave
+		 * counts. Where the body WAS folded, `isLockRelease` keeps the tail.
+		 */
+		const body = run(68, 0, 36);
+		const tail = run(56, 36 / 60, 4);
+		const untilNextNote = (readings: PitchReading[], rest: number) =>
+			segmentNotes(readings, [0], readings[readings.length - 1].time + rest, undefined, undefined, undefined, [0]);
+
+		it('stands as a note of its own while its segment runs on to the next onset', () => {
+			expect(untilNextNote([...body, ...tail], 0.4).map((n) => n.midi)).toEqual([68, 56]);
+		});
+	});
+
 	describe('foldOctaveUpLockRuns (the stream-level fold the onset extractor reads)', () => {
 		it('folds a run of three confident flagged frames an octave down, keeping the raw frequency', () => {
 			const lock = run(68, 0, 3, { octaveUp: true });

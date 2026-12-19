@@ -796,3 +796,15 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Cost.** 0.10 ms a frame at 311 Hz in the sandbox; a replay pass 14% slower, the five-pass rescore 7% (0.83 → 0.89 s for 3.1 s). Measure a hot loop before believing an optimisation: two of three rewrites were not faster.
 - **Met `findNeighbourDips` on the rebase.** That rule (same day, another session) finds this take's F at every phase but names it from blend frames: an E at 6 of 21. `settleShortNotePitches` therefore settles ghosts too, and only when the plateau stands 0.65 st or more from the note's own semitone (a plateau at 60.50 under a note read 61 changes nothing: Sharp 9's second C).
 - **A clean rebase proved nothing.** Seven tests failed on the combined code, all on the two takes the two changes were made for. Run the whole suite after rebasing onto another session's segmenter change, and rewrite the figures.
+
+## A note's length is its span: measured, left as it is (2026-12-19)
+
+- **Question.** Should a segment's last piece be measured by its own frames? Andy: "Look into it."
+- **Mechanism confirmed.** With frame lengths the morning's G#2 is gone even with `isLockRelease` off.
+- **Not adopted.** Trial on both corpora and the archive (393 takes, own path and recorder, five phases).
+- **Segmenter.** Corpus unchanged. Archive: 49 of 1964 scored replays change, no hit moves; recorder 38 corrections fewer of 7655 (20 better, 9 worse). The tails the span keeps are mostly the true octave of an Ab3 read as Ab4 (Wail in Db, five takes; Chromatic Below Chord Tones). Frames fold the truth into the misreading.
+- **Extras gate.** By frames 39 of 530 charges go free in 13 takes, 15 replays up a grade, most of the freed notes played. No steadier by phase (27 takes before and after). Loosening for nothing; not proposed.
+- **Pin.** A unit test holds the span for a segment-final octave tail; red under the conversion.
+- **Every case is MIDI 56.** Concert Ab3 on the tenor. Same note as the 11-02 fix, the open `it.fails` (12-16 Honeysuckle Rose) and the morning's G#.
+- **A blocker removed.** The 12-16 doubts (Wail's opening Ab, Indiana's A4) are locks by the takes' written lines. The odd-partial threshold can be surveyed again with the archive as labelled evidence.
+
