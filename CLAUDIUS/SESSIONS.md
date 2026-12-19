@@ -7028,3 +7028,23 @@ Andy said to fix the low G# the detector added after the last note.
 - **My first unit test passed before the fix.** Cut at its last frame the piece is a sliver and the respell rescues it. The test had to run the segment on 0.6 s, as the take does.
 - **Considered and not done.** Measuring a last piece by its own frames in the respell. Broader, and the stream fold would still have been wrong.
 - **Margin test.** The backing F#3 is now measured against the real G#: 26.1 dB under, where it read 14.4 against the phantom.
+
+## 2026-12-18 — Wouldn't It Be Loverly: two notes shorter than the window (export dated 12-19 UTC)
+
+Andy sent a lick-practice take (7 of 10, tenor, concert Ab, 154 BPM): "This lick was scored incorrectly. Diagnose and fix the problem. Add to the audio regression suite."
+
+- **Reproduced first.** The close path at frame phase 147 reads exactly what the app saved. At 21 phases: the F of the opening triplet at 7, the Db before the last C at 17, all ten at 4.
+- **Both notes are in the recording.** 23 ms harmonic-sum windows: F about 65 ms, Db about 90 ms and soft. Both shorter than the 93 ms analysis window.
+- **Not a threshold.** The Db fails `holdsPitch` by hundredths (0.43 against 0.40 at one phase, 0.40 at the next). The F never gives three frames, and the frames never read its pitch (64.9 at most for 65.1).
+- **Built a finer read that the live path can afford.** Each frame reads its newest 23 ms seven times, 7 ms apart (`fine-pitch.ts`). Rides on the readings, confident and weak, so no call site changed.
+- **First prototype had holes.** Five sub-windows searched around the frame's pick: a weak frame's octave-low pick took its sub-windows with it, and the F's plateau measured 28–43 ms across phases. Seven sub-windows, weak frames searched over every lag and folded: 38–44.
+- **Surveyed before setting lines.** Both corpora, five phases, every plateau off a detected note. Impostors found: a ledge in this take's own Eb → F smear, a tongue chirp, a register squeak, the room.
+- **Two more takes improved.** Locrian Descent's A3 at its one bad phase; the 2026-10-03 Honeysuckle Rose (G) C4, 70 ms and never read by any frame, at all five (3 of 5 → 4 of 5).
+- **A second fault on the replay clock.** The export's own replay opens on an E4: two glide frames outvote five quarter-weight warmup frames. `settleShortNotePitches` reads the note's pitch off the fine track.
+- **Recorder left out.** Not surveyed against its archive (the archive is in the main checkout, not this worktree).
+- **Cost.** 0.24 ms a frame at first. Summing each lag once along the overlapping sub-windows: a version with per-sample mark checks was no faster, one that stored a running array was slower (0.31), a branch-free one is 0.10. Rescore of a 3.1 s take 0.83 s → 0.89 s in the sandbox.
+- **Whole suite as the comparison.** Four pins moved, all on those two takes; nothing else in 10,800 tests.
+- **Order.** Prototype and survey before the tests again; the tests were written against the built rule, then shown to fail with `briefNotes: false`.
+- **Left open.** With no attack onset (the Ear Training live pass's shape) 18 of 21 phases; pinned `it.fails`.
+- **Dev moved under me.** Another session pushed a dip rule for a Sharp 9 take the same evening. The rebase merged cleanly in the source and broke seven tests, all on the two new takes: its rule read my F from blend frames as an E at 6 of 21 phases, and my pitch rule flipped its coin-toss C at one of five. Fixed by settling ghosts too and adding a rounding-band margin. Its pins hold unchanged.
+- **Five full-suite runs.** Two before the rebase, three after. The numbers in the docs were rewritten for the combined code, not carried over.

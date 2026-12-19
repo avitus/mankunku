@@ -8,6 +8,7 @@
 
 import type { PitchDetector as PitchyDetector } from 'pitchy';
 import { frequencyToMidi, quantizePitch } from '$lib/music/intervals';
+import { measureFinePitch } from './fine-pitch';
 
 export interface PitchReading {
 	/** Fractional MIDI note number */
@@ -174,6 +175,27 @@ export interface PitchReading {
 	 * Omitted on confident readings.
 	 */
 	weak?: true;
+	/**
+	 * The pitch of the newest part of the window read by itself, as fractional
+	 * MIDI: FINE_COUNT sub-windows of FINE_WINDOW samples, oldest first, the
+	 * last ending where the window ends; 0 where a sub-window's pitch was not
+	 * clear. See fine-pitch.ts. The window is 93 ms and a note shorter than
+	 * that never fills it, so `midiFloat` blends such a note with its
+	 * neighbours; these read 23 ms at a time. On a confident reading they
+	 * were searched around the pitch it reports; on a weak one over every
+	 * lag, and may sit an octave off. Omitted under about 130 Hz, and on
+	 * readings restored from pre-2026-12-19 diagnostic JSON, which simply
+	 * yield no brief notes (`findBriefNotes`).
+	 */
+	finePitch?: number[];
+	/** RMS of each sub-window of `finePitch`. Omitted with it. */
+	fineLevel?: number[];
+	/**
+	 * Seconds between the centres of two sub-windows of `finePitch`. Their
+	 * place in time needs no anchor: the newest is centred half a sub-window
+	 * before the end of this reading's window. Omitted with `finePitch`.
+	 */
+	fineStep?: number;
 }
 
 /**
@@ -1278,6 +1300,23 @@ export function measureShapeBreak(
 	return { value: worst, offsetSeconds: (worstStart + span / 2) / sampleRate };
 }
 
+/** Thousandths of a semitone and hundred-thousandths of full scale: what an export need keep of a sub-window. */
+const FINE_PITCH_DIGITS = 1000;
+const FINE_LEVEL_DIGITS = 100000;
+
+/**
+ * Read the newest sub-windows of `buffer` (fine-pitch.ts) onto `reading`,
+ * searched around `frequency` or, with null, over every lag. Leaves the
+ * reading as it is where no sub-window can be read.
+ */
+function attachFinePitch(reading: PitchReading, buffer: Float32Array, sampleRate: number, frequency: number | null): void {
+	const fine = measureFinePitch(buffer, sampleRate, frequency);
+	if (!fine) return;
+	reading.finePitch = fine.pitch.map((p) => Math.round(p * FINE_PITCH_DIGITS) / FINE_PITCH_DIGITS);
+	reading.fineLevel = fine.level.map((l) => Math.round(l * FINE_LEVEL_DIGITS) / FINE_LEVEL_DIGITS);
+	reading.fineStep = fine.step;
+}
+
 /**
  * Run pitch detection on a single buffer and apply octave stabilization.
  *
@@ -1350,23 +1389,22 @@ export function detectFrame(
 		// octave state the confident stream relies on.
 		const weakMidiFloat = frequencyToMidi(frequency);
 		const { midi: weakMidi, cents: weakCents } = quantizePitch(weakMidiFloat);
-		return {
-			reading: null,
-			rawClarity: clarity,
-			weakReading: {
-				midiFloat: weakMidiFloat,
-				midi: weakMidi,
-				cents: weakCents,
-				clarity,
-				time,
-				analysisWindowSeconds: buffer.length / opts.sampleRate,
-				frequency,
-				rms,
-				hfRms,
-				rmsMin,
-				weak: true
-			}
+		const weakReading: PitchReading = {
+			midiFloat: weakMidiFloat,
+			midi: weakMidi,
+			cents: weakCents,
+			clarity,
+			time,
+			analysisWindowSeconds: buffer.length / opts.sampleRate,
+			frequency,
+			rms,
+			hfRms,
+			rmsMin,
+			weak: true
 		};
+		// Over every lag: a weak pick is not a pitch to search around.
+		attachFinePitch(weakReading, buffer, opts.sampleRate, null);
+		return { reading: null, rawClarity: clarity, weakReading };
 	}
 
 	const rawMidiFloat = frequencyToMidi(frequency);
@@ -1430,6 +1468,8 @@ export function detectFrame(
 					: timbre.liftOffsetSeconds;
 		}
 	}
+	// Around the pitch this frame REPORTS, so the sub-windows keep its octave.
+	attachFinePitch(reading, buffer, opts.sampleRate, frequency * Math.pow(2, octaveCorrection / 12));
 	if (maskedOddRank !== undefined) reading.maskedOddRank = maskedOddRank;
 	if (stab.warmup) reading.warmup = true;
 	if (octaveUp) reading.octaveUp = true;

@@ -780,3 +780,19 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Before reusing a rule, ask what its reason covers.** The hold span is about crossings; the plateau is about glides between two notes.
 - **Release folded twice (fixed the same day).** The last G#'s final frames read its true fundamental, were flagged, and folded a second octave into a 0.6 s G#2. `isLockRelease` in `foldLockSubs` and `foldLockRuns`: after a folded piece, on the pitch it was folded onto, fewer flags, only falling.
 - **A segment's last piece runs to the next note.** That span, not the frames, is why the octave respell missed it. Same cause as the release-tail G3s.
+
+- **Open.** Release frames of the last G# flagged octave-up and folded to a 0.6 s G#2 (uncharged).
+
+## Notes shorter than the detector's window: the fine pitch track (2026-12-19)
+
+- **Take.** 2026-12-19 Wouldn't It Be Loverly (lick practice, tenor, concert Ab, 154 BPM), saved 7 of 10. A 65 ms F in the opening triplet and a soft 90 ms Db before the last C, both shorter than the 93 ms window. At 21 frame phases: F at 7, Db at 17, all ten at 4.
+- **Cause.** No frame holds such a note alone. The F's frames read 64.9 at most and round to F twice; the Db's slide 0.43–0.66 st and fail `holdsPitch`.
+- **Fix.** `audio/fine-pitch.ts`. `detectFrame` reads the newest 23 ms seven times, 7 ms apart (`finePitch`, `fineLevel`, `fineStep` on confident and weak readings). `findBriefNotes` adds a note where that track stands still 36 ms, a whole tone from its holder, in tune with a neighbour, half its level. `settleShortNotePitches` re-pitches a note under 0.2 s from the plateau through it. Both run in `segmentPerformance`.
+- **Result.** Ten of ten at all 21 phases, session clock and replay clock. Also: Locrian Descent's A3 at its one bad phase; 2026-10-03 Honeysuckle Rose (G) gains its 70 ms C4 (3 of 5 → 4 of 5). Nothing else moves in either corpus.
+- **Works on live frames.** Lick Practice and Tune Practice have it. The recorder passes `briefNotes: false`; its archive was not surveyed.
+- **The fine track shows non-notes too.** Ledges in slurs, tongue chirps, register squeaks. Each gate answers one. The duration line is 1 ms over the chirp.
+- **"No samples at a finer step" was wrong.** Every live frame holds 4096 samples. Check that sentence wherever it appears before repeating it.
+- **Open.** A short note a semitone from its holder; the no-onset replay (19 of 21 phases, opening Eb dropped at two, `it.fails`); the recorder; Sharp 9's 50 ms ghosts are on the track but out of tune.
+- **Cost.** 0.10 ms a frame at 311 Hz in the sandbox; a replay pass 14% slower, the five-pass rescore 7% (0.83 → 0.89 s for 3.1 s). Measure a hot loop before believing an optimisation: two of three rewrites were not faster.
+- **Met `findNeighbourDips` on the rebase.** That rule (same day, another session) finds this take's F at every phase but names it from blend frames: an E at 6 of 21. `settleShortNotePitches` therefore settles ghosts too, and only when the plateau stands 0.65 st or more from the note's own semitone (a plateau at 60.50 under a note read 61 changes nothing: Sharp 9's second C).
+- **A clean rebase proved nothing.** Seven tests failed on the combined code, all on the two takes the two changes were made for. Run the whole suite after rebasing onto another session's segmenter change, and rewrite the figures.

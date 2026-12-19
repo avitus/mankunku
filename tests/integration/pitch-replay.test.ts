@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { goertzelMagnitude, type PitchReading } from '$lib/audio/pitch-frame';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 import { isTonguedNotch, UPPER_NOTCH_DB } from '$lib/audio/level-notch';
+import { findFinePlateaus, fineSamples } from '$lib/audio/fine-pitch';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import { loadWavFixture, makeFakeAudioBuffer, type FakeAudioBuffer } from '../helpers/audio-fixtures';
 
@@ -3888,10 +3889,18 @@ describe('pitch replay regression: Honeysuckle Rose — a cracked attack shifted
 		expect(rowFor(score, 60).missed).toBe(true);
 	});
 
-	it('concert G replayed: D, E and B, with the ghosted G missed', async () => {
-		const { score } = await replayTake(TAKES.G);
-		expect(score.notesHit).toBe(3);
+	// Until 2026-12-19 this read D, E and B, three of five. The C4 is 70 ms
+	// long, shorter than the detector's window, and no frame read it; the fine
+	// pitch track (fine-pitch.ts) holds it 30–40 cents over C for 46–55 ms at
+	// 0.6–0.7 of the D's level, and it is scored as the C it rounds to.
+	it('concert G replayed: D, the 70 ms C, E and B, with the ghosted G missed', async () => {
+		const { score, detected } = await replayTake(TAKES.G);
+		expect(score.notesHit).toBe(4);
 		expect(rowFor(score, 55).missed).toBe(true);
+		const c = detected.find((n) => n.midi === 60)!;
+		expect(c.brief).toBe(true);
+		expect(c.cents).toBeGreaterThanOrEqual(25);
+		expect(c.cents).toBeLessThanOrEqual(40);
 	});
 });
 
@@ -6541,4 +6550,280 @@ describe('pitch replay: every take reads the same notes under the lock bands of 
 		const stepUp = await readingsOf('2026-12-14-blue-note-step-up');
 		expect(stepUp.filter((r) => r.octaveUp && r.frequency < 250)).toEqual([]);
 	});
+});
+
+/**
+ * Wouldn't It Be Loverly, lick practice (continuous, any octave), concert Ab
+ * on Bb tenor, 154 BPM, swing 0.64, backing on (2026-12-19 export, played
+ * 2026-12-18).
+ *
+ * Eb4 · F4 · Eb4 as a triplet, then D4 · Eb4 · G4 · F4 · Eb4 · Db4 as
+ * eighths and a C4. The app saved Eb4 (0.50 s) · D4 · Eb4 · G4 · F4 · Eb4 ·
+ * C4: 7 of 10, 0.667 "fair", with the triplet's F and its second Eb and the
+ * Db all missed.
+ *
+ * All ten notes are in the recording. Two of them are shorter than the
+ * detector's 93 ms window. The F is about 65 ms long, a flick between two
+ * Ebs; the Db about 90 ms and soft, 0.6 of the Eb's level. A note that short
+ * never fills a frame, so every frame that holds it holds its neighbours as
+ * well and reads a blend. Through the F the live frames read 63.77 · 64.42 ·
+ * 64.65 · 64.87 and then lost the pitch for 70 ms: two frames round to F
+ * where the pitch-change rule asks three, and none reads the F's own 65.1.
+ * Through the Db they slide 61.28 · 60.86 · 60.62, on Db by rounding but
+ * moving 0.66 st, which `holdsPitch` takes for a pitch passing through. The
+ * same recording replayed at 21 frame phases, through the code the take was
+ * played on, read the F at 7 of them and the Db at 17, all ten notes at 4;
+ * the saved take is one of the others.
+ *
+ * The same day's `findNeighbourDips` (a pitch the line leaves a note for and
+ * comes straight back from, for the Sharp 9 Flat 9 Dom take above) finds the
+ * F at every phase, as a ghost at the median of its blend frames. That
+ * median is 64.5–64.7 at 8 of the 14 phases where the frames miss the F, and
+ * 64.1–64.5 at 6, where the take reads an E for an F.
+ *
+ * Fixed in fine-pitch.ts. Each frame also reads its newest 23 ms by itself,
+ * seven times 7 ms apart, and on that track the F stands at 65.0–65.2 for
+ * 38–44 ms and the Db at 61.0–61.4 for 35–56 ms wherever the frames fall.
+ * `findBriefNotes` carves a stretch that stands still into the notes where
+ * the frames found none: a whole tone or more from the note that holds it,
+ * in tune with a note beside it, at half its level or more. That is the Db.
+ *
+ * `settleShortNotePitches` gives a note under 0.2 s the pitch the fine track
+ * holds through it, which names the F where the dip rule read an E. It also
+ * settles a fault that only the replay clock shows. Replayed as /diagnostics
+ * reads a recording, the opening Eb is five warmup frames on Eb, which count
+ * a quarter each, and two frames of the glide into the F at 63.6 and 64.2,
+ * which round to E and outvoted them: the export's own replay opens on an
+ * E4.
+ *
+ * Lick practice scores its live readings and the export keeps only their
+ * time, pitch and level, so the saved-readings path can show the blends and
+ * the saved score, not the fix. The fix is held on the recording, at every
+ * frame phase.
+ */
+describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter than the detector\'s window (concert Ab, lick practice, 2026-12-19)', () => {
+	const fixture = 'recordings/2026-12-19-wouldn-t-it-be-loverly';
+	const take = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = take.context;
+	const tenor = INSTRUMENTS['tenor-sax'];
+	/** Seconds from a replay reading's window start to its end. */
+	const ANALYSER_WINDOW = 4096 / 44100;
+	/** Samples between two detector frames at 44.1 kHz. */
+	const HOP = 735;
+	const LINE = [63, 65, 63, 62, 63, 67, 65, 63, 61, 60];
+
+	const phrase: Phrase = {
+		id: 'user-1775775003144-sc5m_Ab',
+		name: 'Wouldn\'t It Be Loverly',
+		timeSignature: [4, 4],
+		key: 'Ab',
+		// A triplet on the first beat, six eighths, and a half note on the next bar's downbeat.
+		notes: LINE.map((pitch, i) => ({
+			pitch,
+			duration: (i < 3 ? [1, 12] : i < 9 ? [1, 8] : [1, 2]) as [number, number],
+			offset: ([[0, 1], [1, 12], [1, 6], [1, 4], [3, 8], [1, 2], [5, 8], [3, 4], [7, 8], [1, 1]] as [number, number][])[i]
+		})),
+		harmony: [],
+		difficulty: { level: 40, pitchComplexity: 30, rhythmComplexity: 40, lengthBars: 2 },
+		category: 'ii-V-I-major',
+		tags: [],
+		source: 'user'
+	};
+
+	/** The score the session saves for these notes: continuous mode, any octave. */
+	const score = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
+	}).chosen;
+
+	/**
+	 * The lick-practice close path over the recording: no trim, the window
+	 * segmented through its last reading, the backing's transients as bleed
+	 * evidence, the tenor's lock bands and range. `skip` drops that many
+	 * samples before the first frame. `live` stamps each frame at its window
+	 * end, as the session does; without it the frames keep the window-start
+	 * stamps /diagnostics replays with. `briefNotes: false` leaves the fine
+	 * track unread, as the code did when the take was played.
+	 */
+	async function closePath(skip: number, opts: { live?: boolean; onsets?: boolean; briefNotes?: boolean } = {}) {
+		const { live = true, onsets = true, briefNotes = true } = opts;
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const raw = await replayFromAudioBuffer(
+			makeFakeAudioBuffer(wav.channel.subarray(skip), wav.sampleRate),
+			{ lockBands: harmonicLockBandsFor(tenor) }
+		);
+		const by = skip / wav.sampleRate + (live ? ANALYSER_WINDOW : 0);
+		/** Move a reading to the close path's clock, its in-window offsets with it. */
+		const restamp = (r: PitchReading): PitchReading => ({
+			...r,
+			time: r.time + by,
+			...(live && r.shapeBreakAt !== undefined ? { shapeBreakAt: r.shapeBreakAt - ANALYSER_WINDOW } : {}),
+			...(live && r.brightnessLiftAt !== undefined ? { brightnessLiftAt: r.brightnessLiftAt - ANALYSER_WINDOW } : {})
+		});
+		const readings = raw.readings.map(restamp);
+		const weak = raw.weakReadings.map(restamp);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: durationThroughLastReading(readings),
+			workletOnsets: onsets ? raw.onsets.map((t) => t + skip / wav.sampleRate) : [],
+			bleedOnsets: backingBleedOnsets,
+			weakReadings: weak,
+			instrument: tenor,
+			briefNotes
+		});
+		return { detected, readings, weak, score: score(detected) };
+	}
+
+	it('the phrase is the line the saved score was scored against', () => {
+		const rows: { extra?: boolean; expected: Phrase['notes'][number] }[] = take.scoring.savedScore.noteResults;
+		expect(phrase.notes).toEqual(rows.filter((row) => !row.extra).map((row) => row.expected));
+		expect(take.context.source).toBe('lick-practice');
+		expect(take.context.instrument.id).toBe('tenor-sax');
+		expect(take.context.scoringAudio).toBe('microphone');
+	});
+
+	it('the app saved the Eb through the triplet and no Db (7 of 10, 0.667)', () => {
+		const saved: DetectedNote[] = take.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([63, 62, 63, 67, 65, 63, 60]);
+		expect(saved[0].duration).toBeCloseTo(0.499, 3);
+		const rescored = score(saved);
+		expect(rescored.notesHit).toBe(7);
+		expect(rescored.overall).toBeCloseTo(take.scoring.savedScore.overall, 12);
+		expect(rescored.noteResults.filter((r) => r.missed).map((r) => r.expected.pitch)).toEqual([65, 63, 61]);
+	});
+
+	it('holds the evidence: the live frames of the F round to it twice and never read it, and the Db\'s slide', () => {
+		const live: [number, number, number][] = take.captureTiming.liveReadings;
+		// The F: two frames on it by rounding, the highest 0.2 st under its pitch, then no frame for 70 ms.
+		const f = live.filter(([time, pitch]) => time > 0.35 && time < 0.48 && Math.round(pitch) === 65);
+		expect(f.map(([, pitch]) => pitch.toFixed(2))).toEqual(['64.65', '64.87']);
+		const after = live.find(([time]) => time > f[1][0])!;
+		expect(after[0] - f[1][0]).toBeGreaterThan(0.065);
+		// By then the pitch is most of the way back down to the Eb.
+		expect(after[1]).toBeLessThan(63.7);
+		// The Db: three frames on it by rounding that move two thirds of a semitone.
+		const db = live.filter(([time, pitch]) => time > 1.7 && time < 1.8 && Math.round(pitch) === 61);
+		expect(db.map(([, pitch]) => pitch.toFixed(2))).toEqual(['61.28', '60.86', '60.62']);
+		expect(db[0][1] - db[2][1]).toBeGreaterThan(0.4);
+	});
+
+	it('holds the evidence: read 23 ms at a time the F and the Db stand still, at every frame phase', async () => {
+		for (const skip of [0, 147, 294, 441, 588]) {
+			const { readings, weak } = await closePath(skip);
+			const plateaus = findFinePlateaus(fineSamples([...readings, ...weak]), 0.03);
+			/** The plateau between two times whose pitch rounds to a MIDI number. */
+			const at = (midi: number, from: number, to: number) =>
+				plateaus.find((p) => Math.round(p.pitch) === midi && p.from > from && p.to < to);
+			const f = at(65, 0.3, 0.42);
+			expect(f, `F, phase ${skip}`).toBeDefined();
+			expect(f!.pitch, `phase ${skip}`).toBeGreaterThan(65);
+			expect(f!.pitch, `phase ${skip}`).toBeLessThan(65.2);
+			expect(f!.to - f!.from, `phase ${skip}`).toBeGreaterThan(0.036);
+			const db = at(61, 1.6, 1.76);
+			expect(db, `Db, phase ${skip}`).toBeDefined();
+			expect(db!.pitch, `phase ${skip}`).toBeGreaterThan(61);
+			expect(db!.pitch, `phase ${skip}`).toBeLessThan(61.45);
+			// A fifth to two thirds of the Eb's level.
+			const eb = at(63, 1.38, 1.66)!;
+			expect(db!.level / eb.level, `phase ${skip}`).toBeGreaterThan(0.5);
+			expect(db!.level / eb.level, `phase ${skip}`).toBeLessThan(0.8);
+			// The ledge on the way up to the F, 0.8 st over the Eb: under the 36 ms a brief note stands.
+			const ledge = plateaus.find((p) => p.pitch > 63.7 && p.pitch < 64.3 && p.from > 0.25 && p.to < 0.36);
+			if (ledge) expect(ledge.to - ledge.from, `phase ${skip}`).toBeLessThan(0.034);
+		}
+	}, 60_000);
+
+	it('reads all ten notes at every frame phase (ten of ten)', async () => {
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected, score: result } = await closePath(skip);
+			expect(detected.map((n) => n.midi), `phase ${skip}`).toEqual(LINE);
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 10, extrasCharged: 0, pitchAccuracy: 1 });
+			expect(result.overall, `phase ${skip}`).toBeGreaterThan(0.95);
+			// The F and the Db where they were played, on the session's clock.
+			expect(detected[1].onsetTime, `phase ${skip}`).toBeGreaterThan(0.34);
+			expect(detected[1].onsetTime, `phase ${skip}`).toBeLessThan(0.41);
+			expect(detected[8].onsetTime, `phase ${skip}`).toBeGreaterThan(1.68);
+			expect(detected[8].onsetTime, `phase ${skip}`).toBeLessThan(1.75);
+		}
+	}, 120_000);
+
+	it('with the fine track unread the F is an E at 6 of 21 phases and the Db is lost at 4', async () => {
+		let asE = 0;
+		let asGhost = 0;
+		let noDb = 0;
+		let whole = 0;
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected, score: result } = await closePath(skip, { briefNotes: false });
+			// The dip rule finds a second note at every phase; the frames find it themselves at 7.
+			expect([64, 65], `phase ${skip}`).toContain(detected[1].midi);
+			if (detected[1].ghost) asGhost++;
+			if (detected[1].midi === 64) {
+				asE++;
+				// Read from the blend: 14 to 46 cents over E, where the F sounds at 65.05.
+				expect(detected[1].ghost, `phase ${skip}`).toBe(true);
+				expect(detected[1].cents, `phase ${skip}`).toBeGreaterThan(10);
+			}
+			if (!detected.some((n) => n.midi === 61)) noDb++;
+			if (result.notesHit === 10) whole++;
+		}
+		expect({ asGhost, asE, noDb, whole }).toEqual({ asGhost: 14, asE: 6, noDb: 4, whole: 12 });
+	}, 120_000);
+
+	it('the Db it adds is marked brief, the F the dip rule found stays a ghost, and the frames\' own notes are neither', async () => {
+		// Phase 0: the frames find the F and lose the Db.
+		const first = await closePath(0);
+		expect(first.detected.map((n) => n.brief === true)).toEqual([false, false, false, false, false, false, false, false, true, false]);
+		expect(first.detected.some((n) => n.ghost)).toBe(false);
+		// Phase 70: the frames find neither. The dip rule read the F as an E, 21 cents sharp.
+		const unread = await closePath(70, { briefNotes: false });
+		expect(unread.detected[1]).toMatchObject({ midi: 64, cents: 21, ghost: true });
+		const { detected } = await closePath(70);
+		expect(detected[1]).toMatchObject({ midi: 65, ghost: true });
+		expect(detected[1].brief).toBeUndefined();
+		expect(detected[1].cents).toBeGreaterThanOrEqual(0);
+		expect(detected[1].cents).toBeLessThan(20);
+		expect(detected[8].brief).toBe(true);
+		// Phase 490: the frames find both.
+		const found = await closePath(490);
+		expect(found.detected.some((n) => n.brief || n.ghost)).toBe(false);
+	});
+
+	it('and on the replay clock, as the diagnostics page replays it, opens on the Eb', async () => {
+		// The export's own replay, made before the fix: an E4, then the F.
+		expect(take.detection.segmentedNotes.slice(0, 3).map((n: DetectedNote) => n.midi)).toEqual([64, 65, 63]);
+		const before = await closePath(0, { live: false, briefNotes: false });
+		expect(before.detected.slice(0, 3).map((n) => n.midi)).toEqual([64, 65, 63]);
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected, score: result } = await closePath(skip, { live: false });
+			expect(detected.map((n) => n.midi), `phase ${skip}`).toEqual(LINE);
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 10, extrasCharged: 0 });
+		}
+	}, 120_000);
+
+	it('and with no attack onset, where every MIDI change is an onset', async () => {
+		for (const skip of [0, 140, 455]) {
+			const { detected, score: result } = await closePath(skip, { onsets: false });
+			expect(detected.map((n) => n.midi), `phase ${skip}`).toEqual(LINE);
+			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 10, extrasCharged: 0 });
+		}
+	});
+
+	// OPEN, on a path this take was not scored on, and as far as this replay
+	// can stand in for it: the frames here come from a replay whose stabilizer
+	// was reset at the attack onset the segmenter is then not given. At two
+	// phases of 21 the opening Eb is dropped (its frames all carry the warmup
+	// flag); the F and the Db are read at all 21. The session had its attack
+	// onset (`captureTiming.liveOnsets`).
+	it.fails('reads all ten at every frame phase with no attack onset (19 of 21)', async () => {
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected } = await closePath(skip, { onsets: false });
+			expect(detected.map((n) => n.midi), `phase ${skip}`).toEqual(LINE);
+		}
+	}, 120_000);
+
+	it('with no attack onset the F and the Db are read at every phase', async () => {
+		for (let skip = 0; skip < HOP; skip += 35) {
+			const { detected } = await closePath(skip, { onsets: false });
+			expect(detected.map((n) => n.midi).slice(-9), `phase ${skip}`).toEqual(LINE.slice(-9));
+		}
+	}, 120_000);
 });

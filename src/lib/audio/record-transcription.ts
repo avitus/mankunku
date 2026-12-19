@@ -88,6 +88,9 @@ export function transcribeTakeWithKey({
 		workletOnsets,
 		bleedOnsets,
 		onReedReset: time => reedResets.add(time),
+		// The passing-note pass below is the recorder's own; the fine track's
+		// brief notes have not been surveyed against its archive.
+		briefNotes: false,
 		// Onto the entrance with the readings; nothing before them is judged.
 		// The level's notches only. A notch of the upper band (a tongue resting
 		// on the reed, level-notch.ts) is a repeat where a line asks for one;

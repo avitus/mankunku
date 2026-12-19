@@ -18,6 +18,13 @@ export interface DetectedNote {
 	 * ordinary notes.
 	 */
 	ghost?: true;
+	/**
+	 * True when the note was read from the fine pitch track (`findBriefNotes`):
+	 * a note shorter than the detector's window that the frames blended into
+	 * its neighbours. Informational: it is scored like any other note.
+	 * Omitted on ordinary notes.
+	 */
+	brief?: true;
 }
 
 export type MicPermissionState = 'prompt' | 'granted' | 'denied' | 'unavailable';

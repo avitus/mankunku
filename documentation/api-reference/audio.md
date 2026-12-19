@@ -251,6 +251,8 @@ After segmentation `segmentPerformance` applies two note-level drops, in this or
 - `unplayable` — `dropUnplayableNotes(detected, instrument)` (`playable-range.ts`): a note under `concertRangeLow` on an instrument with `mechanicalFloor` (the three saxophones). Only when the caller passes `instrument`, which the scoring paths do and transcription and the diagnostics replay do not.
 - `releaseTail` — `dropReleaseTailNotes(detected, readings)` (`release-tail.ts`): a non-ghost note that begins within `TAIL_WINDOW_SECONDS` (0.5) of the last frame of the note kept before it (a note the first drop removed is never that reference), peaks more than `TAIL_NOTE_DB` (−20 dB) under that note, and never rises more than `TAIL_RISE_DB` (1 dB) above its own first frame. Always on. `tailEvidence(detected, readings)` gives each note's `{ relativeDb, gapSeconds, riseDb }`, null for the first note, a ghost, or frames with no level. A release-tail note under the horn is reported as `unplayable` when the caller passes `instrument`.
 
+Between segmentation and those drops it reads the fine pitch track the readings carry (`fine-pitch.ts`): `settleShortNotePitches` gives a note under 0.2 s the pitch the track holds through it where the frames read it a semitone off, and `findBriefNotes` adds the notes shorter than the detector's window that the frames did not read at all, carved in with `insertGhostNotes` and marked `brief: true`. `briefNotes: false` skips both; only the recorder passes it. Readings with no fine track (a diagnostic export from before 2026-12-19) yield nothing.
+
 `notches` is the one input only a replay has: the sample-level notches of `level-notch.ts` (`ReplayResult.notches`, on the readings' clock, trimmed or rebased with the onsets). The Ear Training rescore, the recorder and the diagnostics replay pass them; the live Ear Training pass, Lick Practice and Tune Practice have none and keep the frame tiers alone.
 
 ## capture-window.ts
@@ -369,14 +371,17 @@ interface PitchReading {
   maskedOddRank?: number; // (3f + 5f) / (2f + 4f) magnitudes for an ambiguous octave-low pick
   twelfthUp?: boolean;   // Frame's spectrum looks like a 3rd-harmonic (twelfth-up) lock
   weak?: true;           // Sub-threshold frame (clarity in [WEAK_CLARITY_FLOOR, threshold)) — side channel only
+  finePitch?: number[];  // Fractional MIDI of the window's newest 23 ms sub-windows, oldest first; 0 = unclear
+  fineLevel?: number[];  // RMS of each of those sub-windows
+  fineStep?: number;     // Seconds between two sub-window centres
 }
 ```
 
 > The `PitchReading` interface is defined in `pitch-frame.ts` (shared by the live rAF path and the offline replay path) and re-exported from `pitch-detector.ts`.
 
-A **weak** reading is a frame whose clarity sits in [`WEAK_CLARITY_FLOOR` (0.5), threshold). Detectors never mix them into the confident stream: they come back on a side channel (`getWeakReadings()`, `ReplayResult.weakReadings`) whose only consumer is the ghost-note pass (`findGhostNotes`). A weak reading bypasses the octave stabilizer — `midi`/`midiFloat` are the raw pick after subharmonic correction — and carries only `rms`, `hfRms` and `rmsMin` of the optional fields.
+A **weak** reading is a frame whose clarity sits in [`WEAK_CLARITY_FLOOR` (0.5), threshold). Detectors never mix them into the confident stream: they come back on a side channel (`getWeakReadings()`, `ReplayResult.weakReadings`) whose only consumer is the ghost-note pass (`findGhostNotes`). A weak reading bypasses the octave stabilizer — `midi`/`midiFloat` are the raw pick after subharmonic correction — and carries only `rms`, `hfRms`, `rmsMin` and the fine track (`finePitch`, `fineLevel`, `fineStep`) of the optional fields.
 
-Every optional field is optional **for replay compatibility**: readings restored from diagnostic JSON written before the field existed simply skip the segmenter pass that consumes it (`hfRms` pre-2026-06-25, `rmsMin` pre-2026-07-25, `shapeBreak`/`shapeBreakAt` pre-2026-07-30, `bandRmsMin` pre-2026-08-01, `brightness`/`brightnessLift`/`brightnessLiftAt` pre-2026-10-17, `upperRms` pre-2026-12-12). Never make one required without a migration.
+Every optional field is optional **for replay compatibility**: readings restored from diagnostic JSON written before the field existed simply skip the segmenter pass that consumes it (`hfRms` pre-2026-06-25, `rmsMin` pre-2026-07-25, `shapeBreak`/`shapeBreakAt` pre-2026-07-30, `bandRmsMin` pre-2026-08-01, `brightness`/`brightnessLift`/`brightnessLiftAt` pre-2026-10-17, `upperRms` pre-2026-12-12, `finePitch`/`fineLevel`/`fineStep` pre-2026-12-19). Never make one required without a migration.
 
 The envelope/timbre fields exist because the re-articulation tiers each need a *different* kind of evidence — see [note-segmenter.ts](#note-segmenterts) below:
 
@@ -389,6 +394,7 @@ The envelope/timbre fields exist because the re-articulation tiers each need a *
 | `shapeBreak` | Period-to-period waveform similarity | A legato tongue that produces *no* energy evidence at all — only a reed reset |
 | `brightness` / `brightnessLift` | The harmonic series under 2 kHz split at 600 Hz, on the whole window and on ~23 ms sub-windows | A legato tongue whose reset is too gradual for period-to-period shape: the tone comes back brighter across a small level notch and stays brighter |
 | `upperRms` | The whole window's 1.5–5 kHz band, with no reference to the pitch pick | A tongue that rests on the reed without stopping the note: the upper partials fall away and come back while the fundamental, which carries every level measure above, holds |
+| `finePitch` / `fineLevel` | The window's newest 2944 samples, as seven 23 ms sub-windows 7 ms apart, each read for pitch by itself (fine-pitch.ts) | A note shorter than the 93 ms window, which every frame blends with its neighbours: where the sub-windows stand still on a pitch the frames found no note for, the note is added |
 
 `FrameOptions.windowAnchor` (`'start' | 'end'`, default `'start'`) exists for the in-window offsets `shapeBreakAt` and `brightnessLiftAt`: replay timestamps a reading at its window start, the live rAF path at its end, and both are emitted such that `time + offset` is the event in either path's own time base (negative under the end anchor).
 
@@ -724,6 +730,41 @@ interface RecorderHandle {
 Fans out both sources into a `MediaStreamDestinationNode` without disturbing existing connections. Mic signal in the listening mix is multiplied by `MICROPHONE_RECORDING_GAIN` (0.4, about −8 dB); microphone-only scoring capture bypasses that trim. Program is tapped before the listening sample ceiling as well as Master, so that ceiling does not protect the recording sum. Chooses `audio/webm;codecs=opus` where supported, falling back to `audio/mp4` (Safari) or browser default.
 
 ---
+
+## fine-pitch.ts
+
+Notes shorter than the detector's window (2026-12-19). The analysis window is 4096 samples, 93 ms, and a note shorter than that never fills a frame: each frame that holds it holds its neighbours too, so `midiFloat` is a blend that slides between them. The pitch-change rule asks three frames in a row on one MIDI that stay put (`holdsPitch`), and whether a 60–90 ms note gives it those depends on where the frames fall. The 2026-12-19 Wouldn't It Be Loverly take (lick practice, 154 BPM) saved 7 of 10 without its 65 ms F and its 90 ms Db; replayed at 21 frame phases it read the F at 7 and the Db at 17.
+
+### `measureFinePitch(buffer, sampleRate, frequency | null): FineMeasure | null`
+
+Reads the pitch of `FINE_COUNT` (7) sub-windows of `FINE_WINDOW` (1024) samples at the newest end of `buffer`, `FINE_HOP` (320) apart, at half the sample rate, from the normalised square difference (McLeod's measure, computed directly over the lags searched, with the key-maximum rule at 0.9). With a `frequency` each sub-window is searched 7 semitones either side of it, which keeps the octave the frame reported; with `null` every lag up to half a sub-window is searched. A sub-window under clarity 0.7 reads 0. Returns `{ pitch, level, step }`, or null when the buffer is shorter than the sub-windows reach or the pitch is too low for the search to fit half a sub-window (under about 130 Hz at 44.1 kHz). `detectFrame` attaches the result to every reading as `finePitch` / `fineLevel` / `fineStep`: a confident reading is searched around the pitch it reports, a weak one over every lag. Seven sub-windows reach back four frame hops, so the track has no hole while at most two frames in a row carry no reading. Each lag's products are summed once along the overlapping sub-windows and a sub-window's share read off between two marks of the running sum. Cost in the test sandbox: 0.10 ms a frame at 311 Hz, 0.18 at 150 Hz, 0.34 for a weak frame; a replay pass is 14% slower with it and the five-pass Ear Training rescore 7% (0.83 s → 0.89 s for a 3.1 s take).
+
+### `fineSamples(readings): FineSample[]` · `findFinePlateaus(samples, minSeconds): FinePlateau[]`
+
+`fineSamples` lays every clear sub-window of every reading out in time order. The newest sub-window of a reading is centred half a sub-window before the end of its window, so the samples need no window anchor: every sample and frame of one stream is displaced alike. A weak frame's samples are moved by octaves to within half an octave of the nearest confident frame's sample. `findFinePlateaus` returns the stretches that stand still: pitches within `FINE_PLATEAU_SPAN` (0.4 st) of each other with no step over `FINE_MAX_STEP` (15 ms), the longest first and then the longest either side of it, each lasting `minSeconds`.
+
+### `findBriefNotes(readings, weakReadings, notes): DetectedNote[]`
+
+The notes the fine track holds and `notes` do not. A plateau becomes a note (`brief: true`, its pitch the plateau's median as measured) when all of these hold:
+
+| Gate | Constant | Measured (both corpora, five frame phases, 2026-12-19) |
+|---|---|---|
+| It stands still long enough | `BRIEF_MIN_SECONDS` 0.036 | The reference F 38–44 ms across 15 phases, the Db 35–56 (38–53 where the frames lose it), Locrian Descent's A3 50, the 2026-10-03 Honeysuckle Rose C4 46–55. Under it: ledges of slurs 20–31 ms, a tongue chirp 26–35 |
+| A whole tone or more from the note that holds it | `BRIEF_MIN_STEP` 1.5 st | Recovered notes 1.66–3.22 st from their holders; ledges and bends 0.75–1.02 |
+| Clear of every note beside it in any octave, and of their third harmonics | `BRIEF_MIN_CLEARANCE` 0.75 st, `BRIEF_HARMONIC_TOLERANCE` 0.5 st | Most plateaus off the detected notes are one of these: an attack cracked an octave low, a lock on a partial |
+| In tune with a note beside it | `BRIEF_TUNING` 0.2 st from a whole number of semitones | Recovered notes 0.00–0.20 off; the 2026-11-15 Blue Note Step Up chirp 0.38, a ghosted C of Sharp 9 Flat 9 Dom 0.40–0.44 |
+| At least half the holder's level | `BRIEF_MIN_LEVEL` 0.5 of the median `rms` of the holder's readings | Recovered notes 0.58–1.09; Blue Monk's register squeak 0.41–0.43, the room after a release 0.00–0.09 |
+| Inside the line | — | From the first note's onset to the last note's end |
+
+"Beside it" is the holder, the notes before and after it, and any note within `BRIEF_REACH` (0.1 s). The note starts and ends at the stamp of the first frame, confident or weak, whose window is centred on the instant, which is how a pitch change found by the frames is timed; where less than `BRIEF_MIN_REMAINDER` (0.1 s, a window) of the holder would be left after it, it runs to the holder's end.
+
+In the scored corpus it adds notes to three takes, every one a note of the take's line: this take's Db at the four phases of 21 where the frames lose it, and its F where no other rule finds it (with `settleShortNotePitches`, ten of ten at all 21 phases, on the session's clock and the replay clock), Locrian Descent's A3 at the one phase of five that lost it, and the 2026-10-03 Honeysuckle Rose (concert G) C4, a 70 ms note 30–40 cents sharp, at all five (3 of 5 becomes 4 of 5). The margins are narrow where one example sets a line: the chirp stands 35 ms against 36, the squeak reads 0.43 against 0.5. A new take that lands in a gap is evidence about that plateau, not a reason to move a line.
+
+### `settleShortNotePitches(readings, weakReadings, notes): DetectedNote[]`
+
+A note under `SHORT_NOTE_SECONDS` (0.2), a ghost included, takes the pitch of the plateau that runs through it when all of these hold: `SHORT_NOTE_PLATEAU_SHARE` (half) of the plateau lies inside the note; the plateau covers `SHORT_NOTE_SHARE` (0.4) of the note (a note shorter than the window is detected up to a window longer than it sounds); the plateau stands `SHORT_NOTE_MARGIN` (0.65 st) or more from the note's own semitone, clear of the band in which rounding is a coin toss; and the note's reading is under `BRIEF_MIN_STEP` from it. Only `midi` and `cents` move. Two things on the reference take needed it. Replayed with window-start stamps the opening Eb was five warmup frames on Eb, which count a quarter each in `pickMidi`, and two frames of the glide into the F that round to E and outvoted them: the diagnostics replay opened on an E4 at 7 of 21 frame phases. And `findNeighbourDips` reads the F, a pitch the line leaves the Eb for and comes straight back from, as a ghost at the median of its blend frames: an E at 6 of 21 phases, where the fine track holds 65.05. The margin leaves a coin toss alone: the second C of the 2026-12-19 Sharp 9 Flat 9 Dom stands at 60.50 on the fine track and stays the C# its frames read. In both corpora at five phases, each take on its own path, no other note meets these terms.
+
+The recorder leaves the fine track unread (`segmentPerformance`'s `briefNotes: false` in `transcribeTake`). It has its own passing-note pass, and the track shows it both a note its Loverly take lacks (the E3, at every phase) and Blue Monk's squeak.
 
 ## phase-vote.ts
 

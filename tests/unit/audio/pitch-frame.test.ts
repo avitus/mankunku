@@ -1185,3 +1185,54 @@ describe('measureUpperBandRms', () => {
 		expect(fromEnd.upperRms).toBe(fromStart.upperRms);
 	});
 });
+
+/**
+ * Each frame also reads its newest 23 ms by itself (fine-pitch.ts), so a note
+ * shorter than the window leaves a trace the window's own pitch does not.
+ */
+describe('detectFrame fine pitch track', () => {
+	const sampleRate = 44100;
+	/** A reed-like tone at `hz`: five harmonics falling off. */
+	const tone = (hz: number) => {
+		const out = new Float32Array(4096);
+		for (let i = 0; i < out.length; i++) {
+			for (let k = 1; k <= 5; k++) out[i] += (0.2 / k) * Math.sin((2 * Math.PI * k * hz * i) / sampleRate);
+		}
+		return out;
+	};
+
+	it('carries seven sub-window pitches, their levels and their spacing on a confident reading', () => {
+		const { reading } = detectFrame(tone(311.13), 0.5, makeMockDetector(311.13, 0.95) as any, null, { sampleRate });
+		expect(reading!.finePitch).toHaveLength(7);
+		for (const pitch of reading!.finePitch!) expect(pitch).toBeCloseTo(63, 1);
+		expect(reading!.fineLevel).toHaveLength(7);
+		for (const level of reading!.fineLevel!) expect(level).toBeGreaterThan(0.1);
+		expect(reading!.fineStep).toBeCloseTo(320 / sampleRate, 9);
+	});
+
+	it('searches a confident frame around the pitch it reports after the stabilizer, not the raw pick', () => {
+		// The pick is an octave over the tone; with no stabilizer the reading
+		// reports it, and its sub-windows stay in that octave or read nothing.
+		const { reading } = detectFrame(tone(311.13), 0.5, makeMockDetector(622.26, 0.95) as any, null, { sampleRate });
+		expect(reading!.midi).toBe(75);
+		for (const pitch of reading!.finePitch!) expect(pitch === 0 || Math.abs(pitch - 75) < 1).toBe(true);
+	});
+
+	it('carries them on a weak reading, searched over every lag', () => {
+		// A weak pick a fifth off the tone: searched around it the tone would be
+		// out of reach.
+		const { weakReading } = detectFrame(tone(311.13), 0.5, makeMockDetector(466.16, 0.65) as any, null, { sampleRate });
+		expect(weakReading!.finePitch).toHaveLength(7);
+		for (const pitch of weakReading!.finePitch!) expect(pitch).toBeCloseTo(63, 1);
+	});
+
+	it('leaves them off under about 130 Hz, and off a window shorter than they reach', () => {
+		const low = detectFrame(tone(110), 0.5, makeMockDetector(110, 0.95) as any, null, { sampleRate });
+		expect(low.reading).not.toBeNull();
+		expect(low.reading!.finePitch).toBeUndefined();
+		expect(low.reading!.fineLevel).toBeUndefined();
+		expect(low.reading!.fineStep).toBeUndefined();
+		const short = detectFrame(tone(311.13).subarray(0, 2048), 0.5, makeMockDetector(311.13, 0.95) as any, null, { sampleRate });
+		expect(short.reading!.finePitch).toBeUndefined();
+	});
+});
