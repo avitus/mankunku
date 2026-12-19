@@ -140,7 +140,31 @@ it('rejects transposition that moves an otherwise valid melody outside MIDI rang
 	expect(input).toEqual(before);
 });
 
-it('rejects the historical Amazing Grace waltz rather than silently changing its meter', () => {
+it('keeps the historical waltz in three through held harmony and the returning head', () => {
  const tune = HISTORICAL_MUSICALITY_TUNES.find(t => t.id === 'ls-amazing-grace')!;
- expect(assessListeningTune(tune)).toMatchObject({ ok: false, reason: expect.stringMatching(/4\/4/) });
+ const session = buildListeningTuneSessionFromTune(tune);
+ expect(session.phrase.timeSignature).toEqual([3,4]);
+ expect(session.bars[1].changes).toMatchObject([{ held:true, beatOffset:0, durationBeats:3 }]);
+ expect(session.bars[4].chordSymbols).toEqual(['Bb']);
+ for (const bar of session.bars) expect(bar.changes.reduce((n,c)=>n+c.durationBeats,0)).toBe(3);
+ expect(session.bars.at(-1)?.context.chorusIndex).toBe(3);
+ expect(assessListeningTune({...tune,timeSignature:[6,8]})).toMatchObject({ok:false,reason:expect.stringMatching(/4\/4/)});
+});
+
+it('maps a 3/4 chord boundary inside a bar and preserves written sections on all passes', () => {
+ const input = structuredClone(HISTORICAL_MUSICALITY_TUNES.find(t => t.id === 'ls-amazing-grace')!);
+ const [first, second] = input.sections[0].harmony;
+ first.duration = [7, 4];
+ second.startOffset = [7, 4];
+ second.duration = [5, 4];
+ const session = buildListeningTuneSessionFromTune(input, { fullScore:true, soloChoruses:1 });
+ expect(session.bars[2].changes).toMatchObject([
+  {beatOffset:0,durationBeats:1,held:true}, {beatOffset:1,durationBeats:2,held:false}
+ ]);
+ const written = session.performedScore!.sections;
+ expect(written.map(section => section.bars)).toEqual([17,17,17]);
+ expect(written[2].notes[0].offset).toEqual([1,2]);
+ expect(written[2].harmony[1].startOffset).toEqual([7,4]);
+ input.sections[0].notes.at(-1)!.offset = [51,4];
+ expect(assessListeningTune(input).ok).toBe(false);
 });

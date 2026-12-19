@@ -1,6 +1,14 @@
 # Jazz waltz in 3/4
 
-**Proposed companion to the [Musicality specification](spec.md) · awaiting Andy’s approval.** This review covers Swing in a fixed 3/4 meter. It changes no release, requirement status or playback behavior.
+**Approved companion to the [Musicality specification](spec.md) · 18 December 2026.** Andy approved the criteria under S35 and S44–47 for Swing in a fixed 3/4 meter. Human listening acceptance remains open.
+
+## Phase 1 · Listen to the existing band
+
+On [Musicality](/musicality), open the tune title and choose a 3/4 chart from **Your tune book**. Check for **Swing · 3/4 · Basic trio**. Set tempo and solo count, then choose **Listen**. Play the melody yourself. The score follows the written bar while the counter and notes use the performed bar across the whole take.
+
+Choose **Mark moment** as you listen. Add a short note and save feedback. After stopping, choose the mark to review the bar silently. Open **Saved feedback** to check the meter, bar and note after reloading. Each summary stays in the current browser and account. The detailed studio also exposes concert key and keyboard selection.
+
+Use complete charts with continuous harmony on quarter-note boundaries and at most 128 performed bars. Unsupported forms stay unavailable. This baseline uses the existing app playback schedule. Rolling interplay, energy arcs, hold-and-release endings and explanatory musician cards remain 4/4 features.
 
 ## Why a whole chorus can sound flat
 
@@ -8,11 +16,11 @@ The 0.18.0 trio knows the chord and the length of the bar. It checks that the fo
 
 The [released arrangement](../../src/lib/audio/backing-arrangement.ts) sends 3/4 to the [basic meter path](../../src/lib/audio/backing-meter.ts) before it constructs a shared plan. [Written rests, solo breaks and Fine](../../src/lib/audio/written-harmony.ts) can still affect the result. Those score instructions are distinct from the musicians responding to each other. The reported performance was not captured, so this is a diagnosis of the capability gap.
 
-## What needs approval
+## Approved listening criteria
 
-The [original purpose](spec.md) focuses on 4/4. S2 already includes meter, S41 describes a common pipeline and the [roadmap](../architecture/musicality.md#app-wide-session-musician-roadmap-audit) puts native 3/4 first. Those cover the engineering review. They leave open how to judge a jazz waltz. Add the following listening criteria under S35 and S44–47, subject to approval.
+The [original purpose](spec.md) focuses on 4/4. S2 already includes meter, S41 describes a common pipeline and the [roadmap](../architecture/musicality.md#app-wide-session-musician-roadmap-audit) puts native 3/4 first. Those cover the engineering review. They leave open how to judge a jazz waltz. The following questions extend S35 and S44–47.
 
-| Listen for | Current limitation | Proposed acceptance question | Spec |
+| Listen for | Current limitation | Acceptance question | Spec |
 | --- | --- | --- | --- |
 | Shared pulse | Each bar starts the same way regardless of the phrase. | Can the listener keep their place in three through a change of texture, including when the music feels like one broad pulse per bar? | S1–4, S26, S31 |
 | Upright bass | Root and fifth choices reset each bar. Written changes and slash basses take precedence. | Does the bass make the next harmony and the shape of the phrase clear without losing the pulse? | S11–16, S26 |
@@ -26,7 +34,7 @@ Keep the original 4/4 definitions of P1–2, B6, D5 and D15. They depend on four
 
 ## Engineering gaps and order of work
 
-1. **Establish a trustworthy baseline on the listening desk.** Start with the existing basic trio on a 3/4 chart. Reuse [session expansion](../../src/lib/state/tune-practice-plan.ts), [performance form](../../src/lib/audio/performance-form.ts) and [quarterBeatsPerBar](../../src/lib/tunes/meter.ts). Audit [chart selection, chord spans and validation](../../src/lib/musicality/listening-tunes.ts), [playback](../../src/lib/musicality/listening-player.ts), [review extent](../../src/lib/musicality/listening-review.ts) and [feedback](../../src/lib/musicality/listening-feedback.ts) together. Retain the existing limits on incomplete charts. Store the meter with new feedback and read existing meterless records as 4/4. Label the basic take accurately and omit unsupported musician explanations.
+1. **Phase 1 · Basic trio on the listening desk.** Start with the existing basic trio on a 3/4 chart. Reuse [session expansion](../../src/lib/state/tune-practice-plan.ts), [performance form](../../src/lib/audio/performance-form.ts) and [quarterBeatsPerBar](../../src/lib/tunes/meter.ts). Audit [chart selection, chord spans and validation](../../src/lib/musicality/listening-tunes.ts), [playback](../../src/lib/musicality/listening-player.ts), [review extent](../../src/lib/musicality/listening-review.ts) and [feedback](../../src/lib/musicality/listening-feedback.ts) together. Retain the existing limits on incomplete charts. Store the meter with new feedback and read existing meterless records as 4/4. Label the basic take accurately and omit unsupported musician explanations.
 2. **Prove the clock and replay contract before changing musical decisions.** The [rolling planner](../../src/lib/audio/backing-rolling.ts) assumes four quarters in score lengths, harmonic slices, checkpoint bounds, carried releases and instrument windows. The [renderer](../../src/lib/audio/backing-rolling-renderer.ts) budgets four quarters per window and the [take validator](../../src/lib/audio/backing-rolling-take.ts) assumes the same duration. Use the written meter for identity and quarter duration for time. Converting whole notes to quarters still multiplies by four. A 6/8 bar lasts as long as 3/4 at the same quarter BPM but has a different grouping. Preserve 4/4 replay and reject mismatched checkpoints.
 3. **Evaluate phrase awareness first under S48.** Compare corresponding passages in the head, solo and return. Keep the same source chart, tempo, key, mix, instrument and seed. Distinguish a response to form from a change caused by different written harmony. Review bass, keys and drums separately, then together. Keep the existing default until the whole-tune comparison and normal playback checks pass. Straight, Bossa, Ballad, mixed meters and live soloist response are outside this first trial.
 

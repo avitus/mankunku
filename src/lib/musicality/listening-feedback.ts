@@ -29,7 +29,7 @@ export interface ListeningFeedback {
 	readonly tune: { readonly id: string; readonly title: string };
 	readonly settings: {
 		/** Original remains an archive value only; new playback always uses Musicality. */
-		readonly style: BackingStyle; readonly mode: 'original' | 'coordinated'; readonly tempo: number; readonly key: PitchClass; readonly soloChoruses: number;
+		readonly style: BackingStyle; readonly mode: 'original' | 'coordinated' | 'basic'; readonly meter?: '3/4' | '4/4'; readonly tempo: number; readonly key: PitchClass; readonly soloChoruses: number;
 		/** Absent together on early v1 summaries; never reconstruct missing historic settings. */
 		readonly performanceEnergySeed?: number;
 		readonly snareVariation?: number;
@@ -77,9 +77,14 @@ function isFeedback(value: unknown): value is ListeningFeedback {
 	if (value.monitoring !== undefined && (!object(value.monitoring) || typeof value.monitoring.adjusted !== 'boolean' ||
 		(value.monitoring.guideMix !== undefined && (typeof value.monitoring.guideMix !== 'string' || !Object.hasOwn(GUIDE_MIXES, value.monitoring.guideMix))) || !object(value.monitoring.mix) || archivedMixKeys.some(key => { const level = (value.monitoring as {mix: Record<string, unknown>}).mix[key]; return !(key === 'master' && level === undefined) && !within(level, 3); }))) return false;
 	const settings = value.settings;
+	// Only 4/4 was admitted before the archive captured meter.
+	if (settings.meter !== undefined && settings.meter !== '4/4' && settings.meter !== '3/4') return false;
+	const barBeats = settings.meter === '3/4' ? 3 : 4;
+	if (barBeats === 3 ? settings.mode !== 'basic' || settings.style !== 'swing' || settings.ending === 'hold-release'
+		: !['original', 'coordinated'].includes(String(settings.mode))) return false;
 	if (settings.snareVariation !== undefined && !integer(settings.snareVariation, 0, SNARE_VARIATIONS - 1)) return false;
 	if (settings.performanceEnergySeed !== undefined && !integer(settings.performanceEnergySeed, 0, 0xffffffff)) return false;
-	if (!['swing', 'straight', 'bossa-nova', 'ballad'].includes(String(settings.style)) || !['original', 'coordinated'].includes(String(settings.mode)) ||
+	if (!['swing', 'straight', 'bossa-nova', 'ballad'].includes(String(settings.style)) ||
 		typeof settings.tempo !== 'number' || !Number.isFinite(settings.tempo) || settings.tempo < 40 || settings.tempo > 240 ||
 		!PITCH_CLASSES.includes(settings.key as PitchClass) || !integer(settings.soloChoruses, 1, 4)) return false;
 	if (capturedSettingNames.some(key => settings[key] !== undefined) &&
@@ -89,8 +94,8 @@ function isFeedback(value: unknown): value is ListeningFeedback {
 	const reachedBars = value.reachedBars;
 	const totalBars = value.totalBars;
 	return value.marks.every(mark => object(mark) && integer(mark.barIndex, 0, reachedBars - 1) && typeof mark.elapsedBeats === 'number' &&
-		Number.isFinite(mark.elapsedBeats) && mark.elapsedBeats >= mark.barIndex * 4 && mark.elapsedBeats <= reachedBars * 4 &&
-		(mark.elapsedBeats < (mark.barIndex + 1) * 4 || (mark.barIndex === totalBars - 1 && mark.elapsedBeats === totalBars * 4)) && text(mark.note, 500, true));
+		Number.isFinite(mark.elapsedBeats) && mark.elapsedBeats >= mark.barIndex * barBeats && mark.elapsedBeats <= reachedBars * barBeats &&
+		(mark.elapsedBeats < (mark.barIndex + 1) * barBeats || (mark.barIndex === totalBars - 1 && mark.elapsedBeats === totalBars * barBeats)) && text(mark.note, 500, true));
 }
 
 /** Capture take settings and reached evidence. Live capture is explicitly opt-in and always partial. */
@@ -118,7 +123,8 @@ export function createListeningFeedback(input: ListeningFeedbackInput, options: 
 			...(playback.monitoring.guideMix ? { guideMix: playback.monitoring.guideMix } : {}), mix: Object.fromEntries(mixKeys.map(key => [key, playback.monitoring!.mix[key]])) as unknown as BackingMixLevels } } : {}),
 		tune: { id: session.tune.id, title: session.tune.title },
 		settings: { ...(params.snareVariation === undefined ? {} : { snareVariation: params.snareVariation }),
-			...(params.performanceEnergySeed === undefined ? {} : { performanceEnergySeed: params.performanceEnergySeed }), style: params.style, mode: params.orchestration ?? 'coordinated', tempo: params.tempo, key: params.phrase.key, soloChoruses: session.soloChoruses,
+			...(params.performanceEnergySeed === undefined ? {} : { performanceEnergySeed: params.performanceEnergySeed }), style: params.style, mode: params.phrase.timeSignature[0] === 3 ? 'basic' : params.orchestration ?? 'coordinated',
+			meter: params.phrase.timeSignature[0] === 3 ? '3/4' : '4/4', tempo: params.tempo, key: params.phrase.key, soloChoruses: session.soloChoruses,
 			phraseId: params.phrase.id, swing: params.swing, volume: params.volume, ending: params.ending ?? 'continue', instrument: params.instrument,
 			mix: Object.fromEntries(mixKeys.map(key => [key, params.mix[key]])) as unknown as BackingMixLevels },
 		completion: complete ? 'complete' : 'partial', reachedBars: extent.barCount, totalBars: session.bars.length,

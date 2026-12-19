@@ -49,7 +49,7 @@
  const keyboardLabel = $derived(keyboard === 'organ' ? 'Organ' : 'Piano');
  let tempo = $state(140);
  let solos = $state(2);
- const mode = 'coordinated';
+ const mode = 'coordinated' as const;
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
  let variation = $state(0);
@@ -213,7 +213,6 @@
   monitorMix = mix;
  }
  let ending = $state<'continue' | 'hold-release'>('continue');
- const endingSupported = $derived(mode === 'coordinated' && (style === 'swing' || style === 'straight' || style === 'ballad' || style === 'bossa-nova'));
  const styles: {value:BackingStyle;label:string;character:string}[] = [
   {value:'swing',label:'Swing',character:'Walking bass, swung phrasing and ride-led time.'},
   {value:'straight',label:'Straight',character:'Even eighths with a clear bass pulse.'},
@@ -236,14 +235,6 @@
   ? assessCuratedListeningTune({tuneId,key,soloChoruses:solos,...(markGuide ? {fullScore:true as const} : {})})
   : assessListeningTune(selectedBookEntry?.tune,{key,soloChoruses:solos}));
  const session = $derived(admission.ok ? admission.session : null);
- const endingAssessment = $derived(endingSupported && ending === 'hold-release' && session
-  ? assessTerminalArrangement(session.phrase.harmony, BACKING_STYLES[style], {
-   phraseId: session.phrase.id, tempo, ppq: 192, beatsPerBar: 4, swing: settings.swing,
-   sectionMap: session.phrase.sectionMap, performanceForm: session.phrase.performanceForm, ensemble: {},
-   terminalArrangement: { ending: 'hold-release', melody: session.phrase.notes }
-  }) : null);
- const tempoUnavailable = $derived(!Number.isFinite(tempo) || tempo < 40 || tempo > 240 ? 'Set a tempo from 40 to 240 BPM in the detailed listening tools.' : null);
- const endingUnavailable = $derived(endingAssessment?.available === false ? endingAssessment.reason : null);
  // Player publications replace the whole snapshot; this component never edits
  // its children. Keep immutable generated evidence at its original identity
  // instead of wrapping it in a new nested proxy on every clock/meter poll.
@@ -271,7 +262,19 @@
  const busy = $derived(snapshot.status === 'playing' || snapshot.status === 'loading');
  const shownSession = $derived(takeSession ?? session);
  const reviewExtent = $derived(takeSession ? getListeningReviewExtent(snapshot, takeSession.bars.length) : null);
- const selectedReviewBar = $derived(!detailed ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
+ const selectedMeter = $derived((selectedBookEntry?.tune as Partial<Tune> | undefined)?.timeSignature);
+ const waltz = $derived(shownSession ? shownSession.phrase.timeSignature[0] === 3
+  : selectedMeter?.[0] === 3 && selectedMeter[1] === 4);
+ const endingSupported = $derived(!waltz && (style === 'swing' || style === 'straight' || style === 'ballad' || style === 'bossa-nova'));
+ const endingAssessment = $derived(endingSupported && ending === 'hold-release' && session
+  ? assessTerminalArrangement(session.phrase.harmony, BACKING_STYLES[style], {
+   phraseId: session.phrase.id, tempo, ppq: 192, beatsPerBar: 4, swing: settings.swing,
+   sectionMap: session.phrase.sectionMap, performanceForm: session.phrase.performanceForm, ensemble: {},
+   terminalArrangement: { ending: 'hold-release', melody: session.phrase.notes }
+  }) : null);
+ const tempoUnavailable = $derived(!Number.isFinite(tempo) || tempo < 40 || tempo > 240 ? 'Set a tempo from 40 to 240 BPM in the detailed listening tools.' : null);
+ const endingUnavailable = $derived(endingAssessment?.available === false ? endingAssessment.reason : null);
+ const selectedReviewBar = $derived(!detailed && !waltz ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived.by(() => {
   if (!selectedExample || (exchangeGuide && micTake)) return [];
@@ -304,12 +307,12 @@
  const decisionMode = $derived(snapshot.params?.orchestration ?? mode);
  const playbackBarIndex = $derived(snapshot.barIndex);
  function decisionsAt(barIndex: number | null) {
-  return decisionGenerated && barIndex !== null ? describeMusicianDecisions(decisionGenerated,{barIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : [];
+  return !waltz && decisionGenerated && barIndex !== null ? describeMusicianDecisions(decisionGenerated,{barIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : [];
  }
  // Review changes only presentation; exported playback decisions keep their original clock cursor.
  const playbackDecisions = $derived(decisionsAt(playbackBarIndex));
  const decisions = $derived(selectedReviewBar === null ? playbackDecisions : decisionsAt(selectedReviewBar));
- const performanceArc = $derived(decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
+ const performanceArc = $derived(!waltz && decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
  function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
  function clearTake() { guideMix = 'mix'; clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
@@ -372,8 +375,9 @@
      ...(keysGuide && bandListens ? { soloistKeys: true as const } : {}) }
    : trial ? { drumSpaceTrial: trial } : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : keysGuide ? KEYS_ANSWER_RECIPE.swing : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
-  await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), performanceEnergySeed: energySeed, phrase: captured.phrase, style, tempo, swing,
-   instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) }, orchestration: mode,
+  await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
+   phrase: captured.phrase, style: waltz ? 'swing' : style, tempo, swing,
+   instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) },
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) }, guideMix);
  }
  function saveTrial(take: ListeningSnapshot, note: string, trialMarks: ListeningMark[], rating: ListeningFeedback['verdict']) {
@@ -394,7 +398,7 @@
   if(!snapshot.generated || !takeSession) return;
   const content={version:1,buildVersion,feedback:{verdict,note:note.trim()},completion:snapshot.status==='completed'?'complete':'partial',session:{tuneId:takeSession.tune.id,headBars:takeSession.headBars,chorusBars:takeSession.chorusBars,soloChoruses:takeSession.soloChoruses,bars:takeSession.bars,...(takeSource ? {source:takeSource} : {})},playback:snapshot,decisions:playbackDecisions,marks,...(selectedReviewBar === null ? {} : {review:{barIndex:selectedReviewBar,decisions}})};
   const url=URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download=`musicality-${takeSession.tune.id}-${snapshot.params?.orchestration}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a=document.createElement('a');a.href=url;a.download=`musicality-${takeSession.tune.id}-${waltz ? 'basic' : snapshot.params?.orchestration}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function pin() { if(snapshot.barIndex!==null && snapshot.generated) pinnedBarIndex=snapshot.barIndex; }
  function follow() { pinnedBarIndex=null;reviewBarIndex=null; }
@@ -477,7 +481,7 @@
      </details>
     {/if}
    {/if}
-   <p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if detailed && !variedGuide && selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
+   <p>Save notes while listening or after stopping. Playback keeps going; saves made during playback are labelled partial. Notes stay on this browser; export to share them.</p><div class="note-controls"><input aria-label="Listening note" bind:value={note} maxlength="500" placeholder="What did you hear?" /><button onclick={mark} disabled={snapshot.barIndex===null || selectedReviewBar!==null}>Mark this bar</button></div>{#if marks.length}<ul class="marks">{#each marks as item,index}<li>{#if (detailed || waltz) && !variedGuide && selectListeningReviewBar(item.barIndex,reviewExtent)!==null}<button class="marked-moment" onclick={()=>reviewBar(item.barIndex,true)}>Bar {item.barIndex+1} · {item.note || 'Marked moment'}</button>{:else}Bar {item.barIndex+1} · {item.note || 'Marked moment'}{/if}<input aria-label={`Note for marked moment ${index+1}`} value={item.note} maxlength="500" placeholder="What happened at this moment?" oninput={event=>annotateMark(index,event.currentTarget.value)} /></li>{/each}</ul>{/if}<div class="feedback-controls"><label>Your verdict<select aria-label="Your verdict" bind:value={verdict}><option value="unsure">Not sure yet</option><option value="promising">Promising</option><option value="needs-work">Needs work</option></select></label><button data-testid="listening-save-feedback" onclick={saveFeedback} aria-describedby="listening-feedback-help" disabled={feedbackBlockedReason!==null}>Save feedback</button><button data-testid="listening-export" onclick={exportTake} disabled={!snapshot.generated}>Export take</button></div><p id="listening-feedback-help" data-testid="listening-feedback-help">{feedbackBlockedReason ?? "Ready to save your notes on this browser."}</p></div></details>
   {#if feedbackMessage}<p class="feedback-message" role="status">{feedbackMessage}</p>{/if}{#if feedbackError}<p class="error" role="alert">{feedbackError}</p>{/if}
 {/snippet}
 {#snippet variationPanel()}
@@ -553,12 +557,46 @@
   <p>{#each Object.entries(SECTION_MARK_GUIDES) as [id, guide] (id)}<button class="release-example" data-testid={id} disabled={busy || id === markGuide} onclick={() => loadReleaseExample(id as SectionMarkGuideId)}>{guide.label}</button> {/each}</p>
  </section>
 {/snippet}
+{#snippet reviewTools()}
+  {#if reviewExtent}<section class="decision-review" aria-label="Take decision review"><div class="review-heading"><label for="listening-review">{waltz ? 'Review bars' : 'Review decisions'}</label><span>{reviewValueText}</span></div><input id="listening-review" data-testid="listening-review" bind:this={reviewSlider} type="range" min="0" max={reviewExtent.lastBarIndex} step="1" value={reviewValue} aria-valuetext={reviewValueText} aria-describedby="review-evidence-note" oninput={event=>reviewBar(Number(event.currentTarget.value))} /><p id="review-evidence-note">Scheduled evidence from this take · No audio playback</p></section>{/if}
+  <div class="review-actions"><button class="mark-quick" onclick={markMoment} disabled={snapshot.barIndex===null||selectedReviewBar!==null}>Mark moment</button><span>{marks.length} marked</span><button class="saved-toggle" disabled={!feedbackReady} aria-expanded={showArchive} onclick={()=>showArchive=!showArchive}>Saved feedback <span>{feedback.length}</span> {showArchive?'−':'+'}</button></div>
+  {@render takeNotes()}
+
+  {#if showArchive}<section class="feedback-archive" data-testid="listening-feedback-archive" aria-label="Saved listening feedback"><p>Latest 20 summaries on this browser. Exports keep a portable copy. These are your impressions, not acceptance of a release.</p>{#each feedback as item}<article><div class="saved-heading"><strong>{item.tune.title}</strong><span>{item.musicalityRelease ? `Musicality ${item.musicalityRelease.version}` : 'Unversioned'}</span></div><p class="saved-meta">{item.settings.meter ?? '4/4'} · {item.settings.style} · {item.settings.key} · {item.settings.tempo} BPM · {item.settings.mode} · {item.completion==='complete'?'Complete':'Partial'} ({item.reachedBars}/{item.totalBars} bars){item.monitoring?.adjusted ? ' · Mix adjusted while listening' : ''}</p><p class="saved-verdict">{item.verdict==='promising'?'Promising':item.verdict==='needs-work'?'Needs work':'Not sure yet'} <time datetime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString()}</time></p>{#if item.note}<p class="saved-note">{item.note}</p>{/if}{#each item.marks as moment}<p class="saved-note">Bar {moment.barIndex+1} · {moment.note||'Marked moment'}</p>{/each}<button onclick={()=>exportFeedback(item)}>Export feedback</button></article>{:else}<p>No saved feedback yet. Play a take, then save your notes while listening or after stopping.</p>{/each}</section>{/if}
+{/snippet}
+{#snippet waltzPanel()}
+ <section class="waltz" data-testid="listening-waltz">
+  <strong id="players-title">Swing · 3/4 · Basic trio</strong>
+  <p>Follow the pulse through a section change. Mark where the band feels repetitive or the harmony gets lost.</p>
+  {#if !detailed}
+   <div class="waltz-controls">
+    <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" bind:value={tempo} onchange={clearTake} disabled={busy}/></label>
+    <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count}>{count}</option>{/each}</select></label>
+   </div>
+  {/if}
+  {#if shownSession}
+   <div class="waltz-location" data-testid="waltz-position" data-bar-index={displayBarIndex ?? ''}>
+    {#if bar}{passName(bar.context.chorusIndex)} · Bar {bar.barNumber} of {shownSession.bars.length}
+    {:else}{snapshot.status === 'loading' ? 'Loading the band…' : shownSession.bars.length + ' bars'}{/if}
+    <div class="beat-indicator" aria-hidden="true">
+     {#each [0,1,2] as beat}<i class:active={snapshot.status==='playing' && bar && !snapshot.ending && Math.floor(snapshot.elapsedBeats % 3) === beat}></i>{/each}
+     <span>{bar?.chordSymbols.join(' · ') ?? 'Rhythm section only'}</span>
+    </div>
+   </div>
+  {/if}
+  {#if selectedReviewBar !== null}
+   <button class="release-example" onclick={follow}>Return to last played bar</button>
+  {/if}
+  {#if !detailed}{@render reviewTools()}{/if}
+ </section>
+{/snippet}
 {#snippet trialPanel()}
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
  <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
+  basicPanel={waltz ? waltzPanel : undefined}
   monitorPanel={followGuide ? guideMonitor : undefined}
   guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : markGuide ? marksPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
@@ -577,7 +615,9 @@
   <section class="score-panel" aria-label="Score and playback">
 <section class="setup" aria-label="Listening setup">
 
+ {#if waltz}<label>Style<select disabled data-testid="listening-style"><option value="swing">Swing · 3/4</option></select></label>{:else}
  <label>Style<select data-testid="listening-style" bind:value={style} onchange={changeArrangement} disabled={busy}>{#each styles as item}<option value={item.value}>{item.label}</option>{/each}</select></label>
+ {/if}
  <label>Key<select data-testid="listening-key" bind:value={key} onchange={clearTake} disabled={busy}>{#each PITCH_CLASSES as pitch}<option value={pitch}>{pitch.replace('b','♭').replace('#','♯')}</option>{/each}</select></label>
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
@@ -594,8 +634,9 @@
   </section>
 
   <div class="ending-row"><label>Keyboard<select data-testid="listening-keyboard" bind:value={keyboard} onchange={clearTake} disabled={busy}><option value="piano">Piano</option><option value="organ">Organ</option></select></label>{#if endingSupported}<label>Ending<select data-testid="listening-ending" bind:value={ending} onchange={clearTake} disabled={busy}><option value="continue">Keep groove to the end</option><option value="hold-release">Hold &amp; release</option></select></label>{/if}</div>
-  <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
-  {#if mode==='coordinated'}
+  {#if !waltz}
+   <p class="style-note">{styles.find(s=>s.value===style)?.character} <span>{scenario?.description ?? 'Play the melody yourself.'}</span></p>
+
    <div class="style-note" data-testid="listening-release-focus">
   <p>Section fills by size and style: {#each Object.entries(SECTION_MARK_GUIDES) as [id, guide] (id)}<button class="release-example" onclick={() => loadReleaseExample(id as SectionMarkGuideId)} disabled={busy}>{guide.label} ↗</button> {/each}</p>
   <p><button class="release-example" onclick={() => loadReleaseExample('keys-answer')} disabled={busy}>Load piano-answer guide ↗</button> · Fly Me to the Moon with a two-chorus sax solo. Follow the piano in the bar after each sax phrase ends.</p>
@@ -652,18 +693,18 @@
      · Bossa pickup and answer. In Solo 2, bars 6 and 9, follow the high bass pickup into the keyboard reply.</p>
    </div>
   {/if}
-  {#if reviewExtent}<section class="decision-review" aria-label="Take decision review"><div class="review-heading"><label for="listening-review">Review decisions</label><span>{reviewValueText}</span></div><input id="listening-review" data-testid="listening-review" bind:this={reviewSlider} type="range" min="0" max={reviewExtent.lastBarIndex} step="1" value={reviewValue} aria-valuetext={reviewValueText} aria-describedby="review-evidence-note" oninput={event=>reviewBar(Number(event.currentTarget.value))} /><p id="review-evidence-note">Scheduled evidence from this take · No audio playback</p></section>{/if}
-  <div class="review-actions"><button class="mark-quick" onclick={markMoment} disabled={snapshot.barIndex===null||selectedReviewBar!==null}>Mark moment</button><span>{marks.length} marked</span><button class="saved-toggle" disabled={!feedbackReady} aria-expanded={showArchive} onclick={()=>showArchive=!showArchive}>Saved feedback <span>{feedback.length}</span> {showArchive?'−':'+'}</button></div>
-  {@render takeNotes()}
-
-  {#if showArchive}<section class="feedback-archive" data-testid="listening-feedback-archive" aria-label="Saved listening feedback"><p>Latest 20 summaries on this browser. Exports keep a portable copy. These are your impressions, not acceptance of a release.</p>{#each feedback as item}<article><div class="saved-heading"><strong>{item.tune.title}</strong><span>{item.musicalityRelease ? `Musicality ${item.musicalityRelease.version}` : 'Unversioned'}</span></div><p class="saved-meta">{item.settings.style} · {item.settings.key} · {item.settings.tempo} BPM · {item.settings.mode} · {item.completion==='complete'?'Complete':'Partial'} ({item.reachedBars}/{item.totalBars} bars){item.monitoring?.adjusted ? ' · Mix adjusted while listening' : ''}</p><p class="saved-verdict">{item.verdict==='promising'?'Promising':item.verdict==='needs-work'?'Needs work':'Not sure yet'} <time datetime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString()}</time></p>{#if item.note}<p class="saved-note">{item.note}</p>{/if}{#each item.marks as moment}<p class="saved-note">Bar {moment.barIndex+1} · {moment.note||'Marked moment'}</p>{/each}<button onclick={()=>exportFeedback(item)}>Export feedback</button></article>{:else}<p>No saved feedback yet. Play a take, then save your notes while listening or after stopping.</p>{/each}</section>{/if}
+  {@render reviewTools()}
   <p class="book-note">{#if library.error}{library.error} {:else if unreadableBookEntries}Some saved charts are unreadable. {:else if libraryLoaded && !bookEntries.length}Add a saved chart to listen beyond the built-in tunes. {:else}Saved charts are available from your tune book. {/if}<a href="/tunes">Open Tunes ↗</a></p>
  </div>
  <section class="players" aria-labelledby="players-title">
   <div class="desktop-cue">{@render cueCard()}</div>
+  {#if waltz}
+   {@render waltzPanel()}
+  {:else}
   <div class="intention"><div class="intention-heading"><span class="eyebrow" id="players-title">The shared intention</span>{#if selectedReviewBar!==null}<button data-testid="listening-follow" onclick={follow}>Follow music ↗</button>{:else}<button data-testid="listening-pin" onclick={pin} disabled={snapshot.barIndex===null||!busy}>Pin this bar</button>{/if}</div>{#if performanceArc}<p class="performance-arc" data-testid="listening-performance-arc" data-bar-index={displayBarIndex} data-phase={performanceArc.phase}><span class="arc-label">Planned arc · </span>{performanceArc.label}</p>{:else}<p>{snapshot.generated?'Follow the scheduled notes and the space between them.':'The band’s decisions appear as the tune plays.'}</p>{/if}{#if shownSession}<ListeningArc seed={snapshot.params?.performanceEnergySeed ?? energySeed} form={shownSession.phrase.performanceForm} orchestration={snapshot.params?.orchestration ?? mode} barIndex={displayBarIndex} reviewing={selectedReviewBar !== null} />{/if}<div class="beat-indicator" aria-hidden="true">{#each [0,1,2,3] as beat}<i class:active={snapshot.status==='playing'&&selectedReviewBar===null&&!snapshot.ending&&Math.floor(snapshot.elapsedBeats%4)===beat}></i>{/each}<span>{selectedReviewBar!==null?'Pinned · scheduled evidence':snapshot.status==='playing'?'Current sounding bar':'Ready when you are'}</span></div></div>
-  {#if mode === 'coordinated'}<div class="energy-choice"><button onclick={newEnergyArc} disabled={busy} data-testid="listening-new-arc">New energy arc ↗</button><small>Clears the current take and notes.</small></div>{/if}
+  <div class="energy-choice"><button onclick={newEnergyArc} disabled={busy} data-testid="listening-new-arc">New energy arc ↗</button><small>Clears the current take and notes.</small></div>
   <div class="musicians">{#each ['bass','piano','drums'] as name,i}{@const decision=decisions.find(d=>d.instrument===name)}<article class={name} data-testid={`musician-${name}`} data-bar-index={displayBarIndex ?? ''}><div class="player-title"><h3><span aria-hidden="true">{['♩','▥','◌'][i]}</span>{name==='bass'?'Bass':name==='piano'?keyboardLabel:'Drums'}</h3><small>{decision?.role ?? 'Ready'}</small></div><h4>{decision?.action ?? 'Waiting for the first bar'}</h4>{#if decision}<p>{decision.detail}</p>{/if}{#if decision}<details class="evidence"><summary>{decision.eventCount} scheduled {decision.eventCount===1?'event':'events'} · Why this choice</summary><ul>{#each decision.evidence as evidence}<li>{evidence}</li>{/each}</ul></details>{/if}</article>{/each}</div>
+  {/if}
   {#if selectedReviewBar!==null}<p class="evidence-note">Reviewing bar {selectedReviewBar+1} · Scheduled evidence</p>{/if}
   <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status==='playing'} dark compact />
 
@@ -674,6 +715,13 @@
 {/if}
 
 <style>
+ .waltz { display:grid; gap:12px; color:#eee9df; font:14px/1.45 system-ui,sans-serif; min-width:0; }
+ .waltz strong { color:#dfbd7d; }
+ .waltz p { margin:0; color:#bbc6d5; }
+ .waltz-controls { display:flex; gap:12px; flex-wrap:wrap; }
+ .waltz-controls label { display:grid; gap:4px; color:#bdc9da; font-size:12px; }
+ .waltz-controls input,.waltz-controls select { border:1px solid #46566b; background:#101c2b; border-radius:5px; padding:6px; color:inherit; font-size:14px; }
+ .waltz-location { border-block:1px solid #354453; padding:10px 0; font-variant-numeric:tabular-nums; }
  .guide-monitor { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 0; color:#c1ccd6; font:13px/1.4 system-ui,sans-serif; }
  .guide-monitor.live { position:sticky; top:0; z-index:5; background:var(--color-bg); font-variant-numeric:tabular-nums; }
  .monitor-options { display:flex; padding:3px; background:#0b1521; border:1px solid #465768; border-radius:7px; }

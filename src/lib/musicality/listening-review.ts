@@ -14,23 +14,25 @@ export interface ListeningReviewExtent {
  */
 export function getListeningReviewExtent(snapshot: ListeningSnapshot, totalBars: number): ListeningReviewExtent | null {
 	const { params, provenance, startAudioTime, audioTime, barIndex, elapsedBeats, durationBeats, ppq } = snapshot;
+	const barBeats = params?.phrase?.timeSignature?.[0];
 	if (!['stopped', 'completed', 'error'].includes(snapshot.status) || !snapshot.generated || !params || !provenance ||
 		!Number.isSafeInteger(totalBars) || totalBars < 1 || !Number.isSafeInteger(ppq) || ppq <= 0 ||
-		params.phrase?.timeSignature?.[0] !== 4 || params.phrase.timeSignature[1] !== 4 ||
+		(barBeats !== 4 && barBeats !== 3) || params.phrase.timeSignature[1] !== 4 ||
+		(barBeats === 3 && (provenance.engine !== 'fixed' || params.style !== 'swing')) ||
 		!Number.isFinite(params.tempo) || params.tempo <= 0 ||
 		startAudioTime === null || audioTime === null || !Number.isFinite(startAudioTime) || !Number.isFinite(audioTime) ||
 		startAudioTime < 0 || audioTime < startAudioTime ||
 		barIndex === null || !Number.isSafeInteger(barIndex) || barIndex < 0 || barIndex >= totalBars ||
-		!Number.isFinite(elapsedBeats) || elapsedBeats < 0 || elapsedBeats > durationBeats || durationBeats !== totalBars * 4 ||
+		!Number.isFinite(elapsedBeats) || elapsedBeats < 0 || elapsedBeats > durationBeats || durationBeats !== totalBars * barBeats ||
 		!['fixed', 'causal-rolling'].includes(provenance.engine) || provenance.totalBars !== totalBars ||
 		!Number.isSafeInteger(provenance.committedBars) || provenance.committedBars < 1 || provenance.committedBars > totalBars ||
-		!Number.isSafeInteger(provenance.committedThroughTick) || provenance.committedThroughTick !== provenance.committedBars * 4 * ppq) {
+		!Number.isSafeInteger(provenance.committedThroughTick) || provenance.committedThroughTick !== provenance.committedBars * barBeats * ppq) {
 		return null;
 	}
 	const clockBeats = (audioTime - startAudioTime) * params.tempo / 60;
 	if (!Number.isFinite(clockBeats)) return null;
 	const lastBarIndex = Math.min(totalBars - 1, provenance.committedBars - 1, barIndex,
-		Math.floor(elapsedBeats / 4), Math.floor(clockBeats / 4));
+		Math.floor(elapsedBeats / barBeats), Math.floor(clockBeats / barBeats));
 	return Object.freeze({ firstBarIndex: 0, lastBarIndex, barCount: lastBarIndex + 1 });
 }
 

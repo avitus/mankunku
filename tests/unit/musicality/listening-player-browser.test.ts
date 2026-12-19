@@ -208,3 +208,29 @@ it.each(['coordinated'] as const)('%s stops and reports a suspended native clock
  expect(host.callbacks.size).toBe(0);
  expect(host.playbacks.at(-1)!.stop).toHaveBeenCalled();
 });
+
+it('uses the existing fixed schedule for Swing in three and releases only the owned schedule', async () => {
+ const backing = await import('$lib/audio/backing-track');
+ const params = input();
+ const { AMAZING_GRACE } = await import('../../fixtures/tunes/amazing-grace');
+ params.phrase = buildListeningTuneSession({tuneId: AMAZING_GRACE.id,soloChoruses:1}).phrase;
+ delete params.orchestration;
+ const take = player();
+ await take.start(params);
+ expect(take.snapshot().status).toBe('playing');
+ expect(backing.scheduleBackingTrack).toHaveBeenCalledTimes(1);
+ expect(host.playbacks).toHaveLength(0);
+ const bars = params.phrase.performanceForm!.totalBars;
+ expect(take.snapshot().provenance).toEqual({engine:'fixed',totalBars:bars,committedBars:bars,committedThroughTick:bars*576});
+ host.context.currentTime = take.snapshot().startAudioTime! + 12.01 * 60 / params.tempo;
+ vi.advanceTimersByTime(40);
+ expect(take.snapshot().barIndex).toBe(4);
+ take.stop();
+ expect(host.schedule).toBeNull();
+ await take.start(params);
+ const replacement = {};
+ host.schedule = replacement;
+ vi.advanceTimersByTime(40);
+ expect(take.snapshot().status).toBe('error');
+ expect(host.schedule).toBe(replacement);
+});

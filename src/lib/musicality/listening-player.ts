@@ -10,6 +10,7 @@ import { harmonyDurationBeats, resolveListeningTerminalArrangement } from '$lib/
 import type { GeneratedBacking } from '$lib/audio/backing-generation';
 import type { RollingBackingDispatch } from '$lib/audio/backing-rolling-renderer';
 import type { RollingSessionSnapshot } from '$lib/audio/backing-rolling-session';
+import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { fractionToFloat } from '$lib/music/intervals';
 import { CURRENT_MUSICALITY_RELEASE, type MusicalityRelease } from './release';
 import type { BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
@@ -131,6 +132,8 @@ export function createListeningPlayer(
 				if (!Number.isFinite(params.tempo) || params.tempo <= 0 || !Number.isFinite(durationBeats) || durationBeats <= 0) {
 					throw new Error('Choose a tune with harmony and a positive tempo.');
 				}
+				const barBeats = quarterBeatsPerBar(params.phrase.timeSignature);
+				const totalBars = Math.ceil(durationBeats / barBeats);
 				const prepared = await runtime.prepare(params, isCurrent);
 				if (!isCurrent()) { prepared?.stop(); return; }
 				if (!prepared) throw new Error('The backing instruments could not be prepared.');
@@ -145,8 +148,8 @@ export function createListeningPlayer(
 					generated: prepared.generated, ppq: prepared.ppq,
 					musicalityRelease: CURRENT_MUSICALITY_RELEASE,
 					startAudioTime: prepared.startAudioTime, durationBeats,
-					provenance: prepared.progress ? undefined : { engine: 'fixed', totalBars: Math.ceil(durationBeats / params.phrase.timeSignature[0]),
-						committedBars: Math.ceil(durationBeats / params.phrase.timeSignature[0]), committedThroughTick: durationBeats * prepared.ppq } });
+					provenance: prepared.progress ? undefined : { engine: 'fixed', totalBars,
+						committedBars: totalBars, committedThroughTick: durationBeats * prepared.ppq } });
 				const update = () => {
 					if (!isCurrent() || state.status !== 'playing') return;
 					try {
@@ -163,13 +166,13 @@ export function createListeningPlayer(
 					const durationSeconds = durationBeats * 60 / params.tempo;
 					const elapsedBeats = Math.min(durationBeats, elapsedSeconds * params.tempo / 60);
 					const barIndex = audioTime < prepared.startAudioTime ? null
-						: Math.min(Math.ceil(durationBeats / params.phrase.timeSignature[0]) - 1,
-							Math.floor(elapsedBeats / params.phrase.timeSignature[0]));
+						: Math.min(totalBars - 1,
+							Math.floor(elapsedBeats / barBeats));
 					const tailFinished = elapsedSeconds >= durationSeconds + RELEASE_TAIL_SECONDS;
 					const p = progress?.provenance;
 					const finished = !p || p.sessionStatus === 'complete';
 					if (p?.sessionStatus === 'complete' && (p.committedBars !== p.totalBars ||
-						p.totalBars !== Math.ceil(durationBeats / params.phrase.timeSignature[0]) ||
+						p.totalBars !== totalBars ||
 						p.committedThroughTick !== durationBeats * prepared.ppq || p.dispatches.some(entry => entry.status !== 'played'))) {
 						throw new Error('Causal playback is incomplete.');
 					}
@@ -207,6 +210,13 @@ let browserLease = 0;
 /** Uses the existing sample banks, mix and renderer; no microphone or alternate synthesis path. */
 const browserListeningRuntime: ListeningPlayerRuntime = {
 	async prepare(params, isCurrent) {
+		const basic = params.phrase.timeSignature[0] === 3 && params.phrase.timeSignature[1] === 4;
+		if (basic && (params.style !== 'swing' || params.ending === 'hold-release' || params.syntheticSax ||
+			params.motifInput || params.snareVariation !== undefined || params.snareReplyTrial || params.drumSpaceTrial ||
+			params.soloFollowTrial || params.sectionMarks || params.soloistKeys || params.soloFeatures ||
+			!params.phrase.performanceForm || params.phrase.performanceForm.totalBars * 3 !== harmonyDurationBeats(params.phrase))) {
+			throw new Error('3/4 listening requires a complete Swing chart with the basic trio.');
+		}
 		const terminalArrangement = resolveListeningTerminalArrangement(params);
 		const lease = ++browserLease;
 		const current = () => isCurrent() && lease === browserLease;
@@ -223,6 +233,49 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		if (!current()) return null;
 		const transport = Tone.getTransport();
 		const previousMix = backing.getBackingMix();
+		if (basic) {
+			// The same finite schedule as Tune Practice. Its identity protects a newer
+			// owner when playback is cancelled, replaced or stopped during loading.
+			transport.stop();
+			transport.position = 0;
+			transport.bpm.value = params.tempo;
+			const generated = await backing.scheduleBackingTrack(params.phrase, {
+				tempo: params.tempo, swing: params.swing, backingStyle: params.style,
+				backingInstrument: params.instrument, backingTrackVolume: params.volume,
+				countInBeats: 0, metronomeEnabled: false, metronomeVolume: 0
+			}, 0, false, current);
+			if (!generated) return null;
+			const schedule = backing.getActiveSchedule();
+			const owns = () => schedule !== null && backing.getActiveSchedule() === schedule;
+			const signal = backing.createBackingSignalMonitor();
+			const startAudioTime = Tone.now() + 0.15;
+			function checkOutput() {
+				if (!current() || !owns()) throw new Error('This listening take no longer owns the audio output.');
+				if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.');
+			}
+			return {
+				generated, ppq: transport.PPQ, startAudioTime,
+				audioNow() { checkOutput(); return context.currentTime; },
+				start() {
+					checkOutput();
+					backing.setBackingMix(params.mix, { persist: false });
+					transport.start(startAudioTime);
+				},
+				readOutputSignal() { return owns() ? signal?.read() ?? null : null; },
+				setMix(mix) {
+					if (!current() || !owns()) return false;
+					backing.setBackingMix(mix, { persist: false });
+					return true;
+				},
+				stop() {
+					signal?.dispose();
+					if (!owns()) return;
+					transport.stop();
+					backing.disposeBackingParts();
+					backing.setBackingMix(previousMix, { persist: false });
+				}
+			};
+		}
 		{
 			const [{ createRollingBacking, advanceRollingBacking }, { createRollingSession }, { aggregateRollingBacking },
 				{ BACKING_STYLES, resolveMelodySwing }, { resolveBackingSwing }] = await Promise.all([

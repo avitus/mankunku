@@ -204,3 +204,26 @@ it('preserves the monitor selection on a guide and rejects unknown mix names', (
  expect(restoreListeningFeedback(serializeListeningFeedback(saved))?.monitoring?.guideMix).toBe('band');
  expect(restoreListeningFeedback(JSON.stringify({ ...saved, monitoring: { ...saved.monitoring, guideMix: 'invalid' } }))).toBeNull();
 });
+
+it('keeps a fixed 3/4 mark at the bar 5 boundary and rejects future and mislabelled marks', () => {
+ const source = input();
+ const { playback, session } = source;
+ const totalBars = session.bars.length;
+ session.phrase.timeSignature = [3,4];
+ playback.params!.phrase = session.phrase;
+ playback.params!.style = 'swing';
+ delete playback.params!.orchestration;
+ Object.assign(playback, { durationBeats: totalBars * 3, elapsedBeats: 12, audioTime: 19, barIndex: 4,
+  provenance: { engine: 'fixed', totalBars, committedBars: totalBars, committedThroughTick: totalBars * 576 } });
+ source.marks = [{barIndex:4, elapsedBeats:12, note:'Arrival'}];
+ const saved = createListeningFeedback(source, options);
+ expect(saved.settings).toMatchObject({meter:'3/4',mode:'basic'});
+ expect(saved.reachedBars).toBe(5);
+ expect(restoreListeningFeedback(serializeListeningFeedback(saved))).toEqual(saved);
+ for (const meter of ['4/4','6/8',undefined]) {
+  expect(restoreListeningFeedback(JSON.stringify({...saved, settings:{...saved.settings,meter}}))).toBeNull();
+ }
+ expect(restoreListeningFeedback(JSON.stringify({...saved,marks:[{...source.marks[0],elapsedBeats:11.99}]}))).toBeNull();
+ playback.audioTime = 18.999;
+ expect(() => createListeningFeedback(source, options)).toThrow();
+});

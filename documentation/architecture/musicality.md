@@ -104,7 +104,7 @@ All transport durations use quarter-note units (`numerator * 4 / denominator`) w
 | Priority | Remaining capability | Why it matters / acceptance target |
 | --- | --- | --- |
 | Delivered baseline / next | Common-tone sustain; broader pedal and harmonic-role policies remain | 0.19 holds selected shared chord tones and explicitly enters the new harmony. Next evaluate perceptual sample-tail clearance and more varied connected releases through full tunes. |
-| Next | Advanced non-4/4 orchestration and listening-desk support | Start with [Swing in 3/4](../musicality/jazz-waltz.md). Verify the basic trio and saved marks on the listening desk before assessing phrase awareness. The proposed listening criteria await approval. Compound and odd meters follow separately. |
+| Phase 1 · baseline | Advanced non-4/4 orchestration and listening-desk support | [Swing in 3/4](../musicality/jazz-waltz.md) now supports full-tune review and saved marks for eligible tune-book charts. Next, prove the rolling clock and checkpoint contract before assessing phrase awareness. The approved S35 and S44–47 criteria cover shared pulse, harmony, section arrivals and development. Compound and odd meters follow separately. |
 | Next | Specialized lick-practice non-4/4 layouts | The shared backing supports meters now; the older per-key super-phrase scheduler and turnaround layout still need a dedicated denominator audit before claiming full compound-meter Deep Practice support. |
 | Next | Authored beat grouping and tempo unit | 5/4 may be 2+3 or 3+2; 7/4 can group differently. Count-in, chart, bass and kit must follow the same declared grouping. |
 | Following | Normal-playback rolling adaptation and loop development | Normal tune, ear-training and lick-practice paths precompute and repeat; lab microphone/loop adaptation does not yet transfer to these paths. Preserve cancellation, capture/bleed schedules and score fairness. |
@@ -1065,3 +1065,10 @@ The listening desk turns the option on through the listening player's `soloistKe
 The three soloist-following guides have independent monitor gains for the recorded sax and the stereo band. The sax monitor feeds the existing Melody fader. The band monitor sits after compression and the room return, before the Backing fader. Instrument faders and meters remain upstream. The solo observer reads the original dry buffer, so changing the monitor cannot change the observations, checkpoints, or scheduled responses.
 
 The audio clock places the sax-only window from the first solo downbeat through the final solo chorus. Both heads keep their band sound. Switching cancels pending monitor automation and uses a short gain fade. Releasing or replacing a take restores the direct compressor connection. Feedback and exports store the last selected monitor mix and flag an adjusted listen. These are listening controls under [S47](/musicality#S47) and the [soloist review plan](/docs/musicality/soloist-responsiveness).
+
+
+## Jazz waltz Phase 1 · Fixed listening in 3/4
+
+The desk and studio pass eligible saved 3/4 charts to the same finite backing schedule as normal playback. The listening player owns that schedule by object identity. Stopping an older take cannot dispose a replacement. The existing 4/4 rolling session remains separate. A fixed schedule covers the full form from the start, so only the audio clock and the reached cursor can justify displaying a review bar. The three-beat clock governs bar boundaries, chord spans and feedback limits. Whole-note fractions still convert to quarters by multiplying by four.
+
+New feedback records store the meter. The basic mode requires Swing in 3/4, while v1 summaries without meter retain 4/4 semantics. A mark at the end of the last bar is legal during the release tail. Saved marks refer to performed bars even when the notation returns to the first line. See the [approved criteria and listening steps](../musicality/jazz-waltz.md).

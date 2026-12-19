@@ -13,6 +13,7 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
+   basicPanel?: import('svelte').Snippet;
    monitorPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
@@ -37,7 +38,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { monitorPanel, guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { basicPanel, monitorPanel, guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -79,6 +80,9 @@
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}
   </div>
   <aside aria-label="Band">
+    {#if basicPanel}
+      {@render basicPanel()}
+    {:else}
     {#if shownSession}<ListeningArc seed={snapshot.params?.performanceEnergySeed ?? energySeed} form={shownSession.phrase.performanceForm} orchestration="coordinated" barIndex={displayBarIndex} />{/if}
     <section class="players" aria-label="Rhythm section">
       {#each instruments as name}
@@ -88,6 +92,7 @@
           ppq={snapshot.ppq} {location} />
       {/each}
     </section>
+    {/if}
     <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
   </aside>
 </div>
