@@ -19,6 +19,7 @@
    trialPanel?: import('svelte').Snippet;
    shownSession: ListeningTuneSession | null;
    tuneId: string;
+   preview?: {id: string; title: string};
    shownBookEntries: {id: string; title: string}[];
    changeTune: (id: string) => void;
    guideLoaded: boolean;
@@ -38,7 +39,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { basicPanel, monitorPanel, guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { basicPanel, monitorPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -53,6 +54,7 @@
       <select aria-label="Choose a tune" data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
         <optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>
         <optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>
+        {#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}
         {#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>{/if}
       </select>
     </div>

@@ -168,3 +168,19 @@ it('maps a 3/4 chord boundary inside a bar and preserves written sections on all
  input.sections[0].notes.at(-1)!.offset = [51,4];
  expect(assessListeningTune(input).ok).toBe(false);
 });
+
+it('keeps offbeat 3/4 harmony on every pass and rejects finer subdivisions', () => {
+ const input = structuredClone(HISTORICAL_MUSICALITY_TUNES.find(t => t.id === 'ls-amazing-grace')!);
+ const [first, second] = input.sections[0].harmony;
+ first.duration = second.startOffset = [15, 8];
+ second.duration = [9, 8];
+ const session = buildListeningTuneSessionFromTune(input, { soloChoruses: 1 });
+ for (const bar of [2, 19, 36]) {
+  expect(session.bars[bar].changes).toMatchObject([
+   { beatOffset: 0, durationBeats: 1.5, held: true }, { beatOffset: 1.5, durationBeats: 1.5, held: false }
+  ]);
+ }
+ first.duration = second.startOffset = [31, 16];
+ second.duration = [17, 16];
+ expect(assessListeningTune(input).ok).toBe(false);
+});

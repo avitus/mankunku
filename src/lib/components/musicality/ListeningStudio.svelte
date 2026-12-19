@@ -40,15 +40,18 @@
  import { settings } from '$lib/state/settings.svelte';
  import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
  import type { BackingStyle, BackingInstrument } from '$lib/types/instruments';
- let { buildVersion, detailed = false, initialGuide }: { buildVersion: string; detailed?: boolean; initialGuide?: ListeningExample } = $props();
+ let { buildVersion, detailed = false, initialGuide, previewTune }: { buildVersion: string; detailed?: boolean; initialGuide?: ListeningExample; previewTune?: Tune } = $props();
  const defaultTune = LISTENING_TUNES.find(tune=>tune.title==='Mankunku Blues') ?? LISTENING_TUNES[0];
- let tuneId = $state(defaultTune.id);
- let key = $state<PitchClass>(defaultTune.key);
+ const preview = untrack(() => $state.snapshot(previewTune));
+ const initialTune = preview ?? defaultTune;
+ let tuneId = $state(initialTune.id);
+ let key = $state<PitchClass>(initialTune.key);
  let style = $state<BackingStyle>(settings.backingStyle);
  let keyboard = $state<BackingInstrument>('piano');
  const keyboardLabel = $derived(keyboard === 'organ' ? 'Organ' : 'Piano');
- let tempo = $state(140);
- let solos = $state(2);
+ let tempo = $state(preview ? 96 : 140);
+ let solos = $state(preview ? 1 : 2);
+ let playHeads = $state(!!preview);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
@@ -226,11 +229,11 @@
  const bookEntries = $derived(library.tunes.flatMap(tune => {
   if (!tune || typeof tune !== 'object') return [];
   const row = tune as Record<string,unknown>;
-  if (typeof row.id !== 'string' || !row.id || isCuratedTuneId(row.id) || LISTENING_SCENARIOS.some(entry => entry.tune.id === row.id)) return [];
+  if (typeof row.id !== 'string' || !row.id || row.id === preview?.id || isCuratedTuneId(row.id) || LISTENING_SCENARIOS.some(entry => entry.tune.id === row.id)) return [];
   return [{id:row.id,title:typeof row.title==='string' && row.title.trim() ? row.title.slice(0,200) : 'Untitled saved chart',tune}];
  }));
  const unreadableBookEntries = $derived(library.tunes.some(tune=>!tune || typeof tune!=='object' || typeof (tune as Record<string,unknown>).id!=='string' || !(tune as Record<string,unknown>).id));
- const selectedBookEntry = $derived(bookEntries.find(tune=>tune.id===tuneId));
+ const selectedBookEntry = $derived(preview?.id === tuneId ? {tune:preview} : bookEntries.find(tune=>tune.id===tuneId));
  const admission = $derived(fixedChart
   ? assessCuratedListeningTune({tuneId,key,soloChoruses:solos,...(markGuide ? {fullScore:true as const} : {})})
   : assessListeningTune(selectedBookEntry?.tune,{key,soloChoruses:solos}));
@@ -246,7 +249,7 @@
  let takeScope = '';
  let takeSession = $state<ListeningTuneSession | null>(null);
  let takeSource = $state<Pick<Tune,'id'|'title'|'composer'|'source'> | null>(null);
- const shownBookEntries = $derived(takeSource && !bookEntries.some(entry=>entry.id===takeSource?.id)
+ const shownBookEntries = $derived(takeSource && takeSource.id !== preview?.id && !bookEntries.some(entry=>entry.id===takeSource?.id)
   ? [...bookEntries,{id:takeSource.id,title:takeSource.title,tune:undefined}] : bookEntries);
  let marks = $state<{barIndex:number;elapsedBeats:number;note:string}[]>([]);
  let note = $state('');
@@ -265,6 +268,8 @@
  const selectedMeter = $derived((selectedBookEntry?.tune as Partial<Tune> | undefined)?.timeSignature);
  const waltz = $derived(shownSession ? shownSession.phrase.timeSignature[0] === 3
   : selectedMeter?.[0] === 3 && selectedMeter[1] === 4);
+ const hasHeads = $derived(waltz && shownSession?.phrase.notes.some(note => note.pitch !== null));
+ const withHeads = $derived(hasHeads && playHeads);
  const endingSupported = $derived(!waltz && (style === 'swing' || style === 'straight' || style === 'ballad' || style === 'bossa-nova'));
  const endingAssessment = $derived(endingSupported && ending === 'hold-release' && session
   ? assessTerminalArrangement(session.phrase.harmony, BACKING_STYLES[style], {
@@ -373,7 +378,8 @@
    : followGuide ? { soloFollowTrial: bandListens || keysGuide ? 'following' as const : 'form-only' as const,
      soloFollowSolo: keysGuide ? 'keys-answer' as const : setupGuide ? 'soloist-setups' as const : 'soloist-follow' as const,
      ...(keysGuide && bandListens ? { soloistKeys: true as const } : {}) }
-   : trial ? { drumSpaceTrial: trial } : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
+   : trial ? { drumSpaceTrial: trial } : withHeads ? { syntheticSax: 'tenor-sax' as const }
+   : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : keysGuide ? KEYS_ANSWER_RECIPE.swing : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
    phrase: captured.phrase, style: waltz ? 'swing' : style, tempo, swing,
@@ -574,13 +580,16 @@
     <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count}>{count}</option>{/each}</select></label>
    </div>
   {/if}
+  {#if hasHeads}
+   <label><input type="checkbox" bind:checked={playHeads} onchange={clearTake} disabled={busy} /> Play tenor melody on heads</label>
+  {/if}
   {#if shownSession}
    <div class="waltz-location" data-testid="waltz-position" data-bar-index={displayBarIndex ?? ''}>
     {#if bar}{passName(bar.context.chorusIndex)} · Bar {bar.barNumber} of {shownSession.bars.length}
     {:else}{snapshot.status === 'loading' ? 'Loading the band…' : shownSession.bars.length + ' bars'}{/if}
     <div class="beat-indicator" aria-hidden="true">
      {#each [0,1,2] as beat}<i class:active={snapshot.status==='playing' && bar && !snapshot.ending && Math.floor(snapshot.elapsedBeats % 3) === beat}></i>{/each}
-     <span>{bar?.chordSymbols.join(' · ') ?? 'Rhythm section only'}</span>
+     <span>{bar?.chordSymbols.join(' · ') ?? (withHeads ? 'Tenor on opening and closing heads' : 'Rhythm section only')}</span>
     </div>
    </div>
   {/if}
@@ -594,7 +603,7 @@
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
- <ListeningDesk {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
+ <ListeningDesk {preview} {shownSession} {tuneId} {shownBookEntries} changeTune={(id) => { tuneId = id; changeTune(); }}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
   basicPanel={waltz ? waltzPanel : undefined}
   monitorPanel={followGuide ? guideMonitor : undefined}
@@ -605,7 +614,7 @@
   {keyboardLabel} {monitorMix} {changeMix} />
  {#if exchangeGuide || followGuide || markGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
-<header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
+<header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" bind:value={tuneId} onchange={changeTune} disabled={busy}><optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
 {#if !admission.ok && !busy}<p data-testid="listening-unavailable" role="status" class="error">{admission.reason}</p>{/if}
 {#if endingUnavailable && !busy}<p data-testid="listening-ending-unavailable" role="status" class="error">Hold &amp; release is unavailable: {endingUnavailable}</p>{/if}
@@ -627,7 +636,7 @@
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
    <section class="transport" aria-label="Playback">
     {#if busy}<button class="play" data-testid="listening-stop" onclick={()=>player.stop()}>■ Stop</button>{:else}<button class="play" data-testid="listening-play" onclick={() => play()} disabled={!admission.ok||!!endingUnavailable||!!tempoUnavailable}>{snapshot.generated ? '↻ Replay take' : '▶ Listen'}</button>{/if}
-    <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · {followGuide ? 'Trio with sax solo' : 'Rhythm section only'}</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
+    <div class="transport-status" data-testid="listening-position" data-bar-index={displayBarIndex ?? ''} data-start-audio-time={snapshot.startAudioTime ?? ''}><strong data-testid="listening-status" role="status">{snapshot.status === 'loading' ? 'Loading the band…' : snapshot.status === 'playing' ? snapshot.ending ? 'Letting the last chord ring' : 'Playing' : snapshot.status === 'completed' ? 'Take complete' : snapshot.status === 'stopped' ? 'Stopped' : snapshot.status === 'error' ? 'Unable to play' : 'Ready to listen'}</strong><small>{shownSession ? `${shownSession.bars.length} bars` : 'Arrangement unavailable'} · {followGuide ? 'Trio with sax solo' : withHeads ? 'Tenor on opening and closing heads' : 'Rhythm section only'}</small>{#if bar}<small>{selectedReviewBar!==null?'Reviewing · ':''}{position}</small>{/if}</div>
     <span class="tempo-readout">{tempo}<small>BPM</small></span>
    </section>
    {#if shownSession}<div class="form-strip" aria-label="Complete performance">{#each shownSession.phrase.performanceForm.choruses as pass}<div class:current={bar?.context.chorusIndex===pass.index} style:flex-grow={pass.endBarExclusive-pass.startBar}><span>{passName(pass.index)}</span><small>{pass.endBarExclusive-pass.startBar} bars</small></div>{/each}</div>{/if}

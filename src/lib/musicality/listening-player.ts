@@ -211,7 +211,7 @@ let browserLease = 0;
 const browserListeningRuntime: ListeningPlayerRuntime = {
 	async prepare(params, isCurrent) {
 		const basic = params.phrase.timeSignature[0] === 3 && params.phrase.timeSignature[1] === 4;
-		if (basic && (params.style !== 'swing' || params.ending === 'hold-release' || params.syntheticSax ||
+		if (basic && (params.style !== 'swing' || params.ending === 'hold-release' ||
 			params.motifInput || params.snareVariation !== undefined || params.snareReplyTrial || params.drumSpaceTrial ||
 			params.soloFollowTrial || params.sectionMarks || params.soloistKeys || params.soloFeatures ||
 			!params.phrase.performanceForm || params.phrase.performanceForm.totalBars * 3 !== harmonyDurationBeats(params.phrase))) {
@@ -233,7 +233,21 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		if (!current()) return null;
 		const transport = Tone.getTransport();
 		const previousMix = backing.getBackingMix();
+		const prepareSax = async (swing: number) => {
+			if (!params.syntheticSax) return;
+			const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
+			const sax = await import('$lib/audio/playback');
+			if (!current()) return undefined;
+			if (!sax.isInstrumentLoaded(voice)) await sax.loadInstrument(voice);
+			if (!current()) return undefined;
+			if (!sax.isInstrumentLoaded(voice)) throw new Error('The saxophone could not be prepared.');
+			return sax.prepareTransportMelody(Tone, params.phrase, params.tempo, swing, current,
+				params.motifInput ? createRng(83).float : undefined);
+		};
 		if (basic) {
+			// Keep written eighth notes aligned with the fixed trio's chord grid.
+			const melody = params.syntheticSax ? await prepareSax(0.5) : undefined;
+			if (!current()) return null;
 			// The same finite schedule as Tune Practice. Its identity protects a newer
 			// owner when playback is cancelled, replaced or stopped during loading.
 			transport.stop();
@@ -259,6 +273,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				start() {
 					checkOutput();
 					backing.setBackingMix(params.mix, { persist: false });
+					melody?.start();
 					transport.start(startAudioTime);
 				},
 				readOutputSignal() { return owns() ? signal?.read() ?? null : null; },
@@ -268,6 +283,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 					return true;
 				},
 				stop() {
+					melody?.stop();
 					signal?.dispose();
 					if (!owns()) return;
 					transport.stop();
@@ -313,14 +329,8 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const drumSpace: DrumSpaceDecision[] = [];
 			let proposed: DrumSpaceDecision | undefined;
 			if (!melody && params.syntheticSax) {
-				const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
-				const sax = await import('$lib/audio/playback');
+				melody = await prepareSax(resolveMelodySwing(params.swing, style));
 				if (!current()) return null;
-				if (!sax.isInstrumentLoaded(voice)) await sax.loadInstrument(voice);
-				if (!current()) return null;
-				if (!sax.isInstrumentLoaded(voice)) throw new Error('The saxophone could not be prepared.');
-				melody = sax.prepareTransportMelody(Tone, params.phrase, params.tempo, resolveMelodySwing(params.swing, style), current,
-					params.motifInput ? createRng(83).float : undefined);
 			}
 			let playbackError: string | null = null;
 			const exchange = params.motifInput && await (await import('./motif-exchange')).prepareMotifExchange(context, params.motifInput, definition, current, params.exactMotifEcho);

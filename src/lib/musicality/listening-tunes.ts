@@ -232,6 +232,12 @@ export type ListeningTuneAssessment = { ok: true; session: ListeningTuneSession 
 /** Existing renderer source limit; this adapter never expands or truncates it. */
 export const MAX_LISTENING_SOURCE_BARS = 128;
 
+// The finite waltz scheduler follows written eighths. The rolling 4/4
+// planner still requires quarter-note boundaries.
+function onHarmonyGrid(beat: number, barBeats: number): boolean {
+	return Number.isSafeInteger(beat * (barBeats === 3 ? 2 : 1));
+}
+
 /** Validate existing local data without repairing harmony or inferring repeat markers. */
 function validateListeningSource(input: unknown, options: ListeningTuneBuildOptions): asserts input is Tune {
 	const shape = validateAdoptedTune(input);
@@ -278,8 +284,8 @@ function validateListeningSource(input: unknown, options: ListeningTuneBuildOpti
 			if (!getScale(segment.scaleId)) throw new Error(`Unsupported harmony scale: ${segment.scaleId}`);
 			const start = fractionToFloat(segment.startOffset) * 4;
 			const length = fractionToFloat(segment.duration) * 4;
-			if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) || length <= 0 || start !== cursor || start + length > section.bars * barBeats) {
-				throw new Error('Listening needs complete contiguous harmony on quarter-note boundaries');
+			if (!onHarmonyGrid(start, barBeats) || !onHarmonyGrid(length, barBeats) || length <= 0 || start !== cursor || start + length > section.bars * barBeats) {
+				throw new Error(barBeats === 3 ? 'Listening needs complete contiguous harmony on eighth-note boundaries' : 'Listening needs complete contiguous harmony on quarter-note boundaries');
 			}
 			cursor = start + length;
 		}
@@ -333,8 +339,8 @@ function validateExpandedSession(session: ListeningTuneSession): ListeningTuneSe
 	for (const segment of session.phrase.harmony) {
 		const start = fractionToFloat(segment.startOffset) * 4;
 		const length = fractionToFloat(segment.duration) * 4;
-		if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) || length <= 0 || start !== cursor) {
-			throw new Error('The expanded chart needs complete contiguous quarter-note harmony');
+		if (!onHarmonyGrid(start, barBeats) || !onHarmonyGrid(length, barBeats) || length <= 0 || start !== cursor) {
+			throw new Error(barBeats === 3 ? 'The expanded chart needs complete contiguous eighth-note harmony' : 'The expanded chart needs complete contiguous quarter-note harmony');
 		}
 		cursor = start + length;
 	}

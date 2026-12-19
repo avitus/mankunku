@@ -4,11 +4,11 @@
 
 ## Phase 1 · Listen to the existing band
 
-On [Musicality](/musicality), open the tune title and choose a 3/4 chart from **Your tune book**. Check for **Swing · 3/4 · Basic trio**. Set tempo and solo count, then choose **Listen**. Play the melody yourself. The score follows the written bar while the counter and notes use the performed bar across the whole take.
+On [Musicality](/musicality), open the tune title and choose a 3/4 chart from **Your tune book**. Check for **Swing · 3/4 · Basic trio**. Set tempo and solo count, then choose **Listen**. For charts with a melody, select **Play tenor melody on heads** before starting to hear the written line on the opening and closing passes. Leave it off to play along. The trio plays alone during solo choruses. The score follows the written bar while the counter and notes use the performed bar across the whole take.
 
 Choose **Mark moment** as you listen. Add a short note and save feedback. After stopping, choose the mark to review the bar silently. Open **Saved feedback** to check the meter, bar and note after reloading. Each summary stays in the current browser and account. The detailed studio also exposes concert key and keyboard selection.
 
-Use complete charts with continuous harmony on quarter-note boundaries and at most 128 performed bars. Unsupported forms stay unavailable. This baseline uses the existing app playback schedule. Rolling interplay, energy arcs, hold-and-release endings and explanatory musician cards remain 4/4 features.
+Use complete 3/4 charts with continuous harmony on eighth-note boundaries and at most 128 performed bars. Unsupported forms stay unavailable. This baseline uses the existing app playback schedule. Rolling interplay, energy arcs, hold-and-release endings and explanatory musician cards remain 4/4 features.
 
 ## Why a whole chorus can sound flat
 

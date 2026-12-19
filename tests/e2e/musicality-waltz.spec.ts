@@ -11,8 +11,10 @@ const waltz = {
  sections: [{ label: 'A', bars: 4, notes: [], harmony: AMAZING_GRACE.sections[0].harmony.slice(0, 2) }]
 };
 
+const chart = { ...AMAZING_GRACE, id: 'local-heads', source: 'user' };
+
 test.beforeEach(async ({ page }) => {
- await seedTunes(page, [waltz]);
+ await seedTunes(page, [waltz, chart]);
  await seedOnboardedAnonymous(page);
  await observeAudio(page);
  await stubCdnInstrumentSamples(page);
@@ -69,4 +71,25 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  const archive = page.getByTestId('listening-feedback-archive');
  await expect(archive).toContainText('3/4');
  await expect(archive).toContainText('Bar 5 · First solo downbeat');
+});
+
+test('written waltz melody is optional and leaves the solo chorus open', async ({ page }) => {
+ requireRealtimeAudio(page);
+ await page.goto('/musicality');
+ await page.getByTestId('listening-tune').selectOption(chart.id);
+ const heads = page.getByRole('checkbox', {name:'Play tenor melody on heads'});
+ await expect(heads).not.toBeChecked();
+ await heads.check();
+ await page.getByTestId('listening-choruses').selectOption('1');
+ await page.getByTestId('listening-play').click();
+ await expect(page.locator('[data-playback-status="playing"]')).toBeVisible({ timeout: 25000 });
+ await expect(heads).toBeDisabled();
+ await page.getByTestId('listening-stop').click();
+ const take = await exportTake(page);
+ expect(take.playback.params?.syntheticSax).toBe('tenor-sax');
+ const attacks = take.playback.params!.phrase.notes.filter(n => n.pitch !== null)
+  .map(n => Math.floor(4*n.offset[0]/n.offset[1]/(17*3)));
+ expect(new Set(attacks)).toEqual(new Set([0,2]));
+ await heads.uncheck();
+ await expect(page.getByTestId('waltz-position')).toContainText('Rhythm section only');
 });
