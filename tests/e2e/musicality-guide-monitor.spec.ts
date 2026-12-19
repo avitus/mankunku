@@ -2,6 +2,30 @@ import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 import { createGuideMonitor } from '../../src/lib/musicality/guide-monitor';
 
+test('keeps the score and controls near the top until guide notes are requested', async ({ page }) => {
+ await seedOnboardedAnonymous(page);
+ await page.goto('/musicality');
+ await page.getByRole('button', {name:'Load latest guide'}).click();
+ const guide = page.getByRole('region', {name:'Soloist-following guide'});
+ const toggle = guide.getByText('Guide notes', {exact:true});
+ const instructions = guide.getByTestId('keys-answer-live');
+ await expect(toggle).toBeVisible();
+ await expect(instructions).toBeHidden();
+ await expect(guide.getByRole('button', {name:'Hear the 0.48.0 band'})).toBeVisible();
+ for (const width of [1280, 390]) {
+  await page.setViewportSize({width, height:844});
+  await expect(page.getByTestId('listening-score').locator('svg').first()).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ }
+ await toggle.click();
+ await expect(instructions).toBeVisible();
+ await toggle.click();
+ await expect(instructions).toBeHidden();
+ await page.getByTestId('listening-tune').selectOption({label:'Mankunku Blues'});
+ await expect(guide).toHaveCount(0);
+ await expect(page.getByRole('group', {name:'Solo chorus mix'})).toHaveCount(0);
+});
+
 test('the live mix follows the three solo guides and resets when a different guide is loaded', async ({ page }) => {
  await seedOnboardedAnonymous(page);
  await page.goto('/musicality');

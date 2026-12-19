@@ -14,7 +14,6 @@
 
  interface Props {
    basicPanel?: import('svelte').Snippet;
-   monitorPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
    shownSession: ListeningTuneSession | null;
@@ -39,7 +38,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { basicPanel, monitorPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -50,11 +49,12 @@
     <span class="eyebrow" data-testid="musicality-release">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span>
     <div class="tune-picker">
       <h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1>
+      <span class="choose-tune">Choose tune</span>
       <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
       <select aria-label="Choose a tune" data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
+        {#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}
         <optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>
         <optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>
-        {#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}
         {#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>{/if}
       </select>
     </div>
@@ -76,7 +76,6 @@
 {#if unavailable}<p class="alert" role="status">{unavailable}</p>{/if}
 {#if guidePanel}{@render guidePanel()}{/if}
 {#if trialPanel}{@render trialPanel()}{/if}
-{#if monitorPanel}{@render monitorPanel()}{/if}
 <div class="workspace" data-start-audio-time={snapshot.startAudioTime} data-playback-status={snapshot.status}>
   <div class="score">
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}
@@ -105,7 +104,8 @@
  .eyebrow{font:600 10px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#cfad78}
  .tune-picker{display:flex;align-items:center;gap:10px;position:relative;width:fit-content;max-width:100%;color:#a3b2c0}
  h1{font:400 clamp(23px,2.6vw,34px)/1.17 var(--font-display);letter-spacing:-.035em;color:#f3eee5;margin:2px 0 0}
- .tune-picker svg{flex-shrink:0}
+ .choose-tune{white-space:nowrap;font:500 12px system-ui,sans-serif;color:#d9b67e}
+ .tune-picker svg{flex-shrink:0;color:#d9b67e;margin-left:-5px}
  .tune-picker select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;color-scheme:dark}
  .tune-picker:focus-within,button:focus-visible{outline:2px solid #d8b574;outline-offset:3px}
  .actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
