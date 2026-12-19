@@ -3729,3 +3729,7 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - A function that returns the best candidate hides every case where the best is refused for reasons the second-best does not share. The ghost pass had exactly one candidate per hole for three months and nobody (me) asked what else was in the hole.
 - The same lick, two days apart, a minor third apart, lost a different note each time for a different reason. That line sits where this detector is weakest: fast, slurred, crossing into the bottom of the horn at low level. It is worth keeping every take of it.
 - Disjointness was the design decision, not iteration. Iterating over sub-plateaus would have rebuilt the two-frame-plateau mistake I measured and dropped yesterday.
+
+## 2026-12-19 — A margin written for one shape of lick
+
+"One beat after the last note" was a decay margin. It became the moment the microphone opens, and nobody asked where that lands when the last note ends on the bar line. Every capture rule so far has been about what the player does (reaction time, a faint trace before the entry). This one is about what the call does. The export already carried the answer: the arm instant on the transport clock, modulo the bar. Worth reading that number first on any "recording started late" or "cut off" report.

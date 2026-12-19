@@ -6989,3 +6989,14 @@ Andy sent a lick-practice take (3 of 5) mid-run and asked whether the current fi
 - **Fix.** Every plateau of a hole, longest first, none sharing a frame. First to pass the existing gates wins.
 - **On/off.** Only this take changes, at three phases. 5 of 5 everywhere. Recorder 77.
 - **A corpus test caught the new ghost.** "Ghost notes appear only where they were played" lists ghosts per fixture; added this one.
+
+## 2026-12-19 — Triplet Blues Up: the microphone opened on beat 2
+
+Andy flagged a tenor take: "the recording started too late to catch the first two notes."
+
+- **Read the capture before the detector.** The WAV is at full level from sample zero, on the glide into the long Bb. `captureTiming.arm` puts the arm 0.68 s into a bar: one beat plus the 150 ms wait, less Tone's lookahead.
+- **Cause.** The call resolves a beat after its last note. This lick's last note is seven beats long and ends on the bar line, so the window opened on beat 2 of the answer bar. A rule from July, written for calls that end early in their bar.
+- **Fix.** `getHandoffTicks`: a beat after the last note, never later than half a beat before its bar line. The promise resolves there; the call's notes are cleaned up where they always were.
+- **Considered and dropped.** Stopping the call's notes at the handoff would keep the capture clean and cut a quarter note on beat 4 in half, or an eighth on the and of 4 to nothing.
+- **Not verified.** The call's tail through a real speaker. The scoring test puts that note in front of a take by hand.
+- **Harness trap.** `playPhrase` has a one-bar lead-in, and `scheduleNextPhrase` skips a bar when under a beat remains; my first two test timings were wrong for those reasons, not the code.

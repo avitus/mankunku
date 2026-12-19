@@ -206,3 +206,40 @@ describe('scoreAttempt charges gated extras', () => {
 		expect(withSliver.noteResults.find((r) => r.extra)!.charged).toBeUndefined();
 	});
 });
+
+/**
+ * Since 2026-12-19 the Ear Training window opens half a beat before the bar
+ * line, while a call held to that bar line still sounds (`getHandoffTicks`).
+ * Through speakers the end of the call's last note can then be read as a note
+ * of the take, just ahead of the player's first. It must cost nothing: it is
+ * the call's last pitch, at most half a beat long, and ends where the player
+ * comes in.
+ */
+describe('the end of the call heard at the top of a take', () => {
+	// Triplet Blues Up in concert Eb at 100 BPM: a triplet on beat 1, then a
+	// Bb held from beat 2 to the end of bar 2.
+	const tripletBluesUp = makePhrase([
+		makeNote(51, [0, 1], [1, 12]),
+		makeNote(54, [1, 12], [1, 12]),
+		makeNote(56, [1, 6], [1, 12]),
+		makeNote(58, [1, 4], [7, 4])
+	]);
+	const take = [det(51, 0, 0.2), det(54, 0.2, 0.2), det(56, 0.4, 0.2), det(58, 0.6, 4.2)];
+
+	it.each([
+		['100 BPM, the whole half beat', 100, 0.3],
+		['100 BPM, a trace', 100, 0.1],
+		['200 BPM, the whole half beat', 200, 0.15]
+	] as const)('%s: every written note is hit and nothing is charged', (_name, tempo, tail) => {
+		const scale = 100 / tempo;
+		const played = take.map((n) => ({ ...n, onsetTime: n.onsetTime * scale, duration: n.duration * scale }));
+		const clean = scoreAttempt(tripletBluesUp, played, tempo);
+		// The call's Bb, quieter and less clear than the horn, ending at the entry.
+		const heard = [det(58, 0, tail, 0.9), ...played.map((n) => ({ ...n, onsetTime: n.onsetTime + tail }))];
+		const withTail = scoreAttempt(tripletBluesUp, heard, tempo);
+		expect(clean.notesHit).toBe(4);
+		expect(withTail.notesHit).toBe(4);
+		expect(withTail.extrasCharged).toBe(0);
+		expect(withTail.overall).toBeCloseTo(clean.overall, 5);
+	});
+});

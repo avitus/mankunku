@@ -124,7 +124,7 @@ Returns `true` when a melody player is ready and matches the requested instrumen
 interface PhrasePlaybackOpts {
   skipMelody?: boolean;          // Don't schedule melody notes (backing-only rescheduling)
   loopBacking?: boolean;         // Loop the backing track at phrase end
-  resolveAtMelodyEnd?: boolean;  // Resolve the promise 1 beat after the melody's last note (call-and-response handoffs); ignored when skipMelody is set or the phrase has no melody
+  resolveAtMelodyEnd?: boolean;  // Resolve the promise at the call's handoff (getHandoffTicks: 1 beat after the melody's last note, never later than half a beat before its bar line); ignored when skipMelody is set or the phrase has no melody
   onStarted?: () => void;        // Callback fired after Transport start
   startTick?: number;            // Explicit start tick for bar-aligned scheduling
   onNote?: (event: PlaybackNoteEvent) => void;  // Per sounding melody note, at the audible moment
@@ -185,6 +185,10 @@ Calculate total phrase duration in seconds.
 ### `getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd?): number`
 
 Ticks from phrase start to the end-of-phrase notification, including a 1-beat margin for the last note's decay; callers add their own start offset. Default is whole-bar semantics — the max of melody and harmony extents, rounded up to a full bar (super phrases whose harmony outlives the demo melody need it). `resolveAtMelodyEnd` (default `false`) ends 1 beat after the last **sounding** note instead, so a call-and-response handoff isn't held back by a harmony vamp that outlasts the call; it falls back to whole-bar semantics when the phrase has no sounding notes.
+
+### `getHandoffTicks(phrase, ppq): number`
+
+Ticks from phrase start to the moment a call-and-response flow opens the microphone, which is when `playPhrase` and `scheduleNextPhrase` resolve under `resolveAtMelodyEnd`: one beat after the last sounding note, and never later than half a beat before the bar line that note ends on or before. The player answers on the next downbeat, so a call held to its bar line hands off while its last note still sounds; the call's notes are cleaned up at `getPhraseEndTicks`, as before, and the call is not shortened. With no sounding notes it equals `getPhraseEndTicks(phrase, ppq, true)`.
 
 ### `getIsPlaying(): boolean`
 

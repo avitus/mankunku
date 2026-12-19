@@ -141,6 +141,55 @@ describe('Concert Pitch calls with backing off', () => {
 	});
 });
 
+describe('ear-training handoff', () => {
+	// 2026-12-19 Triplet Blues Up: the call's last note ran to the bar line,
+	// the promise resolved a beat after it, and the microphone opened on beat
+	// 2 of the bar the player answered in.
+	it.each(['first call', 'next call'] as const)('%s: a call held to the bar line hands off before that bar line', async which => {
+		const held: Phrase = { ...phrase, id: 'held-to-the-bar-line', notes: [{ pitch: 60, duration: [1, 1], offset: [0, 1] }] };
+		const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
+		h.Tone.setContext(h.context);
+		const playback = await import('$lib/audio/playback');
+		try {
+			await playback.loadInstrument('trumpet', 1);
+			const quiet = { ...options, backingTrackEnabled: false };
+			const started = vi.fn();
+			let call = playback.playPhrase(held, quiet, true, { resolveAtMelodyEnd: true, onStarted: started });
+			await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+			// The transport starts 0.1 s in and the call follows a one-bar
+			// lead-in, so its bar runs from 2.1 s to 4.1 s and half a beat
+			// before its end is 3.85 s. The next call takes the bar after.
+			let handedOff = false;
+			const watch = (promise: Promise<void>) => { handedOff = false; void promise.then(() => { handedOff = true; }); };
+			const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+			watch(call);
+			h.run(3.6);
+			await settle();
+			expect(handedOff).toBe(false);
+			h.run(0.35);
+			await settle();
+			if (which === 'next call') {
+				expect(handedOff).toBe(true);
+				// Scheduled at 4.2 s, past the bar line: the next call takes the
+				// bar from 6.1 s to 8.1 s.
+				h.run(0.25);
+				call = playback.scheduleNextPhrase(held, quiet, { resolveAtMelodyEnd: true });
+				watch(call);
+				await settle();
+				h.run(3.4);
+				await settle();
+				expect(handedOff).toBe(false);
+				h.run(0.35);
+				await settle();
+			}
+			expect(handedOff).toBe(true);
+		} finally {
+			await playback.stopPlayback();
+			h.context.dispose();
+		}
+	});
+});
+
 describe('ear-training backing continuity', () => {
 	it.each(['coordinated'] as const)('%s keeps every attack and the session seed through successive retry downbeats', async arrangement => {
 		const uninterrupted = await runSession('none', arrangement);
