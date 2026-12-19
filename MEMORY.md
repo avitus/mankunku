@@ -813,3 +813,15 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **And the third copy (same evening).** Tenor account, 2026-12-17 to 12-19, 300 takes, all microphone-only with a stored instrument: archive 1,778. 2026-12-16 had already been pushed out of the 300-take store; the soprano account's store ends 2026-12-11.
 - **Fourth copy: the soprano is in Safari (2026-12-19).** The soprano sessions after 2026-12-11 were played in Safari (two takes there date from 2026-11-17). A Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit` (Safari quit) held 240 takes, live and staging, all microphone-only: archive 2,018, 725 soprano, the soprano record whole. `harness/safari_import.py` reads it (WebKit serialisation version 15 in SQLite, sites found by their `origin` file; refuses anything it was not checked against) and writes through `firefox_import.write_takes`. Same scratch `--out` rule. One gap left: tenor 2026-12-16.
 
+## The series test reads a saxophone's whole band (2026-12-19)
+
+- **Ask.** Andy: "Fix the Ab lock." Concert Ab3 on tenor read as Ab4.
+- **Cause.** Two lock tests; above 370 Hz only the odd-partial one ran. The series test (fundamental + 3rd + 5th) was capped by a palm-key C5 at 526 Hz that the tenor's band already excludes.
+- **Fix.** `LockBand.seriesMaxFrequency`, set by `harmonicLockBandsFor` to a saxophone's band ceiling, never over 510 Hz. Above 370 Hz: 3rd partial ≥ 0.02 and series ≥ 6× the bins between.
+- **Labelled evidence.** The archive's saved scores hold the written line. 1,778 takes: 383 of 435 misread tenor stretches above 370 Hz are Ab3. Folded 173 before, 378 after. No genuine stretch newly folded among 1,482.
+- **The first form was wrong.** Rank 4 with an odd-pair floor, fitted on the 393 takes of the morning, folded two genuine opening G4s in December microphone-only takes. Written A5, first note on the neck vent: it carries its lower octave at a soft attack, fundamental and 5th with almost no 3rd. Found only because the archive grew to 1,778 that afternoon. It was committed and never pushed.
+- **Survey.** No Ear Training take and no soprano take changes (537 + 131 + corpus). Tenor Lick Practice: 163 of 1,110 takes, toward the written octave; +393 hits if the octave counted.
+- **Half closed.** The 12-16 Honeysuckle Rose Ab reads 56 at three phases of five. Nine frames with the band under it; the vote is one frame short at the other two. Passing test, two `it.fails`, a `lock-vote` entry in the sweep.
+- **Labelling trap.** Takes played an octave above or below the line (104 and 52). Place the take by all its notes before calling a frame a lock.
+- **Recorder baseline test** replays with no instrument and sees none of this.
+

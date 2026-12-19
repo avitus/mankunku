@@ -788,6 +788,51 @@ const SUBHARMONIC_ODD_HARMONIC_RATIO = 0.12;
  * A2, and keeps Climb to Five's two C4s from folding to one C3 at three of
  * the five phases. No frame of a real lock is lost.
  *
+ * The series test across a saxophone's band (2026-12-19). The 370 Hz series
+ * ceiling was set by a palm-key C5 at 526 Hz, which since 2026-12-16 lies
+ * over the tenor's band anyway, and it left the top of that band, 370 to
+ * 508 Hz, to the odd test alone. One note lives there and fails it: concert
+ * Ab3 (207.6 Hz, the tenor's written Bb4) reads at 415 Hz with its odd pair
+ * at a median 0.106 of the even one, under the 0.12 line on most frames,
+ * while its fundamental holds (0.019–0.184) and the bins between the
+ * partials stay empty (series over half-series: 31 at the median).
+ *
+ * Measured on a private archive of 1,778 takes with their written lines
+ * (1,293 tenor, 485 soprano; never in the repository): every confident
+ * frame reported in 370–520 Hz with the written pitch of its note, and each
+ * take placed by where all its notes sit, since 104 were played an octave
+ * over the line and 52 an octave under. Of 435 tenor stretches of three
+ * frames or more read an octave over the played note, 383 are that Ab3 (36
+ * a G3, 11 an A3). The odd test's vote folded 173.
+ *
+ * An octave band may name how far up the series test reads
+ * (`LockBand.seriesMaxFrequency`); `harmonicLockBandsFor` names the band's
+ * own ceiling for an instrument with a lower register, never over
+ * OCTAVE_UP_SERIES_MEASURED_MAX. With no name the 370 Hz ceiling stands.
+ *
+ * Above 370 Hz the test asks more than it does below. Its first form here
+ * (the 0.05 ratio, rank 4, and the odd pair at 0.03) folded 411 of the 435
+ * and two genuine notes with them: the opening G4 of two takes of
+ * 2026-12-17 and 12-19 (written A5, the tenor's first note on the neck
+ * vent). Its attack carries the lower octave for up to 0.4 s: 196 Hz at
+ * 0.035–0.10 of the even pair and 980 Hz at 0.02–0.06, with 588 Hz at 0.013
+ * or under, the series 4–12 times over the bins between. A real low note's
+ * 3rd partial is its strongest odd one (0.068 at the median on the Ab3).
+ * So above 370 Hz:
+ *   - the 3rd partial alone must reach OCTAVE_UP_SERIES_THIRD_FLOOR (0.02)
+ *     of the even pair, which also refuses the leak that set the old
+ *     ceiling, a fundamental with nothing over it;
+ *   - the series must stand OCTAVE_UP_SERIES_HIGH_RANK (6) times over the
+ *     half-series bins, where OCTAVE_UP_SERIES_RANK (4) is asked below.
+ * That folds 378 of the 435. Of 972 genuine stretches in the written octave
+ * and 510 from takes played an octave UP, none folds that the odd test did
+ * not fold already (one three-frame piece). The nearest are four frames of
+ * seven on an F#4 reached by an octave leap, whose first windows still hold
+ * the F#3, and four of eight on an opening G4: one frame short each. The
+ * demo samples of the three saxophones, another horn in a studio, were read
+ * under the first form: 8 frames flagged of 22 502 genuine ones where 7
+ * were.
+ *
  * These numbers are the WIDEST band (`DEFAULT_HARMONIC_LOCK_BANDS`). The band
  * a frame is tested in comes from the instrument (`harmonicLockBandsFor`,
  * 2026-12-16): on a saxophone, twice its lower register, written Bb3 to C#5,
@@ -804,6 +849,16 @@ const OCTAVE_UP_HIGH_BAND_RATIO = 0.08;
 const OCTAVE_UP_SERIES_RATIO = 0.05;
 const OCTAVE_UP_SERIES_RANK = 4;
 const OCTAVE_UP_FUNDAMENTAL_FLOOR = 0.0135;
+/**
+ * The highest reported frequency the series test has been measured at: the
+ * ceiling of the tenor's band (508 Hz). A band that names a series ceiling
+ * (`LockBand.seriesMaxFrequency`) never names one above this.
+ */
+export const OCTAVE_UP_SERIES_MEASURED_MAX = 510;
+/** Above 370 Hz the series must show in the 3rd partial: 3g / (2g + 4g). */
+const OCTAVE_UP_SERIES_THIRD_FLOOR = 0.02;
+/** Above 370 Hz the series must stand this far over the bins between its partials. */
+const OCTAVE_UP_SERIES_HIGH_RANK = 6;
 
 /**
  * Twelfth-up (3rd-harmonic) lock — the next partial up from the octave case.
@@ -846,6 +901,12 @@ const TWELFTH_UP_MAX_FREQUENCY = 600;
 export interface LockBand {
 	minFrequency: number;
 	maxFrequency: number;
+	/**
+	 * Octave band only: the highest reported frequency at which the series
+	 * test reads (see `isOctaveUpLock`). Absent, the measured ceiling stands
+	 * (OCTAVE_UP_SERIES_MAX_FREQUENCY, 370 Hz).
+	 */
+	seriesMaxFrequency?: number;
 }
 
 /**
@@ -1155,12 +1216,19 @@ export function isOctaveUpLock(
 	// series, and only as a series — the bins between its partials stay empty.
 	// Not above the series ceiling: there an octave-key note's leaked first
 	// mode is a fundamental with no series of its own, and passes this test.
-	if (frequency > OCTAVE_UP_SERIES_MAX_FREQUENCY) return false;
+	const seriesCeiling = band.seriesMaxFrequency ?? OCTAVE_UP_SERIES_MAX_FREQUENCY;
+	if (frequency > seriesCeiling) return false;
+	// Where a band reads on past the measured ceiling, that leak is refused by
+	// its shape: a lower note's 3rd partial is its strongest odd one, and a
+	// leaked first mode has next to none. The series has to stand clearer of
+	// the bins between as well, since an attack fills them.
+	const high = frequency > OCTAVE_UP_SERIES_MAX_FREQUENCY;
+	if (high && third / even < OCTAVE_UP_SERIES_THIRD_FLOOR) return false;
 	const series = first + third + fifth;
 	if (series / even < OCTAVE_UP_SERIES_RATIO) return false;
 	let halfSeries = 0;
 	for (const k of [0.75, 1.25, 1.75, 2.25]) halfSeries += goertzelMagnitude(buffer, frequency * k, sampleRate);
-	return series / 3 >= (halfSeries / 4) * OCTAVE_UP_SERIES_RANK;
+	return series / 3 >= (halfSeries / 4) * (high ? OCTAVE_UP_SERIES_HIGH_RANK : OCTAVE_UP_SERIES_RANK);
 }
 
 /**

@@ -113,6 +113,12 @@ const KNOWN: Record<string, Readings> = {
 		294: '62 60 52 59 59 | 4 of 5, 0 charged',
 		588: '62 60 52 59 59 | 4 of 5, 0 charged'
 	},
+	// Lick practice, with the band. The Ab3 (207.6 Hz) reads at 415 Hz, its 2nd harmonic. Until 2026-12-19 it read 68 at every phase; the series test now reaches it (`LockBand.seriesMaxFrequency`) and flags six of its nine frames at 0, 294 and 441, which the 60% vote folds, and five at 147 and 588. Any octave counts here, so the result is the same; in ear training the 68 would be a wrong note.
+	'2026-12-16-honeysuckle-rose': {
+		0: '63 61 53 56 60 | 5 of 5, 0 charged',
+		147: '63 61 53 68 60 | 5 of 5, 0 charged',
+		588: '63 61 53 68 60 | 5 of 5, 0 charged'
+	},
 	// Lick practice, 165 BPM. The D3 is a soft eighth of about 0.1 s: three confident frames at 294 and 441, a note; two with a weak one either side at 0, 147 and 588, which the ghost pass reads since 2026-12-18 (it used to judge only the longest plateau in the hole, the dying tail of the Bb) in the line's register, a D4. Any octave counts in lick practice: 5 of 5 at every phase, where three read 4.
 	'2026-12-18-honeysuckle-rose': {
 		0: '60 58 62 53 57 | 5 of 5, 0 charged',
@@ -235,15 +241,20 @@ const KNOWN: Record<string, Readings> = {
  *     2026-12-16 `recorderBoundaries` times every start by its first pitched
  *     window, and the corrections over 14 takes at five phases fell from 111
  *     to 85 (12 at phase zero before and after).
+ *   - lock-vote: a note read on its 2nd harmonic folds when 60% of its
+ *     frames are flagged as a lock. A short note with the band under it can
+ *     sit on that line, a frame over it at one phase and a frame under at
+ *     the next (2026-12-19).
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
-type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit';
+type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit' | 'lock-vote';
 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
 	'2026-10-03-honeysuckle-rose-b': 'repeat-check',
+	'2026-12-16-honeysuckle-rose': 'lock-vote',
 	'2026-12-18-honeysuckle-rose': 'short-note',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
@@ -436,6 +447,7 @@ const TONGUES = [
 	'2026-08-11-blue-note-climb 1.64 slight',
 	'2026-08-11-curl-to-the-floor 2.68 clear',
 	'2026-08-18-blues-curl-up 1.66 slight',
+	'2026-09-09-climb-to-five 1.54 clear',
 	'2026-10-03-four-to-five 1.82 clear',
 	'2026-10-10-blue-note-step-up 1.28 clear',
 	'2026-10-10-climb-through-the-blue 1.15 clear',
@@ -456,6 +468,20 @@ const TONGUES = [
  * Tongued repeats whose notch is 4.6 to 5.4 dB, under the clear line and
  * with no transient on them. The frame checks find each at all five phases.
  */
+/**
+ * Tongues the scan judges at some phases only, with the phases that judge
+ * them. The scan leaves the last 100 ms of a stretch alone, and this one sits
+ * on that line: the second G3 of the 2026-09-09 Climb to Five is tongued 12.6
+ * dB deep and then speaks an octave up for two frames or three. Since
+ * 2026-12-19 the lock test flags those frames; three of them vote and fold,
+ * which carries the stretch 50 ms further and puts the tongue 106 ms from its
+ * end, and two cannot vote. The take reads the same notes either way (the
+ * frame checks find the repeat and the phase vote keeps it).
+ */
+const TONGUES_AT_SOME_PHASES: Record<string, number[]> = {
+	'2026-09-09-climb-to-five 1.54': [0, 147, 294]
+};
+
 const TONGUES_UNDER_THE_LINE = [
 	'2026-05-20-blues-curl-down 0.59',
 	'2026-07-25-blue-step-down 0.82',
@@ -635,13 +661,13 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 3 short notes, 1 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 3 short notes, 1 ghost recovery, 3 rhythm fit, 1 lock vote', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
 			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 3,
-			'ghost-recovery': 1, 'rhythm-fit': 3
+			'ghost-recovery': 1, 'rhythm-fit': 3, 'lock-vote': 1
 		});
 	});
 
@@ -656,9 +682,9 @@ describe('frame phase: what is open', () => {
 		expect(tally).toEqual({ 'ghost-recovery': 1 });
 	});
 
-	it('4 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
+	it('5 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(4);
+		expect(takes).toHaveLength(5);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
 		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
@@ -759,9 +785,12 @@ describe('frame phase: what the samples hold', () => {
 	it('a tongue read from the samples is a tongue at every phase', () => {
 		const partial = places()
 			.filter((place) => [...place.byPhase.values()].some(isTonguedNotch))
-			.filter((place) => PHASES.some((phase) => !place.byPhase.has(phase) || !isTonguedNotch(place.byPhase.get(phase)!)))
-			.map(label);
-		expect(partial).toEqual([]);
+			.filter((place) => PHASES.some((phase) => !place.byPhase.has(phase) || !isTonguedNotch(place.byPhase.get(phase)!)));
+		expect(partial.map(label)).toEqual(Object.keys(TONGUES_AT_SOME_PHASES));
+		for (const place of partial) {
+			const tongued = PHASES.filter((phase) => place.byPhase.has(phase) && isTonguedNotch(place.byPhase.get(phase)!));
+			expect(tongued, label(place)).toEqual(TONGUES_AT_SOME_PHASES[label(place)]);
+		}
 	});
 
 	it('a notch in a note is as deep at every phase, to 1 dB, and a tongue stands where it stood, to 20 ms', () => {
@@ -781,7 +810,9 @@ describe('frame phase: what the samples hold', () => {
 			// A place is 20 ms wide, so the time a tongue is stamped with moves by
 			// about a frame at most: 2026-11-25 Climb to Five's by 17 ms, its notch
 			// two dips that read as one at some phases.
-			if (notches.some(isTonguedNotch)) expect(place.byPhase.size, label(place)).toBe(PHASES.length);
+			if (notches.some(isTonguedNotch)) {
+				expect(place.byPhase.size, label(place)).toBe((TONGUES_AT_SOME_PHASES[label(place)] ?? PHASES).length);
+			}
 		}
 	});
 

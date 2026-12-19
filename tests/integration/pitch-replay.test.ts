@@ -16,7 +16,7 @@ import { durationThroughLastReading, trimToPerformance } from '$lib/audio/captur
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { goertzelMagnitude, type PitchReading } from '$lib/audio/pitch-frame';
+import { goertzelMagnitude, type PitchReading, DEFAULT_HARMONIC_LOCK_BANDS } from '$lib/audio/pitch-frame';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 import { isTonguedNotch, UPPER_NOTCH_DB } from '$lib/audio/level-notch';
 import { findFinePlateaus, fineSamples } from '$lib/audio/fine-pitch';
@@ -6242,18 +6242,33 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
 		}
 	});
 
-	// OPEN. The Ab3's odd partials rank 0.10–0.15 against the 0.12 line, so 3
-	// or 4 of its 9 frames are flagged and the note stays Ab4. Lowering the
-	// line, or reading the series under it above 370 Hz, also reaches notes
-	// in the recorder corpus that I could not show to be locks (Sonny Stitt -
-	// Indiana's A4 at a third of its frames, Wail's opening Ab at 36%).
-	// 2026-12-19: both are locks by their takes' written lines. Wail is in Db
-	// and opens on Ab3, and Indiana's line goes A3 · G3 where the A4 was read.
-	// The doubt is gone; the threshold has not been surveyed again since.
-	it.fails('reads the Ab in its own octave (an octave-up lock the 60% vote does not reach)', async () => {
-		const { detected } = await closePath(0);
-		expect(detected.map((n) => n.midi)).toEqual([63, 61, 53, 56, 60]);
-	});
+	// The Ab3's odd partials rank 0.10–0.15 against the odd test's 0.12 line,
+	// so 3 or 4 of its 9 frames were flagged and the note stayed Ab4. The
+	// series test, which reads the fundamental with them, stopped at 370 Hz
+	// and this note reads at 415. It was left on 2026-12-16 because lowering
+	// either line also reached two notes of the recorder corpus that looked
+	// genuine (Sonny Stitt - Indiana's A4, Wail's opening Ab); by their takes'
+	// written lines both are the low note. Since 2026-12-19 the series test
+	// reads a saxophone's whole band (`LockBand.seriesMaxFrequency`) and flags
+	// six of the nine at three frame phases of five, which is the vote.
+	it('reads the Ab in its own octave at three frame phases of five', async () => {
+		for (const skip of [0, 294, 441]) {
+			const { detected } = await closePath(skip);
+			expect(detected.map((n) => n.midi), `phase ${skip}`).toEqual([63, 61, 53, 56, 60]);
+		}
+	}, 60_000);
+
+	// OPEN. The note is nine frames with the band under it. Its first two and
+	// its last two read the series no clearer than an attack does, so six
+	// flagged frames is the most it gives, and at these phases it gives five.
+	// The form of the test that flagged seven folded a genuine opening G4 in
+	// two other takes (see OCTAVE_UP_SERIES_HIGH_RANK).
+	for (const skip of [147, 588]) {
+		it.fails(`and at phase ${skip} the vote is one frame short: still Ab4`, async () => {
+			const { detected } = await closePath(skip);
+			expect(detected.map((n) => n.midi)).toEqual([63, 61, 53, 56, 60]);
+		});
+	}
 
 	it('and on the replay clock, as the diagnostics page replays it', async () => {
 		for (const skip of [0, 140, 455]) {
@@ -6523,7 +6538,15 @@ describe('pitch replay: every take reads the same notes under the lock bands of 
 				});
 				return { raw, notes: detected.map((n) => `${n.midi}@${n.onsetTime.toFixed(3)}+${n.duration.toFixed(3)}`) };
 			};
-			const fixed = await run();
+			// The widest band, reading the series as far up as the instrument's
+			// does (2026-12-19): the instrument's band is then that band made
+			// narrower, and narrowing may only drop flags. With no instrument at
+			// all the series test stops at 370 Hz, and a tenor's Ab3 stays Ab4.
+			const widest = {
+				...DEFAULT_HARMONIC_LOCK_BANDS,
+				octaveUp: { ...DEFAULT_HARMONIC_LOCK_BANDS.octaveUp, seriesMaxFrequency: bands.octaveUp.seriesMaxFrequency }
+			};
+			const fixed = await run(widest);
 			const own = await run(bands);
 			expect(own.notes, take.name).toEqual(fixed.notes);
 			for (const r of own.raw.readings) {

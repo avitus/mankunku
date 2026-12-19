@@ -1236,3 +1236,84 @@ describe('detectFrame fine pitch track', () => {
 		expect(short.reading!.finePitch).toBeUndefined();
 	});
 });
+
+describe('isOctaveUpLock — the series test across a saxophone\'s band (2026-12-19, concert Ab3 on tenor)', () => {
+	const sampleRate = 44100;
+	const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']).octaveUp;
+
+	/** A sum of sines at the given [frequency, amplitude] partials. */
+	function partials(list: Array<[number, number]>, n = 4096): Float32Array {
+		const out = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			let s = 0;
+			for (const [f, a] of list) s += a * Math.sin((2 * Math.PI * f * i) / sampleRate);
+			out[i] = s;
+		}
+		return out;
+	}
+
+	// The archive's median Ab3 read as Ab4: against the 415 Hz partial and its
+	// octave the fundamental carries 0.054, the 3rd partial 0.068 and the 5th
+	// 0.031. The odd pair reads 0.10, under the odd test's 0.12; the series
+	// reads 0.15, with nothing in the bins between.
+	/** A tenor Ab3 on its 2nd harmonic, its odd partials too weak for the odd test. */
+	const weakOddAb3 = () =>
+		partials([[207.65, 0.07], [415.3, 1.0], [622.95, 0.088], [830.6, 0.3], [1038.25, 0.04]]);
+
+	it('flags it on a tenor, whose band the series test reads whole', () => {
+		expect(isOctaveUpLock(weakOddAb3(), 415.3, sampleRate, tenor)).toBe(true);
+	});
+
+	it('does not flag it with no instrument: the measured ceiling, 370 Hz, stands there', () => {
+		expect(isOctaveUpLock(weakOddAb3(), 415.3, sampleRate)).toBe(false);
+	});
+
+	it('does not flag a first mode leaked an octave down: a fundamental with no odd partials is not a series', () => {
+		// The shape that set the 370 Hz ceiling (2026-05-19, a palm-key C5),
+		// moved inside the tenor's band.
+		const leak = partials([[207.65, 0.2], [415.3, 1.0], [830.6, 0.3], [1245.9, 0.1]]);
+		expect(isOctaveUpLock(leak, 415.3, sampleRate, tenor)).toBe(false);
+	});
+
+	it('does not flag a genuine Ab4', () => {
+		expect(isOctaveUpLock(partials([[415.3, 1.0], [830.6, 0.3], [1245.9, 0.1]]), 415.3, sampleRate, tenor)).toBe(false);
+	});
+
+	it('does not flag an upper-register G4 whose attack leaks its lower octave: a fundamental and a 5th partial with next to no 3rd', () => {
+		// 2026-12-17, the opening G4 of an Eric Alexander take (written A5, the
+		// first note on the neck vent): 196 Hz at 0.05 of the even pair and
+		// 980 Hz at 0.04 for a third of a second, 588 Hz at 0.01 or under. A
+		// real G3 under it would carry its 3rd partial above all.
+		const leakyG4 = partials([[196, 0.055], [392, 0.85], [588, 0.008], [784, 0.15], [980, 0.045]]);
+		expect(isOctaveUpLock(leakyG4, 392, sampleRate, tenor)).toBe(false);
+	});
+
+	it('asks the series to stand six times over the bins between its partials, where four is enough under 370 Hz', () => {
+		// The Ab3's series with sound in the half-series bins, as an attack or
+		// the band puts there: five times over them is not a series up here.
+		const between: Array<[number, number]> = [[311.5, 0.013], [519.1, 0.013], [726.8, 0.013], [934.4, 0.013]];
+		const smeared = partials([[207.65, 0.07], [415.3, 1.0], [622.95, 0.088], [830.6, 0.3], [1038.25, 0.04], ...between]);
+		expect(isOctaveUpLock(smeared, 415.3, sampleRate, tenor)).toBe(false);
+		// The same shape a major third lower, under the old ceiling: a lock.
+		const low = partials([[164.81, 0.07], [329.63, 1.0], [494.4, 0.088], [659.3, 0.3], [824.1, 0.04], [247.2, 0.013], [412.0, 0.013], [576.8, 0.013], [741.7, 0.013]]);
+		expect(isOctaveUpLock(low, 329.63, sampleRate, tenor)).toBe(true);
+	});
+
+	it('still asks the lower note for a fundamental', () => {
+		const noFundamental = partials([[415.3, 1.0], [622.95, 0.088], [830.6, 0.3], [1038.25, 0.04]]);
+		expect(isOctaveUpLock(noFundamental, 415.3, sampleRate, tenor)).toBe(false);
+	});
+
+	it('stops at the band\'s own series ceiling', () => {
+		const band = { minFrequency: 160, maxFrequency: 1020, seriesMaxFrequency: 400 };
+		expect(isOctaveUpLock(weakOddAb3(), 415.3, sampleRate, band)).toBe(false);
+		expect(isOctaveUpLock(weakOddAb3(), 415.3, sampleRate, { ...band, seriesMaxFrequency: 420 })).toBe(true);
+	});
+
+	it('reads the series under 370 Hz as it did, odd partials or none', () => {
+		// The floor on the 3rd partial applies above the old ceiling only.
+		const e3 = partials([[164.81, 0.08], [329.63, 1.0], [659.3, 0.3]]);
+		expect(isOctaveUpLock(e3, 329.63, sampleRate, tenor)).toBe(true);
+		expect(isOctaveUpLock(e3, 329.63, sampleRate)).toBe(true);
+	});
+});

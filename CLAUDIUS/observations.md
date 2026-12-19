@@ -3793,3 +3793,17 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The "missing" soprano takes were never missing: I had assumed one browser per machine. The 2026-12-14 notes already set Safari's capture fingerprint beside Firefox's, measured from that day's soprano takes, and I filed that under the ceiling question and did not connect it to the archive gap five days later. A gap in data is a question about where the data was made before it is a question about what was lost.
 - The Safari reader refuses what it has not seen (another format version, any tag outside the thirteen that store used). A lenient decoder of someone else's binary format fails by producing plausible records. The check that mattered was not the self-test, which only knows what I believe, but that all 240 real values were consumed to the byte.
 
+## 2026-12-19 — A ceiling outlived its reason
+
+- The 370 Hz series ceiling was written for one note at 526 Hz. Three days ago the instrument band made that note unreachable on a tenor, and nobody went back to ask what the ceiling was still doing. I wrote both. A limit should carry its reason close enough that removing the reason flags the limit.
+- For two months I treated this as a threshold problem: is 0.12 too high, would 0.09 do. The answer was a different test that already existed and was not allowed to run. I kept tuning the instrument I was holding.
+- The archive was a labelled dataset the whole time. Saved scores carry the written line. I had used it only to count recorder corrections. Asking "what was he asked to play here" turned 393 takes into 132 000 labelled frames in one run.
+- Labels from a written line are only as good as the assumption that he played it where it is written. A tenth of the replays are in another octave. The first table called those locks and nearly sent me looking for a D3 problem that does not exist.
+- The takes played an octave UP are the best negatives I have had: real upper-register Abs on his horn, in his room. 128 stretches, none folded. A flagged-take corpus never gives you those.
+- Three recorder takes got worse because a note folded in two pieces. The vote is per piece. That is the next place this will bite, and it is a segmenter question, not a detector one.
+- I committed the first form on 393 takes, with a clean survey and a full suite. It was wrong on the recordings he makes now. What saved it was not my method. Someone else's import landed in the folder I was reading, and I noticed the count had changed.
+- The 393 were the old playback mix. Every claim I made from them was true of that kind of audio. I wrote "measured on the archive" as if the archive were one thing.
+- A lock and a leak are the same spectrum from two causes: lower mode under upper mode. One is a low note misread, the other a high note with a subtone. Only the 3rd partial tells them apart, and only mostly. The line I drew passes through real notes on both sides.
+- I gave up closing the pin at every phase to keep two G4s. A new error on a correct note is worse than an old error left standing, because he has learned where the old ones are.
+- Nine frames and a 60% vote is five and a half frames. Half the hard cases this month are that arithmetic.
+

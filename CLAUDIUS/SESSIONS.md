@@ -7099,3 +7099,27 @@ Andy asked what "private" meant, then: "Add the recent ear training and lick pra
 
 - **Fourth copy: Safari (2026-12-19, evening).** Andy: "I played the soprano sessions in Safari." A session cannot read Safari's folder either, so he copied its `WebKit` folder with Finder. Two Mankunku sites in it (live and staging), one audio database each, both the soprano account: 240 takes, 2026-11-17 to 12-19, all microphone-only, none already in the archive. Safari's records are WebKit's own serialisation in SQLite; wrote `harness/safari_import.py` for it, self-check first (red on the missing module, then green), then every one of the 240 real records read to its last byte. The take writer was split out of the Firefox importer (`write_takes`) so both browsers write one form. Archive: 2,018 takes, 725 soprano. Safari held 217 live takes, under its 300 limit, so the soprano record is whole; the tenor's 2026-12-16 is the one gap.
 
+## 2026-12-19 — The Ab lock: the test that would have caught it was switched off
+
+Andy said "Fix the Ab lock."
+
+- **Labelled frames.** A probe printed every in-band frame of every archive take with the written pitch of its note and eleven Goertzel bins. 132 000 frames, two phases.
+- **Octave-moved takes.** 47 replays read every note an octave over the line, others an octave under. He played them there. Split by the share of notes moved before labelling.
+- **One note.** 242 of 287 misread stretches are Ab3. The vote reached 31%.
+- **Why.** The series test stopped at 370 Hz. Ab3 reads at 415. Its odd pair sits at a median 0.106 against a 0.12 line; its series ranks 31 over the bins between.
+- **The old ceiling's reason.** One palm-key C5 at 526 Hz, outside the tenor's band since 12-16.
+- **Fix.** A series ceiling on the band, from the instrument, to 510 Hz. An odd-pair floor of 0.03 above 370 Hz against the leak shape.
+- **Rule grid first.** Lowering the odd line to 0.05 got 218 of 236; the series test got 223 with the same false folds. Chose the test that already existed.
+- **Demo samples.** Decoded the three saxes' samples with ffmpeg to a scratch folder: 7 flagged frames become 8 of 22 502.
+- **Survey.** Old and new in one run with a temporary global switch. Corpus: one take, the open pin, right at five phases. ET: nothing. Archive LP: 164 of 1068 replays, all toward the line.
+- **Recorder.** 38 fewer corrections with instrument bands. Three takes worse, each a half-folded note.
+- **Seen, left.** The recorder baseline helper passes no instrument, so the baseline measures a band the app does not use.
+- **Then the archive grew.** Another session's import took it from 393 takes to 1,778 while I was surveying. Reran on all of it before pushing.
+- **Two false folds.** Opening G4s of a 12-17 and a 12-19 take, pulled to G3. Soprano and Ear Training still clean.
+- **What they are.** 196 Hz and 980 Hz under a G4 for 0.4 s, 588 Hz nearly absent. Written A5 on the neck vent. The first 393 takes were mostly playback mix and did not show it.
+- **Refit on 1,778.** Labelled every frame in 370–520 Hz, placed each take by octave first. Grid of rank and 3rd-partial floors. Rank 6 with the 3rd at 0.02: 378 of 435, no new genuine fold.
+- **What it cost.** 33 stretches, and the corpus pin: Honeysuckle's Ab folds at three phases of five now, not five.
+- **Second survey.** Whole archive at phase zero, 600 December takes at five phases. 163 tenor takes change, all toward the line. Both G4s stay at every phase.
+- **Tests moved.** Sweep: a `lock-vote` entry, and one tongue judged at three phases. The own-band comparison now hands the widest band the same series ceiling.
+- **Not redone.** Recorder path and demo samples were measured under the first form only.
+
