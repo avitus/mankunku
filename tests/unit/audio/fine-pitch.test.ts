@@ -284,6 +284,23 @@ describe('findBriefNotes', () => {
 		expect(findBriefNotes(readings, weak, [note(63, 10, 0.1, 0.4), note(60, 10, 0.5, 0.2)])).toEqual([]);
 	});
 
+	it('reads the note in the register of the note that holds it', () => {
+		// The fine track takes no part in the octave corrections the frames get: a soft
+		// note read on its second harmonic stood an octave over the line (the recorder's
+		// Basis of Everything, a G#3 after an F3 read as a G#4, 2026-12-19 archive survey).
+		for (const octave of [12, -12]) {
+			const { readings, weak } = frames(0.1, 0.6, withInner(65.05 + octave, 0.065));
+			const brief = findBriefNotes(readings, weak, eb);
+			expect(brief, `${octave}`).toHaveLength(1);
+			expect(brief[0], `${octave}`).toMatchObject({ midi: 65, cents: 5, brief: true });
+		}
+	});
+
+	it('takes no note for a ledge a semitone from the holder in another octave', () => {
+		const { readings, weak } = frames(0.1, 0.6, withInner(64.1 + 12, 0.065));
+		expect(findBriefNotes(readings, weak, eb)).toEqual([]);
+	});
+
 	it('takes no note under half the level of the note that holds it', () => {
 		const quiet = frames(0.1, 0.6, withInner(65.05, 0.065), { levelAt: (time) => (time >= 0.3 && time < 0.365 ? 0.045 : 0.1) });
 		expect(findBriefNotes(quiet.readings, quiet.weak, eb)).toEqual([]);
@@ -393,6 +410,35 @@ describe('settleShortNotePitches', () => {
 		expect(settleShortNotePitches(clear.readings, clear.weak, notes)[1]).toMatchObject({ midi: 60, cents: 30 });
 	});
 
+	it('leaves a note the plateau would give the pitch of the note beside it', () => {
+		// 2026-12-19 archive survey, Chromatic Below Chord Tones: C# · C · C#, the C
+		// 69 ms long and read 60.21, the bend down from the C# standing at 60.74 on the
+		// fine track. Renamed, the take lost the C (13 of 13 saved, 12 at one phase).
+		const { readings, weak } = frames(0.1, 0.6, (time) => (time >= 0.3 && time < 0.365 ? 60.74 : 61.25));
+		const notes = [note(61, 25, 0.1, 0.24), note(60, 21, 0.34, 0.08), note(61, 25, 0.42, 0.18)];
+		expect(settleShortNotePitches(readings, weak, notes)).toBe(notes);
+		// The same plateau between two notes of another pitch is the note's own.
+		const between = [note(63, 10, 0.1, 0.24), note(60, 21, 0.34, 0.08), note(63, 10, 0.42, 0.18)];
+		const apart = frames(0.1, 0.6, (time) => (time >= 0.3 && time < 0.365 ? 60.74 : 63.1));
+		expect(settleShortNotePitches(apart.readings, apart.weak, between)[1]).toMatchObject({ midi: 61, cents: -26 });
+		// A note beside it that ended well before is not beside it.
+		const after = [note(61, 10, 0, 0.1), note(60, 21, 0.34, 0.08), note(63, 10, 0.42, 0.18)];
+		expect(settleShortNotePitches(apart.readings, apart.weak, after)[1]).toMatchObject({ midi: 61 });
+	});
+
+	it('leaves a note whose own frames read what the plateau reads', () => {
+		// Same survey, Fats Navarro - Wail: a low E played half a semitone sharp, its
+		// frames at 52.35-52.75 (named E, 48 cents sharp) and the fine track at 52.67.
+		// The plateau is clear of the rounding band and tells nothing new: renamed F,
+		// a take saved 16 of 16 read 15 at two phases of five.
+		const { readings, weak } = frames(0.1, 0.6, withInner(64.67, 0.065));
+		const sharp = [note(63, 10, 0.1, 0.24), note(64, 48, 0.34, 0.08), note(63, 10, 0.42, 0.18)];
+		expect(settleShortNotePitches(readings, weak, sharp)).toBe(sharp);
+		// Read 30 cents sharp by its frames, the same plateau corrects it by 0.37 st.
+		const blend = [note(63, 10, 0.1, 0.24), note(64, 30, 0.34, 0.08), note(63, 10, 0.42, 0.18)];
+		expect(settleShortNotePitches(readings, weak, blend)[1]).toMatchObject({ midi: 65, cents: -33 });
+	});
+
 	it('leaves a note the plateau covers less than two fifths of', () => {
 		// A 65 ms plateau inside a note of 190 ms: the note is more than that plateau.
 		const { readings, weak } = frames(0.1, 0.9, withInner(65.05, 0.065));
@@ -418,15 +464,30 @@ describe('segmentPerformance reads the fine track', () => {
 		expect(detected[2].onsetTime).toBeCloseTo(detected[1].onsetTime + detected[1].duration, 9);
 	});
 
-	it('leaves the track unread for a caller that asks, as the recorder does', () => {
+	it('leaves the track unread for a caller that asks', () => {
 		const { readings, weak } = capture();
-		const { detected } = segmentPerformance({ readings, weakReadings: weak, workletOnsets: [0.1], duration: 0.62, briefNotes: false });
+		const { detected } = segmentPerformance({ readings, weakReadings: weak, workletOnsets: [0.1], duration: 0.62, briefNotes: false, settleShortNotes: false });
 		expect(detected.map((n) => n.midi)).toEqual([63]);
 	});
 
-	it('the recorder asks', async () => {
+	it('adds brief notes and leaves pitches alone for a caller that asks, as the recorder does', () => {
+		// Frames that read the F as an E for 80 ms, as its blend frames do, with an onset at its start.
+		const blended = frames(0.1, 0.6, withInner(65.05, 0.065), { frameAt: (time) => (time >= 0.3 && time < 0.38 ? 64.4 : 63.1) });
+		const window = { readings: blended.readings, weakReadings: blended.weak, workletOnsets: [0.1], duration: 0.62 };
+		expect(segmentPerformance(window).detected.map((n) => n.midi)).toContain(65);
+		const unsettled = segmentPerformance({ ...window, settleShortNotes: false }).detected;
+		expect(unsettled.map((n) => n.midi)).toContain(64);
+		expect(unsettled.map((n) => n.midi)).not.toContain(65);
+		// The brief note of the capture above is still found.
+		const { readings, weak } = capture();
+		const found = segmentPerformance({ readings, weakReadings: weak, workletOnsets: [0.1], duration: 0.62, settleShortNotes: false }).detected;
+		expect(found.map((n) => n.brief === true)).toEqual([false, true, false]);
+	});
+
+	it('the recorder asks for brief notes without the pitch rule', async () => {
 		const { readFileSync } = await import('node:fs');
 		const source = readFileSync(new URL('../../../src/lib/audio/record-transcription.ts', import.meta.url), 'utf8');
-		expect(source).toMatch(/segmentPerformance\(\{[^}]*briefNotes: false/s);
+		expect(source).toMatch(/segmentPerformance\(\{[^}]*settleShortNotes: false/s);
+		expect(source).not.toMatch(/briefNotes: false/);
 	});
 });

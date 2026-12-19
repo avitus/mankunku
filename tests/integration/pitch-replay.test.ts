@@ -6645,7 +6645,8 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 	 * samples before the first frame. `live` stamps each frame at its window
 	 * end, as the session does; without it the frames keep the window-start
 	 * stamps /diagnostics replays with. `briefNotes: false` leaves the fine
-	 * track unread, as the code did when the take was played.
+	 * track unread, both its brief notes and its pitch rule, as the code did
+	 * when the take was played.
 	 */
 	async function closePath(skip: number, opts: { live?: boolean; onsets?: boolean; briefNotes?: boolean } = {}) {
 		const { live = true, onsets = true, briefNotes = true } = opts;
@@ -6671,7 +6672,8 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 			bleedOnsets: backingBleedOnsets,
 			weakReadings: weak,
 			instrument: tenor,
-			briefNotes
+			briefNotes,
+			settleShortNotes: briefNotes
 		});
 		return { detected, readings, weak, score: score(detected) };
 	}

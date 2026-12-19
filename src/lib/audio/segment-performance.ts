@@ -36,13 +36,18 @@ interface PerformanceWindow {
 	 */
 	alternates?: ReadingStream[];
 	/**
-	 * False to leave the fine pitch track unread (fine-pitch.ts): the notes it
-	 * holds and the frames do not (`findBriefNotes`), and the pitch of a short
-	 * note the frames read off (`settleShortNotePitches`). Every path that
-	 * scores a player reads it; the recorder, which has its own passing-note
-	 * pass, does not.
+	 * False to leave out the notes the fine pitch track holds and the frames
+	 * do not (fine-pitch.ts, `findBriefNotes`). Every path that listens to a
+	 * player reads them.
 	 */
 	briefNotes?: boolean;
+	/**
+	 * False to leave a short note the pitch its frames gave it
+	 * (`settleShortNotePitches`). Every path that scores a player settles it;
+	 * the recorder does not: its boundary pass weighs a note by the frames on
+	 * its pitch and drops one renamed against them.
+	 */
+	settleShortNotes?: boolean;
 }
 
 /** Shortest piece of a note left standing beside a brief note carved into it: `segmentNotes`' own minimum. */
@@ -63,7 +68,7 @@ const REED_RESET_AT_ONSET = 0.06;
  * 0 for the caller's own). Anything read beside the notes afterwards, the
  * score's audio check for one, belongs on those.
  */
-export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument, notches, alternates, briefNotes = true }: PerformanceWindow) {
+export function segmentPerformance({ readings, weakReadings, workletOnsets, bleedOnsets, duration, onReedReset, instrument, notches, alternates, briefNotes = true, settleShortNotes = true }: PerformanceWindow) {
 	const streams: { readings: PitchReading[]; weakReadings?: PitchReading[] }[] = [{ readings, weakReadings }, ...(alternates ?? [])];
 	const read = streams.map((stream) => {
 		const baseOnsets = resolveOnsets(workletOnsets, stream.readings);
@@ -94,11 +99,9 @@ export function segmentPerformance({ readings, weakReadings, workletOnsets, blee
 	// all, carved in as ghosts are. Both before the two gates below, which
 	// judge these notes like any other.
 	let segmented = framed;
-	if (briefNotes) {
-		const weak = chosen.weakReadings ?? [];
-		const settled = settleShortNotePitches(chosen.readings, weak, framed);
-		segmented = insertGhostNotes(settled, findBriefNotes(chosen.readings, weak, settled), BRIEF_MIN_FRAGMENT);
-	}
+	const weak = chosen.weakReadings ?? [];
+	if (settleShortNotes) segmented = settleShortNotePitches(chosen.readings, weak, segmented);
+	if (briefNotes) segmented = insertGhostNotes(segmented, findBriefNotes(chosen.readings, weak, segmented), BRIEF_MIN_FRAGMENT);
 	// The range gate first: the tail rule measures each note against the note
 	// kept before it, and a note the horn cannot sound is not a played note to
 	// measure against. A soft played note after one was dropped as its tail.

@@ -7065,3 +7065,20 @@ Andy answered "Look into it" to whether a segment's last piece should be measure
 - **Found on the way.** Every case is MIDI 56. And the two notes I could not call locks on 12-16 are locks by their written lines.
 - **Run notes.** One test file is one thread; the archive needed five files. Two other sessions shared the VM and tripled the time.
 
+## 2026-12-19 — The fine track against the private archive
+
+Andy: "Survey the recorder." The morning's change had left the recorder out because its archive is in the main checkout.
+
+- **Harness.** 356 lick-practice takes of the 14 baseline licks copied to an untracked folder under `tests/fixtures/`, a manifest with each take's line, two shard files, `segmentPerformance` mocked with a mode flag, one JSON line per replay printed and read on the host. Five frame phases. Recorder path about 15 minutes, scoring path about 25.
+- **First run, recorder.** Brief notes alone 7,612 → 7,568 corrections, 26 replays better and 4 worse. The pitch rule alone 7,612 → 7,634, 2 better and 17 worse.
+- **That sent me to the scoring path, which nobody had asked about.** The pitch rule was already live on dev. As shipped: 16,424 → 16,480 notes credited, 55 replays better, 5 worse, all five the pitch rule.
+- **Two real faults.** A C between two C#s renamed C# (the plateau was the bend down from the C#). A low E played half a semitone sharp renamed F (frames and track agreed at 52.5–52.7; the rule crossed the rounding line on evidence the frames already had).
+- **Two terms.** Not onto a neighbour's pitch; and at least 0.3 st from what the note's own frames measured. The margin gap is 0.23 against 0.38.
+- **Third fault, found counting.** Brief notes more than a tritone from both neighbours: three in the archive, two of them the line's note an octave off. Fold into the holder's register, step measured after.
+- **Tests first.** Five failed before the code; one of my new tests passed before the fix because the synthetic bend sat inside the neighbour's plateau. Moved the neighbour 0.15 st and it failed as it should.
+- **Recorder gets brief notes, not the pitch rule.** `recorderBoundaries` drops a short note with no frames on its pitch, so correct renames left the transcription. One option became two.
+- **Second run on the fixed code.** Scoring 16,481, 52 better and 1 worse (a take played a semitone from its line). Recorder 7,569, 24 better and 4 worse; baseline 77 → 70, phase zero 12.
+- **Tried and dropped.** Brief notes exempt from the boundary pass's excursion rule: 7,567 against 7,568.
+- **I wrote a figure into a comment before its run finished, again.** Caught it the same minute and replaced it with a placeholder until the run reported.
+- **Pins.** Two sweep entries (one left the list), the baseline report (Sharp 9 infers C where it inferred Bb; total unchanged), three Loverly tests that used `briefNotes: false` to mean the whole track.
+- **A timeout under load.** `solo-follow-trial` timed out once with three sandboxes running; it passes with the affected files and in the final whole-suite run (684 files, 10,928 tests, 41 expected failures).

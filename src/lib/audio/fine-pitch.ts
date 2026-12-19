@@ -57,11 +57,25 @@
  * Honeysuckle Rose in concert G, a 70 ms note 30–40 cents sharp that no
  * frame read at any phase.
  *
- * The recorder does not ask for brief notes (`segmentPerformance`'s
- * `briefNotes: false`): it has its own passing-note pass, and the fine track
- * shows it things its transcription should not write down without a survey
- * of its own (its Loverly take's E3 at every phase, but also the Blue Monk
- * squeak at 0.42 of the level).
+ * A brief note is read in the register of the note that holds it
+ * (`foldToward`): the fine track takes no part in the octave corrections the
+ * frames get, and a soft note read on its second harmonic stood an octave
+ * over the line (the recorder's Basis of Everything, a G#3 as a G#4; in the
+ * archive below a Sharp 9 Flat 9 Dom take's Db4 as a Db3). The step from
+ * the holder is measured after the fold. In the archive's scoring replays
+ * that takes brief notes out of four takes: in three they were off the
+ * line, and in one the line's C, a semitone from a holder the frames had
+ * read an octave low, a hit lost at two phases of five.
+ *
+ * The recorder reads the brief notes and not the pitch rule
+ * (`settleShortNotes: false` in `transcribeTakeWithKey`), by a survey of 348
+ * other takes of its 14 licks at five frame phases (a private archive, not
+ * in the repository, 2026-12-19). Brief notes: 7,612 corrections become
+ * 7,569, 24 replays of 1,740 better and 4 worse by one each; the 14 baseline
+ * takes' 77 become 70, the 12 at phase zero unchanged. With the pitch rule
+ * as well: 7,588, and 19 replays worse. Its boundary pass weighs a note by
+ * the frames on its pitch (`brief pitch excursion`, recorder-boundaries.ts)
+ * and drops one renamed against them, the right renames included.
  */
 
 import type { DetectedNote } from '$lib/types/audio';
@@ -377,6 +391,14 @@ const BRIEF_REACH = 0.1;
  */
 const BRIEF_MIN_REMAINDER = 0.1;
 
+/** A pitch moved by octaves to within a tritone of `reference`; a tritone away it stays. */
+function foldToward(pitch: number, reference: number): number {
+	let p = pitch;
+	while (p - reference > 6) p -= 12;
+	while (reference - p > 6) p += 12;
+	return p;
+}
+
 /** A detected note's pitch as measured: its semitone and its cents. */
 function measured(n: DetectedNote): number {
 	return n.midi + n.cents / 100;
@@ -441,6 +463,19 @@ const SHORT_NOTE_SHARE = 0.4;
  * 2026-12-19 Sharp 9 Flat 9 Dom, C + 50 cents in the samples).
  */
 const SHORT_NOTE_MARGIN = 0.65;
+/**
+ * How far the plateau must stand from the pitch the note's own frames
+ * measured. Under it the frames are no blend: they read what the plateau
+ * reads, and a note that sits between two semitones is left to their vote.
+ * 2026-12-19 archive survey, Fats Navarro - Wail: a low E played half a
+ * semitone sharp, frames at 52.35–52.75 (named E, 44–48 cents sharp), the
+ * plateau at 52.67, 0.19–0.23 away. Renamed F, a take saved 16 of 16 read 15
+ * at two frame phases of five. The corrections that held in that survey
+ * move a note 0.38 st or more.
+ */
+const SHORT_NOTE_MIN_CORRECTION = 0.3;
+/** A note this close in time to the short note is beside it: an analysis window. */
+const SHORT_NOTE_BESIDE = 0.1;
 
 /**
  * Give a short note the pitch the fine track holds through it, where the
@@ -470,6 +505,23 @@ const SHORT_NOTE_MARGIN = 0.65;
  * at five frame phases, each take on its own path, the only notes that meet
  * these terms are the reference take's (2026-12-19).
  *
+ * Two more terms since the same day's survey of 356 other lick-practice takes
+ * (a private archive, not in the repository) at five frame phases, where the
+ * rule as first written renamed notes in ten takes: in six to the line's
+ * note, in two off it, in one on a sliver of a slur, and in one played a
+ * semitone from its line throughout.
+ *   - The plateau must tell something the note's frames did not:
+ *     SHORT_NOTE_MIN_CORRECTION from the pitch they measured.
+ *   - It must not give the note the pitch of a note beside it. A plateau on
+ *     a neighbour's pitch is that neighbour, bending in or out, and the
+ *     renamed note would be a repeat with no attack. Chromatic Below Chord
+ *     Tones, C# · C · C#: the C read for 69 ms at 60.21, the bend down from
+ *     the C# standing at 60.74; renamed C#, a take saved 13 of 13 read 12.
+ * With both, on that archive the fine track as a whole credits 16,481 notes
+ * of 18,285 where the frames alone credit 16,424: 52 replays of 1,780 gain a
+ * hit and one loses one, in the take played a semitone from its line, where
+ * the frames' reading had been paired with another note of the line.
+ *
  * @returns `notes`, or a copy with the settled notes replaced
  */
 export function settleShortNotePitches(
@@ -496,8 +548,13 @@ export function settleShortNotePitches(
 		const length = own.endTime - own.onsetTime;
 		if (shared < SHORT_NOTE_SHARE * note.duration || shared < SHORT_NOTE_PLATEAU_SHARE * length) return;
 		if (Math.abs(own.pitch - note.midi) < SHORT_NOTE_MARGIN) return;
-		if (Math.abs(own.pitch - measured(note)) >= BRIEF_MIN_STEP) return;
+		const correction = Math.abs(own.pitch - measured(note));
+		if (correction >= BRIEF_MIN_STEP || correction < SHORT_NOTE_MIN_CORRECTION) return;
 		const midi = Math.round(own.pitch);
+		const before = notes[i - 1];
+		const after = notes[i + 1];
+		if (before && before.midi === midi && note.onsetTime - (before.onsetTime + before.duration) < SHORT_NOTE_BESIDE) return;
+		if (after && after.midi === midi && after.onsetTime - noteEnd < SHORT_NOTE_BESIDE) return;
 		if (out === notes) out = notes.slice();
 		out[i] = { ...note, midi, cents: Math.round((own.pitch - midi) * 100) };
 	});
@@ -541,7 +598,11 @@ export function findBriefNotes(
 		let inside = 0;
 		for (let i = 0; i < notes.length; i++) if (notes[i].onsetTime <= onsetTime) inside = i;
 		const holder = notes[inside];
-		if (Math.abs(plateau.pitch - measured(holder)) < BRIEF_MIN_STEP) continue;
+		// In the holder's register. The fine track takes no part in the octave
+		// corrections the frames get, and a soft note read on its second
+		// harmonic stood an octave over the line.
+		const pitch = foldToward(plateau.pitch, measured(holder));
+		if (Math.abs(pitch - measured(holder)) < BRIEF_MIN_STEP) continue;
 
 		const beside = notes.filter(
 			(n, i) =>
@@ -574,10 +635,10 @@ export function findBriefNotes(
 		if (next && next.onsetTime > onsetTime) end = Math.min(end, next.onsetTime);
 		if (end <= onsetTime) continue;
 		const within = frames.filter((f) => f.stamp >= onsetTime && f.stamp <= endTime);
-		const midi = Math.round(plateau.pitch);
+		const midi = Math.round(pitch);
 		brief.push({
 			midi,
-			cents: Math.round((plateau.pitch - midi) * 100),
+			cents: Math.round((pitch - midi) * 100),
 			onsetTime,
 			duration: end - onsetTime,
 			clarity: within.length > 0 ? within.reduce((sum, f) => sum + f.clarity, 0) / within.length : 0,

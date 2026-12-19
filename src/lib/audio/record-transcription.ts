@@ -88,9 +88,13 @@ export function transcribeTakeWithKey({
 		workletOnsets,
 		bleedOnsets,
 		onReedReset: time => reedResets.add(time),
-		// The passing-note pass below is the recorder's own; the fine track's
-		// brief notes have not been surveyed against its archive.
-		briefNotes: false,
+		// The fine track's brief notes, and not its pitch rule (fine-pitch.ts).
+		// Over 348 other takes of these licks at five frame phases (a private
+		// archive, 2026-12-19) the brief notes take 7,612 corrections to 7,569,
+		// 24 replays better and 4 worse by one each. With the pitch rule as
+		// well it is 7,588 and 19 worse: `recorderBoundaries` weighs a note by
+		// the frames on its pitch and drops one renamed against them.
+		settleShortNotes: false,
 		// Onto the entrance with the readings; nothing before them is judged.
 		// The level's notches only. A notch of the upper band (a tongue resting
 		// on the reed, level-notch.ts) is a repeat where a line asks for one;

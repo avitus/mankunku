@@ -3771,3 +3771,14 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The extras question answered itself once I looked at who gets freed. Eight to fourteen clear frames next to a right note is a slip, and Andy's rule charges slips. The five-frame ones are a different animal and too few to act on.
 - A corpus of flagged takes cannot answer a question about extras. It is chosen for detection faults on otherwise good playing. The archive has the bad takes.
 
+## 2026-12-19 — The question asked was not the question the data answered
+
+- Andy asked about the recorder. The first table said the pitch rule hurts the recorder, and the useful thought was not "leave it off there" but "it is on everywhere else". The scoring path had been surveyed on 81 recordings at five phases and was green. The archive is four times that and held two faults the corpus could not.
+- I have now written "the corpus could not see what the archive did" three times in AGENTS.md (the attack-detector vote, the upper notches, today). That is no longer an observation. A change to the segmenter or the fine track is not surveyed until it has been run on the archive, on the scoring path as well as the recorder's.
+- The archive is a scoring corpus as much as a recorder corpus: every take in it carries its line and its saved score. It was filed under "recorder" because the recorder work built the first harness for it.
+- Both rename faults were one mistake: the rule compared the plateau with the note's NAME (its semitone), where its reason was about the note's FRAMES (a blend). A sharp E is no blend. The margin I had added in the morning for the Sharp 9 coin toss was the same idea, half applied.
+- The neighbour term is the same-pitch merge rule seen from the other side: the segmenter will not keep two notes of one pitch without an attack between them, and a rename that makes such a pair is asking it to.
+- 55 better and 5 worse would have passed as a good result if I had read only the totals. The five were the finding.
+- A hit that vanished on the fixed code (one Sharp 9 take, two phases) had been credited because a brief note stood a semitone from a holder the frames had read an octave low. Losing it is right and it still counts against the change in the table; I reported it as a loss.
+- The recorder's boundary pass and the fine track disagree about what evidence a short note needs: frames on its pitch, or a plateau on the track. For now the recorder takes the track's notes and keeps its own naming. If the pitch rule is ever wanted there, the boundary pass has to learn to read the track first.
+- Marking a figure "to be filled in" in the source worked better than promising myself not to write one early.
