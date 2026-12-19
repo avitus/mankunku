@@ -7094,3 +7094,5 @@ Andy asked what "private" meant, then: "Add the recent ear training and lick pra
 - **It also rewrites the tracked truth file with one run's rows.** Imported to a scratch folder and copied the pairs across, so the tracked file was not touched.
 - **1,085 takes added** (393 → 1,478), no session already present, no filename clash, every WAV readable. 468 are microphone-only.
 - **Not in yet.** Anything played after the Dec 14 copy; needs a fresh copy of the folder from Andy.
+
+- **Third copy, the same evening.** Andy copied the folder. Tenor account 2026-12-17 to 12-19, 300 takes, none present, all added: 1,778. The soprano account's store was unchanged since the Dec 14 copy (ends 2026-12-11), though the corpus holds soprano takes from 12-14, 12-16 and 12-18; they are not in this Firefox profile's store.
