@@ -41,6 +41,12 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   account by itself. It rewrites `takes/truth-firefox.yaml` with that run's
   rows alone: to add to an archive, import to a scratch `--out` and copy
   the new WAV and JSON pairs across.
+- `harness/safari_import.py <WebKit copy>` — the same import from Safari's store: a
+  Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit`, made
+  with Safari quit. Reads only the Mankunku sites in it (`--host`, `--account`),
+  decodes WebKit's serialised records (format version 15; anything else is refused)
+  and writes takes through `firefox_import.write_takes`, in the same form.
+  `harness/safari_import_selftest.py` is its check, no audio needed.
 - `harness/firefox_import_selftest.py` — the importer's own check, no audio
   needed: an inline record and one Firefox moved to a side file both load.
 - `harness/evaluate.py` — E1 discrimination (own lick vs transpositions and

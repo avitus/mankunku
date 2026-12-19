@@ -7096,3 +7096,6 @@ Andy asked what "private" meant, then: "Add the recent ear training and lick pra
 - **Not in yet.** Anything played after the Dec 14 copy; needs a fresh copy of the folder from Andy.
 
 - **Third copy, the same evening.** Andy copied the folder. Tenor account 2026-12-17 to 12-19, 300 takes, none present, all added: 1,778. The soprano account's store was unchanged since the Dec 14 copy (ends 2026-12-11), though the corpus holds soprano takes from 12-14, 12-16 and 12-18; they are not in this Firefox profile's store.
+
+- **Fourth copy: Safari (2026-12-19, evening).** Andy: "I played the soprano sessions in Safari." A session cannot read Safari's folder either, so he copied its `WebKit` folder with Finder. Two Mankunku sites in it (live and staging), one audio database each, both the soprano account: 240 takes, 2026-11-17 to 12-19, all microphone-only, none already in the archive. Safari's records are WebKit's own serialisation in SQLite; wrote `harness/safari_import.py` for it, self-check first (red on the missing module, then green), then every one of the 240 real records read to its last byte. The take writer was split out of the Firefox importer (`write_takes`) so both browsers write one form. Archive: 2,018 takes, 725 soprano. Safari held 217 live takes, under its 300 limit, so the soprano record is whole; the tenor's 2026-12-16 is the one gap.
+

@@ -340,17 +340,25 @@ def backing_track_used(md: dict) -> bool:
 
 
 def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None = None, instrument: str = "tenor-sax"):
+    """Import every scorable record of a Firefox store copy: `write_takes`
+    over `load_records`."""
+    recs = load_records(idb_dir, account)
+    print(f"{len(recs)} records decoded from {idb_dir}")
+    write_takes(recs, out_dir, test, instrument, "firefox")
+
+
+def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: str = "tenor-sax", browser: str = "firefox"):
     """Write each scorable record to `out_dir` as a WAV (an existing one is
     kept) plus a diagnostic-export JSON, and rewrite truth-firefox.yaml beside
     `out_dir` (the harness's takes/truth-firefox.yaml for the default --out)
     with the saved hits/total, unverified. The WAV is the take's
     microphone-only capture as stored, where it has one, else its playback
     mix decoded to 48 kHz mono 16-bit (ffmpeg). The export names the take's
-    own instrument, else `instrument`. Records lacking metadata, a saved
-    score with a non-extra note, or their blob file are skipped and counted.
-    With `test`, summarise the first `test` records and write nothing."""
-    recs = load_records(idb_dir, account)
-    print(f"{len(recs)} records decoded from {idb_dir}")
+    own instrument, else `instrument`, and the `browser` whose store it came
+    from (`safari_import` hands its records here too). Records lacking
+    metadata, a saved score with a non-extra note, or their blob file are
+    skipped and counted. With `test`, summarise the first `test` records and
+    write nothing."""
     if test:
         for r in recs[:test]:
             rec = r["rec"]; md = rec.get("metadata") or {}
@@ -399,7 +407,7 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
                 "concertKey": md.get("key"), "tempo": md.get("tempo"), "swing": md.get("swing"),
                 "backingTrackUsed": backing_track_used(md), "metronomeEnabled": md.get("metronomeEnabled"),
                 "transportSeconds": md.get("transportSeconds"), "backingBleedOnsets": md.get("backingBleedOnsets"),
-                "importedFrom": f"firefox IndexedDB {r['db']}",
+                "importedFrom": f"{browser} IndexedDB {r['db']}" + (f" ({r['host']})" if r.get("host") else ""),
             },
             "audio": audio,
             "detection": {"rawWorkletOnsets": [], "resolvedOnsets": [], "segmentedNotes": [], "readings": []},
@@ -418,7 +426,7 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
                 export["scoring" if field == "scoreSource" else "context"][field] = md[field]
         (out_dir / f"{base}.json").write_text(json.dumps(export, indent=1))
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
-                            "note": f"firefox import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}
+                            "note": f"{browser} import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}
         done.append(base)
     tp = out_dir.parent / "truth-firefox.yaml"
     tp.write_text("# Takes imported from the Firefox IndexedDB store by harness/firefox_import.py — hits copied from the saved score, unverified.\n"
