@@ -203,11 +203,55 @@ describe('segmentNotes: a slurred note that sits on a rounding boundary', () => 
 		expect(detect(locked).map((n) => n.midi)).toEqual([63, 49, 53]);
 	});
 
-	it('leaves a run that already holds one MIDI for three frames to the pitch-change rule', () => {
-		// 62 · 62 · 62 · 61 · 61: the D holds, so the split is the old rule's
-		// and the note's semitone is the vote's, as before.
+	it('settles a short run though three of its frames in a row round alike', () => {
+		// 62 · 62 · 62 · 61 · 61, all within 0.15 st of the line. Until 2026-12-19
+		// three in a row on one MIDI left the run to the pitch-change rule and
+		// this read 63 · 62 · 53. Inside a run that never leaves the band the
+		// three are rounding, not a pitch held.
 		const notes = detect(line([...eb, 61.56, 61.55, 61.52, 61.44, 61.40, ...f]));
-		expect(notes.map((n) => n.midi)).toEqual([63, 62, 53]);
+		expect(notes.map((n) => n.midi)).toEqual([63, 61, 53]);
+	});
+
+	/**
+	 * 2026-12-19 Sharp 9 Flat 9 Dom, the C between a D and a B: about 120 ms,
+	 * C + 38 cents in the samples, 60.39–60.58 on every frame at every frame
+	 * phase. Saved as a C# (61 − 45 cents) from its fifth frame, its first four
+	 * left in the D, and the take lost the C.
+	 */
+	describe('a short note on the line, three of its frames rounding alike', () => {
+		const d = Array.from({ length: 12 }, () => 62.15);
+		const b = Array.from({ length: 8 }, () => 59.1);
+
+		it('is one note from its first frame on the line (the saved take: a C# from the fifth)', () => {
+			const c = [60.92, 60.57, 60.48, 60.42, 60.51, 60.55, 60.58, 60.2];
+			expect(c.map(Math.round)).toEqual([61, 61, 60, 60, 61, 61, 61, 60]);
+			const notes = detect(line([...d, ...c, ...b]));
+			expect(notes.map((n) => n.midi)).toEqual([62, 60, 59]);
+			expect(notes[1].onsetTime).toBeCloseTo(13 / 60);
+			// The measured pitch is kept: about half a semitone over the C.
+			expect(notes[1].cents).toBeGreaterThanOrEqual(40);
+		});
+
+		it('is one note, not a C and then a C# (another frame phase of the same take)', () => {
+			const c = [60.8, 60.49, 60.44, 60.41, 60.55, 60.56, 60.58, 59.91];
+			expect(c.map(Math.round)).toEqual([61, 60, 60, 60, 61, 61, 61, 60]);
+			expect(detect(line([...d, ...c, ...b])).map((n) => n.midi)).toEqual([62, 60, 59]);
+		});
+
+		it('takes the far side from below as well', () => {
+			const a = Array.from({ length: 12 }, () => 57.1);
+			const c = [60.42, 60.44, 60.45, 60.51, 60.44, 60.42];
+			expect(c.map(Math.round)).toEqual([60, 60, 60, 61, 60, 60]);
+			expect(detect(line([...a, ...c, ...f])).map((n) => n.midi)).toEqual([57, 61, 53]);
+		});
+
+		it('leaves a note that stays on the line 0.15 s or more to its frames\' vote', () => {
+			// The far side is the answer while every frame still holds the note
+			// before; a note that outlasts the window by this much does not.
+			const a = Array.from({ length: 12 }, () => 57.1);
+			const c = [60.42, 60.44, 60.45, 60.51, 60.44, 60.42, 60.45, 60.44, 60.43, 60.45, 60.44, 60.42];
+			expect(detect(line([...a, ...c, ...f])).map((n) => n.midi)).toEqual([57, 60, 53]);
+		});
 	});
 });
 

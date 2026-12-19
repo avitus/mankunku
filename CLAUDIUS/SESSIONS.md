@@ -7000,3 +7000,20 @@ Andy flagged a tenor take: "the recording started too late to catch the first tw
 - **Considered and dropped.** Stopping the call's notes at the handoff would keep the capture clean and cut a quarter note on beat 4 in half, or an eighth on the and of 4 to nothing.
 - **Not verified.** The call's tail through a real speaker. The scoring test puts that note in front of a take by hand.
 - **Harness trap.** `playPhrase` has a one-bar lead-in, and `scheduleNextPhrase` skips a bar when under a beat remains; my first two test timings were wrong for those reasons, not the code.
+
+## 2026-12-18 — Sharp 9 Flat 9 Dom again: a note the line dips to and comes back from (export dated 12-19 UTC)
+
+Andy sent a lick-practice take (5 of 9, 0.626) and asked whether it was scored wrong.
+
+- **Answer.** Yes. All nine notes are in the recording. A C and a D were marked missed and the third C was called C#.
+- **Reproduced by phase.** Five frame phases read 6, 2, 5, 5, 6 of 9. Phase 294 is the saved result to the note.
+- **The Cs in the samples.** C + 61, + 51, + 38 cents (20 ms windows), 6–9 dB under the Ds. The same half-fingered ghost as in September.
+- **Fault 1, the dips.** The first two Cs are 100 ms V shapes between Ds. Two or three sliding confident frames, a few weak ones, no plateau. The hold-span rule called three of them a crossing; the ghost pass wanted a plateau. The Ds joined.
+- **Fix 1.** `findNeighbourDips`: between two stretches of one note, three frames in a row off the note on one side are a neighbour tone. Survey first: 81 recordings × 5 phases, runs of three or more only on this lick's Cs (both takes); every other candidate is two frames.
+- **Fault 2, the third C.** 60.39–60.58 on every frame. `settleBoundaryRuns` stepped aside because three frames in a row rounded alike.
+- **Fix 2.** A streak wholly inside a run shorter than 0.15 s is rounding. A streak that runs past the run's ends still counts.
+- **Result.** 7 of 9 at all five phases, 0.842–0.848. The first two Cs still score as wrong notes: frames 60.8–61.1, samples C + 61 and + 51. Andy's September rule.
+- **Suite.** Two tests moved. The sweep's September entry improved (first ghost read at 294 and 588). The release-tail margin test met a backing F#3 at the end of the take, 0.58 s after the horn; the app's bleed filter had removed it, and the test now names it.
+- **Archive.** Ran old and new side by side in the sandbox with `vi.mock` swapping the segmenter. 285 takes × 5 phases: one replay changes, another take of this lick, 4 corrections to 1.
+- **Changed a pin.** The unit test for the old `!held` condition (62 · 62 · 62 · 61 · 61) now expects 63 · 61 · 53.
+- **Seen, left.** The last G#'s release: three frames at 208 Hz, two flagged octave-up, folded to a G#2 that runs 0.6 s as the segment's last piece. Uncharged.

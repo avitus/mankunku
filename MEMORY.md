@@ -769,3 +769,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Fix.** `findGhostPlateaus`: longest first, then the frames before and after it, none sharing a frame. A refused plateau is refused whole.
 - **Result.** Only this take changes; 5 of 5 at all five phases (D4 ghost at three, D3 note at two). Live frames, so Lick Practice has it. Archive 6396 → 6397.
 - **Keep every take of this lick.** Two takes, two different lost notes.
+
+## Neighbour dips; a boundary run whose frames round alike (2026-12-18, export dated 12-19)
+
+- **Take.** 2026-12-19 Sharp 9 Flat 9 Dom (lick practice, concert E, 148 BPM), saved 5 of 9. 6, 2, 5, 5, 6 of 9 by frame phase.
+- **Dips.** Ghosted Cs between Ds are 100 ms V shapes: no plateau, no three frames that hold. `findNeighbourDips` (inside `findGhostNotes`): between two stretches of ONE note, three frames in a row off it on one side, median ≥ 0.75 st away.
+- **Boundary.** `settleBoundaryRuns` no longer steps aside for a three-in-a-row streak wholly inside a run shorter than 0.15 s.
+- **Result.** 7 of 9 at every phase. The first two Cs are still wrong notes (C + 61, C + 51 in the samples; frames read C#). September rule stands.
+- **Survey.** 81 recordings × 5 phases: three-frame dips only on this lick's Cs. Archive 6440 → 6437 on my 285-take selection, one replay changed.
+- **Before reusing a rule, ask what its reason covers.** The hold span is about crossings; the plateau is about glides between two notes.
+- **Open.** Release frames of the last G# flagged octave-up and folded to a 0.6 s G#2 (uncharged).

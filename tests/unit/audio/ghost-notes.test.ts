@@ -112,7 +112,10 @@ describe('findGhostNotes', () => {
 	});
 
 	it('needs the plateau frames to agree on a pitch', () => {
-		const readings = [...held(62, 0, 0.3), ...held(62, 0.45, 0.8)];
+		// Between two different notes: frames that jump about are the way from
+		// one to the other. (Between two stretches of ONE note they are a
+		// neighbour tone; see the block at the end.)
+		const readings = [...held(62, 0, 0.3), ...held(57, 0.45, 0.8)];
 		expect(findGhostNotes(readings, weak([60.0, 60.9, 59.9, 60.8], 0.33))).toEqual([]);
 	});
 
@@ -176,10 +179,11 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 	 * was "too near the note before", and the C was lost.
 	 */
 	it('counts a lone confident frame inside the hole as one of the ghost\'s frames', () => {
-		const readings = [
+		/** The take's frames around the hole, with `after` as the note that follows it. */
+		const around = (after: number) => [
 			...held(62, 0, 0.3),
 			confident(60.5, 0.35),
-			...held(62, 0.5, 0.8)
+			...held(after, 0.5, 0.8)
 		];
 		// The take's own frames: one dropped after the first, and the last
 		// already on its way up to the D. Without the confident frame no three
@@ -189,6 +193,9 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 			...weak([60.27], 0.35 + HOP),
 			...weak([60.66, 60.68, 61.07], 0.35 + 3 * HOP)
 		];
+		// An E after the hole keeps this on the plateau rule. The take's hole
+		// lies between two Ds, and there the dip itself is read (below).
+		const readings = around(64);
 		expect(findGhostNotes(readings.filter((r) => r.time !== 0.35), frames)).toEqual([]);
 		const ghosts = findGhostNotes(readings, frames);
 		expect(ghosts).toHaveLength(1);
@@ -196,6 +203,14 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 		// From its own first frame, the confident one.
 		expect(ghosts[0].onsetTime).toBeCloseTo(0.35, 5);
 		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(0.5, 5);
+		// Between two Ds, as on the take, the plateau rule gives the same ghost
+		// with the frame; without it the frames are a dip from the D and back
+		// (`findNeighbourDips`, 2026-12-19), a ghost from the first of them.
+		expect(findGhostNotes(around(62), frames)).toEqual(ghosts);
+		const dip = findGhostNotes(around(62).filter((r) => r.time !== 0.35), frames);
+		expect(dip).toHaveLength(1);
+		expect(dip[0].midi).toBe(61);
+		expect(dip[0].onsetTime).toBeCloseTo(0.35 - HOP, 5);
 	});
 
 	/**
@@ -376,6 +391,132 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 		it('and a burst longer than a warmup window', () => {
 			expect(findGhostNotes(opening([48, 48, 48, 60, 48, 60]), plateau)).toEqual([]);
 		});
+	});
+});
+
+/**
+ * 2026-12-19 Sharp 9 Flat 9 Dom (lick practice, tenor, 148 BPM): D C D C D C
+ * B A G# with the off-beat Cs ghosted. The first two Cs are about 100 ms from
+ * leaving the D to being back on it, as long as the analyser window, so every
+ * frame of them also holds a D. They read as a V: a few weak frames going
+ * down, two to four frames at 60.7–61.4, the climb back. A V has no plateau
+ * and holds no pitch for three frames, so neither the ghost pass nor the
+ * pitch-change rule took it, the Ds joined across it, and the take saved 5
+ * of 9 (2 of 9 at another frame phase).
+ *
+ * A plateau is what tells a ghost from the glide between two notes. Between
+ * two stretches of ONE note there is no glide to mistake it for.
+ */
+describe('findGhostNotes: a neighbour tone between two stretches of one note', () => {
+	/** Frame `k` of the stream, a sixtieth of a second each. */
+	const at = (k: number) => k * HOP;
+	/** A D from frame `from` to frame `to` (exclusive), as loud as the take's. */
+	const d = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => confident(62.1, at(from + k), 0.17));
+	/** The D coming back: its first frames still on the way up, on its own MIDI. */
+	const dReturning = (from: number) => [
+		confident(61.56, at(from), 0.08), confident(61.86, at(from + 1), 0.08), confident(61.95, at(from + 2), 0.1),
+		...d(from + 3, from + 20)
+	];
+	const segment = (readings: PitchReading[], frames: PitchReading[]) =>
+		segmentNotes(readings, [0], at(46), undefined, undefined, undefined, [0], undefined, undefined, frames);
+
+	// The first C at frame phase zero: one weak frame on the doubled period,
+	// then two confident ones, with a frame dropped either side of the weak one.
+	const phaseZero = {
+		readings: [...d(0, 18), confident(60.97, at(23), 0.067), confident(61.21, at(24), 0.067), ...dReturning(25)],
+		frames: [...weak([61.98, 61.81], at(18), 0.12), ...weak([48.45], at(21), 0.084, 0.73)]
+	};
+
+	it('is a note from three frames in a row off the note on one side, though no two of them agree', () => {
+		const ghosts = findGhostNotes(phaseZero.readings, phaseZero.frames);
+		expect(ghosts).toHaveLength(1);
+		// 60.45 (the weak frame, folded into the register) · 60.97 · 61.21.
+		expect(ghosts[0].midi).toBe(61);
+		expect(ghosts[0].cents).toBe(-3);
+		expect(ghosts[0].ghost).toBe(true);
+		// From its first frame to the D's first frame back.
+		expect(ghosts[0].onsetTime).toBeCloseTo(at(21), 5);
+		expect(ghosts[0].onsetTime + ghosts[0].duration).toBeCloseTo(at(25), 5);
+	});
+
+	it('splits the D around it', () => {
+		const notes = segment(phaseZero.readings, phaseZero.frames);
+		expect(notes.map((n) => n.midi)).toEqual([62, 61, 62]);
+		expect(notes[1].ghost).toBe(true);
+	});
+
+	it('is nothing from two frames: every other such place in the corpus is two', () => {
+		expect(findGhostNotes(phaseZero.readings, phaseZero.frames.slice(0, 2))).toEqual([]);
+		expect(segment(phaseZero.readings, phaseZero.frames.slice(0, 2)).map((n) => n.midi)).toEqual([62]);
+	});
+
+	it('reads three confident frames that slide too far to be a pitch held', () => {
+		// The second C at phase 147: 60.82 · 60.92 · 61.28, 0.46 st in three
+		// frames, "a pitch passing through" to the pitch-change rule.
+		const readings = [
+			...d(0, 18),
+			confident(60.82, at(22), 0.08), confident(60.92, at(23), 0.08), confident(61.28, at(24), 0.08),
+			...dReturning(25)
+		];
+		const frames = [...weak([61.97, 61.71], at(18), 0.12), ...weak([48.49, 60.87], at(20), 0.09)];
+		expect(segment(readings, []).map((n) => n.midi)).toEqual([62]);
+		const ghosts = findGhostNotes(readings, frames);
+		expect(ghosts).toHaveLength(1);
+		expect(ghosts[0].midi).toBe(61);
+		expect(ghosts[0].onsetTime).toBeCloseTo(at(20), 5);
+		expect(segment(readings, frames).map((n) => n.midi)).toEqual([62, 61, 62]);
+	});
+
+	it('leaves three confident frames that hold a pitch to the pitch-change rule', () => {
+		// The first C at phase 294: 60.98 · 61.05 · 61.34. A note already.
+		const readings = [
+			...d(0, 18),
+			confident(60.98, at(22), 0.07), confident(61.05, at(23), 0.07), confident(61.34, at(24), 0.07),
+			...dReturning(25)
+		];
+		const frames = weak([61.93, 61.45, 61.0], at(19), 0.1);
+		expect(findGhostNotes(readings, frames)).toEqual([]);
+		const notes = segment(readings, frames);
+		expect(notes.map((n) => n.midi)).toEqual([62, 61, 62]);
+		expect(notes[1].ghost).toBeUndefined();
+	});
+
+	it('asks the frames to stay off the note: one that rounds to it ends the run', () => {
+		const frames = [...weak([60.9], at(19), 0.09), ...weak([61.7], at(20), 0.09), ...weak([60.9, 61.0], at(21), 0.09)];
+		expect(findGhostNotes([...d(0, 18), ...d(25, 45)], frames)).toEqual([]);
+	});
+
+	it('asks them to be on one side of it', () => {
+		const frames = weak([60.9, 63.2, 60.9, 63.1], at(19), 0.09);
+		expect(findGhostNotes([...d(0, 18), ...d(25, 45)], frames)).toEqual([]);
+	});
+
+	it('asks them to be three quarters of a semitone off it by their median: a sag and back is the note', () => {
+		const frames = weak([61.45, 61.4, 61.4, 61.45], at(19), 0.09);
+		expect(findGhostNotes([...d(0, 18), ...d(25, 45)], frames)).toEqual([]);
+	});
+
+	it('asks the same note either side: between two notes the frames are the way from one to the other', () => {
+		const b = Array.from({ length: 20 }, (_, k) => confident(59.1, at(25 + k), 0.1));
+		expect(findGhostNotes([...d(0, 18), ...b], phaseZero.frames.concat(weak([60.97, 61.21], at(22), 0.07)))).toEqual([]);
+	});
+
+	it('is not the note read on its third harmonic', () => {
+		// 62.1 + 19.02: folded by octaves it is a fifth over the D.
+		expect(findGhostNotes([...d(0, 18), ...d(25, 45)], weak([81.1, 81.12, 81.15], at(20), 0.09))).toEqual([]);
+	});
+
+	it('is not a ring 20 dB under the notes', () => {
+		expect(findGhostNotes([...d(0, 18), ...d(25, 45)], weak([60.9, 61.0, 61.1], at(20), 0.01))).toEqual([]);
+	});
+
+	it('steps aside where the plateau rule already found the ghost', () => {
+		// A plateau inside a longer dip: one ghost, the plateau's.
+		const frames = weak([61.3, 60.3, 60.35, 60.25, 61.2], at(19), 0.09);
+		const ghosts = findGhostNotes([...d(0, 18), ...d(25, 45)], frames);
+		expect(ghosts).toHaveLength(1);
+		expect(ghosts[0].midi).toBe(60);
+		expect(ghosts[0].onsetTime).toBeCloseTo(at(20), 5);
 	});
 });
 

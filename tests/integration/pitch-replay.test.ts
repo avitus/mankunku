@@ -3699,6 +3699,8 @@ describe('pitch replay regression: ghost notes appear only where they were playe
 	const EXPECTED_GHOSTS: Record<string, number> = {
 		'2026-09-16-sharp-9-flat-9-dom.wav': 3,
 		'2026-10-30-pent-turn-syncopated.wav': 1,
+		// The two Cs that dip from a D and return to it; the third is a note.
+		'2026-12-19-sharp-9-flat-9-dom.wav': 2,
 		// The soft D3 behind the dying Bb, at this frame phase two confident frames.
 		'2026-12-18-honeysuckle-rose.wav': 1
 	};
@@ -6253,6 +6255,181 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
 			const { score: result } = await closePath(skip, { onsets: false });
 			expect(result, `phase ${skip}`).toMatchObject({ notesHit: 5, extrasCharged: 0 });
 		}
+	});
+});
+
+/**
+ * "Sharp 9 Flat 9 Dom" (a user lick), Deep Practice, concert E on Bb tenor,
+ * 148 BPM, swing 0.64, backing on (2026-12-19 export, played 2026-12-18).
+ * Continuous mode, so any octave of the right note counts.
+ *
+ * D C D C D C B A as eighths, then G#: the lick of the 2026-09-16 take above,
+ * with the three off-beat Cs ghosted again. Saved 5 of 9 (0.626 "fair"): D ·
+ * C# (46 ms) · D (0.74 s) · C# · B · A · G#, with the second C and the third
+ * D missed and the other two Cs scored as wrong notes.
+ *
+ * All nine notes are in the recording. In 20 ms windows the Cs sit at 271 Hz
+ * (C + 61 cents, 0.47–0.52 s), 269 Hz (C + 51, 0.875–0.93 s) and 267 Hz
+ * (C + 38, 1.225–1.32 s): half-fingered, 6–9 dB under the Ds. The first two
+ * are about 100 ms from leaving the D to being back on it, as long as the
+ * 93 ms analyser window, so every frame of them also holds a D and they read
+ * as a V: two to four frames at 60.7–61.4 behind a hole of weak ones, then
+ * the climb back. Where the analysis frames fell decided the rest. The same
+ * recording at five frame phases read 6, 2, 5, 5 and 6 of 9; the third
+ * (294 samples in) is the saved result to the note.
+ *
+ * Two faults.
+ *
+ * The dips. Three confident frames of a dip that slid more than
+ * PITCH_HOLD_SPAN (60.86 · 60.92 · 61.34 live, on the second C) are "a pitch
+ * passing through" to the pitch-change rule, and two are not a note at all;
+ * the ghost pass asks a plateau, and a V has none. So the Ds either side
+ * joined across the dip: a 0.74 s D saved, a 1.08 s one at phase 147. But a
+ * pitch that leaves a note and comes back to the SAME note passed through
+ * nothing. `findNeighbourDips`: in a hole between two stretches of one note,
+ * three frames in a row (weak, or confident and never held) that sit off the
+ * note on one side are a neighbour tone at their median. Both corpora at five
+ * phases hold such a run in two takes, this one and the 2026-09-16 one, on
+ * the same Cs; every other candidate is two frames.
+ *
+ * The third C. It runs on to a B, so it is long enough to read: 60.39–60.58
+ * on every frame at every phase, within 0.1 st of the C/C# rounding line.
+ * Rounded frame by frame that is 61 · 61 · 60 · 60 · 61 · 61 · 61 · 60, and
+ * the three 61s in a row stood as a C# with the frames before them left in
+ * the D. `settleBoundaryRuns` already gives such a run one MIDI, the one
+ * farther from the note it left, but stepped aside when three of its frames
+ * in a row rounded alike. Inside a run that is all within 0.15 st of the line
+ * that is rounding, not a pitch held.
+ *
+ * What the fix cannot change: the first two Cs still score as wrong notes.
+ * Their frames read 60.8–61.1 and the samples say C + 61 and C + 51 cents, so
+ * the nearest semitone is C# for one and a coin toss for the other, and a
+ * ghost gets no pitch allowance (Andy, 2026-09-16). 7 of 9 at every phase,
+ * 0.842–0.848.
+ *
+ * Lick practice scores its live readings and the export keeps only their
+ * time, pitch and level, so the saved-readings path shows the saved score and
+ * the fix is held on the recording.
+ */
+describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs that dip from a D and return to it (concert E, lick practice, 2026-12-19)', () => {
+	const fixture = 'recordings/2026-12-19-sharp-9-flat-9-dom';
+	const take = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = take.context;
+	const tenor = INSTRUMENTS['tenor-sax'];
+	const ANALYSER_WINDOW = 4096 / 44100;
+	const PHASES = [0, 147, 294, 441, 588];
+	const phrase: Phrase = {
+		id: take.context.phraseId,
+		name: take.context.phraseName,
+		timeSignature: [4, 4],
+		key: take.context.concertKey,
+		// The export of a lick-practice take names no phrase; the saved score's rows hold its notes.
+		notes: take.scoring.savedScore.noteResults.filter((r: { extra?: boolean }) => !r.extra).map((r: { expected: Phrase['notes'][number] }) => r.expected),
+		harmony: [],
+		difficulty: { level: 30, pitchComplexity: 30, rhythmComplexity: 20, lengthBars: 2 },
+		category: 'ii-V-I-major',
+		tags: [],
+		source: 'user'
+	};
+	/** Score the detected notes with the take's own lick-practice settings. */
+	const score = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
+	}).chosen;
+
+	/** The lick-practice close path over the recording, its first frame `skip` samples in. */
+	async function closePath(skip: number) {
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const raw = await replayFromAudioBuffer(
+			makeFakeAudioBuffer(wav.channel.subarray(skip), wav.sampleRate),
+			{ lockBands: harmonicLockBandsFor(tenor) }
+		);
+		const by = skip / wav.sampleRate + ANALYSER_WINDOW;
+		/** Move a frame onto the capture clock, stamped at its window end as the live detector stamps it. */
+		const restamp = (r: PitchReading): PitchReading => ({
+			...r,
+			time: r.time + by,
+			...(r.shapeBreakAt !== undefined ? { shapeBreakAt: r.shapeBreakAt - ANALYSER_WINDOW } : {}),
+			...(r.brightnessLiftAt !== undefined ? { brightnessLiftAt: r.brightnessLiftAt - ANALYSER_WINDOW } : {})
+		});
+		const readings = raw.readings.map(restamp);
+		const weak = raw.weakReadings.map(restamp);
+		const { detected } = segmentPerformance({
+			readings,
+			duration: durationThroughLastReading(readings),
+			workletOnsets: raw.onsets.map((t) => t + skip / wav.sampleRate),
+			bleedOnsets: backingBleedOnsets,
+			weakReadings: weak,
+			instrument: tenor
+		});
+		return { detected, readings, weak };
+	}
+	/** The line: what was detected up to the end of the G#, the tail of the recording left out. */
+	const line = (detected: DetectedNote[]) => detected.filter((n) => n.onsetTime < 2.4);
+
+	it('was saved 5 of 9: a C and a D missed, two Cs read as C#', () => {
+		expect(take.context.source).toBe('lick-practice');
+		expect(phrase.notes.map((n) => n.pitch)).toEqual([62, 60, 62, 60, 62, 60, 59, 57, 56]);
+		const saved: DetectedNote[] = take.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([62, 61, 62, 61, 59, 57, 56, 44]);
+		// The D that swallowed the second C and the D after it.
+		expect(saved[2].duration).toBeGreaterThan(0.7);
+		// The third C, voted C# from frames that averaged 60.55.
+		expect(saved[3].cents).toBe(-45);
+		const rows = take.scoring.savedScore.noteResults.filter((r: { extra?: boolean }) => !r.extra);
+		expect(rows.map((r: { missed: boolean }) => r.missed)).toEqual([false, false, false, true, true, false, false, false, false]);
+		expect(take.scoring.savedScore.notesHit).toBe(5);
+		expect(take.scoring.savedScore.overall).toBeCloseTo(0.626, 3);
+	});
+
+	it('the live frames of the second C slid 0.48 st in three frames, and the third C sat on the rounding line', () => {
+		// [time, pitch, level], all the export keeps of a lick-practice take's frames.
+		const live: [number, number, number][] = take.captureTiming.liveReadings;
+		const second = live.filter(([t]) => t > 0.94 && t < 0.99).map(([, pitch]) => pitch);
+		expect(second.map(Math.round)).toEqual([61, 61, 61]);
+		expect(Math.max(...second) - Math.min(...second)).toBeGreaterThan(0.4);
+		const third = live.filter(([t]) => t > 1.27 && t < 1.37).map(([, pitch]) => pitch);
+		expect(third.map(Math.round)).toEqual([61, 60, 60, 61, 61, 61]);
+		for (const pitch of third) expect(Math.abs(pitch - 60.5)).toBeLessThan(0.1);
+	});
+
+	it.each(PHASES)('the third C reads within 0.15 st of the rounding line on six frames or more, the first frame %i samples in', async (skip) => {
+		const { readings } = await closePath(skip);
+		const c = readings.filter((r) => r.time > 1.27 && r.time < 1.4 && Math.abs(r.midiFloat - 60.5) <= 0.15);
+		expect(c.length).toBeGreaterThanOrEqual(6);
+		expect(new Set(c.map((r) => r.midi))).toEqual(new Set([60, 61]));
+	});
+
+	it.each(PHASES)('reads all nine notes with the first frame %i samples in (before: 6, 2, 5, 5 and 6 of 9)', async (skip) => {
+		const { detected } = await closePath(skip);
+		expect(line(detected).map((n) => n.midi % 12)).toEqual([2, 1, 2, 1, 2, 0, 11, 9, 8]);
+		const result = score(detected);
+		const rows = result.noteResults.filter((r) => !r.extra);
+		for (const row of rows) expect(row.missed).toBe(false);
+		// The first two Cs as measured, a semitone sharp by their frames; the third a C.
+		expect(rows.filter((r) => r.expected.pitch === 60).map((r) => r.pitchScore)).toEqual([0, 0, 1]);
+		expect(result.notesHit).toBe(7);
+		expect(result.extrasCharged).toBe(0);
+		// Measured 0.842–0.848 across the five phases.
+		expect(result.overall).toBeGreaterThan(0.8);
+		expect(result.grade).toBe('good');
+	});
+
+	it.each(PHASES)('no D runs through a C\'s time, the first frame %i samples in (saved: 0.74 s; at phase 147: 1.08 s)', async (skip) => {
+		const { detected } = await closePath(skip);
+		for (const d of line(detected).filter((n) => n.midi === 62)) expect(d.duration).toBeLessThan(0.45);
+	});
+
+	it('the third C is one note from its first frame on the line, not a C# from its fifth', async () => {
+		// Phase 294 is the saved take: 61 · 61 · 60 · 60 · 61 · 61 · 61 · 60, a C# at 1.333 s.
+		const { detected, readings } = await closePath(294);
+		const c = line(detected)[5];
+		expect(c.midi).toBe(60);
+		expect(c.ghost).toBeUndefined();
+		const first = readings.find((r) => r.time > 1.27 && Math.abs(r.midiFloat - 60.5) <= 0.15)!;
+		expect(c.onsetTime).toBeCloseTo(first.time, 5);
+		// Kept as measured: 45–55 cents over the C.
+		expect(c.cents).toBeGreaterThanOrEqual(40);
+		expect(c.cents).toBeLessThanOrEqual(60);
 	});
 });
 

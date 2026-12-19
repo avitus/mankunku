@@ -104,13 +104,13 @@ const KNOWN: Record<string, Readings> = {
 		0: '65 62 60 57 55 53 53 53',
 		588: '65 62 60 55 53 53 53'
 	},
-	// Three ghosted notes, each about 50 ms of agreeing frames. The second is read at every phase since 2026-12-17. The first has two agreeing frames at 294 and 588, where a third reads the note two octaves down, under the detector's floor, or has no pick; the third has two at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
+	// Three ghosted notes, each about 50 ms of agreeing frames. The first two, between Ds, are read at every phase: the second since 2026-12-17, the first since 2026-12-19, as a dip from the D and back (`findNeighbourDips`). Until then it was lost at 294 and 588, where two of its frames agree and a third reads the note two octaves down, under the detector's floor, or has no pick. The third, before the B, has two agreeing frames at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
 	'2026-09-16-sharp-9-flat-9-dom': {
 		0: '62 61 62 61 62 60 59 57 56 | 7 of 9, 0 charged',
 		147: '62 61 62 61 62 62 61 59 57 56 | 6 of 9, 0 charged',
-		294: '62 62 61 62 59 57 56 | 6 of 9, 0 charged',
+		294: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
 		441: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
-		588: '62 62 61 62 59 57 56 | 6 of 9, 0 charged'
+		588: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged'
 	},
 	// A 59 is added at 294 and 588, and the vote across phases (2026-12-18) leaves it: the note is cut there in the frames themselves, not by a re-articulation onset. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.)
 	'2026-10-03-honeysuckle-rose-b': {

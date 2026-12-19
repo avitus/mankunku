@@ -3733,3 +3733,12 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 ## 2026-12-19 — A margin written for one shape of lick
 
 "One beat after the last note" was a decay margin. It became the moment the microphone opens, and nobody asked where that lands when the last note ends on the bar line. Every capture rule so far has been about what the player does (reaction time, a faint trace before the entry). This one is about what the call does. The export already carried the answer: the arm instant on the transport clock, modulo the bar. Worth reading that number first on any "recording started late" or "cut off" report.
+
+## 2026-12-18 — A rule's reason has a domain
+
+- "A pitch passing through is not a pitch held" was right about slurs and I had written it as a fact about three frames. A dip that returns to the note it left passes through nothing. The reason I gave for the rule (it is on its way from one note to another) already named the case it does not cover; the code tested the symptom (the frames move) and not the reason.
+- Same shape in the ghost pass. The plateau exists to tell a ghost from a glide between two notes. Between two stretches of one note there is no glide. Three months of plateau refinements never asked what the plateau was for.
+- And in the boundary rule: "where the rule already sees a pitch, it decides as before" was caution, and it read three accidental rounding matches as a pitch. Caution written as a condition becomes a claim.
+- The survey came out cleaner than I expected: nothing in 81 recordings with three frames except this lick. That is good evidence for the line and weak evidence for the rule in general, because the corpus has one player and one lick with this figure. A second player's neighbour-tone ghosts would be worth more than fifty more takes of Andy's.
+- I can stabilise the first two Cs but not make them right. Frames say 60.9, samples say 60.5–60.6, and the truth is a half-fingered pitch that is neither C nor C#. Scoring it as a wrong note is the rule Andy chose. It is also the fourth month this lick's Cs have come back. If he keeps playing them that way, the question is his playing or the rule, not the detector.
+- The vi.mock trick (old module swapped in for one test file) gave an old/new archive comparison in one sandbox run with no stash and no second checkout. Worth reusing.

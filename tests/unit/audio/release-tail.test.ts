@@ -189,9 +189,16 @@ describe('the ear-training corpus: where the line sits', () => {
 		});
 		const all = [...result.detected, ...result.releaseTail].sort((a, b) => a.onsetTime - b.onsetTime);
 		const evidence = tailEvidence(all, readings);
+		// Notes the take's own bleed filter removed when it was scored: the band,
+		// not a step anyone played. Its onsets are on the live clock, up to an
+		// analyser window after these.
+		const filtered: { midi: number; onsetTime: number }[] = json.bleedFilterLog?.filteredNotes ?? [];
+		const isBand = (n: DetectedNote) => filtered.some((f) => f.midi === n.midi && Math.abs(f.onsetTime - n.onsetTime) < 0.15);
 		return [{
 			name: name.replace('.json', ''),
-			steps: all.flatMap((n, i) => evidence[i] ? [{ note: n, dropped: result.releaseTail.includes(n), ...evidence[i]! }] : [])
+			steps: all.flatMap((n, i) => evidence[i]
+				? [{ note: n, dropped: result.releaseTail.includes(n), band: isBand(n), ...evidence[i]! }]
+				: [])
 		}];
 	});
 
@@ -211,8 +218,20 @@ describe('the ear-training corpus: where the line sits', () => {
 		]);
 	});
 
+	it('one kept step is the band after the horn had stopped, outside the window the rule looks in', () => {
+		// 2026-12-19 Sharp 9 Flat 9 Dom: an F#3 of the backing at −45 dBFS, 0.58 s
+		// after the horn's last frame, 14.4 dB under the note before it. The
+		// app's bleed filter removed it when the take was scored. Past the
+		// window, so this rule has nothing to say about it, and it is no step
+		// the line below is drawn against.
+		const band = takes.flatMap((t) => t.steps.filter((s) => s.band && !s.dropped).map((s) => ({ name: `${t.name} ${s.note.midi}`, ...s })));
+		expect(band.map((s) => s.name)).toEqual(['2026-12-19-sharp-9-flat-9-dom 54']);
+		expect(band[0].gapSeconds).toBeGreaterThan(TAIL_WINDOW_SECONDS);
+		expect(band[0].relativeDb).toBeCloseTo(-14.4, 1);
+	});
+
 	it('leaves at least 6 dB on each side of the line', () => {
-		const steps = takes.flatMap((t) => t.steps);
+		const steps = takes.flatMap((t) => t.steps).filter((s) => !s.band);
 		const played = steps.filter((s) => !s.dropped).map((s) => s.relativeDb);
 		const gone = steps.filter((s) => s.dropped).map((s) => s.relativeDb);
 		expect(gone).toHaveLength(3);
