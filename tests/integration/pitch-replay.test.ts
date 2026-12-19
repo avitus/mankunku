@@ -6307,6 +6307,15 @@ describe('pitch replay regression: Honeysuckle Rose — a slurred Db on the roun
  * ghost gets no pitch allowance (Andy, 2026-09-16). 7 of 9 at every phase,
  * 0.842–0.848.
  *
+ * A third thing, after the line and never charged: the saved notes end in a
+ * G#2, 0.6 s long. The last G#3 reads on its 416 Hz 2nd harmonic and folds
+ * onto G#3, rightly. Its last three or four frames read 208 Hz, the
+ * fundamental itself, and two or three of them are flagged as a lock as well
+ * (9–18 dB down, the band playing), so they were folded a second octave, and
+ * as the last piece of its segment the fragment ran to the next note. Frames
+ * that follow a folded lock, read the pitch it was folded onto, carry fewer
+ * flags and only fall are that note's release (`isLockRelease`).
+ *
  * Lick practice scores its live readings and the export keeps only their
  * time, pitch and level, so the saved-readings path shows the saved score and
  * the fix is held on the recording.
@@ -6417,6 +6426,18 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs that dip fr
 	it.each(PHASES)('no D runs through a C\'s time, the first frame %i samples in (saved: 0.74 s; at phase 147: 1.08 s)', async (skip) => {
 		const { detected } = await closePath(skip);
 		for (const d of line(detected).filter((n) => n.midi === 62)) expect(d.duration).toBeLessThan(0.45);
+	});
+
+	it.each(PHASES)('the last G# ends as a G#: no G#2 from its release, the first frame %i samples in (saved: a 0.6 s G#2)', async (skip) => {
+		const { detected, readings } = await closePath(skip);
+		// The evidence: after the frames on the 2nd harmonic, three or four on
+		// the fundamental itself, most of them flagged as a lock.
+		const release = readings.filter((r) => r.time > 2.5 && r.time < 2.65 && r.midi === 56);
+		expect(release.length).toBeGreaterThanOrEqual(3);
+		expect(release.filter((r) => r.octaveUp).length).toBeGreaterThanOrEqual(2);
+		for (const r of release) expect(Math.round(12 * Math.log2(r.frequency / 440) + 69)).toBe(56);
+		expect(detected.some((n) => n.midi === 44)).toBe(false);
+		expect(detected.filter((n) => n.midi === 56)).toHaveLength(1);
 	});
 
 	it('the third C is one note from its first frame on the line, not a C# from its fifth', async () => {

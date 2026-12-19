@@ -23,6 +23,7 @@ import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from './pitch-detector';
 import { OCTAVE_CONFIRM_FRAMES, WARMUP_FRAMES } from './pitch-frame';
 import { isTonguedNotch, type PitchStretch, type StretchNotch } from './level-notch';
+import { TAIL_RISE_DB } from './release-tail';
 import { median } from '$lib/util/median';
 
 /**
@@ -1325,9 +1326,60 @@ const OCTAVE_UP_LOCK: HarmonicLock = {
 	minFraction: OCTAVE_UP_LOCK_MIN_FRACTION
 };
 
+/** What a lock fold leaves for the frames that follow it: the pitch it folded onto, on how many flagged frames, and its last frame's time. */
+interface LockFold {
+	onto: number;
+	flagged: number;
+	lastTime: number;
+}
+
+/** The longest step between a folded lock's last frame and a release that continues it: `BOUNDARY_RUN_MAX_STEP`. */
+const LOCK_RELEASE_MAX_STEP = 0.05;
+
+/**
+ * Whether flagged frames on `midi` are the release of the note a lock was
+ * just folded onto, read on its fundamental, and so not a lock of their own.
+ *
+ * A flag means "fold from the pitch this frame reports", and the vote that
+ * acts on it (a strong majority of three frames or more) exists to outvote a
+ * transient. A release defeats it. The 2026-12-19 Sharp 9 Flat 9 Dom ends on a
+ * G#3 that reads on its 416 Hz 2nd harmonic and folds onto G#3, rightly. As
+ * it dies away its last three or four frames read 208 Hz, the fundamental
+ * itself, 9–18 dB under the note with the band playing, and two or three of
+ * them are flagged. They were folded a second octave, and the piece, the
+ * last of its segment, stood as a G#2 until the next note 0.6 s later (the
+ * octave respell would have put a sliver back; that long it is not one).
+ *
+ * The frames are that release when all of these hold:
+ *   - the piece just before them, no more than LOCK_RELEASE_MAX_STEP earlier,
+ *     was folded by this lock onto the pitch they report: the lock said where
+ *     the fundamental is, and these frames read it there;
+ *   - they hold fewer flagged frames than that piece did: the weaker
+ *     evidence gives way, so a long lock after a short one still folds;
+ *   - their level only falls, never more than TAIL_RISE_DB over their first
+ *     frame (the release-tail rule's test). A note coming in an octave under
+ *     the one before it, itself read on its 2nd harmonic, rises.
+ *
+ * Both corpora (81 recordings) at five frame phases: one lock is folded onto
+ * the pitch of flagged frames beside it, this G#, at every phase (3–4 frames
+ * with 2–3 flagged, after 13–14 with 11–12; level 0.012–0.034 against 0.092).
+ */
+function isLockRelease(frames: PitchReading[], midi: number, flagged: number, before: LockFold | null): boolean {
+	if (!before || before.onto !== midi || flagged >= before.flagged || frames.length === 0) return false;
+	if (frames[0].time - before.lastTime > LOCK_RELEASE_MAX_STEP) return false;
+	const first = frames[0].rms;
+	if (first === undefined || !(first > 0)) return false;
+	const ceiling = first * 10 ** (TAIL_RISE_DB / 20);
+	return frames.every((r) => r.rms !== undefined && r.rms <= ceiling);
+}
+
 /** The sub-segment fold both harmonic locks share; see `foldTwelfthUpLocks`. */
 function foldLockSubs(subs: SubSegment[], lock: HarmonicLock): SubSegment[] {
+	// The fold of the sub just before the one in hand, when the lock folded it.
+	let before: LockFold | null = null;
 	return subs.map((sub) => {
+		const previous = before;
+		before = null;
 		let confident = 0;
 		let flagged = 0;
 		for (const r of sub.readings) {
@@ -1337,7 +1389,9 @@ function foldLockSubs(subs: SubSegment[], lock: HarmonicLock): SubSegment[] {
 		}
 		if (confident < lock.minFrames) return sub;
 		if (flagged / confident < lock.minFraction) return sub;
+		if (isLockRelease(sub.readings, sub.primaryMidi, flagged, previous)) return sub;
 		const locked = sub.primaryMidi;
+		before = { onto: locked - lock.interval, flagged, lastTime: sub.readings[sub.readings.length - 1].time };
 		return {
 			...sub,
 			primaryMidi: locked - lock.interval,
@@ -1404,8 +1458,12 @@ function foldHarmonicLockRuns(readings: PitchReading[]): PitchReading[] {
  */
 function foldLockRuns(readings: PitchReading[], lock: HarmonicLock): PitchReading[] {
 	const out = readings.slice();
+	// The fold of the run just before the one in hand, when the lock folded it.
+	let before: LockFold | null = null;
 	let i = 0;
 	while (i < out.length) {
+		const previous = before;
+		before = null;
 		const midi = out[i].midi;
 		let j = i;
 		let confident = 0;
@@ -1427,7 +1485,10 @@ function foldLockRuns(readings: PitchReading[], lock: HarmonicLock): PitchReadin
 			j < out.length &&
 			out[i - 1].midi === fundamental &&
 			out[j].midi === fundamental;
-		if (voted || sandwiched) {
+		// A note's release, read on the fundamental its lock was folded onto,
+		// is not a second lock (`isLockRelease`).
+		if ((voted && !isLockRelease(out.slice(i, j), midi, flagged, previous)) || sandwiched) {
+			before = { onto: fundamental, flagged, lastTime: out[j - 1].time };
 			for (let k = i; k < j; k++) {
 				out[k] = { ...out[k], midi: midi - lock.interval, midiFloat: out[k].midiFloat - lock.interval };
 			}

@@ -778,4 +778,5 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Result.** 7 of 9 at every phase. The first two Cs are still wrong notes (C + 61, C + 51 in the samples; frames read C#). September rule stands.
 - **Survey.** 81 recordings × 5 phases: three-frame dips only on this lick's Cs. Archive 6440 → 6437 on my 285-take selection, one replay changed.
 - **Before reusing a rule, ask what its reason covers.** The hold span is about crossings; the plateau is about glides between two notes.
-- **Open.** Release frames of the last G# flagged octave-up and folded to a 0.6 s G#2 (uncharged).
+- **Release folded twice (fixed the same day).** The last G#'s final frames read its true fundamental, were flagged, and folded a second octave into a 0.6 s G#2. `isLockRelease` in `foldLockSubs` and `foldLockRuns`: after a folded piece, on the pitch it was folded onto, fewer flags, only falling.
+- **A segment's last piece runs to the next note.** That span, not the frames, is why the octave respell missed it. Same cause as the release-tail G3s.

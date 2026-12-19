@@ -3742,3 +3742,10 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The survey came out cleaner than I expected: nothing in 81 recordings with three frames except this lick. That is good evidence for the line and weak evidence for the rule in general, because the corpus has one player and one lick with this figure. A second player's neighbour-tone ghosts would be worth more than fifty more takes of Andy's.
 - I can stabilise the first two Cs but not make them right. Frames say 60.9, samples say 60.5–60.6, and the truth is a half-fingered pitch that is neither C nor C#. Scoring it as a wrong note is the rule Andy chose. It is also the fourth month this lick's Cs have come back. If he keeps playing them that way, the question is his playing or the rule, not the detector.
 - The vi.mock trick (old module swapped in for one test file) gave an old/new archive comparison in one sandbox run with no stash and no second checkout. Worth reusing.
+
+## 2026-12-18 — A cleanup rule hid the fault from my test
+
+- The synthetic release passed before the fix because another rule (the octave respell) cleaned it up when the piece was short. The real piece was long only because a segment's last piece runs to the next note. Third time this month that span has made a few frames into a long note (the release-tail G3s, Root Frame's fragment, this). Every duration test in the segmenter that reads `end - start` on a last piece is reading the silence after it.
+- I did not fix that here. One rule that measured pieces by their frames everywhere would retire several special cases, and would move a lot of pinned behaviour. Worth proposing as its own piece of work with the archive in hand, not slipping in behind a take.
+- A majority vote over three frames is two frames. The vote's minimum was chosen to outvote an attack. A release is the other end of the note and nobody asked the same question there.
+

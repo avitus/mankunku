@@ -7017,3 +7017,14 @@ Andy sent a lick-practice take (5 of 9, 0.626) and asked whether it was scored w
 - **Archive.** Ran old and new side by side in the sandbox with `vi.mock` swapping the segmenter. 285 takes × 5 phases: one replay changes, another take of this lick, 4 corrections to 1.
 - **Changed a pin.** The unit test for the old `!held` condition (62 · 62 · 62 · 61 · 61) now expects 63 · 61 · 53.
 - **Seen, left.** The last G#'s release: three frames at 208 Hz, two flagged octave-up, folded to a G#2 that runs 0.6 s as the segment's last piece. Uncharged.
+
+## 2026-12-18 — The same take: its last note's release folded twice
+
+Andy said to fix the low G# the detector added after the last note.
+
+- **Probe first.** A temporary log in `foldLockSubs` over both corpora at five phases: one lock is folded onto the pitch of flagged frames beside it, this G#, every phase. 3–4 frames with 2–3 flagged, after 13–14 with 11–12.
+- **Mechanism.** The G#3 reads 416 Hz and folds, rightly. Its last frames read 208 Hz, the true fundamental, and most are flagged on the fading release. A majority of three frames folds. As the segment's last piece it ran 0.6 s, too long for the octave respell that would have put a sliver back.
+- **Fix.** `isLockRelease`, in the sub fold and the stream fold: frames that follow a folded piece, report the pitch it was folded onto, carry fewer flags and only fall are the release.
+- **My first unit test passed before the fix.** Cut at its last frame the piece is a sliver and the respell rescues it. The test had to run the segment on 0.6 s, as the take does.
+- **Considered and not done.** Measuring a last piece by its own frames in the respell. Broader, and the stream fold would still have been wrong.
+- **Margin test.** The backing F#3 is now measured against the real G#: 26.1 dB under, where it read 14.4 against the phantom.

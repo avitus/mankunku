@@ -220,14 +220,15 @@ describe('the ear-training corpus: where the line sits', () => {
 
 	it('one kept step is the band after the horn had stopped, outside the window the rule looks in', () => {
 		// 2026-12-19 Sharp 9 Flat 9 Dom: an F#3 of the backing at −45 dBFS, 0.58 s
-		// after the horn's last frame, 14.4 dB under the note before it. The
-		// app's bleed filter removed it when the take was scored. Past the
-		// window, so this rule has nothing to say about it, and it is no step
-		// the line below is drawn against.
+		// after the horn's last frame, 26.1 dB under the last G#. The app's
+		// bleed filter removed it when the take was scored. Past the window,
+		// so this rule has nothing to say about it, and it is no step the line
+		// below is drawn against. (Until the G#'s release stopped being folded
+		// to a G#2, `isLockRelease`, it was measured against that: 14.4 dB.)
 		const band = takes.flatMap((t) => t.steps.filter((s) => s.band && !s.dropped).map((s) => ({ name: `${t.name} ${s.note.midi}`, ...s })));
 		expect(band.map((s) => s.name)).toEqual(['2026-12-19-sharp-9-flat-9-dom 54']);
 		expect(band[0].gapSeconds).toBeGreaterThan(TAIL_WINDOW_SECONDS);
-		expect(band[0].relativeDb).toBeCloseTo(-14.4, 1);
+		expect(band[0].relativeDb).toBeCloseTo(-26.1, 1);
 	});
 
 	it('leaves at least 6 dB on each side of the line', () => {
