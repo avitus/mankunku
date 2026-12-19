@@ -7082,3 +7082,15 @@ Andy: "Survey the recorder." The morning's change had left the recorder out beca
 - **I wrote a figure into a comment before its run finished, again.** Caught it the same minute and replaced it with a placeholder until the run reported.
 - **Pins.** Two sweep entries (one left the list), the baseline report (Sharp 9 infers C where it inferred Bb; total unchanged), three Loverly tests that used `briefNotes: false` to mean the whole track.
 - **A timeout under load.** `solo-follow-trial` timed out once with three sandboxes running; it passes with the affected files and in the final whole-suite run (684 files, 10,928 tests, 41 expected failures).
+
+## 2026-12-19 — The private archive, brought up to date
+
+Andy asked what "private" meant, then: "Add the recent ear training and lick practice sessions to the private archive."
+
+- **Nothing after 2026-10-06 was in it.** The November and December imports had been read for their investigations and never written to the archive.
+- **Two store copies were still in Downloads** (Nov 5 and Dec 14). The live Firefox profile is refused to a session, as before.
+- **Two accounts, two horns.** Line registers by day: one account's lines sit around MIDI 58 on every day, the other's around 70. Tenor and soprano, with no day mixed.
+- **The importer would have filed all of it as tenor, from the playback mix.** It now names the instrument (stored, else given per account) and writes the microphone-only capture where a take has one, as the app's own export does. Self-check written first.
+- **It also rewrites the tracked truth file with one run's rows.** Imported to a scratch folder and copied the pairs across, so the tracked file was not touched.
+- **1,085 takes added** (393 → 1,478), no session already present, no filename clash, every WAV readable. 468 are microphone-only.
+- **Not in yet.** Anything played after the Dec 14 copy; needs a fresh copy of the folder from Andy.

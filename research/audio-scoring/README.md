@@ -33,7 +33,14 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   IndexedDB copy of `mankunku-audio[:uid]` (Snappy + SpiderMonkey structured
   clone, inline ArrayBuffer audio or Blob payloads in `<db>.files/`) into `takes/firefox/`: every stored
   recording with its RecordingMetadata, which includes the lick-practice
-  windows the cloud never sees.
+  windows the cloud never sees. A take saved from 2026-11-16 is written
+  from its microphone-only capture, the audio the app scores, and the rest
+  from the playback mix (`context.scoringAudio`). `--account <uid>` reads
+  one account's database and `--instrument` names the horn of takes that
+  stored none (before 2026-12-16): one account per horn, so import each
+  account by itself. It rewrites `takes/truth-firefox.yaml` with that run's
+  rows alone: to add to an archive, import to a scratch `--out` and copy
+  the new WAV and JSON pairs across.
 - `harness/firefox_import_selftest.py` — the importer's own check, no audio
   needed: an inline record and one Firefox moved to a side file both load.
 - `harness/evaluate.py` — E1 discrimination (own lick vs transpositions and

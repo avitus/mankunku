@@ -11,7 +11,15 @@ record is `{ sessionId, blob, timestamp, metadata }` (audio-store.ts), and
 swing, the full saved Score (noteResults carry the expected notes),
 detectedNotes, transportSeconds, metronomeEnabled, captureTiming.
 
+A take saved from 2026-11-16 also holds `scoringBytes`: the microphone-only
+WAV the app scores, where `bytes` is the playback mix of microphone and band.
+The import writes that WAV as it is, as the browser's own export does, and
+says which audio a take holds in `context.scoringAudio`. A take saved from
+2026-12-16 names its instrument; an older one is given `--instrument`, which
+is the instrument the imported account plays (one account per horn here).
+
 Run:  uv run python -m harness.firefox_import <copied idb dir> [--out takes/firefox] [--test N]
+          [--account <uid>] [--instrument tenor-sax|soprano-sax|alto-sax]
 The idb dir is a COPY of
   ~/Library/Application Support/Firefox/Profiles/<profile>/storage/default/https+++mankunkujazz.com/idb/
 """
@@ -287,6 +295,41 @@ def load_records(idb_dir: Path, account: str | None = None):
     return out
 
 
+# The instruments an import can name: id -> (name, key), as src/lib/types/instruments.ts has them.
+INSTRUMENTS = {
+    "tenor-sax": ("Tenor Saxophone", "Bb"),
+    "soprano-sax": ("Soprano Saxophone", "Bb"),
+    "alto-sax": ("Alto Saxophone", "Eb"),
+}
+
+
+def played_instrument(md: dict, fallback: str) -> tuple[dict, str]:
+    """The instrument a take's export names and where that came from:
+    'recording' when the take stored it (`RecordingMetadata.instrumentId`,
+    from 2026-12-16), else `fallback` marked 'assumed'. An id this table
+    lacks is refused: a take filed under the wrong horn is replayed with the
+    wrong lock bands and range."""
+    stored = md.get("instrumentId")
+    ident, source = (stored, "recording") if stored else (fallback, "assumed")
+    if ident not in INSTRUMENTS:
+        raise ValueError(f"unknown instrument {ident!r}")
+    name, key = INSTRUMENTS[ident]
+    return {"id": ident, "name": name, "key": key}, source
+
+
+def scoring_audio(rec: dict) -> tuple[bytes | None, str]:
+    """The audio a take is replayed from, and its `context.scoringAudio`:
+    the microphone-only WAV when the record holds one ('microphone'), else
+    the playback mix ('mixed-legacy'), inline or None when it is a Blob in a
+    side file. `scoringRecordingBlob` in recording-export.ts is the app's own
+    rule; unlike it, a take whose microphone audio was not stored is kept,
+    as its mix."""
+    mic = rec.get("scoringBytes")
+    if mic:
+        return mic, "microphone"
+    return rec.get("bytes"), "mixed-legacy"
+
+
 def backing_track_used(md: dict) -> bool:
     """Whether a saved take had a band behind it, by the browser export's own
     rule (`buildDiagnosticsPayload` in src/lib/diagnostics/recording-export.ts):
@@ -296,14 +339,16 @@ def backing_track_used(md: dict) -> bool:
     return md.get("backingTrackLog") is not None or md.get("backingBleedOnsets") is not None
 
 
-def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None = None):
-    """Write each scorable record to `out_dir` as a 48 kHz mono 16-bit WAV
-    (ffmpeg; an existing WAV is kept) plus a diagnostic-export JSON, always as
-    tenor sax, and rewrite truth-firefox.yaml beside `out_dir` (the harness's
-    takes/truth-firefox.yaml for the default --out) with the saved hits/total,
-    unverified. Records lacking metadata, a saved score with a non-extra
-    note, or their blob file are skipped and counted. With `test`,
-    summarise the first `test` records and write nothing."""
+def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None = None, instrument: str = "tenor-sax"):
+    """Write each scorable record to `out_dir` as a WAV (an existing one is
+    kept) plus a diagnostic-export JSON, and rewrite truth-firefox.yaml beside
+    `out_dir` (the harness's takes/truth-firefox.yaml for the default --out)
+    with the saved hits/total, unverified. The WAV is the take's
+    microphone-only capture as stored, where it has one, else its playback
+    mix decoded to 48 kHz mono 16-bit (ffmpeg). The export names the take's
+    own instrument, else `instrument`. Records lacking metadata, a saved
+    score with a non-extra note, or their blob file are skipped and counted.
+    With `test`, summarise the first `test` records and write nothing."""
     recs = load_records(idb_dir, account)
     print(f"{len(recs)} records decoded from {idb_dir}")
     if test:
@@ -325,7 +370,7 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
         sc = md.get("score")
         if not sc or not any(not x.get("extra") for x in (sc.get("noteResults") or [])):
             skipped["no_score"] += 1; continue
-        inline = rec.get("bytes")
+        inline, scoring = scoring_audio(rec)
         if not inline and (not r["file"] or not r["file"].exists()):
             skipped["no_blob"] += 1; continue
         ts = rec.get("timestamp") or 0
@@ -333,19 +378,24 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
         sid = str(rec.get("sessionId") or (r["file"].name if r["file"] else hashlib.sha256(inline).hexdigest()))
         base = f"{date.isoformat()}-{slug(md.get('phraseName') or md.get('phraseId') or 'take')}-{sid[:6]}"
         wav = out_dir / f"{base}.wav"
-        if not wav.exists():
+        if not wav.exists() and scoring == "microphone":
+            # Already a mono 16-bit WAV at the capture's own rate: keep every sample.
+            wav.write_bytes(inline)
+        elif not wav.exists():
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ("pipe:0" if inline else str(r["file"])), "-ac", "1", "-ar", "48000",
                             "-acodec", "pcm_s16le", str(wav)], input=inline if inline else None, check=True)
         info = sf.info(wav)
         audio = {"duration": info.duration, "sampleRate": info.samplerate}
         if date >= PREARM_DATE:
             audio["captureTrimSeconds"] = 0
+        played, played_source = played_instrument(md, instrument)
         export = {
             "version": 1, "exportedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
             "recording": {"sessionId": sid, "timestamp": ts, "date": date.isoformat()},
             "context": {
                 "phraseId": md.get("phraseId"), "phraseName": md.get("phraseName"), "source": md.get("source") or "ear-training",
-                "instrument": {"id": "tenor-sax", "name": "Tenor Saxophone", "key": "Bb"},
+                "scoringAudio": scoring,
+                "instrument": played, "instrumentSource": played_source,
                 "concertKey": md.get("key"), "tempo": md.get("tempo"), "swing": md.get("swing"),
                 "backingTrackUsed": backing_track_used(md), "metronomeEnabled": md.get("metronomeEnabled"),
                 "transportSeconds": md.get("transportSeconds"), "backingBleedOnsets": md.get("backingBleedOnsets"),
@@ -356,9 +406,16 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
             "scoring": {"savedDetectedNotes": md.get("detectedNotes") or [], "savedScore": sc},
             "captureTiming": md.get("captureTiming"),
         }
-        # Absent on takes saved before the reading existed, as in the browser's export.
-        if md.get("speakerReduction") is not None:
-            export["context"]["speakerReduction"] = md["speakerReduction"]
+        # Absent on takes saved before the field existed, as in the browser's export.
+        # The two metronome fields place the click grid; `reference` is the
+        # demonstrated lick in its played register; the two logs are the
+        # backing schedule and what the bleed filter did with it.
+        for field in ("speakerReduction", "metronomeDenominator", "metronomeGridOriginSeconds"):
+            if md.get(field) is not None:
+                export["context"][field] = md[field]
+        for field in ("reference", "scoreSource", "backingTrackLog", "bleedFilterLog"):
+            if md.get(field) is not None:
+                export["scoring" if field == "scoreSource" else "context"][field] = md[field]
         (out_dir / f"{base}.json").write_text(json.dumps(export, indent=1))
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
                             "note": f"firefox import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}
@@ -375,5 +432,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=str(ROOT / "takes" / "firefox"))
     ap.add_argument("--test", type=int)
     ap.add_argument("--account", help="Import only this account’s audio database")
+    ap.add_argument("--instrument", default="tenor-sax", choices=sorted(INSTRUMENTS),
+                    help="The instrument of takes that stored none (saved before 2026-12-16)")
     a = ap.parse_args()
-    convert(Path(a.idb_dir), Path(a.out), a.test, a.account)
+    convert(Path(a.idb_dir), Path(a.out), a.test, a.account, a.instrument)

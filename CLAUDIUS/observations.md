@@ -3782,3 +3782,11 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - A hit that vanished on the fixed code (one Sharp 9 take, two phases) had been credited because a brief note stood a semitone from a holder the frames had read an octave low. Losing it is right and it still counts against the change in the table; I reported it as a loss.
 - The recorder's boundary pass and the fine track disagree about what evidence a short note needs: frames on its pitch, or a plateau on the track. For now the recorder takes the track's notes and keeps its own naming. If the pitch rule is ever wanted there, the boundary pass has to learn to read the track first.
 - Marking a figure "to be filled in" in the source worked better than promising myself not to write one early.
+
+## 2026-12-19 — An archive is only what was written to it
+
+- I called it "the archive" all morning as if it were his practice history. It was two days of it: 16 July and 6 October. Two later store copies had been decoded for one question each and the takes left in Downloads.
+- The surveys' honesty depends on this. "356 takes" was every lick-practice take in the folder, so no one chose them; now a survey has to choose, and should say how.
+- The soprano was absent from the archive entirely, and soprano is where three of this month's detector faults were. The next survey of an octave rule should run on those 485 takes first.
+- The importer's defaults were two quiet errors waiting: every take a tenor, every take the mix. Neither would have failed anything. They would have made soprano surveys read with tenor lock bands and scored audio the app never scores.
+- A tool that rewrites a tracked file as a side effect of importing private data is a leak waiting for a tired afternoon. I worked round it; the tool should stop doing it.

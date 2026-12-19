@@ -75,6 +75,24 @@ def main() -> None:
         # The side file holds the record itself, not a Blob for ffmpeg.
         by_id = {r["rec"]["sessionId"]: r for r in records}
         assert by_id["external-take"]["file"] is None, by_id["external-take"]["file"]
+    # The instrument a take names: the one stored with it (takes saved from
+    # 2026-12-16), else the one the caller says the account plays.
+    stored = fx.played_instrument({"instrumentId": "soprano-sax"}, "tenor-sax")
+    assert stored == ({"id": "soprano-sax", "name": "Soprano Saxophone", "key": "Bb"}, "recording"), stored
+    assumed = fx.played_instrument({}, "soprano-sax")
+    assert assumed == ({"id": "soprano-sax", "name": "Soprano Saxophone", "key": "Bb"}, "assumed"), assumed
+    try:
+        fx.played_instrument({}, "kazoo")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an instrument the table lacks must be refused")
+    # The audio a take is replayed from: the microphone-only capture the app
+    # scores (takes saved from 2026-11-16), else the playback mix.
+    assert fx.scoring_audio({"bytes": b"mix", "scoringBytes": b"mic", "metadata": {"scoringAudio": "microphone"}}) == (b"mic", "microphone")
+    assert fx.scoring_audio({"bytes": b"mix", "metadata": {"scoringAudio": "unavailable"}}) == (b"mix", "mixed-legacy")
+    assert fx.scoring_audio({"bytes": b"mix", "metadata": {}}) == (b"mix", "mixed-legacy")
+    assert fx.scoring_audio({"blob": object(), "metadata": {}}) == (None, "mixed-legacy")
     print("firefox_import selftest: ok")
 
 
