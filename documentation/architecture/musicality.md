@@ -104,7 +104,7 @@ All transport durations use quarter-note units (`numerator * 4 / denominator`) w
 | Priority | Remaining capability | Why it matters / acceptance target |
 | --- | --- | --- |
 | Delivered baseline / next | Common-tone sustain; broader pedal and harmonic-role policies remain | 0.19 holds selected shared chord tones and explicitly enters the new harmony. Next evaluate perceptual sample-tail clearance and more varied connected releases through full tunes. |
-| Next | Advanced non-4/4 orchestration and listening-desk support | Basic meter pulse is available now; add native 3/4 phrases first, then compound/odd-meter interaction and full-tune feedback. |
+| Next | Advanced non-4/4 orchestration and listening-desk support | Start with [Swing in 3/4](../musicality/jazz-waltz.md). Verify the basic trio and saved marks on the listening desk before assessing phrase awareness. The proposed listening criteria await approval. Compound and odd meters follow separately. |
 | Next | Specialized lick-practice non-4/4 layouts | The shared backing supports meters now; the older per-key super-phrase scheduler and turnaround layout still need a dedicated denominator audit before claiming full compound-meter Deep Practice support. |
 | Next | Authored beat grouping and tempo unit | 5/4 may be 2+3 or 3+2; 7/4 can group differently. Count-in, chart, bass and kit must follow the same declared grouping. |
 | Following | Normal-playback rolling adaptation and loop development | Normal tune, ear-training and lick-practice paths precompute and repeat; lab microphone/loop adaptation does not yet transfer to these paths. Preserve cancellation, capture/bleed schedules and score fairness. |

@@ -1,0 +1,37 @@
+# Jazz waltz in 3/4
+
+**Proposed companion to the [Musicality specification](spec.md) · awaiting Andy’s approval.** This review covers Swing in a fixed 3/4 meter. It changes no release, requirement status or playback behavior.
+
+## Why a whole chorus can sound flat
+
+The 0.18.0 trio knows the chord and the length of the bar. It checks that the form fits, then makes the same rhythmic decisions for an opening head, a solo and a returning head given the same changes. Bass and keyboard velocity can vary with the seed. The drum part has no such variation. A different seed cannot give the band a sense of where it is in the tune.
+
+The [released arrangement](../../src/lib/audio/backing-arrangement.ts) sends 3/4 to the [basic meter path](../../src/lib/audio/backing-meter.ts) before it constructs a shared plan. [Written rests, solo breaks and Fine](../../src/lib/audio/written-harmony.ts) can still affect the result. Those score instructions are distinct from the musicians responding to each other. The reported performance was not captured, so this is a diagnosis of the capability gap.
+
+## What needs approval
+
+The [original purpose](spec.md) focuses on 4/4. S2 already includes meter, S41 describes a common pipeline and the [roadmap](../architecture/musicality.md#app-wide-session-musician-roadmap-audit) puts native 3/4 first. Those cover the engineering review. They leave open how to judge a jazz waltz. Add the following listening criteria under S35 and S44–47, subject to approval.
+
+| Listen for | Current limitation | Proposed acceptance question | Spec |
+| --- | --- | --- | --- |
+| Shared pulse | Each bar starts the same way regardless of the phrase. | Can the listener keep their place in three through a change of texture, including when the music feels like one broad pulse per bar? | S1–4, S26, S31 |
+| Upright bass | Root and fifth choices reset each bar. Written changes and slash basses take precedence. | Does the bass make the next harmony and the shape of the phrase clear without losing the pulse? | S11–16, S26 |
+| Piano and organ | Shells follow the harmony, but placement repeats and releases stop inside the bar. | Does harmony stay audible through the middle of a phrase, with space and continuity across bar lines where the score allows? | S5–10, S34, S40 |
+| Drums | Every hit is classified as timekeeping. The drummer has no knowledge of section boundaries. | Can the listener hear the difference between continuing a phrase and arriving at a section without a break in time? | S17–25, S37 |
+| Whole performance | No ensemble memory or chorus energy reaches the trio. | Does the return sound related to the opening after the solo, with a clear change of direction somewhere in between? | S3, S26, S31, S38–39, S42 |
+
+Tempo and melody can change how players feel the underlying pulse. A fast waltz can feel like one pulse per bar. Compare [Antonio García on shared pulse](https://garciamusic.com/educator/articles/wheres.beat.html) and [Percussion Techniques, Appendix C, Jazz Waltz](https://youthjazz.us/wp-content/uploads/2025/05/US-Army-Percussion-Techniques-TC-12-43.pdf#page=99). Judge agreement across the band. Avoid a mandatory accent pattern, fixed tempo switch or change every four bars.
+
+Keep the original 4/4 definitions of P1–2, B6, D5 and D15. They depend on four beats or a fourth beat. D10 is three over four and does not establish a waltz. S48’s four- and eight-bar phrases describe lengths in **bars** and still make sense in three.
+
+## Engineering gaps and order of work
+
+1. **Establish a trustworthy baseline on the listening desk.** Start with the existing basic trio on a 3/4 chart. Reuse [session expansion](../../src/lib/state/tune-practice-plan.ts), [performance form](../../src/lib/audio/performance-form.ts) and [quarterBeatsPerBar](../../src/lib/tunes/meter.ts). Audit [chart selection, chord spans and validation](../../src/lib/musicality/listening-tunes.ts), [playback](../../src/lib/musicality/listening-player.ts), [review extent](../../src/lib/musicality/listening-review.ts) and [feedback](../../src/lib/musicality/listening-feedback.ts) together. Retain the existing limits on incomplete charts. Store the meter with new feedback and read existing meterless records as 4/4. Label the basic take accurately and omit unsupported musician explanations.
+2. **Prove the clock and replay contract before changing musical decisions.** The [rolling planner](../../src/lib/audio/backing-rolling.ts) assumes four quarters in score lengths, harmonic slices, checkpoint bounds, carried releases and instrument windows. The [renderer](../../src/lib/audio/backing-rolling-renderer.ts) budgets four quarters per window and the [take validator](../../src/lib/audio/backing-rolling-take.ts) assumes the same duration. Use the written meter for identity and quarter duration for time. Converting whole notes to quarters still multiplies by four. A 6/8 bar lasts as long as 3/4 at the same quarter BPM but has a different grouping. Preserve 4/4 replay and reject mismatched checkpoints.
+3. **Evaluate phrase awareness first under S48.** Compare corresponding passages in the head, solo and return. Keep the same source chart, tempo, key, mix, instrument and seed. Distinguish a response to form from a change caused by different written harmony. Review bass, keys and drums separately, then together. Keep the existing default until the whole-tune comparison and normal playback checks pass. Straight, Bossa, Ballad, mixed meters and live soloist response are outside this first trial.
+
+## Evidence required before release
+
+- **Clock witness.** At 192 ticks per quarter, one 3/4 bar spans 576 ticks. After count-in, performed bar 5 starts at quarter offset 12, tick 2304. The four-beat calculation would label that instant bar 4. Check the chord display, playhead, saved mark and reloaded mark at that boundary. Stop just before it and verify committed lookahead cannot expose bar 5.
+- **Safety and parity.** Check fractional changes, slash basses, pickups, repeats, written silence, re-entry, final releases, partial final bars and loops. Compare continuous and resumed event histories. Later evidence must leave committed audio untouched. Preserve existing 4/4 assertions and the other meters’ fallback behavior. Check practice, playback and export against the same performed timeline.
+- **Listening under S46 D–F and S47.** Use a complete 3/4 chart with repeated harmony and a clear section change. Compare the same passage at two tempos in separate matched trials. Mark the last bar before the change and the arrival, then the corresponding passage in the return. Show performed bar numbers only after verifying them against the actual take. Save a blind preference or tie and a short reason. A listener should be able to identify the pulse, the harmony and where the band is in the form. Leave acceptance pending until a human has heard it.
