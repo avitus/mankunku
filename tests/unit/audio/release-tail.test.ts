@@ -193,6 +193,7 @@ describe('the ear-training corpus: where the line sits', () => {
 		// not a step anyone played. Its onsets are on the live clock, up to an
 		// analyser window after these.
 		const filtered: { midi: number; onsetTime: number }[] = json.bleedFilterLog?.filteredNotes ?? [];
+		/** Whether the take's own bleed filter removed this note as the band's. */
 		const isBand = (n: DetectedNote) => filtered.some((f) => f.midi === n.midi && Math.abs(f.onsetTime - n.onsetTime) < 0.15);
 		return [{
 			name: name.replace('.json', ''),

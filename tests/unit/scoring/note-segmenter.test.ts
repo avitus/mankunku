@@ -1979,6 +1979,7 @@ describe('segmentNotes: second-harmonic (octave-up) locks at the edges of a note
 		 */
 		const body = run(68, 0, 36);
 		const tail = run(56, 36 / 60, 4);
+		/** Segment the readings as one attack whose segment runs `rest` seconds past its last frame. */
 		const untilNextNote = (readings: PitchReading[], rest: number) =>
 			segmentNotes(readings, [0], readings[readings.length - 1].time + rest, undefined, undefined, undefined, [0]);
 

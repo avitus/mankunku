@@ -417,6 +417,7 @@ describe('findGhostNotes: a neighbour tone between two stretches of one note', (
 		confident(61.56, at(from), 0.08), confident(61.86, at(from + 1), 0.08), confident(61.95, at(from + 2), 0.1),
 		...d(from + 3, from + 20)
 	];
+	/** Segment the confident readings as one take from one attack onset, with `frames` as its weak readings. */
 	const segment = (readings: PitchReading[], frames: PitchReading[]) =>
 		segmentNotes(readings, [0], at(46), undefined, undefined, undefined, [0], undefined, undefined, frames);
 

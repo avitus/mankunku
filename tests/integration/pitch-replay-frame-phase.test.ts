@@ -935,9 +935,13 @@ describe('frame phase: what the samples hold', () => {
 		/** The places whose notch passes the other two lines and reads between `from` and `to` on this one. */
 		const between = (value: (n: LevelNotch) => number, others: (n: LevelNotch) => boolean, from: number, to: number) =>
 			[...new Set(open.filter(({ notch }) => others(notch) && value(notch) > from && value(notch) < to).map(({ place }) => label(place)))].sort();
+		/** Whether the notch passes the rule's depth line. */
 		const deep = (n: LevelNotch) => n.depth >= REATTACK_NOTCH_DB;
+		/** Whether the horn band comes back far enough up across it. */
 		const louder = (n: LevelNotch) => n.step >= REATTACK_STEP_DB;
+		/** Whether the upper band comes back far enough up across it. */
 		const brighter = (n: LevelNotch) => (n.upperStep ?? -Infinity) >= REATTACK_UPPER_STEP_DB;
+		/** Whether the note before it stands near enough to its stretch's level. */
 		const level = (n: LevelNotch) => n.level >= REATTACK_MIN_LEVEL_DB;
 		expect(between((n) => n.depth, (n) => louder(n) && brighter(n) && level(n), REATTACK_NOTCH_DB - 0.6, REATTACK_NOTCH_DB + 0.6)).toEqual([]);
 		expect(between((n) => n.step, (n) => deep(n) && brighter(n) && level(n), REATTACK_STEP_DB - 0.9, REATTACK_STEP_DB + 0.9)).toEqual([]);

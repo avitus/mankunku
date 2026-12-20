@@ -160,7 +160,9 @@ describe('ear-training handoff', () => {
 			// lead-in, so its bar runs from 2.1 s to 4.1 s and half a beat
 			// before its end is 3.85 s. The next call takes the bar after.
 			let handedOff = false;
+			/** Note in `handedOff` when this call's promise resolves. */
 			const watch = (promise: Promise<void>) => { handedOff = false; void promise.then(() => { handedOff = true; }); };
+			/** Let pending promise callbacks run. */
 			const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 			watch(call);
 			h.run(3.6);

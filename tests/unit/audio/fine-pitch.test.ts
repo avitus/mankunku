@@ -323,7 +323,7 @@ describe('findBriefNotes', () => {
 	});
 
 	it('finds a note in tune with the note after it, and runs it to the end of the note that holds it', () => {
-		// The reference take's Db: Eb, then 90 ms a whole tone under it and a semitone over the C that follows.
+		/** The reference take's Db: Eb, then 90 ms a whole tone under it and a semitone over the C that follows. */
 		const line = (time: number) => (time < 0.3 ? 63.17 : time < 0.39 ? 61.2 : 60.27);
 		const { readings, weak } = frames(0.1, 0.7, line);
 		// The frames kept the Eb until the C: the C is stamped half a window after it begins.
