@@ -6855,3 +6855,133 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 		}
 	}, 120_000);
 });
+
+/**
+ * Blues Walk Down, tenor, concert G, 100 BPM, backing on (2026-12-20 UTC,
+ * played the evening of the 19th).
+ *
+ * D4 · C4 · C4 · Bb3 · G3 (written E · D · D · C · A), the Cs swung eighths,
+ * the second on beat 2. Andy flagged "Missed articulation between same
+ * note". The app saved D4 · C4 · Bb3 · G3 with one 0.52 s C: 4 of 5, 0.790.
+ * Replayed, production's code and dev's of that evening read the same.
+ *
+ * The first C is ghosted: slurred from the D at a quarter of its level. The
+ * second is tongued and accented, 6 dB over the first. So nothing dips. The
+ * window level only rises across the tongue (0.082 → 0.156), the floors
+ * rise with it, the upper band rises, no frame is lost, the pitch holds to
+ * 3 cents, and the attack detector asks three times the recent level where
+ * this is less than twice. The timbre check saw the tone change (a
+ * `brightnessLift` of 4.8 against its 4.25) and refused it as a swell, the
+ * level being 1.9 times up where it allows 1.3. No frame check fires.
+ *
+ * In the samples the tongue is there: for about 30 ms, 0.17 s after the C
+ * began, the band above 1.5 kHz sits 5 to 6 dB under the ghosted note it
+ * interrupts, and the note comes back 6 dB up in both bands inside 50 ms.
+ * The upper band's scan asked a notch to sit 6 dB under BOTH its sides
+ * before it reported one, 8.5 for a tongue, and judged nothing within a
+ * tenth of a second of where the frames first read the pitch, which is
+ * where an eighth note's repeat falls: this one lies 0.100 to 0.114 s in,
+ * with the frame phase. `findUpperNotches` now reports a shallower notch
+ * ahead of a louder note, from one frame hop sooner, and `isTonguedNotch`
+ * takes it by the REATTACK_* lines (level-notch.ts has the margins, and the
+ * two forms of the rule that were wrong).
+ *
+ * Lick Practice scores live frames and has no samples: there this tongue is
+ * still missed.
+ */
+describe('pitch replay regression: Blues Walk Down — a ghosted C and its accented repeat, with no dip between (concert G, 2026-12-20)', () => {
+	const fixture = 'recordings/2026-12-20-blues-walk-down';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
+	/** Score detected notes against the take's phrase, bleed filter off. */
+	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+	}).chosen;
+
+	it('was saved with four of five: the two Cs as one note', () => {
+		expect(phrase.notes.map((n) => n.pitch)).toEqual([62, 60, 60, 58, 55]);
+		expect(json.context.instrument.id).toBe('tenor-sax');
+		const saved: DetectedNote[] = json.scoring.savedDetectedNotes;
+		expect(saved.map((n) => n.midi)).toEqual([62, 60, 58, 55, 55]);
+		expect(saved[1].duration).toBeGreaterThan(0.5);
+		expect(json.scoring.savedScore.notesHit).toBe(4);
+		expect(json.scoring.savedScore.notesTotal).toBe(5);
+		expect(json.scoring.savedScore.overall).toBeCloseTo(0.7903, 4);
+		expect(scoreOf(saved).overall).toBeCloseTo(json.scoring.savedScore.overall, 12);
+		expect(json.flag.note).toBe('Missed articulation between same note');
+	});
+
+	it('the frames hold a level that only rises: no floor dips, no frame is lost, the timbre check reads a swell', () => {
+		const readings: PitchReading[] = json.detection.readings;
+		const c = readings.filter((r) => r.midi === 60);
+		expect(c.length).toBeGreaterThan(25);
+		for (let i = 1; i < c.length; i++) expect(c[i].time - c[i - 1].time).toBeLessThan(0.02);
+		// From the settled first C to the top of the second.
+		const first = c.filter((r) => r.time >= 0.86 && r.time < 0.9);
+		const across = c.filter((r) => r.time >= 0.9 && r.time < 1.02);
+		/** The lowest value of one field across the tongue over its lowest on the first C. */
+		const floorRatio = (field: 'rms' | 'rmsMin' | 'bandRmsMin' | 'upperRms') =>
+			Math.min(...across.map((r) => r[field] ?? 0)) / Math.min(...first.map((r) => r[field] ?? 1));
+		for (const field of ['rms', 'rmsMin', 'bandRmsMin', 'upperRms'] as const) expect(floorRatio(field), field).toBeGreaterThan(1);
+		// The second C at nearly twice the first: over the timbre check's swell bound of 1.3.
+		const swell = Math.max(...across.map((r) => r.rms)) / Math.max(...first.map((r) => r.rms));
+		expect(swell).toBeGreaterThan(1.8);
+		expect(swell).toBeLessThan(2);
+		expect(Math.max(...across.map((r) => r.brightnessLift ?? 0))).toBeGreaterThan(4.25);
+		// The attack detector found the take's first note and a split of its last, nothing between.
+		expect(json.detection.rawWorkletOnsets).toHaveLength(2);
+	});
+
+	it('the frame checks alone still read one C, on both clocks', async () => {
+		for (const live of [false, true]) {
+			const { detected, articulationOnsets } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+				live, bleedOnsets: backingBleedOnsets, lockBands: tenor
+			});
+			expect(articulationOnsets).toEqual([]);
+			// One C. (Stamped at window ends, the attack detector's split of the last G is not kept.)
+			expect(detected.map((n) => n.midi)).toEqual(live ? [62, 60, 58, 55] : [62, 60, 58, 55, 55]);
+			expect(scoreOf(detected).notesHit).toBe(4);
+		}
+	});
+
+	it('the samples hold the tongue: the upper band under the ghosted C, then the note 6 dB up', async () => {
+		const { trimmed, notches } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			bleedOnsets: backingBleedOnsets, notches: true, lockBands: tenor
+		});
+		expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+		const tongued = notches.filter(isTonguedNotch);
+		expect(tongued).toHaveLength(1);
+		const [tongue] = tongued;
+		expect(tongue.upper).toBe(true);
+		// Under the old lines on both counts: 6 dB to be reported, 8.5 for a tongue.
+		expect(tongue.depth).toBeGreaterThan(5);
+		expect(tongue.depth).toBeLessThan(6);
+		expect(tongue.width).toBeGreaterThan(0.012);
+		expect(tongue.width).toBeLessThan(0.02);
+		expect(tongue.step).toBeGreaterThan(5.5);
+		expect(tongue.step).toBeLessThan(6.6);
+		expect(tongue.upperStep).toBeGreaterThan(5.5);
+		expect(tongue.upperStep).toBeLessThan(6.6);
+		// The first C at the level of the stretch it opens: no soft start of a louder note.
+		expect(tongue.level).toBeGreaterThan(-2);
+		// Seconds into the trimmed take, by the readings' clock: 0.1 s after the C's first frame.
+		expect(tongue.time - trimmed.offset).toBeCloseTo(0.93, 1);
+		// The level's own curve holds no tongue: it never comes down.
+		expect(notches.filter((n) => !n.upper && isTonguedNotch(n))).toEqual([]);
+	});
+
+	it('the rescore reads five of five', async () => {
+		const { detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			bleedOnsets: backingBleedOnsets, notches: true, lockBands: tenor
+		});
+		// The second G is the attack detector's split of the held last note, as saved; it is not charged.
+		expect(detected.map((n) => n.midi)).toEqual([62, 60, 60, 58, 55, 55]);
+		const score = scoreOf(detected);
+		expect(score.notesHit).toBe(5);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.pitchAccuracy).toBe(1);
+		expect(score.overall).toBeGreaterThan(0.9);
+	});
+});

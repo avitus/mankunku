@@ -825,3 +825,14 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Labelling trap.** Takes played an octave above or below the line (104 and 52). Place the take by all its notes before calling a frame a lock.
 - **Recorder baseline test** replays with no instrument and sees none of this.
 
+
+## A ghosted note and its accented repeat: a tongue ahead of a louder note (2026-12-20)
+
+- **Ask.** Andy flagged Blues Walk Down (tenor, "Missed articulation between same note"), then asked whether dev already fixed it. It did not: main and dev both read 4 of 5 at ten phases.
+- **Cause.** First C ghosted, second tongued 6 dB louder. Nothing dips, so no frame check and no level notch. The upper band's notch is measured under the lower shoulder (the ghost): 5.6–6.1 dB, under the 6 dB report line and the 8.5 dB rule. And the tongue is 0.100–0.114 s into its stretch, on the scan's 0.1 s line.
+- **Fix.** `findUpperNotches` reports a notch from 3 dB when the horn band steps up 3 dB, judges it one frame hop sooner (`PitchStretch.lead`, set in `replaySamples`; `early`), and widths reach into the lead. `isTonguedNotch`: `REATTACK_NOTCH_DB` 4.9, `REATTACK_MIN_WIDTH` 12 ms, `REATTACK_STEP_DB` 5, `REATTACK_UPPER_STEP_DB` 5, `REATTACK_MIN_LEVEL_DB` −4.
+- **Two wrong forms first.** Half a window of lead: a note's own attack 60–70 ms into a stretch read as a tongue (a swelling F#3 in the recorder corpus, then a tongued F3 in an archive LP take). The level line alone did not stop the second. One hop of lead does.
+- **Not found.** A ghost ahead of a LONG louder note of the same pitch; a ghost under about 0.1 s.
+- **Survey.** Corpora at five phases, 350 archive ET takes at three, 658 archive LP takes at two: one other place passes, found anyway. Nearest refusals 0.7–0.9 dB from a line, in LP takes.
+- **Lesson.** The suite passed both wrong forms. The sweep and the lick-practice archive caught them. Survey the archive's LP takes for any notch rule, though LP does not use notches: they are the held notes.
+- **Not measured.** Recorder (drops `upper` notches).

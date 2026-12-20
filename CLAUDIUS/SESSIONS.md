@@ -7123,3 +7123,22 @@ Andy said "Fix the Ab lock."
 - **Tests moved.** Sweep: a `lock-vote` entry, and one tongue judged at three phases. The own-band comparison now hands the widest band the same series ceiling.
 - **Not redone.** Recorder path and demo samples were measured under the first form only.
 
+
+## 2026-12-19 — Blues Walk Down: a ghosted note and its accented repeat
+
+Andy flagged a take ("Missed articulation between same note"), then asked whether the fixes already on dev would have solved it.
+
+- **Dev did not.** Main (182e9168, what production ran) and dev's head (1a39f5f8) both read 62 60 58 55 55 at ten frame phases. Answered first; it was also the red baseline.
+- **Horn or bass.** Beat 2 carries a bass C3 under the tongued C4. Measured the bass's own partials on beats 3 and 4 of the same take: −45 dB. The burst is the horn.
+- **What the samples hold.** First C slurred from the D at a quarter of its level, second 6 dB over the first. Nothing dips. Upper band 5.6–6.1 dB under the ghosted note for 16 ms.
+- **Why each check missed.** Level only rises. Timbre tier read a swell. A notch is measured under the lower shoulder. The scan judged nothing in the first 0.1 s of a stretch, and this tongue is 0.100–0.114 s in.
+- **Rule.** An upper notch ahead of a louder note: 4.9 dB, 12 ms, step 5, upper step 5, level −4. One frame hop of lead.
+- **Width cut at the old edge.** One phase of ten read the notch 6 ms long and lost the note. Widths now reach into the lead.
+- **First form: wrong.** Half a window of lead, no level line of its own. Passed 10 958 tests. The sweep failed: a soft low F#3 swelling as it starts (recorder corpus) read as a tongue at four phases of five.
+- **Second form: wrong.** Level line added. Passed all 10 962. The archive's 658 lick-practice takes, replayed as held notes, gave a tongued F3's own attack, level −3.5.
+- **Both sit 60–70 ms into a stretch.** Cut the lead from 46 ms to one hop: what the frame phase moves, no more.
+- **Measures that did not separate.** How fast the level returns. The upper band's share of the tone.
+- **Survey, final form.** Corpora at five phases, 350 archive ET takes at three, 658 archive LP takes at two. One other place passes, already found. Nearest refusals 0.7–0.9 dB off a line, all in LP takes.
+- **Cost.** Not found: a ghost ahead of a long louder note; a ghost under about 0.1 s.
+- **Run notes.** The sandbox picks the 2-CPU colima VM when it exists; two surveys at once halve each other. Baseline emulated in one process: the scan with no lead, depth 6 and up, `upperStep` stripped. That emulation used a 44.1 kHz window on 48 kHz takes and showed moves that were not there.
+- **Not done.** The recorder path.

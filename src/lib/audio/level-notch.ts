@@ -31,7 +31,10 @@
  *
  * Since 2026-12-18 the same scan also runs on the band above 1.5 kHz
  * (`findUpperNotches`): a tongue that rests on the reed without stopping the
- * note takes the high partials and leaves the level standing.
+ * note takes the high partials and leaves the level standing. Since
+ * 2026-12-20 that scan also reports a shallower notch when the note comes
+ * back louder: a ghosted note and its accented repeat, where the level
+ * never comes down at all (REATTACK_*).
  *
  * Only paths that hold the samples have this evidence: `replaySamples`
  * computes it, so the ear-training rescore, the recorder and the diagnostics
@@ -53,8 +56,14 @@ const LOST_AUDIO_SECONDS = 0.002;
 /** Lag search either side of the period, as `measureShapeBreak` allows for a bend. */
 const LAG_TOLERANCE = 0.04;
 
-/** An upper-band notch shallower than this is not reported. */
+/** An upper-band notch shallower than this is not reported, unless the note comes back louder. */
 const UPPER_REPORT_DB = 6;
+/**
+ * Ahead of a louder note an upper-band notch is reported from this depth,
+ * when the horn band's level steps up this far across it (REATTACK_*).
+ */
+const REATTACK_REPORT_DB = 3;
+const REATTACK_REPORT_STEP_DB = 3;
 /**
  * The upper band's level is taken over the whole cycles nearest this long,
  * two at least: the band holds a note's high partials, whose sum beats
@@ -79,6 +88,14 @@ export interface PitchStretch {
 	end: number;
 	/** The pitch the stretch holds, in Hz. */
 	frequency: number;
+	/**
+	 * Seconds earlier than `start` the stretch could have begun had the frames
+	 * fallen otherwise: one frame hop (`replaySamples` sets it). The upper
+	 * band's scan judges a tongue ahead of a louder note from that much sooner
+	 * and lets a notch's width reach back that far. Absent, the scan is as it
+	 * was before 2026-12-20.
+	 */
+	lead?: number;
 }
 
 /** A place where the horn-band level sits under both its shoulders. */
@@ -111,6 +128,15 @@ export interface LevelNotch {
 	 * same place, as on a level notch.
 	 */
 	upper?: true;
+	/** On a notch of the upper band: dB from that band's shoulder before to its shoulder after. */
+	upperStep?: number;
+	/**
+	 * Set on a notch of the upper band less than SHOULDER_FAR after its
+	 * stretch's start, where the scan reaches only with `PitchStretch.lead`:
+	 * at another frame phase the same notch lies past that line. Only a
+	 * tongue ahead of a louder note is judged there (REATTACK_*).
+	 */
+	early?: true;
 }
 
 /** One 2-pole Butterworth section in place, as pitch-frame.ts's `biquadInPlace`. */
@@ -324,6 +350,22 @@ export function findLevelNotches(
  * `level`, the tone either side and the transient are the horn band's and
  * the full band's at the same place, so `isNotchInNote` asks of this notch
  * what it asks of a level notch. Each is marked `upper`.
+ *
+ * Since 2026-12-20 two things more, both for a tongue ahead of a louder note
+ * (REATTACK_*). A notch from REATTACK_REPORT_DB is reported when the horn
+ * band's level steps up REATTACK_REPORT_STEP_DB across it: a notch is
+ * measured under the lower of its shoulders, and ahead of a louder note
+ * that is the note before, which a tongue does not sit 6 dB under when the
+ * note before is itself soft. And where a stretch carries a `lead`, such a
+ * notch is judged from that much sooner than SHOULDER_FAR after the
+ * stretch's start, marked `early`. A stretch starts at the centre of the
+ * first frame that read its pitch, and that frame falls up to a hop earlier
+ * or later with the frame phase, so a notch a tenth of a second into a note
+ * lay inside the judged span at some phases and outside it at others; with
+ * a hop of lead it is judged at all of them, and nothing is that is not
+ * past the old line at some phase. Nothing else is reported in the lead,
+ * and every notch past it is picked out as it was before a stretch carried
+ * one.
  */
 export function findUpperNotches(
 	samples: Float32Array,
@@ -344,10 +386,16 @@ export function findUpperNotches(
 		const period = sampleRate / stretch.frequency;
 		const cycles = Math.max(2, Math.round((UPPER_WINDOW_SECONDS * sampleRate) / period));
 		const half = Math.round((cycles * period) / 2);
-		const first = Math.max(2 * half, Math.round(stretch.start * sampleRate));
+		const start = Math.round(stretch.start * sampleRate);
+		// Whole steps of lead, so every point of the scan from `start` on stays
+		// on the samples it was on before a stretch carried a lead.
+		const lead = start >= 2 * half
+			? Math.max(0, Math.min(far, Math.round((stretch.lead ?? 0) / dt), Math.floor((start - 2 * half) / STEP_SAMPLES)))
+			: 0;
+		const first = Math.max(2 * half, start) - lead * STEP_SAMPLES;
 		const last = Math.min(samples.length - 2 * half - 1, Math.round(stretch.end * sampleRate));
 		const n = Math.floor((last - first) / STEP_SAMPLES) + 1;
-		if (n < 2 * far + 1) continue;
+		if (n - lead < 2 * far + 1) continue;
 
 		const origin = first - half;
 		/** RMS of `band` over the window centred on each step. */
@@ -363,7 +411,8 @@ export function findUpperNotches(
 		};
 		const level = levelOf(upper);
 		const whole = levelOf(horn);
-		const overall = median(whole, 0, n);
+		// The stretch's own level: from its first frame's centre on.
+		const overall = median(whole, lead, n);
 
 		const under = new Float64Array(n);
 		for (let k = far; k < n - far; k++) {
@@ -372,17 +421,32 @@ export function findUpperNotches(
 		}
 
 		for (let k = far; k < n - far; k++) {
-			if (under[k] < UPPER_REPORT_DB) continue;
+			if (under[k] < REATTACK_REPORT_DB) continue;
+			// Less than SHOULDER_FAR past the stretch's start: reached only with a lead.
+			const early = k < far + lead;
+			// A notch the scan reported before a stretch carried a lead is picked
+			// out inside the region it had then, so the same notches are found
+			// there. One reported only ahead of a louder note is picked out of
+			// the lead as well.
+			const floor = !early && under[k] >= UPPER_REPORT_DB ? far + lead : far;
 			let deepest = true;
-			for (let j = Math.max(far, k - near); j <= Math.min(n - far - 1, k + near); j++) {
+			for (let j = Math.max(floor, k - near); j <= Math.min(n - far - 1, k + near); j++) {
 				if (under[j] > under[k] || (under[j] === under[k] && j < k)) {
 					deepest = false;
 					break;
 				}
 			}
 			if (!deepest) continue;
+			const before = median(whole, k - far, k - near + 1);
+			const after = median(whole, k + near, k + far + 1);
+			const step = 20 * Math.log10(after / before);
+			// Under UPPER_REPORT_DB, or in the lead, only a notch ahead of a louder note.
+			if ((early || under[k] < UPPER_REPORT_DB) && !(step >= REATTACK_REPORT_STEP_DB)) continue;
 			let from = k;
 			let to = k;
+			// Its width reaches into the lead whichever region it is in: cut off at
+			// SHOULDER_FAR, a notch on that line read a third as long at one frame
+			// phase as at the next (2026-12-20 Blues Walk Down, 6 ms against 16).
 			while (from > far && under[from - 1] > under[k] / 2) from--;
 			while (to < n - far - 1 && under[to + 1] > under[k] / 2) to++;
 			if (hasZeroRun(samples, first + from * STEP_SAMPLES - half, first + to * STEP_SAMPLES + half,
@@ -398,19 +462,19 @@ export function findUpperNotches(
 			const toneAfter = likeness(horn, k + near, k + far, 4);
 			const fullBefore = likeness(samples, k - far, k - near, 4);
 			const fullAt = likeness(samples, k - reach, k + reach, 1);
-			const before = median(whole, k - far, k - near + 1);
-			const after = median(whole, k + near, k + far + 1);
 			notches.push({
 				time: (first + ((from + to) / 2) * STEP_SAMPLES) / sampleRate,
 				depth: under[k],
 				width: (to - from + 1) * dt,
-				step: 20 * Math.log10(after / before),
+				step,
 				level: 20 * Math.log10(before / overall),
 				toneBefore: median(toneBefore, 0, toneBefore.length),
 				toneAfter: median(toneAfter, 0, toneAfter.length),
 				transient: Math.min(...fullAt),
 				transientBase: median(fullBefore, 0, fullBefore.length),
-				upper: true
+				upper: true,
+				upperStep: 20 * Math.log10(median(level, k + near, k + far + 1) / median(level, k - far, k - near + 1)),
+				...(early ? { early: true as const } : {})
 			});
 		}
 	}
@@ -506,6 +570,91 @@ export const NOTCH_MAX_TAIL = -10;
  */
 export const UPPER_NOTCH_DB = 8.5;
 export const UPPER_NOTCH_MIN_WIDTH = 0.02;
+/**
+ * A tongue ahead of a louder note (2026-12-20).
+ *
+ * A player ghosts a note and tongues its repeat with an accent. Nothing
+ * comes down: the level only rises across the tongue, so its curve holds no
+ * notch and no frame check sees a dip, and the upper band's notch sits under
+ * the ghosted note alone, by less than UPPER_NOTCH_DB. 2026-12-20 Blues Walk
+ * Down's second C, read at 14 frame phases: the band above 1.5 kHz
+ * 5.6–6.1 dB under the first C for 16–17 ms, then the horn band 6.0–6.1 dB
+ * up and the upper band 6.0–6.1 dB up inside 50 ms, 0.17 s after the first C
+ * began and 0.100–0.114 s after the first frame that read it, which at one
+ * phase is exactly SHOULDER_FAR (hence `PitchStretch.lead`).
+ *
+ * An upper notch in a note is that tongue when it is REATTACK_NOTCH_DB deep
+ * for REATTACK_MIN_WIDTH, the note comes back REATTACK_STEP_DB up in the
+ * horn band (`step`) and REATTACK_UPPER_STEP_DB up in its own (`upperStep`),
+ * and the shoulder before stands within REATTACK_MIN_LEVEL_DB of the level
+ * of the whole stretch (`level`). Each line refuses one thing that is no
+ * tongue:
+ *   - depth: a note that swells holds no dip under the level it swells from;
+ *   - step: a dip the note comes back from as it was is a held note's
+ *     ripple, which UPPER_NOTCH_DB judges;
+ *   - upperStep: a level that rises in the low partials alone is a
+ *     crescendo on the fundamental, or a bass note under the horn;
+ *   - level: a note that starts soft and grows into itself has the same dip
+ *     and the same step. What it does not have is a note before the dip: its
+ *     soft start lies far under the level the stretch goes on at, where a
+ *     ghosted note and its accent, a swung pair, stand about the stretch's
+ *     level between them (−0.9 to −1.2 dB here).
+ *
+ * Measured 2026-12-20 on both corpora at five frame phases, on the private
+ * archive's 350 microphone-only Ear Training takes at three, and on its 658
+ * microphone-only Lick Practice takes at two. (Lick Practice has no notches;
+ * those takes are here as held and tongued notes in longer lines.) One other
+ * place passes, a repeat its line asks for that the other checks find at
+ * every phase, so no boundary is added there: 2026-11-22 Blue Note Drop
+ * (11.1–11.5 dB deep, 16–17 ms, step 6.3, upper step 11.0, level −1.8). No
+ * other take reads another note. What is refused, nearest first, each
+ * passing the lines not named:
+ *   - level: −7.8 and −8.9, two tongued repeats ahead of a long louder note
+ *     (2026-12-14 Blue Note Climb and Blue Note Drop), which read like a
+ *     soft start on this measure and which the other checks find; −8.5, a
+ *     D4 growing out of its own soft start in a Lick Practice take (6.8 dB
+ *     deep, step 7.8, upper step 7.9, so only the level refuses it); then
+ *     −10 and under.
+ *   - depth: 4.0–4.2 (an E4 in a Lick Practice take), then 3.7 and 3.5.
+ *   - upperStep: 4.2 (a held Eb3 swelling in a Lick Practice take, also
+ *     4.6–4.7 dB deep), then 1.6.
+ *   - step: 4.1. A tongued repeat reads 4.5–4.6 (2026-11-23 Pickup from the
+ *     Low Sixth), under the line; the frame checks find it.
+ *   - width: nothing under 16 ms passes the rest.
+ * So the tongue stands 0.7 to 1.0 dB over the depth, step and upperStep
+ * lines and 2.8 dB inside the level line; what those three refuse comes
+ * within 0.7 to 0.9 dB of them, in Lick Practice takes, and what the level
+ * line refuses starts 3.8 dB the other side. Each line is near the middle of
+ * its gap, and the fit is to one tongue. A take that lands between is
+ * evidence about that notch, not a reason to move a line.
+ *
+ * Two earlier forms of this rule were wrong, and the tests keep why. With a
+ * lead of half a detector window and NOTCH_MAX_TAIL as the only level line,
+ * the whole suite passed and the sweep found a second "tongue" at four
+ * phases of five: a soft low F#3 swelling as it starts (the recorder
+ * corpus's Chromatic Below Chord Tones at 1.83 s, level −7.0). With the
+ * level line added, another take of that lick in the archive still gave
+ * one, 60 ms into an F3 (level −3.5): a tongued note's own attack, a burst,
+ * a sag and a bloom. Both lie 60–70 ms after the stretch's start. A hop of
+ * lead reaches neither, and no measure tried tells an attack that shape
+ * from a ghosted note that short (how fast the level returns: 5.2–5.5 dB at
+ * 20–50 ms on the tongue, 4.2 on the F#3, −0.7 to 3.8 on two tongued
+ * repeats; how much of the tone the upper band holds: the same on a tongue
+ * and on a bloom).
+ *
+ * What it does not find, stated: a ghosted note ahead of a LONG louder note
+ * of the same pitch (the stretch goes on at the louder level, so the ghost
+ * reads as its soft start), and a ghosted note under about a tenth of a
+ * second long, counted from the first frame that reads it.
+ *
+ * The recorder does not use this rule: these are `upper` notches, and
+ * `transcribeTake` drops them. It has not been measured there.
+ */
+export const REATTACK_NOTCH_DB = 4.9;
+export const REATTACK_STEP_DB = 5;
+export const REATTACK_UPPER_STEP_DB = 5;
+export const REATTACK_MIN_WIDTH = 0.012;
+export const REATTACK_MIN_LEVEL_DB = -4;
 
 /** Whether a notch sits in a note that was sounding before it and goes on after. */
 export function isNotchInNote(notch: LevelNotch): boolean {
@@ -521,7 +670,16 @@ export function isNotchInNote(notch: LevelNotch): boolean {
 /** Whether a notch is a tongue: see the constants above. */
 export function isTonguedNotch(notch: LevelNotch): boolean {
 	if (!isNotchInNote(notch)) return false;
-	if (notch.upper) return notch.depth >= UPPER_NOTCH_DB && notch.width >= UPPER_NOTCH_MIN_WIDTH;
+	if (notch.upper) {
+		if (!notch.early && notch.depth >= UPPER_NOTCH_DB && notch.width >= UPPER_NOTCH_MIN_WIDTH) return true;
+		return (
+			notch.depth >= REATTACK_NOTCH_DB &&
+			notch.width >= REATTACK_MIN_WIDTH &&
+			notch.step >= REATTACK_STEP_DB &&
+			(notch.upperStep ?? -Infinity) >= REATTACK_UPPER_STEP_DB &&
+			notch.level >= REATTACK_MIN_LEVEL_DB
+		);
+	}
 	if (notch.depth >= NOTCH_CLEAR_DB) return true;
 	return (
 		notch.depth >= NOTCH_SLIGHT_DB &&

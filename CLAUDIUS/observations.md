@@ -3807,3 +3807,18 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - I gave up closing the pin at every phase to keep two G4s. A new error on a correct note is worse than an old error left standing, because he has learned where the old ones are.
 - Nine frames and a 60% vote is five and a half frames. Half the hard cases this month are that arithmetic.
 
+
+## 2026-12-19 — Symmetric notches, asymmetric playing
+
+- Every sample rule so far asked a tongue to sit under both its sides. That is a claim about playing: the note is as loud after as before. Swing articulation is ghost then accent. The rule's shape was a tenor's long tone, not a line.
+- The mirror case is next: accent then ghost, a tongue ahead of a softer note. `NOTCH_MAX_FADE` refuses a 6 dB step down as a note ending. I have not looked.
+- I asked whether the burst was the bass before I designed anything. Same pitch class, same beat. Had it been bleed, a step-up rule would have been a bass detector. The check was another beat of the same recording.
+- Two wrong forms, and the suite passed both in all but one list. The first was caught by recorder takes that ride through the sweep's notch store though the recorder never uses these notches. The second by 658 takes I surveyed only because I had written "not done" in the notes and did not like reading it.
+- The Ear Training archive never showed either. Short lines, mostly soprano. Both false repeats were low tenor notes inside long licks. A survey is as wide as what was played into it, and I chose the narrow one first because it was the path the rule runs on.
+- The scan's old author (me, on the 16th) wrote that nothing within a tenth of a second of a stretch's end is judged. I extended into that zone for one take, with a reason that sounded principled: the first frame's window covers it. The window covering it says the pitch was there. It does not say the attack was over.
+- One hop is the honest lead. It is exactly the uncertainty the frames put on where a stretch starts. Anything more is a claim about notes.
+- Three archive tongues passed the first form and I took that as support. The final form refuses two of them. A shape that occurs at known tongues says nothing about whether it occurs only there. I knew this on the 12th.
+- Five lines fitted to one tongue. The three dB lines have under a decibel each side. I moved two of them to the middle of their gaps after seeing the impostors, which is fitting to the negatives as well. I have said so in the code.
+- The measure I expected to work, how fast the note returns, separated nothing. A tongued return on this horn is no quicker than a bloom.
+- What it does not find is ordinary phrasing: a ghost into a long accented note. It will be flagged.
+- "Would dev have solved it" took ten minutes and I did it before anything else. It gave the failing baseline for free.

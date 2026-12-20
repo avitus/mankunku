@@ -176,8 +176,12 @@ export async function replaySamples(
 	// From a reading's time to the centre of its window on the samples' clock.
 	const windowCentre = ((opts.windowAnchor === 'end' ? -1 : 1) * fftSize) / sampleRate / 2;
 	const notches: StretchNotch[] = [];
+	// A stretch starts at the centre of the first frame that read its pitch, and
+	// that frame could have fallen up to one hop earlier: `lead` tells the upper
+	// band's scan so (level-notch.ts, REATTACK_*).
+	const lead = hopSize / sampleRate;
 	for (const stretch of samePitchStretches(resolved, windowCentre)) {
-		for (const notch of [...findLevelNotches(channel, sampleRate, [stretch]), ...findUpperNotches(channel, sampleRate, [stretch])]) {
+		for (const notch of [...findLevelNotches(channel, sampleRate, [stretch]), ...findUpperNotches(channel, sampleRate, [{ ...stretch, lead }])]) {
 			notches.push({
 				...notch,
 				time: notch.time - windowCentre,
