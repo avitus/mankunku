@@ -844,3 +844,5 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Fix.** `onDemonstration` reports the call to `getPhraseEndTicks`, as on main. To the downbeat only: still failed.
 - **Method.** Same test on a main worktree and on dev, one worker, three repeats, before any rerun.
 - **Review round.** Brief-note overlap, plateau search cost, fractional flank in the neighbour-dip harmonic test, handoff resolve without the metronome, importer provenance and truth merge. Inline-callback types declined.
+- **Merged.** #332 as a6c20850, 2026-12-20 06:54 UTC; production serves it from 07:08 UTC. Five review rounds, one full review for a "skipped as similar" gap, two full e2e runs (208 real-time tests each).
+- **Andy's instruction that night.** Do not stop after each stage of a release to ask; handle every review comment and merge when done.

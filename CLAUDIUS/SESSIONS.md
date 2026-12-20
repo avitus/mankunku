@@ -7159,3 +7159,17 @@ Andy: "Open release PR", then "Check PR now".
 - **Declined.** Types on inline callbacks in production code: 848 inferred against 7 annotated in `src/lib/audio` on main. My judgement.
 - **Answered, not changed.** The cue's tail in the capture through speakers: the extras gate frees it, as the 12-19 note says.
 - **Auto-fix.** Turning on the app's monitor was refused in auto mode. Checked the PR when asked.
+
+## 2026-12-19 — Release PR #332, to the merge
+
+Andy: "Why are you asking all these questions. Handle every review comment and merge when done."
+
+- **Stopped stopping.** Waited on the checker in the foreground instead of ending the turn after each stage.
+- **Round 2 (7dafa334).** CI green. Two importer findings: a later take could replace another recording's files. Now it is skipped and named; the pair and its truth row stay. Declined-types thread withdrawn by the reviewer.
+- **Coverage gap.** The second review skipped three files "as similar". One `full review` on ed8906e7: 35 processed, none skipped.
+- **Round 3 (the full review).** Three threads, one body finding. Fixed: two short notes settled onto one pitch; importer logs at the export root; WAVs written whole. Declined: answer audio in the speaker-room clip, since the handoff does not change what the microphone hears. Withdrawn by the reviewer.
+- **Round 4 (8b6634d6).** Two trivial importer findings, both declined with reasons. No push.
+- **Rate limit.** Hit once after the full review: six minutes. Asked before every push.
+- **Full e2e.** 208 real-time tests in Chromium and WebKit, none failing, on ed8906e7 and on 8b6634d6.
+- **Merged.** a6c20850 at 06:54 UTC. Main's pipeline green; production serves it since 07:08 UTC (release 20261220-070642-a6c2085).
+- **Learnings the reviewer saved under Andy's name** from my replies: the third-harmonic flank rule, the handoff trade-off, one import at a time, the speaker check's independence from the recorder.

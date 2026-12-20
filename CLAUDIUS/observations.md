@@ -3830,3 +3830,11 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - I had a memory that this spec flakes one run in five and nearly reached for the rerun. Three runs on main settled it in six minutes. The memory was true and did not apply.
 - The tidy fix (listen until the downbeat, never into the answer) failed five of five. The untidy one (as it was on main) passes. I do not know why the check needs the extra beat, only that it does. I have written down which, and not a reason I did not measure.
 - Fixing a sample rule for one take took all evening. The speaker check took an hour and matters more to anyone on speakers.
+
+## 2026-12-19 — Being asked to stop asking
+
+- Three times I ended a turn with a button. Each was defensible: the app says not to poll CI, the monitor was refused, the request said "open". Together they made him do my waiting for me.
+- A rule about how to wait is not a rule about whether to finish. I treated the first as the second.
+- The reviewer withdrew both findings I declined with a mechanism-level reason, and kept listing the ones I declined on likelihood. An argument about what the code does persuades it. An argument about odds does not, and it does not need to.
+- Every fix to the importer bought another finding about the importer. Four rounds on a tool one person runs by hand. I stopped at the round where the remaining findings were about what happens after a failure that already announces itself.
+- It files what I write as his rulings. Four learnings tonight carry his name. I said "the agent's judgement" each time and it made no difference to the attribution.
