@@ -441,16 +441,20 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
             print(f"  skipped {sid}: the file name {base} holds recording {held[0]} (timestamp {held[1]})")
             skipped["file_name_taken"] += 1; continue
         if not (wav.exists() and held is not None and held[2] == scoring):
-            # The JSON goes first: it is what says a WAV may be kept, so it
-            # must not stand beside audio it does not describe if the run
-            # stops here.
-            wav.with_suffix(".json").unlink(missing_ok=True)
+            # Written whole beside the target and moved into place, so a run
+            # that stops part-way leaves the WAV that was there readable.
+            part = wav.with_name(wav.name + ".part")
             if scoring == "microphone":
                 # Already a mono 16-bit WAV at the capture's own rate: keep every sample.
-                wav.write_bytes(inline)
+                part.write_bytes(inline)
             else:
                 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ("pipe:0" if inline else str(r["file"])), "-ac", "1", "-ar", "48000",
-                                "-acodec", "pcm_s16le", str(wav)], input=inline if inline else None, check=True)
+                                "-acodec", "pcm_s16le", "-f", "wav", str(part)], input=inline if inline else None, check=True)
+            # The JSON goes before the WAV is replaced: it is what says a WAV
+            # may be kept, so it must not stand beside audio it does not
+            # describe if the run stops here.
+            wav.with_suffix(".json").unlink(missing_ok=True)
+            part.replace(wav)
         info = sf.info(wav)
         audio = {"duration": info.duration, "sampleRate": info.samplerate}
         if date >= PREARM_DATE:
@@ -479,9 +483,12 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
         for field in ("speakerReduction", "metronomeDenominator", "metronomeGridOriginSeconds"):
             if md.get(field) is not None:
                 export["context"][field] = md[field]
-        for field in ("reference", "scoreSource", "backingTrackLog", "bleedFilterLog"):
+        # The two logs stand at the root of a browser export, where the checks
+        # that read `bleedFilterLog` look for it.
+        places = {"reference": export["context"], "scoreSource": export["scoring"], "backingTrackLog": export, "bleedFilterLog": export}
+        for field, place in places.items():
             if md.get(field) is not None:
-                export["scoring" if field == "scoreSource" else "context"][field] = md[field]
+                place[field] = md[field]
         (out_dir / f"{base}.json").write_text(json.dumps(export, indent=1))
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
                             "note": f"{browser} import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}

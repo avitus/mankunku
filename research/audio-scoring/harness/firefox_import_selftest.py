@@ -214,6 +214,49 @@ def check_shared_file_name() -> None:
         assert "converted 1;" in printed and "'file_name_taken': 0" in printed and wav.read_bytes() == MIC_WAV, printed
 
 
+def check_logs_at_root() -> None:
+    """The backing log and the bleed filter's log stand at the root of the
+    export, as in the browser's own; the reference lick stays in `context`
+    and the score's source in `scoring`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        take = _take("take-logs", mic=MIC_WAV)
+        take["rec"]["metadata"].update(backingTrackLog={"tempo": 100}, bleedFilterLog={"filteredNotes": []},
+                                       reference={"id": "lick"}, scoreSource="replay")
+        _write([take], out)
+        export = json.loads((out / f"{_stem('take-logs')}.json").read_text())
+        assert export.get("backingTrackLog") == {"tempo": 100}, "the backing log is not at the export's root"
+        assert export.get("bleedFilterLog") == {"filteredNotes": []}, "the bleed filter's log is not at the export's root"
+        assert "backingTrackLog" not in export["context"] and "bleedFilterLog" not in export["context"]
+        assert export["context"]["reference"] == {"id": "lick"} and export["scoring"]["scoreSource"] == "replay"
+
+
+def check_wav_written_whole() -> None:
+    """A WAV is written beside its place and moved in. A decode that stops
+    part-way used to leave half a file where a readable WAV had been, with
+    the JSON beside it already gone."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        wav, export = out / f"{_stem('take-whole')}.wav", out / f"{_stem('take-whole')}.json"
+        _write([_take("take-whole", mix=b"webm", mic=MIC_WAV)], out)
+        assert wav.read_bytes() == MIC_WAV and _audio_source(export) == "microphone"
+
+        def stops(argv, **_):
+            Path(argv[-1]).write_bytes(MIX_WAV[:20])
+            raise RuntimeError("the decode stopped")
+
+        # The same recording read from its mix: the WAV is to be written again, and the decode fails.
+        try:
+            with mock.patch.object(fx.subprocess, "run", stops), contextlib.redirect_stdout(io.StringIO()):
+                fx.write_takes([_take("take-whole", mix=b"webm")], out, None, "tenor-sax")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("the failed decode went unnoticed")
+        assert wav.read_bytes() == MIC_WAV, "a decode that stopped left half a file in the WAV's place"
+        assert _audio_source(export) == "microphone", "the export of the WAV still in place was removed"
+
+
 def check_unknown_instrument() -> None:
     """A take that names an instrument the table lacks is refused before any
     file of it is written, and the run goes on: the takes after it are
@@ -308,6 +351,8 @@ def main() -> None:
     check_wav_without_export()
     check_shared_file_name()
     check_unknown_instrument()
+    check_logs_at_root()
+    check_wav_written_whole()
     check_truth_rows_merged()
     print("firefox_import selftest: ok")
 

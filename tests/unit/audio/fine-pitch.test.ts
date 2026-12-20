@@ -493,6 +493,23 @@ describe('settleShortNotePitches', () => {
 		expect(settleShortNotePitches(clear.readings, clear.weak, notes)[1]).toMatchObject({ midi: 60, cents: 30 });
 	});
 
+	it('settles neither of two notes beside each other that would both be given one pitch', () => {
+		/** An Eb with an F in it twice, 90 ms each, a 20 ms chirp between them breaking the fine track. */
+		const line = (time: number): number => (time < 0.3 ? 63.1 : time < 0.39 ? 65.05 : time < 0.41 ? 68 : time < 0.5 ? 65.05 : 63.1);
+		const { readings, weak } = frames(0.1, 0.7, line);
+		const before = note(63, 10, 0.1, 0.24);
+		const after = note(63, 10, 0.54, 0.16);
+		// The first F read from its blend frames as an E, the second as an F#.
+		const first = note(64, 40, 0.34, 0.09);
+		const second = note(66, -40, 0.45, 0.09);
+		// Alone, each is settled on the F.
+		expect(settleShortNotePitches(readings, weak, [before, first, after]).map((n) => n.midi)).toEqual([63, 65, 63]);
+		expect(settleShortNotePitches(readings, weak, [before, second, after]).map((n) => n.midi)).toEqual([63, 65, 63]);
+		// Together they would be two Fs with no attack between them: both stay as read.
+		const notes = [before, first, second, after];
+		expect(settleShortNotePitches(readings, weak, notes)).toBe(notes);
+	});
+
 	it('leaves a note the plateau would give the pitch of the note beside it', () => {
 		// 2026-12-19 archive survey, Chromatic Below Chord Tones: C# · C · C#, the C
 		// 69 ms long and read 60.21, the bend down from the C# standing at 60.74 on the

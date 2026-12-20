@@ -525,7 +525,10 @@ const SHORT_NOTE_BESIDE = 0.1;
  *     renamed note would be a repeat with no attack. Chromatic Below Chord
  *     Tones, C# · C · C#: the C read for 69 ms at 60.21, the bend down from
  *     the C# standing at 60.74; renamed C#, a take saved 13 of 13 read 12.
- * With both, on that archive the fine track as a whole credits 16,481 notes
+ * And since 2026-12-20 (review of PR #332) the same holds between two notes
+ * that would both be settled: beside each other and given one pitch, they
+ * would make that repeat between them, so neither is settled.
+ * With the first two, on that archive the fine track as a whole credits 16,481 notes
  * of 18,285 where the frames alone credit 16,424: 52 replays of 1,780 gain a
  * hit and one loses one, in the take played a semitone from its line, where
  * the frames' reading had been paired with another note of the line.
@@ -539,7 +542,8 @@ export function settleShortNotePitches(
 ): DetectedNote[] {
 	const track = stampedPlateaus(readings, weakReadings);
 	if (!track) return notes;
-	let out = notes;
+	/** The pitch each note would be given, by its index; none for a note left as it is. */
+	const settled = new Map<number, number>();
 	notes.forEach((note, i) => {
 		if (note.duration >= SHORT_NOTE_SECONDS) return;
 		const noteEnd = note.onsetTime + note.duration;
@@ -563,9 +567,26 @@ export function settleShortNotePitches(
 		const after = notes[i + 1];
 		if (before && before.midi === midi && note.onsetTime - (before.onsetTime + before.duration) < SHORT_NOTE_BESIDE) return;
 		if (after && after.midi === midi && after.onsetTime - noteEnd < SHORT_NOTE_BESIDE) return;
-		if (out === notes) out = notes.slice();
-		out[i] = { ...note, midi, cents: Math.round((own.pitch - midi) * 100) };
+		settled.set(i, own.pitch);
 	});
+	// Two notes beside each other that would both be given one pitch: that is
+	// the repeat with no attack again, made of two corrections where the test
+	// above looks for one. Neither is settled.
+	/** Whether notes `i` and `i + 1` are beside each other and would be settled on one MIDI number. */
+	const collide = (i: number): boolean => {
+		const [a, b] = [settled.get(i), settled.get(i + 1)];
+		if (a === undefined || b === undefined || Math.round(a) !== Math.round(b)) return false;
+		return notes[i + 1].onsetTime - (notes[i].onsetTime + notes[i].duration) < SHORT_NOTE_BESIDE;
+	};
+	const refused = new Set<number>();
+	for (let i = 0; i + 1 < notes.length; i++) if (collide(i)) refused.add(i).add(i + 1);
+	let out = notes;
+	for (const [i, pitch] of settled) {
+		if (refused.has(i)) continue;
+		if (out === notes) out = notes.slice();
+		const midi = Math.round(pitch);
+		out[i] = { ...notes[i], midi, cents: Math.round((pitch - midi) * 100) };
+	}
 	return out;
 }
 
