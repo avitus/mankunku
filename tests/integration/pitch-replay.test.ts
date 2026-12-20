@@ -6368,12 +6368,12 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs that dip fr
 		source: 'user'
 	};
 	/** Score the detected notes with the take's own lick-practice settings. */
-	const score = (detected: DetectedNote[]) => runScorePipeline({
+	const score = (detected: DetectedNote[]): ReturnType<typeof runScorePipeline>['chosen'] => runScorePipeline({
 		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
 	}).chosen;
 
 	/** The lick-practice close path over the recording, its first frame `skip` samples in. */
-	async function closePath(skip: number) {
+	async function closePath(skip: number): Promise<{ detected: DetectedNote[]; readings: PitchReading[]; weak: PitchReading[] }> {
 		const wav = loadWavFixture(`${fixture}.wav`);
 		const raw = await replayFromAudioBuffer(
 			makeFakeAudioBuffer(wav.channel.subarray(skip), wav.sampleRate),
@@ -6400,7 +6400,7 @@ describe('pitch replay regression: Sharp 9 Flat 9 Dom — ghosted Cs that dip fr
 		return { detected, readings, weak };
 	}
 	/** The line: what was detected up to the end of the G#, the tail of the recording left out. */
-	const line = (detected: DetectedNote[]) => detected.filter((n) => n.onsetTime < 2.4);
+	const line = (detected: DetectedNote[]): DetectedNote[] => detected.filter((n) => n.onsetTime < 2.4);
 
 	it('was saved 5 of 9: a C and a D missed, two Cs read as C#', () => {
 		expect(take.context.source).toBe('lick-practice');
@@ -6657,7 +6657,7 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 	};
 
 	/** The score the session saves for these notes: continuous mode, any octave. */
-	const score = (detected: DetectedNote[]) => runScorePipeline({
+	const score = (detected: DetectedNote[]): ReturnType<typeof runScorePipeline>['chosen'] => runScorePipeline({
 		detected, phrase, tempo, transportSeconds, swing, bleedFilterEnabled: false, octaveInsensitive: true
 	}).chosen;
 
@@ -6671,7 +6671,7 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 	 * track unread, both its brief notes and its pitch rule, as the code did
 	 * when the take was played.
 	 */
-	async function closePath(skip: number, opts: { live?: boolean; onsets?: boolean; briefNotes?: boolean } = {}) {
+	async function closePath(skip: number, opts: { live?: boolean; onsets?: boolean; briefNotes?: boolean } = {}): Promise<{ detected: DetectedNote[]; readings: PitchReading[]; weak: PitchReading[]; score: ReturnType<typeof runScorePipeline>['chosen'] }> {
 		const { live = true, onsets = true, briefNotes = true } = opts;
 		const wav = loadWavFixture(`${fixture}.wav`);
 		const raw = await replayFromAudioBuffer(
@@ -6739,7 +6739,7 @@ describe('pitch replay regression: Wouldn\'t It Be Loverly — two notes shorter
 			const { readings, weak } = await closePath(skip);
 			const plateaus = findFinePlateaus(fineSamples([...readings, ...weak]), 0.03);
 			/** The plateau between two times whose pitch rounds to a MIDI number. */
-			const at = (midi: number, from: number, to: number) =>
+			const at = (midi: number, from: number, to: number): (typeof plateaus)[number] | undefined =>
 				plateaus.find((p) => Math.round(p.pitch) === midi && p.from > from && p.to < to);
 			const f = at(65, 0.3, 0.42);
 			expect(f, `F, phase ${skip}`).toBeDefined();
@@ -6896,7 +6896,7 @@ describe('pitch replay regression: Blues Walk Down — a ghosted C and its accen
 	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
 	const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']);
 	/** Score detected notes against the take's phrase, bleed filter off. */
-	const scoreOf = (detected: DetectedNote[]) => runScorePipeline({
+	const scoreOf = (detected: DetectedNote[]): ReturnType<typeof runScorePipeline>['chosen'] => runScorePipeline({
 		detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
 	}).chosen;
 
@@ -6922,7 +6922,7 @@ describe('pitch replay regression: Blues Walk Down — a ghosted C and its accen
 		const first = c.filter((r) => r.time >= 0.86 && r.time < 0.9);
 		const across = c.filter((r) => r.time >= 0.9 && r.time < 1.02);
 		/** The lowest value of one field across the tongue over its lowest on the first C. */
-		const floorRatio = (field: 'rms' | 'rmsMin' | 'bandRmsMin' | 'upperRms') =>
+		const floorRatio = (field: 'rms' | 'rmsMin' | 'bandRmsMin' | 'upperRms'): number =>
 			Math.min(...across.map((r) => r[field] ?? 0)) / Math.min(...first.map((r) => r[field] ?? 1));
 		for (const field of ['rms', 'rmsMin', 'bandRmsMin', 'upperRms'] as const) expect(floorRatio(field), field).toBeGreaterThan(1);
 		// The second C at nearly twice the first: over the timbre check's swell bound of 1.3.

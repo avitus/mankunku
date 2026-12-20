@@ -5006,7 +5006,12 @@ function findNeighbourDips(readings: PitchReading[], weak: PitchReading[]): Dete
 		const dip = frames.slice(start, end);
 		const pitch = median(pitches.slice(start, end));
 		if (Math.abs(pitch - note) < GHOST_MIN_FLANK_DISTANCE) continue;
-		if (Math.abs(median(dip.map(rawMidiFloat)) - note - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE) continue;
+		// The third harmonic of the note as it was measured either side, as the
+		// plateau rule reads it: a note held 40 cents sharp has its third harmonic
+		// 40 cents sharp too, outside the tolerance from the rounded number.
+		const picked = median(dip.map(rawMidiFloat));
+		const flanks = [flankPitch(notes, i - 1, -1), flankPitch(notes, i, 1)];
+		if (flanks.some((flank) => Math.abs(picked - flank - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE)) continue;
 		if (median(dip.map((w) => w.rms)) < GHOST_MIN_LEVEL * Math.max(before.rms, after.rms)) continue;
 
 		const midi = Math.round(pitch);

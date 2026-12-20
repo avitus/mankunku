@@ -836,3 +836,11 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Survey.** Corpora at five phases, 350 archive ET takes at three, 658 archive LP takes at two: one other place passes, found anyway. Nearest refusals 0.7–0.9 dB from a line, in LP takes.
 - **Lesson.** The suite passed both wrong forms. The sweep and the lick-practice archive caught them. Survey the archive's LP takes for any notch rule, though LP does not use notches: they are the held notes.
 - **Not measured.** Recorder (drops `upper` notches).
+
+## Release PR #332: the speaker check lost its listening time (2026-12-20)
+
+- **Found by.** The PR's first pipeline: `e2e-realtime` speaker-room "delayed ear-training" red on every attempt. Dev had not been built since #331.
+- **Cause.** 090f4157 passed the handoff to `onDemonstration`; the room check's deadline moved up to a beat and a half earlier.
+- **Fix.** `onDemonstration` reports the call to `getPhraseEndTicks`, as on main. To the downbeat only: still failed.
+- **Method.** Same test on a main worktree and on dev, one worker, three repeats, before any rerun.
+- **Review round.** Brief-note overlap, plateau search cost, fractional flank in the neighbour-dip harmonic test, handoff resolve without the metronome, importer provenance and truth merge. Inline-callback types declined.

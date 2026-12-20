@@ -339,6 +339,41 @@ def backing_track_used(md: dict) -> bool:
     return md.get("backingTrackLog") is not None or md.get("backingBleedOnsets") is not None
 
 
+def wav_is_take(wav: Path, sid: str, ts, scoring: str) -> bool:
+    """Whether the WAV at `wav` may be kept: it exists and the export JSON
+    beside it names this recording (session id and timestamp) and this audio
+    (`context.scoringAudio`). Anything else is written again: a file name
+    holds only the date, the phrase and six characters of the id, so two
+    recordings can share one; an earlier import wrote the playback mix of a
+    take whose microphone audio is read now; and a run that was interrupted
+    leaves a WAV with no JSON, or half of one, to say what it holds."""
+    if not wav.exists():
+        return False
+    try:
+        export = json.loads(wav.with_suffix(".json").read_text())
+        recording, context = export["recording"], export["context"]
+        return (recording["sessionId"], recording["timestamp"], context["scoringAudio"]) == (sid, ts, scoring)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+TRUTH_HEADER = "# Takes imported from the Firefox IndexedDB store by harness/firefox_import.py — hits copied from the saved score, unverified.\n"
+
+
+def merge_truth_rows(tp: Path, rows: dict) -> None:
+    """Put this run's `rows` into the truth manifest at `tp`, as `prod_import`
+    does for truth-prod.yaml: a row for a stem this run wrote replaces the one
+    there and every other row stays, since the Safari import and each
+    account's Firefox import all write to this one file. With no rows the
+    file is not touched. The rows are loaded and dumped again, so a comment
+    under the header line is not kept."""
+    if not rows:
+        return
+    existing = (yaml.safe_load(tp.read_text()) or {}) if tp.exists() else {}
+    existing.update(rows)
+    tp.write_text(TRUTH_HEADER + yaml.safe_dump(existing, sort_keys=True, width=200))
+
+
 def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None = None, instrument: str = "tenor-sax"):
     """Import every scorable record of a Firefox store copy: `write_takes`
     over `load_records`."""
@@ -348,17 +383,21 @@ def convert(idb_dir: Path, out_dir: Path, test: int | None, account: str | None 
 
 
 def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: str = "tenor-sax", browser: str = "firefox"):
-    """Write each scorable record to `out_dir` as a WAV (an existing one is
-    kept) plus a diagnostic-export JSON, and rewrite truth-firefox.yaml beside
-    `out_dir` (the harness's takes/truth-firefox.yaml for the default --out)
-    with the saved hits/total, unverified. The WAV is the take's
-    microphone-only capture as stored, where it has one, else its playback
-    mix decoded to 48 kHz mono 16-bit (ffmpeg). The export names the take's
-    own instrument, else `instrument`, and the `browser` whose store it came
-    from (`safari_import` hands its records here too). Records lacking
-    metadata, a saved score with a non-extra note, or their blob file are
-    skipped and counted. With `test`, summarise the first `test` records and
-    write nothing."""
+    """Write each scorable record to `out_dir` as a WAV plus a
+    diagnostic-export JSON, and merge its row (the saved hits/total,
+    unverified) into truth-firefox.yaml beside `out_dir` (the harness's
+    takes/truth-firefox.yaml for the default --out; `merge_truth_rows`). The
+    WAV is the take's microphone-only capture as stored, where it has one,
+    else its playback mix decoded to 48 kHz mono 16-bit (ffmpeg); an existing
+    WAV is kept only when the JSON beside it says it is this recording's,
+    from the same audio (`wav_is_take`). The export names the take's own
+    instrument, else `instrument`, and the `browser` whose store it came from
+    (`safari_import` hands its records here too). Records lacking metadata, a
+    saved score with a non-extra note, or their blob file, and takes naming
+    an instrument `INSTRUMENTS` lacks, are skipped and counted, with nothing
+    written for them. Two recordings that come to one file name: the later
+    one replaces the earlier, WAV and JSON both, and the run says so. With
+    `test`, summarise the first `test` records and write nothing."""
     if test:
         for r in recs[:test]:
             rec = r["rec"]; md = rec.get("metadata") or {}
@@ -370,7 +409,8 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
                 print("    ", subprocess.run(["file", "-b", str(r["file"])], capture_output=True, text=True).stdout.strip()[:80])
         return
     out_dir.mkdir(parents=True, exist_ok=True)
-    truth_rows, done, skipped = {}, [], {"no_metadata": 0, "no_score": 0, "no_blob": 0}
+    truth_rows, written, replaced = {}, {}, 0
+    skipped = {"no_metadata": 0, "no_score": 0, "no_blob": 0, "unknown_instrument": 0}
     for r in recs:
         rec, md = r["rec"], (r["rec"].get("metadata") or None)
         if not md:
@@ -384,19 +424,34 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
         ts = rec.get("timestamp") or 0
         date = dt.datetime.fromtimestamp(ts / 1000, dt.timezone.utc).date()
         sid = str(rec.get("sessionId") or (r["file"].name if r["file"] else hashlib.sha256(inline).hexdigest()))
+        try:
+            # Decided before any file of this take is written, so a refusal
+            # leaves nothing of the take behind and the run goes on.
+            played, played_source = played_instrument(md, instrument)
+        except ValueError as e:
+            print(f"  skipped {sid}: {e}")
+            skipped["unknown_instrument"] += 1; continue
         base = f"{date.isoformat()}-{slug(md.get('phraseName') or md.get('phraseId') or 'take')}-{sid[:6]}"
         wav = out_dir / f"{base}.wav"
-        if not wav.exists() and scoring == "microphone":
-            # Already a mono 16-bit WAV at the capture's own rate: keep every sample.
-            wav.write_bytes(inline)
-        elif not wav.exists():
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ("pipe:0" if inline else str(r["file"])), "-ac", "1", "-ar", "48000",
-                            "-acodec", "pcm_s16le", str(wav)], input=inline if inline else None, check=True)
+        if written.get(base, (sid, ts)) != (sid, ts):
+            print(f"  {base}: recording {sid} replaces {written[base][0]}, written earlier in this run under the same file name")
+            replaced += 1
+        written[base] = (sid, ts)
+        if not wav_is_take(wav, sid, ts, scoring):
+            # The JSON goes first: it is what says a WAV may be kept, so it
+            # must not stand beside audio it does not describe if the run
+            # stops here.
+            wav.with_suffix(".json").unlink(missing_ok=True)
+            if scoring == "microphone":
+                # Already a mono 16-bit WAV at the capture's own rate: keep every sample.
+                wav.write_bytes(inline)
+            else:
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ("pipe:0" if inline else str(r["file"])), "-ac", "1", "-ar", "48000",
+                                "-acodec", "pcm_s16le", str(wav)], input=inline if inline else None, check=True)
         info = sf.info(wav)
         audio = {"duration": info.duration, "sampleRate": info.samplerate}
         if date >= PREARM_DATE:
             audio["captureTrimSeconds"] = 0
-        played, played_source = played_instrument(md, instrument)
         export = {
             "version": 1, "exportedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
             "recording": {"sessionId": sid, "timestamp": ts, "date": date.isoformat()},
@@ -427,11 +482,8 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
         (out_dir / f"{base}.json").write_text(json.dumps(export, indent=1))
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
                             "note": f"{browser} import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}
-        done.append(base)
-    tp = out_dir.parent / "truth-firefox.yaml"
-    tp.write_text("# Takes imported from the Firefox IndexedDB store by harness/firefox_import.py — hits copied from the saved score, unverified.\n"
-                  + yaml.safe_dump(truth_rows, sort_keys=True, width=200))
-    print(f"converted {len(done)}; skipped {skipped}")
+    merge_truth_rows(out_dir.parent / "truth-firefox.yaml", truth_rows)
+    print(f"converted {len(truth_rows)}; skipped {skipped}" + (f"; {replaced} replaced by a later take of the same file name" if replaced else ""))
 
 
 if __name__ == "__main__":

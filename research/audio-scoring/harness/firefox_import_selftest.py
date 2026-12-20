@@ -9,17 +9,29 @@ stream, the row's `data` is an integer and its `file_ids` reads `.<id>`, with
 a leading dot. Until 2026-12-14 the importer could not read those and skipped
 them with "decode failed": 129 of 300 takes in one account's database, every
 long lick among them.
+
+The writer (`write_takes`, which the Safari import uses too) is checked on
+made-up records: the microphone audio is a few silent samples built here, and
+ffmpeg, which decodes a playback mix, is stood in for.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import sqlite3
 import struct
 import tempfile
+import wave
 from pathlib import Path
+from unittest import mock
 
 import cramjam
+import yaml
 
 from . import firefox_import as fx
+
+TIMESTAMP = 1797638400000  # 2026-12-19 00:00 UTC, in milliseconds
 
 
 def _string(text: str) -> bytes:
@@ -49,6 +61,197 @@ def _framed(payload: bytes) -> bytes:
         + chunk(0x01, b"\0\0\0\0" + payload[half:])
         + chunk(0xFE, b"padding")
     )
+
+
+def _wav(samples: int) -> bytes:
+    """A mono 16-bit 48 kHz WAV of `samples` silent samples: the length is
+    what tells one from another."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(48000)
+        w.writeframes(b"\0\0" * samples)
+    return out.getvalue()
+
+
+MIC_WAV, MIX_WAV, OTHER_WAV = _wav(480), _wav(960), _wav(1440)
+
+
+def _take(session_id: str, mix: bytes | None = None, mic: bytes | None = None, instrument: str | None = "soprano-sax",
+          timestamp: int = TIMESTAMP) -> dict:
+    """One decoded record as `load_records` returns it: a scored take of
+    "Blue Step" with its playback mix, its microphone audio, or both inline."""
+    score = {"overall": 0.9, "grade": "great", "notesHit": 3, "notesTotal": 3, "noteResults": [{"expected": {}}]}
+    md = {"phraseName": "Blue Step", "source": "ear-training", "score": score}
+    if instrument:
+        md["instrumentId"] = instrument
+    rec = {"sessionId": session_id, "timestamp": timestamp, "metadata": md}
+    if mix is not None:
+        rec["bytes"] = mix
+    if mic is not None:
+        rec["scoringBytes"] = mic
+    return {"db": "mankunku-audio:test", "file": None, "rec": rec}
+
+
+def _stem(session_id: str) -> str:
+    """The file name `write_takes` gives a `_take`, without its extension."""
+    return f"2026-12-19-blue-step-{session_id[:6]}"
+
+
+def _write(recs: list[dict], out: Path) -> tuple[str, int]:
+    """`write_takes` over `recs` into `out`, with ffmpeg stood in for: where
+    ffmpeg would write its decode of a mix, MIX_WAV is written. Returns what
+    the run printed and how many times it called ffmpeg."""
+    calls = []
+
+    def ffmpeg(argv, **_):
+        calls.append(argv)
+        Path(argv[-1]).write_bytes(MIX_WAV)
+
+    printed = io.StringIO()
+    with mock.patch.object(fx.subprocess, "run", ffmpeg), contextlib.redirect_stdout(printed):
+        fx.write_takes(recs, out, None, "tenor-sax")
+    return printed.getvalue(), len(calls)
+
+
+def _audio_source(export: Path) -> str:
+    """The `context.scoringAudio` an export JSON states."""
+    return json.loads(export.read_text())["context"]["scoringAudio"]
+
+
+def check_wav_source() -> None:
+    """A WAV is kept only for the audio its export names. A take imported
+    while only its playback mix was read kept that WAV when its microphone
+    audio was imported later, under a JSON that said 'microphone'."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        wav, export = out / f"{_stem('take-one')}.wav", out / f"{_stem('take-one')}.json"
+        mix_only, with_mic = _take("take-one", mix=b"webm"), _take("take-one", mix=b"webm", mic=MIC_WAV)
+
+        _, decodes = _write([mix_only], out)
+        assert decodes == 1 and wav.read_bytes() == MIX_WAV and _audio_source(export) == "mixed-legacy"
+        # The same recording from the same audio: the WAV is kept, not decoded again.
+        _, decodes = _write([mix_only], out)
+        assert decodes == 0 and wav.read_bytes() == MIX_WAV
+
+        _write([with_mic], out)
+        assert _audio_source(export) == "microphone"
+        assert wav.read_bytes() == MIC_WAV, "the mix's WAV was kept under an export that names the microphone audio"
+        # Kept again while both still match: a WAV put in its place stays.
+        wav.write_bytes(OTHER_WAV)
+        _write([with_mic], out)
+        assert wav.read_bytes() == OTHER_WAV, "a WAV whose export names this recording and this audio must be kept"
+
+        # And the other way: the microphone WAV does not stand in for the mix.
+        _, decodes = _write([mix_only], out)
+        assert decodes == 1 and wav.read_bytes() == MIX_WAV and _audio_source(export) == "mixed-legacy"
+
+
+def check_wav_without_export() -> None:
+    """A WAV with no export JSON beside it, or half of one, is what a run
+    leaves when it is interrupted: nothing says what it holds, so it is
+    written again."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        out.mkdir(parents=True)
+        wav, export = out / f"{_stem('take-one')}.wav", out / f"{_stem('take-one')}.json"
+        wav.write_bytes(OTHER_WAV)
+        _write([_take("take-one", mic=MIC_WAV)], out)
+        assert wav.read_bytes() == MIC_WAV, "a WAV with no export beside it was kept"
+
+        wav.write_bytes(OTHER_WAV)
+        export.write_text(export.read_text()[:40])
+        _write([_take("take-one", mic=MIC_WAV)], out)
+        assert wav.read_bytes() == MIC_WAV, "a WAV beside a half-written export was kept"
+        assert _audio_source(export) == "microphone"
+
+        # A run that stops while it replaces a pair, after the new WAV and
+        # before its export: the export still there describes the audio that
+        # was replaced, and must not vouch for the new WAV in the next run.
+        with mock.patch.object(fx.sf, "info", side_effect=RuntimeError("the run stops here")):
+            try:
+                _write([_take("take-one", mix=b"webm")], out)
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("the stand-in for an interrupted run did not stop it")
+        assert wav.read_bytes() == MIX_WAV
+        _write([_take("take-one", mic=MIC_WAV)], out)
+        assert wav.read_bytes() == MIC_WAV, "an export left from before an interrupted run vouched for the WAV that run wrote"
+
+
+def check_shared_file_name() -> None:
+    """Two recordings whose ids start with the same six characters, of one
+    phrase on one day, come to one file name. The later one replaces the
+    earlier, WAV and JSON both, and the run says so: the first one's audio is
+    never left beside the second one's export."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        wav, export = out / f"{_stem('abcdef')}.wav", out / f"{_stem('abcdef')}.json"
+        one, two = _take("abcdef-one", mic=MIC_WAV), _take("abcdef-two", mic=OTHER_WAV)
+
+        printed, _ = _write([one, two], out)
+        assert json.loads(export.read_text())["recording"]["sessionId"] == "abcdef-two"
+        assert wav.read_bytes() == OTHER_WAV, "the second recording's export stands beside the first one's audio"
+        assert "abcdef-two replaces abcdef-one" in printed and "converted 1;" in printed and "1 replaced" in printed, printed
+        assert sorted(yaml.safe_load((out.parent / "truth-firefox.yaml").read_text())) == [_stem("abcdef")]
+
+        # In a later run too: the export beside the WAV names the other recording.
+        printed, _ = _write([one], out)
+        assert json.loads(export.read_text())["recording"]["sessionId"] == "abcdef-one" and wav.read_bytes() == MIC_WAV
+        assert "replace" not in printed, printed
+        # A recording is its id and its time: one id saved again at another time is another recording.
+        _write([_take("abcdef-one", mic=OTHER_WAV, timestamp=TIMESTAMP + 60_000)], out)
+        assert wav.read_bytes() == OTHER_WAV, "the WAV of an earlier recording under the same id was kept"
+
+
+def check_unknown_instrument() -> None:
+    """A take that names an instrument the table lacks is refused before any
+    file of it is written, and the run goes on: the takes after it are
+    written and the truth rows of every take that was written are published."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        recs = [_take("first-take", mic=MIC_WAV), _take("kazoo-take", mic=MIC_WAV, instrument="kazoo"),
+                _take("third-take", mic=MIC_WAV, instrument=None)]
+        printed, _ = _write(recs, out)
+        kept = [_stem("first-take"), _stem("third-take")]
+        assert sorted(p.name for p in out.iterdir()) == sorted(f"{stem}{ext}" for stem in kept for ext in (".json", ".wav")), sorted(out.iterdir())
+        assert sorted(yaml.safe_load((out.parent / "truth-firefox.yaml").read_text())) == kept
+        assert "skipped kazoo-take: unknown instrument 'kazoo'" in printed, printed
+        assert "converted 2;" in printed and "'unknown_instrument': 1" in printed, printed
+        # A take that stored no instrument is still given the run's, never a guess from the refused one.
+        third = json.loads((out / f"{_stem('third-take')}.json").read_text())["context"]
+        assert (third["instrument"]["id"], third["instrumentSource"]) == ("tenor-sax", "assumed"), third
+
+
+def check_truth_rows_merged() -> None:
+    """The truth manifest keeps the rows of takes a run did not write, as they
+    were, takes this run's row for a take it did write, and is left alone by
+    a run that writes nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        out.mkdir(parents=True)
+        truth = out.parent / "truth-firefox.yaml"
+        earlier = {"hits": 4, "total": 5, "real_extras": 1, "verified": True, "case": "slur", "note": "checked by ear"}
+        stale = {"hits": 0, "total": 3, "real_extras": 0, "verified": False, "note": "an older import of take-one"}
+        header = "# Takes imported from the Firefox IndexedDB store"
+        truth.write_text(header + ", as an earlier run left it.\n"
+                         + yaml.safe_dump({"2026-07-16-earlier-take-aaaaaa": earlier, _stem("take-one"): stale}, sort_keys=True, width=200))
+        _write([_take("take-one", mic=MIC_WAV)], out)
+        rows = yaml.safe_load(truth.read_text())
+        assert sorted(rows) == ["2026-07-16-earlier-take-aaaaaa", _stem("take-one")], sorted(rows)
+        assert rows["2026-07-16-earlier-take-aaaaaa"] == earlier, rows
+        mine = rows[_stem("take-one")]
+        assert (mine["hits"], mine["total"], mine["verified"]) == (3, 3, False) and mine["note"].startswith("firefox import"), mine
+        assert truth.read_text().startswith(header + " by harness/firefox_import.py"), truth.read_text()[:80]
+
+        # A run with no record, and one whose only record has no saved score.
+        before = truth.read_text()
+        unscored = {"db": "mankunku-audio:test", "file": None, "rec": {"sessionId": "no-score", "bytes": b"webm", "metadata": {"phraseName": "Blue Step"}}}
+        for recs in ([], [unscored]):
+            _write(recs, out)
+            assert truth.read_text() == before, "a run that wrote no take rewrote the truth manifest"
 
 
 def main() -> None:
@@ -93,6 +296,11 @@ def main() -> None:
     assert fx.scoring_audio({"bytes": b"mix", "metadata": {"scoringAudio": "unavailable"}}) == (b"mix", "mixed-legacy")
     assert fx.scoring_audio({"bytes": b"mix", "metadata": {}}) == (b"mix", "mixed-legacy")
     assert fx.scoring_audio({"blob": object(), "metadata": {}}) == (None, "mixed-legacy")
+    check_wav_source()
+    check_wav_without_export()
+    check_shared_file_name()
+    check_unknown_instrument()
+    check_truth_rows_merged()
     print("firefox_import selftest: ok")
 
 

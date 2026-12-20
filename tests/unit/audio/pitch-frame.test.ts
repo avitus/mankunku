@@ -1193,7 +1193,7 @@ describe('measureUpperBandRms', () => {
 describe('detectFrame fine pitch track', () => {
 	const sampleRate = 44100;
 	/** A reed-like tone at `hz`: five harmonics falling off. */
-	const tone = (hz: number) => {
+	const tone = (hz: number): Float32Array => {
 		const out = new Float32Array(4096);
 		for (let i = 0; i < out.length; i++) {
 			for (let k = 1; k <= 5; k++) out[i] += (0.2 / k) * Math.sin((2 * Math.PI * k * hz * i) / sampleRate);
@@ -1242,7 +1242,7 @@ describe('isOctaveUpLock — the series test across a saxophone\'s band (2026-12
 	const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']).octaveUp;
 
 	/** A sum of sines at the given [frequency, amplitude] partials. */
-	function partials(list: Array<[number, number]>, n = 4096): Float32Array {
+	function partials(list: Array<[number, number]>, n: number = 4096): Float32Array {
 		const out = new Float32Array(n);
 		for (let i = 0; i < n; i++) {
 			let s = 0;
@@ -1257,7 +1257,7 @@ describe('isOctaveUpLock — the series test across a saxophone\'s band (2026-12
 	// 0.031. The odd pair reads 0.10, under the odd test's 0.12; the series
 	// reads 0.15, with nothing in the bins between.
 	/** A tenor Ab3 on its 2nd harmonic, its odd partials too weak for the odd test. */
-	const weakOddAb3 = () =>
+	const weakOddAb3 = (): Float32Array =>
 		partials([[207.65, 0.07], [415.3, 1.0], [622.95, 0.088], [830.6, 0.3], [1038.25, 0.04]]);
 
 	it('flags it on a tenor, whose band the series test reads whole', () => {

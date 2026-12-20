@@ -313,10 +313,14 @@ export function findFinePlateaus(samples: FineSample[], minSeconds: number): Fin
 			let low = samples[s].pitch;
 			let high = low;
 			let e = s + 1;
+			let moved = false;
 			while (e < to && samples[e].time - samples[e - 1].time <= FINE_MAX_STEP) {
 				const nextLow = Math.min(low, samples[e].pitch);
 				const nextHigh = Math.max(high, samples[e].pitch);
-				if (nextHigh - nextLow > FINE_PLATEAU_SPAN) break;
+				if (nextHigh - nextLow > FINE_PLATEAU_SPAN) {
+					moved = true;
+					break;
+				}
 				low = nextLow;
 				high = nextHigh;
 				e++;
@@ -325,6 +329,10 @@ export function findFinePlateaus(samples: FineSample[], minSeconds: number): Fin
 				bestStart = s;
 				bestEnd = e;
 			}
+			// A stretch that ran to a hole or to the end, its pitch never leaving the
+			// span: no later start inside it gets past that point, and each is shorter.
+			// Without this a held note was searched again from every one of its samples.
+			if (!moved) s = e - 1;
 		}
 		if (samples[bestEnd - 1].time - samples[bestStart].time < minSeconds) return;
 		const run = samples.slice(bestStart, bestEnd);
@@ -644,6 +652,12 @@ export function findBriefNotes(
 			clarity: within.length > 0 ? within.reduce((sum, f) => sum + f.clarity, 0) / within.length : 0,
 			brief: true
 		});
+	}
+	// One brief note ends where the next begins. Two near the end of the note
+	// that holds them both ran to that end, and only the first could be inserted.
+	for (let i = 0; i + 1 < brief.length; i++) {
+		const next = brief[i + 1].onsetTime;
+		if (brief[i].onsetTime + brief[i].duration > next) brief[i].duration = next - brief[i].onsetTime;
 	}
 	return brief;
 }

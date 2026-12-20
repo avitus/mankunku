@@ -23,7 +23,7 @@ const STEP = FINE_HOP / RATE;
 const HALF = FINE_WINDOW / 2 / RATE;
 
 /** Hz of a fractional MIDI number. */
-const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+const hz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 
 /**
  * A reed-like tone that plays `notes` one after another with no break in its
@@ -132,7 +132,7 @@ function frames(
 	const readings: PitchReading[] = [];
 	const weak: PitchReading[] = [];
 	/** The mean of `pitchAt` over the sub-window centred at `centre`. */
-	const blended = (centre: number) => {
+	const blended = (centre: number): number => {
 		let sum = 0;
 		for (let k = 0; k < 8; k++) sum += pitchAt(centre - HALF + ((k + 0.5) * 2 * HALF) / 8);
 		return sum / 8;
@@ -166,7 +166,7 @@ const note = (midi: number, cents: number, onsetTime: number, duration: number):
 });
 
 /** An Eb held from 0 to 0.6 s with `inner` sounding from 0.3 s for `seconds`. */
-const withInner = (inner: number, seconds: number) => (time: number) =>
+const withInner = (inner: number, seconds: number): ((time: number) => number) => (time: number): number =>
 	time >= 0.3 && time < 0.3 + seconds ? inner : 63.1;
 
 describe('fineSamples', () => {
@@ -201,7 +201,7 @@ describe('fineSamples', () => {
 
 describe('findFinePlateaus', () => {
 	/** Samples 5 ms apart from `start`, one per pitch. */
-	const samples = (pitches: number[], start = 0): FineSample[] =>
+	const samples = (pitches: number[], start: number = 0): FineSample[] =>
 		pitches.map((pitch, i) => ({ time: start + i * 0.005, pitch, level: 0.1 }));
 
 	it('finds a stretch that stands still, and the stretches either side of it', () => {
@@ -229,6 +229,77 @@ describe('findFinePlateaus', () => {
 		// Two stretches of 25 ms, 25 ms apart: neither is 36 ms long.
 		expect(findFinePlateaus(track, 0.036)).toHaveLength(0);
 		expect(findFinePlateaus(track, 0.02)).toHaveLength(2);
+	});
+});
+
+describe('findFinePlateaus: the search skips starts that cannot win', () => {
+	/** The search as first written: every start extended as far as it goes. */
+	function reference(samples: FineSample[], minSeconds: number): { from: number; to: number }[] {
+		const found: { from: number; to: number }[] = [];
+		/** Collect the longest plateau of samples [from, to) and search both sides of it. */
+		const search = (from: number, to: number): void => {
+			if (to - from < 2 || samples[to - 1].time - samples[from].time < minSeconds) return;
+			let bestStart = -1;
+			let bestEnd = -1;
+			for (let s = from; s < to; s++) {
+				let low = samples[s].pitch;
+				let high = low;
+				let e = s + 1;
+				while (e < to && samples[e].time - samples[e - 1].time <= 0.015) {
+					low = Math.min(low, samples[e].pitch);
+					high = Math.max(high, samples[e].pitch);
+					if (high - low > 0.4) break;
+					e++;
+				}
+				if (bestStart < 0 || samples[e - 1].time - samples[s].time > samples[bestEnd - 1].time - samples[bestStart].time) {
+					bestStart = s;
+					bestEnd = e;
+				}
+			}
+			if (samples[bestEnd - 1].time - samples[bestStart].time < minSeconds) return;
+			found.push({ from: samples[bestStart].time, to: samples[bestEnd - 1].time });
+			search(from, bestStart);
+			search(bestEnd, to);
+		};
+		search(0, samples.length);
+		return found.sort((a, b) => a.from - b.from);
+	}
+
+	it('finds the plateaus the full search finds, on tracks of held notes, glides, steps and holes', () => {
+		let seed = 20261220;
+		/** A repeatable pseudo-random number in [0, 1). */
+		const random = (): number => {
+			seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+			return seed / 0x80000000;
+		};
+		for (let trial = 0; trial < 200; trial++) {
+			const track: FineSample[] = [];
+			let time = 0;
+			let pitch = 60;
+			const length = 20 + Math.floor(random() * 120);
+			for (let k = 0; k < length; k++) {
+				const kind = random();
+				// Mostly a held pitch that wanders a little; now and then a step, a glide or a hole.
+				if (kind < 0.08) pitch += (random() - 0.5) * 6;
+				else if (kind < 0.3) pitch += (random() - 0.5) * 0.5;
+				else pitch += (random() - 0.5) * 0.06;
+				time += kind > 0.96 ? 0.03 + random() * 0.05 : STEP;
+				track.push({ time, pitch, level: 0.1 });
+			}
+			const got = findFinePlateaus(track, 0.02).map(({ from, to }) => ({ from, to }));
+			expect(got, `trial ${trial}`).toEqual(reference(track, 0.02));
+		}
+	});
+
+	it('reads a minute of one held pitch at once', () => {
+		// 25,200 samples: searched from every start this was 317 million steps.
+		const track: FineSample[] = Array.from({ length: 25200 }, (_, k) => ({ time: k * STEP, pitch: 60.1 + 0.05 * Math.sin(k / 40), level: 0.1 }));
+		const started = performance.now();
+		const found = findFinePlateaus(track, 0.036);
+		expect(found).toHaveLength(1);
+		expect(found[0].to - found[0].from).toBeCloseTo(25199 * STEP, 6);
+		// Generous: the old search took seconds here, this one a few milliseconds.
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 });
 
@@ -324,7 +395,7 @@ describe('findBriefNotes', () => {
 
 	it('finds a note in tune with the note after it, and runs it to the end of the note that holds it', () => {
 		/** The reference take's Db: Eb, then 90 ms a whole tone under it and a semitone over the C that follows. */
-		const line = (time: number) => (time < 0.3 ? 63.17 : time < 0.39 ? 61.2 : 60.27);
+		const line = (time: number): number => (time < 0.3 ? 63.17 : time < 0.39 ? 61.2 : 60.27);
 		const { readings, weak } = frames(0.1, 0.7, line);
 		// The frames kept the Eb until the C: the C is stamped half a window after it begins.
 		const notes = [note(63, 17, 0.1, 0.39 + WINDOW / 2 - 0.1), note(60, 27, 0.39 + WINDOW / 2, 0.25)];
@@ -336,6 +407,18 @@ describe('findBriefNotes', () => {
 		const early = [notes[0], note(60, 27, notes[1].onsetTime - 0.03, 0.28)];
 		const cut = findBriefNotes(readings, weak, early);
 		expect(cut[0].onsetTime + cut[0].duration).toBeLessThanOrEqual(early[1].onsetTime + 1e-9);
+	});
+
+	it('ends one brief note where the next begins, so two near the holder\'s end both stand', () => {
+		/** An Eb with an F and then a G inside it, 65 ms each, the Eb back for 20 ms of its stamped length. */
+		const line = (time: number): number => (time < 0.3 ? 63.1 : time < 0.365 ? 65.05 : time < 0.43 ? 67.1 : 63.1);
+		const { readings, weak } = frames(0.1, 0.6, line);
+		// The holder ends under a window after either note, so each would run to its end.
+		const holder = [note(63, 10, 0.1, 0.35)];
+		const brief = findBriefNotes(readings, weak, holder);
+		expect(brief.map((n) => n.midi)).toEqual([65, 67]);
+		expect(brief[0].onsetTime + brief[0].duration).toBeCloseTo(brief[1].onsetTime, 9);
+		expect(brief[1].onsetTime + brief[1].duration).toBeCloseTo(0.45, 9);
 	});
 
 	it('leaves a piece of the holder standing after it when a window or more of it is left', () => {
@@ -452,7 +535,7 @@ describe('segmentPerformance reads the fine track', () => {
 	 * Frames that read the Eb throughout, as a window too long for the F does,
 	 * over a fine track that holds the F for 65 ms.
 	 */
-	const capture = () => frames(0.1, 0.6, withInner(65.05, 0.065), { frameAt: () => 63.1 });
+	const capture = (): ReturnType<typeof frames> => frames(0.1, 0.6, withInner(65.05, 0.065), { frameAt: () => 63.1 });
 
 	it('carves the brief note into the note that held it', () => {
 		const { readings, weak } = capture();

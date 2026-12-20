@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { findGhostNotes, segmentNotes } from '$lib/audio/note-segmenter';
 import type { PitchReading } from '$lib/audio/pitch-frame';
+import type { DetectedNote } from '$lib/types/audio';
 
 /**
  * Ghost-note recovery: a softly ghosted note between two confident ones
@@ -180,7 +181,7 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
 	 */
 	it('counts a lone confident frame inside the hole as one of the ghost\'s frames', () => {
 		/** The take's frames around the hole, with `after` as the note that follows it. */
-		const around = (after: number) => [
+		const around = (after: number): PitchReading[] => [
 			...held(62, 0, 0.3),
 			confident(60.5, 0.35),
 			...held(after, 0.5, 0.8)
@@ -409,16 +410,16 @@ describe('findGhostNotes: the same ghost wherever the frames fall', () => {
  */
 describe('findGhostNotes: a neighbour tone between two stretches of one note', () => {
 	/** Frame `k` of the stream, a sixtieth of a second each. */
-	const at = (k: number) => k * HOP;
+	const at = (k: number): number => k * HOP;
 	/** A D from frame `from` to frame `to` (exclusive), as loud as the take's. */
-	const d = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => confident(62.1, at(from + k), 0.17));
+	const d = (from: number, to: number): PitchReading[] => Array.from({ length: to - from }, (_, k) => confident(62.1, at(from + k), 0.17));
 	/** The D coming back: its first frames still on the way up, on its own MIDI. */
-	const dReturning = (from: number) => [
+	const dReturning = (from: number): PitchReading[] => [
 		confident(61.56, at(from), 0.08), confident(61.86, at(from + 1), 0.08), confident(61.95, at(from + 2), 0.1),
 		...d(from + 3, from + 20)
 	];
 	/** Segment the confident readings as one take from one attack onset, with `frames` as its weak readings. */
-	const segment = (readings: PitchReading[], frames: PitchReading[]) =>
+	const segment = (readings: PitchReading[], frames: PitchReading[]): DetectedNote[] =>
 		segmentNotes(readings, [0], at(46), undefined, undefined, undefined, [0], undefined, undefined, frames);
 
 	// The first C at frame phase zero: one weak frame on the doubled period,
@@ -444,6 +445,20 @@ describe('findGhostNotes: a neighbour tone between two stretches of one note', (
 		const notes = segment(phaseZero.readings, phaseZero.frames);
 		expect(notes.map((n) => n.midi)).toEqual([62, 61, 62]);
 		expect(notes[1].ghost).toBe(true);
+	});
+
+	it('is nothing when the frames sit on the third harmonic of the note as it was played, sharp or flat', () => {
+		// A D held 40 cents sharp, and three weak frames a twelfth over it: 62.4 + 19.02.
+		/** The sharp D from frame `from` to frame `to` (exclusive). */
+		const sharp = (from: number, to: number): PitchReading[] =>
+			Array.from({ length: to - from }, (_, k) => confident(62.4, at(from + k), 0.17));
+		const readings = [...sharp(0, 18), ...sharp(24, 44)];
+		const harmonic = weak([81.42, 81.41, 81.43], at(19), 0.12);
+		expect(findGhostNotes(readings, harmonic)).toEqual([]);
+		expect(segment(readings, harmonic).map((n) => n.midi)).toEqual([62]);
+		// The same frames a fourth under the D by octave folding, not on its harmonic, are a note.
+		const fourth = weak([57.4, 57.42, 57.38], at(19), 0.12);
+		expect(findGhostNotes(readings, fourth).map((n) => n.midi)).toEqual([57]);
 	});
 
 	it('is nothing from two frames: every other such place in the corpus is two', () => {

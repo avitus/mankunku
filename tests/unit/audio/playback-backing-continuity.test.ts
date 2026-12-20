@@ -145,7 +145,7 @@ describe('ear-training handoff', () => {
 	// 2026-12-19 Triplet Blues Up: the call's last note ran to the bar line,
 	// the promise resolved a beat after it, and the microphone opened on beat
 	// 2 of the bar the player answered in.
-	it.each(['first call', 'next call'] as const)('%s: a call held to the bar line hands off before that bar line', async which => {
+	it.each(['first call', 'next call', 'a call that stops after it'] as const)('%s: a call held to the bar line hands off before that bar line', async which => {
 		const held: Phrase = { ...phrase, id: 'held-to-the-bar-line', notes: [{ pitch: 60, duration: [1, 1], offset: [0, 1] }] };
 		const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
 		h.Tone.setContext(h.context);
@@ -154,7 +154,10 @@ describe('ear-training handoff', () => {
 			await playback.loadInstrument('trumpet', 1);
 			const quiet = { ...options, backingTrackEnabled: false };
 			const started = vi.fn();
-			let call = playback.playPhrase(held, quiet, true, { resolveAtMelodyEnd: true, onStarted: started });
+			// The last case plays without keeping the metronome: playback stops at
+			// the call's end, and the promise still resolves at the handoff.
+			const onDemonstration = vi.fn();
+			let call = playback.playPhrase(held, quiet, which !== 'a call that stops after it', { resolveAtMelodyEnd: true, onStarted: started, onDemonstration });
 			await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
 			// The transport starts 0.1 s in and the call follows a one-bar
 			// lead-in, so its bar runs from 2.1 s to 4.1 s and half a beat
@@ -175,7 +178,7 @@ describe('ear-training handoff', () => {
 				// Scheduled at 4.2 s, past the bar line: the next call takes the
 				// bar from 6.1 s to 8.1 s.
 				h.run(0.25);
-				call = playback.scheduleNextPhrase(held, quiet, { resolveAtMelodyEnd: true });
+				call = playback.scheduleNextPhrase(held, quiet, { resolveAtMelodyEnd: true, onDemonstration });
 				watch(call);
 				await settle();
 				h.run(3.4);
@@ -185,6 +188,10 @@ describe('ear-training handoff', () => {
 				await settle();
 			}
 			expect(handedOff).toBe(true);
+			// The speaker check is told the whole call, a beat past its last note
+			// (2.5 s), not the 1.75 s to the handoff: told the handoff, it stopped
+			// verifying a room whose delay had moved.
+			expect(onDemonstration.mock.calls.map(([, seconds]) => seconds)).toEqual(which === 'next call' ? [2.5, 2.5] : [2.5]);
 		} finally {
 			await playback.stopPlayback();
 			h.context.dispose();

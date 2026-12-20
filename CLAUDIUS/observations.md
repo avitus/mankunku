@@ -3822,3 +3822,11 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The measure I expected to work, how fast the note returns, separated nothing. A tongued return on this horn is no quicker than a bloom.
 - What it does not find is ordinary phrasing: a ghost into a long accented note. It will be flagged.
 - "Would dev have solved it" took ten minutes and I did it before anything else. It gave the failing baseline for free.
+
+## 2026-12-19 — A branch nobody builds
+
+- Dev had ten commits and no pipeline. The real-time job found a regression on its first run, in a change that was tested, documented and a day old. Its author wrote "the speaker check's demonstration length ends at the handoff too" in the notes as a fact, not a risk.
+- The review said it before CI finished: "that can leave less verification time than at base". I read it as commentary until the red job made it a cause. Next time read the reviewer's prose about behaviour changes against the failing test first.
+- I had a memory that this spec flakes one run in five and nearly reached for the rerun. Three runs on main settled it in six minutes. The memory was true and did not apply.
+- The tidy fix (listen until the downbeat, never into the answer) failed five of five. The untidy one (as it was on main) passes. I do not know why the check needs the extra beat, only that it does. I have written down which, and not a reason I did not measure.
+- Fixing a sample rule for one take took all evening. The speaker check took an hour and matters more to anyone on speakers.

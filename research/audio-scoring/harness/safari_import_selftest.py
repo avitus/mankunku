@@ -13,13 +13,18 @@ index into the strings seen so far.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import sqlite3
 import struct
 import tempfile
 from pathlib import Path
 
+import yaml
+
 from . import firefox_import as fx
 from . import safari_import as sx
+from .firefox_import_selftest import MIC_WAV
 
 TERMINATOR = b"\xff\xff\xff\xff"
 
@@ -97,6 +102,36 @@ def _site(root: Path, folder: str, host: str, databases: dict[str, list[bytes]])
         con.close()
 
 
+def check_shared_truth_manifest() -> None:
+    """A Safari import writes into the corpus the Firefox import fills, and
+    its truth rows into the same file: the rows already there stay, also when
+    the Safari run has no take to write."""
+    with tempfile.TemporaryDirectory() as tmp:
+        _site(Path(tmp) / "webkit", "AAAA", "mankunkujazz.com", {"mankunku-audio:sop": [_record("safari-1", b"a", MIC_WAV)]})
+        out = Path(tmp) / "takes" / "firefox"
+        out.mkdir(parents=True)
+        truth = out.parent / "truth-firefox.yaml"
+        firefox_row = {"hits": 6, "total": 8, "real_extras": 0, "verified": True, "note": "firefox import: ear-training, saved 0.753 good, 6/8"}
+        truth.write_text("# Takes imported from the Firefox IndexedDB store\n" + yaml.safe_dump({"2026-07-16-altissimo-shake-aaaaaa": firefox_row}, sort_keys=True, width=200))
+        before = truth.read_text()
+        records = sx.load_records(Path(tmp) / "webkit")
+        assert [r["rec"]["sessionId"] for r in records] == ["safari-1"], records
+
+        # As built, the record has no saved score: nothing is written.
+        with contextlib.redirect_stdout(io.StringIO()):
+            fx.write_takes(records, out, None, "soprano-sax", "safari")
+        assert truth.read_text() == before, "a Safari run that wrote no take rewrote the truth manifest"
+
+        records[0]["rec"]["metadata"]["score"] = {"overall": 0.9, "grade": "great", "notesHit": 2, "notesTotal": 2, "noteResults": [{"expected": {}}]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            fx.write_takes(records, out, None, "soprano-sax", "safari")
+        rows = yaml.safe_load(truth.read_text())
+        assert sorted(rows) == ["2026-07-16-altissimo-shake-aaaaaa", "2026-12-19-caf-5-safari"], sorted(rows)
+        assert rows["2026-07-16-altissimo-shake-aaaaaa"] == firefox_row, rows
+        assert rows["2026-12-19-caf-5-safari"]["note"].startswith("safari import"), rows
+        assert (out / "2026-12-19-caf-5-safari.wav").read_bytes() == MIC_WAV
+
+
 def main() -> None:
     rec = sx.decode_record(_record("take-one", b"\x1aE\xdf\xa3webm", b"RIFFmic"))
     assert rec["sessionId"] == "take-one", rec["sessionId"]
@@ -151,6 +186,7 @@ def main() -> None:
         # The records feed the same writer the Firefox import uses.
         assert all(r["file"] is None for r in every)
         assert fx.scoring_audio(only_live[0]["rec"])[1] in ("microphone", "mixed-legacy")
+    check_shared_truth_manifest()
     print("safari_import selftest: ok")
 
 

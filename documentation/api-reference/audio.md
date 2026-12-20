@@ -188,7 +188,7 @@ Ticks from phrase start to the end-of-phrase notification, including a 1-beat ma
 
 ### `getHandoffTicks(phrase, ppq): number`
 
-Ticks from phrase start to the moment a call-and-response flow opens the microphone, which is when `playPhrase` and `scheduleNextPhrase` resolve under `resolveAtMelodyEnd`: one beat after the last sounding note, and never later than half a beat before the bar line that note ends on or before. The player answers on the next downbeat, so a call held to its bar line hands off while its last note still sounds; the call's notes are cleaned up at `getPhraseEndTicks`, as before, and the call is not shortened. With no sounding notes it equals `getPhraseEndTicks(phrase, ppq, true)`.
+Ticks from phrase start to the moment a call-and-response flow opens the microphone, which is when `playPhrase` and `scheduleNextPhrase` resolve under `resolveAtMelodyEnd`: one beat after the last sounding note, and never later than half a beat before the bar line that note ends on or before. The player answers on the next downbeat, so a call held to its bar line hands off while its last note still sounds; the call's notes are cleaned up at `getPhraseEndTicks`, as before, and the call is not shortened. With no sounding notes it equals `getPhraseEndTicks(phrase, ppq, true)`. `onDemonstration` reports the call to `getPhraseEndTicks`, not to the handoff: the speaker check listens to the room for that long, and told the shorter span it stopped verifying a room whose delay had moved (2026-12-20). The promise resolves at the handoff whether or not the metronome is kept; without it playback still stops at the call's end.
 
 ### `getIsPlaying(): boolean`
 

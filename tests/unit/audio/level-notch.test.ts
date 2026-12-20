@@ -210,7 +210,7 @@ describe('findUpperNotches: the level above 1.5 kHz, followed in the samples', (
  * cosine `width` seconds wide ending at `at`, and comes back at 1: a tongue
  * ahead of a louder note.
  */
-function reattackGain(at: number, before: number, db: number, width: number) {
+function reattackGain(at: number, before: number, db: number, width: number): (t: number) => number {
 	const floor = 10 ** (-db / 20);
 	return (t: number) => {
 		if (t >= at) return Math.min(1, before * floor + (1 - before * floor) * ((t - at) / 0.02));
@@ -220,12 +220,12 @@ function reattackGain(at: number, before: number, db: number, width: number) {
 }
 
 /** A gain that goes from `before` to 1 over `seconds` from `at`, with no dip. */
-function swellGain(at: number, before: number, seconds: number) {
+function swellGain(at: number, before: number, seconds: number): (t: number) => number {
 	return (t: number) => (t < at ? before : Math.min(1, before + (1 - before) * ((t - at) / seconds)));
 }
 
 /** `gain`, falling back to `before` over 30 ms once `hold` seconds have passed since `at`: an accent, not a louder note. */
-function accent(gain: (t: number) => number, at: number, before: number, hold: number) {
+function accent(gain: (t: number) => number, at: number, before: number, hold: number): (t: number) => number {
 	return (t: number) => (t < at + hold ? gain(t) : Math.max(before, gain(t) - (1 - before) * ((t - at - hold) / 0.03)));
 }
 

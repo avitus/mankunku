@@ -38,9 +38,12 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   from the playback mix (`context.scoringAudio`). `--account <uid>` reads
   one account's database and `--instrument` names the horn of takes that
   stored none (before 2026-12-16): one account per horn, so import each
-  account by itself. It rewrites `takes/truth-firefox.yaml` with that run's
-  rows alone: to add to an archive, import to a scratch `--out` and copy
-  the new WAV and JSON pairs across.
+  account by itself. A run adds its rows to the `truth-firefox.yaml` beside
+  `--out` (`takes/truth-firefox.yaml` by default) and replaces only the rows
+  of the takes it wrote, so the Safari import and each account's run can
+  share one folder. A WAV already there is kept only when the JSON beside it
+  names the same recording and the same audio; a take naming an instrument
+  the importer does not know is skipped and the run goes on.
 - `harness/safari_import.py <WebKit copy>` — the same import from Safari's store: a
   Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit`, made
   with Safari quit. Reads only the Mankunku sites in it (`--host`, `--account`),
@@ -48,7 +51,9 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   and writes takes through `firefox_import.write_takes`, in the same form.
   `harness/safari_import_selftest.py` is its check, no audio needed.
 - `harness/firefox_import_selftest.py` — the importer's own check, no audio
-  needed: an inline record and one Firefox moved to a side file both load.
+  needed: an inline record and one Firefox moved to a side file both load,
+  and the writer both imports share keeps a WAV, skips a take and merges
+  the truth rows as described above.
 - `harness/evaluate.py` — E1 discrimination (own lick vs transpositions and
   other licks), E2 agreement with the per-take truth, E3 named cases,
   E4 controlled perturbations. Writes `results/`.

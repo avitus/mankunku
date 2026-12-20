@@ -792,7 +792,12 @@ export interface PhrasePlaybackOpts {
 	resolveAtMelodyEnd?: boolean;
 	/** After initial transport start, or after a continuation installs its backing schedule. */
 	onStarted?: () => void;
-	/** Audio-clock bounds of the demonstration, after its count-in and before the player enters. */
+	/**
+	 * Audio-clock bounds of the demonstration: from the end of its count-in to
+	 * the call's end (`getPhraseEndTicks`). With `resolveAtMelodyEnd` the
+	 * promise can resolve sooner, at the handoff (`getHandoffTicks`); the
+	 * demonstration is not shortened for that.
+	 */
 	onDemonstration?: (start: number, duration: number) => void;
 	/** Override the computed start tick for scheduleNextPhrase (ensures
 	 *  caller and playback agree on the exact bar boundary). */
@@ -1044,8 +1049,13 @@ export async function playPhrase(
 	// before its notes are cleaned up.
 	const handoffTick = resolveAtMelodyEnd ? formStartTicks + getHandoffTicks(phrase, ppq) : endTick;
 	if (opts.onDemonstration && !skipMelody) {
+		// The demonstration runs to the call's end, not to its handoff: the
+		// speaker check listens to the room for that long. Told the handoff
+		// (which can come a beat and a half sooner), it stopped verifying a
+		// room whose delay had moved: the real-time speaker-room test failed
+		// on every run (2026-12-20).
 		transport.scheduleOnce(time => {
-			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, (handoffTick - formStartTicks) * 60 / (ppq * options.tempo));
+			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, (endTick - formStartTicks) * 60 / (ppq * options.tempo));
 		}, `${formStartTicks}i`);
 	}
 
@@ -1083,6 +1093,12 @@ export async function playPhrase(
 				stopPlayback();
 				resolve();
 			}, `${endTick}i`);
+			// The handoff resolves the call here too; playback still stops at its end.
+			if (handoffTick < endTick) {
+				transport.scheduleOnce(() => {
+					if (scheduleId === currentScheduleId) resolve();
+				}, `${handoffTick}i`);
+			}
 		}
 
 		onStopCallback = resolve;
@@ -1281,7 +1297,8 @@ export async function scheduleNextPhrase(
 	const endTicks = nextBarTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
 	const handoffTicks = resolveAtMelodyEnd ? nextBarTicks + getHandoffTicks(phrase, ppq) : endTicks;
 	if (opts.onDemonstration && !skipMelody) {
-		const duration = (handoffTicks - nextBarTicks) * 60 / (ppq * options.tempo);
+		// To the call's end, which can lie past its handoff: see playPhrase.
+		const duration = (endTicks - nextBarTicks) * 60 / (ppq * options.tempo);
 		const notify = (time: number) => {
 			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, duration);
 		};

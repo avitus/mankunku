@@ -7142,3 +7142,20 @@ Andy flagged a take ("Missed articulation between same note"), then asked whethe
 - **Cost.** Not found: a ghost ahead of a long louder note; a ghost under about 0.1 s.
 - **Run notes.** The sandbox picks the 2-CPU colima VM when it exists; two surveys at once halve each other. Baseline emulated in one process: the scan with no lead, depth 6 and up, `upperStep` stripped. That emulation used a 44.1 kHz window on 48 kHz takes and showed moves that were not there.
 - **Not done.** The recorder path.
+
+## 2026-12-19 — Release PR #332: the first pipeline dev had run in two days
+
+Andy: "Open release PR", then "Check PR now".
+
+- **Before opening.** Docstring scan flagged ten test helpers across the release; commented, pushed, then opened as a draft. `rate limit`: available. Marked ready.
+- **Review.** Complete coverage, 35 files, 6 by standing filters. Ten threads, four architecture findings, one extra. All minor.
+- **CI.** `test` and `e2e` green. `e2e-realtime` red: speaker-room "delayed ear-training", every attempt.
+- **Not the known flake.** Sandbox, one worker: main 3 of 3 pass, dev 0 of 3.
+- **Cause.** The 12-18 handoff change also told the speaker check the demonstration ends at the handoff. The check lost up to a beat and a half of listening.
+- **Two fixes tried.** Demonstration to the call's end, as on main: 3 of 3. To the answer's downbeat: 0 of 5. Kept the first.
+- **Why nobody saw it.** Dev builds only while a PR is open. The change landed on dev with no pipeline.
+- **Review fixes.** Brief notes no longer overlap; plateau search skips starts that cannot win; neighbour-dip harmonic test reads the measured flank; a call that stops still resolves at its handoff; named test helpers typed.
+- **Importer findings.** Handed to a subagent with the four findings and a hermetic-selftest rule. WAV kept only when its JSON names the same recording and audio; unknown instrument skips one take; truth rows merged.
+- **Declined.** Types on inline callbacks in production code: 848 inferred against 7 annotated in `src/lib/audio` on main. My judgement.
+- **Answered, not changed.** The cue's tail in the capture through speakers: the extras gate frees it, as the 12-19 note says.
+- **Auto-fix.** Turning on the app's monitor was refused in auto mode. Checked the PR when asked.
