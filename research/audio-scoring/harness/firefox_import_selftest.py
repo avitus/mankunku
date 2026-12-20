@@ -183,27 +183,35 @@ def check_wav_without_export() -> None:
 
 def check_shared_file_name() -> None:
     """Two recordings whose ids start with the same six characters, of one
-    phrase on one day, come to one file name. The later one replaces the
-    earlier, WAV and JSON both, and the run says so: the first one's audio is
-    never left beside the second one's export."""
+    phrase on one day, come to one file name. The first to be written keeps
+    it: the other is skipped, named and counted, and nothing of it is
+    written, so one recording's files are never replaced by another's."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "takes" / "firefox"
-        wav, export = out / f"{_stem('abcdef')}.wav", out / f"{_stem('abcdef')}.json"
+        stem = _stem("abcdef")
+        wav, export, truth = out / f"{stem}.wav", out / f"{stem}.json", out.parent / "truth-firefox.yaml"
         one, two = _take("abcdef-one", mic=MIC_WAV), _take("abcdef-two", mic=OTHER_WAV)
+        two["rec"]["metadata"]["score"] = {"overall": 0.4, "grade": "fair", "notesHit": 1, "notesTotal": 3, "noteResults": [{"expected": {}}]}
 
         printed, _ = _write([one, two], out)
-        assert json.loads(export.read_text())["recording"]["sessionId"] == "abcdef-two"
-        assert wav.read_bytes() == OTHER_WAV, "the second recording's export stands beside the first one's audio"
-        assert "abcdef-two replaces abcdef-one" in printed and "converted 1;" in printed and "1 replaced" in printed, printed
-        assert sorted(yaml.safe_load((out.parent / "truth-firefox.yaml").read_text())) == [_stem("abcdef")]
+        assert json.loads(export.read_text())["recording"]["sessionId"] == "abcdef-one", "the second recording took the first one's file name"
+        assert wav.read_bytes() == MIC_WAV, "the first recording's audio was replaced"
+        assert sorted(p.name for p in out.iterdir()) == [f"{stem}.json", f"{stem}.wav"], sorted(out.iterdir())
+        rows = yaml.safe_load(truth.read_text())
+        assert sorted(rows) == [stem] and rows[stem]["hits"] == 3, rows
+        assert f"skipped abcdef-two: the file name {stem} holds recording abcdef-one" in printed, printed
+        assert "converted 1;" in printed and "'file_name_taken': 1" in printed and "replace" not in printed, printed
 
-        # In a later run too: the export beside the WAV names the other recording.
+        # In a later run too, and for one id saved again at another time: a
+        # recording is its id and its time.
+        kept = export.read_text(), truth.read_text()
+        for other in (two, _take("abcdef-one", mic=OTHER_WAV, timestamp=TIMESTAMP + 60_000)):
+            printed, _ = _write([other], out)
+            assert wav.read_bytes() == MIC_WAV and (export.read_text(), truth.read_text()) == kept, "a later run replaced another recording's files"
+            assert "converted 0;" in printed and "'file_name_taken': 1" in printed, printed
+        # The recording that holds the name is still its own to write again.
         printed, _ = _write([one], out)
-        assert json.loads(export.read_text())["recording"]["sessionId"] == "abcdef-one" and wav.read_bytes() == MIC_WAV
-        assert "replace" not in printed, printed
-        # A recording is its id and its time: one id saved again at another time is another recording.
-        _write([_take("abcdef-one", mic=OTHER_WAV, timestamp=TIMESTAMP + 60_000)], out)
-        assert wav.read_bytes() == OTHER_WAV, "the WAV of an earlier recording under the same id was kept"
+        assert "converted 1;" in printed and "'file_name_taken': 0" in printed and wav.read_bytes() == MIC_WAV, printed
 
 
 def check_unknown_instrument() -> None:

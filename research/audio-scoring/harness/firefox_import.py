@@ -339,22 +339,19 @@ def backing_track_used(md: dict) -> bool:
     return md.get("backingTrackLog") is not None or md.get("backingBleedOnsets") is not None
 
 
-def wav_is_take(wav: Path, sid: str, ts, scoring: str) -> bool:
-    """Whether the WAV at `wav` may be kept: it exists and the export JSON
-    beside it names this recording (session id and timestamp) and this audio
-    (`context.scoringAudio`). Anything else is written again: a file name
-    holds only the date, the phrase and six characters of the id, so two
-    recordings can share one; an earlier import wrote the playback mix of a
-    take whose microphone audio is read now; and a run that was interrupted
-    leaves a WAV with no JSON, or half of one, to say what it holds."""
-    if not wav.exists():
-        return False
+def export_beside(wav: Path) -> tuple | None:
+    """What the export JSON beside `wav` says that file name holds: (session
+    id, timestamp, `context.scoringAudio` or None). None when there is no
+    JSON, it does not parse or it names no recording, which is what a run
+    leaves when it is interrupted: nothing then says whose the WAV is. A file
+    name holds only the date, the phrase and six characters of the id, so two
+    recordings can come to one; `write_takes` reads this before it writes."""
     try:
         export = json.loads(wav.with_suffix(".json").read_text())
-        recording, context = export["recording"], export["context"]
-        return (recording["sessionId"], recording["timestamp"], context["scoringAudio"]) == (sid, ts, scoring)
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+        recording = export["recording"]
+        return recording["sessionId"], recording["timestamp"], (export.get("context") or {}).get("scoringAudio")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 TRUTH_HEADER = "# Takes imported from the Firefox IndexedDB store by harness/firefox_import.py — hits copied from the saved score, unverified.\n"
@@ -390,14 +387,17 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
     WAV is the take's microphone-only capture as stored, where it has one,
     else its playback mix decoded to 48 kHz mono 16-bit (ffmpeg); an existing
     WAV is kept only when the JSON beside it says it is this recording's,
-    from the same audio (`wav_is_take`). The export names the take's own
+    from the same audio, and is written again when the audio differs or no
+    JSON says whose it is (`export_beside`). The export names the take's own
     instrument, else `instrument`, and the `browser` whose store it came from
     (`safari_import` hands its records here too). Records lacking metadata, a
     saved score with a non-extra note, or their blob file, and takes naming
     an instrument `INSTRUMENTS` lacks, are skipped and counted, with nothing
-    written for them. Two recordings that come to one file name: the later
-    one replaces the earlier, WAV and JSON both, and the run says so. With
-    `test`, summarise the first `test` records and write nothing."""
+    written for them. So is a take whose file name holds another recording
+    (another session id or timestamp in the JSON there, written by an earlier
+    run or earlier in this one): that recording's WAV, JSON and truth row
+    stay as they are and the run names both. With `test`, summarise the first
+    `test` records and write nothing."""
     if test:
         for r in recs[:test]:
             rec = r["rec"]; md = rec.get("metadata") or {}
@@ -409,8 +409,8 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
                 print("    ", subprocess.run(["file", "-b", str(r["file"])], capture_output=True, text=True).stdout.strip()[:80])
         return
     out_dir.mkdir(parents=True, exist_ok=True)
-    truth_rows, written, replaced = {}, {}, 0
-    skipped = {"no_metadata": 0, "no_score": 0, "no_blob": 0, "unknown_instrument": 0}
+    truth_rows = {}
+    skipped = {"no_metadata": 0, "no_score": 0, "no_blob": 0, "unknown_instrument": 0, "file_name_taken": 0}
     for r in recs:
         rec, md = r["rec"], (r["rec"].get("metadata") or None)
         if not md:
@@ -433,11 +433,14 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
             skipped["unknown_instrument"] += 1; continue
         base = f"{date.isoformat()}-{slug(md.get('phraseName') or md.get('phraseId') or 'take')}-{sid[:6]}"
         wav = out_dir / f"{base}.wav"
-        if written.get(base, (sid, ts)) != (sid, ts):
-            print(f"  {base}: recording {sid} replaces {written[base][0]}, written earlier in this run under the same file name")
-            replaced += 1
-        written[base] = (sid, ts)
-        if not wav_is_take(wav, sid, ts, scoring):
+        held = export_beside(wav)
+        if held is not None and held[:2] != (sid, ts):
+            # Another recording's files, from an earlier run or from earlier
+            # in this one (its JSON is written before the next take is read):
+            # they are never replaced, and neither is its truth row.
+            print(f"  skipped {sid}: the file name {base} holds recording {held[0]} (timestamp {held[1]})")
+            skipped["file_name_taken"] += 1; continue
+        if not (wav.exists() and held is not None and held[2] == scoring):
             # The JSON goes first: it is what says a WAV may be kept, so it
             # must not stand beside audio it does not describe if the run
             # stops here.
@@ -483,7 +486,7 @@ def write_takes(recs: list[dict], out_dir: Path, test: int | None, instrument: s
         truth_rows[base] = {"hits": sc.get("notesHit"), "total": sc.get("notesTotal"), "real_extras": 0, "verified": False,
                             "note": f"{browser} import: {md.get('source')}, saved {sc.get('overall'):.3f} {sc.get('grade')}, {sc.get('notesHit')}/{sc.get('notesTotal')}"}
     merge_truth_rows(out_dir.parent / "truth-firefox.yaml", truth_rows)
-    print(f"converted {len(truth_rows)}; skipped {skipped}" + (f"; {replaced} replaced by a later take of the same file name" if replaced else ""))
+    print(f"converted {len(truth_rows)}; skipped {skipped}")
 
 
 if __name__ == "__main__":

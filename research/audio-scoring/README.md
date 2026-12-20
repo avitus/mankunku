@@ -41,9 +41,14 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   account by itself. A run adds its rows to the `truth-firefox.yaml` beside
   `--out` (`takes/truth-firefox.yaml` by default) and replaces only the rows
   of the takes it wrote, so the Safari import and each account's run can
-  share one folder. A WAV already there is kept only when the JSON beside it
-  names the same recording and the same audio; a take naming an instrument
-  the importer does not know is skipped and the run goes on.
+  share one folder. A WAV already there is kept when the JSON beside it
+  names the same recording and the same audio, and written again when the
+  audio differs or no JSON says whose it is. A take whose file name holds
+  another recording is skipped, with nothing written, so no take replaces
+  another's files or truth row; a take naming an instrument the importer
+  does not know is skipped too, and the run goes on. Run one import at a
+  time into a corpus: two at once each read the truth file, and the later
+  write wins.
 - `harness/safari_import.py <WebKit copy>` — the same import from Safari's store: a
   Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit`, made
   with Safari quit. Reads only the Mankunku sites in it (`--host`, `--account`),

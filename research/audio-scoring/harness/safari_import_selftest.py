@@ -24,7 +24,7 @@ import yaml
 
 from . import firefox_import as fx
 from . import safari_import as sx
-from .firefox_import_selftest import MIC_WAV
+from .firefox_import_selftest import MIC_WAV, OTHER_WAV
 
 TERMINATOR = b"\xff\xff\xff\xff"
 
@@ -132,6 +132,37 @@ def check_shared_truth_manifest() -> None:
         assert (out / "2026-12-19-caf-5-safari.wav").read_bytes() == MIC_WAV
 
 
+def check_file_name_kept_across_runs() -> None:
+    """A take is never written over another recording's files. One run writes
+    a recording and its truth row is then marked verified by hand; a later
+    run offers another recording that comes to the same file name. The first
+    one's WAV, JSON and row stay as they were and the second is skipped."""
+    score = {"overall": 0.9, "grade": "great", "notesHit": 2, "notesTotal": 2, "noteResults": [{"expected": {}}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "takes" / "firefox"
+        stem = "2026-12-19-caf-5-safari"
+        wav, export, truth = out / f"{stem}.wav", out / f"{stem}.json", out.parent / "truth-firefox.yaml"
+        printed = {}
+        for run, (session_id, mic) in {"first": ("safari-1", MIC_WAV), "second": ("safari-2", OTHER_WAV)}.items():
+            _site(Path(tmp) / run, "AAAA", "mankunkujazz.com", {"mankunku-audio:sop": [_record(session_id, b"a", mic)]})
+            records = sx.load_records(Path(tmp) / run)
+            records[0]["rec"]["metadata"]["score"] = dict(score)
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                fx.write_takes(records, out, None, "soprano-sax", "safari")
+            printed[run] = said.getvalue()
+            if run == "first":
+                rows = yaml.safe_load(truth.read_text())
+                assert sorted(rows) == [stem] and rows[stem]["verified"] is False, rows
+                rows[stem]["verified"] = True
+                truth.write_text(fx.TRUTH_HEADER + yaml.safe_dump(rows, sort_keys=True, width=200))
+                kept = wav.read_bytes(), export.read_text(), truth.read_text()
+        assert wav.read_bytes() == kept[0] == MIC_WAV, "a later run replaced another recording's audio"
+        assert export.read_text() == kept[1], "a later run replaced another recording's export"
+        assert truth.read_text() == kept[2] and yaml.safe_load(truth.read_text())[stem]["verified"] is True, "a later run replaced a verified truth row"
+        assert f"skipped safari-2: the file name {stem} holds recording safari-1" in printed["second"], printed["second"]
+        assert "converted 0;" in printed["second"] and "'file_name_taken': 1" in printed["second"], printed["second"]
+
+
 def main() -> None:
     rec = sx.decode_record(_record("take-one", b"\x1aE\xdf\xa3webm", b"RIFFmic"))
     assert rec["sessionId"] == "take-one", rec["sessionId"]
@@ -187,6 +218,7 @@ def main() -> None:
         assert all(r["file"] is None for r in every)
         assert fx.scoring_audio(only_live[0]["rec"])[1] in ("microphone", "mixed-legacy")
     check_shared_truth_manifest()
+    check_file_name_kept_across_runs()
     print("safari_import selftest: ok")
 
 
