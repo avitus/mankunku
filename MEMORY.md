@@ -769,3 +769,78 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Fix.** `findGhostPlateaus`: longest first, then the frames before and after it, none sharing a frame. A refused plateau is refused whole.
 - **Result.** Only this take changes; 5 of 5 at all five phases (D4 ghost at three, D3 note at two). Live frames, so Lick Practice has it. Archive 6396 → 6397.
 - **Keep every take of this lick.** Two takes, two different lost notes.
+
+## Neighbour dips; a boundary run whose frames round alike (2026-12-18, export dated 12-19)
+
+- **Take.** 2026-12-19 Sharp 9 Flat 9 Dom (lick practice, concert E, 148 BPM), saved 5 of 9. 6, 2, 5, 5, 6 of 9 by frame phase.
+- **Dips.** Ghosted Cs between Ds are 100 ms V shapes: no plateau, no three frames that hold. `findNeighbourDips` (inside `findGhostNotes`): between two stretches of ONE note, three frames in a row off it on one side, median ≥ 0.75 st away.
+- **Boundary.** `settleBoundaryRuns` no longer steps aside for a three-in-a-row streak wholly inside a run shorter than 0.15 s.
+- **Result.** 7 of 9 at every phase. The first two Cs are still wrong notes (C + 61, C + 51 in the samples; frames read C#). September rule stands.
+- **Survey.** 81 recordings × 5 phases: three-frame dips only on this lick's Cs. Archive 6440 → 6437 on my 285-take selection, one replay changed.
+- **Before reusing a rule, ask what its reason covers.** The hold span is about crossings; the plateau is about glides between two notes.
+- **Release folded twice (fixed the same day).** The last G#'s final frames read its true fundamental, were flagged, and folded a second octave into a 0.6 s G#2. `isLockRelease` in `foldLockSubs` and `foldLockRuns`: after a folded piece, on the pitch it was folded onto, fewer flags, only falling.
+- **A segment's last piece runs to the next note.** That span, not the frames, is why the octave respell missed it. Same cause as the release-tail G3s.
+
+- **Open.** Release frames of the last G# flagged octave-up and folded to a 0.6 s G#2 (uncharged).
+
+## Notes shorter than the detector's window: the fine pitch track (2026-12-19)
+
+- **Take.** 2026-12-19 Wouldn't It Be Loverly (lick practice, tenor, concert Ab, 154 BPM), saved 7 of 10. A 65 ms F in the opening triplet and a soft 90 ms Db before the last C, both shorter than the 93 ms window. At 21 frame phases: F at 7, Db at 17, all ten at 4.
+- **Cause.** No frame holds such a note alone. The F's frames read 64.9 at most and round to F twice; the Db's slide 0.43–0.66 st and fail `holdsPitch`.
+- **Fix.** `audio/fine-pitch.ts`. `detectFrame` reads the newest 23 ms seven times, 7 ms apart (`finePitch`, `fineLevel`, `fineStep` on confident and weak readings). `findBriefNotes` adds a note where that track stands still 36 ms, a whole tone from its holder, in tune with a neighbour, half its level. `settleShortNotePitches` re-pitches a note under 0.2 s from the plateau through it. Both run in `segmentPerformance`.
+- **Result.** Ten of ten at all 21 phases, session clock and replay clock. Also: Locrian Descent's A3 at its one bad phase; 2026-10-03 Honeysuckle Rose (G) gains its 70 ms C4 (3 of 5 → 4 of 5). Nothing else moves in either corpus.
+- **Works on live frames.** Lick Practice and Tune Practice have it. The recorder passes `briefNotes: false`; its archive was not surveyed.
+- **The fine track shows non-notes too.** Ledges in slurs, tongue chirps, register squeaks. Each gate answers one. The duration line is 1 ms over the chirp.
+- **"No samples at a finer step" was wrong.** Every live frame holds 4096 samples. Check that sentence wherever it appears before repeating it.
+- **Open.** A short note a semitone from its holder; the no-onset replay (19 of 21 phases, opening Eb dropped at two, `it.fails`); the recorder; Sharp 9's 50 ms ghosts are on the track but out of tune.
+- **Cost.** 0.10 ms a frame at 311 Hz in the sandbox; a replay pass 14% slower, the five-pass rescore 7% (0.83 → 0.89 s for 3.1 s). Measure a hot loop before believing an optimisation: two of three rewrites were not faster.
+- **Met `findNeighbourDips` on the rebase.** That rule (same day, another session) finds this take's F at every phase but names it from blend frames: an E at 6 of 21. `settleShortNotePitches` therefore settles ghosts too, and only when the plateau stands 0.65 st or more from the note's own semitone (a plateau at 60.50 under a note read 61 changes nothing: Sharp 9's second C).
+- **A clean rebase proved nothing.** Seven tests failed on the combined code, all on the two takes the two changes were made for. Run the whole suite after rebasing onto another session's segmenter change, and rewrite the figures.
+
+## A note's length is its span: measured, left as it is (2026-12-19)
+
+- **Question.** Should a segment's last piece be measured by its own frames? Andy: "Look into it."
+- **Mechanism confirmed.** With frame lengths the morning's G#2 is gone even with `isLockRelease` off.
+- **Not adopted.** Trial on both corpora and the archive (393 takes, own path and recorder, five phases).
+- **Segmenter.** Corpus unchanged. Archive: 49 of 1964 scored replays change, no hit moves; recorder 38 corrections fewer of 7655 (20 better, 9 worse). The tails the span keeps are mostly the true octave of an Ab3 read as Ab4 (Wail in Db, five takes; Chromatic Below Chord Tones). Frames fold the truth into the misreading.
+- **Extras gate.** By frames 39 of 530 charges go free in 13 takes, 15 replays up a grade, most of the freed notes played. No steadier by phase (27 takes before and after). Loosening for nothing; not proposed.
+- **Pin.** A unit test holds the span for a segment-final octave tail; red under the conversion.
+- **Every case is MIDI 56.** Concert Ab3 on the tenor. Same note as the 11-02 fix, the open `it.fails` (12-16 Honeysuckle Rose) and the morning's G#.
+- **A blocker removed.** The 12-16 doubts (Wail's opening Ab, Indiana's A4) are locks by the takes' written lines. The odd-partial threshold can be surveyed again with the archive as labelled evidence.
+
+- **Archive survey of the fine track (2026-12-19, same day).** 356 private lick-practice takes × five phases, scoring path and recorder path. Scoring as shipped: 55 replays better, 5 worse, all `settleShortNotePitches`: a C renamed to the C# beside it, a sharp E renamed F. Fixed with two terms (not onto a neighbour's pitch; 0.3 st or more from what the note's frames measured). Brief notes are folded into their holder's register. Recorder: brief notes on (7,612 → 7,569 corrections, baseline 77 → 70), pitch rule off (`settleShortNotes: false`; its boundary pass drops renamed notes). Survey the archive on BOTH paths before shipping a fine-track or segmenter change; the corpus was green on both faults.
+- **Private archive brought up to date (2026-12-19).** `research/audio-scoring/takes/firefox` in the main checkout: 393 → 1,478 takes. Added 2026-10-12 to 2026-12-15 from the two Firefox store copies in Downloads: 600 tenor (account `dac6c771…`), 485 soprano (account `37590593…`), 468 microphone-only. `firefox_import.py` takes `--account` and `--instrument` and writes `context.scoringAudio`, `context.instrument`, `instrumentSource`. Import to a scratch `--out` and copy pairs across: the tool rewrites the tracked `truth-firefox.yaml`. Takes after the Dec 14 copy need a new Finder copy of the profile's `idb` folder from Andy.
+- **And the third copy (same evening).** Tenor account, 2026-12-17 to 12-19, 300 takes, all microphone-only with a stored instrument: archive 1,778. 2026-12-16 had already been pushed out of the 300-take store; the soprano account's store ends 2026-12-11.
+- **Fourth copy: the soprano is in Safari (2026-12-19).** The soprano sessions after 2026-12-11 were played in Safari (two takes there date from 2026-11-17). A Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit` (Safari quit) held 240 takes, live and staging, all microphone-only: archive 2,018, 725 soprano, the soprano record whole. `harness/safari_import.py` reads it (WebKit serialisation version 15 in SQLite, sites found by their `origin` file; refuses anything it was not checked against) and writes through `firefox_import.write_takes`. Same scratch `--out` rule. One gap left: tenor 2026-12-16.
+
+## The series test reads a saxophone's whole band (2026-12-19)
+
+- **Ask.** Andy: "Fix the Ab lock." Concert Ab3 on tenor read as Ab4.
+- **Cause.** Two lock tests; above 370 Hz only the odd-partial one ran. The series test (fundamental + 3rd + 5th) was capped by a palm-key C5 at 526 Hz that the tenor's band already excludes.
+- **Fix.** `LockBand.seriesMaxFrequency`, set by `harmonicLockBandsFor` to a saxophone's band ceiling, never over 510 Hz. Above 370 Hz: 3rd partial ≥ 0.02 and series ≥ 6× the bins between.
+- **Labelled evidence.** The archive's saved scores hold the written line. 1,778 takes: 383 of 435 misread tenor stretches above 370 Hz are Ab3. Folded 173 before, 378 after. No genuine stretch newly folded among 1,482.
+- **The first form was wrong.** Rank 4 with an odd-pair floor, fitted on the 393 takes of the morning, folded two genuine opening G4s in December microphone-only takes. Written A5, first note on the neck vent: it carries its lower octave at a soft attack, fundamental and 5th with almost no 3rd. Found only because the archive grew to 1,778 that afternoon. It was committed and never pushed.
+- **Survey.** No Ear Training take and no soprano take changes (537 + 131 + corpus). Tenor Lick Practice: 163 of 1,110 takes, toward the written octave; +393 hits if the octave counted.
+- **Half closed.** The 12-16 Honeysuckle Rose Ab reads 56 at three phases of five. Nine frames with the band under it; the vote is one frame short at the other two. Passing test, two `it.fails`, a `lock-vote` entry in the sweep.
+- **Labelling trap.** Takes played an octave above or below the line (104 and 52). Place the take by all its notes before calling a frame a lock.
+- **Recorder baseline test** replays with no instrument and sees none of this.
+
+
+## A ghosted note and its accented repeat: a tongue ahead of a louder note (2026-12-20)
+
+- **Ask.** Andy flagged Blues Walk Down (tenor, "Missed articulation between same note"), then asked whether dev already fixed it. It did not: main and dev both read 4 of 5 at ten phases.
+- **Cause.** First C ghosted, second tongued 6 dB louder. Nothing dips, so no frame check and no level notch. The upper band's notch is measured under the lower shoulder (the ghost): 5.6–6.1 dB, under the 6 dB report line and the 8.5 dB rule. And the tongue is 0.100–0.114 s into its stretch, on the scan's 0.1 s line.
+- **Fix.** `findUpperNotches` reports a notch from 3 dB when the horn band steps up 3 dB, judges it one frame hop sooner (`PitchStretch.lead`, set in `replaySamples`; `early`), and widths reach into the lead. `isTonguedNotch`: `REATTACK_NOTCH_DB` 4.9, `REATTACK_MIN_WIDTH` 12 ms, `REATTACK_STEP_DB` 5, `REATTACK_UPPER_STEP_DB` 5, `REATTACK_MIN_LEVEL_DB` −4.
+- **Two wrong forms first.** Half a window of lead: a note's own attack 60–70 ms into a stretch read as a tongue (a swelling F#3 in the recorder corpus, then a tongued F3 in an archive LP take). The level line alone did not stop the second. One hop of lead does.
+- **Not found.** A ghost ahead of a LONG louder note of the same pitch; a ghost under about 0.1 s.
+- **Survey.** Corpora at five phases, 350 archive ET takes at three, 658 archive LP takes at two: one other place passes, found anyway. Nearest refusals 0.7–0.9 dB from a line, in LP takes.
+- **Lesson.** The suite passed both wrong forms. The sweep and the lick-practice archive caught them. Survey the archive's LP takes for any notch rule, though LP does not use notches: they are the held notes.
+- **Not measured.** Recorder (drops `upper` notches).
+
+## Release PR #332: the speaker check lost its listening time (2026-12-20)
+
+- **Found by.** The PR's first pipeline: `e2e-realtime` speaker-room "delayed ear-training" red on every attempt. Dev had not been built since #331.
+- **Cause.** 090f4157 passed the handoff to `onDemonstration`; the room check's deadline moved up to a beat and a half earlier.
+- **Fix.** `onDemonstration` reports the call to `getPhraseEndTicks`, as on main. To the downbeat only: still failed.
+- **Method.** Same test on a main worktree and on dev, one worker, three repeats, before any rerun.
+- **Review round.** Brief-note overlap, plateau search cost, fractional flank in the neighbour-dip harmonic test, handoff resolve without the metronome, importer provenance and truth merge. Inline-callback types declined.

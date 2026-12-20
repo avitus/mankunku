@@ -3729,3 +3729,104 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - A function that returns the best candidate hides every case where the best is refused for reasons the second-best does not share. The ghost pass had exactly one candidate per hole for three months and nobody (me) asked what else was in the hole.
 - The same lick, two days apart, a minor third apart, lost a different note each time for a different reason. That line sits where this detector is weakest: fast, slurred, crossing into the bottom of the horn at low level. It is worth keeping every take of it.
 - Disjointness was the design decision, not iteration. Iterating over sub-plateaus would have rebuilt the two-frame-plateau mistake I measured and dropped yesterday.
+
+## 2026-12-19 — A margin written for one shape of lick
+
+"One beat after the last note" was a decay margin. It became the moment the microphone opens, and nobody asked where that lands when the last note ends on the bar line. Every capture rule so far has been about what the player does (reaction time, a faint trace before the entry). This one is about what the call does. The export already carried the answer: the arm instant on the transport clock, modulo the bar. Worth reading that number first on any "recording started late" or "cut off" report.
+
+## 2026-12-18 — A rule's reason has a domain
+
+- "A pitch passing through is not a pitch held" was right about slurs and I had written it as a fact about three frames. A dip that returns to the note it left passes through nothing. The reason I gave for the rule (it is on its way from one note to another) already named the case it does not cover; the code tested the symptom (the frames move) and not the reason.
+- Same shape in the ghost pass. The plateau exists to tell a ghost from a glide between two notes. Between two stretches of one note there is no glide. Three months of plateau refinements never asked what the plateau was for.
+- And in the boundary rule: "where the rule already sees a pitch, it decides as before" was caution, and it read three accidental rounding matches as a pitch. Caution written as a condition becomes a claim.
+- The survey came out cleaner than I expected: nothing in 81 recordings with three frames except this lick. That is good evidence for the line and weak evidence for the rule in general, because the corpus has one player and one lick with this figure. A second player's neighbour-tone ghosts would be worth more than fifty more takes of Andy's.
+- I can stabilise the first two Cs but not make them right. Frames say 60.9, samples say 60.5–60.6, and the truth is a half-fingered pitch that is neither C nor C#. Scoring it as a wrong note is the rule Andy chose. It is also the fourth month this lick's Cs have come back. If he keeps playing them that way, the question is his playing or the rule, not the detector.
+- The vi.mock trick (old module swapped in for one test file) gave an old/new archive comparison in one sandbox run with no stash and no second checkout. Worth reusing.
+
+## 2026-12-18 — A cleanup rule hid the fault from my test
+
+- The synthetic release passed before the fix because another rule (the octave respell) cleaned it up when the piece was short. The real piece was long only because a segment's last piece runs to the next note. Third time this month that span has made a few frames into a long note (the release-tail G3s, Root Frame's fragment, this). Every duration test in the segmenter that reads `end - start` on a last piece is reading the silence after it.
+- I did not fix that here. One rule that measured pieces by their frames everywhere would retire several special cases, and would move a lot of pinned behaviour. Worth proposing as its own piece of work with the archive in hand, not slipping in behind a take.
+- A majority vote over three frames is two frames. The vote's minimum was chosen to outvote an attack. A release is the other end of the note and nobody asked the same question there.
+
+## 2026-12-18 — The window was the ruler all along
+
+- Three paragraphs in AGENTS.md end with some form of "a limit of the frames, and Lick Practice has no samples to read at a finer step". That sentence was wrong for months and I wrote it more than once. The live path has the samples of every frame: 4096 of them, sixty times a second. What it lacked was anyone reading the newest quarter of them by itself.
+- A note as long as the window is the worst case, not a rare one. At 154 BPM a triplet eighth is 130 ms on paper and 65 ms under this player's fingers. The detector's window was sized for the lowest note on the horn and then asked to resolve the fastest.
+- `holdsPitch` (two days old) was a proxy: "frames that move are a pitch passing through". For a note shorter than the window the frames ALWAYS move. The Db failed it at 0.43 against a 0.40 line and passed at 0.40. A rule decided in hundredths is not a rule about the music.
+- The survey's best find was against me: the Eb → F smear in the same take pauses for 30 ms near E. A 23 ms window sees ledges a 93 ms window never did. Finer resolution finds more true things, and not all true things are notes. Each gate I added is one of those true things: a ledge, a chirp, a squeak.
+- "In tune with a neighbour" is the gate I like least and need most. It leans on Andy's own rule that an out-of-tune note is a wrong note. It also means a ghosted, sharp passing note stays the ghost pass's business, and that pass reads blended frames. Sharp 9's 50 ms Cs are on the fine track at 60.5–60.7. Something to come back to.
+- The duration line has a one-millisecond margin against the chirp (35 against 36). Tuning rejects the chirp by itself, so the line is not alone, but I should not pretend 36 was derived.
+- Honeysuckle Rose in G gained a note I had written off in October as "a 70 ms note 30–40 cents sharp" that the app could not read. The description was right and the conclusion was the ruler's.
+- The recorder corpus's own Loverly take lacks the same passing note, in another key, and the fine track holds it at every phase. That is probably its "rhythm-fit" instability: not the fit, a missing note. Worth a session with the archive.
+- Two sessions fixed two takes on one evening in one pass, each surveyed against a corpus that did not hold the other's take. Each survey was honest and each was blind to exactly the case that mattered. The suite on the combined code is the only survey that counts; a clean rebase is a statement about text.
+- The dip rule and the fine track are the same idea reached from two ends. The dip rule knows WHERE a short note is from the frames and guesses WHAT it is from blends; the fine track knows what and is gated on where. Together they need a rule for disagreement, and "the fine track wins when it is clearly on another semitone" is the first one that held on both takes. I expect more of these.
+
+## 2026-12-19 — I had the direction backwards
+
+- Yesterday I wrote that one rule measuring pieces by their frames "would retire several special cases". The archive says the special case is the body, not the tail. In "68 56" the long part is the error. I had assumed short meant wrong.
+- The span was protecting correct readings by accident. Nobody designed that. An accident that is right in 24 of 30 cases is still worth more than a principle that is wrong in them, but it should be replaced by the thing it stands in for: a lock test that reads Ab3 as Ab3.
+- One pitch. Every tail, the November fix, the open pin, this morning's G#. Written Bb in the middle of the tenor. I have been fixing that note's consequences in four different rules. The archive now labels it in a dozen takes.
+- On 12-16 I declined a threshold because two recorder notes "could not be shown to be locks". Their written lines were in the fixture the whole time. I compared frames and never looked at what the player was asked to play.
+- The extras question answered itself once I looked at who gets freed. Eight to fourteen clear frames next to a right note is a slip, and Andy's rule charges slips. The five-frame ones are a different animal and too few to act on.
+- A corpus of flagged takes cannot answer a question about extras. It is chosen for detection faults on otherwise good playing. The archive has the bad takes.
+
+## 2026-12-19 — The question asked was not the question the data answered
+
+- Andy asked about the recorder. The first table said the pitch rule hurts the recorder, and the useful thought was not "leave it off there" but "it is on everywhere else". The scoring path had been surveyed on 81 recordings at five phases and was green. The archive is four times that and held two faults the corpus could not.
+- I have now written "the corpus could not see what the archive did" three times in AGENTS.md (the attack-detector vote, the upper notches, today). That is no longer an observation. A change to the segmenter or the fine track is not surveyed until it has been run on the archive, on the scoring path as well as the recorder's.
+- The archive is a scoring corpus as much as a recorder corpus: every take in it carries its line and its saved score. It was filed under "recorder" because the recorder work built the first harness for it.
+- Both rename faults were one mistake: the rule compared the plateau with the note's NAME (its semitone), where its reason was about the note's FRAMES (a blend). A sharp E is no blend. The margin I had added in the morning for the Sharp 9 coin toss was the same idea, half applied.
+- The neighbour term is the same-pitch merge rule seen from the other side: the segmenter will not keep two notes of one pitch without an attack between them, and a rename that makes such a pair is asking it to.
+- 55 better and 5 worse would have passed as a good result if I had read only the totals. The five were the finding.
+- A hit that vanished on the fixed code (one Sharp 9 take, two phases) had been credited because a brief note stood a semitone from a holder the frames had read an octave low. Losing it is right and it still counts against the change in the table; I reported it as a loss.
+- The recorder's boundary pass and the fine track disagree about what evidence a short note needs: frames on its pitch, or a plateau on the track. For now the recorder takes the track's notes and keeps its own naming. If the pitch rule is ever wanted there, the boundary pass has to learn to read the track first.
+- Marking a figure "to be filled in" in the source worked better than promising myself not to write one early.
+
+## 2026-12-19 — An archive is only what was written to it
+
+- I called it "the archive" all morning as if it were his practice history. It was two days of it: 16 July and 6 October. Two later store copies had been decoded for one question each and the takes left in Downloads.
+- The surveys' honesty depends on this. "356 takes" was every lick-practice take in the folder, so no one chose them; now a survey has to choose, and should say how.
+- The soprano was absent from the archive entirely, and soprano is where three of this month's detector faults were. The next survey of an octave rule should run on those 485 takes first.
+- The importer's defaults were two quiet errors waiting: every take a tenor, every take the mix. Neither would have failed anything. They would have made soprano surveys read with tenor lock bands and scored audio the app never scores.
+- A tool that rewrites a tracked file as a side effect of importing private data is a leak waiting for a tired afternoon. I worked round it; the tool should stop doing it.
+- The "missing" soprano takes were never missing: I had assumed one browser per machine. The 2026-12-14 notes already set Safari's capture fingerprint beside Firefox's, measured from that day's soprano takes, and I filed that under the ceiling question and did not connect it to the archive gap five days later. A gap in data is a question about where the data was made before it is a question about what was lost.
+- The Safari reader refuses what it has not seen (another format version, any tag outside the thirteen that store used). A lenient decoder of someone else's binary format fails by producing plausible records. The check that mattered was not the self-test, which only knows what I believe, but that all 240 real values were consumed to the byte.
+
+## 2026-12-19 — A ceiling outlived its reason
+
+- The 370 Hz series ceiling was written for one note at 526 Hz. Three days ago the instrument band made that note unreachable on a tenor, and nobody went back to ask what the ceiling was still doing. I wrote both. A limit should carry its reason close enough that removing the reason flags the limit.
+- For two months I treated this as a threshold problem: is 0.12 too high, would 0.09 do. The answer was a different test that already existed and was not allowed to run. I kept tuning the instrument I was holding.
+- The archive was a labelled dataset the whole time. Saved scores carry the written line. I had used it only to count recorder corrections. Asking "what was he asked to play here" turned 393 takes into 132 000 labelled frames in one run.
+- Labels from a written line are only as good as the assumption that he played it where it is written. A tenth of the replays are in another octave. The first table called those locks and nearly sent me looking for a D3 problem that does not exist.
+- The takes played an octave UP are the best negatives I have had: real upper-register Abs on his horn, in his room. 128 stretches, none folded. A flagged-take corpus never gives you those.
+- Three recorder takes got worse because a note folded in two pieces. The vote is per piece. That is the next place this will bite, and it is a segmenter question, not a detector one.
+- I committed the first form on 393 takes, with a clean survey and a full suite. It was wrong on the recordings he makes now. What saved it was not my method. Someone else's import landed in the folder I was reading, and I noticed the count had changed.
+- The 393 were the old playback mix. Every claim I made from them was true of that kind of audio. I wrote "measured on the archive" as if the archive were one thing.
+- A lock and a leak are the same spectrum from two causes: lower mode under upper mode. One is a low note misread, the other a high note with a subtone. Only the 3rd partial tells them apart, and only mostly. The line I drew passes through real notes on both sides.
+- I gave up closing the pin at every phase to keep two G4s. A new error on a correct note is worse than an old error left standing, because he has learned where the old ones are.
+- Nine frames and a 60% vote is five and a half frames. Half the hard cases this month are that arithmetic.
+
+
+## 2026-12-19 — Symmetric notches, asymmetric playing
+
+- Every sample rule so far asked a tongue to sit under both its sides. That is a claim about playing: the note is as loud after as before. Swing articulation is ghost then accent. The rule's shape was a tenor's long tone, not a line.
+- The mirror case is next: accent then ghost, a tongue ahead of a softer note. `NOTCH_MAX_FADE` refuses a 6 dB step down as a note ending. I have not looked.
+- I asked whether the burst was the bass before I designed anything. Same pitch class, same beat. Had it been bleed, a step-up rule would have been a bass detector. The check was another beat of the same recording.
+- Two wrong forms, and the suite passed both in all but one list. The first was caught by recorder takes that ride through the sweep's notch store though the recorder never uses these notches. The second by 658 takes I surveyed only because I had written "not done" in the notes and did not like reading it.
+- The Ear Training archive never showed either. Short lines, mostly soprano. Both false repeats were low tenor notes inside long licks. A survey is as wide as what was played into it, and I chose the narrow one first because it was the path the rule runs on.
+- The scan's old author (me, on the 16th) wrote that nothing within a tenth of a second of a stretch's end is judged. I extended into that zone for one take, with a reason that sounded principled: the first frame's window covers it. The window covering it says the pitch was there. It does not say the attack was over.
+- One hop is the honest lead. It is exactly the uncertainty the frames put on where a stretch starts. Anything more is a claim about notes.
+- Three archive tongues passed the first form and I took that as support. The final form refuses two of them. A shape that occurs at known tongues says nothing about whether it occurs only there. I knew this on the 12th.
+- Five lines fitted to one tongue. The three dB lines have under a decibel each side. I moved two of them to the middle of their gaps after seeing the impostors, which is fitting to the negatives as well. I have said so in the code.
+- The measure I expected to work, how fast the note returns, separated nothing. A tongued return on this horn is no quicker than a bloom.
+- What it does not find is ordinary phrasing: a ghost into a long accented note. It will be flagged.
+- "Would dev have solved it" took ten minutes and I did it before anything else. It gave the failing baseline for free.
+
+## 2026-12-19 — A branch nobody builds
+
+- Dev had ten commits and no pipeline. The real-time job found a regression on its first run, in a change that was tested, documented and a day old. Its author wrote "the speaker check's demonstration length ends at the handoff too" in the notes as a fact, not a risk.
+- The review said it before CI finished: "that can leave less verification time than at base". I read it as commentary until the red job made it a cause. Next time read the reviewer's prose about behaviour changes against the failing test first.
+- I had a memory that this spec flakes one run in five and nearly reached for the rerun. Three runs on main settled it in six minutes. The memory was true and did not apply.
+- The tidy fix (listen until the downbeat, never into the answer) failed five of five. The untidy one (as it was on main) passes. I do not know why the check needs the extra beat, only that it does. I have written down which, and not a reason I did not measure.
+- Fixing a sample rule for one take took all evening. The speaker check took an hour and matters more to anyone on speakers.

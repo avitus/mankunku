@@ -23,6 +23,7 @@ import type { DetectedNote } from '$lib/types/audio';
 import type { PitchReading } from './pitch-detector';
 import { OCTAVE_CONFIRM_FRAMES, WARMUP_FRAMES } from './pitch-frame';
 import { isTonguedNotch, type PitchStretch, type StretchNotch } from './level-notch';
+import { TAIL_RISE_DB } from './release-tail';
 import { median } from '$lib/util/median';
 
 /**
@@ -1092,8 +1093,11 @@ function boundaryBelow(r: PitchReading): number | null {
  * BOUNDARY_RUN_TOLERANCE of ONE rounding boundary. It is settled only where
  * the old rule is blind and the answer is not in doubt:
  *   - it holds both MIDI numbers, and no frame of it belongs to
- *     PITCH_CHANGE_MIN_HOLD frames in a row on one MIDI, counted past the
- *     run's ends: where the rule already sees a pitch, it decides as before;
+ *     PITCH_CHANGE_MIN_HOLD frames in a row on one MIDI that run on past the
+ *     run's ends: where a pitch is held beyond the band, the rule that sees
+ *     it decides as before. Three in a row INSIDE the run are rounding, not
+ *     a pitch held, while the run is shorter than MIN_DURABLE_SUB_DURATION
+ *     (see below);
  *   - a note was established before it in this segment, and that note is
  *     neither of the run's two semitones. A held note sagging onto its OWN
  *     boundary is one note (`mergeSemitoneBoundaryFragments` joins those),
@@ -1120,15 +1124,34 @@ function boundaryBelow(r: PitchReading): number | null {
  * onset moved a frame early) and a held C4 of the recorder corpus's Blue
  * Monk, a quarter-tone sharp, whose five octave-low frames at 48.42–48.50
  * turned the whole note into C3.
+ *
+ * Until 2026-12-19 three frames in a row on one MIDI anywhere in the run left
+ * it to the pitch-change rule. The 2026-12-19 Sharp 9 Flat 9 Dom has a C
+ * between a D and a B, about 120 ms long, C + 38 cents in the samples: it
+ * reads 60.39–60.58 on every frame at all five frame phases, which rounds
+ * 61 · 61 · 60 · 60 · 61 · 61 · 61 · 60 at two of them. The three 61s stood
+ * as a C# from the fifth frame with the first four left in the D (saved so,
+ * a wrong note), at a third phase the run was a C and then a C#, and at two
+ * it was a C. Every frame of that run is within 0.1 st of the line, so which
+ * three round alike is where the frames fell. Such a streak now counts as a
+ * pitch held only when it runs on past the run's ends (the Third–Fifth Rise's
+ * D above, which the rule still leaves alone), or when the run lasts
+ * MIN_DURABLE_SUB_DURATION or more: the far side is the answer for a note
+ * about as long as the analyser window, each of whose frames still holds the
+ * note before it, and a note that outlasts the window is left to its frames'
+ * vote as before. Both corpora at five frame phases, each take on its own
+ * path: this take's C is the one note that changes.
  */
 function settleBoundaryRuns(readings: PitchReading[]): PitchReading[] {
-	// How many frames in a row share each frame's MIDI: what the pitch-change
-	// rule counts.
+	// How many frames in a row share each frame's MIDI, and where that streak
+	// starts: what the pitch-change rule counts.
 	const streak = new Array<number>(readings.length);
+	const streakStart = new Array<number>(readings.length);
 	for (let a = 0; a < readings.length; ) {
 		let b = a + 1;
 		while (b < readings.length && readings[b].midi === readings[a].midi) b++;
 		streak.fill(b - a, a, b);
+		streakStart.fill(a, a, b);
 		a = b;
 	}
 	let out = readings;
@@ -1147,11 +1170,16 @@ function settleBoundaryRuns(readings: PitchReading[]): PitchReading[] {
 			) {
 				j++;
 			}
+			// A streak that stays inside a short run is its frames rounding alike.
+			const short = readings[j - 1].time - readings[i].time < MIN_DURABLE_SUB_DURATION;
 			let held = false;
 			let sawLow = false;
 			let sawHigh = false;
 			for (let k = i; k < j; k++) {
-				if (streak[k] >= PITCH_CHANGE_MIN_HOLD) held = true;
+				if (streak[k] >= PITCH_CHANGE_MIN_HOLD) {
+					const inside = streakStart[k] >= i && streakStart[k] + streak[k] <= j;
+					if (!inside || !short) held = true;
+				}
 				if (readings[k].midi === low) sawLow = true;
 				else sawHigh = true;
 			}
@@ -1298,9 +1326,60 @@ const OCTAVE_UP_LOCK: HarmonicLock = {
 	minFraction: OCTAVE_UP_LOCK_MIN_FRACTION
 };
 
+/** What a lock fold leaves for the frames that follow it: the pitch it folded onto, on how many flagged frames, and its last frame's time. */
+interface LockFold {
+	onto: number;
+	flagged: number;
+	lastTime: number;
+}
+
+/** The longest step between a folded lock's last frame and a release that continues it: `BOUNDARY_RUN_MAX_STEP`. */
+const LOCK_RELEASE_MAX_STEP = 0.05;
+
+/**
+ * Whether flagged frames on `midi` are the release of the note a lock was
+ * just folded onto, read on its fundamental, and so not a lock of their own.
+ *
+ * A flag means "fold from the pitch this frame reports", and the vote that
+ * acts on it (a strong majority of three frames or more) exists to outvote a
+ * transient. A release defeats it. The 2026-12-19 Sharp 9 Flat 9 Dom ends on a
+ * G#3 that reads on its 416 Hz 2nd harmonic and folds onto G#3, rightly. As
+ * it dies away its last three or four frames read 208 Hz, the fundamental
+ * itself, 9–18 dB under the note with the band playing, and two or three of
+ * them are flagged. They were folded a second octave, and the piece, the
+ * last of its segment, stood as a G#2 until the next note 0.6 s later (the
+ * octave respell would have put a sliver back; that long it is not one).
+ *
+ * The frames are that release when all of these hold:
+ *   - the piece just before them, no more than LOCK_RELEASE_MAX_STEP earlier,
+ *     was folded by this lock onto the pitch they report: the lock said where
+ *     the fundamental is, and these frames read it there;
+ *   - they hold fewer flagged frames than that piece did: the weaker
+ *     evidence gives way, so a long lock after a short one still folds;
+ *   - their level only falls, never more than TAIL_RISE_DB over their first
+ *     frame (the release-tail rule's test). A note coming in an octave under
+ *     the one before it, itself read on its 2nd harmonic, rises.
+ *
+ * Both corpora (81 recordings) at five frame phases: one lock is folded onto
+ * the pitch of flagged frames beside it, this G#, at every phase (3–4 frames
+ * with 2–3 flagged, after 13–14 with 11–12; level 0.012–0.034 against 0.092).
+ */
+function isLockRelease(frames: PitchReading[], midi: number, flagged: number, before: LockFold | null): boolean {
+	if (!before || before.onto !== midi || flagged >= before.flagged || frames.length === 0) return false;
+	if (frames[0].time - before.lastTime > LOCK_RELEASE_MAX_STEP) return false;
+	const first = frames[0].rms;
+	if (first === undefined || !(first > 0)) return false;
+	const ceiling = first * 10 ** (TAIL_RISE_DB / 20);
+	return frames.every((r) => r.rms !== undefined && r.rms <= ceiling);
+}
+
 /** The sub-segment fold both harmonic locks share; see `foldTwelfthUpLocks`. */
 function foldLockSubs(subs: SubSegment[], lock: HarmonicLock): SubSegment[] {
+	// The fold of the sub just before the one in hand, when the lock folded it.
+	let before: LockFold | null = null;
 	return subs.map((sub) => {
+		const previous = before;
+		before = null;
 		let confident = 0;
 		let flagged = 0;
 		for (const r of sub.readings) {
@@ -1310,7 +1389,9 @@ function foldLockSubs(subs: SubSegment[], lock: HarmonicLock): SubSegment[] {
 		}
 		if (confident < lock.minFrames) return sub;
 		if (flagged / confident < lock.minFraction) return sub;
+		if (isLockRelease(sub.readings, sub.primaryMidi, flagged, previous)) return sub;
 		const locked = sub.primaryMidi;
+		before = { onto: locked - lock.interval, flagged, lastTime: sub.readings[sub.readings.length - 1].time };
 		return {
 			...sub,
 			primaryMidi: locked - lock.interval,
@@ -1377,8 +1458,12 @@ function foldHarmonicLockRuns(readings: PitchReading[]): PitchReading[] {
  */
 function foldLockRuns(readings: PitchReading[], lock: HarmonicLock): PitchReading[] {
 	const out = readings.slice();
+	// The fold of the run just before the one in hand, when the lock folded it.
+	let before: LockFold | null = null;
 	let i = 0;
 	while (i < out.length) {
+		const previous = before;
+		before = null;
 		const midi = out[i].midi;
 		let j = i;
 		let confident = 0;
@@ -1400,7 +1485,10 @@ function foldLockRuns(readings: PitchReading[], lock: HarmonicLock): PitchReadin
 			j < out.length &&
 			out[i - 1].midi === fundamental &&
 			out[j].midi === fundamental;
-		if (voted || sandwiched) {
+		// A note's release, read on the fundamental its lock was folded onto,
+		// is not a second lock (`isLockRelease`).
+		if ((voted && !isLockRelease(out.slice(i, j), midi, flagged, previous)) || sandwiched) {
+			before = { onto: fundamental, flagged, lastTime: out[j - 1].time };
 			for (let k = i; k < j; k++) {
 				out[k] = { ...out[k], midi: midi - lock.interval, midiFloat: out[k].midiFloat - lock.interval };
 			}
@@ -4816,6 +4904,130 @@ function flankPitch(readings: PitchReading[], from: number, step: 1 | -1): numbe
 }
 
 /**
+ * The confident readings the pitch-change rule takes for no note: runs on one
+ * MIDI, a frame step apart, in which no PITCH_CHANGE_MIN_HOLD frames in a row
+ * hold their pitch (`holdsPitch`). One or two frames, or three that slide.
+ */
+function passingFrames(readings: PitchReading[]): Set<PitchReading> {
+	const passing = new Set<PitchReading>();
+	for (let a = 0; a < readings.length; ) {
+		let b = a + 1;
+		while (
+			b < readings.length &&
+			readings[b].midi === readings[a].midi &&
+			readings[b].time - readings[b - 1].time <= GHOST_MAX_FRAME_STEP
+		)
+			b++;
+		let held = false;
+		for (let k = a + PITCH_CHANGE_MIN_HOLD - 1; k < b && !held; k++) held = holdsPitch(readings, k);
+		if (!held) for (let k = a; k < b; k++) passing.add(readings[k]);
+		a = b;
+	}
+	return passing;
+}
+
+/**
+ * Neighbour tones the line dips to and comes straight back from: a hole
+ * between two stretches of ONE note whose frames sit off that note.
+ *
+ * The 2026-12-19 Sharp 9 Flat 9 Dom is the reference (lick practice, tenor,
+ * 148 BPM): D C D C D C B A G# with the off-beat Cs ghosted, the lick of the
+ * 2026-09-16 take this pass was built on. Its first two Cs last about 100 ms
+ * from leaving the D to being back on it, as long as the analyser window, so
+ * every frame of them also holds a D and they read as a V: weak frames going
+ * down, two to four frames at 60.7–61.4 (the samples say 60.5–60.6), then the
+ * climb back. Nothing took a V for a note. The pitch-change rule asks three
+ * frames that hold a pitch, and these slide (60.86 · 60.92 · 61.34 on the
+ * saved take's second C: "a pitch passing through") or are two. The rule
+ * below asks a plateau, and a V has none. So the Ds joined across the dip:
+ * the take saved 5 of 9 with a 0.74 s D, and at another frame phase 2 of 9
+ * with a 1.08 s one.
+ *
+ * A plateau is what tells a ghost from the glide between two notes: in a hole
+ * between a D and a B the frames pass C on the way. Between two stretches of
+ * the same note there is no way from one to the other to mistake it for. So
+ * here the test is the dip itself: GHOST_MIN_FRAMES frames in a row, weak or
+ * confident and never held (`passingFrames`), none of which rounds to the
+ * note, all on one side of it, GHOST_MIN_FLANK_DISTANCE or more from it by
+ * their median, at the plateau rule's level, and not the note's third
+ * harmonic. The hole is the plateau rule's (GHOST_MIN_HOLE–GHOST_MAX_HOLE)
+ * and runs between frames the pitch-change rule would hold.
+ *
+ * The note is the frames' median, as measured. The frames are pulled towards
+ * the note either side, so it reads nearer that note than it was played: the
+ * take's Cs come out 60.8–61.1, a C# to the scorer, where the samples put
+ * them at C + 61 and C + 51 cents. No frame says more than that.
+ *
+ * Both corpora (81 recordings) at five frame phases: runs of three or more
+ * such frames stand in two takes, this one and the 2026-09-16 one, on the
+ * same two Cs, 3–9 frames at every phase, their medians 0.85–1.36 st under
+ * the D. Every other candidate is two frames: a note's third harmonic folded
+ * (5.00 st off, three takes) and one attack (2.4 st).
+ *
+ * @param readings - Confident pitch readings (sorted by time)
+ * @param weak - Sub-threshold frames, sorted by time, on the same clock
+ */
+function findNeighbourDips(readings: PitchReading[], weak: PitchReading[]): DetectedNote[] {
+	const passing = passingFrames(readings);
+	const notes = readings.filter((r) => !passing.has(r));
+	const loose = passing.size > 0 ? [...weak, ...passing].sort((a, b) => a.time - b.time) : weak;
+	const dips: DetectedNote[] = [];
+	for (let i = 1; i < notes.length; i++) {
+		const before = notes[i - 1];
+		const after = notes[i];
+		const hole = after.time - before.time;
+		if (hole < GHOST_MIN_HOLE || hole > GHOST_MAX_HOLE || before.midi !== after.midi) continue;
+		const note = before.midi;
+		const frames = loose.filter((w) => w.time > before.time && w.time < after.time);
+		const pitches = frames.map((w) => foldToward(rawMidiFloat(w), note));
+
+		// The longest run of frames in a row off the note, on one side of it.
+		let start = 0;
+		let end = 0;
+		for (let s = 0; s < frames.length; ) {
+			if (Math.round(pitches[s]) === note) {
+				s++;
+				continue;
+			}
+			const side = Math.sign(pitches[s] - note);
+			let e = s + 1;
+			while (
+				e < frames.length &&
+				Math.round(pitches[e]) !== note &&
+				Math.sign(pitches[e] - note) === side &&
+				frames[e].time - frames[e - 1].time <= GHOST_MAX_FRAME_STEP
+			)
+				e++;
+			if (e - s > end - start) [start, end] = [s, e];
+			s = e;
+		}
+		if (end - start < GHOST_MIN_FRAMES) continue;
+
+		const dip = frames.slice(start, end);
+		const pitch = median(pitches.slice(start, end));
+		if (Math.abs(pitch - note) < GHOST_MIN_FLANK_DISTANCE) continue;
+		// The third harmonic of the note as it was measured either side, as the
+		// plateau rule reads it: a note held 40 cents sharp has its third harmonic
+		// 40 cents sharp too, outside the tolerance from the rounded number.
+		const picked = median(dip.map(rawMidiFloat));
+		const flanks = [flankPitch(notes, i - 1, -1), flankPitch(notes, i, 1)];
+		if (flanks.some((flank) => Math.abs(picked - flank - THIRD_HARMONIC_SEMITONES) <= GHOST_PLATEAU_TOLERANCE)) continue;
+		if (median(dip.map((w) => w.rms)) < GHOST_MIN_LEVEL * Math.max(before.rms, after.rms)) continue;
+
+		const midi = Math.round(pitch);
+		dips.push({
+			midi,
+			cents: Math.round((pitch - midi) * 100),
+			onsetTime: dip[0].time,
+			duration: after.time - dip[0].time,
+			clarity: dip.reduce((sum, w) => sum + w.clarity, 0) / dip.length,
+			ghost: true
+		});
+	}
+	return dips;
+}
+
+/**
  * Recover ghosted notes from sub-threshold frames inside reading holes, or
  * at the opening edge when an incomplete warmup corroborates the plateau
  * (`findOpeningGhost`). Interior recovery follows the rules below.
@@ -4845,6 +5057,9 @@ function flankPitch(readings: PitchReading[], from: number, step: 1 | -1): numbe
  * semitone and `cents` the rest. The scorer judges it like any other note, so
  * a ghost far enough out of tune to round to the next semitone is a wrong
  * note — two of the reference Cs (C + 62 and + 70 cents) score as C#.
+ *
+ * A hole between two stretches of ONE note is also read without a plateau
+ * (`findNeighbourDips`), where this rule found nothing in it.
  *
  * @param readings - Confident pitch readings (sorted by time)
  * @param weakReadings - Sub-threshold frames from the same capture, same time base
@@ -4909,7 +5124,10 @@ export function findGhostNotes(
 			break;
 		}
 	}
-	return ghosts;
+	// A dip the plateau rule already read is that ghost.
+	const dips = findNeighbourDips(readings, weak).filter((dip) =>
+		ghosts.every((g) => dip.onsetTime + dip.duration <= g.onsetTime || dip.onsetTime >= g.onsetTime + g.duration));
+	return dips.length === 0 ? ghosts : [...ghosts, ...dips].sort((a, b) => a.onsetTime - b.onsetTime);
 }
 
 /**

@@ -33,9 +33,32 @@ verdict and numbers are in [REPORT.md](REPORT.md).
   IndexedDB copy of `mankunku-audio[:uid]` (Snappy + SpiderMonkey structured
   clone, inline ArrayBuffer audio or Blob payloads in `<db>.files/`) into `takes/firefox/`: every stored
   recording with its RecordingMetadata, which includes the lick-practice
-  windows the cloud never sees.
+  windows the cloud never sees. A take saved from 2026-11-16 is written
+  from its microphone-only capture, the audio the app scores, and the rest
+  from the playback mix (`context.scoringAudio`). `--account <uid>` reads
+  one account's database and `--instrument` names the horn of takes that
+  stored none (before 2026-12-16): one account per horn, so import each
+  account by itself. A run adds its rows to the `truth-firefox.yaml` beside
+  `--out` (`takes/truth-firefox.yaml` by default) and replaces only the rows
+  of the takes it wrote, so the Safari import and each account's run can
+  share one folder. A WAV already there is kept when the JSON beside it
+  names the same recording and the same audio, and written again when the
+  audio differs or no JSON says whose it is. A take whose file name holds
+  another recording is skipped, with nothing written, so no take replaces
+  another's files or truth row; a take naming an instrument the importer
+  does not know is skipped too, and the run goes on. Run one import at a
+  time into a corpus: two at once each read the truth file, and the later
+  write wins.
+- `harness/safari_import.py <WebKit copy>` — the same import from Safari's store: a
+  Finder copy of `~/Library/Containers/com.apple.Safari/Data/Library/WebKit`, made
+  with Safari quit. Reads only the Mankunku sites in it (`--host`, `--account`),
+  decodes WebKit's serialised records (format version 15; anything else is refused)
+  and writes takes through `firefox_import.write_takes`, in the same form.
+  `harness/safari_import_selftest.py` is its check, no audio needed.
 - `harness/firefox_import_selftest.py` — the importer's own check, no audio
-  needed: an inline record and one Firefox moved to a side file both load.
+  needed: an inline record and one Firefox moved to a side file both load,
+  and the writer both imports share keeps a WAV, skips a take and merges
+  the truth rows as described above.
 - `harness/evaluate.py` — E1 discrimination (own lick vs transpositions and
   other licks), E2 agreement with the per-take truth, E3 named cases,
   E4 controlled perturbations. Writes `results/`.

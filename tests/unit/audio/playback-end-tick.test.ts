@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getPhraseEndTicks, getPhraseDuration } from '$lib/audio/playback';
+import { getPhraseEndTicks, getHandoffTicks, getPhraseDuration } from '$lib/audio/playback';
 import type { Phrase } from '$lib/types/music';
 
 const PPQ = 192;
@@ -85,6 +85,52 @@ describe('getPhraseEndTicks', () => {
 		// Four beats of harmony is two bars of 3/4, not one bar of 4/4.
 		const waltz: Phrase = { ...makePhrase([], 1), timeSignature: [3, 4] };
 		expect(getPhraseEndTicks(waltz, PPQ)).toBe(2 * 3 * PPQ + PPQ);
+	});
+});
+
+describe('getHandoffTicks', () => {
+	const BAR = 4 * PPQ;
+
+	it('opens the window half a beat before the bar line when the last note is held to it (2026-12-19 Triplet Blues Up)', () => {
+		// A triplet on beat 1 and a note held for seven beats: the answer
+		// starts on the next downbeat, and one beat after the last note is
+		// beat 2 of that bar. The take lost its whole opening triplet.
+		const tripletBluesUp = makePhrase(
+			[
+				{ pitch: 51, duration: [1, 12], offset: [0, 1] },
+				{ pitch: 54, duration: [1, 12], offset: [1, 12] },
+				{ pitch: 56, duration: [1, 12], offset: [1, 6] },
+				{ pitch: 58, duration: [7, 4], offset: [1, 4] }
+			],
+			2
+		);
+		expect(getHandoffTicks(tripletBluesUp, PPQ)).toBe(2 * BAR - PPQ / 2);
+		// The melody is still cleaned up a beat after it ends.
+		expect(getPhraseEndTicks(tripletBluesUp, PPQ, true)).toBe(2 * BAR + PPQ);
+	});
+
+	it('never opens the window later than half a beat before the next bar line', () => {
+		for (const endBeat of [2.5, 3, 3.5, 4]) {
+			const phrase = makePhrase([{ pitch: 60, duration: [endBeat, 4], offset: [0, 1] }], 1);
+			expect(getHandoffTicks(phrase, PPQ)).toBe(BAR - PPQ / 2);
+		}
+	});
+
+	it('keeps the beat after the last note when that comes sooner', () => {
+		// Ends at beat 5 of 8: a beat later is still well inside bar 2.
+		expect(getHandoffTicks(shortMelodyLongVamp, PPQ)).toBe(5 * PPQ + PPQ);
+		const twoBeats = makePhrase([{ pitch: 60, duration: [1, 2], offset: [0, 1] }], 1);
+		expect(getHandoffTicks(twoBeats, PPQ)).toBe(2 * PPQ + PPQ);
+	});
+
+	it('measures the bar by the declared meter', () => {
+		const waltz: Phrase = { ...makePhrase([{ pitch: 60, duration: [3, 4], offset: [0, 1] }], 1), timeSignature: [3, 4] };
+		expect(getHandoffTicks(waltz, PPQ)).toBe(3 * PPQ - PPQ / 2);
+	});
+
+	it('is the whole-bar end when nothing sounds', () => {
+		const harmonyOnly = makePhrase([], 2);
+		expect(getHandoffTicks(harmonyOnly, PPQ)).toBe(getPhraseEndTicks(harmonyOnly, PPQ, true));
 	});
 });
 

@@ -1904,6 +1904,90 @@ describe('segmentNotes: second-harmonic (octave-up) locks at the edges of a note
 		expect(resolveOnsets([], heldAb(run(68, 0, 12), run(68, 42 / 60, 20)))).toHaveLength(3);
 	});
 
+	/**
+	 * 2026-12-19 Sharp 9 Flat 9 Dom, the last G#3. It reads on its 416 Hz 2nd
+	 * harmonic and folds onto G#3, rightly. As it dies away its last three or
+	 * four frames read 208 Hz, the fundamental itself, and two or three of them
+	 * are flagged too (9–18 dB down, with the band playing). They were folded a
+	 * second octave, and the piece, the last of its segment, stood as a G#2
+	 * for 0.6 s.
+	 */
+	describe('a release that reads the fundamental the lock was folded onto', () => {
+		/** Frames on one MIDI at the given levels, each flagged or not. */
+		const piece = (midi: number, from: number, levels: number[], flags: boolean[]): PitchReading[] =>
+			levels.map((rms, i) => ({
+				...makeReading(midi, from + i / 60),
+				frequency: hz(midi),
+				rms,
+				...(flags[i] ? { octaveUp: true } : {})
+			}));
+		const lock = run(68, 0, 14, { octaveUp: true });
+		const release = piece(56, 14 / 60, [0.031, 0.023, 0.016], [false, true, true]);
+		/**
+		 * One attack, and the segment running on 0.6 s past its last frame, as a
+		 * take's last note runs to the next one. Cut at the last frame the piece
+		 * is a sliver, and the octave respell puts it back; that long it is not.
+		 */
+		const toNextNote = (readings: PitchReading[]) =>
+			segmentNotes(readings, [0], readings[readings.length - 1].time + 0.6, undefined, undefined, undefined, [0]);
+
+		it('is the same note, not a lock of its own an octave further down', () => {
+			expect(toNextNote([...lock, ...release]).map((n) => n.midi)).toEqual([56]);
+			expect(segment([...lock, ...release]).map((n) => n.midi)).toEqual([56]);
+		});
+
+		it('is left where it reads on the stream as well', () => {
+			expect(new Set(foldOctaveUpLockRuns([...lock, ...release]).map((r) => r.midi))).toEqual(new Set([56]));
+		});
+
+		it('folds when its level rises: that is a note coming in, an octave under the one before', () => {
+			const swell = piece(56, 14 / 60, [0.02, 0.05, 0.09], [false, true, true]);
+			expect(foldOctaveUpLockRuns([...lock, ...swell]).slice(14).map((r) => r.midi)).toEqual([44, 44, 44]);
+			expect(toNextNote([...lock, ...swell]).map((n) => n.midi)).toEqual([56, 44]);
+		});
+
+		it('folds when it holds as many flagged frames as the lock before it', () => {
+			const brief = run(68, 0, 3, { octaveUp: true });
+			const flagged = piece(56, 3 / 60, [0.031, 0.023, 0.016], [true, true, true]);
+			expect(foldOctaveUpLockRuns([...brief, ...flagged]).slice(3).map((r) => r.midi)).toEqual([44, 44, 44]);
+		});
+
+		it('folds when the note before it was not a lock', () => {
+			const plain = run(68, 0, 14);
+			expect(foldOctaveUpLockRuns([...plain, ...release]).slice(14).map((r) => r.midi)).toEqual([44, 44, 44]);
+		});
+
+		it('folds when the frames do not follow the lock without a break', () => {
+			const later = piece(56, 14 / 60 + 0.2, [0.031, 0.023, 0.016], [false, true, true]);
+			expect(foldOctaveUpLockRuns([...lock, ...later]).slice(14).map((r) => r.midi)).toEqual([44, 44, 44]);
+		});
+	});
+
+	describe('a few frames an octave under the note before them, at the end of a segment', () => {
+		/**
+		 * A note's length is its span, to the next onset or the end of the take,
+		 * silence included. The octave clean-ups read that length on purpose
+		 * (measured 2026-12-19). By its own frames this tail is a sliver and
+		 * would fold into the longer note before it, and the tails the span
+		 * keeps are mostly the true octave: a low note read on its second
+		 * harmonic, unflagged, until its release lets the fundamental through.
+		 * In the private archive (393 takes at five frame phases) that is an
+		 * Ab3 of Fats Navarro - Wail in five takes and a G#3 of Chromatic
+		 * Below Chord Tones; folded into the misread body, the one correct
+		 * reading of the note is gone, which costs a hit wherever the octave
+		 * counts. Where the body WAS folded, `isLockRelease` keeps the tail.
+		 */
+		const body = run(68, 0, 36);
+		const tail = run(56, 36 / 60, 4);
+		/** Segment the readings as one attack whose segment runs `rest` seconds past its last frame. */
+		const untilNextNote = (readings: PitchReading[], rest: number) =>
+			segmentNotes(readings, [0], readings[readings.length - 1].time + rest, undefined, undefined, undefined, [0]);
+
+		it('stands as a note of its own while its segment runs on to the next onset', () => {
+			expect(untilNextNote([...body, ...tail], 0.4).map((n) => n.midi)).toEqual([68, 56]);
+		});
+	});
+
 	describe('foldOctaveUpLockRuns (the stream-level fold the onset extractor reads)', () => {
 		it('folds a run of three confident flagged frames an octave down, keeping the raw frequency', () => {
 			const lock = run(68, 0, 3, { octaveUp: true });

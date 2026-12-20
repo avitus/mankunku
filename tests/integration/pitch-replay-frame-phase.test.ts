@@ -9,7 +9,10 @@ import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 import { transcribeTakeWithKey } from '$lib/audio/record-transcription';
-import { isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, UPPER_NOTCH_DB, type LevelNotch } from '$lib/audio/level-notch';
+import {
+	isNotchInNote, isTonguedNotch, NOTCH_CLEAR_DB, UPPER_NOTCH_DB, UPPER_NOTCH_MIN_WIDTH,
+	REATTACK_NOTCH_DB, REATTACK_STEP_DB, REATTACK_UPPER_STEP_DB, REATTACK_MIN_WIDTH, REATTACK_MIN_LEVEL_DB, type LevelNotch
+} from '$lib/audio/level-notch';
 import { runScorePipeline } from '$lib/scoring/score-pipeline';
 import { INSTRUMENTS, isInstrumentId } from '$lib/types/instruments';
 import type { PitchReading } from '$lib/audio/pitch-frame';
@@ -99,24 +102,25 @@ const KNOWN: Record<string, Readings> = {
 		0: '60 62 60',
 		588: '60 62 60 60'
 	},
-	// The 57 is two confident frames and a few weak ones. It is a note at phases 0 and 147, and since 2026-12-17 the ghost pass reads it from those frames at 294 and 441; at 588 only two frames of any kind agree on it. The three 53s the player made are read at every phase since 2026-12-16: the third from a 6.5 dB notch in the samples, which no frame check found at any phase.
-	'2026-05-07-locrian-descent': {
-		0: '65 62 60 57 55 53 53 53',
-		588: '65 62 60 55 53 53 53'
-	},
-	// Three ghosted notes, each about 50 ms of agreeing frames. The second is read at every phase since 2026-12-17. The first has two agreeing frames at 294 and 588, where a third reads the note two octaves down, under the detector's floor, or has no pick; the third has two at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
+	// Three ghosted notes, each about 50 ms of agreeing frames. The first two, between Ds, are read at every phase: the second since 2026-12-17, the first since 2026-12-19, as a dip from the D and back (`findNeighbourDips`). Until then it was lost at 294 and 588, where two of its frames agree and a third reads the note two octaves down, under the detector's floor, or has no pick. The third, before the B, has two agreeing frames at 294, 441 and 588, with a click blanking the frames after them, and reads 60.43 or 60.50 where it is found, a C at phase 0 and a C# at 147. The envelope and clarity checks also add 62s at 0.69 s and 1.21 s.
 	'2026-09-16-sharp-9-flat-9-dom': {
 		0: '62 61 62 61 62 60 59 57 56 | 7 of 9, 0 charged',
 		147: '62 61 62 61 62 62 61 59 57 56 | 6 of 9, 0 charged',
-		294: '62 62 61 62 59 57 56 | 6 of 9, 0 charged',
+		294: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
 		441: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged',
-		588: '62 62 61 62 59 57 56 | 6 of 9, 0 charged'
+		588: '62 61 62 61 62 59 57 56 | 6 of 9, 0 charged'
 	},
-	// A 59 is added at 294 and 588, and the vote across phases (2026-12-18) leaves it: the note is cut there in the frames themselves, not by a re-articulation onset. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.)
+	// A 59 is added at 294 and 588, and the vote across phases (2026-12-18) leaves it: the note is cut there in the frames themselves, not by a re-articulation onset. (The cracked first note reads 62 at every phase since 2026-12-17; it was voted 50 at phase 0, seven raw frames low against five.) The 60 is the line's C4, a 70 ms note 30–40 cents sharp that no frame read at any phase: since 2026-12-19 the fine pitch track holds it at every one (fine-pitch.ts), 4 of 5 where it read 3.
 	'2026-10-03-honeysuckle-rose-b': {
-		0: '62 52 59 | 3 of 5, 0 charged',
-		294: '62 52 59 59 | 3 of 5, 0 charged',
-		588: '62 52 59 59 | 3 of 5, 0 charged'
+		0: '62 60 52 59 | 4 of 5, 0 charged',
+		294: '62 60 52 59 59 | 4 of 5, 0 charged',
+		588: '62 60 52 59 59 | 4 of 5, 0 charged'
+	},
+	// Lick practice, with the band. The Ab3 (207.6 Hz) reads at 415 Hz, its 2nd harmonic. Until 2026-12-19 it read 68 at every phase; the series test now reaches it (`LockBand.seriesMaxFrequency`) and flags six of its nine frames at 0, 294 and 441, which the 60% vote folds, and five at 147 and 588. Any octave counts here, so the result is the same; in ear training the 68 would be a wrong note.
+	'2026-12-16-honeysuckle-rose': {
+		0: '63 61 53 56 60 | 5 of 5, 0 charged',
+		147: '63 61 53 68 60 | 5 of 5, 0 charged',
+		588: '63 61 53 68 60 | 5 of 5, 0 charged'
 	},
 	// Lick practice, 165 BPM. The D3 is a soft eighth of about 0.1 s: three confident frames at 294 and 441, a note; two with a weak one either side at 0, 147 and 588, which the ghost pass reads since 2026-12-18 (it used to judge only the longest plateau in the hole, the dying tail of the Bb) in the line's register, a D4. Any octave counts in lick practice: 5 of 5 at every phase, where three read 4.
 	'2026-12-18-honeysuckle-rose': {
@@ -130,12 +134,12 @@ const KNOWN: Record<string, Readings> = {
 		0: '64 61 59 57 58 67 66 64 59 59 | 0 edits',
 		294: '64 61 59 57 58 67 66 64 59 59 | 1 edits'
 	},
-	// The second note, an Ab3 read an octave up, holds exactly three confident frames at phases 0 and 588 and is a note there. At 441 it holds two and the ghost pass reads it; at 147 and 294 its three confident frames glide in and establish nothing.
+	// The second note, an Ab3 read an octave up, holds exactly three confident frames at phases 0 and 588 and is a note there, an Ab4 the recorder's octave pass puts right. At the other three no frame held it (4, 4 and 2 edits); since 2026-12-19 the recorder reads the fine track's brief notes and finds it there, in the line's register: 1 edit at every phase.
 	'2026-11-04-basis-of-everything-2d1dd1': {
 		0: '53 68 60 63 62 58 55 55 | 1 edits',
-		147: '53 60 63 62 58 55 55 | 4 edits',
-		294: '53 60 63 62 58 55 55 | 4 edits',
-		441: '53 60 63 62 58 55 55 | 2 edits'
+		147: '53 56 60 63 62 58 55 55 | 1 edits',
+		294: '53 56 60 63 62 58 55 55 | 1 edits',
+		441: '53 56 60 63 62 58 55 55 | 1 edits'
 	},
 	// The same notes; at 294 and 441 the last note's release reads an eighth shorter. (Until every note start was timed by its first pitched window, the pickup was fitted as eighths at 147: 5 edits.)
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': {
@@ -157,11 +161,6 @@ const KNOWN: Record<string, Readings> = {
 		294: '68 55 53 54 68 58 61 65 63 62 60 52 55 59 57 55 56 | 2 edits',
 		441: '68 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 2 edits',
 		588: '68 67 53 54 68 58 61 65 63 62 60 61 52 55 59 57 55 56 | 3 edits'
-	},
-	// The 53 between 55 and 52 holds three confident frames at 147 and two at the other phases, where the ghost pass reads it since 2026-12-17: 1 edit everywhere.
-	'2026-10-06-sharp-9-flat-9-dom-c36a96': {
-		0: '58 56 58 56 58 56 55 52 | 1 edits',
-		147: '58 56 58 56 58 56 55 53 52 | 1 edits'
 	},
 	// A 63 of about 0.1 s that the reference has, at 1.27 s, is missing at 294 and 441, and the 0.15 s C3 fragment at 8.3 s stands as a 48 at 147 and as a 60 at 294. (The last 55 is two in the reference; the attack onset that split it was found at phase 0 only, and by a minority of the detector's block placements.)
 	'2026-11-04-sonny-stitt-indiana-a6b07e': {
@@ -217,7 +216,16 @@ const KNOWN: Record<string, Readings> = {
  *     counting as a repeat unless the old pitch comes back after it.
  *   - pitch-drift: the end of a note drifts half a semitone and reads as its
  *     neighbour for three frames that do stay put.
- *   - short-note: a played note that holds two or three frames.
+ *   - short-note: a played note that holds two or three frames. Since
+ *     2026-12-19 each frame also reads its newest 23 ms by itself, and a note
+ *     that stands still on that track is a note whatever its frames round
+ *     to (fine-pitch.ts): Locrian Descent's 57, lost at one phase of five,
+ *     left the list, and the 2026-12-19 Wouldn't It Be Loverly, which read
+ *     7 to 10 of 10 across phases when it was played, never entered it. The
+ *     recorder reads that track's brief notes since the same day's survey
+ *     of its private archive: its Sharp 9 Flat 9 Dom take (a 53 found at one
+ *     phase of five) left the list, and Basis of Everything needs one
+ *     correction at every phase where three needed 4, 4 and 2.
  *   - attack-detector: the onset detector fired at one phase and not another.
  *     It read blocks of 128 samples at one placement, a block is shorter
  *     than a cycle of most notes, and a swell reached its threshold at some
@@ -236,23 +244,26 @@ const KNOWN: Record<string, Readings> = {
  *     2026-12-16 `recorderBoundaries` times every start by its first pitched
  *     window, and the corrections over 14 takes at five phases fell from 111
  *     to 85 (12 at phase zero before and after).
+ *   - lock-vote: a note read on its 2nd harmonic folds when 60% of its
+ *     frames are flagged as a lock. A short note with the band under it can
+ *     sit on that line, a frame over it at one phase and a frame under at
+ *     the next (2026-12-19).
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
-type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit';
+type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit' | 'lock-vote';
 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
-	'2026-05-07-locrian-descent': 'short-note',
 	'2026-09-16-sharp-9-flat-9-dom': 'ghost-recovery',
 	'2026-10-03-honeysuckle-rose-b': 'repeat-check',
+	'2026-12-16-honeysuckle-rose': 'lock-vote',
 	'2026-12-18-honeysuckle-rose': 'short-note',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
 	'2026-11-02-eric-alexander-chord-tone-lick-ef3e65': 'repeat-check',
 	'2026-10-06-fats-navarro-wail-beba69': 'pitch-drift',
-	'2026-10-06-sharp-9-flat-9-dom-c36a96': 'short-note',
 	'2026-11-04-sonny-stitt-indiana-a6b07e': 'short-note',
 	'2026-10-06-wouldn-t-it-be-loverly-c49eeb': 'rhythm-fit'
 };
@@ -439,6 +450,7 @@ const TONGUES = [
 	'2026-08-11-blue-note-climb 1.64 slight',
 	'2026-08-11-curl-to-the-floor 2.68 clear',
 	'2026-08-18-blues-curl-up 1.66 slight',
+	'2026-09-09-climb-to-five 1.54 clear',
 	'2026-10-03-four-to-five 1.82 clear',
 	'2026-10-10-blue-note-step-up 1.28 clear',
 	'2026-10-10-climb-through-the-blue 1.15 clear',
@@ -459,6 +471,20 @@ const TONGUES = [
  * Tongued repeats whose notch is 4.6 to 5.4 dB, under the clear line and
  * with no transient on them. The frame checks find each at all five phases.
  */
+/**
+ * Tongues the scan judges at some phases only, with the phases that judge
+ * them. The scan leaves the last 100 ms of a stretch alone, and this one sits
+ * on that line: the second G3 of the 2026-09-09 Climb to Five is tongued 12.6
+ * dB deep and then speaks an octave up for two frames or three. Since
+ * 2026-12-19 the lock test flags those frames; three of them vote and fold,
+ * which carries the stretch 50 ms further and puts the tongue 106 ms from its
+ * end, and two cannot vote. The take reads the same notes either way (the
+ * frame checks find the repeat and the phase vote keeps it).
+ */
+const TONGUES_AT_SOME_PHASES: Record<string, number[]> = {
+	'2026-09-09-climb-to-five 1.54': [0, 147, 294]
+};
+
 const TONGUES_UNDER_THE_LINE = [
 	'2026-05-20-blues-curl-down 0.59',
 	'2026-07-25-blue-step-down 0.82',
@@ -474,6 +500,17 @@ const TONGUES_UNDER_THE_LINE = [
 const DAMPED_TONGUES = [
 	'2026-12-14-blue-note-step-up 1.23',
 	'2026-12-18-step-up-blue 2.40'
+];
+
+/**
+ * A tongue ahead of a louder note (2026-12-20): the first note of a repeated
+ * pair ghosted, the second tongued with an accent. The level never comes
+ * down, so no frame check and no level notch finds it, and the upper band's
+ * notch sits under the ghosted note alone, shallower than UPPER_NOTCH_DB.
+ * Andy flagged the take. The REATTACK_* lines in level-notch.ts take it.
+ */
+const REATTACK_TONGUES = [
+	'2026-12-20-blues-walk-down 1.17'
 ];
 
 /**
@@ -556,7 +593,8 @@ const VOTED_TAKES = [
 	'2026-10-10-blue-note-step-up',
 	'2026-11-15-blue-note-step-up',
 	'2026-12-14-blue-note-step-up',
-	'2026-12-18-step-up-blue'
+	'2026-12-18-step-up-blue',
+	'2026-12-20-blues-walk-down'
 ];
 /** What each of those takes reads at phase zero, which at the five phases above it reads at every one. */
 const VOTED_READING: Record<string, string> = {
@@ -567,12 +605,15 @@ const VOTED_READING: Record<string, string> = {
 	'2026-08-11-curl-to-the-floor': '62 60 60 58 55 | 5 of 5, 0 charged',
 	// The re-tongued 55, missed at one phase of five, is read at every one; the shape check's second 57, found at two, is gone.
 	'2026-09-09-climb-to-five': '53 55 55 57 | 4 of 4, 0 charged',
-	'2026-10-03-honeysuckle-rose-b': '62 52 59 | 3 of 5, 0 charged',
+	// With the 60 the fine pitch track holds since 2026-12-19 (see KNOWN).
+	'2026-10-03-honeysuckle-rose-b': '62 60 52 59 | 4 of 5, 0 charged',
 	'2026-10-10-blue-note-step-up': '60 60 62 | 3 of 3, 0 charged',
 	// The price of a majority: the shape check splits the held last 67 at four phases of five, so that split is now read at every phase, phase zero included (uncharged). The gap check's third 67, found at two, is gone.
 	'2026-11-15-blue-note-step-up': '60 63 65 65 67 67 | 5 of 5, 0 charged',
 	'2026-12-14-blue-note-step-up': '72 72 74 | 3 of 3, 0 charged',
-	'2026-12-18-step-up-blue': '63 65 65 67 | 4 of 4, 0 charged'
+	'2026-12-18-step-up-blue': '63 65 65 67 | 4 of 4, 0 charged',
+	// The second 55 is the attack detector's split of the held last note, uncharged.
+	'2026-12-20-blues-walk-down': '62 60 60 58 55 55 | 5 of 5, 0 charged'
 };
 /** What a voted take reads at an off-grid phase when that is not what it reads at phase zero. */
 const OFF_GRID_KNOWN: Record<string, Readings> = {
@@ -587,8 +628,8 @@ const OFF_GRID_KNOWN: Record<string, Readings> = {
 	},
 	// The 59 its frames cut in two at some phases (see KNOWN): not an onset the vote reads.
 	'2026-10-03-honeysuckle-rose-b': {
-		0: '62 52 59 | 3 of 5, 0 charged',
-		367: '62 52 59 59 | 3 of 5, 0 charged'
+		0: '62 60 52 59 | 4 of 5, 0 charged',
+		367: '62 60 52 59 59 | 4 of 5, 0 charged'
 	}
 };
 
@@ -637,13 +678,13 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 5 short notes, 1 ghost recovery, 3 rhythm fit', () => {
+	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 3 short notes, 1 ghost recovery, 3 rhythm fit, 1 lock vote', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
-			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 5,
-			'ghost-recovery': 1, 'rhythm-fit': 3
+			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 3,
+			'ghost-recovery': 1, 'rhythm-fit': 3, 'lock-vote': 1
 		});
 	});
 
@@ -666,11 +707,11 @@ describe('frame phase: what is open', () => {
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);
 	});
 
-	it('8 of the recorder takes differ; 5 need more corrections at another phase and none fewer', () => {
+	it('7 of the recorder takes differ; 4 need more corrections at another phase and none fewer', () => {
 		const takes = entries.filter(([name]) => !scored.includes(name));
-		expect(takes).toHaveLength(8);
+		expect(takes).toHaveLength(7);
 		const edits = takes.map(([, readings]) => results(readings, /(\d+) edits/));
-		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(5);
+		expect(edits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(4);
 		expect(edits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(0);
 	});
 });
@@ -761,9 +802,12 @@ describe('frame phase: what the samples hold', () => {
 	it('a tongue read from the samples is a tongue at every phase', () => {
 		const partial = places()
 			.filter((place) => [...place.byPhase.values()].some(isTonguedNotch))
-			.filter((place) => PHASES.some((phase) => !place.byPhase.has(phase) || !isTonguedNotch(place.byPhase.get(phase)!)))
-			.map(label);
-		expect(partial).toEqual([]);
+			.filter((place) => PHASES.some((phase) => !place.byPhase.has(phase) || !isTonguedNotch(place.byPhase.get(phase)!)));
+		expect(partial.map(label)).toEqual(Object.keys(TONGUES_AT_SOME_PHASES));
+		for (const place of partial) {
+			const tongued = PHASES.filter((phase) => place.byPhase.has(phase) && isTonguedNotch(place.byPhase.get(phase)!));
+			expect(tongued, label(place)).toEqual(TONGUES_AT_SOME_PHASES[label(place)]);
+		}
 	});
 
 	it('a notch in a note is as deep at every phase, to 1 dB, and a tongue stands where it stood, to 20 ms', () => {
@@ -777,13 +821,24 @@ describe('frame phase: what the samples hold', () => {
 			// onset there, found at 63 of its 128 block placements, used to start
 			// the stabilizer again at some phases). Every reading is 2.7 dB or more
 			// clear of the line.
-			const spread = label(place) === '2026-10-10-climb-through-the-blue 1.15' ? 1.5 : 1;
-			if (spread > 1) expect(Math.min(...depths), label(place)).toBeGreaterThan(NOTCH_CLEAR_DB + 2.5);
+			// And one is cut off by the edge of what the scan judges: 2026-12-20
+			// Blues Walk Down's G3 gives 2.6–2.8 dB a tenth of a second after its
+			// first frame, and reads 1.7 at the phase where that frame falls 10 ms
+			// later. No tongue at any: far under the clear line, nothing on it.
+			const cut = label(place) === '2026-12-20-blues-walk-down 1.95';
+			if (cut) {
+				expect(Math.max(...depths), label(place)).toBeLessThan(NOTCH_CLEAR_DB - 2.5);
+				for (const notch of notches) expect(notch.transient, label(place)).toBeGreaterThan(0.95);
+			}
+			const spread = cut || label(place) === '2026-10-10-climb-through-the-blue 1.15' ? 1.5 : 1;
+			if (spread > 1 && !cut) expect(Math.min(...depths), label(place)).toBeGreaterThan(NOTCH_CLEAR_DB + 2.5);
 			expect(Math.max(...depths) - Math.min(...depths), label(place)).toBeLessThan(spread);
 			// A place is 20 ms wide, so the time a tongue is stamped with moves by
 			// about a frame at most: 2026-11-25 Climb to Five's by 17 ms, its notch
 			// two dips that read as one at some phases.
-			if (notches.some(isTonguedNotch)) expect(place.byPhase.size, label(place)).toBe(PHASES.length);
+			if (notches.some(isTonguedNotch)) {
+				expect(place.byPhase.size, label(place)).toBe((TONGUES_AT_SOME_PHASES[label(place)] ?? PHASES).length);
+			}
 		}
 	});
 
@@ -834,9 +889,65 @@ describe('frame phase: what the samples hold', () => {
 		const tongues = places(UPPER_NOTCHES)
 			.filter((place) => [...place.byPhase.values()].some(isTonguedNotch))
 			.map(label)
-			.filter((name) => !DAMPED_TONGUES.includes(name))
+			.filter((name) => !DAMPED_TONGUES.includes(name) && !REATTACK_TONGUES.includes(name))
 			.sort();
 		expect(tongues).toEqual(UPPER_TONGUES_FOUND_ANYWAY);
+	});
+
+	/** Whether the rule for a damped reed takes this notch, which leaves the re-attack lines nothing to decide. */
+	const isDamped = (notch: LevelNotch) => !notch.early && notch.depth >= UPPER_NOTCH_DB && notch.width >= UPPER_NOTCH_MIN_WIDTH;
+
+	it('that band holds one tongue ahead of a louder note, at every phase and clear of its three lines', () => {
+		const upper = places(UPPER_NOTCHES);
+		for (const name of REATTACK_TONGUES) {
+			const place = upper.find((p) => label(p) === name);
+			expect(place, name).toBeDefined();
+			expect([...place!.byPhase.keys()].sort((a, b) => a - b), name).toEqual(PHASES);
+			for (const notch of place!.byPhase.values()) {
+				expect(isTonguedNotch(notch), name).toBe(true);
+				expect(isDamped(notch), name).toBe(false);
+				expect(notch.depth, name).toBeGreaterThan(REATTACK_NOTCH_DB + 0.6);
+				expect(notch.step, name).toBeGreaterThan(REATTACK_STEP_DB + 0.9);
+				expect(notch.upperStep, name).toBeGreaterThan(REATTACK_UPPER_STEP_DB + 0.9);
+				expect(notch.width, name).toBeGreaterThan(REATTACK_MIN_WIDTH + 0.003);
+				// A ghosted note, at the level of the stretch it opens: not the soft start of a louder one.
+				expect(notch.level, name).toBeGreaterThan(REATTACK_MIN_LEVEL_DB + 2.5);
+			}
+		}
+	});
+
+	it('a note\'s own attack, 70 ms after its first frame, is not judged: the lead is one hop', () => {
+		// The recorder corpus's Chromatic Below Chord Tones, a soft low F#3
+		// swelling as it starts (1.83 s): with half a window of lead the first
+		// form of the rule took it for a tongue at four phases of five.
+		const near = places(UPPER_NOTCHES).filter((place) =>
+			place.take === '2026-10-06-chromatic-below-chord-tones-4fe32e' && Math.abs(place.time - 1.82) < 0.05);
+		for (const place of near) for (const notch of place.byPhase.values()) expect(isTonguedNotch(notch), label(place)).toBe(false);
+		expect(near.flatMap((place) => [...place.byPhase.values()]).filter((notch) => notch.early)).toEqual([]);
+	});
+
+	it('nothing lies in the gaps those lines were put in', () => {
+		// Every notch of the band in a note that the damped-reed rule leaves to these lines.
+		const open = places(UPPER_NOTCHES).flatMap((place) =>
+			[...place.byPhase.values()]
+				.filter((notch) => isNotchInNote(notch) && !isDamped(notch) && notch.width >= REATTACK_MIN_WIDTH)
+				.map((notch) => ({ place, notch })));
+		/** The places whose notch passes the other two lines and reads between `from` and `to` on this one. */
+		const between = (value: (n: LevelNotch) => number, others: (n: LevelNotch) => boolean, from: number, to: number) =>
+			[...new Set(open.filter(({ notch }) => others(notch) && value(notch) > from && value(notch) < to).map(({ place }) => label(place)))].sort();
+		/** Whether the notch passes the rule's depth line. */
+		const deep = (n: LevelNotch) => n.depth >= REATTACK_NOTCH_DB;
+		/** Whether the horn band comes back far enough up across it. */
+		const louder = (n: LevelNotch) => n.step >= REATTACK_STEP_DB;
+		/** Whether the upper band comes back far enough up across it. */
+		const brighter = (n: LevelNotch) => (n.upperStep ?? -Infinity) >= REATTACK_UPPER_STEP_DB;
+		/** Whether the note before it stands near enough to its stretch's level. */
+		const level = (n: LevelNotch) => n.level >= REATTACK_MIN_LEVEL_DB;
+		expect(between((n) => n.depth, (n) => louder(n) && brighter(n) && level(n), REATTACK_NOTCH_DB - 0.6, REATTACK_NOTCH_DB + 0.6)).toEqual([]);
+		expect(between((n) => n.step, (n) => deep(n) && brighter(n) && level(n), REATTACK_STEP_DB - 0.9, REATTACK_STEP_DB + 0.9)).toEqual([]);
+		expect(between((n) => n.upperStep ?? -Infinity, (n) => deep(n) && louder(n) && level(n), REATTACK_UPPER_STEP_DB - 0.9, REATTACK_UPPER_STEP_DB + 0.9)).toEqual([]);
+		// The level line: the tongue stands at −0.9 to −1.2, and what it refuses in the archive starts at −7.8.
+		expect(between((n) => n.level, (n) => deep(n) && louder(n) && brighter(n), REATTACK_MIN_LEVEL_DB - 2.5, REATTACK_MIN_LEVEL_DB + 2.5)).toEqual([]);
 	});
 
 	it('what that band does on a held note stays a decibel under the line', () => {

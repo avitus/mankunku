@@ -96,6 +96,20 @@ describe('harmonicLockBandsFor', () => {
 		expect(harmonicLockBandsFor(undefined)).toEqual(DEFAULT_HARMONIC_LOCK_BANDS);
 	});
 
+	it('lets the series test read a saxophone\'s band up to 510 Hz, the tenor\'s whole band', () => {
+		// Measured on the tenor's band, to its ceiling (2026-12-19). Above it
+		// nothing was measured, so an alto's and a soprano's stop there too.
+		const tenor = harmonicLockBandsFor(INSTRUMENTS['tenor-sax']).octaveUp;
+		expect(tenor.seriesMaxFrequency).toBe(tenor.maxFrequency);
+		expect(harmonicLockBandsFor(INSTRUMENTS['alto-sax']).octaveUp.seriesMaxFrequency).toBe(510);
+		expect(harmonicLockBandsFor(INSTRUMENTS['soprano-sax']).octaveUp.seriesMaxFrequency).toBe(510);
+	});
+
+	it('names no series ceiling where no instrument does: the measured 370 Hz stands', () => {
+		expect(DEFAULT_HARMONIC_LOCK_BANDS.octaveUp.seriesMaxFrequency).toBeUndefined();
+		expect(harmonicLockBandsFor(undefined).octaveUp.seriesMaxFrequency).toBeUndefined();
+	});
+
 	it('names the lower-register top on every instrument with a mechanical floor', () => {
 		for (const id of Object.keys(INSTRUMENTS) as InstrumentId[]) {
 			const instrument = INSTRUMENTS[id];

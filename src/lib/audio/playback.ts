@@ -679,6 +679,8 @@ export function getPhraseDuration(phrase: Phrase, tempo: number): number {
  * right for previews that stop the backing at a bar boundary.
  *
  * `resolveAtMelodyEnd`: end 1 beat after the melody's last note instead.
+ * This is when the call's notes are cleaned up; the handoff to the
+ * microphone is `getHandoffTicks`, which can come sooner.
  * Call-and-response flows (ear training) hand off to the mic when the
  * *call* finishes; waiting out a harmony vamp that extends past the last
  * note (e.g. a 1.25-bar lick over a 2-bar blues vamp) opens the listening
@@ -707,6 +709,32 @@ export function getPhraseEndTicks(
 	const barTicks = printedBarTicks(phrase.timeSignature, ppq);
 	return getPhraseBars(phrase) * barTicks + ppq;
 }
+
+/**
+ * Ticks from phrase start to the moment a call-and-response flow opens the
+ * microphone: a beat after the call's last sounding note, and never later
+ * than half a beat before the bar line that note ends on or before.
+ *
+ * The player answers on the next downbeat. A call whose last note runs to
+ * within a beat and a half of its bar line used to hand off on or after that
+ * downbeat: 2026-12-19 Triplet Blues Up holds its last note to the bar line,
+ * the window opened on beat 2 of the answer bar, and the take lost its
+ * opening triplet. The call is not shortened for this; its notes are cleaned
+ * up at `getPhraseEndTicks`, so the window can open while the last note still
+ * sounds.
+ */
+export function getHandoffTicks(phrase: Phrase, ppq: number): number {
+	const endTicks = getPhraseEndTicks(phrase, ppq, true);
+	const soundingNotes = extractSoundingNotes(phrase.notes);
+	if (soundingNotes.length === 0) return endTicks;
+	const melodyEndTicks = endTicks - ppq;
+	const barTicks = printedBarTicks(phrase.timeSignature, ppq);
+	const barLine = Math.ceil(melodyEndTicks / barTicks) * barTicks;
+	return Math.min(endTicks, barLine - Math.round(ppq * HANDOFF_BEATS_BEFORE_BAR));
+}
+
+/** How far ahead of the answer's downbeat the listening window opens, in beats. */
+const HANDOFF_BEATS_BEFORE_BAR = 0.5;
 
 /**
  * Calculate total phrase length in bars.
@@ -764,7 +792,12 @@ export interface PhrasePlaybackOpts {
 	resolveAtMelodyEnd?: boolean;
 	/** After initial transport start, or after a continuation installs its backing schedule. */
 	onStarted?: () => void;
-	/** Audio-clock bounds of the demonstration, after its count-in and before the player enters. */
+	/**
+	 * Audio-clock bounds of the demonstration: from the end of its count-in to
+	 * the call's end (`getPhraseEndTicks`). With `resolveAtMelodyEnd` the
+	 * promise can resolve sooner, at the handoff (`getHandoffTicks`); the
+	 * demonstration is not shortened for that.
+	 */
 	onDemonstration?: (start: number, duration: number) => void;
 	/** Override the computed start tick for scheduleNextPhrase (ensures
 	 *  caller and playback agree on the exact bar boundary). */
@@ -1012,7 +1045,15 @@ export async function playPhrase(
 	// whole-bar vs melody-end semantics.
 	const resolveAtMelodyEnd = (opts.resolveAtMelodyEnd ?? false) && !skipMelody;
 	const endTick = formStartTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
+	// A call hands off to the microphone at its handoff tick, which can come
+	// before its notes are cleaned up.
+	const handoffTick = resolveAtMelodyEnd ? formStartTicks + getHandoffTicks(phrase, ppq) : endTick;
 	if (opts.onDemonstration && !skipMelody) {
+		// The demonstration runs to the call's end, not to its handoff: the
+		// speaker check listens to the room for that long. Told the handoff
+		// (which can come a beat and a half sooner), it stopped verifying a
+		// room whose delay had moved: the real-time speaker-room test failed
+		// on every run (2026-12-20).
 		transport.scheduleOnce(time => {
 			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, (endTick - formStartTicks) * 60 / (ppq * options.tempo));
 		}, `${formStartTicks}i`);
@@ -1039,6 +1080,11 @@ export async function playPhrase(
 				stopNotes();
 				resolve();
 			}, `${endTick}i`);
+			if (handoffTick < endTick) {
+				transport.scheduleOnce(() => {
+					if (scheduleId === currentScheduleId) resolve();
+				}, `${handoffTick}i`);
+			}
 		} else {
 			// Full stop after phrase ends
 			endPhraseEventId = transport.scheduleOnce(() => {
@@ -1047,6 +1093,12 @@ export async function playPhrase(
 				stopPlayback();
 				resolve();
 			}, `${endTick}i`);
+			// The handoff resolves the call here too; playback still stops at its end.
+			if (handoffTick < endTick) {
+				transport.scheduleOnce(() => {
+					if (scheduleId === currentScheduleId) resolve();
+				}, `${handoffTick}i`);
+			}
 		}
 
 		onStopCallback = resolve;
@@ -1243,7 +1295,9 @@ export async function scheduleNextPhrase(
 	// whole-bar vs melody-end semantics.
 	const resolveAtMelodyEnd = (opts.resolveAtMelodyEnd ?? false) && !skipMelody;
 	const endTicks = nextBarTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
+	const handoffTicks = resolveAtMelodyEnd ? nextBarTicks + getHandoffTicks(phrase, ppq) : endTicks;
 	if (opts.onDemonstration && !skipMelody) {
+		// To the call's end, which can lie past its handoff: see playPhrase.
 		const duration = (endTicks - nextBarTicks) * 60 / (ppq * options.tempo);
 		const notify = (time: number) => {
 			if (scheduleId === currentScheduleId) opts.onDemonstration?.(time, duration);
@@ -1272,6 +1326,11 @@ export async function scheduleNextPhrase(
 			stopNotes();
 			resolve();
 		}, `${endTicks}i`);
+		if (handoffTicks < endTicks) {
+			transport.scheduleOnce(() => {
+				if (scheduleId === currentScheduleId) resolve();
+			}, `${handoffTicks}i`);
+		}
 		onStopCallback = resolve;
 	});
 }
