@@ -185,3 +185,52 @@ it('coalesces concurrent stop requests so teardown cannot orphan the saved take'
 	expect(await (await teardown).blob.text()).toBe('take');
 	rec.dispose();
 });
+
+describe('stopParts', () => {
+	it('hands back the listening mix when the MediaRecorder has stopped, and not before', async () => {
+		const g = graph();
+		const rec = createRecorder(g.mic, g.master, g.ctx);
+		rec.start();
+		const media = instances[0];
+		media.stop.mockImplementation(() => { media.state = 'inactive'; });
+		const parts = rec.stopParts();
+		// The microphone capture is its own promise: nothing ties it to the MediaRecorder.
+		expect(await parts.scoring).toBeNull();
+		let mixed = false;
+		void parts.playback.then(() => { mixed = true; });
+		await Promise.resolve();
+		expect(mixed).toBe(false);
+		media.ondataavailable!({ data: new Blob(['mix']) });
+		media.onstop!();
+		expect(await (await parts.playback).text()).toBe('mix');
+		rec.dispose();
+	});
+
+	it('is the same stop as stop(): asked twice, or both ways, the captures are told once', async () => {
+		const g = graph();
+		const rec = createRecorder(g.mic, g.master, g.ctx);
+		rec.start();
+		const media = instances[0];
+		media.stop.mockImplementation(() => { media.state = 'inactive'; });
+		const parts = rec.stopParts();
+		expect(rec.stopParts()).toBe(parts);
+		const both = rec.stop();
+		expect(media.stop).toHaveBeenCalledOnce();
+		media.ondataavailable!({ data: new Blob(['take']) });
+		media.onstop!();
+		const audio = await both;
+		expect(await audio.blob.text()).toBe('take');
+		expect(audio.scoringBlob).toBeNull();
+		expect(audio.scoring).toBeNull();
+		rec.dispose();
+	});
+
+	it('before a start there is nothing to stop', async () => {
+		const g = graph();
+		const rec = createRecorder(g.mic, g.master, g.ctx);
+		const parts = rec.stopParts();
+		expect((await parts.playback).size).toBe(0);
+		expect(await parts.scoring).toBeNull();
+		rec.dispose();
+	});
+});

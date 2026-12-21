@@ -26,6 +26,12 @@ export function wavHeader(frames: number, sampleRate: number, channels: number):
 	return buffer;
 }
 
+/** The 16-bit value a sample is stored as: clipped to ±1, the negative side scaled by 32768 and the positive by 32767, cut toward zero. */
+function toInt16(sample: number): number {
+	const s = Math.max(-1, Math.min(1, sample));
+	return (s < 0 ? s * 0x8000 : s * 0x7fff) | 0;
+}
+
 /** Encode mono PCM as a 16-bit WAV for scoring, storage and diagnostic fixtures. */
 export function encodeWavMono16(samples: Float32Array, sampleRate: number): ArrayBuffer {
 	const dataSize = samples.length * 2;
@@ -34,11 +40,30 @@ export function encodeWavMono16(samples: Float32Array, sampleRate: number): Arra
 	const view = new DataView(buffer);
 	let offset = 44;
 	for (let i = 0; i < samples.length; i++) {
-		const s = Math.max(-1, Math.min(1, samples[i]));
-		view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+		view.setInt16(offset, toInt16(samples[i]), true);
 		offset += 2;
 	}
 	return buffer;
+}
+
+/** The float `decodeWavMono16` gives for each of the 65,536 16-bit values, lowest first. */
+export function appDecodeTable(): Float32Array {
+	const table = new Float32Array(65536);
+	for (let i = 0; i < table.length; i++) table[i] = (i - 32768) / 32768;
+	return table;
+}
+
+/**
+ * Each sample as a decoder reads it back from the WAV `encodeWavMono16`
+ * writes, in place: `table` holds that decoder's float for every 16-bit
+ * value, lowest first. With `appDecodeTable()` this is
+ * `decodeWavMono16(encodeWavMono16(samples))`; with a browser's own table
+ * (`learnBrowserDecode`, score-timing.ts) it is that browser's
+ * `decodeAudioData` of the same WAV, without the WAV.
+ */
+export function mapMono16(samples: Float32Array, table: Float32Array): Float32Array {
+	for (let i = 0; i < samples.length; i++) samples[i] = table[toInt16(samples[i]) + 32768];
+	return samples;
 }
 
 /** Read the fixed PCM format written by encodeWavMono16 without device resampling. */
