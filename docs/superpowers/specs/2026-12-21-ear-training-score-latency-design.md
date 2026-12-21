@@ -1,7 +1,9 @@
 # Ear Training: time from the end of a take to its score — Design
 
 **Date:** 2026-12-21
-**Status:** Proposed. Nothing is built. Waiting for Andy's approval.
+**Status:** Stages 0–3 approved (Andy, 2026-12-21). Stage 4 left for later. Task plan: `docs/superpowers/plans/2026-12-21-ear-training-score-latency.md`.
+
+**Changed after approval, in mechanism only:** the browser-decode check is one test per page visit that also gates the direct path at run time (stage 0 and stage 2 below), so stage 2 does not wait on a session in each browser; the corpus tests' helpers are left as they are (stage 1).
 
 ## Goal
 
@@ -64,7 +66,7 @@ The browser steps above are not measured, and the sandbox is not Andy's Chrome, 
 - Stamp each stage of a take with `performance.now()`: take ended, recorders stopped, saved, analysis started, analysis done, score shown.
 - Save the stamps in the take's metadata beside `captureTiming` (a new optional `scoreTiming`), show them on /diagnostics and include them in the corpus export.
 - With them, the live detector's frame count over the take (its frames per second), so a later stage that slows the page's own frames shows up in the record.
-- Once per take, after the score is shown: whether the browser's decode of the microphone WAV equals `decodeWavMono16` of the same bytes, sample for sample. The sandbox cannot answer that for native Safari, where the soprano sessions are played; Andy's own takes can. Stage 2 waits for that answer from each browser he plays in.
+- Once per page visit: whether the browser decodes a 16-bit WAV to exactly `decodeWavMono16`'s numbers, tested on a WAV that holds every one of the 65,536 values at the context's rate. The answer is saved with each take's timing. (First written as a comparison on every take that stage 2 would wait for. A test of every value answers the same question without a take, and stage 2 can then read the answer at run time: see there.)
 - An e2e assertion on the total with a generous bound, so a later change that puts a wait back fails a test.
 
 This is the before-and-after record for every later stage, taken from real sessions.
@@ -72,7 +74,7 @@ This is the before-and-after record for every later stage, taken from real sessi
 ### Stage 1 — One function scores a take (simplification, no behaviour change)
 
 - Two pure functions in `src/lib/audio/` (`scoring/` takes no audio imports), so the sequence is held once. `readTake` (working name): trim to the performance (when asked) → bleed evidence (from a schedule, from saved onsets, or the click grid) → `segmentPerformance`, with or without an instrument. `scoreTake`: `readTake` → bleed filter → `runScorePipeline`. Input: the capture (readings, weak readings, onsets, duration, and for a replay its notches and alternates) and one context object (phrase, tempo, swing, transport stamp, backing schedule, metronome settings, instrument). Output: the notes, the bleed evidence used, the trim offset, the stream the vote chose, and from `scoreTake` the pipeline result.
-- Callers: the page's live pass and rescore (`scoreTake`), `replayRecording` in `recording-export.ts` (`readTake`, without an instrument, as now), and the corpus tests' shared helpers that copy the sequence today (`pitch-replay.test.ts`, `pitch-replay-frame-phase.test.ts`, `repeated-note-recordings.test.ts`). Each passes what it passes now; where the live pass and the rescore differ today (how they decide that backing was on), each keeps its own input. The dated regression blocks that call `segmentPerformance` themselves stay as written.
+- Callers: the page's live pass and rescore (`scoreTake`), `replayRecording` in `recording-export.ts` (`readTake`, without an instrument, as now), Each passes what it passes now; where the live pass and the rescore differ today (how they decide that backing was on), each keeps its own input. The corpus tests' helpers and the dated regression blocks stay as written: an export's `context.transportSeconds` already holds the trim and the app's raw stamp does not, so they are not the same sequence.
 - The page: `rescoreFromBlob`'s eleven arguments become one take context, captured once when the take ends. Saving and rescoring move out of `finishRecording` into a plain module that returns the final score, testable in Node. The page keeps the state the screen reads.
 - Not in this stage: `note-segmenter.ts` itself (stage 4).
 
@@ -81,7 +83,7 @@ Proof: the unit, integration and e2e suites pass with no expected value edited.
 ### Stage 2 — Stop waiting for what the score does not need
 
 - **One worker per page visit**, started when the microphone is prepared. It keeps its modules, Pitchy and its compiled code between takes. Leaving the page closes it only after every finished take has reported: today nothing cancels a finished take's rescore, and its final score is written to the session row and the recording's metadata even after Stop or a navigation. That stays so.
-- **The PCM goes to the worker as it comes from the capture.** No encode → blob → decode → copy on the way to the score. The worker rounds each sample to 16 bits by `encodeWavMono16`'s own formula and back by `decodeWavMono16`'s, so it reads the numbers the saved WAV holds, which are the numbers /diagnostics and the corpus tests read.
+- **The PCM goes to the worker as it comes from the capture.** No encode → blob → decode → copy on the way to the score. The worker rounds each sample to 16 bits by `encodeWavMono16`'s own formula and back by `decodeWavMono16`'s, so it reads the numbers the saved WAV holds, which are the numbers /diagnostics and the corpus tests read. This path is taken only in a browser that passed stage 0's decode test, where it is the same numbers the page reads today. In a browser that did not pass, the page keeps today's route for the samples (the WAV through `decodeAudioData`), and nothing else in this stage changes.
 - **Saving runs beside the rescore, not before it.** The MediaRecorder's stop, the WAV encoding and the IndexedDB write start at the same moment as the analysis. The metadata update that follows the rescore waits for both.
 - **The empty-mix rule stays.** The final score is shown once the MediaRecorder has stopped and its mix is known to be non-empty; with an empty mix the live score is shown and nothing is saved, as today. The analysis does not wait for that answer, only the showing does. Stage 0 records what the stop costs in each browser. Dropping the rule would be a change of behaviour and is not proposed here.
 - **The capture is stopped first, the live pass runs after.** Today the live pass and the progress write run before the recorders are told to stop.
@@ -120,7 +122,7 @@ This is a move, checked by the survey earlier segmenter changes used: both corpo
 ## Deliberate small differences
 
 1. **The recording ends a few milliseconds earlier** (stage 2): the capture is stopped before the live pass and the progress write, not after. Only trailing silence gets shorter. The amount is whatever stage 0 measures for that step.
-2. **The page reads the 16-bit samples by the app's own decoder**, not the browser's (stage 2). Stage 0 compares the two on Andy's own takes in each browser, and one e2e check per engine does the same in the sandbox. If a browser differs, the page and /diagnostics disagree in that browser today and would agree afterwards; that is then a finding to bring back before stage 2 ships, not something to ship past.
+2. **The page reads the 16-bit samples by the app's own decoder**, not the browser's (stage 2). It does so only where stage 0's test showed the two give the same numbers, so no browser's scores move. A browser that fails the test keeps its own decoder and loses only the streaming of stage 3; its takes say so in their timing, and that is then a finding to bring back.
 
 ## Verification
 
@@ -128,7 +130,7 @@ This is a move, checked by the survey earlier segmenter changes used: both corpo
 |-------|----------------|
 | 1 | Whole unit, integration and e2e suites, no expected value edited. `npm run check`. |
 | 2 | New unit test: the worker's rounding equals `decodeWavMono16(encodeWavMono16(x))` on random and corpus samples. E2e per engine: the browser's WAV decode equals the app's. E2e: a take's score appears while its save is held back. The existing "rescored in a worker with the band playing" test, updated for the worker's name. |
-| 3 | New integration test: the streaming reader, fed every corpus recording in random chunk sizes and with samples past the end, returns exactly what `replaySamples` returns for it (every reading field, onset, notch and alternate). A targeted case for an attack in the last partial block. New unit tests: a dropped chunk falls back and gives the same result; a take that ended still reports after Stop and after the page is left; Lick Practice's capture posts no chunks. E2e per engine: a saved take's score equals a one-piece replay of its own saved WAV. The frame-phase sweep and both corpora unchanged. |
+| 3 | New integration test: the streaming reader, fed every corpus recording in random chunk sizes and with samples past the end, returns exactly what `replaySamples` returns for it (every reading field, onset, notch and alternate). A targeted case for an attack in the last partial block. New unit tests: a dropped chunk falls back and gives the same result; a take that ended still reports after Stop and after the page is left; Lick Practice's capture posts no chunks. E2e per engine: the saved take's timing says it was read from the stream, which means the worker found its streamed samples equal to the whole recording; with the reader proven equal to the one-piece replay in Node, that is the same result. The frame-phase sweep and both corpora unchanged. |
 | all | Stage 0's stamps from Andy's sessions on dev, before and after each stage. The real-time e2e suite on both sandbox VMs, since a busy worker shares the CPU with the takes it plays. |
 
 Every test runs in the Linux sandbox. Native Safari is checked only in a session Andy arranges.
