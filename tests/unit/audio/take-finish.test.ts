@@ -25,6 +25,7 @@ function deferred<T>() {
 /** A take whose every step is a spy and records the order it ran in. */
 function take(over: Partial<TakeFinish> = {}) {
 	const order: string[] = [];
+	/** A spy that writes `name` to `order` each time it runs and returns what `value` returns. */
 	const step = <A extends unknown[], R>(name: string, value?: (...args: A) => R) =>
 		vi.fn((...args: A) => { order.push(name); return value?.(...args) as R; });
 	const t = {

@@ -33,6 +33,7 @@ async function loopingBeats(end?: PartEnd): Promise<{
 	const h = await createHeadlessTransport({ sampleRate: 48000, bpm: BPM, startQuantum: 1 });
 	const heard: number[] = [];
 	const start = h.context.now();
+	/** The Part's callback: note the hit as a beat counted from the transport's start, to a thousandth of a beat. */
 	const hear = (time: number): void => { heard.push(Math.round(((time - start) / BEAT) * 1000) / 1000); };
 	const part = new h.Tone.Part<{ time: string }>({
 		context: h.context,
@@ -46,6 +47,10 @@ async function loopingBeats(end?: PartEnd): Promise<{
 	h.transport.start(start);
 	return {
 		h, part, heard,
+		/**
+		 * Run the scheduler to `SHORT_OF_HIT` seconds before `beat`, then move
+		 * the audio clock on `sincePass` seconds with no scheduler pass.
+		 */
 		runToJustBefore(beat, sincePass) {
 			h.run(start + beat * BEAT - h.context.now() - SHORT_OF_HIT);
 			if (sincePass > 0) h.idle(sincePass);

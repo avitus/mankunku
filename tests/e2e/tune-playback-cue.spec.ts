@@ -39,10 +39,12 @@ for (const [width, theme] of [[390, 'light'], [1440, 'dark']] as const) {
 			await expect(cue).toHaveCSS('font-size', '14px');
 			const staff = page.locator('.td-score-well svg .abcjs-staff-wrapper').first();
 			await expect(staff).toBeVisible();
+			/** Record the top edge of the cue text and of the first staff, for the comparison at the end of the test. */
 			const position = async () => {
 				positions.push([(await cue.boundingBox())!.y, (await staff.boundingBox())!.y]);
 			};
 			await position();
+			/** The highest level the listening-output observer has read since the page loaded or the test last zeroed it. */
 			const peak = () => page.evaluate(() =>
 				(window as unknown as { __listeningOutput: { peak: number } }).__listeningOutput.peak);
 			await expect.poll(peak, { timeout: 3500, intervals: [50] }).toBeGreaterThan(0.0001);

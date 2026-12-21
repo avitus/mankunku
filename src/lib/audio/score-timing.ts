@@ -61,9 +61,11 @@ export function createScoreTimer(now: () => number = () => performance.now()): S
 		browserDecode: null
 	};
 	return {
+		/** Stamp `step` with the milliseconds since the timer was made, to a tenth, unless it is stamped already. */
 		mark(step) {
 			if (timing[step] === null) timing[step] = Math.round((now() - start) * 10) / 10;
 		},
+		/** Copy the given fields onto the record. */
 		set(patch) {
 			Object.assign(timing, patch);
 		},
@@ -73,6 +75,7 @@ export function createScoreTimer(now: () => number = () => performance.now()): S
 
 /** One line for /diagnostics. */
 export function describeScoreTiming(t: ScoreTiming): string {
+	/** Whole milliseconds, as text. */
 	const ms = (value: number) => String(Math.round(value));
 	const parts = [`${t.shown ?? 'no'} score after ${t.scoreShown === null ? '—' : ms(t.scoreShown)} ms`];
 	if (t.livePass !== null) parts.push(`live pass ${ms(t.livePass)}`);

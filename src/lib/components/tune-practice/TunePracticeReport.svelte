@@ -35,6 +35,11 @@
 	const slipped = $derived(report.spots.filter(s => s.movement === 'slipped').length);
 	const landed = $derived(report.choruses.reduce((sum, c) => sum + c.landed, 0));
 	const total = $derived(report.choruses.reduce((sum, c) => sum + c.total, 0));
+	/**
+	 * Name a span of the tune for display and for screen readers: "Bar 3", or
+	 * "Bars 3–6" when it covers more than one. `start` and `end` are in bars
+	 * counted from zero; the label counts from one.
+	 */
 	function barLabel(start: number, end: number): string {
 		const first = Math.floor(start) + 1;
 		const last = Math.ceil(end);

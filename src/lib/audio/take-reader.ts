@@ -97,6 +97,7 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 	}
 
 	return {
+		/** Start the worker if there is none, open a take in it, and hand back that take's handle. */
 		begin(sampleRate, opts) {
 			const owner = current();
 			const take = nextTake++;
@@ -105,12 +106,15 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 			/** Whether this take's worker is still the reader's. */
 			const alive = () => worker === owner && !closed;
 			return {
+				/** Send a chunk on, unless the take has ended or its worker is gone. */
 				push(chunk, offset) {
 					if (alive()) owner.postMessage({ type: 'chunk', take, samples: chunk, offset } satisfies TakeMessage, [chunk.buffer]);
 				},
+				/** Tell the worker the player has come in, unless the take has ended or its worker is gone. */
 				enter() {
 					if (alive()) owner.postMessage({ type: 'enter', take } satisfies TakeMessage);
 				},
+				/** Send the whole recording and wait for the score: thirty seconds at least, the take's own length if longer. */
 				finish(samples, mapped, context) {
 					if (closed) return Promise.reject(new Error('This take has already ended.'));
 					if (worker !== owner) {
@@ -128,6 +132,7 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 						owner.postMessage({ type: 'finish', take, samples, mapped, context } satisfies TakeMessage, [samples.buffer]);
 					});
 				},
+				/** Tell the worker to forget a window nobody entered. Does nothing once the take has ended. */
 				drop() {
 					if (!alive()) return;
 					closed = true;
@@ -135,6 +140,7 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 				}
 			};
 		},
+		/** Close the worker now if no finished take is waiting on it, else when the last one has answered. */
 		dispose() {
 			closing = true;
 			if (pending.size === 0) {

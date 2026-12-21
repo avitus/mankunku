@@ -1673,6 +1673,12 @@
 		return getPhraseFor(lickIdx, keyIdx);
 	}
 
+	/**
+	 * Pause a running session: keep the time played so far, show the rows of a
+	 * cycle already scheduled ahead, and release playback and the microphone,
+	 * which drops the unfinished take unscored. Does nothing during setup or
+	 * when no session is running.
+	 */
 	function pauseSession(): void {
 		if (!isSessionRunning || isLoading) return;
 		elapsedBeforePause = Date.now() - lickPractice.startTime;
@@ -1691,6 +1697,12 @@
 		releaseAudio();
 	}
 
+	/**
+	 * Resume a paused session by setting the audio up again, which also retries
+	 * a setup that failed while paused. A pause taken in the score hold first
+	 * runs the lick transition the pause cancelled, and ends the session if
+	 * that was the last lick.
+	 */
 	function resumeSession(): void {
 		if (!paused || isLoading) return;
 		// The final key already counted. Its delayed transition was cancelled.

@@ -9,9 +9,11 @@ class FakeWorker {
 	onmessage: ((event: { data: unknown }) => void) | null = null;
 	onerror: ((event: { message: string }) => void) | null = null;
 	onmessageerror: (() => void) | null = null;
+	/** Keep the message and what was handed over with it; nothing is sent anywhere. */
 	postMessage(message: TakeMessage, transfer: Transferable[] = []) {
 		this.posted.push({ message, transfer });
 	}
+	/** Note that the reader closed this worker. */
 	terminate() {
 		this.terminated = true;
 	}
@@ -33,6 +35,7 @@ function reader(table: Float32Array | null = Float32Array.of(-1, 0, 1)) {
 }
 
 const context = { tempo: 100 } as TakeScoringContext;
+/** A worker's answer for a take whose overall score is `score`. */
 const result = (score: number): TakeWorkerResult => ({
 	outcome: { score: { overall: score } as never, notes: [], bleedLog: null },
 	streamed: true,

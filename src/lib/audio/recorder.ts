@@ -154,6 +154,7 @@ export function createRecorder(
 
 		stopParts,
 
+		/** Both recordings together, once each has stopped. A call made while one is pending shares it. */
 		stop(): Promise<RecordedAudio> {
 			if (stopping) return stopping;
 			const { playback, scoring: scoringAudio } = stopParts();

@@ -35,6 +35,11 @@ class ScoringCaptureProcessor extends AudioWorkletProcessor {
 		return out;
 	}
 
+	/**
+	 * One render quantum: store its samples at their place in the recording,
+	 * post each chunk that has filled when chunks were asked for, and at the
+	 * stop frame post the whole recording and end.
+	 */
 	process(inputs, outputs) {
 		if (this.stopped) return false;
 		if (this.start === null) return true;

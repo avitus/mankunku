@@ -95,6 +95,7 @@ const liveCapture = (): TakeCapture => ({
 	readings: raw.readings, weakReadings: raw.weakReadings, onsets: raw.onsets, duration: durationThroughLastReading(raw.readings)
 });
 
+/** What every Ear Training call passes: read after `beforeAll` has loaded the take. */
 const context = () => ({ source: 'ear-training', phrase, tempo, swing, transportSeconds: TRANSPORT, metronomeDenominator: phrase.timeSignature[1], instrument });
 
 describe('scoreTake: the replay rescore', () => {

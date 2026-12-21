@@ -31,6 +31,11 @@ export function withRouteDataRetry(
 			!url.searchParams.has('x-sveltekit-invalidated')) {
 			return fetch(input, init);
 		}
+		/**
+		 * One read of the route data. A network rejection that the caller did not
+		 * abort, with the browser online, is read again: without using up `retry`
+		 * when the document was leaving and has stayed, otherwise once.
+		 */
 		const read = async (retry: boolean): Promise<Response> => {
 			try {
 				return await fetch(input, init);

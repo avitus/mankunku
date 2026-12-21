@@ -40,6 +40,7 @@ const RUN_SECONDS = 150;
 async function cpuThrottling(): Promise<{ periods: number; throttled: number; throttledMs: number } | null> {
 	const text = await readFile('/sys/fs/cgroup/cpu.stat', 'utf8').catch(() => null);
 	if (!text) return null;
+	/** One counter of `cpu.stat` by name; NaN where the file has no such line. */
 	const field = (name: string): number => Number(new RegExp(`^${name} (\\d+)`, 'm').exec(text)?.[1] ?? Number.NaN);
 	return { periods: field('nr_periods'), throttled: field('nr_throttled'), throttledMs: Math.round(field('throttled_usec') / 1000) };
 }
@@ -133,6 +134,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 				if (!proto || !slot?.set) continue;
 				Object.defineProperty(proto, 'onmessage', {
 					...slot,
+					/** Store the handler through the native setter, wrapped so each message it handles is logged. */
 					set(handler) { slot.set!.call(this, timed(`${name} message`, handler)); }
 				});
 			}
@@ -202,6 +204,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 		// oscillator starts at zero on a context of its own.
 		const starts = log.starts.filter(([, when]) => when > 0);
 		const offsets = starts.map(([, , now, perf]) => now - perf / 1000).sort((a, b) => a - b);
+		/** A `performance.now()` time as audio-clock seconds, by the median offset between the two clocks over the logged starts. */
 		const perfToAudio = (perf: number): number => perf / 1000 + offsets[Math.floor(offsets.length / 2)];
 		const firstKick = starts.find(([kind]) => kind === 1)?.[1] ?? starts[0][1];
 		/** Beat of the bar, 1-based, at an audio-clock time. */
@@ -209,6 +212,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 			const inBar = (((audio - firstKick) % BAR) + BAR) % BAR;
 			return Math.round((inBar / BEAT + 1) * 100) / 100;
 		};
+		/** Bar number at an audio-clock time, counted from zero at the first kick. */
 		const barAt = (audio: number): number => Math.floor((audio - firstKick) / BAR);
 
 		// ── The profile on the page's clock ─────────────────────────
@@ -221,9 +225,11 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 		const samples = profile.samples ?? [];
 		const markerIndex = samples.findIndex((id) => byId.get(id)?.callFrame.functionName === '__syncMarker');
 		if (profiled) expect(markerIndex, 'the sync marker must be in the profile').toBeGreaterThanOrEqual(0);
+		/** A profile timestamp in microseconds as `performance.now()` ms, lined up on the sync marker both clocks saw. */
 		const profileToPerf = (micros: number): number => (micros - sampleTimes[markerIndex]) / 1000 + markerPerf;
 
 		const maps = new Map<string, TraceMap | null>();
+		/** A script's source map, fetched once from `<url>.map` and kept; null where the address is not http or no map answers. */
 		const mapFor = async (url: string): Promise<TraceMap | null> => {
 			if (!maps.has(url)) {
 				const response = url.startsWith('http') ? await page.request.get(`${url}.map`).catch(() => null) : null;
@@ -231,6 +237,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 			}
 			return maps.get(url) ?? null;
 		};
+		/** A profile frame as `function @ file:line`: in the original source where a map places it, else in the built script. */
 		const label = async (frame: CallFrame): Promise<string> => {
 			const map = await mapFor(frame.url);
 			const at = map && originalPositionFor(map, { line: frame.lineNumber + 1, column: frame.columnNumber });
@@ -252,6 +259,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 					inclusive.set(id, (inclusive.get(id) ?? 0) + micros);
 				}
 			}
+			/** The `count` profile nodes with the most time in this stall, `(root)` and `(program)` left out, as `ms  label` rows. */
 			const top = async (times: Map<number, number>, count: number): Promise<string[]> => {
 				const rows = [...times].sort((a, b) => b[1] - a[1])
 					.filter(([id]) => !['(root)', '(program)'].includes(byId.get(id)!.callFrame.functionName)).slice(0, count);

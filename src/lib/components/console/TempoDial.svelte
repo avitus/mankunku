@@ -31,6 +31,11 @@
 	let editing = $state(false);
 	let moved = false;
 
+	/**
+	 * Show the number field with the current tempo selected, so a tempo can be
+	 * typed. Does nothing on a disabled dial, or on one that is not editable and
+	 * so has no field.
+	 */
 	function startEntry() {
 		if (!field || disabled) return;
 		editing = true;
@@ -40,6 +45,11 @@
 		field.select();
 	}
 
+	/**
+	 * End typed entry. With `save` the typed number is applied and committed,
+	 * if it is a number and the dial is not disabled; with `refocus` the dial
+	 * takes the focus back (Enter and Escape ask for it, leaving the field does not).
+	 */
 	function finishEntry(save: boolean, refocus = false) {
 		if (!editing || !field) return;
 		editing = false;
@@ -69,6 +79,11 @@
 			if (commit) oncommit?.();
 		}
 	}
+	/**
+	 * Keys on the dial. Enter opens typed entry on an editable dial; the arrows
+	 * move one step (ten with Shift), Page Up and Page Down move `pageStep`, Home
+	 * and End go to the limits, and each change is committed.
+	 */
 	function keydown(event: KeyboardEvent) {
 		if (editable && event.key === 'Enter') {
 			event.preventDefault();

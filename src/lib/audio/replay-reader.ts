@@ -203,10 +203,12 @@ export async function createReplayReader(
 	}
 
 	return {
+		/** Samples held so far, read or not. */
 		get length() {
 			return length;
 		},
 
+		/** Store `chunk` after what is held, growing the buffer as needed, and read on unless holding. */
 		push(chunk) {
 			if (length + chunk.length > samples.length) {
 				const grown = new Float32Array(Math.max(samples.length * 2, length + chunk.length));
@@ -221,18 +223,26 @@ export async function createReplayReader(
 			}
 		},
 
+		/** Stop holding and read everything held: the catch-up when the player comes in. */
 		read() {
 			holding = false;
 			readAttacks(length);
 			readFrames(length, false);
 		},
 
+		/** Compare what is held with `recording`, sample for sample, over the length both have. */
 		matches(recording) {
 			const shared = Math.min(length, recording.length);
 			for (let i = 0; i < shared; i++) if (samples[i] !== recording[i]) return false;
 			return true;
 		},
 
+		/**
+		 * Read the tail up to `total`, drop every attack and frame a replay of
+		 * exactly that many samples would not hold, then run the passes that
+		 * need the whole take: the octave-attack pass, the stretches and the
+		 * two sample scans.
+		 */
 		finish(total = length) {
 			if (total > length) throw new Error(`The recording ends at ${total} samples and only ${length} were given.`);
 			// With frames stamped at their window's end, an attack found in a

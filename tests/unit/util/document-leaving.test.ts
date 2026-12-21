@@ -70,6 +70,11 @@ describe('createLeaveWatch', () => {
 });
 
 describe('watchForLeaving', () => {
+	/**
+	 * Attach `watchForLeaving` to a mock watch and to stand-ins for the window
+	 * and `window.navigation`, and return the watch with the two listeners it
+	 * registered so a test can fire them.
+	 */
 	function sources() {
 		const listeners: { navigate?: (event: NavigateEventLike) => void; pagehide?: () => void } = {};
 		const watch = { mark: vi.fn(), stayed: vi.fn(async () => false) };

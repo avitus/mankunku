@@ -75,6 +75,7 @@ export function createScoringCapture(
 		} catch { failed = true; finish?.(null); }
 	};
 	return {
+		/** Tell the worklet which frame is the recording's first, and whether to post chunks as it goes. */
 		start(contextTime) {
 			if (!disposed) {
 				node.port.postMessage({
@@ -84,6 +85,7 @@ export function createScoringCapture(
 				});
 			}
 		},
+		/** Tell the worklet which frame ends the recording and wait up to a second for it; null if it never answers. */
 		stop(contextTime) {
 			if (pending) return pending;
 			if (disposed || failed) return Promise.resolve(null);

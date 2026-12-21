@@ -38,10 +38,17 @@
 	$effect(() => {
 		if (!mobileMenuOpen) return;
 		const desktop = window.matchMedia('(min-width: 64rem)');
+		/** Close the mobile menu. The two handlers below call it, and so does a change of the desktop-width query. */
 		const close = () => { mobileMenuOpen = false; };
+		/** Close the mobile menu when focus or a pointer press lands outside the main navigation. */
 		const outside = (event: Event) => {
 			if (event.target instanceof Node && !mainNav?.contains(event.target)) close();
 		};
+		/**
+		 * On Escape, close the mobile menu and give the focus back to the menu
+		 * button. It listens on the document in the capture phase and stops the
+		 * event, so handlers further down do not act on the same key press.
+		 */
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return;
 			event.preventDefault();

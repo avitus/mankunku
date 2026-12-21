@@ -54,6 +54,7 @@ function replayWhole(channel: Float32Array, sampleRate: number, opts: ReplayOpti
 		if (event) onsets.push(event.time);
 	}
 	const window = new Float32Array(fftSize);
+	/** One pass of the pitch detector over the whole recording, its first frame `lead` samples in. */
 	const readFrom = (lead: number): ReadingStream => {
 		const stabilizer = createOctaveStabilizer();
 		const readings: PitchReading[] = [];

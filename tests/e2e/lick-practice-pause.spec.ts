@@ -5,6 +5,13 @@ import { seedOnboardedAnonymous, seedUserLicks, seedStorage } from './fixtures/s
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 import { LEAD_AHEAD_PROGRESS, SEEDED_PROGRESS } from './fixtures/lick-practice-seeds';
 
+/**
+ * Seed an onboarded anonymous player whose bebop lick is tagged for practice
+ * over the major ii-V-I, with the progress seed for the kind of session, and
+ * install the audio mock with its microphone tracks recorded. Then start the
+ * session: Deep Practice from the lick's page when `deep`, else Daily Practice
+ * from the setup page.
+ */
 async function start(page: Page, deep: boolean): Promise<void> {
 	await seedOnboardedAnonymous(page);
 	await seedUserLicks(page);
@@ -19,6 +26,7 @@ async function start(page: Page, deep: boolean): Promise<void> {
 	await page.getByRole('button', { name: deep ? /^practice$/i : /start daily practice/i }).click();
 }
 
+/** The lick-practice session log as saved in localStorage: each entry's id and its report's attempt count. */
 function sessions(page: Page): Promise<{ id: string; attempts: number }[]> {
 	return page.evaluate(() =>
 		JSON.parse(localStorage.getItem('mankunku:lick-practice-sessions') ?? '[]')
@@ -26,6 +34,10 @@ function sessions(page: Page): Promise<{ id: string; attempts: number }[]> {
 				({ id: entry.id, attempts: entry.report.totalAttempts })));
 }
 
+/**
+ * The state of every microphone track the mock has handed the page, in the
+ * order they were opened: `live` while the page holds it, `ended` once released.
+ */
 function tracks(page: Page): Promise<string[]> {
 	return page.evaluate(() => (window as unknown as { __mockMicTracks: MediaStreamTrack[] })
 		.__mockMicTracks.map(track => track.readyState));

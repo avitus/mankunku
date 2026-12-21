@@ -79,9 +79,15 @@ export function createLeaveWatch(
 ): LeaveWatch {
 	let startedAt: number | null = null;
 	return {
+		/** Record a start at the current time. A later start replaces an earlier one. */
 		mark(): void {
 			startedAt = now();
 		},
+		/**
+		 * Sleep until the grace period has passed since the last start, checking
+		 * again after each sleep because a new start may have come meanwhile, then
+		 * forget the start. Returns whether it slept at all.
+		 */
 		async stayed(): Promise<boolean> {
 			let waited = false;
 			while (startedAt !== null) {

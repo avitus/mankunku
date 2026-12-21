@@ -28,6 +28,7 @@ test('each engine decodes a 16-bit value to one float, and which float is known'
 		const wav = (valueAt: (i: number) => number): ArrayBuffer => {
 			const bytes = new ArrayBuffer(44 + count * 2);
 			const view = new DataView(bytes);
+			/** Write `text` into the header, one byte a character, from byte `at`. */
 			const ascii = (at: number, text: string) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
 			ascii(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); ascii(8, 'WAVE'); ascii(12, 'fmt ');
 			view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
@@ -36,6 +37,7 @@ test('each engine decodes a 16-bit value to one float, and which float is known'
 			for (let i = 0; i < count; i++) view.setInt16(44 + i * 2, valueAt(i), true);
 			return bytes;
 		};
+		/** The value at place `i` of the second file: every value once, each at a place of the other parity. */
 		const scattered = (i: number) => ((i * 40503 + 12345) & 0xffff) - 32768;
 		// At the file's own rate, so nothing is resampled.
 		const context = new OfflineAudioContext(1, 1, rate);

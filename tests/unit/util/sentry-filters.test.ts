@@ -117,6 +117,7 @@ describe('isAnthropicContentFilterBlock (MANKUNKU-1V)', () => {
 });
 
 describe('IGNORED_ERROR_PATTERNS', () => {
+	/** Whether any pattern in the list matches the message. The browser's Sentry setup passes the list as `ignoreErrors`. */
 	const ignored = (message: string) => IGNORED_ERROR_PATTERNS.some((pattern) => pattern.test(message));
 
 	it("drops a browser extension's own messaging failure (MANKUNKU-2F)", () => {
