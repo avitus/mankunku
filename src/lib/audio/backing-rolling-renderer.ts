@@ -327,7 +327,7 @@ export function createRollingBackingRenderer<B extends RollingWindow = RollingBa
 		for (const event of copied.bassEvents) add(event.time, { kind: 'bass', midi: event.midi, velocity: event.velocity, duration: event.duration });
 		for (const event of copied.compEvents) add(event.time, { kind: 'comp', notes: event.notes, velocity: event.velocity, duration: event.duration });
 		const usesRideTime = rideTimeFor(copied.drumEvents, options.style ?? 'swing', quarters);
-		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity, ...(usesRideTime(event) ? { rideTime: true } : {}) });
+		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity, ...(event.drum === 'kick' && options.meter === '3/4' ? {waltzKick:true} : {}), ...(usesRideTime(event) ? { rideTime: true } : {}) });
 		const prepared: { id?: number; hits?: readonly BackingHit[]; entry: typeof dispatches[number] }[] = [];
 		let activated = false;
 		const rollback = () => {

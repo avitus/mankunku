@@ -14,16 +14,16 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
  buffers: Partial<Record<DrumBufferName, AudioBuffer>>, destinations: Record<DrumFamily, AudioNode>,
  scheduler: () => Scheduler, countDestination?: AudioNode) {
  const samplers = {} as Record<DrumVoice, Sampler>;
- const rideTimePlayers: Partial<Record<DrumVoice, Sampler>> = {};
- const rideTimeGains: GainNode[] = [];
+ const trimmedPlayers: Partial<Record<DrumVoice, Sampler>> = {};
+ const trims: GainNode[] = [];
  const gains = {} as Record<DrumVoice, GainNode>;
  let countoff: Sampler | undefined;
  let countGain: GainNode | undefined;
  /** Release all voice channels, including the independent count-off. */
  const dispose = () => {
   for (const player of Object.values(samplers)) player.disconnect();
-  for (const player of Object.values(rideTimePlayers)) player.disconnect();
-  for (const gain of rideTimeGains) gain.disconnect();
+  for (const player of Object.values(trimmedPlayers)) player.disconnect();
+  for (const gain of trims) gain.disconnect();
   countoff?.disconnect();
   for (const gain of Object.values(gains)) gain.disconnect();
   countGain?.disconnect();
@@ -36,13 +36,13 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
    const voiceBuffers=Object.fromEntries(DRUM_ARTICULATIONS[voice].flatMap(({buffer}) => buffers[buffer] ? [[buffer,buffers[buffer]!]] : []));
    const voiceOptions = { ...options, buffers: voiceBuffers };
    samplers[voice] = new Instrument(context, { ...voiceOptions, destination: gain, scheduler: scheduler() });
-   // Each hit keeps its gain through the cymbal tail, even across a change of timekeeper.
-   if (voice === 'ride' || voice === 'hihat-pedal') {
+   // Separate channels preserve sample layers and ringing tails across meter or timekeeper changes.
+   if (voice === 'kick' || voice === 'ride' || voice === 'hihat-pedal') {
     const trim = context.createGain();
-    rideTimeGains.push(trim);
-    trim.gain.value = 10 ** ((voice === 'ride' ? 3 : -2) / 20);
+    trims.push(trim);
+    trim.gain.value = 10 ** ((voice === 'kick' ? -6 : voice === 'ride' ? 3 : -2) / 20);
     trim.connect(gain);
-    rideTimePlayers[voice] = new Instrument(context, { ...voiceOptions, destination: trim, scheduler: scheduler() });
+    trimmedPlayers[voice] = new Instrument(context, { ...voiceOptions, destination: trim, scheduler: scheduler() });
    }
   }
   if (countDestination) {
@@ -52,14 +52,14 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
    countGain.connect(countDestination);
    countoff=new Instrument(context,{ ...options, buffers:buffers.crossstick ? { crossstick:buffers.crossstick } : {}, destination:countGain, scheduler:scheduler() });
   }
-  await Promise.all([...Object.values(samplers), ...Object.values(rideTimePlayers), ...(countoff ? [countoff] : [])].map(s=>s.load));
+  await Promise.all([...Object.values(samplers), ...Object.values(trimmedPlayers), ...(countoff ? [countoff] : [])].map(s=>s.load));
   return { samplers, countoff, dispose,
-  samplerFor(voice: DrumVoice, rideTime = false) {
-   return rideTime ? rideTimePlayers[voice] ?? samplers[voice] : samplers[voice];
+  samplerFor(voice: DrumVoice, rideTime = false, waltz = false) {
+   return (voice === 'kick' ? waltz : rideTime) ? trimmedPlayers[voice] ?? samplers[voice] : samplers[voice];
   },
   stop() {
    for (const player of Object.values(samplers)) player.stop();
-   for (const player of Object.values(rideTimePlayers)) player.stop();
+   for (const player of Object.values(trimmedPlayers)) player.stop();
    countoff?.stop();
   },
   /** Apply amplitude faders; offline setup is immediate, live edits are smoothed. */

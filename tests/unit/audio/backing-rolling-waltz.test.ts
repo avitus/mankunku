@@ -25,6 +25,19 @@ function harness(score: ReturnType<typeof createRollingWaltz>) {
  return {renderer, clock:(time:number)=>{now=time;}};
 }
 
+it('routes only rolling waltz kicks through the meter trim',()=>{
+ const score=createRollingWaltz(phrase,opts);
+ const armed:import('$lib/audio/turnaround-bar').BackingHit[]=[];
+ const renderer=createRollingBackingRenderer<WaltzBar>({...score,startAudioTime:1},{
+  audioNow:()=>0,lookAhead:()=>.1,updateInterval:()=>.025,isCurrent:()=>true,
+  scheduleOnce:()=>1,clear:()=>{},play:()=>()=>{},arm:hits=>{armed.push(...hits);return ()=>{};},publishSchedule:()=>{}
+ });
+ expect(renderer.commit(advanceRollingWaltz(score)).accepted).toBe(true);
+ const kicks=armed.filter(hit=>hit.kind==='drum' && hit.drum==='kick');
+ expect(kicks.length).toBeGreaterThan(0);
+ expect(armed.filter(hit=>'waltzKick' in hit)).toEqual(kicks);
+});
+
 it.each([96, 144])('matches the finite trio through offbeats, holds, breaks and restored checkpoints at %i BPM', tempo => {
  const source = {...phrase, writtenHarmonyOnly:true, soloBreaks:[5, 24.5]};
  const score = createRollingWaltz(source, {...opts, tempo});

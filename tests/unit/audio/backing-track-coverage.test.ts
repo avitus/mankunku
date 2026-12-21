@@ -537,10 +537,10 @@ describe('playBackingHitsNow', () => {
 		/** The fake instruments of one smplr class, in construction order. */
 		const only = (kind: string) => instruments.filter((i) => i.kind === kind);
 		/** Ordinary and timekeeping paths in voice construction order. */
-		const drumAt = (voice: string) => only('Sampler')[['kick','ride','ride-time','hihat','hihat-pedal','pedal-time','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
+		const drumAt = (voice: string) => only('Sampler')[['kick','waltz-kick','ride','ride-time','hihat','hihat-pedal','pedal-time','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
 		const [bass] = only('Smolken');
 		const [comp] = only('SplendidGrandPiano');
-		expect(only('Sampler')).toHaveLength(11);
+		expect(only('Sampler')).toHaveLength(12);
 
 		mod.playBackingHitsNow(
 			[
@@ -568,6 +568,31 @@ describe('playBackingHitsNow', () => {
 		expect(drumAt('crossstick').start).not.toHaveBeenCalled();
   mod.playBackingHitsNow([{ kind: 'drum', drum: 'ride', velocity: .5, rideTime: true }], 13);
   expect(drumAt('ride-time').start).toHaveBeenCalledWith({ ...drumAt('ride').start.mock.calls[0][0], time: 13 });
+	});
+
+	it('dispatches complete pitched attacks between adjacent integer sample layers', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		await mod.loadBackingInstruments('piano');
+		mod.playBackingHitsNow([
+			{kind: 'bass', midi: 40, velocity: 74.7, duration: .4},
+			{kind: 'comp', notes: [53,60,63,68,73], velocity: 67.97646651599361, duration: .4}
+		], 1);
+		const velocities = (kind: string) => instruments.find(i => i.kind === kind)!.inst.start.mock.calls.map(([hit]) => hit.velocity);
+		expect(velocities('Smolken')).toEqual([75]);
+		expect(velocities('SplendidGrandPiano')).toEqual([68,68,68,68,68]);
+	});
+
+	it('trims only the waltz kick by 6 dB with the same sample and velocity', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		await mod.loadBackingInstruments('piano');
+		const kick = {kind: 'drum', drum: 'kick', velocity: .21} as const;
+		mod.playBackingHitsNow([kick, {...kick, waltzKick: true}], 1);
+		const [plain, waltz] = instruments.filter(i => i.kind === 'Sampler');
+		expect(plain.inst.start).toHaveBeenCalledOnce();
+		expect(waltz.inst.start.mock.calls).toEqual(plain.inst.start.mock.calls);
+		const trim = (waltz.options as {destination: GainNode}).destination;
+		expect(trim.gain.value).toBeCloseTo(10 ** (-6/20), 6);
+		expect(trim.connect).toHaveBeenCalledWith((plain.options as {destination: GainNode}).destination);
 	});
 
 	it('owns unique note stop handles across sessions, including queued notes and partial trigger failure', async () => {

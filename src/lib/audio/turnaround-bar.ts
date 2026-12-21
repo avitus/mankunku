@@ -51,7 +51,7 @@ export function transitionCueStabs(type: ChordProgressionType, key: PitchClass,
 export type BackingHit =
 	| { kind: 'bass'; midi: number; velocity: number; duration: number }
 	| { kind: 'comp'; notes: number[]; velocity: number; duration: number }
-	| { kind: 'drum'; drum: DrumVoice; velocity: number; rideTime?: true };
+	| { kind: 'drum'; drum: DrumVoice; velocity: number; rideTime?: true; waltzKick?: true };
 
 export interface TurnaroundEvent {
 	/** Ticks from the start of the turnaround bar. */
@@ -107,7 +107,7 @@ export function buildTurnaroundBarEvents(args: {
 	}
 	const usesRideTime = rideTimeFor(generated.drumEvents, backingStyle, beatsPerBar * 4 / denominator);
 	for (const ev of generated.drumEvents) {
-		push(ev.time, { kind: 'drum', drum: ev.drum, velocity: ev.velocity, ...(usesRideTime(ev) ? { rideTime: true } : {}) });
+		push(ev.time, { kind: 'drum', drum: ev.drum, velocity: ev.velocity, ...(ev.drum === 'kick' && beatsPerBar === 3 && denominator === 4 ? {waltzKick:true} : {}), ...(usesRideTime(ev) ? { rideTime: true } : {}) });
 	}
 
 	events.sort((a, b) => a.tickOffset - b.tickOffset);

@@ -2,7 +2,7 @@ import { rideTimeFor } from './ride-time-mix';
 import { extendHarmonyTail } from '$lib/data/progressions';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createDrumMixer } from './drum-mixer';
-import { BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { isWaltzMeter, pitchedVelocity, BACKING_INPUT_REFERENCE, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { getMixerLevels, setMixerLevels, subscribeMixer } from './mixer';
 import { preparePhraseArrangement } from './written-harmony';
 import { backingOutputGain, connectBackingOutput } from './backing-output';
@@ -943,7 +943,7 @@ export function playTransitionChords(
 	if (!compInstrument) return;
 	for (const stab of stabs) {
 		for (const note of stab.notes) {
-			compInstrument.start({ note, velocity, duration: stab.duration, time: stab.time });
+			compInstrument.start({ note, velocity: pitchedVelocity(velocity), duration: stab.duration, time: stab.time });
 		}
 	}
 }
@@ -977,7 +977,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 			case 'bass':
 				keep(bassInstrument?.start({
 					note: hit.midi,
-					velocity: hit.velocity,
+					velocity: pitchedVelocity(hit.velocity),
 					duration: hit.duration,
 					time, ...ownership()
 				}));
@@ -986,7 +986,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 				for (const note of hit.notes) {
 					keep(compInstrument?.start({
 						note,
-						velocity: hit.velocity,
+						velocity: pitchedVelocity(hit.velocity),
 						duration: hit.duration,
 						time, ...ownership()
 					}));
@@ -995,7 +995,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 			case 'drum':
 				// Mirrors the drum Part callback: buffer picked by generated
 				// velocity; the user fader is a separate voice gain.
-				keep(drumMixer?.samplerFor(hit.drum, hit.rideTime).start({
+				keep(drumMixer?.samplerFor(hit.drum, hit.rideTime, hit.waltzKick).start({
 					note: drumBufferForVelocity(hit.drum, hit.velocity),
 					velocity: Math.round(
 						voiceVelocity(hit.velocity, 1) * 127
@@ -1105,7 +1105,7 @@ export async function createRollingBackingPlayback<B extends RollingWindow = imp
 function playBass(time: number, event: BassEvent): void {
 	bassInstrument?.start({
 		note: event.midi,
-		velocity: event.velocity,
+		velocity: pitchedVelocity(event.velocity),
 		duration: event.duration,
 		time
 	});
@@ -1116,7 +1116,7 @@ function playComp(time: number, event: CompEvent): void {
 	for (const midi of event.notes) {
 		compInstrument?.start({
 			note: midi,
-			velocity: event.velocity,
+			velocity: pitchedVelocity(event.velocity),
 			duration: event.duration,
 			time
 		});
@@ -1124,9 +1124,9 @@ function playComp(time: number, event: CompEvent): void {
 }
 
 /** Play the selected drum sample with the current voice and mix trims. */
-function playDrum(time: number, event: DrumEvent, rideTime: boolean): void {
+function playDrum(time: number, event: DrumEvent, rideTime: boolean, waltz: boolean): void {
 	// The generated velocity still selects the sample layer and attack strength.
-	drumMixer?.samplerFor(event.drum, rideTime).start({
+	drumMixer?.samplerFor(event.drum, rideTime, waltz).start({
 		note: drumBufferForVelocity(event.drum, event.velocity),
 		velocity: Math.round(
 			voiceVelocity(event.velocity, 1) * 127
@@ -1176,7 +1176,7 @@ export async function prepareBackingSection(
 		const parts = [
 			new Tone.Part(playBass, bassEvents),
 			new Tone.Part(playComp, compEvents),
-			new Tone.Part((time, event: DrumEvent) => playDrum(time, event, usesRideTime(event)), drumEvents)
+			new Tone.Part((time, event: DrumEvent) => playDrum(time, event, usesRideTime(event), isWaltzMeter(phrase.timeSignature)), drumEvents)
 		];
 		for (const part of parts) {
 			part.start(`${tickOffset}i`);
@@ -1305,7 +1305,7 @@ export async function scheduleBackingTrack(
 	applyMixGains();
 
 	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
-	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event));
+	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event), isWaltzMeter(phrase.timeSignature));
 	drumPart = new Tone.Part(playMixedDrum, scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
 	drumPart.start(`${tickOffset}i`);
 	drumPart.loop = loop;
