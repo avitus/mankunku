@@ -35,11 +35,13 @@ run: npx vitest run --reporter=default --reporter=junit --outputFile.junit="<< o
 #   - the frame-phase sweep replays every corpus recording at five frame
 #     phases (83 s uninstrumented in the sandbox). Listed by the rule too: no
 #     analysis time was measured for it.
+#   - tests/unit/audio/take-score.test.ts reads one recording at five frame
+#     phases (2026-12-21). Listed by the rule; no analysis time was measured.
 # Every file left out still runs in normal validation on every change,
 # explicitly selected below rather than relying on an absent impact map.
 # The two lists are kept the same by
 # tests/unit/build/circleci-analysis-exclusions.test.ts.
-analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/pitch-replay-frame-phase.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/integration/tune-practice-window.test.ts --exclude tests/unit/audio/recorder-dropouts.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
+analysis: CIRCLECI_COVERAGE="<< outputs.circleci-coverage >>" npx vitest run --silent=true --passWithNoTests --exclude tests/integration/pitch-replay.test.ts --exclude tests/integration/pitch-replay-frame-phase.test.ts --exclude tests/integration/recorder-baseline.test.ts --exclude tests/integration/tune-practice-window.test.ts --exclude tests/unit/audio/recorder-dropouts.test.ts --exclude tests/unit/audio/solo-listener.test.ts --exclude tests/unit/audio/take-score.test.ts --exclude tests/unit/musicality/keys-answer-guide.test.ts --exclude tests/unit/musicality/solo-follow-trial.test.ts --exclude tests/unit/musicality/solo-setups-trial.test.ts << test.atoms >>
 options:
   store-test-results: true
   test-impact-analysis: true
@@ -76,6 +78,8 @@ options:
     - test-atom: tests/unit/audio/recorder-dropouts.test.ts
       include: true
     - test-atom: tests/unit/audio/solo-listener.test.ts
+      include: true
+    - test-atom: tests/unit/audio/take-score.test.ts
       include: true
     - test-atom: tests/unit/musicality/keys-answer-guide.test.ts
       include: true

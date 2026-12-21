@@ -11,7 +11,9 @@
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
-	import { createScoreTimer, learnBrowserDecode, type ScoreTimer } from '$lib/audio/score-timing';
+	import { createScoreTimer, learnBrowserDecode } from '$lib/audio/score-timing';
+	import { finishTake } from '$lib/audio/take-finish';
+	import { readTake, scoreTake, scoreTakeReading } from '$lib/audio/take-score';
 	import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
@@ -22,21 +24,17 @@
 	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, type RunShuffle } from '$lib/state/ear-training-flow';
 	import { nsKey } from '$lib/persistence/namespace';
 	import { progress, recordAttempt, updateSessionScore, getUnlockContext } from '$lib/state/progress.svelte';
-	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
-	import { segmentPerformance } from '$lib/audio/segment-performance';
-	import { durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
+	import { durationThroughLastReading } from '$lib/audio/capture-window';
 	import { startListeningTimer } from '$lib/audio/listening-timer';
-	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
-	import { filterBleed } from '$lib/audio/bleed-filter';
 	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
 	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
 	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
-	import { loadBackingInstruments, getActiveSchedule } from '$lib/audio/backing-track';
+	import { loadBackingInstruments, getActiveSchedule, getBackingTrackLog } from '$lib/audio/backing-track';
 	import { micCeilingMonitor, resetMicInput } from '$lib/audio/mic-input-state.svelte';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import type { PlaybackOptions } from '$lib/types/audio';
@@ -708,6 +706,7 @@
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
 		timer.set({ liveFrames: liveFrames.frames, liveSeconds: liveFrames.seconds });
+		void getAudioContext().then(learnBrowserDecode).then((decode) => timer.set({ browserDecode: decode.kind }), () => { /* not learned */ });
 		const rawReadings = pitchDetector.getReadings();
 		const rawWeakReadings = pitchDetector.getWeakReadings();
 		stopRecording();
@@ -724,54 +723,35 @@
 					liveReadings: rawReadings
 				})
 			: undefined;
-		// Segment over the full capture, not the notional phrase length: the
-		// recording deliberately runs past the phrase end (grace beats) because
-		// the user starts late by their reaction latency, so the final note can
-		// land after phraseDuration and a phrase-length bound truncates it.
-		const rawDuration = durationThroughLastReading(rawReadings);
-
-		// Discard the lead-in between arming the capture and the user coming in,
-		// keeping a fixed pre-roll so the first note's attack survives. The
-		// stored blob keeps the lead-in — `recordingTransportSeconds` still
-		// describes its first sample — so every replay path re-derives this
-		// offset from the audio rather than trusting a persisted value.
-		const trimmed = trimToPerformance(rawReadings, rawWorkletOnsets, rawDuration, undefined, rawWeakReadings);
-		const readings = trimmed.readings;
-		const workletOnsets = trimmed.workletOnsets;
-		const recordingDuration = trimmed.duration;
-		const transportSeconds = recordingTransportSeconds + trimmed.offset;
-
+		// One context for the take. The live pass here and the replay below
+		// read the same phrase, tempo, clocks and instrument, whatever the
+		// settings do while the replay runs. The transport stamp is the raw
+		// one: it describes the recording's first sample, and whoever trims
+		// the armed lead-in adds the trim to it (take-score.ts).
+		const phrase = session.phrase;
 		const schedule = getActiveSchedule();
-		const bleedOnsets = resolveBleedEvidence({
-			schedule,
-			backingTrackEnabled: settings.backingTrackEnabled,
-			metronomeEnabled: settings.metronomeEnabled,
-			recordingTransportSeconds: transportSeconds,
+		const instrumentId = detectorInstrumentId;
+		const takeContext = {
+			source: 'ear-training',
+			phrase,
 			tempo: session.tempo,
-			metronomeDenominator: session.phrase.timeSignature[1],
-			recordingDuration
-		});
-		const { detected } = segmentPerformance({
-			readings,
-			duration: recordingDuration,
-			workletOnsets,
-			bleedOnsets,
-			weakReadings: trimmed.weakReadings,
-			instrument: INSTRUMENTS[detectorInstrumentId]
-		});
-		const bleedResult = schedule
-			? filterBleed(detected, schedule, transportSeconds)
-			: null;
-
-		const result = runScorePipeline({
-			detected,
-			phrase: session.phrase,
-			tempo: session.tempo,
-			transportSeconds,
 			swing: effectiveSwing,
-			bleedResult,
-			readings
-		});
+			transportSeconds: recordingTransportSeconds,
+			schedule,
+			metronomeEnabled: settings.metronomeEnabled,
+			metronomeDenominator: phrase.timeSignature[1],
+			instrument: INSTRUMENTS[instrumentId]
+		};
+
+		// The live pass: the detector's own frames, read over the full capture
+		// and not the notional phrase length (the recording runs past the
+		// phrase's end on purpose, because the player starts late by their
+		// reaction time), with the lead-in between arming and the player's
+		// entrance trimmed to a fixed pre-roll.
+		const result = scoreTake(
+			{ readings: rawReadings, weakReadings: rawWeakReadings, onsets: rawWorkletOnsets, duration: durationThroughLastReading(rawReadings) },
+			{ ...takeContext, backingTrackEnabled: settings.backingTrackEnabled }
+		).result;
 
 		session.bleedFilterLog = result.bleedLog;
 		session.recordedNotes = result.useFiltered ? result.filteredNotes : result.detected;
@@ -805,124 +785,112 @@
 		timer.mark('livePass');
 
 		// Save the listening mix and microphone audio, then re-score only
-		// the microphone WAV. The replay path is deterministic (no rAF jitter,
-		// no AudioWorklet scheduling); live readings drift across runs even
-		// on identical audio, so the replay score is authoritative. The UI
-		// holds the previous take's score until the replay resolves
-		// (~200–500 ms) and shows only the authoritative result — the
-		// provisional score used to render first and then silently change
-		// under the user's eyes when the rescore landed. The provisional
-		// score is still what gets persisted immediately (recordAttempt
-		// above; corrected by updateSessionScore) and is the fallback
-		// display whenever the replay can't produce a score.
+		// the microphone audio. The replay path is deterministic (no rAF
+		// jitter, no AudioWorklet scheduling); live readings drift across runs
+		// even on identical audio, so the replay score is authoritative. The UI
+		// holds the previous take's score until the replay resolves and shows
+		// only the authoritative result: the provisional score used to render
+		// first and then silently change under the user's eyes when the
+		// rescore landed. The provisional score is still what gets persisted
+		// immediately (recordAttempt above; corrected by updateSessionScore)
+		// and is the fallback display whenever the replay can't produce a
+		// score. take-finish.ts holds the order of what follows.
 		if (recorderHandle) {
 			const handle = recorderHandle;
-			const sessionId = progress.sessions[0]?.id;
-			const phraseForRescore = session.phrase;
-			const tempoForRescore = session.tempo;
-			// The instrument the take was read and scored as: the replay drops
-			// notes below it, and settings can change while the take is decoding.
-			const instrumentIdForSave = detectorInstrumentId;
-			const instrumentForRescore = INSTRUMENTS[instrumentIdForSave];
-			const transportForRescore = recordingTransportSeconds;
-			const swingForRescore = effectiveSwing;
-			const metronomeEnabledForRescore = settings.metronomeEnabled;
-			const provisionalScore = $state.snapshot(session.lastScore);
-			const provisionalNotes = $state.snapshot(session.recordedNotes);
-			const provisionalBleedLog = $state.snapshot(session.bleedFilterLog);
-			const rescoreId = ++latestRescoreId;
 			recorderHandle = null;
-			// Shows the provisional live score when the authoritative replay
-			// never produces one (empty blob, decode/save failure, silent
-			// replay). Guarded on rescoreId so a slow old take can't clobber
-			// a newer take's strip.
-			const revealProvisionalFallback = () => {
-				if (rescoreId === latestRescoreId && provisionalScore) revealScore(provisionalScore);
-				timer.mark('scoreShown');
-				timer.set({ shown: 'live' });
-			};
-			handle.stop().then(async ({ blob, scoringBlob }) => {
-				handle.dispose();
-				timer.mark('recordersStopped');
-				timer.set({ browserDecode: await getAudioContext().then(learnBrowserDecode).then((decode) => decode.kind, () => null) });
-				if (blob.size > 0 && sessionId) {
-					const { saveRecording } = await import('$lib/persistence/audio-store');
-					const { getBackingTrackLog } = await import('$lib/audio/backing-track');
-					// Only attach the backing-track log when backing track was
-					// actually scheduled for THIS phrase. The log is a global
-					// sessionStorage-backed list populated by every
-					// scheduleBackingTrack() call (including lick-practice
-					// super-phrases), so reading the latest entry unconditionally
-					// would attach a stale log from another session/phrase — e.g.
-					// a 12-key lick-practice progression — to an ear-training
-					// recording where backing track was off.
-					const latestBackingLog = schedule
-						? getBackingTrackLog(1)[0] ?? null
-						: null;
-					const attachedBackingLog =
-						latestBackingLog && latestBackingLog.phraseId === phraseForRescore.id
-							? latestBackingLog
-							: null;
-					const baseMetadata = {
-						phraseId: phraseForRescore.id,
-						phraseName: phraseForRescore.name ?? phraseForRescore.id,
-						source: 'ear-training' as const,
-						instrumentId: instrumentIdForSave,
-						tempo: tempoForRescore,
-						key: phraseForRescore.key,
-						swing: swingForRescore,
-						score: provisionalScore,
-						detectedNotes: provisionalNotes,
-						backingTrackLog: attachedBackingLog,
-						bleedFilterLog: provisionalBleedLog,
-						transportSeconds: transportForRescore,
-						metronomeEnabled: metronomeEnabledForRescore,
-						metronomeDenominator: phraseForRescore.timeSignature[1],
-						captureTiming,
-						scoringAudio: scoringBlob ? 'microphone' as const : 'unavailable' as const,
-						scoreSource: 'live' as const
-					};
-					await saveRecording(sessionId, blob, {
-						metadata: baseMetadata,
-						scoringBlob: scoringBlob ?? undefined,
-						supabase,
-						userId: user?.id
+			const sessionId = progress.sessions[0]?.id;
+			const provisionalScore = $state.snapshot(session.lastScore);
+			const rescoreId = ++latestRescoreId;
+			// Only attach the backing-track log when backing track was
+			// actually scheduled for THIS phrase. The log is a global
+			// sessionStorage-backed list populated by every
+			// scheduleBackingTrack() call (including lick-practice
+			// super-phrases), so reading the latest entry unconditionally
+			// would attach a stale log from another session/phrase — e.g.
+			// a 12-key lick-practice progression — to an ear-training
+			// recording where backing track was off.
+			const latestBackingLog = schedule ? getBackingTrackLog(1)[0] ?? null : null;
+			const stopped = handle.stop();
+			void stopped.catch(() => { /* finishTake reports it */ }).finally(() => handle.dispose());
+			void finishTake({
+				stopped,
+				sessionId,
+				timer,
+				metadata: {
+					phraseId: phrase.id,
+					phraseName: phrase.name ?? phrase.id,
+					source: 'ear-training',
+					// The instrument the take was read and scored as: settings can
+					// change while the replay runs.
+					instrumentId,
+					tempo: takeContext.tempo,
+					key: phrase.key,
+					swing: takeContext.swing,
+					score: provisionalScore,
+					detectedNotes: $state.snapshot(session.recordedNotes),
+					backingTrackLog: latestBackingLog && latestBackingLog.phraseId === phrase.id ? latestBackingLog : null,
+					bleedFilterLog: $state.snapshot(session.bleedFilterLog),
+					transportSeconds: takeContext.transportSeconds,
+					metronomeEnabled: takeContext.metronomeEnabled,
+					metronomeDenominator: takeContext.metronomeDenominator,
+					captureTiming,
+					scoreSource: 'live'
+				},
+				analyse: async ({ scoringBlob }) => {
+					// Read at several frame phases, so a tongued repeat is one the
+					// majority of them found and not one that depends on where the
+					// first frame fell (phase-vote.ts). One detector pass per phase,
+					// in the worker.
+					const raw = await replayTakeInWorker(scoringBlob!, await getAudioContext(), {
+						lockBands: harmonicLockBandsFor(takeContext.instrument),
+						votePhases: REPLAY_VOTE_PHASES
 					});
-					timer.mark('saved');
-					const produced = scoringBlob ? await rescoreFromBlob(
-						scoringBlob,
-						phraseForRescore,
-						tempoForRescore,
-						transportForRescore,
-						swingForRescore,
-						schedule,
-						metronomeEnabledForRescore,
-						instrumentForRescore,
-						sessionId,
-						baseMetadata,
-						rescoreId,
-						timer
-					).catch((err) => {
-						console.warn('post-hoc rescore failed', err);
-						return null;
-					}) : null;
-					if (!produced) {
-						revealProvisionalFallback();
-						// A replay that read nothing has written its own metadata; a
-						// take with no replay, or a failed one, has only what was saved.
-						if (produced === null) {
-							const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-							await updateRecordingMetadata(sessionId, { ...baseMetadata, scoreTiming: timer.timing() })
-								.catch((err) => console.warn('take timing not saved', err));
-						}
-					}
-				} else {
-					revealProvisionalFallback();
+					// The replay takes its bleed evidence from the schedule whenever
+					// one was built for the take.
+					const context = { ...takeContext, backingTrackEnabled: schedule !== null };
+					const read = readTake(raw, context);
+					// Recording-relative backing onsets, kept even when the replay
+					// read nothing (a silent take still carries its evidence for
+					// /diagnostics).
+					const backingBleedOnsets = schedule ? read.bleedOnsets : undefined;
+					// An alternate phase can win the vote even when the first is silent.
+					if (read.readings.length === 0) return { score: null, notes: [], bleedLog: null, backingBleedOnsets };
+					const scored = scoreTakeReading(read, context);
+					return {
+						score: scored.chosen,
+						notes: scored.useFiltered ? scored.filteredNotes : scored.detected,
+						bleedLog: scored.bleedLog,
+						backingBleedOnsets
+					};
+				},
+				save: async (blob, scoringBlob, metadata) => {
+					const { saveRecording } = await import('$lib/persistence/audio-store');
+					await saveRecording(sessionId!, blob, { metadata, scoringBlob, supabase, userId: user?.id });
+				},
+				updateMetadata: async (metadata) => {
+					const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+					await updateRecordingMetadata(sessionId!, metadata);
+				},
+				// Only a take that is still the latest writes to the session and
+				// the screen: an earlier-started replay finishing after the user
+				// has moved on would otherwise clobber the current take's score.
+				onScore: (outcome) => {
+					if (rescoreId !== latestRescoreId) return;
+					session.bleedFilterLog = outcome.bleedLog;
+					session.recordedNotes = outcome.notes;
+					session.lastScore = outcome.score;
+					revealScore(outcome.score);
+				},
+				onLive: () => {
+					if (rescoreId === latestRescoreId && provisionalScore) revealScore(provisionalScore);
+				},
+				// Align the persisted session entry with the authoritative score so
+				// the progress page matches what the user just saw. Keyed by id,
+				// so a stale rescore still fixes its own session entry.
+				persistScore: (score) => {
+					if (sessionId) updateSessionScore(sessionId, score, supabase);
 				}
-			}).catch((err) => {
-				console.error(err);
-				revealProvisionalFallback();
-			}).finally(() => handle.dispose());
+			});
 		} else if (session.lastScore) {
 			// No recorder → no rescore is coming; the live score IS the final
 			// one. Bump the id so a still-in-flight rescore chain from an
@@ -984,149 +952,6 @@
 			looping = false;
 			session.engineState = 'error';
 		}
-	}
-
-	/**
-	 * Replay the saved recording through the offline pipeline and publish the
-	 * result as the take's one visible score. Deterministic, so identical
-	 * recordings always yield identical scores. Returns whether a score was
-	 * produced — `false` (silent replay) or a rejection tells the caller to
-	 * fall back to revealing the provisional live score instead. Every input
-	 * is the take's own, captured when it ended, `instrument` included: the
-	 * replay runs after an await, and its score is saved to that take.
-	 */
-	async function rescoreFromBlob(
-		blob: Blob,
-		phrase: import('$lib/types/music').Phrase,
-		tempo: number,
-		transportSeconds: number,
-		swing: number,
-		schedule: ReturnType<typeof getActiveSchedule>,
-		metronomeEnabled: boolean,
-		instrument: ReturnType<typeof getInstrument>,
-		sessionId: string | null = null,
-		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
-		rescoreId: number = latestRescoreId,
-		timer: ScoreTimer = createScoreTimer()
-	): Promise<boolean> {
-		timer.mark('analysisStarted');
-		// Read at several frame phases, so a tongued repeat is one the majority
-		// of them found and not one that depends on where the first frame fell
-		// (phase-vote.ts). One detector pass per phase, in the worker.
-		const rawReplay = await replayTakeInWorker(blob, await getAudioContext(), {
-			lockBands: harmonicLockBandsFor(instrument),
-			votePhases: REPLAY_VOTE_PHASES
-		});
-		timer.mark('analysisDone');
-		// Same trim the live path applied, re-derived from the blob rather than
-		// carried across — `transportSeconds` describes the blob's first sample,
-		// so the offset has to be added back on top of it here.
-		const trimmed = trimToPerformance(
-			rawReplay.readings, rawReplay.onsets, rawReplay.duration, undefined,
-			rawReplay.weakReadings, rawReplay.notches, rawReplay.alternates
-		);
-		const replay = {
-			readings: trimmed.readings,
-			weakReadings: trimmed.weakReadings,
-			onsets: trimmed.workletOnsets,
-			duration: trimmed.duration
-		};
-		const trimmedTransportSeconds = transportSeconds + trimmed.offset;
-		// Recording-relative backing onsets — computed from the decoded blob
-		// length, so persist them even when the replay yields no readings
-		// (a silent take should still carry its evidence for /diagnostics).
-		const bleedOnsets = resolveBleedEvidence({
-			schedule,
-			backingTrackEnabled: schedule !== null,
-			metronomeEnabled,
-			recordingTransportSeconds: trimmedTransportSeconds,
-			tempo,
-			metronomeGridOriginSeconds: baseMetadata?.metronomeGridOriginSeconds,
-			metronomeDenominator: baseMetadata ? baseMetadata.metronomeDenominator ?? 4 : phrase.timeSignature[1],
-			recordingDuration: replay.duration
-		});
-		const backingBleedOnsets = schedule ? bleedOnsets : undefined;
-		const { detected, readings: scoredReadings } = segmentPerformance({
-			readings: replay.readings,
-			duration: replay.duration,
-			workletOnsets: replay.onsets,
-			bleedOnsets,
-			weakReadings: replay.weakReadings,
-			instrument,
-			// The replay read these from the samples; the live pass above had none.
-			notches: trimmed.notches,
-			alternates: trimmed.alternates
-		});
-		// An alternate phase can win the vote even when the first is silent.
-		if (scoredReadings.length === 0) {
-			if (sessionId && baseMetadata) {
-				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				timer.mark('scoreShown');
-				timer.set({ shown: 'live' });
-				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets, scoreTiming: timer.timing() });
-			}
-			return false;
-		}
-		const bleedResult = schedule
-			? filterBleed(detected, schedule, trimmedTransportSeconds)
-			: null;
-
-		const result = runScorePipeline({
-			detected,
-			phrase,
-			tempo,
-			transportSeconds: trimmedTransportSeconds,
-			swing,
-			bleedResult,
-			// The stream the notes were read from, which the vote may have changed.
-			readings: scoredReadings
-		});
-
-		const authoritativeNotes = result.useFiltered ? result.filteredNotes : result.detected;
-
-		// Only overwrite session state if this rescore is still the latest take.
-		// An earlier-started replay finishing after the user moves on would
-		// otherwise clobber the provisional score of the current take.
-		if (rescoreId === latestRescoreId) {
-			session.bleedFilterLog = result.bleedLog;
-			session.recordedNotes = authoritativeNotes;
-			session.lastScore = result.chosen;
-			revealScore(result.chosen);
-		}
-		timer.mark('scoreShown');
-		timer.set({ shown: 'replay' });
-
-		// Past this point the score is on screen — a persistence failure must
-		// not escape as a rejection, or the caller would read it as "no score
-		// produced" and flip the display back to the provisional value.
-		try {
-			// Align the persisted session entry with the authoritative score so
-			// the progress page matches what the user just saw on screen. Keyed
-			// by id (not the live UI), so a stale rescore that finishes after a
-			// newer take still correctly fixes its own session entry — same
-			// rationale as the recording-metadata update below.
-			if (sessionId) {
-				updateSessionScore(sessionId, result.chosen, supabase);
-			}
-
-			if (sessionId && baseMetadata) {
-				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				await updateRecordingMetadata(sessionId, {
-					...baseMetadata,
-					score: result.chosen,
-					scoreSource: 'replay',
-					detectedNotes: authoritativeNotes,
-					bleedFilterLog: result.bleedLog,
-					// Recording-relative backing onsets so /diagnostics replays this
-					// recording with the same bleed evidence the live path used.
-					backingBleedOnsets,
-					scoreTiming: timer.timing()
-				});
-			}
-		} catch (err) {
-			console.warn('post-rescore persistence failed', err);
-		}
-		return true;
 	}
 
 	// ─── Navigation ──────────────────────────────────────────
