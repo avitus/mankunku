@@ -278,3 +278,64 @@ it('respects shortened clocks, ties, written gaps and loop seams',()=>{
  expect(gap.render(1).compEvents).toHaveLength(0);
  expect(gap.render(1).drumEvents.every(e=>e.role==='timekeeping')).toBe(true);
 });
+
+// S48, S13 B14–20, B28–29 and B59. The same downbeats with a different
+// destination must change the approach, never the length of the walk.
+const walking = {...opts, phrasing:'walking' as const};
+const previousWaltz = {...opts, phrasing:'dialogue' as const};
+const cadence: typeof phrase = {...oneChord, harmony:Array.from({length:48},(_,i)=>({
+ ...first, startOffset:[i*3,4], duration:[3,4],
+ chord:{root:(['D','G','C','C'] as const)[i%4],quality:(['min7','7','maj7','maj7'] as const)[i%4]},
+ scaleId:['major.dorian','major.mixolydian','major.ionian','major.ionian'][i%4]
+}))};
+it('S48 walks into the actual next root by step and surrounds the returning head',()=>{
+ const score=createRollingWaltz(cadence,walking);
+ const pitches=(i:number)=>score.render(i).bassEvents.map(e=>e.midi);
+ for(let i=16;i<32;i++) {
+  const line=pitches(i);
+  expect(line).toHaveLength(3);
+  expect(line[0]%12).toBe([2,7,0,0][i%4]);
+  expect([1,2]).toContain(Math.abs(line[2]-pitches(i+1)[0]));
+  expect(line.every(n=>Number.isInteger(n)&&n>=28&&n<=55)).toBe(true);
+  expect(Math.max(Math.abs(line[0]-line[1]),Math.abs(line[1]-line[2]))).toBeLessThanOrEqual(5);
+ }
+ const [root]=pitches(32);
+ expect((pitches(31)[1]-root)*(pitches(31)[2]-root)).toBeLessThan(0);
+ const directions=Array.from({length:16},(_,i)=>[...pitches(16+i),pitches(17+i)[0]]);
+ expect(directions.some(line=>line.every((p,i)=>!i||p>line[i-1]))).toBe(true);
+ expect(directions.some(line=>line.every((p,i)=>!i||p<line[i-1]))).toBe(true);
+});
+it('S48 preserves 0.50 pulse and exchanges, and isolates replay across bass versions',()=>{
+ const score=createRollingWaltz(cadence,walking), old=createRollingWaltz(cadence,previousWaltz);
+ expect(()=>advanceRollingWaltz(score,advanceRollingWaltz(old).checkpoint)).toThrow();
+ let cp:WaltzCheckpoint|undefined;
+ for(let i=0;i<48;i++){
+  const window:WaltzBar=advanceRollingWaltz(score,cp);
+  const oldBar=old.render(i);
+  expect(window.compEvents).toEqual(oldBar.compEvents);
+  expect(window.drumEvents).toEqual(oldBar.drumEvents);
+  const clock=({midi,...event}:WaltzBar['bassEvents'][number])=>event;
+  expect(window.bassEvents.map(clock)).toEqual(oldBar.bassEvents.map(clock));
+  expect(window.bassEvents).toEqual(createRollingWaltz(cadence,walking).render(i).bassEvents);
+  cp=JSON.parse(JSON.stringify(window.checkpoint));
+ }
+});
+it('leaves the line alone before written silence and over splits, inversions and Fine',()=>{
+ const source={...cadence,writtenHarmonyOnly:true,soloBreaks:[18,21.5],
+  harmony:cadence.harmony.filter((_,i)=>i!==25).map((h,i)=>i===27?{...h,chord:{...h.chord,bass:'E' as const}}:h)};
+ const score=createRollingWaltz(source,walking), old=createRollingWaltz(source,previousWaltz);
+ for(const i of [17,18,21,24,25,28,47]) expect(score.render(i)).toEqual(old.render(i));
+ const split=createRollingWaltz(phrase,walking);
+ expect(split.render(2).bassEvents).toEqual(createRollingWaltz(phrase,previousWaltz).render(2).bassEvents);
+});
+
+it('B17/B20 lands on the written slash pitch, with half and whole steps elsewhere',()=>{
+ const source={...cadence,harmony:cadence.harmony.map((h,i)=>i===23
+  ? {...h,chord:{...h.chord,bass:'E' as const}} : h)};
+ const score=createRollingWaltz(source,walking);
+ const notes=(i:number)=>score.render(i).bassEvents.map(e=>e.midi);
+ expect(notes(23)).toEqual([40,40,40]);
+ expect([1,2]).toContain(Math.abs(notes(22)[2]-40));
+ const steps=Array.from({length:6},(_,i)=>Math.abs(notes(16+i)[2]-notes(17+i)[0]));
+ expect(new Set(steps)).toEqual(new Set([1,2]));
+});

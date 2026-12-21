@@ -29,6 +29,18 @@ export function soloKeyPickup(ctx: PerformanceBarContext) {
  return ctx.isSectionFirstBar || !ctx.phrase4.isFinalBar;
 }
 
+/** Both bass versions must open into three quarters at exactly the same places. */
+export function waltzFeel(ctx: PerformanceBarContext, seed: number) {
+  const {phrase4,phrase8,isSectionFinalBar,isChorusFinalBar,isFinalBar}=ctx;
+  const solo=ctx.role==='solo';
+  const setup=isSectionFinalBar && !isFinalBar && (ctx.barsInSection>=4 || isChorusFinalBar);
+  // A phrase swells into its second half. The peak and width vary by phrase.
+  const shape=seedFrom('waltz',seed,ctx.sectionIndex,phrase8.index);
+  const peak=.55+(shape%4)*.08;
+  const swell=Math.max(0,1-Math.abs(phrase8.position-peak)/peak);
+  return {setup,shape,swell,walk:solo || setup || (phrase4.isFinalBar && swell>.5)};
+}
+
 export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSegment[],
  options: { tempo:number; ppq:number; swing:number; instrument:BackingInstrument; seed:number }) {
  const {tempo,ppq,swing,instrument,seed}=options;
@@ -38,14 +50,10 @@ export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSeg
  return (bar:number, events:GeneratedBacking) => {
   const ctx=performanceBarContext(form,bar);
   if (!ctx) throw new Error('Missing performed waltz section');
-  const {phrase4,phrase8,isSectionFirstBar,isSectionFinalBar,isChorusFirstBar,isChorusFinalBar,isFinalBar}=ctx;
+  const {phrase4,isSectionFirstBar,isChorusFirstBar,isChorusFinalBar,isFinalBar}=ctx;
   const solo=ctx.role==='solo';
   const returning=!solo && ctx.chorusIndex>0;
-  const setup=isSectionFinalBar && !isFinalBar && (ctx.barsInSection>=4 || isChorusFinalBar);
-  // A phrase swells into its second half. The peak and width vary by phrase.
-  const shape=seedFrom('waltz',seed,ctx.sectionIndex,phrase8.index);
-  const peak=.55+(shape%4)*.08;
-  const swell=Math.max(0,1-Math.abs(phrase8.position-peak)/peak);
+  const {setup,shape,swell,walk}=waltzFeel(ctx,seed);
   const energy=(solo?5:returning?1:-3)+Math.round(swell*(6+shape%5))-(isFinalBar?6:0);
   const start=3*bar, stop=start+3;
   const chord=spans.find(s=>s.start<=start && s.end>=stop)?.chord;
@@ -55,7 +63,6 @@ export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSeg
   for (const chord of keys) chord.velocity+=energy;
   // Leave the basic trio's exact changes and written inversions intact.
   if (chord && !chord.bass && bass.length===3) {
-   const walk=solo || setup || (phrase4.isFinalBar && swell>.5);
    const target=next ? 36+pitchClassToNumber(next.bass??next.root) : bass[0].midi;
    const path=bassPath(bass[0].midi,CHORD_DEFINITIONS[chord.quality].intervals,target,walk);
    bass[2].midi=path.last;
