@@ -489,7 +489,11 @@ Fraunces for headings and larger readouts. The dial marker sits near the rim
 so it stays clear of four-character values such as `100%`. Swing is displayed
 as 50–80% in 1% increments while its stored ratio and audio behaviour remain unchanged.
 
-The shared tempo dial has a number-only face and a BPM caption. Settings keeps its 60–200 BPM range in five-beat steps.
+The shared tempo dial has a number-only face and a BPM caption. On tune pages,
+multiples of five occupy three times as much drag distance as other tempos.
+Every whole BPM from 40 to 240 is reachable. Hold Shift while dragging for
+evenly spaced fine adjustments, or use the arrow keys for one BPM at a time.
+Settings keeps its 60–200 BPM range in five-BPM steps.
 
 Settings groups the tempo and swing controls above the Metronome and Backing band rows. Level
 and power controls align across both rows. Speaker bleed reduction and its explicit

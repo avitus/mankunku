@@ -37,3 +37,30 @@ test('practice tempo entry displays the actual tempo at both boundaries and afte
 	await page.reload();
 	await expect(tempo).toHaveAttribute('aria-valuenow', '240');
 });
+
+test('tempo drag favors fives and allows precise changes during the same drag', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await seedTunes(page, [SAINTS_USER_TUNE]);
+	await page.goto('/tunes/e2e-when-the-saints?licks=1');
+	await setTuneTempo(page, 120);
+	const dial = page.getByRole('slider', { name: 'Tempo', exact: true });
+	await dial.hover();
+	const box = (await dial.boundingBox())!;
+	const x = Math.round(box.x + box.width / 2);
+	const y = Math.round(box.y + box.height / 2);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	for (const travel of [12, 16, 14]) {
+		await page.mouse.move(x, y - travel);
+		await expect(dial).toHaveText('125');
+	}
+	await page.keyboard.down('Shift');
+	await page.mouse.move(x, y - 19);
+	await expect(dial).toHaveAttribute('aria-valuetext', '126 BPM');
+	await page.keyboard.up('Shift');
+	await page.mouse.move(x, y - 21);
+	await expect(dial).toHaveText('127');
+	await page.mouse.up();
+	await page.reload();
+	await expect(dial).toHaveAttribute('aria-valuenow', '127');
+});

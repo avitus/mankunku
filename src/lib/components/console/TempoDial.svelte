@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { dragTempo } from '$lib/ui/tempo-drag';
+
 	let {
 		value,
 		disabled = false,
@@ -22,7 +24,20 @@
 	} = $props();
 	const hint = $props.id();
 	const fraction = $derived((value - min) / (max - min));
-	let drag: { id: number; y: number; initial: number } | null = null;
+	let drag: { id: number; y: number; lastY: number; initial: number; fine: boolean } | null = null;
+
+	/** Switching precision mid-drag should keep the tempo already on the dial. */
+	function move(event: PointerEvent) {
+		if (!drag || drag.id !== event.pointerId) return;
+		if (drag.fine !== event.shiftKey) {
+			drag.initial = value;
+			drag.y = drag.lastY;
+			drag.fine = event.shiftKey;
+		}
+		drag.lastY = event.clientY;
+		update(dragTempo(drag.initial, drag.y - event.clientY, drag.fine));
+	}
+
 	function update(next: number, commit = false) {
 		const bpm = Math.max(min, Math.min(max, min + step * Math.round((next - min) / step)));
 		if (value !== bpm) {
@@ -55,11 +70,11 @@
 		aria-describedby={hint} {disabled} onkeydown={keydown}
 		onpointerdown={event => {
 			if (!event.isPrimary || event.button !== 0) return;
-			drag = { id: event.pointerId, y: event.clientY, initial: value };
+			drag = { id: event.pointerId, y: event.clientY, lastY: event.clientY, initial: value, fine: event.shiftKey };
 			event.currentTarget.setPointerCapture(event.pointerId);
 			event.currentTarget.focus();
 		}}
-		onpointermove={event => { if (drag?.id === event.pointerId) update(drag.initial + (drag.y - event.clientY) * (max - min) / (event.shiftKey ? 750 : 150)); }}
+		onpointermove={move}
 		onlostpointercapture={() => {
 			if (drag) oncommit?.();
 			drag = null;
@@ -80,7 +95,7 @@
 		</svg>
 	</button>
 	<span class="bpm-caption" aria-hidden="true">BPM</span>
-	<span id={hint} class="bpm-hint">Drag up or down. Use arrow keys to adjust, or Home and End for the limits.</span>
+	<span id={hint} class="bpm-hint">Drag up or down. Hold Shift while dragging for finer control. Use arrow keys to adjust by {step} BPM, or Home and End for the limits.</span>
 </div>
 
 <style>
