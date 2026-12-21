@@ -155,6 +155,13 @@ export interface HeadlessTransport {
 	 * twice is exercised.
 	 */
 	run: (seconds: number) => void;
+	/**
+	 * Advance the audio clock for `seconds` WITHOUT running Tone's scheduler:
+	 * the page's main thread was busy, or the scheduler's next 25 ms tick has
+	 * not come round yet. Afterwards `now()` lies past ticks the clock has not
+	 * delivered.
+	 */
+	idle: (seconds: number) => void;
 }
 
 /** Create a real Tone transport at a chosen sample rate, tempo and starting render quantum. */
@@ -191,6 +198,11 @@ export async function createHeadlessTransport(options: {
 				raw.currentTime = ++step * quantum;
 				context.emit('tick');
 			}
+		},
+		/** Move the audio clock on whole render quanta with no scheduler pass. */
+		idle(seconds) {
+			step += Math.max(1, Math.round(seconds / quantum));
+			raw.currentTime = step * quantum;
 		}
 	};
 }

@@ -8,6 +8,7 @@ import { setMixerLevels } from './mixer';
  */
 
 import { getClickGain } from './audio-context';
+import { endBefore, openEnd, playBefore, type PartEnd } from './part-handoff';
 
 type ToneModule = typeof import('tone');
 
@@ -20,8 +21,10 @@ let hihatFilter: InstanceType<ToneModule['Filter']> | null = null;
 let woodblockSynth: InstanceType<ToneModule['MembraneSynth']> | null = null;
 let gainNode: InstanceType<ToneModule['Gain']> | null = null;
 let sequence: import('tone').Sequence<number> | null = null;
+/** Where the kit sequence ends; open until a change of meter hands the click over. */
+let sequenceEnd: PartEnd = openEnd();
 let loopingMeter: { numerator: number; denominator: number; startTick?: number } | null = null;
-let retiringClicks: { sequence: import('tone').Sequence<number>; endTick: number }[] = [];
+let retiringClicks: { sequence: import('tone').Sequence<number>; end: PartEnd }[] = [];
 let countInSequence: import('tone').Sequence<number> | null = null;
 
 async function getTone(): Promise<ToneModule> {
@@ -156,18 +159,23 @@ export async function scheduleMetronome(
 	if (!isStillCurrent()) return;
 
 	disposeKitSequences();
-	sequence = createKitSequence(Tone, beatsPerBar, denominator, bars, startAt);
+	sequenceEnd = openEnd();
+	sequence = createKitSequence(Tone, beatsPerBar, denominator, bars, startAt, sequenceEnd);
 	if (bars === null) loopingMeter = { numerator: beatsPerBar, denominator };
 }
 
-function createKitSequence(Tone: ToneModule, numerator: number, denominator: number, bars: number | null, startAt: string | number) {
-	const subdivision = `${Tone.getTransport().PPQ * 4 / denominator}i` as const;
+/** The kit's click on every beat of the meter, playing only before `end` (part-handoff.ts). */
+function createKitSequence(
+	Tone: ToneModule, numerator: number, denominator: number, bars: number | null, startAt: string | number, end: PartEnd
+) {
+	const transport = Tone.getTransport();
+	const subdivision = `${transport.PPQ * 4 / denominator}i` as const;
 	const beats = Array.from({ length: numerator * (bars ?? 1) }, (_, i) => i % numerator);
-	const kit = new Tone.Sequence(playEachBeatOnce((time, beat) => {
+	const kit = new Tone.Sequence(playBefore(transport, end, playEachBeatOnce((time, beat) => {
 		if (beat === 0) kickSynth!.triggerAttackRelease('C1', '16n', time, 0.7);
 		else rideSynth!.triggerAttackRelease('16n', time, 0.4);
 		if (beat === 1 || beat === 3) hihatSynth!.triggerAttackRelease('32n', time, 0.5);
-	}), beats, subdivision);
+	})), beats, subdivision);
 	kit.loop = bars === null;
 	kit.start(startAt);
 	return kit;
@@ -179,14 +187,17 @@ export function continueMetronome([numerator, denominator]: readonly [number, nu
 	if (loopingMeter.numerator === numerator && loopingMeter.denominator === denominator && startTick >= (loopingMeter.startTick ?? 0)) return;
 
 	const now = tone.getTransport().ticks;
-	retiringClicks.push({ sequence, endTick: startTick });
+	retiringClicks.push({ sequence, end: sequenceEnd });
+	// The outgoing click plays every beat before the new downbeat and none from
+	// it. Never `sequence.stop`: on a running transport that drops the looping
+	// beat due between the scheduler's last pass and now (part-handoff.ts).
 	retiringClicks = retiringClicks.filter(click => {
-		click.endTick = Math.min(click.endTick, startTick);
-		if (click.endTick <= now) { click.sequence.dispose(); return false; }
-		click.sequence.stop(`${click.endTick}i`);
+		endBefore(click.end, startTick);
+		if (click.end.tick <= now) { click.sequence.dispose(); return false; }
 		return true;
 	});
-	sequence = createKitSequence(tone, numerator, denominator, null, `${startTick}i`);
+	sequenceEnd = openEnd();
+	sequence = createKitSequence(tone, numerator, denominator, null, `${startTick}i`, sequenceEnd);
 	loopingMeter = { numerator, denominator, startTick };
 }
 

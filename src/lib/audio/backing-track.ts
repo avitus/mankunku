@@ -5,6 +5,7 @@ import { createDrumMixer } from './drum-mixer';
 import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { getMixerLevels, setMixerLevels, subscribeMixer } from './mixer';
 import { preparePhraseArrangement } from './written-harmony';
+import { endBefore, openEnd, playBefore, type PartEnd } from './part-handoff';
 import { createBackingBus } from './backing-bus';
 import { getBackingNativeArming } from './backing-native-arming';
 /**
@@ -255,9 +256,11 @@ let compPart: import('tone').Part<CompEvent> | null = null;
 let drumPart: import('tone').Part<DrumEvent> | null = null;
 /** A section started later on a running transport (prepareBackingSection); never looped. */
 let sectionParts: import('tone').Part<BassEvent | CompEvent | DrumEvent>[] = [];
-/** Outgoing Parts stop on the next phrase's downbeat, then are reclaimed on
- * the next schedule (or session stop). Keep them owned during the handoff. */
-let retiringParts: { part: import('tone').Part; stopTick: number }[] = [];
+/** Outgoing Parts fall silent on the next phrase's downbeat, then are reclaimed
+ * on the next schedule (or session stop). Keep them owned during the handoff. */
+let retiringParts: { part: import('tone').Part; end: PartEnd }[] = [];
+/** Where each scheduled Part ends; open until the band is handed over (part-handoff.ts). */
+const partEnds = new WeakMap<object, PartEnd>();
 let activeSchedule: BackingTrackSchedule | null = null;
 let activeRollingPlayback: RollingBackingRenderer | null = null;
 let rollingPlaybackId = 0;
@@ -814,22 +817,27 @@ export function disposeBackingParts(): void {
 }
 
 /** Hand the band over at a future tick without cutting the outgoing bar or
- * its ringing samples. Part.stop excludes attacks AT the new downbeat. */
+ * its ringing samples. The outgoing Parts play every hit before the new
+ * downbeat and none from it. Never `Part.stop`: on a running transport that
+ * drops the looping hit due between the scheduler's last pass and now
+ * (part-handoff.ts). */
 function retireBackingParts(tickOffset: number, currentTicks: number): void {
-	retiringParts = retiringParts.filter(({ part, stopTick }) => {
-		if (stopTick > currentTicks) return true;
+	retiringParts = retiringParts.filter(({ part, end }) => {
+		if (end.tick > currentTicks) return true;
 		part.dispose();
 		return false;
 	});
 	for (const part of [bassPart, compPart, drumPart, ...sectionParts]) {
-		if (part) retiringParts.push({ part, stopTick: tickOffset });
+		if (!part) continue;
+		const end = partEnds.get(part);
+		// Every Part is made with an end. One without could only be cut: left
+		// to play, it would double the band that replaces it.
+		if (end) retiringParts.push({ part: part as import('tone').Part, end });
+		else part.dispose();
 	}
-	for (const retiring of retiringParts) {
-		// A replacement queued before another handoff may bring the boundary
-		// forward, but must never extend an earlier band's scheduled lifetime.
-		retiring.stopTick = Math.min(retiring.stopTick, tickOffset);
-		retiring.part.stop(`${retiring.stopTick}i`);
-	}
+	// A replacement queued before another handoff may bring the boundary
+	// forward, but must never extend an earlier band's scheduled lifetime.
+	for (const retiring of retiringParts) endBefore(retiring.end, tickOffset);
 	bassPart = null;
 	compPart = null;
 	drumPart = null;
@@ -1061,13 +1069,16 @@ export async function prepareBackingSection(
 	if (!isStillCurrent()) return null;
 	const { generated: { bassEvents, compEvents, drumEvents } } = generateFor(phrase, options, Tone.getTransport().PPQ);
 	const usesRideTime = rideTimeFor(drumEvents, options.backingStyle ?? 'swing', quarterBeatsPerBar(phrase.timeSignature));
+	const transport = Tone.getTransport();
 	return (tickOffset) => {
+		const end = openEnd();
 		const parts = [
-			new Tone.Part(playBass, bassEvents),
-			new Tone.Part(playComp, compEvents),
-			new Tone.Part((time, event: DrumEvent) => playDrum(time, event, usesRideTime(event)), drumEvents)
+			new Tone.Part(playBefore(transport, end, playBass), bassEvents),
+			new Tone.Part(playBefore(transport, end, playComp), compEvents),
+			new Tone.Part(playBefore(transport, end, (time, event: DrumEvent) => playDrum(time, event, usesRideTime(event))), drumEvents)
 		];
 		for (const part of parts) {
+			partEnds.set(part, end);
 			part.start(`${tickOffset}i`);
 			sectionParts.push(part as import('tone').Part<BassEvent | CompEvent | DrumEvent>);
 		}
@@ -1165,7 +1176,10 @@ export async function scheduleBackingTrack(
 	// This matches the melody Part pattern (start at offset, events
 	// relative) and avoids the fragile start(0)-with-absolute-events
 	// pattern on a running transport.
-	bassPart = new Tone.Part(playBass, scheduleBoundaryEvents(bassEvents, playBass, boundary));
+	// One end for the three Parts: the band is handed over whole.
+	const end = openEnd();
+	bassPart = new Tone.Part(playBefore(transport, end, playBass), scheduleBoundaryEvents(bassEvents, playBass, boundary));
+	partEnds.set(bassPart, end);
 	bassPart.start(`${tickOffset}i`);
 	bassPart.loop = loop;
 	if (loop) {
@@ -1174,7 +1188,8 @@ export async function scheduleBackingTrack(
 	}
 
 	// Schedule comp — same pattern as bass: relative events, start at offset
-	compPart = new Tone.Part(playComp, scheduleBoundaryEvents(compEvents, playComp, boundary));
+	compPart = new Tone.Part(playBefore(transport, end, playComp), scheduleBoundaryEvents(compEvents, playComp, boundary));
+	partEnds.set(compPart, end);
 	compPart.start(`${tickOffset}i`);
 	compPart.loop = loop;
 	if (loop) {
@@ -1195,7 +1210,8 @@ export async function scheduleBackingTrack(
 
 	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
 	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event));
-	drumPart = new Tone.Part(playMixedDrum, scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
+	drumPart = new Tone.Part(playBefore(transport, end, playMixedDrum), scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
+	partEnds.set(drumPart, end);
 	drumPart.start(`${tickOffset}i`);
 	drumPart.loop = loop;
 	if (loop) {

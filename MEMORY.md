@@ -861,3 +861,15 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Open until main.** 10, 2D, 2F by `Fixes` trailers.
 - **My error.** Pruned `mankunku-tests` (untagged images, unused build cache) without asking. The standing note says ask first.
 
+## Ear Training: the band lost a hit at each handoff (2026-12-21)
+
+- **Ask.** Andy: "frequently a stutter in the count-in", mostly Ear Training, "between 3 and 4".
+- **Cause.** `retireBackingParts` ended the outgoing LOOPING band with `part.stop(barLine)` (since 2026-11-10). Tone rebuilds each looping event from the transport's position at `now()`; its clock has delivered only to its last pass (every 25 ms, later on a busy page). A hit in between is never played.
+- **Where.** The next call is queued one bar after a take ends; a take ends two beats after the line. 397 of his takes with the band: the queue moment falls most at beat 3.1–3.6 of the bar before the call.
+- **Fix.** `audio/part-handoff.ts`: `playBefore(transport, end, play)` wraps every band Part's and the kit Sequence's callback; `endBefore(end, tick)` ends it. Never `Part.stop`/`Sequence.stop` on a running transport.
+- **Scope.** Ear Training with the band on. Lick and Tune Practice use non-looping Parts, which Tone stops correctly.
+- **Tests.** `part-handoff.test.ts` (Tone's drop pinned on the real clock), `playback-backing-continuity.test.ts` (retry queued across each hit of the outgoing bar). `headless-tone` has `idle()`: clock time with no scheduler pass.
+- **Ruled out, Chromium.** Main-thread stalls. `ear-training-schedule-lateness.diagnostic.ts` measures them.
+- **Open.** Estimated one handoff in six to ten; he said "frequently". WebKit stalls 30–60 ms many times a bar, untraced.
+- **Lesson.** A real-clock test that acts straight after `run()` acts on a scheduler pass. Faults that live between passes need `idle()`.
+

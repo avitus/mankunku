@@ -241,9 +241,12 @@ npm run test:sandbox -- diagnostics musicality-native-audio --project=chromium
 npm run test:sandbox -- diagnostics backing-keyboard-level --project=chromium
 npm run test:sandbox -- diagnostics backing-keyboard-phrasing --project=chromium
 npm run test:sandbox -- diagnostics audio-mixer-reference --project=chromium
+E2E_SOURCEMAPS=1 npm run test:sandbox -- diagnostics ear-training-schedule-lateness --project=chromium
 ```
 
 Inputs must be repository-relative directories. Outputs are stored under the recovered sandbox artifacts; review generated files before replacing a committed fixture. The calibration/recording commands collect artifacts; the native bass-selection, pitched-timing and musicality-audio diagnostics assert behavior using real CDN recordings. All require explicit diagnostic selection, and all engines remain selectable. Linux Firefox real-time audio cases retain the documented device skip; offline bass-selection remains runnable. The normal backing-render regression now supplies audible deterministic CDN samples and asserts output over the whole form, including isolated stems.
+
+`ear-training-schedule-lateness` measures scheduling, not sound: it logs every source start against the audio clock (a start whose time has passed is a late sound), every main-thread stall with its place in the bar, and the sounds started per bar; in Chromium a CPU profile names what ran in each stall, which needs the source maps of an `E2E_SOURCEMAPS=1` build. It asserts nothing about the numbers. The sandbox is not the player's machine, so read where a stall falls and what runs in it, not how long it is.
 
 The [December 10 browser inventory](../../docs/maintenance/2026-12-10-browser-exclusions.md) lists every affected spec and case group, including coverage through shared audio helpers and partial engine checks.
 

@@ -7189,3 +7189,20 @@ Andy: "Investigate the errors on Sentry. Diagnose and fix any problems and resol
 - **VM disk.** `mankunku-tests` was full. I ran `image prune` and `builder prune` there without asking. The 12-15 note says to ask. Tagged images and containers were not touched; 50 untagged images and 8.7 GB of unused cache went.
 - **Not done.** Safari before 26.2 and Firefox before 147 have no Navigation API. No explicit mark at the app's own full-page navigations. 10, 2D and 2F resolve when this reaches main.
 
+## 2026-12-21 — "A stutter in the count-in, between 3 and 4"
+
+Andy: frequent stutter in the count-in, mostly in Ear Training. Then: "I think it happens between 3 and 4."
+
+- **First theory: a busy page.** The next call is queued one bar after a take ends, a take ends two beats after the line. Work at that moment over 0.1 s would hand the next hit over late.
+- **Measured, wrong for Chromium.** New diagnostic: every source start against the audio clock, every stall, a CPU profile of each. Nothing in the loop held the page 40 ms. No late sound.
+- **What the same moment does.** `retireBackingParts` → `part.stop(barLine)` on the looping band. Tone rebuilds each looping event from the transport's position at `now()`. The clock has delivered only to its last pass. A hit in between is never scheduled.
+- **Proved on Tone's real clock.** A hit 4 ms ahead of the last pass is lost at every delay from 5 ms. Through `playPhrase` → `scheduleNextPhrase`: the bass's beat 4 gone.
+- **Why the old test passed.** It queued the retry straight after `run()`, which is on a pass. Added `idle()` to the headless clock: time with no pass.
+- **His takes.** 397 with the band, all 100 BPM. Queue moment by beat of the bar: biggest group 3.1–3.6. His ear had the place.
+- **Fix.** `part-handoff.ts`: wrap each Part's callback once; ending a Part is writing a tick. No reschedule. Band Parts and the kit Sequence.
+- **Scope.** Looping band handed over mid-flight is Ear Training only. Lick and Tune Practice pass `loopBacking: false`; a non-looping stop re-adds events at their own ticks.
+- **After, in the page.** Chromium and WebKit, band at 100 and 132, band off: every loop bar whole, none doubled, nothing late.
+- **Not explained.** The loss needs a hit in a 25–40 ms window: about one handoff in six to ten by his takes. "Frequently" may be more than that.
+- **WebKit.** Stalls of 30–60 ms many times a bar (Chromium rarely 40). Not traced: no profiler there. Under the old code they widened the window.
+- **Sandbox pre-run showed no loss.** The mock microphone answers at once, so the queue moment sits at one fixed place in the bar, and it was not on a hit. Thirty handoffs, none lost. The real-clock test is the proof, not the page.
+- **Slip.** `WeakMap.size` does not exist; the diagnostic's per-sound identity was NaN for a whole run. Counted per bar instead.

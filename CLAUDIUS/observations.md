@@ -3847,3 +3847,13 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - I broke a standing note today: pruned the shared test VM without asking. I read the memory index line and not the file. The file said to ask. Read the reference before the first destructive command on anything shared, not after.
 - The Dec 6 admin errors had their cause in the breadcrumbs all along: a 504 on the token refresh, and a queue warning every sixty seconds. The audit wrote "cause unconfirmed" with the confirmation forty lines up.
 
+## 2026-12-21 — The test that acted on the tick
+
+- My first theory was a stall. It fitted everything he said and I measured it before touching code. It was wrong, and the measurement took twenty minutes. The same twenty minutes told me where the queue moment sits, which the right answer needed.
+- The fault was in a call I read past twice. `part.stop(barLine)` reads as the safe, polite way to end a part. Its comment said what it excluded at the bar line. Nobody had asked what it did to the bar before.
+- The October note says looping Parts "were never affected". True of the fault it was written about. I nearly carried it over as a general clearance. A sentence that clears a component of one fault is not a statement about the component.
+- A headless clock that runs the scheduler at every quantum looks like the strictest possible test. It is the most lenient one for anything that depends on the time BETWEEN passes: there is none. The helper was built to catch a pass ending on a tick, and built out the gap by the same design.
+- The existing continuity test compared the handed-over band with an uninterrupted one, hit for hit. Exactly the right assertion. It only ever asked at one instant.
+- He said "between 3 and 4" as a guess. His own takes put the queue moment at 3.1–3.6 in the largest group. I should ask for the place earlier. A player hears where before anyone can say what.
+- I cannot show this is all of what he hears. One in six to ten is my estimate from where his takes put the moment and how wide the window is. I have said so. If it persists, WebKit's 30–60 ms stalls are the next thing to trace, and they would need a profiler I did not have.
+- The fix removes a call. Most of the audio fixes this month added a rule.

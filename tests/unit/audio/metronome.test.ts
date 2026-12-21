@@ -51,7 +51,8 @@ let noiseCount = 0;
 let membraneCount = 0;
 
 vi.mock('tone', () => ({
-	getTransport: () => ({ PPQ: 192, ticks: 0 }),
+	// A callback's time reads back as its tick, so a test names ticks directly.
+	getTransport: () => ({ PPQ: 192, ticks: 0, getTicksAtTime: (time: number) => time }),
 	Gain: class {
 		gain: { value: number };
 		connect = vi.fn();
@@ -134,7 +135,18 @@ describe('scheduleMetronome', () => {
 		metronome.continueMetronome([4, 4], 768);
 		expect(sequences).toHaveLength(1);
 		metronome.continueMetronome([6, 8], 1536);
-		expect(sequences[0].stoppedAt).toEqual(['1536i']);
+		// The outgoing click is never told to stop: on a running transport
+		// Tone's Sequence.stop drops the looping beat due between the
+		// scheduler's last pass and now (part-handoff.ts, 2026-12-21). It plays
+		// every beat before the new downbeat and none from it.
+		expect(sequences[0].stoppedAt).toEqual([]);
+		sequences[0].cb(1344, 3);
+		expect(triggered.map(t => t.synth)).toEqual(['ride', 'hihat']);
+		sequences[0].cb(1536, 0);
+		sequences[0].cb(1728, 1);
+		expect(triggered).toHaveLength(2);
+		sequences[1].cb(1536, 0);
+		expect(triggered.at(-1)?.synth).toBe('kick');
 		expect(sequences[0].disposed).toBe(false);
 		expect(sequences[1]).toMatchObject({ startedAt: ['1536i'], subdivision: '96i', events: [0, 1, 2, 3, 4, 5], loop: true });
 		metronome.continueMetronome([6, 8], 2112);

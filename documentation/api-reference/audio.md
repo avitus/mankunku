@@ -88,6 +88,32 @@ The cost of keying on the number is a transport **loop**. The loop wrap renumber
 
 ---
 
+## part-handoff.ts
+
+Ends a looping Part at a bar line still to come, on a running transport, without losing a hit.
+
+Tone's `part.stop(tick)` loses one (found 2026-12-21, as a stutter in the bar before an Ear Training call). Setting a stop makes every looping event of the Part rebuild its schedule from the transport's position at `now()`. The clock has delivered ticks only up to its last pass, which a browser runs every 25 ms and later when the page is busy. A hit due between that pass and `now()` is neither delivered nor rebuilt, so it is never played. A non-looping Part does not have the fault: its events are re-added at their own ticks.
+
+So a Part is never told to stop while the transport runs. Its callback is wrapped once, when the Part is made, and ending it is writing a tick:
+
+### `openEnd(): PartEnd`
+
+The end of a Part nobody has ended yet (`{ tick: Infinity }`).
+
+### `playBefore(transport, end, play)`
+
+Returns a Part or Sequence callback that calls `play` only for hits whose transport tick is before `end.tick`. With an open end it asks the transport nothing.
+
+### `endBefore(end: PartEnd, tick: number): void`
+
+Ends the Part at `tick`, or sooner if it already ends sooner. An end never moves later.
+
+The band's bass, comp and drum Parts share one `PartEnd` (`scheduleBackingTrack`, `prepareBackingSection`), and `retireBackingParts` ends them at the next phrase's downbeat. The metronome's kit Sequence has one of its own, ended by `continueMetronome` when the meter changes. An ended Part loops on in silence until its owner disposes it.
+
+Only Ear Training hands a looping band over mid-flight: Lick Practice and Tune Practice schedule non-looping Parts. `tests/unit/audio/part-handoff.test.ts` pins Tone's loss on the real clock, and `playback-backing-continuity.test.ts` queues a retry across each hit of the outgoing bar and compares the band with one left running.
+
+---
+
 ## playback.ts
 
 Phrase playback using Tone.js Transport plus either custom multi-sampled instruments or smplr SoundFont fallbacks.
