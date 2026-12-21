@@ -870,6 +870,7 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Scope.** Ear Training with the band on. Lick and Tune Practice use non-looping Parts, which Tone stops correctly.
 - **Tests.** `part-handoff.test.ts` (Tone's drop pinned on the real clock), `playback-backing-continuity.test.ts` (retry queued across each hit of the outgoing bar). `headless-tone` has `idle()`: clock time with no scheduler pass.
 - **Ruled out, Chromium.** Main-thread stalls. `ear-training-schedule-lateness.diagnostic.ts` measures them.
-- **Open.** Estimated one handoff in six to ten; he said "frequently". WebKit stalls 30–60 ms many times a bar, untraced.
+- **Open.** Estimated one handoff in six to ten; he said "frequently".
+- **WebKit stalls: the sandbox.** Traced the same day. No page callback in them, a worker's timer stalled too, container `cpu.stat` 253 throttled periods of 1529 (Chromium 11). Two CPUs and software painting. The diagnostic reports `cpuHeldBack`; read it before any WebKit stall. Nothing measured says anything about Safari on his machine.
 - **Lesson.** A real-clock test that acts straight after `run()` acts on a scheduler pass. Faults that live between passes need `idle()`.
 

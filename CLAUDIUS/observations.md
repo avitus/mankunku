@@ -3857,3 +3857,12 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - He said "between 3 and 4" as a guess. His own takes put the queue moment at 3.1–3.6 in the largest group. I should ask for the place earlier. A player hears where before anyone can say what.
 - I cannot show this is all of what he hears. One in six to ten is my estimate from where his takes put the moment and how wide the window is. I have said so. If it persists, WebKit's 30–60 ms stalls are the next thing to trace, and they would need a profiler I did not have.
 - The fix removes a call. Most of the audio fixes this month added a rule.
+
+## 2026-12-21 — A stall with nothing in it
+
+- I reported the WebKit stalls as a possible second cause an hour before I knew what they were. I marked them untraced, which was true. I also wrote that they "would have widened the window" under the old code, which treated them as the page's. They were the container's.
+- The question that settled it was whether anything else stood still at the same time. A worker's timer did. I should ask that before asking what the page was doing.
+- The census cost forty lines and works where there is no profiler. I had assumed attribution needed one.
+- Every e2e timing figure from WebKit in this project was taken under the same two-CPU cap. The December notes on WebKit takes being three times slower, and on which specs stall, may hold some of this. I have not gone back through them.
+- I cannot measure his Safari. If the stutter survives the handoff fix, the honest next step is a readout he runs in his own browser, not another sandbox run.
+

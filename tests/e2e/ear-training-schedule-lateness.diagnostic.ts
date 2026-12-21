@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
@@ -17,12 +18,31 @@ import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
  * them (the diagnostics build carries source maps). The metronome's kick is
  * an oscillator, so its starts give the downbeats.
  *
+ * The census works on every engine: each timer, animation-frame, event and
+ * message callback is wrapped and logged, a stall is put down to the callbacks
+ * that began in it, and a timer in a worker says whether the machine, and not
+ * the page's thread, was what stood still.
+ *
  * The profile is Chromium's (CDP); the stalls and late sounds are read on any
  * engine. The sandbox is not the player's machine: the place of a stall in
  * the bar and what runs in it are the findings, its length is not.
  */
 
 const RUN_SECONDS = 150;
+
+/**
+ * How often, and for how long in all, the kernel held this container's
+ * processes back for using up its CPU allowance (cgroup v2 `cpu.stat`). The
+ * sandbox runs with two CPUs; a browser that paints in software can spend
+ * more than that in a burst, and every thread of every process then stands
+ * still until the next 100 ms period. Null where the file is not there.
+ */
+async function cpuThrottling(): Promise<{ periods: number; throttled: number; throttledMs: number } | null> {
+	const text = await readFile('/sys/fs/cgroup/cpu.stat', 'utf8').catch(() => null);
+	if (!text) return null;
+	const field = (name: string): number => Number(new RegExp(`^${name} (\\d+)`, 'm').exec(text)?.[1] ?? Number.NaN);
+	return { periods: field('nr_periods'), throttled: field('nr_throttled'), throttledMs: Math.round(field('throttled_usec') / 1000) };
+}
 
 interface CallFrame { functionName: string; url: string; lineNumber: number; columnNumber: number }
 interface ProfileNode { id: number; callFrame: CallFrame; children?: number[] }
@@ -61,8 +81,82 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 			};
 			patch(window.AudioBufferSourceNode as never, 0);
 			patch(window.OscillatorNode as never, 1);
+			// ── Callback census: what the page ran, on any engine ──────
+			// Every timer, animation-frame, event and message callback is logged
+			// with its start and its own length. A stall is then put down to the
+			// callbacks that began in it; time they do not account for is their
+			// promise continuations, or the browser's own work.
+			const nativeInterval = window.setInterval.bind(window);
+			const census = { labels: [] as string[], calls: [] as number[][] };
+			Object.assign(window, { __census: census });
+			const labelIds = new Map<string, number>();
+			/** A callback's identity: what it was registered as, its name, the start of its source. */
+			const labelOf = (kind: string, fn: (...args: never[]) => unknown): number => {
+				const label = `${kind}|${fn.name}|${String(fn).slice(0, 160)}`;
+				if (!labelIds.has(label)) { labelIds.set(label, census.labels.length); census.labels.push(label); }
+				return labelIds.get(label)!;
+			};
+			const wrapped = new WeakMap<object, Map<string, unknown>>();
+			/** The same callback, logging each run; one wrapper per callback and kind so removal still finds it. */
+			const timed = <F>(kind: string, fn: F): F => {
+				if (typeof fn !== 'function') return fn;
+				const byKind = wrapped.get(fn) ?? new Map<string, unknown>();
+				wrapped.set(fn, byKind);
+				if (!byKind.has(kind)) {
+					const id = labelOf(kind, fn as never);
+					byKind.set(kind, function (this: unknown, ...args: unknown[]) {
+						const began = performance.now();
+						try { return (fn as (...a: unknown[]) => unknown).apply(this, args); }
+						finally { census.calls.push([id, began, performance.now() - began]); }
+					});
+				}
+				return byKind.get(kind) as F;
+			};
+			const raf = window.requestAnimationFrame.bind(window);
+			window.requestAnimationFrame = (callback) => raf(timed('frame', callback));
+			const timeout = window.setTimeout.bind(window);
+			window.setTimeout = ((callback: TimerHandler, ...rest: unknown[]) =>
+				timeout(timed('timeout', callback), ...(rest as []))) as typeof window.setTimeout;
+			window.setInterval = ((callback: TimerHandler, ...rest: unknown[]) =>
+				nativeInterval(timed('interval', callback), ...(rest as []))) as typeof window.setInterval;
+			const add = EventTarget.prototype.addEventListener;
+			const remove = EventTarget.prototype.removeEventListener;
+			EventTarget.prototype.addEventListener = function (type, listener, options) {
+				return add.call(this, type, timed(`on ${type}`, listener), options);
+			};
+			EventTarget.prototype.removeEventListener = function (type, listener, options) {
+				return remove.call(this, type, timed(`on ${type}`, listener), options);
+			};
+			// Tone's clock and the audio worklets speak through `onmessage`.
+			for (const [name, proto] of [['worker', window.Worker?.prototype], ['port', window.MessagePort?.prototype]] as const) {
+				const slot = proto && Object.getOwnPropertyDescriptor(proto, 'onmessage');
+				if (!proto || !slot?.set) continue;
+				Object.defineProperty(proto, 'onmessage', {
+					...slot,
+					set(handler) { slot.set!.call(this, timed(`${name} message`, handler)); }
+				});
+			}
+			// A worker's own timer: if IT stalls, the machine was short of CPU or
+			// the engine held timers back, and the page's thread is not to blame.
+			const heartbeat = new Worker(URL.createObjectURL(new Blob([`
+				let last = performance.now(); const gaps = [];
+				setInterval(() => {
+					const now = performance.now();
+					if (now - last > 25) gaps.push([performance.timeOrigin + last, performance.timeOrigin + now]);
+					last = now;
+				}, 5);
+				onmessage = () => postMessage(gaps);
+			`], { type: 'text/javascript' })));
+			Object.assign(window, {
+				__workerGaps: () => new Promise<number[][]>((resolve) => {
+					add.call(heartbeat, 'message', ((event: MessageEvent<number[][]>) =>
+						resolve(event.data.map(([from, to]) => [from - performance.timeOrigin, to - performance.timeOrigin]))) as EventListener);
+					heartbeat.postMessage(0);
+				})
+			});
+
 			let last = performance.now();
-			setInterval(() => {
+			nativeInterval(() => {
 				const now = performance.now();
 				if (now - last > 25) log.gaps.push([last, now]);
 				last = now;
@@ -76,18 +170,32 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 			});
 		});
 
+		// The scripts the page loaded: a census label is the start of a callback's
+		// source, and finding it in a script places it in a source file.
+		const scripts = new Set<string>();
+		page.on('response', (response) => { if (/\.js(\?|$)/.test(response.url())) scripts.add(response.url()); });
 		await page.goto('/ear-training', { waitUntil: 'networkidle' });
 		const cdp = profiled ? await page.context().newCDPSession(page) : null;
 		await cdp?.send('Profiler.enable');
 		await cdp?.send('Profiler.setSamplingInterval', { interval: 500 });
 		await cdp?.send('Profiler.start');
 		const markerPerf = await page.evaluate(() => (window as unknown as { __syncMarker: () => number }).__syncMarker());
+		const throttlingBefore = await cpuThrottling();
 		await page.locator('[data-tour="play-button"]').click();
 		await page.waitForTimeout(RUN_SECONDS * 1000);
+		const throttlingAfter = await cpuThrottling();
+		/** Over the run: periods in which the container was held back, and for how long. */
+		const cpuHeldBack = throttlingBefore && throttlingAfter && {
+			periods: throttlingAfter.periods - throttlingBefore.periods,
+			throttled: throttlingAfter.throttled - throttlingBefore.throttled,
+			throttledMs: throttlingAfter.throttledMs - throttlingBefore.throttledMs
+		};
 		const profile: Profile = cdp
 			? ((await cdp.send('Profiler.stop')) as unknown as { profile: Profile }).profile
 			: { nodes: [], startTime: 0 };
 		const log = await page.evaluate(() => (window as unknown as { __sched: { starts: number[][]; gaps: number[][] } }).__sched);
+		const census = await page.evaluate(() => (window as unknown as { __census: { labels: string[]; calls: number[][] } }).__census);
+		const workerGaps = await page.evaluate(() => (window as unknown as { __workerGaps: () => Promise<number[][]> }).__workerGaps());
 
 		// ── Clocks ──────────────────────────────────────────────────
 		// Starts on the app's context carry a future time; the mock microphone's
@@ -156,6 +264,78 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 			});
 		}
 
+		// ── The census: each stall put down to the callbacks that began in it ──
+		const sources = new Map<string, string>();
+		for (const url of scripts) {
+			const response = await page.request.get(url).catch(() => null);
+			if (response?.ok()) sources.set(url, await response.text());
+		}
+		/** Where a callback's source text sits: `kind name @ file:line`. */
+		const placeLabel = async (raw: string): Promise<string> => {
+			const [kind, name, ...rest] = raw.split('|');
+			const text = rest.join('|');
+			if (text.length > 12 && !text.includes('[native code]')) {
+				for (const [url, source] of sources) {
+					const at = source.indexOf(text);
+					if (at < 0) continue;
+					const before = source.slice(0, at).split('\n');
+					const map = await mapFor(url);
+					const original = map && originalPositionFor(map, { line: before.length, column: before[before.length - 1].length });
+					if (original?.source) return `${kind} ${name || original.name || ''} @ ${original.source.replace(/^.*\/(src|node_modules)\//, '$1/')}:${original.line}`;
+					return `${kind} ${name} @ ${url.replace(/^.*\//, '')}`;
+				}
+			}
+			return `${kind} ${name} ${text.slice(0, 50).replace(/\s+/g, ' ')}`;
+		};
+		const calls = census.calls.slice().sort((a, b) => a[1] - b[1]);
+		const blame = new Map<number, { stalls: number; ms: number; longest: number }>();
+		let unaccounted = 0;
+		let stalledMs = 0;
+		const samples_: { ms: number; beat: number; ran: string[]; unaccountedMs: number }[] = [];
+		for (const [from, to] of log.gaps) {
+			// A callback that began before the stall and ran into it counts too.
+			const during = calls.filter(([, began, length]) => began < to && began + length > from - 1 && began > from - 200);
+			const own = during.reduce((sum, [, began, length]) => sum + Math.max(0, Math.min(to, began + length) - Math.max(from, began)), 0);
+			stalledMs += to - from;
+			unaccounted += Math.max(0, to - from - own);
+			const worst = during.slice().sort((a, b) => b[2] - a[2])[0];
+			if (worst) {
+				const entry = blame.get(worst[0]) ?? { stalls: 0, ms: 0, longest: 0 };
+				entry.stalls++; entry.ms += worst[2]; entry.longest = Math.max(entry.longest, worst[2]);
+				blame.set(worst[0], entry);
+			}
+			if (samples_.length < 12 && perfToAudio(from) > firstKick + BAR) {
+				samples_.push({
+					ms: Math.round(to - from), beat: beatAt(perfToAudio(from)), unaccountedMs: Math.round(Math.max(0, to - from - own)),
+					ran: await Promise.all(during.filter(([, , length]) => length >= 3).sort((a, b) => b[2] - a[2]).slice(0, 4)
+						.map(async ([id, , length]) => `${Math.round(length)} ms ${await placeLabel(census.labels[id])}`))
+				});
+			}
+		}
+		// Every callback by the time it took in all, stalled or not.
+		const totals = new Map<number, { runs: number; ms: number; longest: number; over16: number }>();
+		for (const [id, , length] of calls) {
+			const entry = totals.get(id) ?? { runs: 0, ms: 0, longest: 0, over16: 0 };
+			entry.runs++; entry.ms += length; entry.longest = Math.max(entry.longest, length);
+			if (length > 16) entry.over16++;
+			totals.set(id, entry);
+		}
+		const loopGaps = log.gaps.filter(([from]) => perfToAudio(from) > firstKick + BAR);
+		const censusReport = {
+			stalls: log.gaps.length, stalledMs: Math.round(stalledMs), unaccountedMs: Math.round(unaccounted),
+			stallsInLoop: loopGaps.length, longestInLoop: Math.round(Math.max(0, ...loopGaps.map(([from, to]) => to - from))),
+			workerStalls: workerGaps.length, workerLongest: Math.round(Math.max(0, ...workerGaps.map(([from, to]) => to - from))),
+			// How many of the page's stalls a worker's timer stalled through as well.
+			stallsSharedWithWorker: log.gaps.filter(([from, to]) => workerGaps.some(([a, b]) => a < to && b > from)).length,
+			cpuHeldBack,
+			blamed: await Promise.all([...blame].sort((a, b) => b[1].stalls - a[1].stalls).slice(0, 8).map(async ([id, entry]) =>
+				`${entry.stalls} stalls, longest ${Math.round(entry.longest)} ms: ${await placeLabel(census.labels[id])}`)),
+			busiest: await Promise.all([...totals].sort((a, b) => b[1].ms - a[1].ms).slice(0, 10).map(async ([id, entry]) =>
+				`${Math.round(entry.ms)} ms in ${entry.runs} runs, ${entry.over16} over 16 ms, longest ${Math.round(entry.longest)}: ${await placeLabel(census.labels[id])}`)),
+			samples: samples_
+		};
+		console.log(`schedule census (${browserName}, backing ${backing ? 'on' : 'off'}, ${TEMPO}): ${JSON.stringify(censusReport, null, 1)}`);
+
 		// ── Sounds handed over late ────────────────────────────────
 		const late = starts.filter(([, when, now]) => when < now).map(([kind, when, now]) => ({
 			kind: kind === 1 ? 'oscillator' : 'buffer', lateMs: Math.round((now - when) * 1000), bar: barAt(when), beat: beatAt(when)
@@ -167,7 +347,7 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 				min: Math.round(margins[0] * 1000), p1: Math.round(margins[Math.floor(margins.length * 0.01)] * 1000),
 				median: Math.round(margins[Math.floor(margins.length / 2)] * 1000)
 			},
-			late, stalls: stalls.sort((a, b) => a.audio - b.audio)
+			late, stalls: profiled ? stalls.sort((a, b) => a.audio - b.audio) : stalls.length
 		};
 		console.log(`schedule lateness (${browserName}, backing ${backing ? 'on' : 'off'}, ${TEMPO}): ${JSON.stringify(summary)}`);
 		// Sounds started in each bar. The band loops between calls, so a bar

@@ -7206,3 +7206,18 @@ Andy: frequent stutter in the count-in, mostly in Ear Training. Then: "I think i
 - **WebKit.** Stalls of 30–60 ms many times a bar (Chromium rarely 40). Not traced: no profiler there. Under the old code they widened the window.
 - **Sandbox pre-run showed no loss.** The mock microphone answers at once, so the queue moment sits at one fixed place in the bar, and it was not on a hit. Thirty handoffs, none lost. The real-clock test is the proof, not the page.
 - **Slip.** `WeakMap.size` does not exist; the diagnostic's per-sound identity was NaN for a whole run. Counted per bar instead.
+
+## 2026-12-21 — The WebKit stalls were the sandbox
+
+Andy: "Trace them now."
+
+- **No profiler on WebKit.** Built a census instead: every timer, frame, event and message callback wrapped and logged; a stall put down to what began in it. Labels placed in source by finding the callback's text in the served chunk.
+- **Checked it on Chromium first.** It names the same callbacks the CPU profile does.
+- **WebKit.** 127 stalls, 7.45 s. No page callback running in 7.17 s of it.
+- **A second thread.** A worker's own 5 ms timer stalled through 91 of them. Not the page's thread, then.
+- **The kernel's count.** Container `cpu.stat` over the run: WebKit held back in 253 of 1529 periods, 18.8 s. Chromium 11, 0.8 s.
+- **So.** Two CPUs, software painting, quota spent, every thread held to the next period. The sandbox's stalls.
+- **The app in WebKit.** Pitch detector 1.6 ms a frame, 12.9 s of 150. Next is Tone's clock at 1.3 s. Nothing else over 0.2 s.
+- **What this does not say.** Anything about Safari on his machine. No test here can.
+- **Left alone.** The detector runs every frame, call included, when nobody is listening. A tenth of the thread. Not a stall.
+
