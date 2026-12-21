@@ -7,6 +7,29 @@
  * `$effect`.
  */
 
+import { seededShuffle } from '$lib/util/seeded-shuffle';
+
+export interface RunShuffle {
+	seed: number;
+	previousOpener: string | null;
+	previousLast: string | null;
+}
+
+/**
+ * Keep one shuffle for the run, including reactive pool updates. Start on
+ * something other than the previous opener and the lick we paused on when
+ * possible. With only two choices, prefer a different opening sequence.
+ */
+export function orderEarTrainingLicks<T extends { id: string }>(
+	licks: readonly T[], { seed, previousOpener, previousLast }: RunShuffle
+): T[] {
+	const order = seededShuffle(licks, seed);
+	let first = order.findIndex(lick => lick.id !== previousOpener && lick.id !== previousLast);
+	if (first < 0) first = order.findIndex(lick => lick.id !== previousOpener);
+	if (first > 0) [order[0], order[first]] = [order[first], order[0]];
+	return order;
+}
+
 /** What the loop should do after an attempt is scored. */
 export interface NextDecision {
 	action: 'advance' | 'retry' | 'stop';

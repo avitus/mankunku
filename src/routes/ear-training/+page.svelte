@@ -18,7 +18,8 @@
 	import { buildCaptureTiming, snapshotArmTiming, type ArmTiming } from '$lib/audio/capture-timing';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { session } from '$lib/state/session.svelte';
-	import { decideNext, resolveBoundPhrase } from '$lib/state/ear-training-flow';
+	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, type RunShuffle } from '$lib/state/ear-training-flow';
+	import { nsKey } from '$lib/persistence/namespace';
 	import { progress, recordAttempt, updateSessionScore, getUnlockContext } from '$lib/state/progress.svelte';
 	import { runScorePipeline } from '$lib/scoring/score-pipeline';
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
@@ -29,8 +30,7 @@
 	import { startListeningTimer } from '$lib/audio/listening-timer';
 	import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 	import { filterBleed } from '$lib/audio/bleed-filter';
-	import { getTodaysTonality, isTonalityUnlocked, dateHash, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
-	import { seededShuffle } from '$lib/util/seeded-shuffle';
+	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
 	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
@@ -57,12 +57,9 @@
 	let pitchModule: typeof import('$lib/audio/pitch-detector') | null = null;
 	let onsetModule: typeof import('$lib/audio/onset-detector') | null = null;
 
-	// Pin daily tonality and shuffle seed at page load so mid-session changes don't shift order
+	// Pin the daily tonality at page load. Each Start gets its own lick order.
 	const sessionUnlockCtx = getUnlockContext();
 	const sessionDailyTonality = getTodaysTonality(sessionUnlockCtx);
-	const sessionShuffleSeed = dateHash(
-		`${new Date().toISOString().slice(0, 10)}:${sessionDailyTonality.key}:${sessionDailyTonality.scaleType}`
-	);
 
 	// Clear stale overrides that reference locked content (e.g. after a reset)
 	// Uses localStorage-only save here — this is one-time init cleanup, cloud sync
@@ -95,7 +92,10 @@
 	const scaleNoteCount = $derived(
 		getScale(scaleId)?.intervals.length ?? 7
 	);
-	const shuffledLicks = $derived(seededShuffle(filteredLicks, sessionShuffleSeed));
+	let runShuffle = $state.raw<RunShuffle | null>(null);
+	let openerId: string | null = null;
+	let lastPlayedId: string | null = null;
+	const shuffledLicks = $derived(runShuffle ? orderEarTrainingLicks(filteredLicks, runShuffle) : filteredLicks);
 	const allLicks = $derived(shuffledLicks.map(lick =>
 		transposeEarTrainingLick(lick, activeTonality.key, activeTonality.scaleType, instrument.concertRangeLow, getEffectiveHighestNote(), instrument.transpositionSemitones)
 	));
@@ -475,6 +475,28 @@
 		};
 	}
 
+	/** Remember only the opening catalog id across visits in this tab. */
+	function startLickOrder() {
+		const key = 'mankunku:' + nsKey('ear-training-opener');
+		try {
+			openerId ??= sessionStorage.getItem(key);
+		} catch { /* In-memory history still works when storage is blocked. */ }
+		runShuffle = {
+			seed: Math.floor(Math.random() * 0x100000000),
+			previousOpener: openerId,
+			previousLast: lastPlayedId
+		};
+		phraseIndex = 0;
+		// Bind synchronously: playPhrase runs before the idle binding effect.
+		session.phrase = allLicks[0] ?? null;
+		openerId = lastPlayedId = shuffledLicks[0]?.id ?? null;
+		if (openerId) {
+			try {
+				sessionStorage.setItem(key, openerId);
+			} catch { /* Best effort across reloads. */ }
+		}
+	}
+
 	/** Start a practice run with fresh tuning evidence and exclusive audio setup. */
 	async function handlePlay() {
 		if (starting) return;
@@ -518,6 +540,11 @@
 			// Apply master volume (audio context is now initialized)
 			setMasterVolume(settings.masterVolume);
 
+			startLickOrder();
+			if (!session.phrase) {
+				session.engineState = 'ready';
+				return;
+			}
 			session.engineState = 'playing';
 			const hasMic = session.micPermission === 'granted';
 			// resolveAtMelodyEnd: open the listening window 1 beat after the
@@ -1081,6 +1108,7 @@
 		}
 		phraseIndex = (phraseIndex + 1) % allLicks.length;
 		session.phrase = allLicks[phraseIndex];
+		lastPlayedId = shuffledLicks[phraseIndex].id;
 		session.lastScore = null;
 	}
 </script>

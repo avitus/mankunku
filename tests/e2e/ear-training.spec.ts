@@ -29,6 +29,37 @@ for (const level of [0, 1]) test(`ear-training: Altered at level ${level} respec
 	}
 });
 
+test('ear-training: restarting changes the opening lick, including after reload', async ({ page, browserName }) => {
+	test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+		'Headless Linux Firefox needs an audio output device to start practice');
+	test.setTimeout(60_000);
+	await seedStorage(page, {
+		settings: { ...SETTINGS_ONBOARDED, backingTrackEnabled: true, tonalityOverride: { key: 'C', scaleType: 'major-pentatonic' } },
+		'tour-state': TOUR_DISMISSED
+	});
+	await installAudioMock(page);
+	await stubCdnInstrumentSamples(page);
+	await page.goto('/ear-training', { waitUntil: 'networkidle' });
+
+	// Read what the band was actually scheduled to play, before any scoring or level change.
+	const log = () => page.evaluate((): { phraseId: string }[] =>
+		JSON.parse(sessionStorage.getItem('backing-track-log') ?? '[]'));
+	const startAndPause = async () => {
+		const count = (await log()).length;
+		await page.getByRole('button', { name: 'Start practice' }).click();
+		await expect.poll(async () => (await log()).length, { timeout: 20_000 }).toBeGreaterThan(count);
+		const { phraseId } = (await log())[0];
+		await page.getByRole('button', { name: 'Pause practice' }).click();
+		await expect(page.getByRole('button', { name: 'Start practice' })).toBeEnabled();
+		return phraseId;
+	};
+	const first = await startAndPause();
+	const second = await startAndPause();
+	expect(second).not.toBe(first);
+	await page.reload({ waitUntil: 'networkidle' });
+	expect(await startAndPause()).not.toBe(second);
+});
+
 /**
  * Regression: clicking the start button twice in quick succession used to
  * start two simultaneous practice sessions because handlePlay() awaits
