@@ -2,6 +2,21 @@
 // Keep cues attached to the loaded recipe. A fresh arc can choose different notes.
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
+
+/** S48 landmarks follow the performed form, including repeated sections. */
+export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean): ListeningCue[] {
+ const result:ListeningCue[]=[];
+ for (const {context:c,barNumber:n} of bars) {
+  if (c.isFinalBar) result.push(cue(n,'Final bar'));
+  else if (c.isChorusFirstBar) {
+   const entry=c.role==='solo' ? 'Solo begins' : c.chorusIndex ? 'Head returns' : 'Opening head';
+   result.push(cue(n,phrased && c.role==='head' && c.chorusIndex ? 'Cymbal on one' : entry));
+  } else if (c.isSectionFinalBar && (c.barsInSection>=4 || c.isChorusFinalBar)) {
+   result.push(cue(n,!phrased ? 'End of phrase' : c.isChorusFinalBar || c.role==='solo' ? 'Snare on three' : 'Two rim taps'));
+  } else if (c.isSectionFirstBar && c.barsInSection>=4) result.push(cue(n,'New section'));
+ }
+ return result;
+}
 export const listeningGuides = {
  // The piano answers the sax in the bar after a phrase ends, and stays light under the one busy line.
  'keys-answer': [cue(39, 'Sax ends on A♭'), cue(40, 'Piano answers'), cue(53, 'Sax ends on A'), cue(54, 'Piano answers'), cue(61, 'Sax ends on D'), cue(62, 'Piano answers'),

@@ -1,7 +1,7 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { GUIDE_MIXES, type GuideMix } from '$lib/musicality/guide-monitor';
- import { latestListeningGuide, listeningGuides, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { latestListeningGuide, listeningGuides, waltzCues, type ListeningExample } from '$lib/musicality/listening-cues';
  import { FOUR_NOTE_EXCHANGE, bluesCallNotes, EXCHANGE_TEMPO, EXCHANGE_SWING, type CallVersion } from '$lib/musicality/blues-call';
  import { mixAudio } from '$lib/audio/media-playback';
  import { midiToNoteName } from '$lib/music/intervals';
@@ -21,7 +21,7 @@
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
- import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
+ import { listeningRelease } from '$lib/musicality/release';
  import { createListeningFeedback, readListeningFeedback, saveListeningFeedback, serializeListeningFeedback, type ListeningFeedback } from '$lib/musicality/listening-feedback';
  import { page } from '$app/state';
  import { goto } from '$app/navigation';
@@ -60,6 +60,7 @@
  let solos = $state(preview ? 1 : 2);
  let playHeads = $state(!!preview);
  let rollingWaltz = $state(!!preview);
+ let phrasing = $state(!!preview);
  let saxGain = $state(1);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
@@ -280,6 +281,9 @@
  const waltz = $derived(shownSession ? shownSession.phrase.timeSignature[0] === 3
   : selectedMeter?.[0] === 3 && selectedMeter[1] === 4);
  const hasHeads = $derived(waltz && shownSession?.phrase.notes.some(note => note.pitch !== null));
+ const waltzMode = $derived(waltz && rollingWaltz ? (phrasing ? 'phrased' as const : true as const) : undefined);
+ const release = $derived(listeningRelease(waltzMode));
+ const releaseLabel = $derived(release.version + (waltzMode==='phrased' ? ' preview' : ''));
  const withHeads = $derived(hasHeads && playHeads);
  // The fader belongs to a sounding virtual part. Leave it in place through
  // rests within a melody pass, including while muted, but never in a trio pass.
@@ -306,6 +310,7 @@
  const selectedReviewBar = $derived(!detailed && !waltz ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived.by(() => {
+  if (waltz && shownSession && rollingWaltz) return waltzCues(shownSession.bars,phrasing);
   if (!selectedExample || (exchangeGuide && micTake)) return [];
   const marked = listeningGuides[selectedExample];
   if (!followGuide || bandListens) return marked;
@@ -364,6 +369,7 @@
    solos = 1;
    playHeads = true;
    rollingWaltz = true;
+   phrasing = true;
    clearTake();
    return;
   }
@@ -376,7 +382,7 @@
   if (!detailed && tuneId === FLY_LISTENING_BAND.id) { loadReleaseExample('keys-answer'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
-  if (selectedMeter?.[0] === 3) { rollingWaltz = false; playHeads = false; }
+  if (selectedMeter?.[0] === 3) { rollingWaltz = false; playHeads = false; phrasing = false; }
   key=source?.key && PITCH_CLASSES.includes(source.key) ? source.key : 'C';
   clearTake();
  }
@@ -428,7 +434,7 @@
    : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : keysGuide ? KEYS_ANSWER_RECIPE.swing : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
   await player.start({ ...solo, ...('syntheticSax' in solo && solo.syntheticSax ? {saxGain} : {}),
-   ...(waltz && rollingWaltz ? {rollingWaltz:true as const} : {}), ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
+   ...(waltzMode ? {rollingWaltz:waltzMode} : {}), ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
    phrase: captured.phrase, style: waltz ? 'swing' : style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) },
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) }, guideMix);
@@ -624,9 +630,13 @@
 {/snippet}
 {#snippet waltzPanel()}
  <section class="waltz" data-testid="listening-waltz">
-  <strong id="players-title">Swing · 3/4 · Basic trio</strong>
-  <label class="head-melody"><input type="checkbox" data-testid="waltz-rolling" bind:checked={rollingWaltz} onchange={clearTake} disabled={busy} /> Rolling playback</label>
-  <p>{rollingWaltz ? 'Phase 2 · One bar at a time. Listen for a steady pulse across the section changes.' : 'Phase 1 · The trio prepares the whole take before playing.'}</p>
+  <strong id="players-title">Swing · 3/4 · {phrasing ? 'Jazz waltz' : 'Basic trio'}</strong>
+  <div>
+   <label class="head-melody"><input type="checkbox" data-testid="waltz-phrasing" checked={phrasing}
+    onchange={e=>{ phrasing=e.currentTarget.checked; if(phrasing) rollingWaltz=true; clearTake(); }} disabled={busy} /> Phrase-aware trio</label>
+   <label class="head-melody"><input type="checkbox" data-testid="waltz-rolling" checked={rollingWaltz}
+    onchange={e=>{ rollingWaltz=e.currentTarget.checked; if(!rollingWaltz) phrasing=false; clearTake(); }} disabled={busy} /> Rolling playback</label>
+  </div>
   {#if !detailed}
    <div class="waltz-controls">
     <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" bind:value={tempo} onchange={clearTake} disabled={busy}/></label>
@@ -638,6 +648,7 @@
   {/if}
   {#if shownSession}
    <div class="waltz-location" data-testid="waltz-position" data-bar-index={displayBarIndex ?? ''}>
+    {#if !detailed && nextCue}<p data-testid="waltz-cue">Bar {nextCue.first} · {nextCue.note}</p>{/if}
     {#if bar}{passName(bar.context.chorusIndex)} · Bar {bar.barNumber} of {shownSession.bars.length}
     {:else}{snapshot.status === 'loading' ? 'Loading the band…' : shownSession.bars.length + ' bars'}{/if}
     <div class="beat-indicator" aria-hidden="true">
@@ -656,7 +667,7 @@
  {#key selectedExample}<DrumSpaceTrial timing={selectedExample === 'rhythm-reply'} {snapshot} {play} stop={() => player.stop()} save={saveTrial} />{/key}
 {/snippet}
 {#if !detailed || blindTrial || variedGuide || exchangeGuide}
- <ListeningDesk preview={previewOption} {shownSession} {tuneId} {shownBookEntries} {changeTune}
+ <ListeningDesk {releaseLabel} preview={previewOption} {shownSession} {tuneId} {shownBookEntries} {changeTune}
   guideLoaded={selectedExample === latestListeningGuide} loadGuide={() => loadReleaseExample(latestListeningGuide)}
   basicPanel={waltz ? waltzPanel : undefined}
   guidePanel={variedGuide ? variationPanel : followGuide ? followPanel : markGuide ? marksPanel : undefined} trialPanel={blindTrial ? trialPanel : undefined}
@@ -666,7 +677,7 @@
   {keyboardLabel} {sax} {monitorMix} {changeMix} />
  {#if exchangeGuide || followGuide || markGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
-<header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
+<header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{releaseLabel} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{release.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
  {#if previewOption}<optgroup label="Local preview"><option value={previewOption.id}>{previewOption.title}</option></optgroup>{/if}
  <optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup><optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>{#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{takeSource?.id===tune.id ? takeSource.title : tune.title}</option>{/each}</optgroup>{/if}</select></label></header>
 
@@ -684,7 +695,7 @@
  <label>Key<select data-testid="listening-key" bind:value={key} onchange={clearTake} disabled={busy}>{#each PITCH_CLASSES as pitch}<option value={pitch}>{pitch.replace('b','♭').replace('#','♯')}</option>{/each}</select></label>
  <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" step="1" bind:value={tempo} onchange={clearTake} disabled={busy} /></label>
  <label>Solo choruses<select data-testid="listening-choruses" bind:value={solos} onchange={clearTake} disabled={busy}>{#each [1,2,3,4] as count}<option value={count} disabled={!!scenario && count > scenario.maxSolos}>{count}</option>{/each}</select></label>
-</section><div class="arrangement-row"><span class="engine-caption">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span><button class="release-example" data-testid="listening-three-over-four" onclick={() => loadReleaseExample('three-over-four')} disabled={busy}>Load 0.41 Straight listening guide ↗</button></div>
+</section><div class="arrangement-row"><span class="engine-caption">Musicality {releaseLabel}</span><button class="release-example" data-testid="listening-three-over-four" onclick={() => loadReleaseExample('three-over-four')} disabled={busy}>Load 0.41 Straight listening guide ↗</button></div>
    {#if followGuide}{@render guideMonitor()}{/if}
    <div class="mobile-cue">{@render cueCard()}</div>
    {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} />{/if}
@@ -773,7 +784,7 @@
 
  </section>
 </div>
-<footer><span>Musicality {CURRENT_MUSICALITY_RELEASE.version} · Listening review pending</span><a href="/docs/architecture/musicality">Architecture & roadmap ↗</a></footer>
+<footer><span>Musicality {releaseLabel} · Listening review pending</span><a href="/docs/architecture/musicality">Architecture & roadmap ↗</a></footer>
 
 {/if}
 

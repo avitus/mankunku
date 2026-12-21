@@ -120,7 +120,14 @@ test('keeps the current curated catalog within the unchanged full-tune listening
  await page.goto('/musicality?view=studio');
  const picker = page.getByTestId('listening-tune');
  await expect(picker.locator('optgroup[label="Built-in"] option')).toHaveText(['Mankunku Blues', 'Rhythm Changes']);
- await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(['Fly Me to the Moon', 'All the Things You Are']);
+ await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText([
+  'Fly Me to the Moon · The piano answers the sax', 'Fly Me to the Moon · The solo the piano answers',
+  'Rhythm Changes · The drummer sets up the sax', 'Rhythm Changes · Setting up the soloist',
+  'Mankunku Blues · The band follows the sax', 'Mankunku Blues · Following the soloist',
+  'Mankunku Blues · Four-note exchange', 'Fly Me to the Moon · Varied snare replies',
+  'Rhythm Changes · Snare reply', 'Mankunku Blues · Drum response', 'Synthetic sax solo',
+  'Fly Me to the Moon', 'All the Things You Are'
+ ]);
  await picker.selectOption('ls-rhythm-changes');
  await expect(page.locator('.transport')).toContainText('128 bars');
  for (const solos of ['3', '4']) {

@@ -21,6 +21,21 @@ Under S35, S41 and S44–47, **Rolling playback** schedules the same trio one pe
 
 The transport reads three quarter notes per bar. At 192 ticks per quarter the first tick of performed bar 5 is 2304 and the end of the 72-bar performance is 41472. A committed bar can still be ahead of the listener. Only reached bars are available for review. S48 phrase development remains Phase 3.
 
+## Phase 3 · Hear the shape of a phrase
+
+**Musicality 0.49.0 preview · S48 phrase awareness, S35 and S44–47.** Choose a Swing chart in 3/4. **Phrase-aware trio** turns on rolling playback. Uncheck just the phrase option for the **0.48.0** reference on the same clock. The local preview starts with both options enabled. Saved waltzes still start with the basic trio. Save notes before switching takes.
+
+Listen to the same changes on three passes. At 96 BPM with one solo chorus, the 24-bar local example gives these performed landmarks.
+
+| Bars | What to listen for |
+| --- | --- |
+| 1, 25 and 49 | The bass holds through beat two, walks on all three beats under the solo, then returns to the opening pulse. The keyboard holds a long chord on the heads and answers on the swung “and” of two in 25. |
+| 8–9 and 16–17 | The keyboard leaves space at the end of the section. Two rim taps lead into the next downbeat. Keep counting three under the ride. |
+| 24–25 and 48–49 | Listen for two snare notes on beat three. A cymbal marks the melody's return in 49. |
+| 72 | Bass and keyboard let the chord ring. No pickup into another chorus. |
+
+Repeat at 144 BPM. Compare with the same keyboard, key, mix, tenor setting and solo count. Listen for any missing change or a mechanical accent that distracts from the melody. These are labelled comparisons. Blind review, human acceptance and app-wide use remain open.
+
 ## Why a whole chorus can sound flat
 
 The 0.18.0 trio knows the chord and the length of the bar. It checks that the form fits, then makes the same rhythmic decisions for an opening head, a solo and a returning head given the same changes. Bass and keyboard velocity can vary with the seed. The drum part has no such variation. A different seed cannot give the band a sense of where it is in the tune.

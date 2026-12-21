@@ -1,5 +1,4 @@
 <script lang="ts">
- import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningArc from './ListeningArc.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
@@ -13,6 +12,7 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
+   releaseLabel: string;
    basicPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
@@ -39,7 +39,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { releaseLabel, basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, sax, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -47,7 +47,7 @@
 
 <header class="session-heading">
   <div class="tune-title">
-    <span class="eyebrow" data-testid="musicality-release">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span>
+    <span class="eyebrow" data-testid="musicality-release">Musicality {releaseLabel}</span>
     <div class="tune-picker">
       <h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1>
       <span class="choose-tune">Choose tune</span>

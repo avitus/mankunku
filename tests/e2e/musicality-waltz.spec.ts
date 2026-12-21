@@ -136,3 +136,36 @@ test('rolling waltz keeps the sax fader on the two heads and the solo open', asy
  await expect(sax).toHaveCount(0);
  await page.getByTestId('listening-stop').click();
 });
+
+test('S48 distinguishes phrased and basic waltz takes without changing the clock or other tunes', async ({page})=>{
+ requireRealtimeAudio(page);
+ await page.goto('/musicality');
+ const picker=page.getByTestId('listening-tune');
+ const release=page.getByTestId('musicality-release');
+ await picker.selectOption(shortHead.id);
+ await page.getByTestId('listening-choruses').selectOption('1');
+ await page.getByTestId('listening-tempo').fill('144');
+ const phrasing=page.getByTestId('waltz-phrasing');
+ await expect(phrasing).not.toBeChecked();
+ await phrasing.check();
+ await expect(page.getByTestId('waltz-rolling')).toBeChecked();
+ await expect(release).toContainText('0.49.0');
+ await page.getByTestId('listening-play').click();
+ await expect(phrasing).toBeDisabled();
+ await expect(page.getByTestId('waltz-position')).toContainText('Solo 1',{timeout:30000});
+ await page.getByTestId('listening-stop').click();
+ const take=await exportTake(page);
+ expect(take.playback.musicalityRelease?.version).toBe('0.49.0');
+ expect(take.playback.generated!.drumEvents.filter(e=>e.role==='commentary' && e.absBeat<12)).toHaveLength(2);
+ await page.getByTestId('listening-save-feedback').click();
+ await page.getByRole('button',{name:/Saved feedback/}).click();
+ await expect(page.getByTestId('listening-feedback-archive')).toContainText('0.49.0');
+ await phrasing.uncheck();
+ await expect(page.getByTestId('waltz-rolling')).toBeChecked();
+ await expect(release).toContainText('0.48.0');
+ await expect(page.getByTestId('listening-tempo')).toHaveValue('144');
+ await phrasing.check();
+ await picker.selectOption({label:'Mankunku Blues'});
+ await expect(release).toContainText('0.48.0');
+ await expect(phrasing).toHaveCount(0);
+});

@@ -6,12 +6,23 @@ export interface MusicalityRelease {
  readonly status: 'listening-preview';
 }
 
-/** Current listening candidate. Automated checks are not human acceptance. */
+/** Shared baseline, including the fixed and unphrased rolling waltz. */
 export const CURRENT_MUSICALITY_RELEASE: Readonly<MusicalityRelease> = Object.freeze({
  version: '0.48.0',
  engineRevision: '475421cef9de3b07a4bfe2c2d5d958b36094e599',
  status: 'listening-preview'
 });
+
+/** Listening-only S48 candidate. Keep historical takes tied to their actual engine. */
+export const WALTZ_PREVIEW: Readonly<MusicalityRelease> = Object.freeze({
+ version: '0.49.0',
+ engineRevision: 'c492d13583b707494baa59b62df12b60068bc402',
+ status: 'listening-preview'
+});
+
+export function listeningRelease(waltz?: true | 'phrased') {
+ return waltz === 'phrased' ? WALTZ_PREVIEW : CURRENT_MUSICALITY_RELEASE;
+}
 
 /** Validate historical identities without substituting the currently installed version. */
 export function isMusicalityRelease(value: unknown): value is MusicalityRelease {

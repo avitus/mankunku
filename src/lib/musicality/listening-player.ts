@@ -12,7 +12,7 @@ import type { RollingBackingDispatch, RollingWindow } from '$lib/audio/backing-r
 import type { RollingSessionSnapshot, RollingSessionOptions } from '$lib/audio/backing-rolling-session';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { fractionToFloat } from '$lib/music/intervals';
-import { CURRENT_MUSICALITY_RELEASE, type MusicalityRelease } from './release';
+import { listeningRelease, type MusicalityRelease } from './release';
 import { createSignalMonitor, type BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
 
 export interface ListeningTakeExtent {
@@ -154,7 +154,7 @@ export function createListeningPlayer(
 				publish({ status: 'playing', params,
 					...(params.soloFollowTrial && guideMix !== 'mix' ? { monitoring: { mix: params.mix, guideMix, adjusted: true } } : {}),
 					generated: prepared.generated, ppq: prepared.ppq,
-					musicalityRelease: CURRENT_MUSICALITY_RELEASE,
+					musicalityRelease: listeningRelease(params.rollingWaltz),
 					startAudioTime: prepared.startAudioTime, durationBeats,
 					provenance: prepared.progress ? undefined : { engine: 'fixed', totalBars,
 						committedBars: totalBars, committedThroughTick: durationBeats * prepared.ppq } });
@@ -329,7 +329,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const waltz = basic ? await import('$lib/audio/backing-rolling-waltz') : undefined;
 			if (!current()) return null;
 			const definition = waltz ? waltz.createRollingWaltz(params.phrase, {
-				tempo:params.tempo, ppq:transport.PPQ, instrument:params.instrument, seed:0,
+				tempo:params.tempo, ppq:transport.PPQ, instrument:params.instrument, seed:0, phrasing:params.rollingWaltz==='phrased',
 				swing:resolveBackingSwing(params.swing, style, params.tempo), melodySwing:params.swing
 			}) : createRollingBacking(params.phrase.harmony, style, { phraseId: params.phrase.id, tempo: params.tempo,
 				ppq: transport.PPQ, beatsPerBar: 4, swing: resolveBackingSwing(params.swing, style, params.tempo),
