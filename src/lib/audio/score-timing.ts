@@ -31,8 +31,8 @@ export interface ScoreTiming {
 	browserDecode: BrowserDecode['kind'] | null;
 	/** Whether the take was read from the stream (true) or re-read whole (false). */
 	streamed?: boolean | null;
-	/** The worker's own milliseconds. */
-	worker?: { read: number; scans: number; score: number };
+	/** The worker's own milliseconds after the take ended: the read that was left, then segmenting and scoring. */
+	worker?: { read: number; score: number };
 }
 
 export interface ScoreTimer {
@@ -82,7 +82,7 @@ export function describeScoreTiming(t: ScoreTiming): string {
 	if (t.liveFrames !== null && t.liveSeconds) parts.push(`${(t.liveFrames / t.liveSeconds).toFixed(1)} live frames/s`);
 	if (t.browserDecode !== null) parts.push(`browser decode ${t.browserDecode}`);
 	if (t.streamed != null) parts.push(t.streamed ? 'read from the stream' : 'read whole');
-	if (t.worker) parts.push(`worker read ${ms(t.worker.read)}, scans ${ms(t.worker.scans)}, score ${ms(t.worker.score)}`);
+	if (t.worker) parts.push(`worker read ${ms(t.worker.read)}, score ${ms(t.worker.score)}`);
 	return parts.join(' · ');
 }
 

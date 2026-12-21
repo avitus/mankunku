@@ -7,9 +7,14 @@
  * (show a score, write to its stores); the order they happen in lives here,
  * where it can be tested without a browser.
  *
- * Two rules the order must keep:
+ * Three rules the order must keep:
  *   - A take whose listening mix came back empty, or that has no session
  *     row, shows the live score and saves nothing.
+ *   - The score waits for nothing it does not need (2026-12-21). The replay
+ *     starts as soon as the microphone audio is in hand, beside the
+ *     MediaRecorder's stop and the save, where it used to queue behind
+ *     both. The first rule is the one thing the score still waits on the
+ *     listening mix for.
  *   - Once a score is on screen nothing that fails afterwards may put the
  *     live score back.
  */
@@ -17,7 +22,8 @@
 import type { DetectedNote } from '$lib/types/audio';
 import type { BleedFilterLog, Score } from '$lib/types/scoring';
 import type { RecordingMetadata } from '$lib/persistence/audio-store';
-import type { RecordedAudio } from './recorder';
+import type { RecordedParts } from './recorder';
+import type { ScoringAudio } from './scoring-capture';
 import type { ScoreTimer } from './score-timing';
 
 /** What the replay of a take's microphone audio came to. */
@@ -32,14 +38,14 @@ export interface TakeOutcome {
 }
 
 export interface TakeFinish {
-	/** Both recordings, once stopped. */
-	stopped: Promise<RecordedAudio>;
+	/** The two recordings, each as soon as it has stopped. */
+	parts: RecordedParts;
 	/** The session row the live score was recorded under; none means nothing is saved. */
 	sessionId: string | undefined;
 	/** The take as the live pass left it; `scoringAudio` is filled in here. */
 	metadata: RecordingMetadata;
 	/** Replay the microphone audio and score it. Null or a rejection leaves the live score. */
-	analyse(audio: RecordedAudio): Promise<TakeOutcome | null>;
+	analyse(audio: ScoringAudio): Promise<TakeOutcome | null>;
 	save(blob: Blob, scoringBlob: Blob | undefined, metadata: RecordingMetadata): Promise<void>;
 	updateMetadata(metadata: RecordingMetadata): Promise<void>;
 	/** The final score: session state and the screen. The page ignores a stale take here. */
@@ -63,28 +69,32 @@ export async function finishTake(take: TakeFinish): Promise<void> {
 		timer.mark('scoreShown');
 		timer.set({ shown: 'live' });
 	};
+	// The replay needs the microphone audio and nothing else: start it the
+	// moment that is in hand.
+	const analysis: Promise<TakeOutcome | null> = take.parts.scoring
+		.then((audio) => {
+			if (!audio) return null;
+			timer.mark('analysisStarted');
+			return take.analyse(audio).finally(() => timer.mark('analysisDone'));
+		})
+		.catch((err) => {
+			console.warn('post-hoc rescore failed', err);
+			return null;
+		});
 	try {
-		const audio = await take.stopped;
+		const [mix, audio] = await Promise.all([take.parts.playback, take.parts.scoring]);
 		timer.mark('recordersStopped');
-		if (!(audio.blob.size > 0 && take.sessionId)) {
+		if (!(mix.size > 0 && take.sessionId)) {
 			showLive();
 			return;
 		}
-		const metadata: RecordingMetadata = { ...take.metadata, scoringAudio: audio.scoringBlob ? 'microphone' : 'unavailable' };
-		await take.save(audio.blob, audio.scoringBlob ?? undefined, metadata);
-		timer.mark('saved');
+		const metadata: RecordingMetadata = { ...take.metadata, scoringAudio: audio ? 'microphone' : 'unavailable' };
+		// Beside the replay, not ahead of it. What is written after the replay
+		// waits for the save: it corrects the saved record.
+		const saved = take.save(mix, audio?.blob, metadata).then(() => timer.mark('saved'));
+		saved.catch(() => { /* reported where it is awaited */ });
 
-		let outcome: TakeOutcome | null = null;
-		if (audio.scoringBlob) {
-			timer.mark('analysisStarted');
-			try {
-				outcome = await take.analyse(audio);
-			} catch (err) {
-				console.warn('post-hoc rescore failed', err);
-			}
-			timer.mark('analysisDone');
-		}
-
+		const outcome = await analysis;
 		if (outcome?.score) {
 			shown = true;
 			take.onScore({ ...outcome, score: outcome.score });
@@ -94,6 +104,7 @@ export async function finishTake(take: TakeFinish): Promise<void> {
 			// must not read as "no score" and bring the live one back.
 			try {
 				take.persistScore(outcome.score);
+				await saved;
 				await take.updateMetadata({
 					...metadata,
 					score: outcome.score,
@@ -110,14 +121,17 @@ export async function finishTake(take: TakeFinish): Promise<void> {
 		}
 
 		showLive();
-		// A replay that read nothing still knows the take's bleed evidence.
-		await take
-			.updateMetadata({
+		try {
+			await saved;
+			// A replay that read nothing still knows the take's bleed evidence.
+			await take.updateMetadata({
 				...metadata,
 				...(outcome ? { backingBleedOnsets: outcome.backingBleedOnsets } : {}),
 				scoreTiming: timer.timing()
-			})
-			.catch((err) => console.warn('take timing not saved', err));
+			});
+		} catch (err) {
+			console.warn('take not saved or its timing not kept', err);
+		}
 	} catch (err) {
 		console.error(err);
 		showLive();

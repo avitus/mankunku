@@ -10,10 +10,11 @@
 	import { INSTRUMENTS } from '$lib/types/instruments';
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
-	import { replayTakeInWorker } from '$lib/audio/replay-take';
-	import { createScoreTimer, learnBrowserDecode } from '$lib/audio/score-timing';
+	import { createTakeReader, type OpenTake, type TakeReader, type TakeScoringContext } from '$lib/audio/take-reader';
+	import type { ReplayOptions } from '$lib/audio/replay';
+	import { createScoreTimer, learnBrowserDecode, type BrowserDecode } from '$lib/audio/score-timing';
 	import { finishTake } from '$lib/audio/take-finish';
-	import { readTake, scoreTake, scoreTakeReading } from '$lib/audio/take-score';
+	import { scoreTake } from '$lib/audio/take-score';
 	import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
@@ -107,6 +108,22 @@
 	let onsetDetector: OnsetDetectorHandle | null = null;
 	let listeningTimer: ReturnType<typeof startListeningTimer> | null = null;
 	let recorderHandle: RecorderHandle | null = null;
+	/** What this browser's decoder makes of a capture WAV, learned once per visit (score-timing.ts). */
+	let browserDecode: BrowserDecode | null = null;
+	/** The worker that reads and scores this visit's takes (take-reader.ts). */
+	let takeReader: TakeReader | null = null;
+	/** The armed capture's take in that worker, which is sent its samples while the player plays. */
+	let armedTake: OpenTake | null = null;
+	/**
+	 * How the worker reads a take played on `instrumentId`: at several frame
+	 * phases, so a tongued repeat is one the majority of them found and not
+	 * one that depends on where the first frame fell (phase-vote.ts), and
+	 * under that instrument's harmonic-lock bands.
+	 */
+	const takeReadOptions = (instrumentId: typeof detectorInstrumentId): ReplayOptions => ({
+		lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId]),
+		votePhases: REPLAY_VOTE_PHASES
+	});
 	let awaitingInput = $state(false);
 	let recordingTransportSeconds = 0;
 	/** The clocks at the arm instant, saved with the take for the click-grid investigation (capture-timing.ts). */
@@ -323,6 +340,10 @@
 		onsetDetector?.dispose();
 		onsetDetector = null;
 		disposeArmedRecorder();
+		// A take that has ended still reports and is saved: the reader closes
+		// its worker only after the last of them.
+		takeReader?.dispose();
+		takeReader = null;
 		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
 	});
@@ -365,9 +386,14 @@
 			});
 			if (!currentRun(generation)) return false;
 			session.micPermission = 'granted';
-			// Once per visit, off any take's path: what this browser's decoder
-			// makes of a capture WAV (score-timing.ts).
-			void getAudioContext().then(learnBrowserDecode).catch(() => null);
+			// Once per visit: what this browser's decoder makes of a capture WAV
+			// (score-timing.ts), and the worker that reads the visit's takes
+			// through it (take-reader.ts).
+			browserDecode ??= await getAudioContext()
+				.then(learnBrowserDecode)
+				.catch((): BrowserDecode => ({ kind: 'unmapped', table: null }));
+			if (!currentRun(generation)) return false;
+			takeReader ??= createTakeReader(browserDecode.table);
 
 			if (onsetModule && !onsetDetector) {
 				try {
@@ -655,15 +681,26 @@
 		// arm instant, before the first attack. Only the mic reaches the rescore.
 		if (micCapture) {
 			let armed: RecorderHandle | null = null;
+			// The worker follows the take from here: it is sent the capture's
+			// samples as they come, stores them, and reads them from the moment
+			// the player comes in, so that little is left to read when the take
+			// ends (take-reader.ts). Only where this browser's decode of a
+			// capture WAV is a table the worker can apply.
+			const take = takeReader && browserDecode?.table
+				? takeReader.begin(micCapture.context.sampleRate, takeReadOptions(detectorInstrumentId))
+				: null;
 			try {
-				armed = createRecorder(micCapture.source, getProgramGain(), micCapture.context);
+				armed = createRecorder(micCapture.source, getProgramGain(), micCapture.context,
+					take ? { onScoringChunk: (chunk, offset) => take.push(chunk, offset) } : {});
 				armed.start(armContextTime);
 				recorderHandle = armed;
+				armedTake = take;
 			} catch (err) {
 				// createRecorder wires its nodes into the graph before start() is
 				// ever called, so a throw from start() leaves them connected —
 				// dispose rather than dropping the reference.
 				armed?.dispose();
+				take?.drop();
 				recorderHandle = null;
 				console.warn('Audio recording unavailable:', err);
 			}
@@ -673,6 +710,10 @@
 
 	/** Tear down a recorder armed for a listening window the user never entered. */
 	function disposeArmedRecorder() {
+		// Nobody came in: the worker forgets the window. (A take that has
+		// ended is no longer the armed one, and is never dropped.)
+		armedTake?.drop();
+		armedTake = null;
 		if (!recorderHandle) return;
 		const armed = recorderHandle;
 		recorderHandle = null;
@@ -685,6 +726,7 @@
 	 */
 	function beginRecording(firstTime: number) {
 		if (!pitchDetector || !session.phrase) return;
+		armedTake?.enter();
 		session.isRecording = true;
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
@@ -706,7 +748,7 @@
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
 		timer.set({ liveFrames: liveFrames.frames, liveSeconds: liveFrames.seconds });
-		void getAudioContext().then(learnBrowserDecode).then((decode) => timer.set({ browserDecode: decode.kind }), () => { /* not learned */ });
+		timer.set({ browserDecode: browserDecode?.kind ?? null });
 		const rawReadings = pitchDetector.getReadings();
 		const rawWeakReadings = pitchDetector.getWeakReadings();
 		stopRecording();
@@ -723,6 +765,17 @@
 					liveReadings: rawReadings
 				})
 			: undefined;
+		// Tell both captures to stop before anything else is done with the
+		// take: the replay needs only the microphone's samples, and the live
+		// pass below need not stand between the take's end and them.
+		const handle = recorderHandle;
+		recorderHandle = null;
+		const parts = handle?.stopParts();
+		const openTake = armedTake;
+		armedTake = null;
+		// A capture that failed has nothing to finish the take with.
+		void parts?.scoring.then((audio) => { if (!audio) openTake?.drop(); }, () => openTake?.drop());
+
 		// One context for the take. The live pass here and the replay below
 		// read the same phrase, tempo, clocks and instrument, whatever the
 		// settings do while the replay runs. The transport stamp is the raw
@@ -795,9 +848,7 @@
 		// immediately (recordAttempt above; corrected by updateSessionScore)
 		// and is the fallback display whenever the replay can't produce a
 		// score. take-finish.ts holds the order of what follows.
-		if (recorderHandle) {
-			const handle = recorderHandle;
-			recorderHandle = null;
+		if (handle && parts) {
 			const sessionId = progress.sessions[0]?.id;
 			const provisionalScore = $state.snapshot(session.lastScore);
 			const rescoreId = ++latestRescoreId;
@@ -810,10 +861,23 @@
 			// a 12-key lick-practice progression — to an ear-training
 			// recording where backing track was off.
 			const latestBackingLog = schedule ? getBackingTrackLog(1)[0] ?? null : null;
-			const stopped = handle.stop();
-			void stopped.catch(() => { /* finishTake reports it */ }).finally(() => handle.dispose());
+			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
+			// What the worker scores with: plain copies, since nothing reactive
+			// can cross to it.
+			const workerContext: TakeScoringContext = {
+				phrase: $state.snapshot(phrase) as typeof phrase,
+				tempo: takeContext.tempo,
+				swing: takeContext.swing,
+				transportSeconds: takeContext.transportSeconds,
+				schedule: schedule?.data ?? null,
+				metronomeEnabled: takeContext.metronomeEnabled,
+				metronomeDenominator: takeContext.metronomeDenominator,
+				instrumentId
+			};
+			const reader = takeReader;
+			const decode = browserDecode;
 			void finishTake({
-				stopped,
+				parts,
 				sessionId,
 				timer,
 				metadata: {
@@ -836,32 +900,28 @@
 					captureTiming,
 					scoreSource: 'live'
 				},
-				analyse: async ({ scoringBlob }) => {
-					// Read at several frame phases, so a tongued repeat is one the
-					// majority of them found and not one that depends on where the
-					// first frame fell (phase-vote.ts). One detector pass per phase,
-					// in the worker.
-					const raw = await replayTakeInWorker(scoringBlob!, await getAudioContext(), {
-						lockBands: harmonicLockBandsFor(takeContext.instrument),
-						votePhases: REPLAY_VOTE_PHASES
-					});
-					// The replay takes its bleed evidence from the schedule whenever
-					// one was built for the take.
-					const context = { ...takeContext, backingTrackEnabled: schedule !== null };
-					const read = readTake(raw, context);
-					// Recording-relative backing onsets, kept even when the replay
-					// read nothing (a silent take still carries its evidence for
-					// /diagnostics).
-					const backingBleedOnsets = schedule ? read.bleedOnsets : undefined;
-					// An alternate phase can win the vote even when the first is silent.
-					if (read.readings.length === 0) return { score: null, notes: [], bleedLog: null, backingBleedOnsets };
-					const scored = scoreTakeReading(read, context);
-					return {
-						score: scored.chosen,
-						notes: scored.useFiltered ? scored.filteredNotes : scored.detected,
-						bleedLog: scored.bleedLog,
-						backingBleedOnsets
-					};
+				analyse: async (audio) => {
+					// The worker reads the take, trims it, segments it and scores it
+					// (take-reader-core.ts). It has followed this take since the
+					// capture was armed; where it could not, it is handed the whole
+					// recording now.
+					const take = openTake ?? reader?.begin(audio.sampleRate, takeReadOptions(instrumentId));
+					if (!take) throw new Error('No take reader.');
+					// The capture's own samples, read through this browser's decode
+					// of the WAV they are saved as, which is what the page scored
+					// when it decoded that WAV. A browser whose decoder is not such
+					// a table still decodes the WAV itself.
+					let samples = audio.samples;
+					const mapped = Boolean(decode?.table);
+					if (!mapped) {
+						const decoded = await (await getAudioContext()).decodeAudioData(await audio.blob.arrayBuffer());
+						const own = new Float32Array(decoded.length);
+						decoded.copyFromChannel(own, 0);
+						samples = own;
+					}
+					const { outcome, streamed, worker } = await take.finish(samples, mapped, workerContext);
+					timer.set({ streamed, worker });
+					return outcome;
 				},
 				save: async (blob, scoringBlob, metadata) => {
 					const { saveRecording } = await import('$lib/persistence/audio-store');

@@ -137,7 +137,7 @@ describe('describeScoreTiming', () => {
 		expect(describeScoreTiming({
 			version: 1, livePass: 5, recordersStopped: 9, saved: 80, analysisStarted: 10, analysisDone: 61,
 			scoreShown: 62, shown: 'replay', liveFrames: 120, liveSeconds: 4, browserDecode: null,
-			streamed: true, worker: { read: 11.2, scans: 30.6, score: 8 }
-		})).toBe('replay score after 62 ms · live pass 5 · recorders 9 · saved 80 · analysis 10–61 · 30.0 live frames/s · read from the stream · worker read 11, scans 31, score 8');
+			streamed: true, worker: { read: 41.8, score: 8 }
+		})).toBe('replay score after 62 ms · live pass 5 · recorders 9 · saved 80 · analysis 10–61 · 30.0 live frames/s · read from the stream · worker read 42, score 8');
 	});
 });

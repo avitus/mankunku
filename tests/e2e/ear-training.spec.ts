@@ -299,7 +299,7 @@ test.describe('ear-training: saved take', () => {
 			});
 
 		await expect.poll(readTiming, { timeout: 45_000 }).not.toBeNull();
-		expect(workerUrls).toContainEqual(expect.stringContaining('/replay-take-worker'));
+		expect(workerUrls).toContainEqual(expect.stringContaining('/take-reader-worker'));
 		const saved = (await readTiming())!;
 		const t = saved.capture as {
 			version: number;
@@ -328,9 +328,12 @@ test.describe('ear-training: saved take', () => {
 		// The take's time to score (score-timing.ts): the replay's score was the
 		// one shown, each step it passed is stamped, and this engine's decode
 		// of a capture WAV was learned (wav-decode.spec.ts holds which engine
-		// gives what). The bound is generous on
-		// purpose: it is there to catch a wait put back in the path, not to
-		// measure the sandbox.
+		// gives what). The worker followed the take while it was played and
+		// found its streamed samples to be the capture's whole recording
+		// (`streamed`), so only the tail was left to read when the take ended.
+		// Before 2026-12-21 the score came 1.5 s after the take here. The
+		// bound is generous on purpose: it is there to catch a wait put back
+		// in the path, not to measure the sandbox.
 		const timing = saved.score as {
 			shown: string;
 			livePass: number;
@@ -341,13 +344,17 @@ test.describe('ear-training: saved take', () => {
 			liveFrames: number;
 			liveSeconds: number;
 			browserDecode: string | null;
+			streamed: boolean | null;
+			worker: { read: number; score: number };
 		};
 		expect(timing).not.toBe('missing');
 		expect(timing.shown).toBe('replay');
 		expect(timing.livePass).toBeGreaterThanOrEqual(0);
 		expect(timing.analysisDone).toBeGreaterThanOrEqual(timing.analysisStarted);
 		expect(timing.scoreShown).toBeGreaterThanOrEqual(timing.analysisDone);
-		expect(timing.scoreShown).toBeLessThan(15_000);
+		expect(timing.scoreShown).toBeLessThan(3000);
+		expect(timing.streamed).toBe(true);
+		expect(timing.worker.read).toBeGreaterThanOrEqual(0);
 		expect(timing.liveFrames).toBeGreaterThan(0);
 		expect(timing.liveSeconds).toBeGreaterThan(0);
 		expect(['exact', 'mapped']).toContain(timing.browserDecode);

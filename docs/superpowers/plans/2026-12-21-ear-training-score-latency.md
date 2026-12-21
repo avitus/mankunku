@@ -10,6 +10,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-21-ear-training-score-latency-design.md`
 
+## As built (2026-12-21)
+
+Built in one session, in this order, each step's tests seen passing in the sandbox. Where the build left the tasks below:
+
+- **Task 1.** The decode check is `learnBrowserDecode`, not a yes or no: it keeps the browser's float for each of the 65,536 values as a table. The first browser run showed why. Chromium and Firefox do not decode a 16-bit WAV to `decodeWavMono16`'s numbers, and not to each other's. `tests/e2e/wav-decode.spec.ts` pins the three engines.
+- **Task 2.** `replayRecording` calls `readTake`. The corpus tests' helpers do not: they take an export's stamp, which already holds the trim.
+- **Tasks 4, 5, 7, 8, 9.** The worker scores from the first version of the kept worker on, so the page never held a second copy of the replay's scoring. `quantizeMono16` became `mapMono16(samples, table)`. The page wiring for the kept worker and for streaming landed together.
+- **Task 6.** The reader is `replay-reader.ts`; `replay.ts` keeps the options, the result type and the blob helpers.
+- **Not built:** the e2e that holds the IndexedDB open (the order is held by `take-finish.test.ts`, without a browser), and the e2e that presses Stop straight after a take (a window of about 50 ms now; `take-reader.test.ts` holds that a finished take is never dropped and that closing waits for it).
+
 ## Global Constraints
 
 - No detection rule, threshold or score changes. No expected value in an existing test is edited.

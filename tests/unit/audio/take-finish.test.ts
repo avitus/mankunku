@@ -11,13 +11,24 @@ const mix = new Blob(['mix'], { type: 'audio/webm' });
 const mic = new Blob(['mic'], { type: 'audio/wav' });
 const outcome: TakeOutcome = { score, notes: [{ midi: 60 } as never], bleedLog: null, backingBleedOnsets: [0.5] };
 
+const samples = Float32Array.of(0, 0.5);
+const audio = { blob: mic, samples, sampleRate: 48000 };
+
+/** A promise settled by hand. */
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (reason: unknown) => void;
+	const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+	return { promise, resolve, reject };
+}
+
 /** A take whose every step is a spy and records the order it ran in. */
 function take(over: Partial<TakeFinish> = {}) {
 	const order: string[] = [];
 	const step = <A extends unknown[], R>(name: string, value?: (...args: A) => R) =>
 		vi.fn((...args: A) => { order.push(name); return value?.(...args) as R; });
 	const t = {
-		stopped: Promise.resolve({ blob: mix, scoringBlob: mic }),
+		parts: { playback: Promise.resolve(mix), scoring: Promise.resolve(audio) },
 		sessionId: 's1',
 		metadata,
 		analyse: step('analyse', async () => outcome),
@@ -35,10 +46,11 @@ function take(over: Partial<TakeFinish> = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('finishTake', () => {
-	it('saves, replays, shows the final score, corrects the session row and the saved record', async () => {
+	it('replays as soon as the microphone audio is in hand, shows the score, then corrects the session row and the saved record', async () => {
 		const { t, order } = take();
 		await finishTake(t);
-		expect(order).toEqual(['save', 'analyse', 'onScore', 'persistScore', 'updateMetadata']);
+		expect(order).toEqual(['analyse', 'save', 'onScore', 'persistScore', 'updateMetadata']);
+		expect(t.analyse).toHaveBeenCalledWith(audio);
 		expect(t.save).toHaveBeenCalledWith(mix, mic, { ...metadata, scoringAudio: 'microphone' });
 		expect(t.onScore).toHaveBeenCalledWith(outcome);
 		expect(t.persistScore).toHaveBeenCalledWith(score);
@@ -51,21 +63,49 @@ describe('finishTake', () => {
 		expect(t.onLive).not.toHaveBeenCalled();
 	});
 
-	it('an empty listening mix shows the live score and saves nothing', async () => {
-		const { t, order } = take({ stopped: Promise.resolve({ blob: new Blob([]), scoringBlob: mic }) });
+	it('the replay does not wait for the MediaRecorder to stop', async () => {
+		const playback = deferred<Blob>();
+		const { t, order } = take({ parts: { playback: playback.promise, scoring: Promise.resolve(audio) } });
+		const finished = finishTake(t);
+		await vi.waitFor(() => expect(t.analyse).toHaveBeenCalled());
+		// Scored, but not shown: whether the take is kept at all is not yet known.
+		expect(order).toEqual(['analyse']);
+		playback.resolve(mix);
+		await finished;
+		expect(order).toEqual(['analyse', 'save', 'onScore', 'persistScore', 'updateMetadata']);
+	});
+
+	it('the score is shown while the save is still under way, and the saved record is corrected only after it', async () => {
+		const saving = deferred<void>();
+		const { t, order } = take({ save: vi.fn(() => saving.promise) });
+		const finished = finishTake(t);
+		await vi.waitFor(() => expect(t.persistScore).toHaveBeenCalled());
+		expect(order).toEqual(['analyse', 'onScore', 'persistScore']);
+		expect(t.timer.timing()).toMatchObject({ shown: 'replay', saved: null });
+		saving.resolve();
+		await finished;
+		expect(order).toEqual(['analyse', 'onScore', 'persistScore', 'updateMetadata']);
+		expect((t.updateMetadata.mock.calls[0][0] as RecordingMetadata).scoreTiming!.saved).not.toBeNull();
+	});
+
+	it('an empty listening mix shows the live score and saves nothing, whatever the replay made of the take', async () => {
+		const { t, order } = take({ parts: { playback: Promise.resolve(new Blob([])), scoring: Promise.resolve(audio) } });
 		await finishTake(t);
-		expect(order).toEqual(['onLive']);
+		expect(order).toEqual(['analyse', 'onLive']);
+		expect(t.persistScore).not.toHaveBeenCalled();
 		expect(t.timer.timing().shown).toBe('live');
 	});
 
 	it('a take with no session row shows the live score and saves nothing', async () => {
-		const { t, order } = take({ sessionId: undefined });
+		const { t } = take({ sessionId: undefined });
 		await finishTake(t);
-		expect(order).toEqual(['onLive']);
+		expect(t.onLive).toHaveBeenCalledTimes(1);
+		expect(t.save).not.toHaveBeenCalled();
+		expect(t.onScore).not.toHaveBeenCalled();
 	});
 
 	it('no microphone audio: the take is saved as such, the live score shown, the timing kept', async () => {
-		const { t, order } = take({ stopped: Promise.resolve({ blob: mix, scoringBlob: null }) });
+		const { t, order } = take({ parts: { playback: Promise.resolve(mix), scoring: Promise.resolve(null) } });
 		await finishTake(t);
 		expect(order).toEqual(['save', 'onLive', 'updateMetadata']);
 		expect(t.save).toHaveBeenCalledWith(mix, undefined, { ...metadata, scoringAudio: 'unavailable' });
@@ -102,18 +142,25 @@ describe('finishTake', () => {
 		expect(t.onLive).not.toHaveBeenCalled();
 	});
 
-	it('recorders that fail to stop show the live score', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const { t, order } = take({ stopped: Promise.reject(new Error('stop failed')) });
-		await finishTake(t);
-		expect(order).toEqual(['onLive']);
-	});
-
-	it('a save that throws shows the live score once', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('a save that fails still shows the final score, and leaves the record it could not write alone', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { t } = take({ save: vi.fn().mockRejectedValue(new Error('chunk failed to load')) });
 		await finishTake(t);
+		expect(t.onScore).toHaveBeenCalledTimes(1);
+		expect(t.persistScore).toHaveBeenCalledWith(score);
+		expect(t.onLive).not.toHaveBeenCalled();
+		expect(t.updateMetadata).not.toHaveBeenCalled();
+	});
+
+	it('recorders that fail to stop show the live score', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const failed = Promise.reject(new Error('stop failed'));
+		failed.catch(() => {});
+		const { t } = take({ parts: { playback: failed, scoring: Promise.resolve(audio) } });
+		await finishTake(t);
 		expect(t.onLive).toHaveBeenCalledTimes(1);
-		expect(t.analyse).not.toHaveBeenCalled();
+		expect(t.save).not.toHaveBeenCalled();
+		expect(t.onScore).not.toHaveBeenCalled();
 	});
 });
