@@ -53,7 +53,7 @@ Listen again at 144 BPM. Is it easy to feel all three beats through each exchang
 
 ## Phase 5 · Walk through the change
 
-**Musicality 0.51.0 preview · S48 walking quality, S11, S13 and S16.** Start the private Silent Night chart at 96 BPM with one solo. Enable Rolling playback and Phrase-aware trio. Select **0.51.0 · Walking bass**. Compare **0.50.0 · Keys and drums** at the same settings after saving notes. Try a second pass at 144 BPM.
+**Musicality 0.51.0 preview · S48 walking quality, S11, S13 and S16.** Start the private Silent Night chart at 96 BPM with one solo. Enable Rolling playback and Phrase-aware trio. Select **0.51.1 · Walking bass** for the same notes with the corrected kick and sampler. Compare **0.50.0 · Keys and drums** at the same settings after saving notes. Try a second pass at 144 BPM.
 
 | Performed bars | Listen for |
 | --- | --- |
@@ -65,6 +65,20 @@ Listen again at 144 BPM. Is it easy to feel all three beats through each exchang
 The score labels follow the performed pitches and pass. They move when the number of choruses changes. The bass still holds through beat two at the opening and plays the written changes on the “and” of two in 10, 14, 21 and 22 on each pass. The keys and drums play their 0.50.0 parts. If the climb is hard to pick out, lower the other two faders during the solo and then listen again in the full mix.
 
 This applies B14–17, B19–20, B28–29 and B59 on the three-beat clock. The bass keeps its downbeat root, connects through chord and scale tones, and can surround an arrival at the end of a solo. The test is whether the next chord is easier to hear coming while the pulse stays easy to follow.
+
+## Phase 6 · Move the keyboard answer
+
+**Musicality 0.52.0 preview · S48 piano rhythmic vocabulary, S6 P5, P12–14.** Select Silent Night at 96 BPM with one solo, tenor on, Rolling playback and Phrase-aware trio. Compare **Keyboard rhythm** with **0.51.1 · Walking bass**. Save feedback before switching. Both share the kick and sampler corrections. Leave the bass up so you can count one, two, three against the piano.
+
+| Performed bars | Listen for |
+| --- | --- |
+| 2 and 23 | A held chord on one, then a short jab on the swung “and” of two. |
+| 27–29 | The jab repeats twice. In 29 it moves a beat earlier, to the “and” of one, followed by a chord on three. |
+| 35–37 | The reverse. Two early answers give way to the late jab. |
+| 41–42 | The shorter two-bar version leaves room for the keyboard lead in 43 and the snare in 44. |
+| 54 and 67 | The early answer returns under the tenor in openings the keyboard already owned. |
+
+The markers **Keys & of 2** and **Keys &1, 3** follow the performed pass. Other charts and solo counts can produce different bars or no eligible window. Repeat on organ, then compare the same passages at 144 BPM. Listen for clear changes and enough space for the melody. A player performing live cannot influence this preview.
 
 ## Why a whole chorus can sound flat
 

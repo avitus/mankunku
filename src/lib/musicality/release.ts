@@ -29,14 +29,22 @@ export const WALTZ_DIALOGUE: Readonly<MusicalityRelease> = Object.freeze({
 
 /** S48 walking quality. The other musicians retain their 0.50.0 parts. */
 export const WALTZ_WALKING: Readonly<MusicalityRelease> = Object.freeze({
- version: '0.51.0',
- engineRevision: 'a02a013690db14083522322067c70a336483ce97',
+ version: '0.51.1',
+ engineRevision: '1c0ffc15f47059861b7540952000438c0a24186b',
  status: 'listening-preview'
 });
 
-export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking';
+/** S48, S6 P5 and P12–14. Same calibrated playback as the walking comparison. */
+export const WALTZ_COMPING: Readonly<MusicalityRelease> = Object.freeze({
+ version: '0.52.0',
+ engineRevision: '26d4fc601eae946350e0a5374d852a588925bbc4',
+ status: 'listening-preview'
+});
+
+export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking' | 'comping';
 
 export function listeningRelease(waltz?: RollingWaltzMode) {
+ if (waltz === 'comping') return WALTZ_COMPING;
  if (waltz === 'walking') return WALTZ_WALKING;
  if (waltz === 'dialogue') return WALTZ_DIALOGUE;
  return waltz === 'phrased' ? WALTZ_PREVIEW : CURRENT_MUSICALITY_RELEASE;

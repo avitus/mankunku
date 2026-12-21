@@ -330,7 +330,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			if (!current()) return null;
 			const definition = waltz ? waltz.createRollingWaltz(params.phrase, {
 				tempo:params.tempo, ppq:transport.PPQ, instrument:params.instrument, seed:0,
-				phrasing:params.rollingWaltz==='dialogue' || params.rollingWaltz==='walking'
+				phrasing:params.rollingWaltz==='comping' || params.rollingWaltz==='dialogue' || params.rollingWaltz==='walking'
 					? params.rollingWaltz : params.rollingWaltz==='phrased',
 				swing:resolveBackingSwing(params.swing, style, params.tempo), melodySwing:params.swing
 			}) : createRollingBacking(params.phrase.harmony, style, { phraseId: params.phrase.id, tempo: params.tempo,

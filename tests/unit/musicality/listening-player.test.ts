@@ -234,8 +234,11 @@ describe('listening monitor controls', () => {
 it('captures a distinct preview only for the S48 phrased waltz', async () => {
  const h=harness();
  const waltz: BounceParams={...params,phrase:{...params.phrase,timeSignature:[3,4],harmony:[{...params.phrase.harmony[0],duration:[3,4]}]}};
+ await h.player.start({...waltz,rollingWaltz:'comping'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.52.0');
+ h.player.stop();
  await h.player.start({...waltz,rollingWaltz:'walking'});
- expect(h.player.snapshot().musicalityRelease?.version).toBe('0.51.0');
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.51.1');
  h.player.stop();
  await h.player.start({...waltz,rollingWaltz:'dialogue'});
  expect(h.player.snapshot().musicalityRelease?.version).toBe('0.50.0');

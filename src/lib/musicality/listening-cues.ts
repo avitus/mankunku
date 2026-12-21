@@ -1,3 +1,4 @@
+import type { WaltzComp } from '$lib/audio/backing-waltz-comping';
 import type { WaltzWalk } from '$lib/audio/backing-waltz-bass';
 import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
 
@@ -41,7 +42,12 @@ function walkingCues(bars: readonly import('./listening-tunes').ListeningTuneBar
 
 /** S48 landmarks follow the performed form, including repeated sections. */
 export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean,
- space?: readonly (WaltzSpace | undefined)[], walks?: readonly (WaltzWalk | undefined)[]): ListeningCue[] {
+ space?: readonly (WaltzSpace | undefined)[], walks?: readonly (WaltzWalk | undefined)[],
+ comping?: readonly (WaltzComp | undefined)[]): ListeningCue[] {
+ if (comping) return bars.flatMap(({barNumber:n})=>{
+  const pattern=comping[n-1];
+  return pattern ? [cue(n,pattern==='late' ? 'Keys & of 2' : 'Keys &1, 3')] : [];
+ });
  if (walks) return walkingCues(bars,walks);
  const result:ListeningCue[]=[];
  const labels={keys:'Keys answer',rim:'Rim answers',snare:'Snare replies',open:'Let it ring'};
