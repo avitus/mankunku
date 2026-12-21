@@ -1,4 +1,5 @@
 /** Jazz waltz S35, S44–48. One performed bar at a time, with optional phrase development. */
+import { applyWaltzComping, planWaltzComping } from './backing-waltz-comping';
 import { planWaltzBass } from './backing-waltz-bass';
 import { planWaltzSpace, applyWaltzSpace } from './backing-waltz-space';
 import { prepareWaltzPhrasing } from './backing-waltz-phrasing';
@@ -25,7 +26,7 @@ export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId
 }
 
 export function createRollingWaltz(input: Phrase, options: {
- tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number; phrasing?: boolean | 'dialogue' | 'walking';
+ tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number; phrasing?: boolean | 'dialogue' | 'walking' | 'comping';
 }) {
  const {tempo, ppq, swing, instrument, seed, loopCount = 1, melodySwing = .5} = options;
  const phrase = structuredClone(input);
@@ -50,11 +51,12 @@ export function createRollingWaltz(input: Phrase, options: {
  const params = {phraseId:phrase.id, tempo, ppq, beatsPerBar, swing, performanceForm:form};
  const plan = prepareBasicMeterBars(continuousPlanningHarmony(harmony,length), BACKING_STYLES.swing, params, instrument, 4, seed);
  const shape = options.phrasing ? prepareWaltzPhrasing(form,harmony,options) : undefined;
- const walks = options.phrasing==='walking' ? planWaltzBass(phrase,seed) : undefined;
+ const walks = options.phrasing==='walking' || options.phrasing==='comping' ? planWaltzBass(phrase,seed) : undefined;
  const space = walks || options.phrasing==='dialogue' ? planWaltzSpace(phrase,seed) : undefined;
+ const comping = options.phrasing==='comping' ? planWaltzComping(phrase,seed,space) : undefined;
  const identity = JSON.stringify([timeSignature,params,instrument,seed,loopCount,melodySwing,
   harmony,phrase.notes,phrase.writtenHarmonyOnly,phrase.soloBreaks]);
- const fingerprint = [walks ? 'waltz-walking-v1' : space ? 'waltz-dialogue-v1' : shape ? 'waltz-phrased-v1' : 'waltz-v1',identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
+ const fingerprint = [comping ? 'waltz-comping-v1' : walks ? 'waltz-walking-v1' : space ? 'waltz-dialogue-v1' : shape ? 'waltz-phrased-v1' : 'waltz-v1',identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
  const sessionId = 'rolling:' + fingerprint;
  function render(bar: number) {
   let events: GeneratedBacking = {bassEvents:[],compEvents:[],drumEvents:[]};
@@ -62,7 +64,8 @@ export function createRollingWaltz(input: Phrase, options: {
   shape?.(bar,events);
   const walk = walks?.[bar];
   if (walk) walk.notes.forEach((midi,i) => { events.bassEvents[i].midi = midi; });
-  if (space?.[bar]) applyWaltzSpace(events,space[bar],{ppq,tempo,swing,instrument});
+  if (comping?.[bar]) applyWaltzComping(events,comping[bar],{ppq,tempo,swing,instrument});
+  else if (space?.[bar]) applyWaltzSpace(events,space[bar],{ppq,tempo,swing,instrument});
   if (phrase.writtenHarmonyOnly || phrase.soloBreaks?.length)
    events = fitBackingToWrittenHarmony(events,harmony,tempo,ppq,phrase.soloBreaks,beatsPerBar);
   const final = harmony.at(-1)!;

@@ -352,3 +352,56 @@ it('B17/B20 lands on the written slash pitch, with half and whole steps elsewher
  const steps=Array.from({length:6},(_,i)=>Math.abs(notes(16+i)[2]-notes(17+i)[0]));
  expect(new Set(steps)).toEqual(new Set([1,2]));
 });
+
+const comping = {...opts,phrasing:'comping' as const};
+it.each(['piano','organ'] as const)('S48 P5/P12–14 repeats a jab then moves it against walking time on %s',instrument=>{
+ const source={...cadence,notes:moving.notes};
+ const score=createRollingWaltz(source,{...comping,instrument});
+ const old=createRollingWaltz(source,{...walking,instrument});
+ const late=Math.round(opts.ppq*opts.swing);
+ const patterns:string[]=[];
+ let checkpoint:WaltzCheckpoint|undefined;
+ for(let i=0;i<score.totalBars;i++){
+  const bar:WaltzBar=advanceRollingWaltz(score,checkpoint);
+  const prior=old.render(i);
+  if(checkpoint) expect(advanceRollingWaltz(score,JSON.parse(JSON.stringify(checkpoint)))).toEqual(bar);
+  checkpoint=bar.checkpoint;
+  expect(bar.bassEvents).toEqual(prior.bassEvents);
+  expect(bar.drumEvents).toEqual(prior.drumEvents);
+  const keys=bar.compEvents;
+  expect(keys[0].notes).toEqual(prior.compEvents[0].notes);
+  expect(keys[0].absBeat).toEqual(i*3);
+  if (JSON.stringify(keys)===JSON.stringify(prior.compEvents)) {patterns.push('-');continue;}
+  expect(bar.drumEvents.some(e=>e.role==='commentary')).toBe(false);
+  expect(i%8).not.toBe(7);
+  const ticks=keys.map(e=>parseInt(e.time)-bar.startTick);
+  expect([[0,192+late],[0,late,384]]).toContainEqual(ticks);
+  expect(keys[1].duration*opts.tempo/60).toBeLessThan(.45);
+  for(const [k,chord] of keys.entries()){
+   expect(chord.notes).toEqual(keys[0].notes);
+   expect(chord.absBeat+chord.duration*opts.tempo/60).toBeLessThan(keys[k+1]?.absBeat??(i+1)*3);
+  }
+  patterns.push(keys.length===2?'L':'E');
+ }
+ expect(patterns.slice(16,32).join('')).toContain('LLE');
+ expect(patterns.slice(0,16)).toContain('L');
+ expect(patterns.slice(32)).toContain('E');
+ expect(()=>advanceRollingWaltz(score,advanceRollingWaltz(old).checkpoint)).toThrow();
+});
+
+it('S48 keeps written gaps, split chords, breaks, snare calls and releases intact',()=>{
+ const source={...cadence,writtenHarmonyOnly:true,soloBreaks:[18,21.5],
+  harmony:cadence.harmony.filter((_,i)=>i!==25)};
+ for(const seed of [0,1,2,3]){
+  const score=createRollingWaltz(source,{...comping,seed,ppq:2,swing:.8});
+  const old=createRollingWaltz(source,{...walking,seed,ppq:2,swing:.8});
+  for(const i of [18,21,23,25,31,47]) expect(score.render(i)).toEqual(old.render(i));
+  for(let i=16;i<32;i++){
+   if(old.render(i).drumEvents.some(e=>e.drum==='snare' && e.role==='commentary')){
+    expect(score.render(i-1)).toEqual(old.render(i-1));
+    expect(score.render(i)).toEqual(old.render(i));
+   }
+  }
+ }
+ expect(createRollingWaltz(phrase,comping).render(2)).toEqual(createRollingWaltz(phrase,walking).render(2));
+});
