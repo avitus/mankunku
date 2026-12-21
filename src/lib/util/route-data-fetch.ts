@@ -2,8 +2,23 @@
  * Kit loads server data through window.fetch, including background invalidations.
  * A transient network rejection there otherwise replaces the current route with
  * the error page, even when the next GET would succeed (MANKUNKU-1M).
+ *
+ * A read the document itself cancelled by starting to leave is not a failure
+ * (document-leaving.ts, MANKUNKU-10). It is held until the document has gone or
+ * is known to have stayed, then read again, and it does not use up the retry:
+ * Kit's answer to a failed load is a full-page load of the current url, which
+ * replaces the navigation the user asked for.
+ *
+ * @param fetch - the fetch to wrap
+ * @param origin - this app's origin; only its route data is retried
+ * @param stayed - waits until the document is not leaving, and says whether it
+ *   waited (`LeaveWatch.stayed`). Without one no read is held.
  */
-export function withRouteDataRetry(fetch: typeof window.fetch, origin: string): typeof window.fetch {
+export function withRouteDataRetry(
+	fetch: typeof window.fetch,
+	origin: string,
+	stayed: () => Promise<boolean> = () => Promise.resolve(false)
+): typeof window.fetch {
 	return (input, init) => {
 		// Kit supplies an absolute string. Leave other callers' Requests, bodies
 		// and fetch semantics alone, including every application/API mutation.
@@ -16,11 +31,18 @@ export function withRouteDataRetry(fetch: typeof window.fetch, origin: string): 
 			!url.searchParams.has('x-sveltekit-invalidated')) {
 			return fetch(input, init);
 		}
-		return fetch(input, init).catch((error: unknown) => {
-			if (!(error instanceof TypeError) || init?.signal?.aborted || navigator.onLine === false) {
-				throw error;
+		const read = async (retry: boolean): Promise<Response> => {
+			try {
+				return await fetch(input, init);
+			} catch (error) {
+				if (!(error instanceof TypeError) || init?.signal?.aborted || navigator.onLine === false) {
+					throw error;
+				}
+				if (await stayed()) return read(retry);
+				if (!retry) throw error;
+				return read(false);
 			}
-			return fetch(input, init);
-		});
+		};
+		return read(true);
 	};
 }

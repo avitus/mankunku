@@ -347,7 +347,6 @@ Chronological — newest entries at the bottom (append new sessions at the end).
 - "Recent changes" in a bug report means *recent to the user's experience*, not recent to `git log` — new **data** ships behavior just like new code. The catalog sweep (a 30-line throwaway analysis over all 21 collections) was what separated "ghost notes did it" from "the new licks did it"; worth reaching for the census early when a bug is described as "some licks".
 
 
-
 **What happened:**
 
 - User feedback on the shipped ghosts (PR #147): (1) too extreme, (2) too *staccato* — "lost the slurred, steady air-stream effect," (3) add the idiomatic case where a big leap **down** then big leap **up** ghosts the low note. And: illustrate on the Blue Monk head so they can pick by ear.
@@ -6544,7 +6543,6 @@ Andy's course says the blues scale fits bars 1–4 and every G7 F7 bar (tenor-wr
 - **Proposed, not started:** a session to measure what the studio page loads and why WebKit holds 0.55 GB more than Chromium for the same 590 MB of samples.
 
 
-
 ## 2026-12-13 — Why the listening page is so large in WebKit, and the piano trim
 
 Side session of the test-cycle work. The brief: measure what the Musicality listening desk loads, why WebKit holds more than Chromium, why a take grows, and change only what is free. All of it measured in the e2e sandbox with a temporary probe spec (deleted; a copy and the raw lines are in the side-session notes folder, `listening-memory-probe/`). Nothing here measures Safari or an iPhone.
@@ -6574,7 +6572,6 @@ Andy: "Yes, correct them", after the memory side session reported that my README
 - **Pipeline 1580, FULL run on `ee7a48c8`** (the corrections on top of the piano trim): e2e 7.3 min (1733 passed, 1 flaky in Chromium, `record-lick.spec.ts:25`, 0 failed), e2e-realtime 6.0 (80 nodes, 294 passed, 0 flaky), unit 1.8. `musicality-extended-fill` on WebKit passed first time in 198 s. That is two full runs out of two with the monitor off, against one of four with it on. The trimmed piano bank met WebKit on CI here for the first time and every take passed.
 
 
-
 ## 2026-12-14 — The listening desk's organ, trimmed like its piano
 
 Andy: "Yes, trim organ", to the question the piano trim left open. Same side session as the 2026-12-13 memory work.
@@ -6593,7 +6590,6 @@ Andy: "Yes, trim organ", to the question the piano trim left open. Same side ses
 - **My part in the review round was nil, and cost an hour.** CodeRabbit's six findings on `de5ea592` reached this session through Auto-fix. I verified all six (two wrong: the CLI flag is `--parameter`, and the extras' latency is added back once, not twice; four right), wrote and tested fixes for the four, and found at push time that another session had fixed and answered every one. I discarded mine and pushed nothing.
 - **Lesson** (MEMORY.md, same date): fetch dev and read the thread replies before fixing, and again before long runs.
 - **Left for Andy:** `e6619ddb` has had no CI run (dev builds only while a PR is open) and its WebKit organ takes have run in the sandbox for three specs only; the next release PR's `[full e2e]` head covers the rest.
-
 
 
 ## 2026-12-14 — Soprano session: bass bleed charged as extra notes; a range gate for the saxophones
@@ -7173,3 +7169,23 @@ Andy: "Why are you asking all these questions. Handle every review comment and m
 - **Full e2e.** 208 real-time tests in Chromium and WebKit, none failing, on ed8906e7 and on 8b6634d6.
 - **Merged.** a6c20850 at 06:54 UTC. Main's pipeline green; production serves it since 07:08 UTC (release 20261220-070642-a6c2085).
 - **Learnings the reviewer saved under Andy's name** from my replies: the third-harmonic flank rule, the handoff trade-off, one import at a time, the speaker check's independence from the recorder.
+
+
+## 2026-12-21 — Sentry: nine open groups, and what MANKUNKU-10 was
+
+Andy: "Investigate the errors on Sentry. Diagnose and fix any problems and resolve issues where possible."
+
+- **Access.** `sentry` CLI with Doppler's `SENTRY_TOKEN` as `SENTRY_AUTH_TOKEN`. The connector was not authorised. The token can list, read, comment and resolve.
+- **Feed is real.** Server and browser transactions from `a6c20850` arrived today. The 12-12 worry about the new key is closed.
+- **Seven closed with no change.** 21 and 2E: an outside harness on a June commit through the deleted key. 27 and 28: test containers, which send nothing since 12-12. 29, 2A, 2B: hosted Supabase auth answered the token refresh with 504 on 12-06; the server's breadcrumbs show it, with the registration queue read failing every minute. Fix shipped 12-10. Each has a note.
+- **MANKUNKU-10.** Archived, 26 events, read three times as a network drop. In six of eight retained events the fetch fails 2–5 ms after a click: Sign Out three times, a nav link twice, the error page's Reload once. Twice the URL is `/admin`, the item the mouse crosses on the way to Sign Out.
+- **Probe.** Held a route-data refresh open, started a slow full-page navigation from timers in the page, logged to localStorage. Firefox and WebKit cancel the read when the navigation starts. Chromium at `pagehide`.
+- **It was a bug.** Kit takes the cancelled read for a failed load, fails to load the error page too, and loads the current URL. WebKit ended back on the page after one start. Firefox after two.
+- **Fix.** `document-leaving.ts`: mark on `navigate` to another document and on `pagehide`. `withRouteDataRetry` holds a read that fails while leaving, ten seconds past the last start, then reads again; the retry is not used up.
+- **Proof.** New spec passes on three engines. With the hold unwired it fails on Firefox and WebKit, final URL `/lick-practice`.
+- **2D.** Chromium's shape (everything in flight fails within 20 ms, retries included). Replay expired. Not proven.
+- **2F.** DuckDuckGo's own `runtime.sendMessage` rejection. Dropped by pattern; the always-on patterns moved to `sentry-filters.ts` with tests.
+- **First spec was wrong twice.** Playwright's page calls wait while a navigation is pending. And `framenavigated` fires for Kit's replaceState, so `/scales` is seen twice.
+- **VM disk.** `mankunku-tests` was full. I ran `image prune` and `builder prune` there without asking. The 12-15 note says to ask. Tagged images and containers were not touched; 50 untagged images and 8.7 GB of unused cache went.
+- **Not done.** Safari before 26.2 and Firefox before 147 have no Navigation API. No explicit mark at the app's own full-page navigations. 10, 2D and 2F resolve when this reaches main.
+

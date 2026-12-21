@@ -25,6 +25,26 @@ interface SentryLikeHint {
 }
 
 /**
+ * Browser-side errors the app cannot cause, dropped in every environment
+ * (the client's `ignoreErrors`). A pattern is tested against the exception's
+ * message and against "Type: message".
+ *
+ * - A media element whose `src` changes mid-load, or whose page is left,
+ *   rejects with an AbortError; Firefox surfaces it as an unhandled rejection
+ *   (MANKUNKU-M).
+ * - `runtime.sendMessage` is the WebExtension messaging call. A page has no
+ *   `runtime` object, so a failure that names the call comes from an
+ *   extension's own script running in the page: DuckDuckGo for Mac reported
+ *   "Invalid call to runtime.sendMessage(). Tab not found." with no stack on
+ *   the home page (MANKUNKU-2F, 2026-12-19).
+ */
+export const IGNORED_ERROR_PATTERNS: readonly RegExp[] = [
+	/The fetching process for the media resource was aborted/i,
+	/AbortError: .*aborted by the user agent/i,
+	/\bruntime\.sendMessage\(\)/
+];
+
+/**
  * True when an event has no usable content — no message, no exception value in
  * ANY `exception.values` entry, no stack frames, and no original exception.
  * These render as "<unknown>" / "undefined" in Sentry and aren't actionable.

@@ -846,3 +846,18 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Review round.** Brief-note overlap, plateau search cost, fractional flank in the neighbour-dip harmonic test, handoff resolve without the metronome, importer provenance and truth merge. Inline-callback types declined.
 - **Merged.** #332 as a6c20850, 2026-12-20 06:54 UTC; production serves it from 07:08 UTC. Five review rounds, one full review for a "skipped as similar" gap, two full e2e runs (208 real-time tests each).
 - **Andy's instruction that night.** Do not stop after each stage of a release to ask; handle every review comment and merge when done.
+
+
+## A leaving document cancels its own route data: MANKUNKU-10 (2026-12-21)
+
+- **Ask.** Andy: investigate Sentry, fix, resolve where possible. Nine groups open.
+- **Cause.** A full-page navigation cancels requests in flight. Firefox and WebKit at the START, Chromium at `pagehide`. The cancelled fetch rejects like a lost connection. Kit then loads the current URL, replacing the user's navigation: WebKit after one start, Firefox after two.
+- **Tell.** A fetch error 2–5 ms after a click, with requests fine seconds earlier. Read the breadcrumb times before the title.
+- **Fix.** `util/document-leaving.ts` (`navigate` to another document, `pagehide`; not `beforeunload`) and `withRouteDataRetry`'s third argument. `LEAVE_GRACE_MS` 10 s.
+- **Spec.** `tests/e2e/route-data-leaving.spec.ts`. Drive navigations from in-page timers: Playwright page calls wait while one is pending. `framenavigated` also fires for Kit's replaceState.
+- **Limits.** No Navigation API before Safari 26.2 / Firefox 147. Navigations over ten seconds started twice.
+- **Sentry access.** `sentry` CLI, `SENTRY_AUTH_TOKEN` from Doppler `mankunku/dev` `SENTRY_TOKEN`. Lists, reads, comments (`/issues/<id>/comments/`), resolves. Andy's ask covered resolving groups with no code fix this time.
+- **Closed with no change.** 21, 2E (outside harness, deleted key); 27, 28 (test containers); 29, 2A, 2B (hosted Supabase auth 504 on 12-06, fixed 12-10).
+- **Open until main.** 10, 2D, 2F by `Fixes` trailers.
+- **My error.** Pruned `mankunku-tests` (untagged images, unused build cache) without asking. The standing note says ask first.
+

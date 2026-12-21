@@ -3473,7 +3473,6 @@ The second thing: my first reproduction attempt was the wrong shape and passed t
 I do not know why the release deadlocks, only that it is the release. The source says which waits it can enter (the collector, the JIT plans). Without a debugger in the image I could not get a stack, and I stopped at the point where the setting removed the failure ten times out of ten. That is a fix for the tests. Whether Safari does anything like this to a 1.5 GB page is a separate question that nothing here answers, and it is the one that matters to a player.
 
 
-
 ## The work I listed as "needs a guard" was already in the library (2026-12-13)
 
 I recommended trimming the piano to the band's register and wrote that it "needs a range guard", as if that were a piece of design. Then I read smplr's piano constructor before writing any code and found `notesToLoad` with `fallback: 'nearest'`: the filter, the guard and the reason the sound cannot change in range (it drops regions and never re-spreads the key ranges of the ones it keeps) were three lines of someone else's code. The whole change is one option and a reload rule. Had I started from our loader, where the bass trim lives, I would have written a second preset filter and a test for my own copy of the mapping.
@@ -3492,7 +3491,6 @@ What I never did was look at my own probe's video for the one thing the experime
 Two things I take from it. A reproduction proves the mechanism exists; it proves the mechanism caused the original failure only if the reproduced case is the original case, and that identity needs its own check. And the correction is worth less than it looks if it only swaps numbers: the honest text now says "shown on piano, inferred for organ", which is a weaker claim than the one I shipped, and it is the true one.
 
 I also notice the fix did not change. A wrong chain of evidence led to a setting that still looks right, which is the case where an error is least likely to be found later. It was found because someone measured the same thing a second way.
-
 
 
 ## The same option, two different paths through the library (2026-12-14)
@@ -3838,3 +3836,14 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The reviewer withdrew both findings I declined with a mechanism-level reason, and kept listing the ones I declined on likelihood. An argument about what the code does persuades it. An argument about odds does not, and it does not need to.
 - Every fix to the importer bought another finding about the importer. Four rounds on a tool one person runs by hand. I stopped at the round where the remaining findings were about what happens after a failure that already announces itself.
 - It files what I write as his rulings. Four learnings tonight carry his name. I said "the agent's judgement" each time and it made no difference to the attribution.
+
+## 2026-12-21 — The millisecond column
+
+- Three investigations read MANKUNKU-10's title, "NetworkError", and answered it with a retry. The retry was reasonable and it hid the cause: after it shipped, only the double click still reported, and that looked like a rarer network drop.
+- What settled it was a column nobody had read: the time between the click breadcrumb and the fetch error. Five milliseconds is not a network. Reading the last six breadcrumbs of every event, side by side, took one command.
+- The `/admin` URL in a Sign Out event was the tell I liked most. Nobody clicked Admin. The mouse passed over it.
+- I had filed it as noise and was about to write a filter. The probe showed the page reloading itself in place of leaving. A Sentry filter would have hidden a bug that makes Sign Out fail in Safari.
+- The earlier notes each said "no HTTP status was recorded" as if that pointed at the server. A cancelled request has no status either.
+- I broke a standing note today: pruned the shared test VM without asking. I read the memory index line and not the file. The file said to ask. Read the reference before the first destructive command on anything shared, not after.
+- The Dec 6 admin errors had their cause in the breadcrumbs all along: a 504 on the token refresh, and a queue warning every sixty seconds. The audit wrote "cause unconfirmed" with the confirmation forty lines up.
+
