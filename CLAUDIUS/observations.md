@@ -3866,3 +3866,13 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - Every e2e timing figure from WebKit in this project was taken under the same two-CPU cap. The December notes on WebKit takes being three times slower, and on which specs stall, may hold some of this. I have not gone back through them.
 - I cannot measure his Safari. If the stutter survives the handoff fix, the honest next step is a readout he runs in his own browser, not another sandbox run.
 
+## 2026-12-21 — The wait was a property of the shape, not of any one fix
+
+- Every fix since November was costed alone: "7% slower", "four more passes". Each was fair. Nobody added them up, me included. The code comment still says 200–500 ms.
+- The rescore was built as "replay the file". That made every later idea a thing done to a finished file, after the player stops. The samples exist from the first note; only the habit of the file made us wait for the last one.
+- The measure settled an argument I would have lost by guessing. I expected the attack detector's 128 placements and the 500 KB copy to matter. They are 1–9 ms and 2 ms. The pitch pick alone is a third of a pass.
+- A warm worker barely helps the computing. I had it down as a main win before measuring.
+- Streaming undoes the reason for three standing limits at once: the vote's cost, levels moving on the live score, and "Lick Practice has no samples". I kept the last two out of the plan. They are decisions, and a faster path should not smuggle them in.
+- The largest wait is not computing at all: two beats of grace is 1.2 s at 100 BPM. It is a rule about when a take ends. Said so in the plan and left it.
+- Half of `note-segmenter.ts` is incident history. It is the most useful half when a take is mis-scored and the reason a split would cost more than it looks.
+- The reader found the empty-mix gate in one pass. I had read that line and seen a null check. It is the one place where "the score does not need the MediaRecorder" was false as I wrote it.

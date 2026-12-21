@@ -874,3 +874,12 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **WebKit stalls: the sandbox.** Traced the same day. No page callback in them, a worker's timer stalled too, container `cpu.stat` 253 throttled periods of 1529 (Chromium 11). Two CPUs and software painting. The diagnostic reports `cpuHeldBack`; read it before any WebKit stall. Nothing measured says anything about Safari on his machine.
 - **Lesson.** A real-clock test that acts straight after `run()` acts on a scheduler pass. Faults that live between passes need `idle()`.
 
+## Ear Training time to score: measured, plan awaiting approval (2026-12-21)
+
+- **Ask.** Andy: the wait for a score grew with each fix; simplify, re-architect, plan before any code.
+- **Measured.** Sandbox, seven mic-only takes of 3.9–6.6 s: rescore compute 810–1490 ms. Five pitch passes 96% (156–288 ms each). Attack pass 1–9 ms, sample scans 26–43, segmenting five streams 3–11, scoring under 2. Warm process 2–10% faster.
+- **Not measured.** MediaRecorder stop, the awaited IndexedDB save, the WAV decode, a new worker per take.
+- **Plan.** `docs/superpowers/specs/2026-12-21-ear-training-score-latency-design.md`. Stages: timing record; one `scoreTake`; kept worker with PCM direct and the save beside the rescore; capture streamed to the worker during the take; optional segmenter split.
+- **Guard.** At the end the worker compares the streamed samples with the capture's whole recording; a mismatch re-reads from the start.
+- **Kept out, Andy's to decide.** Levels from the final score; the two-beat grace; Lick Practice on the sample-based reading.
+- **Status.** Nothing built. Doc and notes uncommitted in the worktree.

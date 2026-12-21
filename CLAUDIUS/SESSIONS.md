@@ -7221,3 +7221,19 @@ Andy: "Trace them now."
 - **What this does not say.** Anything about Safari on his machine. No test here can.
 - **Left alone.** The detector runs every frame, call included, when nobody is listening. A tenth of the thread. Not a stall.
 
+## 2026-12-21 — Time to score in Ear Training: measured, plan written, nothing built
+
+Andy: the wait for a score has grown with each accuracy fix; step back, simplify, re-architect, plan first.
+
+- **The chain.** Take ends → live pass and progress write → stop both recorders → save to IndexedDB (awaited) → decode the WAV just encoded → new worker → attack pass → five pitch passes → two sample scans → copy to page → segment five streams → score.
+- **Measured** (sandbox on Docker Desktop, seven mic-only takes, 3.9–6.6 s): compute 810–1490 ms. Five pitch passes 780–1440 (96%). Attack pass 1–9. Scans 26–43. Segmenting five streams 3–11. Scoring under 2. Copy 2.
+- **Inside a pass** (179 ms): Pitchy 65, timbre 24, fine 21, shape 20, upper band 18, the rest 27.
+- **A warm process is 2–10% faster.** A kept worker saves module loading, not much computing.
+- **Not measured:** MediaRecorder stop, the save, the decode, worker start. Browser steps; the plan's first stage records them from real sessions.
+- **No dead code.** Reference count over the scoring modules found none. The simplification is structural: the trim → evidence → segment → filter → score sequence is hand-written four times.
+- **Plan.** `docs/superpowers/specs/2026-12-21-ear-training-score-latency-design.md`. Stage 0 timing record; 1 one `scoreTake`; 2 kept worker, PCM direct, save beside the rescore; 3 capture streams to the worker during the take; 4 segmenter file split, optional.
+- **Expected after stage 3:** 50–70 ms at sandbox speed, not growing with take length or phase count.
+- **Left uncommitted** in the worktree until approved.
+- **Run notes.** The colima VM held another session's run; used `MANKUNKU_DOCKER_CONTEXT=desktop-linux`. Benchmark was an untracked test, deleted after.
+- **Reader's check of the plan.** Four things I had wrong or missing. The rescore and save run only when the listening mix is non-empty, so the showing must still wait for the MediaRecorder's stop. A finished take's final score is persisted even after Stop or leaving, so a kept worker may not be closed or told to drop it. `replayRecording` trims and segments but does not score: two layers, not one. `scoring-capture.ts` treats any message without the whole recording as a failed capture, and Lick Practice shares it. All folded in.
+- **From the same check.** Stage 0 also records the live frame rate and whether the browser's WAV decode equals the app's, so native Safari is answered by Andy's own takes.
