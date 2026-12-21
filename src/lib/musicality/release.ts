@@ -20,7 +20,15 @@ export const WALTZ_PREVIEW: Readonly<MusicalityRelease> = Object.freeze({
  status: 'listening-preview'
 });
 
-export function listeningRelease(waltz?: true | 'phrased') {
+/** S48 silence and density. The phrase-only candidate remains selectable. */
+export const WALTZ_DIALOGUE: Readonly<MusicalityRelease> = Object.freeze({
+ version: '0.50.0',
+ engineRevision: '66176da929442ed77fe3b1a240382fad7c6c8b8a',
+ status: 'listening-preview'
+});
+
+export function listeningRelease(waltz?: true | 'phrased' | 'dialogue') {
+ if (waltz === 'dialogue') return WALTZ_DIALOGUE;
  return waltz === 'phrased' ? WALTZ_PREVIEW : CURRENT_MUSICALITY_RELEASE;
 }
 

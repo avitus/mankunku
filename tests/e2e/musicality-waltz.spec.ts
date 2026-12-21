@@ -169,3 +169,32 @@ test('S48 distinguishes phrased and basic waltz takes without changing the clock
  await expect(release).toContainText('0.48.0');
  await expect(phrasing).toHaveCount(0);
 });
+
+test('S48 can replay the same waltz with or without the drum reply and archive the selected version',async({page})=>{
+ requireRealtimeAudio(page);
+ test.setTimeout(65000);
+ await page.goto('/musicality');
+ await page.getByTestId('listening-tune').selectOption(shortHead.id);
+ await page.getByTestId('listening-choruses').selectOption('1');
+ await page.getByTestId('listening-tempo').fill('144');
+ await page.getByTestId('waltz-phrasing').check();
+ const version=page.getByTestId('waltz-version');
+ await version.selectOption('dialogue');
+ await expect(page.getByTestId('musicality-release')).toContainText('0.50.0 preview');
+ await page.getByTestId('listening-play').click();
+ await expect(version).toBeDisabled();
+ await expect(page.getByTestId('waltz-position')).toHaveAttribute('data-bar-index','5',{timeout:30000});
+ await expect(page.getByTestId('waltz-cue')).toContainText('Snare replies');
+ await page.getByTestId('listening-stop').click();
+ const take=await exportTake(page);
+ expect(take.playback.musicalityRelease?.version).toBe('0.50.0');
+ const solo=take.playback.generated!;
+ expect(solo.drumEvents.filter(e=>e.drum==='snare' && e.absBeat>=15 && e.absBeat<18)).toHaveLength(2);
+ expect(solo.compEvents.filter(e=>e.absBeat>=15 && e.absBeat<18)).toHaveLength(1);
+ await page.getByTestId('listening-save-feedback').click();
+ await version.selectOption('phrased');
+ await expect(page.getByTestId('musicality-release')).toContainText('0.49.0 preview');
+ await expect(page.getByTestId('listening-tempo')).toHaveValue('144');
+ await page.getByRole('button',{name:/Saved feedback/}).click();
+ await expect(page.getByTestId('listening-feedback-archive')).toContainText('0.50.0');
+});

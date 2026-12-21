@@ -21,7 +21,8 @@
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
- import { listeningRelease } from '$lib/musicality/release';
+ import { listeningRelease, WALTZ_DIALOGUE, WALTZ_PREVIEW } from '$lib/musicality/release';
+ import { planWaltzSpace } from '$lib/audio/backing-waltz-space';
  import { createListeningFeedback, readListeningFeedback, saveListeningFeedback, serializeListeningFeedback, type ListeningFeedback } from '$lib/musicality/listening-feedback';
  import { page } from '$app/state';
  import { goto } from '$app/navigation';
@@ -61,6 +62,7 @@
  let playHeads = $state(!!preview);
  let rollingWaltz = $state(!!preview);
  let phrasing = $state(!!preview);
+ let waltzVersion = $state<'phrased'|'dialogue'>(preview ? 'dialogue' : 'phrased');
  let saxGain = $state(1);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
@@ -281,9 +283,9 @@
  const waltz = $derived(shownSession ? shownSession.phrase.timeSignature[0] === 3
   : selectedMeter?.[0] === 3 && selectedMeter[1] === 4);
  const hasHeads = $derived(waltz && shownSession?.phrase.notes.some(note => note.pitch !== null));
- const waltzMode = $derived(waltz && rollingWaltz ? (phrasing ? 'phrased' as const : true as const) : undefined);
+ const waltzMode = $derived(waltz && rollingWaltz ? (phrasing ? waltzVersion : true as const) : undefined);
  const release = $derived(listeningRelease(waltzMode));
- const releaseLabel = $derived(release.version + (waltzMode==='phrased' ? ' preview' : ''));
+ const releaseLabel = $derived(release.version + (typeof waltzMode==='string' ? ' preview' : ''));
  const withHeads = $derived(hasHeads && playHeads);
  // The fader belongs to a sounding virtual part. Leave it in place through
  // rests within a melody pass, including while muted, but never in a trio pass.
@@ -310,7 +312,8 @@
  const selectedReviewBar = $derived(!detailed && !waltz ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived.by(() => {
-  if (waltz && shownSession && rollingWaltz) return waltzCues(shownSession.bars,phrasing);
+  if (waltz && shownSession && rollingWaltz) return waltzCues(shownSession.bars,phrasing,
+   waltzMode==='dialogue' ? planWaltzSpace(shownSession.phrase,0) : undefined);
   if (!selectedExample || (exchangeGuide && micTake)) return [];
   const marked = listeningGuides[selectedExample];
   if (!followGuide || bandListens) return marked;
@@ -370,6 +373,7 @@
    playHeads = true;
    rollingWaltz = true;
    phrasing = true;
+   waltzVersion = 'dialogue';
    clearTake();
    return;
   }
@@ -631,6 +635,14 @@
 {#snippet waltzPanel()}
  <section class="waltz" data-testid="listening-waltz">
   <strong id="players-title">Swing · 3/4 · {phrasing ? 'Jazz waltz' : 'Basic trio'}</strong>
+  {#if phrasing}
+   <div class="waltz-controls">
+    <select aria-label="Jazz waltz version" data-testid="waltz-version" bind:value={waltzVersion} onchange={clearTake} disabled={busy}>
+     <option value="dialogue">{WALTZ_DIALOGUE.version} · Keys and drums</option>
+     <option value="phrased">{WALTZ_PREVIEW.version} · Phrasing</option>
+    </select>
+   </div>
+  {/if}
   <div>
    <label class="head-melody"><input type="checkbox" data-testid="waltz-phrasing" checked={phrasing}
     onchange={e=>{ phrasing=e.currentTarget.checked; if(phrasing) rollingWaltz=true; clearTake(); }} disabled={busy} /> Phrase-aware trio</label>

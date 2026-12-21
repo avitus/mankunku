@@ -329,7 +329,8 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const waltz = basic ? await import('$lib/audio/backing-rolling-waltz') : undefined;
 			if (!current()) return null;
 			const definition = waltz ? waltz.createRollingWaltz(params.phrase, {
-				tempo:params.tempo, ppq:transport.PPQ, instrument:params.instrument, seed:0, phrasing:params.rollingWaltz==='phrased',
+				tempo:params.tempo, ppq:transport.PPQ, instrument:params.instrument, seed:0,
+				phrasing:params.rollingWaltz==='dialogue' ? 'dialogue' : params.rollingWaltz==='phrased',
 				swing:resolveBackingSwing(params.swing, style, params.tempo), melodySwing:params.swing
 			}) : createRollingBacking(params.phrase.harmony, style, { phraseId: params.phrase.id, tempo: params.tempo,
 				ppq: transport.PPQ, beatsPerBar: 4, swing: resolveBackingSwing(params.swing, style, params.tempo),

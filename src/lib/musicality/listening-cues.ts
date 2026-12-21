@@ -1,12 +1,23 @@
+import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
+
 // Performed bar numbers are one-based, including the Blues head's four-bar intro.
 // Keep cues attached to the loaded recipe. A fresh arc can choose different notes.
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 
 /** S48 landmarks follow the performed form, including repeated sections. */
-export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean): ListeningCue[] {
+export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean,
+ space?: readonly (WaltzSpace | undefined)[]): ListeningCue[] {
  const result:ListeningCue[]=[];
+ const labels={keys:'Keys answer',rim:'Rim answers',snare:'Snare replies',open:'Let it ring'};
  for (const {context:c,barNumber:n} of bars) {
+  const choice=space?.[n-1];
+  if (space) {
+   // Keep the chart focused on this comparison. Busy bars are intentionally quiet.
+   if (choice && choice.silence.reason!=='busy-line') result.push(cue(n,labels[choice.turn]));
+   else if (space[n]?.turn==='snare') result.push(cue(n,'Keys lead'));
+   continue;
+  }
   if (c.isFinalBar) result.push(cue(n,'Final bar'));
   else if (c.isChorusFirstBar) {
    const entry=c.role==='solo' ? 'Solo begins' : c.chorusIndex ? 'Head returns' : 'Opening head';
