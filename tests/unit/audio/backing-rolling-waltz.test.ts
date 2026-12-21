@@ -185,3 +185,96 @@ it('follows an irregular section, varies the solo replies and leaves a gap befor
  }
  expect(offsets.size).toBeGreaterThan(1);
 });
+
+// S48 density control. An active written line settles every other bar.
+// The same written notes and harmony return after the open chorus.
+const spaceTrial={...opts,phrasing:'dialogue' as const};
+const moving:typeof phrase={...oneChord,notes:[]};
+for(const pass of [0,32]) for(let bar=pass;bar<pass+16;bar++){
+ for (const beat of bar%2 ? [0] : [0,1,2]) moving.notes.push({
+  pitch:64+beat, offset:[bar*3+beat,4], duration:[bar%2?3:1,4]
+ });
+}
+
+it.each(['piano','organ'] as const)('S3.3/S26 shares openings between %s and drums without losing bass, harmony or pulse',instrument=>{
+ const basic=createRollingWaltz(moving,{...expressive,instrument});
+ const score=createRollingWaltz(moving,{...spaceTrial,instrument});
+ const {renderer}=harness(score);
+ let cp:WaltzCheckpoint|undefined;
+ const turns=new Set<string>();
+ for(let i=0;i<48;i++){
+  const window:WaltzBar=advanceRollingWaltz(score,cp);
+  const reference=basic.render(i);
+  expect(window.bassEvents).toEqual(reference.bassEvents);
+  expect(window.drumEvents.filter(e=>e.role==='timekeeping')).toEqual(reference.drumEvents.filter(e=>e.role==='timekeeping'));
+  const keys=window.compEvents, drum=window.drumEvents.filter(e=>e.role==='commentary');
+  expect(keys[0].absBeat).toBe(i*3);
+  if(i%8===7) expect(score.render(i)).toEqual(reference);
+  else if(i<16 || i>=32) {
+   if(i%2===0){
+    expect(keys).toHaveLength(1);
+    expect(drum).toHaveLength(0);
+   } else {
+    if(drum.length) expect(keys).toHaveLength(1);
+    turns.add(drum.length?'drums':keys.length===3?'keys':'space');
+   }
+  }
+  expect(renderer.commit(window).accepted).toBe(true);
+  cp=JSON.parse(JSON.stringify(window.checkpoint));
+  if(i<47) expect(advanceRollingWaltz(score,cp).drumEvents).toEqual(score.render(i+1).drumEvents);
+ }
+ expect(turns).toEqual(new Set(['keys','drums','space']));
+ expect(()=>advanceRollingWaltz(score,advanceRollingWaltz(basic).checkpoint)).toThrow();
+});
+
+it('D76 lets the drummer answer a keyboard pickup in an open solo, never across a break',()=>{
+ const score=createRollingWaltz(moving,spaceTrial);
+ expect(score.render(16).compEvents).toHaveLength(2);
+ expect(score.render(17).compEvents).toHaveLength(1);
+ expect(score.render(17).drumEvents.filter(e=>e.drum==='snare')).toHaveLength(2);
+ const cut=createRollingWaltz({...moving,soloBreaks:[16]},spaceTrial);
+ expect(cut.render(16).compEvents).toHaveLength(0);
+ expect(cut.render(17).drumEvents.some(e=>e.role==='commentary')).toBe(false);
+});
+
+it('keeps every written change under active melody, omits only the optional stab, and stays causal',()=>{
+ const source={...phrase,notes:moving.notes};
+ const score=createRollingWaltz(source,spaceTrial);
+ const split=score.render(2);
+ expect(split.compEvents.map(e=>e.absBeat)).toEqual([6,7.5]);
+ expect(split.bassEvents.find(e=>e.absBeat===7.5)?.midi).toBe(40);
+ expect(split.compEvents[0].duration).toBeLessThan(1.5*60/opts.tempo);
+ const shortened=createRollingWaltz({...source,notes:source.notes.slice(0,12)},spaceTrial);
+ for (let i=0;i<6;i++) expect(shortened.render(i)).toEqual(score.render(i));
+});
+
+it('limits replies to the previous keyboard pickup, leaving room between snare phrases',()=>{
+ for (const seed of [0,1,2,3,4,5]){
+  const score=createRollingWaltz(moving,{...spaceTrial,seed});
+  let previous=-Infinity;
+  for (let i=16;i<32;i++) {
+   if (i%8===7 || !score.render(i).drumEvents.some(e=>e.role==='commentary')) continue;
+   expect(score.render(i-1).compEvents).toHaveLength(2);
+   expect(i-previous).toBeGreaterThanOrEqual(4);
+   previous=i;
+  }
+ }
+});
+
+it('respects shortened clocks, ties, written gaps and loop seams',()=>{
+ const source=structuredClone(moving);
+ source.notes[0].tied=true;
+ source.notes[1].pitch=source.notes[0].pitch;
+ const score=createRollingWaltz(source,{...spaceTrial,ppq:2,swing:.77,loopCount:2});
+ let cp:WaltzCheckpoint|undefined;
+ for(let i=0;i<96;i++){
+  const window:WaltzBar=advanceRollingWaltz(score,cp);
+  for (const event of [...window.compEvents,...window.drumEvents])
+   expect(parseInt(event.time)).toBeLessThan(window.committedThroughTick);
+  cp=window.checkpoint;
+ }
+ const gap=createRollingWaltz({...source,writtenHarmonyOnly:true,harmony:[
+  {...first,startOffset:[0,1],duration:[3,4]},{...first,startOffset:[6,4],duration:[138,4]}]},spaceTrial);
+ expect(gap.render(1).compEvents).toHaveLength(0);
+ expect(gap.render(1).drumEvents.every(e=>e.role==='timekeeping')).toBe(true);
+});

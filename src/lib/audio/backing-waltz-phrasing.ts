@@ -5,7 +5,7 @@ import { fractionToFloat } from '$lib/music/intervals';
 import type { HarmonicSegment } from '$lib/types/music';
 import type { BackingInstrument } from '$lib/types/instruments';
 import type { GeneratedBacking } from './backing-generation';
-import { performanceBarContext, type PerformanceForm } from './performance-form';
+import { performanceBarContext, type PerformanceBarContext, type PerformanceForm } from './performance-form';
 import { seedFrom } from './generation-rng';
 import { pitchClassToNumber } from './voicings';
 
@@ -22,6 +22,11 @@ function bassPath(root: number, intervals: number[], target: number, walk: boole
   if (score < best) { best=score; middle=a; last=b; }
  }
  return { middle, last };
+}
+
+/** Optional second keyboard attack in an unsplit solo bar, outside cadences. */
+export function soloKeyPickup(ctx: PerformanceBarContext) {
+ return ctx.isSectionFirstBar || !ctx.phrase4.isFinalBar;
 }
 
 export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSegment[],
@@ -66,7 +71,7 @@ export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSeg
   }
   if (chord && keys.length===2) {
    // Answer on a swung offbeat, or leave the end of the bar to the drums.
-   const answer=!setup && !isFinalBar && (solo ? isSectionFirstBar || !phrase4.isFinalBar
+   const answer=!setup && !isFinalBar && (solo ? soloKeyPickup(ctx)
     : !isSectionFirstBar && (phrase4.barIndex===1 || (swell>.65 && shape%2===0)));
    if (answer) {
     // Echo the offbeat on the next phrase, sometimes moving it to a quarter.
