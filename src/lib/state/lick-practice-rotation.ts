@@ -457,6 +457,9 @@ export function planCycleWindows(args: {
 	keyBars: number;
 	ticksPerBar: number;
 	keyCount: number;
+	/** On resume, retain original key indices and skip completed rehearsals. */
+	firstKey?: number;
+	firstPass?: number;
 	/** Windows per key, in rotation order; defaults to one each. Must match `keyCount`. */
 	passes?: readonly number[];
 	/** Bars of pause before each key's first window; defaults to none. Must match `keyCount`. */
@@ -481,11 +484,12 @@ export function planCycleWindows(args: {
 	// Bars laid out so far, from the audio start: the demo, then each key's
 	// pause and passes in turn.
 	let barCursor = demoBars;
-	for (let i = 0; i < keyCount; i++) {
+	const { firstKey = 0, firstPass = 0 } = args;
+	for (let i = firstKey; i < keyCount; i++) {
 		const pause = Math.max(0, pauses[i]);
 		barCursor += pause;
 		const count = Math.max(1, passes[i]);
-		for (let pass = 0; pass < count; pass++) {
+		for (let pass = i === firstKey ? firstPass : 0; pass < count; pass++) {
 			const slotStartTick = audioStartTick + barCursor * ticksPerBar;
 			opens.push(slotStartTick + userBarsOffsetTicks);
 			closes.push(slotStartTick + keyBars * ticksPerBar);
@@ -533,6 +537,8 @@ export interface CyclePosition {
 }
 
 export interface CyclePositionArgs {
+	/** Rehearsals already completed in the first scheduled key. */
+	firstPass?: number;
 	/** Tick where the cycle's audio begins (after any count-in / turnaround). */
 	audioStartTick: number;
 	demoBars: number;
@@ -564,7 +570,7 @@ export function cyclePositionAt(tick: number, args: CyclePositionArgs): CyclePos
 		loopBeats > 0 && ticksPerBeat > 0 ? (ticksIntoSlot / ticksPerBeat) % loopBeats : 0;
 	const keyCount = windows.keyIndex.length > 0 ? windows.keyIndex[windows.keyIndex.length - 1] + 1 : 0;
 
-	if (tick < audioStartTick) return { segment: 'lead', keyFraction: 0, beat: 0 };
+	if (tick < audioStartTick) return { segment: 'lead', keyFraction: windows.keyIndex[0] ?? 0, beat: 0 };
 	const demoEndTick = audioStartTick + demoBars * ticksPerBar;
 	if (tick < demoEndTick) {
 		return { segment: 'demo', keyFraction: 0, beat: beatAt(tick - audioStartTick) };
@@ -582,7 +588,9 @@ export function cyclePositionAt(tick: number, args: CyclePositionArgs): CyclePos
 		while (firstWindow > 0 && windows.keyIndex[firstWindow - 1] === key) firstWindow--;
 		let passes = 0;
 		for (let k = firstWindow; k < windows.keyIndex.length && windows.keyIndex[k] === key; k++) passes++;
-		const pass = w - firstWindow;
+		const skipped = firstWindow === 0 ? args.firstPass ?? 0 : 0;
+		passes += skipped;
+		const pass = w - firstWindow + skipped;
 		const within = keyTicks > 0 ? (tick - slotStartTick) / keyTicks : 0;
 		return {
 			segment: 'play',

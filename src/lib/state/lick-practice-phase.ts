@@ -266,7 +266,7 @@ export function phaseTabView(cue: PhaseCue, keyLabel: string, context: PhaseTabC
 			return { kind: 'play', text: context.deep && context.handoff ? 'Play · once more'
 				: pass ? `Play · ${pass.index}/${pass.total}` : 'Play', count: 0 };
 		}
-		if (cue.phase === 'listen' && cue.next === 'play' && cue.countdown > 0) {
+		if ((cue.phase === 'listen' || cue.phase === 'count-in') && cue.next === 'play' && cue.countdown > 0) {
 			return { kind: 'play-in', text: 'Play', count: cue.countdown };
 		}
 		if (cue.phase === 'listen' || cue.phase === 'count-in') {

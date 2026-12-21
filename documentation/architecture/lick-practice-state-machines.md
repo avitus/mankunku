@@ -50,6 +50,12 @@ stateDiagram-v2
     MicError --> Setup: Return to setup
     AudioError --> Loading: Reload and retry
     CountIn --> Running: One count-in bar ends
+    CountIn --> Paused: Pause
+    Running --> Paused: Pause
+    ScoreHold --> Paused: Pause
+    Paused --> Loading: Resume with work remaining
+    Paused --> Report: End Session or resume after final score
+    Paused --> Disposed: Navigate away
     Running --> Running: Next key or Deep cycle
     Running --> ScoreHold: Daily final key closes
     ScoreHold --> Running: One bar elapsed / another Daily lick remains
@@ -70,9 +76,11 @@ stateDiagram-v2
 
 Loading prebuilds the chart, acquires the mic, loads samples and starts pitch detection. The elapsed practice clock begins when transport playback starts, excluding loading and permission dialogs. Initialization continuations check whether the page was destroyed. Teardown cancels future transport work, stops instruments and detectors, releases the mic, and discards an unfinished recording window. Completed attempts already written remain available.
 
-This lifecycle diagram names the stages the player experiences. Loading, errors, score hold and disposal are page-local flags, not extra `LickPracticePhase` enum values. In particular, `startLick` sets the coarse enum to `lick-running` while scheduling the first bar; the audible count-in/listen/play distinctions come from the finer musical timeline. The mic can be acquired and its detector running while the scored recording window is closed.
+This lifecycle diagram names the stages the player experiences. Loading, errors, pause, score hold and disposal are page-local flags, not extra `LickPracticePhase` enum values. In particular, `startLick` sets the coarse enum to `lick-running` while scheduling the first bar; the audible count-in/listen/play distinctions come from the finer musical timeline. The mic can be acquired and its detector running while the scored recording window is closed.
 
-End Session creates a report from completed attempts, including an in-progress lick's completed keys. Daily completion during its score-hold bar still runs that lick's advancement bookkeeping. Deep Practice has no duration cutoff: the user ends it. A missing plan redirects to setup. There is no pause/resume state in this flow.
+End Session creates a report from completed attempts, including an in-progress lick's completed keys. Daily completion during its score-hold bar still runs that lick's advancement bookkeeping. Deep Practice has no duration cutoff: the user ends it. A missing plan redirects to setup.
+
+Pause stops playback, releases the microphone and freezes elapsed practice time. It discards the unfinished take. The open page keeps the same session log ID, tempo, rotation, scores and next uncompleted pass. Resume reacquires the mic and starts a one-bar count-in. A failed mic request leaves Resume available. An interrupted demo or call plays again. A player already in a continuous take goes straight back into that pass after the count. During score hold the completed lick advances once, on Resume or End Session. Leaving or reloading the page ends the opportunity to resume.
 
 ## 2. Daily plan and one complete lick
 
@@ -115,7 +123,7 @@ stateDiagram-v2
 | Score hold | First rest bar, no scored recording | Finished lick's feedback/breather | Advance bookkeeping |
 | Next-lick lead | Second rest bar, enabled ii–V cue into next key | Next chart shown before demo/call | Next lick downbeat |
 
-Daily's sheet rows are visible as notation from the first render, including upcoming rows. A sheet row is 1.6× a 128 px chord row (204.8 px) in every mode, and the viewport always reserves one sheet row plus two chord rows, so it never resizes between cycles. The CHANGES word is removed; the cue sits in a 28 px lane above every chart. The active cue says only Listen, Play, or Rest (plus the sheet-pass number). Only the final bar of a demo/call has a Play countdown, with no key name. Continuous key changes and all three sheet passes join without Read, preparation, or an entrance countdown. The initial audio count-in and two-bar gap between licks remain.
+Daily's sheet rows are visible as notation from the first render, including upcoming rows. A sheet row is 1.6× a 128 px chord row (204.8 px) in every mode, and the viewport always reserves one sheet row plus two chord rows, so it never resizes between cycles. The CHANGES word is removed; the cue sits in a 28 px lane above every chart. The active cue says only Listen, Play, or Rest (plus the sheet-pass number). The final bar of a demo or call and a resumed count-in directly into a take show a Play countdown with no key name. Continuous key changes and all three sheet passes join without Read, preparation, or an entrance countdown. The initial audio count-in and two-bar gap between licks remain.
 
 Every mode engraves a sheet the same way: the compact engraving fits abcjs's canvas to the painted noteheads and chord symbols, keeping room for ledger lines and the playback marker, inside a 140.8 px staff box below the cue lane. These layout rules do not add phases or change transition timing.
 
