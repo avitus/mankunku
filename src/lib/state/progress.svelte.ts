@@ -410,7 +410,7 @@ export function recordAttempt(
  *
  * The ear-training page calls `recordAttempt` with the provisional live score
  * and then runs a deterministic post-hoc rescore from the saved blob. The
- * rescore's authoritative value (~200–500 ms later) is the only score the
+ * rescore's authoritative value (a moment later) is the only score the
  * page reveals, but without this helper the persisted session entry keeps
  * the never-shown provisional score — producing a visible mismatch between
  * the score the user just saw and what the progress page later shows.

@@ -139,9 +139,11 @@ const decodeTests = new WeakMap<BaseAudioContext, Promise<BrowserDecode>>();
  * page scored a take by decoding that WAV with the browser. To score the
  * capture's samples directly, and the same, the page has to know the
  * numbers the browser would have given. They are not the same in every
- * browser: Chromium divides a positive value by 32767 and a negative one by
- * 32768, where `decodeWavMono16`, /diagnostics and the test corpora divide
- * every value by 32768 (found by this test, 2026-12-21).
+ * browser. `decodeWavMono16`, /diagnostics and the test corpora divide
+ * every value by 32768, and so does Linux WebKit. Firefox divides a
+ * positive value by 32767; Chromium multiplies it by a single-precision
+ * 1/32767 (found by this test, 2026-12-21; tests/e2e/wav-decode.spec.ts
+ * asks each engine).
  *
  * So the test decodes a WAV of every one of the 65,536 values, at the
  * context's own rate so nothing is resampled, and keeps what came back as

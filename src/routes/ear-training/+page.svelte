@@ -114,6 +114,8 @@
 	let takeReader: TakeReader | null = null;
 	/** The armed capture's take in that worker, which is sent its samples while the player plays. */
 	let armedTake: OpenTake | null = null;
+	/** Takes that have ended and are still being scored and saved (take-finish.ts). */
+	const finishing = new Set<Promise<void>>();
 	/**
 	 * How the worker reads a take played on `instrumentId`: at several frame
 	 * phases, so a tongued repeat is one the majority of them found and not
@@ -340,10 +342,11 @@
 		onsetDetector?.dispose();
 		onsetDetector = null;
 		disposeArmedRecorder();
-		// A take that has ended still reports and is saved: the reader closes
-		// its worker only after the last of them.
-		takeReader?.dispose();
+		// A take that has ended is still scored and saved after the page is
+		// left: the worker is closed only once the last of them is through.
+		const reader = takeReader;
 		takeReader = null;
+		void Promise.allSettled([...finishing]).then(() => reader?.dispose());
 		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
 	});
@@ -686,12 +689,20 @@
 			// the player comes in, so that little is left to read when the take
 			// ends (take-reader.ts). Only where this browser's decode of a
 			// capture WAV is a table the worker can apply.
-			const take = takeReader && browserDecode?.table
-				? takeReader.begin(micCapture.context.sampleRate, takeReadOptions(detectorInstrumentId))
-				: null;
+			let take: OpenTake | null = null;
 			try {
+				// A worker that cannot be started must not cost the window: the
+				// take is then read whole when it ends, or scored live.
+				try {
+					take = takeReader && browserDecode?.table
+						? takeReader.begin(micCapture.context.sampleRate, takeReadOptions(detectorInstrumentId))
+						: null;
+				} catch (err) {
+					console.warn('Take reader unavailable for this window:', err);
+				}
+				const following = take;
 				armed = createRecorder(micCapture.source, getProgramGain(), micCapture.context,
-					take ? { onScoringChunk: (chunk, offset) => take.push(chunk, offset) } : {});
+					following ? { onScoringChunk: (chunk, offset) => following.push(chunk, offset) } : {});
 				armed.start(armContextTime);
 				recorderHandle = armed;
 				armedTake = take;
@@ -876,7 +887,7 @@
 			};
 			const reader = takeReader;
 			const decode = browserDecode;
-			void finishTake({
+			const finished = finishTake({
 				parts,
 				sessionId,
 				timer,
@@ -951,6 +962,8 @@
 					if (sessionId) updateSessionScore(sessionId, score, supabase);
 				}
 			});
+			finishing.add(finished);
+			void finished.finally(() => finishing.delete(finished));
 		} else if (session.lastScore) {
 			// No recorder → no rescore is coming; the live score IS the final
 			// one. Bump the id so a still-in-flight rescore chain from an
@@ -965,7 +978,7 @@
 			autoAdvanceTimer = setTimeout(() => {
 				autoAdvanceTimer = null;
 				// Decide on the score in session.lastScore *now*, not at scoring
-				// time: the post-hoc replay rescore (~200-500 ms) has overwritten
+				// time: the replay's score, which lands within a bar, has overwritten
 				// the provisional value by the time this fires, so the retry/advance
 				// choice matches the authoritative score the user sees. Falls back
 				// to the provisional score when no rescore ran (recorder
