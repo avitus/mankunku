@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TempoDial from '$lib/components/console/TempoDial.svelte';
  import { mixAudio, pauseMediaPlayback } from '$lib/audio/media-playback';
 	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
@@ -565,7 +566,7 @@
 </script>
 <svelte:head><title>Record Lick — Mankunku</title></svelte:head>
 
-<div class="record-lick">
+<div class="record-lick" class:focused-playback={counting || playing}>
 	<a href="/licks/add" class="rl-back">← Add licks</a>
 	<StudioPage eyebrow="From your playing to your vocabulary" title="Record a lick" description="Play a phrase. Keep the idea.">
 		{#snippet actions()}<span class="rl-experimental">Experimental</span>{/snippet}
@@ -615,7 +616,9 @@
 				<section class="rl-setup">
 					<span class="studio-label">{recordState === 'review' ? 'Your take' : 'Session setup'}</span><h2>{recordState === 'review' ? 'The idea is here.' : 'Set your pace.'}</h2><p>{recordState === 'review' ? 'Fine-tune it in the editor.' : 'A tempo you can settle into.'}</p>
 					{#if recordState === 'review'}<div class="rl-fixed-row"><span>Recorded at</span><strong>{tempo} BPM</strong></div>
-					{:else}<label class="rl-field-label" for="record-tempo">Tempo</label><div class="rl-tempo"><button disabled={recordState !== 'idle' || tempo <= 40} aria-label="Decrease tempo" onclick={() => tempo = Math.max(40, tempo - 5)}>−</button><div><input id="record-tempo" type="number" min="40" max="240" step="5" disabled={recordState !== 'idle'} value={tempo} onchange={(event) => tempo = Math.max(40, Math.min(240, Number(event.currentTarget.value) || 100))} /><span>BPM</span></div><button disabled={recordState !== 'idle' || tempo >= 240} aria-label="Increase tempo" onclick={() => tempo = Math.min(240, tempo + 5)}>+</button></div><div class="rl-fixed-row"><span>Count-in</span><strong>{countInBars} bars <small>· {RECORD_COUNT_IN_BEATS} beats</small></strong></div>{/if}
+					{:else}<span class="rl-field-label">Tempo</span><div class="rl-tempo"><button disabled={recordState !== 'idle' || tempo <= 40} aria-label="Decrease tempo" onclick={() => tempo = Math.max(40, tempo - 5)}>−</button>
+						<TempoDial editable value={tempo} disabled={recordState !== 'idle'} onchange={bpm => tempo = bpm} />
+						<button disabled={recordState !== 'idle' || tempo >= 240} aria-label="Increase tempo" onclick={() => tempo = Math.min(240, tempo + 5)}>+</button></div><div class="rl-fixed-row"><span>Count-in</span><strong>{countInBars} bars <small>· {RECORD_COUNT_IN_BEATS} beats</small></strong></div>{/if}
 					{#if recordState === 'idle' || recordState === 'review'}
 						<label class="rl-field-label" for="record-key">Written key</label>
 						<select id="record-key" bind:value={chosenKey} disabled={savedConfirmation}>

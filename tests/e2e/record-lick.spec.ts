@@ -29,6 +29,7 @@ test.describe('record a lick: Studio Desk', () => {
 				kind: 'wjazzd', sourceId: 'test', label: 'Art Pepper — Stardust, bar -1', suggestedName: 'Art Pepper - Stardust',
 				attribution: 'Weimar Jazz Database: Art Pepper — Stardust', license: 'CC-BY-NC-SA', confidence: 'quote', score: 1
 			}] : [] } }));
+			await page.getByRole('slider', { name: 'Tempo' }).press('Enter');
 			await page.getByRole('spinbutton', { name: 'Tempo' }).fill('80');
 			await page.getByRole('spinbutton', { name: 'Tempo' }).blur();
 			// Schedule pitched attacks on an actual Web Audio clock when the
@@ -113,6 +114,7 @@ test.describe('record a lick: Studio Desk', () => {
 		await openRecorder(page);
 		// A full second per beat gives the real audio clock and rendered cues
 		// room under the sandbox's two-CPU ceiling; do not fake either clock.
+		await page.getByRole('slider', { name: 'Tempo' }).press('Enter');
 		await page.getByRole('spinbutton', { name: 'Tempo' }).fill('60');
 		await page.getByRole('spinbutton', { name: 'Tempo' }).blur();
 		await page.evaluate(() => {
@@ -126,7 +128,8 @@ test.describe('record a lick: Studio Desk', () => {
 		});
 		await page.getByRole('button', { name: 'Start count-in' }).click();
 		await expect(page.getByRole('heading', { name: 'Find the pulse.' })).toBeVisible();
-		await expect(page.getByRole('spinbutton', { name: 'Tempo' })).toBeDisabled();
+		await expect(page.getByRole('slider', { name: 'Tempo' })).toBeDisabled();
+		await expect(page.locator('.main-nav')).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Cancel count-in' })).toBeEnabled();
 		await expect(page.getByRole('heading', { name: 'Get ready to play.' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Play now.' })).toBeVisible();
@@ -141,6 +144,7 @@ test.describe('record a lick: Studio Desk', () => {
 		await expect(page.getByRole('img', { name: 'Playing, bar 2, beat 1', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Stop recording' }).click();
 		await expect(page.getByRole('heading', { name: 'Make it your own.' })).toBeVisible();
+		await expect(page.locator('.main-nav')).toBeVisible();
 		await expect(page.locator('.rl-score svg')).toBeVisible();
 		await expect(page.locator('audio[aria-labelledby="original-recording-label"]')).toHaveAttribute('src', /^blob:/);
 		await page.getByLabel('Written key').selectOption('F');
@@ -162,6 +166,7 @@ test.describe('record a lick: Studio Desk', () => {
 	test('cancels count-in and restarts from the first beat on a phone without overflow', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openRecorder(page);
+		await page.getByRole('slider', { name: 'Tempo' }).press('Enter');
 		await page.getByRole('spinbutton', { name: 'Tempo' }).fill('120');
 		await page.getByRole('spinbutton', { name: 'Tempo' }).blur();
 		await page.getByRole('button', { name: 'Start count-in' }).click();
@@ -223,6 +228,6 @@ test.describe('record a lick: Studio Desk', () => {
 		await page.getByRole('button', { name: 'Start count-in' }).click();
 		await expect(page.getByRole('alert')).toContainText('Microphone access is unavailable');
 		await expect(page.getByRole('button', { name: 'Start count-in' })).toBeEnabled();
-		await expect(page.getByRole('spinbutton', { name: 'Tempo' })).toBeEnabled();
+		await expect(page.getByRole('slider', { name: 'Tempo' })).toBeEnabled();
 	});
 });

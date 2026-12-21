@@ -30,7 +30,7 @@ test('practice recovers a failed audio import on the selected tune', async ({ pa
 	// Linux Firefox can load the engine, but its sandbox lacks an audio sink.
 	if (browserName === 'firefox' && process.platform === 'linux' && process.env.CI) return;
 	await play.click();
-	await expect(page.getByText('Count-in…', { exact: true })).toBeVisible();
+	await expect(page.getByText('Count-in', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 

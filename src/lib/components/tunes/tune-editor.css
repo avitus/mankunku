@@ -5,7 +5,6 @@
 }
 
 .te-flow .studio-page-heading h1 {
-	font-size: 40px;
 	margin: 6px 0;
 }
 
@@ -30,11 +29,6 @@
 
 .te-flow .td-chart-heading {
 	margin-bottom: 20px;
-}
-
-.te-flow .le-title {
-	margin: 8px 0;
-	font-size: 31px;
 }
 
 .te-flow .le-badge {
@@ -295,34 +289,35 @@
 	padding: 0;
 	border: 0;
 	gap: 16px;
+	flex-wrap: wrap;
 }
 
 .te-flow .te-listen .le-play {
-	min-height: 36px;
+	min-height: 44px;
 	min-width: 122px;
 	padding: 7px 10px;
 	font-size: 11px;
 }
 
-.te-flow .te-listen .le-tempo input {
-	font-size: 16px;
-	width: 40px;
-}
-
-.te-flow .te-listen .td-band {
-	border: 0;
-	padding: 0;
-	gap: 14px;
+.te-flow .te-band {
+	display: flex;
+	align-items: center;
+	gap: 12px 20px;
 	flex-wrap: wrap;
-	margin-left: auto;
 }
 
-.te-flow .te-listen .td-band>.studio-label {
-	display: none;
+.te-flow .te-listen label,
+.te-flow .td-score-top label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--studio-muted);
+	font-size: 12px;
 }
 
-.te-flow .te-listen .td-band button {
-	font-size: 9px;
+.te-flow .te-listen .td-transport label {
+	flex-direction: column;
+	gap: 2px;
 }
 
 .te-flow .td-score-top {
@@ -394,12 +389,6 @@
 	.te-flow .le-chart {
 		padding: 20px 16px 6px;
 	}
-	.te-flow .te-listen .td-band {
-		margin-left: 0;
-	}
-	.te-flow .studio-page-heading h1 {
-		font-size: 35px;
-	}
 }
 
 @media(max-width:800px) {
@@ -453,21 +442,12 @@
 	.te-flow .studio-page-heading {
 		gap: 20px;
 	}
-	.te-flow .studio-page-heading h1 {
-		font-size: 35px;
-	}
 	.te-flow .td-chart-heading .studio-label {
 		flex-wrap: wrap;
 		gap: 6px;
 	}
-	.te-flow .le-title {
-		font-size: 27px;
-	}
 	.te-flow .td-score-well {
 		padding: 16px 8px;
-	}
-	.te-flow .te-listen .td-band {
-		margin-left: 0;
 	}
 	.te-flow .td-score-top {
 		flex-wrap: wrap;
@@ -481,6 +461,20 @@
 	}
 }
 
+@media(max-width:700px) {
+	.te-flow .te-band {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: 100%;
+		gap: 10px;
+	}
+	.te-flow .te-band .studio-label { grid-column: 1 / -1; }
+	.te-flow .te-band label {
+		flex-direction: column;
+		gap: 2px;
+	}
+}
+
 @media(max-width:400px) {
 	.te-flow .te-entry-rail .entry-pitch-pads {
 		grid-template-columns: repeat(4,minmax(0,1fr));
@@ -488,8 +482,9 @@
 	.te-flow .studio-header-actions {
 		flex-wrap: wrap;
 	}
+	.te-flow .te-listen .le-play { min-width: 96px; }
 	.te-flow .te-listen .td-transport {
-		gap: 10px;
+		gap: 6px;
 	}
 }
 

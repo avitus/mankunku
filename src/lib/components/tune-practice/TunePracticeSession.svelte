@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TunePlaybackCue from '$lib/components/tunes/TunePlaybackCue.svelte';
 	import { page } from '$app/state';
 	import { mayAccessTakes } from '$lib/persistence/namespace';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
@@ -974,22 +975,19 @@
 		{/if}
 		<TunePracticeSetup {previewSheet} {preview} markers={previewMarkers} {showKeyCenters} disabled={isLoading} />
 	{:else if tunePractice.phase === 'count-in' || tunePractice.phase === 'head' || tunePractice.phase === 'running' || tunePractice.phase === 'outro'}
-		{#if recording}<span class="tp-listen">Recording take</span>{/if}
-		{#if tunePractice.phase !== 'running' || tunePractice.config.mode === 'points'}
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				{#if tunePractice.phase !== 'running'}
-					<p class="text-sm text-[var(--color-text-secondary)]">
-						{#if tunePractice.phase === 'count-in'}Count-in…
-						{:else if tunePractice.phase === 'head'}<span class="tp-listen">Head</span> — melody once through, then it's yours
-						{:else}<span class="tp-listen">Outro</span> — the head again{/if}
-					</p>
-				{/if}
-				{#if tunePractice.config.mode === 'points'}
-					<span class="ml-auto rounded-full bg-[var(--color-bg-tertiary)] px-3 py-1 text-sm font-medium">
-						{tunePractice.totalPoints} pts
-						{#if tunePractice.streak > 1}<span class="text-[var(--color-brass)]">&middot; {tunePractice.streak}🔥</span>{/if}
-					</span>
-				{/if}
+		{#if tunePractice.phase !== 'running' && displayedSheet}
+			<TunePlaybackCue sheet={displayedSheet} writtenKey={concertKeyToWritten(tunePractice.config.concertKey, getInstrument())}
+				phase={tunePractice.phase === 'outro' ? 'outro' : 'head'} countingIn={tunePractice.phase === 'count-in' || playheadBarF < 0}
+				chartBar={playheadBarFraction} recording={!!recording} />
+		{:else if recording}
+			<span>Recording take</span>
+		{/if}
+		{#if tunePractice.config.mode === 'points'}
+			<div class="flex justify-end">
+				<span class="rounded-full bg-[var(--color-bg-tertiary)] px-3 py-1 text-sm font-medium">
+					{tunePractice.totalPoints} pts
+					{#if tunePractice.streak > 1}<span class="text-[var(--color-brass)]">&middot; {tunePractice.streak}🔥</span>{/if}
+				</span>
 			</div>
 		{/if}
 

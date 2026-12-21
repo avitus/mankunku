@@ -203,7 +203,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		// The head shows the melody and playhead. Solo annotations arrive with the changes.
 		// A regex in getByText is not whitespace-normalised, and the template breaks
 		// this line between "once" and "through".
-		await expect(page.getByText(/melody once\s+through/i)).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByText(/Head · (Bar|Pickup)/)).toBeVisible({ timeout: 20_000 });
 		const annotationsDuringHead = await page.evaluate(() => {
 			const vp = document.querySelector('[data-testid="chart-scroll-viewport"].following');
 			const markers = [...(vp?.querySelectorAll('svg .range-marker') ?? [])];

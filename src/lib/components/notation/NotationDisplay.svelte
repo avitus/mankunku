@@ -1772,7 +1772,7 @@
 	/* Chord symbols: the app-wide chord face (Fraunces + Edwin glyphs). */
 	.chart-practice :global(svg text.abcjs-chord),
 	.chart-practice :global(svg .abcjs-chord) {
-		fill: var(--color-text) !important;
+		fill: var(--chord-ink) !important;
 		font-family: var(--chord-font) !important;
 		font-weight: var(--chord-font-weight);
 	}

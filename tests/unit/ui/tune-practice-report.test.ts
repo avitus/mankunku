@@ -18,8 +18,23 @@ function take(html: string, id: string): string {
 }
 
 describe('Tune report score treatments', () => {
+	it('keeps an unplayed take distinct from a scored zero and excludes unfinished choruses', () => {
+		const empty = render(TunePracticeReport, { props: { ...base, results: [] } }).body;
+		expect(empty).toContain('Nothing was scored');
+		expect(empty).not.toContain('0 of 2');
+		expect(empty).toContain('Session review');
+		expect(empty).not.toContain('Needs work');
+		const clean = render(TunePracticeReport, { props: { ...base, results: [result('first', 100)] } }).body;
+		expect(clean).toContain('Take complete');
+		expect(clean).toMatch(/disabled[^>]*>Needs work/);
+		const partial = render(TunePracticeReport, { props: { ...base, results: [result('first', 0)] } }).body;
+		expect(partial).not.toContain('Nothing was scored');
+		expect(partial.replace(/<[^>]+>/g, '')).toContain('0 of 1 insertion point landed');
+		expect(take(partial, 'second')).toContain('No take');
+	});
+
 	it.each([
-		[98, 'gold', 'Excellence', '✓'], [90, 'silver', 'Very good', '✓'],
+		[96, 'gold', 'Excellence', '✓'], [98, 'gold', 'Excellence', '✓'], [90, 'silver', 'Very good', '✓'],
 		[76, 'bronze', 'Decent', '✓'], [62, 'teal', 'Needs work', '✓'],
 		[48, 'deep', 'Rough', '×'], [0, 'deep', 'Rough', '×']
 	] as const)('renders %s%% with its accuracy tier and retains its outcome', (percent, tier, label, symbol) => {

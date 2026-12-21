@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TempoDial from '$lib/components/console/TempoDial.svelte';
 	import { keyLabelLong, midiToDisplayName } from '$lib/music/notation';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -177,11 +178,8 @@
 	}
 
 	/** Tempo is a local audition control, never a write to the user's global settings. */
-	function changeTempo(event: Event): void {
-		const field = event.currentTarget as HTMLInputElement;
-		const value = Number(field.value);
-		previewTempo = Number.isFinite(value) && field.value ? Math.max(40, Math.min(240, value)) : settings.defaultTempo;
-		field.value = String(previewTempo);
+	function changeTempo(value: number): void {
+		previewTempo = value;
 		stopPreview();
 	}
 
@@ -262,6 +260,7 @@
 
 /** The editor's keyboard — durations, pitches, selection, delete, insert mode and the clipboard — when focus is outside a text field or dialog. */
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented) return;
 		const target = e.target as HTMLElement;
 		if (target.closest('input, select, textarea, [contenteditable=true], dialog') || shortcutsDialog?.open || clearDialog?.open) return;
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -496,7 +495,7 @@
 	<title>{isEditing ? 'Edit Lick' : 'Lick Editor'} — Mankunku</title>
 </svelte:head>
 
-<div class="lick-editor">
+<div class="lick-editor" class:focused-playback={isPlaying}>
 	<a href="/licks" class="le-back"><EditorIcon name="back" size={14} /> Your licks</a>
 	<StudioPage eyebrow={isEditing ? 'Fix a lick' : 'Write a lick'} title="Lick editor" description="Shape a phrase, one note at a time.">
 		{#snippet actions()}
@@ -542,7 +541,7 @@
 						<button class="le-button le-play" onclick={handlePlayBack} disabled={!hasNotes || !playbackModule || playbackLoadFailed} title={playbackLoadFailed ? "Couldn't load playback — reload to try again" : undefined}>
 							<EditorIcon name={isPlaying ? 'stop' : 'play'} size={16} />{isPlaying ? 'Stop' : 'Play phrase'}<kbd aria-hidden="true">space</kbd>
 						</button>
-						<div class="le-tempo"><label for="editor-tempo">Tempo</label><input id="editor-tempo" type="number" min="40" max="240" value={tempo} onchange={changeTempo} /><span>BPM</span></div>
+						<div class="le-tempo"><TempoDial editable value={tempo} onchange={changeTempo} /></div>
 						<button class="le-loop" aria-pressed={loop} onclick={() => { loop = !loop; }}><EditorIcon name="loop" size={16} />Loop</button>
 						<div class="le-time">{(usedBeats * 60 / tempo).toFixed(1)}<small>seconds</small></div>
 					</div>

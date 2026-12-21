@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RockerSwitch from '$lib/components/console/RockerSwitch.svelte';
 	import { BACKING_STYLE_IDS, BACKING_STYLE_NAMES } from '$lib/audio/backing-styles';
 	import { tuneBackingStyle } from '$lib/tunes/backing-style';
 	import PdfSourceReview from '$lib/components/tunes/PdfSourceReview.svelte';
@@ -393,7 +394,7 @@
 
 /** The editor's keyboard — durations, pitches, selection, delete, insert mode, bar-wise navigation and the clipboard — when focus is outside a text field. */
 	function handleKeydown(e: KeyboardEvent): void {
-		if (shortcutsDialog?.open || settingsDialog?.open || formDialog?.open || (e.target as HTMLElement)?.closest('dialog[open]')) return;
+		if (e.defaultPrevented || shortcutsDialog?.open || settingsDialog?.open || formDialog?.open || (e.target as HTMLElement)?.closest('dialog[open]')) return;
 		const target = e.target as HTMLElement | null;
 		if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); restoreHistory(e.shiftKey ? 'redo' : 'undo'); return; }
@@ -498,7 +499,7 @@
 				<header class="td-chart-heading"><div><p class="studio-label">Your chart <span class="le-badge">{tuneEntry.writtenKey} · {tuneEntry.timeSignature.join('/')} · {tuneEntry.style || 'No style'}</span></p><input class="le-title" bind:value={tuneEntry.title} placeholder="Untitled tune" aria-label="Tune title" /><input class="td-composer" bind:value={tuneEntry.composer} placeholder="Composer" aria-label="Composer" /></div><div class="le-history"><button aria-label="Undo" title="Undo (Ctrl/⌘Z)" disabled={!canUndo} onclick={() => restoreHistory('undo')}><EditorIcon name="undo" /></button><button aria-label="Redo" title="Redo (Ctrl/⌘Shift Z)" disabled={!canRedo} onclick={() => restoreHistory('redo')}><EditorIcon name="redo" /></button></div></header>
 				<nav class="te-sections" aria-label="Sections"><span class="studio-label">Form</span>{#each formGroups as group}<button class:current={group === currentGroup} aria-pressed={group === currentGroup} onclick={() => jumpToSection(group.sectionIdx)}><strong>{group.label}</strong><span>{group.bars} bars</span></button>{/each}<button onclick={() => { const existing = sectionLabels(draft).find(m => m.bar === labelDestination); void labelDialog.open(existing?.sectionIdx ?? null, labelDestination); }}>Add section label</button><button class="te-form-button" onclick={() => formDialog?.showModal()}>Edit form ↗</button></nav>
                 <div class="te-listen"><TuneTransport bind:this={transport} tune={draft} compact /></div>
-                <div class="td-score-top"><span>Click a note to edit · click a bar to write</span><button aria-pressed={showKeyCenters} onclick={() => showKeyCenters = saveTuneDisplay('key-centers', !showKeyCenters)}><i class="td-color-dot" aria-hidden="true"></i>Show Key Centers <i class="td-switch" class:active={showKeyCenters} aria-hidden="true"></i></button></div>
+                <div class="td-score-top"><span>Click a note to edit · click a bar to write</span><label>Show key centers <RockerSwitch compact label="Show key centers" checked={showKeyCenters} onChange={on => showKeyCenters = saveTuneDisplay('key-centers', on)} /></label></div>
 				{#if showKeyCenters}<KeyCenterLegend display={keyCenters} />{/if}
 				<div class="td-score-well" bind:this={scoreRoot} data-tour="tune-chart"><NotationDisplay {sectionEditor} tuneOptions={{ omitMasthead: true, barsPerLine: 4 }} bind:this={notationRef} tune={draft} instrument={previewInstrument} selectedIndex={previewSelectedIndex} selectedEndIndex={previewSelectedEndIndex} onSelect={handlePreviewSelect} onBarClick={selectChartBar} onGapClick={gap => tuneSelectGap(gap.sectionIdx, gap.offset, gap.duration)} {chordEditor} rangeMarkers={[...harmonyMarkers, ...reviewMarkers]} frameless /></div>
 				<div class="td-status"><span><i aria-hidden="true"></i>{selectedRange ? `${selectedRange.end - selectedRange.start + 1} selected` : (selectedName ?? 'Ready to write')} · {@render entryStatus()}</span><button onclick={() => { selectNote(null); clearEntryCursor(); }}>Clear selection</button></div>

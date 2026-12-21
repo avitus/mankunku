@@ -43,6 +43,11 @@ test.describe('global navigation', () => {
 		await page.goto('/');
 		const nav = page.getByRole('navigation').first();
 		const toggle = nav.getByRole('button', { name: 'Toggle menu' });
+		await toggle.press('Enter');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		await nav.getByRole('link', { name: 'Home', exact: true }).press('Escape');
+		await expect(toggle).toBeFocused();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		await toggle.click();
 		await nav.getByRole('link', { name: 'Tunes', exact: true }).click();
 		await expect(page).toHaveURL('/tunes');

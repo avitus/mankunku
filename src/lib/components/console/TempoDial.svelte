@@ -4,6 +4,7 @@
 	let {
 		value,
 		disabled = false,
+		editable = false,
 		label = 'Tempo',
 		min = 40,
 		max = 240,
@@ -14,6 +15,7 @@
 	}: {
 		value: number;
 		disabled?: boolean;
+		editable?: boolean;
 		label?: string;
 		min?: number;
 		max?: number;
@@ -24,11 +26,33 @@
 	} = $props();
 	const hint = $props.id();
 	const fraction = $derived((value - min) / (max - min));
+	let control: HTMLButtonElement;
+	let field = $state<HTMLInputElement>();
+	let editing = $state(false);
+	let moved = false;
+
+	function startEntry() {
+		if (!field || disabled) return;
+		editing = true;
+		field.value = String(value);
+		field.hidden = false;
+		field.focus();
+		field.select();
+	}
+
+	function finishEntry(save: boolean, refocus = false) {
+		if (!editing || !field) return;
+		editing = false;
+		if (save && !disabled && Number.isFinite(field.valueAsNumber)) update(field.valueAsNumber, true);
+		if (refocus) control.focus();
+	}
+
 	let drag: { id: number; y: number; lastY: number; initial: number; fine: boolean } | null = null;
 
 	/** Switching precision mid-drag should keep the tempo already on the dial. */
 	function move(event: PointerEvent) {
 		if (!drag || drag.id !== event.pointerId) return;
+		if (event.clientY !== drag.lastY) moved = true;
 		if (drag.fine !== event.shiftKey) {
 			drag.initial = value;
 			drag.y = drag.lastY;
@@ -46,6 +70,11 @@
 		}
 	}
 	function keydown(event: KeyboardEvent) {
+		if (editable && event.key === 'Enter') {
+			event.preventDefault();
+			startEntry();
+			return;
+		}
 		const increment = step * (event.shiftKey ? 10 : 1);
 		const values: Record<string, number> = {
 			ArrowUp: value + increment,
@@ -65,11 +94,13 @@
 </script>
 
 <div class="bpm-dial bpm-compact">
-	<button class="bpm-control" type="button" role="slider" aria-label={label} aria-orientation="vertical"
+	<button bind:this={control} class="bpm-control" type="button" role="slider" aria-label={label} aria-orientation="vertical"
 		aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={`${value} BPM`}
 		aria-describedby={hint} {disabled} onkeydown={keydown}
+		onclick={event => { if (!moved || event.detail === 0) startEntry(); }}
 		onpointerdown={event => {
 			if (!event.isPrimary || event.button !== 0) return;
+			moved = false;
 			drag = { id: event.pointerId, y: event.clientY, lastY: event.clientY, initial: value, fine: event.shiftKey };
 			event.currentTarget.setPointerCapture(event.pointerId);
 			event.currentTarget.focus();
@@ -94,8 +125,18 @@
 			<line transform={`rotate(${-135 + fraction * 270} 50 50)`} x1="50" y1="12.7" x2="50" y2="17.2" />
 		</svg>
 	</button>
+	{#if editable}
+		<input bind:this={field} class="bpm-entry" type="number" inputmode="numeric" aria-label={label}
+			{min} {max} {step} {disabled} hidden={!editing} onblur={() => finishEntry(true)}
+			onkeydown={event => {
+				if (event.key !== 'Enter' && event.key !== 'Escape') return;
+				event.preventDefault();
+				event.stopPropagation();
+				finishEntry(event.key === 'Enter', true);
+			}} />
+	{/if}
 	<span class="bpm-caption" aria-hidden="true">BPM</span>
-	<span id={hint} class="bpm-hint">Drag up or down. Hold Shift while dragging for finer control. Use arrow keys to adjust by {step} BPM, or Home and End for the limits.</span>
+	<span id={hint} class="bpm-hint">{#if editable}Tap or press Enter to type a tempo. Escape cancels. {/if}Drag up or down. Hold Shift while dragging for finer control. Use arrow keys to adjust by {step} BPM, or Home and End for the limits.</span>
 </div>
 
 <style>
@@ -135,11 +176,17 @@
 .bpm-index line {stroke:#fff0ca;stroke-width:2.3;stroke-linecap:round}
 .bpm-dial .bpm-caption {
   margin-top:-2px; padding-left:.13em; color:var(--color-brass-soft,var(--bpm-brass));
-  font:650 var(--bpm-caption-size)/1.25 'DM Sans',system-ui,sans-serif; letter-spacing:.13em;
+  font:650 var(--bpm-caption-size)/1.25 system-ui,sans-serif; letter-spacing:.13em;
 }
 .bpm-hint {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .bpm-control:focus-visible {outline:2px solid var(--bpm-brass);outline-offset:2px}
 .bpm-dial:has(:disabled) {opacity:.5}
 .bpm-dial .bpm-control:disabled {cursor:default}
 
+.bpm-dial .bpm-entry {
+	position:absolute; top:calc(var(--bpm-size) / 2); transform:translateY(-50%); width:100%;
+	background:#141f2f; color:#f5f1e8; border:1px solid #e2b875; border-radius:4px;
+	font:500 20px/1.4 var(--font-display); text-align:center; padding:5px 0; appearance:textfield;
+}
+.bpm-entry::-webkit-inner-spin-button,.bpm-entry::-webkit-outer-spin-button {appearance:none;margin:0}
 </style>

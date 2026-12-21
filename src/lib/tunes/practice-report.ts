@@ -93,7 +93,7 @@ export function focusPracticePlan(plan: InsertionPoint[], phrase: Phrase, spotId
 
 /** Chords come from the emitted performance, so omitted intros, pickups,
  * transposition, repeat order and a different closing ending stay factual. */
-export function buildPracticeReport(phrase: Phrase, plan: InsertionPoint[], results: InsertionResult[], clock: ReportClock, picked: Record<string, number> = {}): PracticeReport {
+export function buildPracticeReport(phrase: Phrase, plan: InsertionPoint[], results: InsertionResult[], clock: ReportClock, picked: Record<string, number> = {}, barsPerLine: 2 | 4 = 4): PracticeReport {
 	const byId = new Map(results.map(result => [result.insertionId, result]));
 	const solos = phrase.performanceForm?.choruses.filter(c => c.role === 'solo') ?? [];
 	const barLength = fractionToFloat(phrase.timeSignature);
@@ -146,10 +146,10 @@ export function buildPracticeReport(phrase: Phrase, plan: InsertionPoint[], resu
 	}
 	const blocks: ReportBlock[] = [];
 	const maxBars = Math.max(0, ...choruses.map(c => c.bars.length));
-	for (let start = 0; start < maxBars; start += 4) {
+	for (let start = 0; start < maxBars; start += barsPerLine) {
 		const variants = new Map<string, ReportBlock>();
 		for (const chorus of choruses) {
-			const bars = chorus.bars.slice(start, start + 4);
+			const bars = chorus.bars.slice(start, start + barsPerLine);
 			if (!bars.length) continue;
 			// Different closing changes get their own block, never someone else's chords.
 			const signature = JSON.stringify(bars.map(b => b.harmony));

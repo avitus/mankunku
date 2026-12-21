@@ -19,6 +19,14 @@ describe('tune practice chorus report', () => {
 		expect(report.blocks).toHaveLength(1);
 		expect(report.blocks[0].choruses).toHaveLength(2);
 	});
+	it('reflows the same results and selectable spots across two-bar rows', () => {
+		const plan = [point('a', 4), point('b', 8)];
+		const results = [result('b', 90), result('a', 40)];
+		const mobile = buildReport(phrase(), plan, results, clock, {}, 2);
+		expect(mobile.blocks.map(b => b.bars.map(bar => bar.number))).toEqual([[1, 2], [3, 4]]);
+		expect(mobile.spots).toEqual(buildPracticeReport(phrase(), plan, results).spots);
+	});
+
 	it('uses scheduled ticks when head and pickup shifts leave source offsets outside the solo', () => {
 		const p = phrase(), shifted = point('head-shift', 1, { openTick: 11520 });
 		const transport = { barTicks: 1920, countInTicks: 3840 };

@@ -213,7 +213,7 @@ test('editor style changes update its preview and survive saving the tune', asyn
 	await page.getByRole('button', { name: 'Tune settings', exact: true }).click();
 	await page.getByLabel('Backing style', { exact: true }).selectOption('ballad');
 	await page.getByRole('button', { name: 'Done', exact: true }).click();
-	await expect(page.locator('.te-listen .td-band .studio-label')).toHaveText('Ballad');
+	await expect(page.getByRole('group', { name: 'Ballad accompaniment' })).toContainText('Ballad');
 	await page.getByRole('button', { name: 'Update tune', exact: true }).click();
 	await openTuneSettings(page);
 	await expect(page.getByRole('heading', { name: 'Ballad', exact: true })).toBeVisible();

@@ -153,7 +153,7 @@ test('Start carries the proposed lick into the existing playing chart by default
 	await expect(page.getByLabel('Practice mode')).toBeHidden();
 	await expect(page.locator('[data-testid="tune-chord-chart"] [data-marker-id]').filter({ hasText: 'My Dominant Line · A' }).first()).toBeAttached({ timeout: 15_000 });
 	await page.getByRole('button', { name: 'Stop', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Take complete' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /^(Take complete|Session review) — / })).toBeVisible();
 });
 
 test('a tune without detected changes still offers the existing play-along path', async ({ page }) => {
