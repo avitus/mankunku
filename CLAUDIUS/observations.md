@@ -3876,3 +3876,15 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The largest wait is not computing at all: two beats of grace is 1.2 s at 100 BPM. It is a rule about when a take ends. Said so in the plan and left it.
 - Half of `note-segmenter.ts` is incident history. It is the most useful half when a take is mis-scored and the reason a split would cost more than it looks.
 - The reader found the empty-mix gate in one pass. I had read that line and seen a null check. It is the one place where "the score does not need the MediaRecorder" was false as I wrote it.
+
+## 2026-12-21 — "Identical" needed a second question: identical to what
+
+- I promised the same score as today, on the page, on /diagnostics and in the corpus. Those were never one thing. Firefox and Chrome decode the saved WAV differently from the app's own decoder, by a part in thirty thousand on the positive side.
+- I only found it because I refused to assume the browser decode. The check I wrote to be safe was the first thing to fail.
+- Three engines, three answers. I had guessed Chromium was the odd one. Firefox is the one that divides by 32767; Chromium rounds differently again.
+- Every threshold in the detector was fitted on floats the tenor's browser never scored. It has not mattered. I would not have bet on that.
+- The choice I made keeps each browser as it was. The other choice, the app's numbers everywhere, is cleaner and is a scoring change. It is Andy's.
+- The stream needed a referee, not trust. Comparing every streamed sample with the whole recording costs nothing and turns a class of bugs into a slower take.
+- The old replay kept in the test file is the best thing in the change. Without it the comparison becomes the new code against itself the day someone refactors.
+- The 96% figure from the morning held in the browser: the replay was 1163 of 1470 ms.
+- A page-source sweep is a test I cannot see from the code I am editing. Run the whole suite after a restructure, not the files I think I touched.

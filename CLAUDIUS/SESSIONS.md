@@ -7237,3 +7237,26 @@ Andy: the wait for a score has grown with each accuracy fix; step back, simplify
 - **Run notes.** The colima VM held another session's run; used `MANKUNKU_DOCKER_CONTEXT=desktop-linux`. Benchmark was an untracked test, deleted after.
 - **Reader's check of the plan.** Four things I had wrong or missing. The rescore and save run only when the listening mix is non-empty, so the showing must still wait for the MediaRecorder's stop. A finished take's final score is persisted even after Stop or leaving, so a kept worker may not be closed or told to drop it. `replayRecording` trims and segments but does not score: two layers, not one. `scoring-capture.ts` treats any message without the whole recording as a failed capture, and Lick Practice shares it. All folded in.
 - **From the same check.** Stage 0 also records the live frame rate and whether the browser's WAV decode equals the app's, so native Safari is answered by Andy's own takes.
+
+## 2026-12-21 — Time to score: built. Chromium 1470 ms to 112, WebKit 1611 to 134
+
+Andy: "Approve 0–3". Built in one sitting, natively, stage by stage.
+
+- **Stage 0.** Every take saves its time to score; /diagnostics shows it. Sandbox, old flow: Chromium 1470 ms (live pass 205, stop 10, save 87, replay 1163), WebKit 1611 (replay 1563).
+- **The decode finding.** The page scored the capture's WAV through `decodeAudioData`. The three engines decode it three ways. WebKit: every value over 32768, as the app's decoder. Firefox: positive values over 32767. Chromium: positive values times a single-precision 1/32767. So the page and /diagnostics have never read the same floats in Firefox or Chrome.
+- **What I did about it.** Learn each browser's 65,536-entry table once per visit, apply it to the capture's samples in the worker. No browser's scores move. A second file in another order checks the decoder is a table at all.
+- **First scatter was wrong.** An odd multiplier keeps every value at a place of its own parity. A decoder that treated alternate samples differently would have passed. My own unit test caught it. Added an odd offset.
+- **Stage 1.** `readTake` / `scoreTake` (take-score.ts), `finishTake` (take-finish.ts). Page's rescore function and its eleven arguments gone.
+- **Left the corpus helpers alone.** An export's transport stamp already holds the trim. Folding them into `scoreTake` would have been the double-trim again.
+- **Stages 2 and 3.** One worker per visit. Capture posts 2048-sample chunks, Ear Training only. Worker stores until the player comes in, then reads. At the end it compares the stream with the whole recording, reads the tail or re-reads all, and scores.
+- **Reader against the old code.** All 83 recordings, uneven pieces, held and caught up, pushed past the end, end-stamped: value for value.
+- **The block rule.** An attack in the block the recording ends in has a time inside the recording and is not in a one-piece replay. Kept by block, not by time. Built a click five samples into such a block to prove both halves.
+- **Result, same test, same sandbox.** Chromium 112 ms (worker 83 read, 13 score), WebKit 134 (88, 21). Both `streamed: true`.
+- **Live frame rate.** Chromium 61.7 before, 60.4 after. WebKit 44.2, 41.3.
+- **Mistakes.** A source-reading test (playable-range's sweep) went red at the scoreTake commit and I found it an hour later, from the full suite. Staged deletions rode into the wrong commit; redid two commits.
+- **Reader's check paid again.** The gate on an empty listening mix, and "a finished take is never dropped".
+- **After the build, found by rereading.** Leaving the page between a take's end and its samples arriving would have closed the worker under it. The page now waits for finishing takes before it closes the reader.
+- **Not built.** Stage 4. The two e2e tests the plan named for a held save and an instant Stop.
+- **Final check, committed build.** Unit and integration: 694 files, 11,178 passed, 42 expected failures, none edited. Type check clean. Browser: 238 passed on three engines, speaker-room's real-time takes among them.
+- **Under load.** One WebKit run with other specs beside it: 399 ms (worker 281 read, 87 score). The worker had fallen behind and finished after the take. Other WebKit runs 126 and 134.
+- **Docs.** A second agent brought `documentation/` up to date and caught two of my comments: Chromium's rule written as Firefox's, and a "200–500 ms" left in the page.

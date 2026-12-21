@@ -281,6 +281,8 @@ Between segmentation and those drops it reads the fine pitch track the readings 
 
 `notches` is the one input only a replay has: the sample-level notches of `level-notch.ts` (`ReplayResult.notches`, on the readings' clock, trimmed or rebased with the onsets). The Ear Training rescore, the recorder and the diagnostics replay pass them; the live Ear Training pass, Lick Practice and Tune Practice have none and keep the frame tiers alone.
 
+Since 2026-12-21 Ear Training (its live pass and the worker's replay) and /diagnostics call `segmentPerformance` through `readTake` (`take-score.ts`), which frames the capture and finds its bleed evidence first. Lick Practice, Tune Practice and the recorder call it directly.
+
 ## capture-window.ts
 
 Pure trims for pre-armed captures. Both flows arm the detectors *before* the user's entrance — a capture triggered by its own first note can never hold that note's attack, because the trigger (a confident pitch reading) needs most of an analyser window (~93 ms) of the note first — and then discard the lead-in afterwards. Two counterparts, one per entrance style:
@@ -297,13 +299,13 @@ The gate `trimToPerformance` applies first. "Confident" is not "performance": Mc
 
 ### `diagnosticsReplayFrame(source, raw): TrimmedCapture`
 
-The frame /diagnostics replays a saved recording in — the one its own scoring path segmented. `source` is the recording's `metadata.source`; `raw` is a `ReplayResult`.
+The frame /diagnostics replays a saved recording in — the one its own scoring path segmented. `source` is the recording's `metadata.source`; `raw` is a `ReplayResult`. Since 2026-12-21 its one caller is `readTake` (`take-score.ts`), so the Ear Training live pass, the worker's replay and /diagnostics all frame a take here.
 
-`lib/diagnostics/recording-export.ts` is the one builder of the corpus pair every investigation starts from: `replayRecording(full, ctx?, selectedInstrumentId?)` (replay in this frame, bleed-matched as the take was scored and under the take's own instrument's harmonic-lock bands, `RecordingReplay`), `recordingInstrument(metadata, selectedId)` (the instrument stored with the take, `source: 'recording'`, else the selected one, `source: 'selected'`, else null), `buildDiagnosticsPayload(rec, replay, { instrument, phrase?, flag? })` (the JSON — it names the instrument the replay used, `replay.instrument`, with `context.instrumentSource` saying whether the take stored it or the selection supplied it; the `instrument` option is a label for a replay that knew none; `phrase` is the Phrase the session played and `flag` the admin's `{ note, flaggedAt }`, both null from /diagnostics), `replay.toWav()` (original microphone WAV bytes, or the same decoded legacy channel used for replay), `fixtureBaseName(timestamp, phraseName)` (`<date>-<slug>`) and `triggerDownload`. /diagnostics' two download buttons and /progress' admin **Flag Scoring Error** button both call it.
+`lib/diagnostics/recording-export.ts` is the one builder of the corpus pair every investigation starts from: `replayRecording(full, ctx?, selectedInstrumentId?)` (replay in this frame, bleed-matched as the take was scored and under the take's own instrument's harmonic-lock bands, `RecordingReplay`; it still replays on the page with `replaySamples`, and since 2026-12-21 it frames, bleed-matches and segments the result through `readTake`; it passes no `instrument`, as before, so a note under the horn stays in the list as evidence), `recordingInstrument(metadata, selectedId)` (the instrument stored with the take, `source: 'recording'`, else the selected one, `source: 'selected'`, else null), `buildDiagnosticsPayload(rec, replay, { instrument, phrase?, flag? })` (the JSON — it names the instrument the replay used, `replay.instrument`, with `context.instrumentSource` saying whether the take stored it or the selection supplied it; the `instrument` option is a label for a replay that knew none; `phrase` is the Phrase the session played and `flag` the admin's `{ note, flaggedAt }`, both null from /diagnostics; `scoreTiming` is the take's saved time-to-score record from `score-timing.ts`, null on takes before 2026-12-21), `replay.toWav()` (original microphone WAV bytes, or the same decoded legacy channel used for replay), `fixtureBaseName(timestamp, phraseName)` (`<date>-<slug>`) and `triggerDownload`. /diagnostics' two download buttons and /progress' admin **Flag Scoring Error** button both call it.
 
 | `source` | Trim + gate | Duration | Why |
 |---|---|---|---|
-| `'ear-training'` | `trimToPerformance`, weak readings included | the blob's, less the trim | what the authoritative blob rescore segments |
+| `'ear-training'` | `trimToPerformance`, weak readings included | `raw.duration` (the recording's, for a replay), less the trim | what the authoritative replay of the microphone capture segments |
 | `'lick-practice'` | none, `offset` 0, no `notches` | `durationThroughLastReading(readings)` | the close path segments its window untrimmed and ungated, scores its live frames and never held the samples, and has no rescore |
 | none (no metadata) | none, `offset` 0 | the blob's | such a record predates pre-arming, so it is an ear-training take the trim would not move |
 
@@ -435,6 +437,7 @@ interface PitchDetectorHandle {
   getReadings: () => PitchReading[];
   getWeakReadings: () => PitchReading[];  // Sub-threshold frames, in time order — never mixed into getReadings()
   clear: () => void;                      // Empties both streams (start() does too)
+  getFrameStats: () => { frames: number; seconds: number };  // Frames read since start(), with or without a pitch, and the capture time of the last one
   resetOctaveStateAt: (time: number) => void;  // Queue an octave-stabilizer reset for the next rAF tick (onset plumbing warms up each note independently)
 }
 ```
@@ -732,28 +735,90 @@ Mixes microphone input with Program (melody, click and backing before listening 
 
 ```typescript
 interface RecordedAudio {
-  blob: Blob;                  // Listening mix
-  scoringBlob: Blob | null;   // Microphone-only WAV; null if capture failed
+  blob: Blob;                    // Listening mix
+  scoringBlob: Blob | null;      // Microphone-only WAV; null if capture failed
+  scoring: ScoringAudio | null;  // The same capture with its own samples beside the WAV (scoring-capture.ts)
+}
+
+interface RecordedParts {
+  playback: Promise<Blob>;                // Listening mix, when the MediaRecorder has stopped
+  scoring: Promise<ScoringAudio | null>;  // Microphone capture, as soon as it has stopped; null if capture failed
+}
+
+interface RecorderOptions {
+  onScoringChunk?: (chunk: Float32Array, offset: number) => void;  // The capture's samples while it runs (createScoringCapture's onChunk)
 }
 
 interface RecorderHandle {
   start(contextTime?: number): void; // Single-use; defaults to audioCtx.currentTime
   stop(): Promise<RecordedAudio>;
+  stopParts(): RecordedParts;
   dispose(): void;
   /** The latest start() call and the recorder's `start` event, on the audio and page clocks. Null before start(). */
   timing(): RecorderTiming | null;
 }
 ```
 
-### `createRecorder(micSource, programGain, audioCtx): RecorderHandle`
+`stopParts()` tells both captures to stop, once, and hands each back when it is ready (2026-12-21). The microphone capture does not wait for the MediaRecorder, so the Ear Training replay can start while the listening mix is still being closed. `stop()` is `stopParts()` with both awaited. A second call while a stop is pending returns the same parts. Before `start()`, both resolve at once with an empty blob and `null`.
+
+### `createRecorder(micSource, programGain, audioCtx, options?): RecorderHandle`
 
 | Parameter | Type | Description |
 |---|---|---|
 | `micSource` | `MediaStreamAudioSourceNode` | From `openMicrophone()` |
 | `programGain` | `GainNode` | From `getProgramGain()`; before listening Master |
 | `audioCtx` | `AudioContext` | Shared audio context |
+| `options` | `RecorderOptions` | `onScoringChunk` asks the microphone capture for its samples while it records. Ear Training passes it where its worker follows the take; Lick Practice does not and gets no chunks |
 
 Fans out both sources into a `MediaStreamDestinationNode` without disturbing existing connections. Mic signal in the listening mix is multiplied by `MICROPHONE_RECORDING_GAIN` (0.4, about −8 dB); microphone-only scoring capture bypasses that trim. Program is tapped before the listening sample ceiling as well as Master, so that ceiling does not protect the recording sum. Chooses `audio/webm;codecs=opus` where supported, falling back to `audio/mp4` (Safari) or browser default.
+
+---
+
+## scoring-capture.ts
+
+The microphone-only capture a take is scored from: unity-gain PCM on the shared audio clock, taken by the `scoring-capture` AudioWorklet (`scoring-capture-worklet.js`, a plain JavaScript asset). It never outputs audible audio. `createRecorder` owns one per take.
+
+### `prepareScoringCapture(context, signal?): Promise<void>`
+
+Loads the worklet on the native context. Call it before practice begins, so that opening a timed window needs no await. Without it `createScoringCapture` returns `null` and the live score stands.
+
+### `createScoringCapture(source, context, onChunk?): ScoringCapture | null`
+
+```typescript
+interface ScoringAudio {
+  blob: Blob;             // The capture as a 16-bit WAV: what is saved
+  samples: Float32Array;  // The capture's own samples, before the WAV rounded them
+  sampleRate: number;
+}
+
+interface ScoringCapture {
+  start(contextTime: number): void;
+  stop(contextTime: number): Promise<ScoringAudio | null>;
+  dispose(): void;
+}
+```
+
+`start(contextTime)` anchors sample zero at that instant on the audio clock. The worklet stores by absolute sample position, so silence and a late start message are kept and sample zero stays at the arm instant. `stop(contextTime)` resolves with the recording up to that instant, or `null` when the capture failed, held no samples, ran past 180 seconds, or did not answer within a second. Since 2026-12-21 it resolves `ScoringAudio` where it resolved a WAV blob: the samples come back beside the WAV so that the scorer does not have to decode what was just encoded.
+
+With `onChunk` the capture also hands on its samples while it runs, in chunks of `SCORING_CHUNK_SAMPLES` (2048, 46 ms at 44.1 kHz), each with its `offset` in samples from the start of the recording. The worklet posts chunks only when the start message asks for them, which only Ear Training does. No chunk is delivered once `stop` has been called. The chunks are a copy for a reader that follows the take (`take-reader.ts`). The recording `stop` resolves with stays the capture's answer, because a chunk can hold samples past a stop that had not yet arrived.
+
+---
+
+## wav.ts
+
+The 16-bit mono WAV the microphone capture is saved as.
+
+### `encodeWavMono16(samples, sampleRate): ArrayBuffer` · `decodeWavMono16(buffer): { samples, sampleRate }` · `wavHeader(frames, sampleRate, channels): ArrayBuffer`
+
+`encodeWavMono16` clips each sample to ±1, scales the negative side by 32768 and the positive side by 32767, and cuts toward zero. `decodeWavMono16` reads that fixed format back with no resampling, dividing every value by 32768, and throws on any other header. /diagnostics and the test corpora read a capture this way. `wavHeader` is the 44-byte RIFF header for interleaved 16-bit PCM.
+
+### `appDecodeTable(): Float32Array`
+
+The float `decodeWavMono16` gives for each of the 65,536 16-bit values, lowest first.
+
+### `mapMono16(samples, table): Float32Array`
+
+Each sample as a decoder reads it back from the WAV `encodeWavMono16` writes, in place. `table` holds that decoder's float for every 16-bit value, lowest first. With `appDecodeTable()` the result is `decodeWavMono16(encodeWavMono16(samples))`. With a browser's own table (`learnBrowserDecode` in `score-timing.ts`) it is that browser's `decodeAudioData` of the same WAV, without the WAV. The Ear Training worker uses the second form, so a take scores as it did when the page decoded the saved file (`tests/unit/audio/wav-map.test.ts`).
 
 ---
 
@@ -802,7 +867,7 @@ A tongued repeat is one the majority of frame phases found (2026-12-18). The re-
 
 `streams[j]` is stream j's `findReArticulations` output, all on one clock. Onsets within `VOTE_SAME_EVENT` (0.1 s) of each other, chained, are one event; an event is real when more than half the streams hold an onset in it. Returns `{ stream, onsets }`: the stream that agrees with the majority at the most events (the first on a tie) and that stream's own onsets less those in events only a minority found. It never returns a time from another stream. With one stream it returns that stream's onsets untouched.
 
-`REPLAY_VOTE_PHASES` (5) is what the Ear Training rescore and the diagnostics replay of an ear-training take pass as `ReplayOptions.votePhases`. `replaySamples` then returns `alternates: ReadingStream[]` (`{ readings, weakReadings }` per extra phase, first frames `hopSize / votePhases` samples apart, same onsets and notches, same clock); `trimToPerformance(…, alternates)` floor-gates each and moves it by the first stream's offset (`TrimmedCapture.alternates`; `diagnosticsReplayFrame` passes them for `'ear-training'` only); `segmentPerformance({ alternates })` runs `resolveOnsets` and `findReArticulations` per stream, votes, and segments the chosen stream, returning `stream`, `readings` and `weakReadings` beside `detected`. A reed reset (`onReedReset`) whose onset the vote dropped is not reported. `pitch-replay-frame-phase.test.ts` replays ear-training takes this way, and "the vote holds between the phases it reads" checks nine takes at phases half-way between the voted ones.
+`REPLAY_VOTE_PHASES` (5) is what the Ear Training rescore (the take worker, since 2026-12-21, where the passes run while the take is played) and the diagnostics replay of an ear-training take pass as `ReplayOptions.votePhases`. The replay (`createReplayReader`, and so `replaySamples`) then returns `alternates: ReadingStream[]` (`{ readings, weakReadings }` per extra phase, first frames `hopSize / votePhases` samples apart, same onsets and notches, same clock); `trimToPerformance(…, alternates)` floor-gates each and moves it by the first stream's offset (`TrimmedCapture.alternates`; `diagnosticsReplayFrame` passes them for `'ear-training'` only); `segmentPerformance({ alternates })` runs `resolveOnsets` and `findReArticulations` per stream, votes, and segments the chosen stream, returning `stream`, `readings` and `weakReadings` beside `detected`. A reed reset (`onReedReset`) whose onset the vote dropped is not reported. `pitch-replay-frame-phase.test.ts` replays ear-training takes this way, and "the vote holds between the phases it reads" checks nine takes at phases half-way between the voted ones.
 
 ## level-notch.ts
 
@@ -845,15 +910,217 @@ The same scan on the band above 1.5 kHz (`upperRms`'s filters: three 2-pole high
 
 ## replay.ts
 
-Offline replay of a captured buffer through the same pitch + onset pipeline as the live path (`detectFrame`, `processOnsetFrame`). Deterministic — no rAF jitter or worklet scheduling. Ear Training uses a completed microphone-only capture for its authoritative post-hoc score, falling back to the live score when capture fails; it does not rescore the listening mix. Lick Practice scores live microphone readings. Also drives `tests/integration/pitch-replay.test.ts` and the /diagnostics Pitch Replay panel.
+Offline replay of a captured buffer through the same pitch + onset pipeline as the live path (`detectFrame`, `processOnsetFrame`). Deterministic — no rAF jitter or worklet scheduling. Ear Training's authoritative score comes from this replay of the microphone-only capture, falling back to the live score when capture fails; it does not rescore the listening mix. Since 2026-12-21 that replay no longer has to wait for the take to end: a worker reads the capture while the take is played (`replay-reader.ts` and `take-reader.ts` below), and reads the whole recording afterwards only where it could not follow the take. The functions here are the same reader given the whole recording at once. No rule, threshold or score changed with that. Lick Practice scores live microphone readings. Also drives `tests/integration/pitch-replay.test.ts` and the /diagnostics Pitch Replay panel.
 
 ### `replayFromAudioBuffer(buffer, opts?: ReplayOptions): Promise<ReplayResult>`
 
 Onsets are computed first, in 128-sample blocks to match the worklet, so the pitch loop can reset the octave stabilizer at each onset and every note warms up independently. `ReplayOptions` is `{ hopSize?, fftSize?, clarityThreshold?, minFrequency?, maxFrequency?, votePhases? }` (`votePhases`: read the take at that many frame phases and return the others as `alternates`, see phase-vote.ts) — `hopSize` defaults to `sampleRate / 60` (the live 60 fps), `fftSize` to 4096 (the `AnalyserNode` size). Returns `ReplayResult = { readings, weakReadings, onsets, notches, duration, sampleRate }` (`weakReadings`: the sub-threshold frames, as `getWeakReadings()` on the live path; `notches`: the sample-level notches of `level-notch.ts` inside each stretch of one pitch, moved onto the readings' clock by half a window, the sign following `windowAnchor`), time base starting at 0 (readings stamped at their window START — the live path stamps the END; see `FrameOptions.windowAnchor`). Accepts any AudioBuffer-like `{ sampleRate, length, numberOfChannels, duration, getChannelData }`, so tests pass a shim.
 
+### `replaySamples(channel, sampleRate, opts?: ReplayOptions): Promise<ReplayResult>`
+
+Replays one decoded channel. `replayFromAudioBuffer` calls it with the buffer's first channel. It makes a `createReplayReader`, pushes the whole channel and calls `finish()`. So /diagnostics (`replayRecording`), the recorder's worker (`record-take-worker.ts`) and every corpus test run the code the Ear Training worker runs.
+
 ### `replayFromBlob(blob, audioCtx?, opts?): Promise<ReplayResult>`
 
 Decodes a media blob and replays it. A supplied context remains open. The decoder closes its own temporary context after decoding, including on failure. Diagnostic microphone fixtures use their stored PCM sample rate directly.
+
+---
+
+## replay-reader.ts
+
+The replay of a recording, taking its samples as they come (2026-12-21). `replaySamples` used to read a finished recording: the attack detector over all of it, then one pass of the pitch detector per frame phase, then the sample scans. For an Ear Training take all of that came after the player had stopped. Nothing in a pass needs audio that has not been played yet. A frame is a function of its own samples, the attacks found at or before its time, and its pass's octave stabilizer; the attack detector reads the samples in order. So the reader is handed samples in pieces and reads as far as they allow.
+
+### `createReplayReader(sampleRate, opts?: ReplayOptions, { hold?, capacity? }?): Promise<ReplayReader>`
+
+```typescript
+interface ReplayReader {
+  readonly length: number;                    // Samples held
+  push(chunk: Float32Array): void;            // Append samples, and read as far as they allow unless the reader is holding
+  read(): void;                               // Stop holding: read what is held, and each later push as it comes
+  matches(recording: Float32Array): boolean;  // Whether what is held and `recording` are the same samples as far as both go
+  finish(total?: number): ReplayResult;       // The recording ends at `total` samples (default: all that are held). The reader is spent afterwards
+}
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `hold` | `false` | Only store samples until `read()` is called |
+| `capacity` | 65,536 | Samples to make room for at the start; the store doubles when it fills |
+
+Each `push` reads every whole 128-sample attack block, then every frame of every phase's pass whose window is whole and whose attacks are known. A frame stamped at its window's end waits for the attack block that holds its time, since an attack can be found anywhere in that block. A frame stamped at its window's start never waits, because that block lies inside its window. Only `finish` needs the end: the frames still unread, `resolveRepeatedOctaveAttacks`, the stretches of one pitch and the two sample scans (`findLevelNotches`, `findUpperNotches`).
+
+A caller may have pushed samples past where the recording turns out to end, because the capture posts its chunks before it is told to stop. `finish(total)` takes the true length and returns what a one-piece replay of exactly that many samples returns. **Past the end, an attack is kept by its block and a frame by its window, never by its time:** an attack found in the block the recording ends in has a time inside the recording, and it does not exist in a one-piece replay. With end-stamped frames and samples held past the end, such an attack can have reset a frame that is kept, so the reader reads again from the start. `finish` throws when `total` is more than the samples it was given.
+
+`tests/integration/replay-stream.test.ts` keeps the old one-piece replay beside the reader and compares the two, value for value, over all 83 recordings of both corpora: pieces of uneven size, a reader held and then caught up, samples pushed past the end, end-stamped frames, and five frame phases fed in the capture's own 2048-sample chunks.
+
+---
+
+## take-reader.ts, take-reader-worker.ts and take-reader-core.ts
+
+One worker per page visit reads **and scores** Ear Training takes (2026-12-21). They replace `replay-take.ts`, `replay-take-worker.ts` and `replayTakeInWorker`, which started a worker for each take after it had ended and handed it the whole recording; the page then trimmed, segmented and scored the result itself. One worker for the visit means its modules, the pitch detector and its compiled code are loaded once.
+
+| File | Role |
+|---|---|
+| `take-reader.ts` | The page's side: `createTakeReader` |
+| `take-reader-worker.ts` | The worker module. It handles messages one at a time in the order they came, because opening a take loads the pitch detector and a chunk must not overtake it |
+| `take-reader-core.ts` | What the worker does, as plain code a Node test drives: `createTakeCore`, `scoreReplay` |
+
+### `createTakeReader(table: Float32Array | null, spawn?): TakeReader`
+
+`table` is the browser's decode of a 16-bit WAV (`learnBrowserDecode`), or `null` where it has none. The worker is started by the first `begin` and sent a copy of the table; the page keeps its own for a worker started after a failure.
+
+```typescript
+interface TakeReader {
+  begin(sampleRate: number, opts: ReplayOptions): OpenTake;  // Open a take for a capture
+  dispose(): void;                                           // Close the worker once every finished take has reported
+}
+
+interface OpenTake {
+  push(chunk: Float32Array, offset: number): void;  // The capture's next samples, `offset` samples into the recording. Handed over, not copied
+  enter(): void;                                    // The player has come in: read what has been sent, and each later chunk as it comes
+  finish(samples: Float32Array, mapped: boolean, context: TakeScoringContext): Promise<TakeWorkerResult>;
+  drop(): void;                                     // Nobody came in. A take that has finished is never dropped
+}
+```
+
+How the Ear Training page uses it:
+
+1. `enterAwaitingInput` arms the capture and calls `begin` with the capture's sample rate, the instrument's harmonic-lock bands and `REPLAY_VOTE_PHASES`. The recorder's `onScoringChunk` forwards each chunk to `push`. This happens only where the browser's decode is a table.
+2. `beginRecording` calls `enter` at the first confident live reading. Until then the worker only stores.
+3. `finishRecording` calls `stopParts()`, runs the live pass, and hands the rest to `finishTake`, whose `analyse` calls `finish` with the capture's whole recording.
+4. `disposeArmedRecorder` calls `drop` for a window nobody entered (Stop, or leaving the page). A take that has ended is no longer the armed one and is still scored and saved after the page is left; the page calls `dispose` once those takes are through.
+
+`finish` takes the whole recording, handed over and not copied. When `mapped` is true the samples are the capture's own and the worker reads them through the decode table. When it is false they are samples the browser has already decoded from the saved WAV (a browser with no table), and the take was not streamed. The promise rejects when the worker fails, when it replies that it could not score the take, when its answer cannot be read, or when it does not answer within 30 seconds or the take's own length, whichever is longer. The live score then stands. A worker that dies fails the takes it held, and the next `begin` starts a new one. A finished take always reports: `dispose` closes the worker only after the last finished take has answered.
+
+`TakeScoringContext` is what scoring needs as plain data that can cross to a worker: `{ phrase, tempo, swing, transportSeconds, schedule, metronomeEnabled, metronomeDenominator, instrumentId }`. `transportSeconds` is the raw transport stamp of the recording's first sample, before any trim. `schedule` is `BackingTrackSchedule.data` or `null`.
+
+`TakeWorkerResult` is `{ outcome, streamed, worker: { read, score } }`: the `TakeOutcome` (score, notes, bleed log, recording-relative bleed onsets; `take-finish.ts`), whether the take was read from the stream or from the whole recording, and the worker's own milliseconds after the take ended.
+
+### `createTakeCore(now?)` · `scoreReplay(raw: ReplayResult, context: TakeScoringContext): TakeOutcome`
+
+`createTakeCore().handle(message)` takes six messages and answers only `finish`:
+
+| Message | What the worker does |
+|---|---|
+| `table` | Keeps the browser's decode table, or `null` |
+| `begin` | Makes a held `createReplayReader` for the take |
+| `chunk` | Maps the samples through the table and pushes them. A chunk whose `offset` is not the reader's length, or one that arrives with no table, marks the take's stream broken |
+| `enter` | `reader.read()`: reads what is held, then each later chunk as it comes |
+| `drop` | Forgets the take |
+| `finish` | Reads what is left, scores the take, replies |
+
+**The whole recording is the source of truth.** On `finish` the worker maps the recording through the table (when `mapped`) and, before anything is taken from the stream, compares every streamed sample with it (`reader.matches`). If they are the same, it pushes the tail that never filled a chunk and finishes the reader at the recording's length (`streamed: true`). If a chunk was lost or out of place, if one sample differs, or if there were no chunks, a new reader reads the recording from its start (`streamed: false`). A fault in the stream costs time and cannot change a score (`tests/integration/take-reader-core.test.ts`).
+
+`scoreReplay` scores the replay as the Ear Training rescore always has: `readTake` with `source: 'ear-training'` (the armed lead-in trimmed), the schedule as bleed evidence whenever one was built for the take (`scheduleFromData`), and the take's instrument, so notes under its floor are dropped; then `scoreTakeReading`. A replay that read nothing returns `score: null`, still with the take's backing bleed onsets when it had a schedule, and the live score stands.
+
+---
+
+## take-score.ts
+
+Read a take and score it: the one place the sequence is written (2026-12-21). The Ear Training page used to write it out twice, once for the live frames and once for the replay, and `replayRecording` wrote its first three steps a third time.
+
+### `readTake(capture: TakeCapture, context: TakeReadContext): TakeReading`
+
+Three steps: put the capture in the frame its practice mode scores in (`diagnosticsReplayFrame(context.source, capture)`), find the bleed evidence for that frame, segment (`segmentPerformance`).
+
+`TakeCapture` is `{ readings, weakReadings, onsets, duration, notches?, alternates? }` on one clock that starts at the capture's first sample: the live detectors' arrays, or a `ReplayResult` (only a replay has `notches` and `alternates`).
+
+The bleed evidence, in this order: `context.savedBleedOnsets` (a saved take's `RecordingMetadata.backingBleedOnsets`), used as given; else `resolveBleedEvidence` from the schedule or the click grid, at `transportSeconds + frame.offset`; nothing when the take stored no transport stamp.
+
+Returns the `segmentPerformance` result with `frame` (the capture as it was segmented), `bleedOnsets`, and `transportSeconds` (the stamp with the trim added, `null` when the take stored none). Pass `instrument` only on the paths that score: with it, notes under the instrument's floor are dropped.
+
+### `scoreTakeReading(read, context: TakeScoreContext): ScorePipelineResult` · `scoreTake(capture, context)`
+
+`scoreTakeReading` drops what the backing schedule played (`filterBleed`, when `context.schedule` is set), then scores the notes against the phrase (`runScorePipeline`), with the audio check read on the stream the notes came from. `scoreTake` is `readTake` then `scoreTakeReading`; it returns the reading with `result`.
+
+| Caller | Calls | Notes |
+|---|---|---|
+| Ear Training page, live pass | `scoreTake` | The live detectors' frames; `backingTrackEnabled` from settings |
+| The take worker (`scoreReplay`) | `readTake`, `scoreTakeReading` | The replay of the capture, five frame phases |
+| /diagnostics (`replayRecording`) | `readTake` | No `instrument`, the take's saved bleed onsets first |
+
+`transportSeconds` here is always the raw stamp, the one that describes the recording's first sample. Whoever trims the lead-in adds the trim to it. The corpus tests' own helpers are deliberately not callers: an export's `context.transportSeconds` already holds the trim.
+
+---
+
+## take-finish.ts
+
+### `finishTake(take: TakeFinish): Promise<void>`
+
+What happens to an Ear Training take after it ends, in an order that can be tested without a browser (`tests/unit/audio/take-finish.test.ts`). It never rejects. The page hands over the two recordings (`parts`, from `RecorderHandle.stopParts()`), the `sessionId` the live score was recorded under, the take's `metadata` as the live pass left it, a `timer`, and the things only the page can do: `analyse`, `save`, `updateMetadata`, `onScore`, `onLive`, `persistScore`.
+
+1. The replay (`analyse`) starts as soon as the microphone capture is in hand. It does not wait for the MediaRecorder.
+2. When both recordings have stopped: a take whose listening mix is empty, or that has no session row, shows the live score (`onLive`) and saves nothing. This is the one thing the score waits on the MediaRecorder for.
+3. Otherwise the save starts, beside the replay and not ahead of it, with `scoringAudio` set to `'microphone'` or `'unavailable'`.
+4. When the replay returns a score: `onScore` shows it (the page ignores a stale take here), then `persistScore` corrects the session row (keyed by its id, so never ignored for a stale take). After the save, `updateMetadata` writes the score, `scoreSource: 'replay'`, the notes, the bleed log, the bleed onsets and `scoreTiming`.
+5. When there is no score (no microphone audio, a replay that failed, or one that read nothing): `onLive`, then after the save `updateMetadata` writes the timing and, where the replay returned, its bleed onsets. Recordings that fail to stop also end in `onLive`.
+
+Once a score is on screen, nothing that fails afterwards puts the live score back: a failed save or a failed correction is logged.
+
+`TakeOutcome` is `{ score: Score | null, notes, bleedLog, backingBleedOnsets? }`. A `null` score means the replay read nothing.
+
+The provisional live score is not this module's business and is unchanged: the page still records it with `recordAttempt` before `finishTake` runs, and it still drives the level signal.
+
+---
+
+## score-timing.ts
+
+Where an Ear Training take's time to score goes (2026-12-21). The score a player sees comes from a replay of the microphone capture, and each accuracy fix that added to that replay was costed alone. This record adds them up.
+
+### `createScoreTimer(now?): ScoreTimer`
+
+Call it when the take has just ended. `mark(step)` stamps a step in milliseconds from that moment, and a step keeps its first stamp. `set(patch)` records what is not a stamp. `timing()` returns the record so far, as a copy.
+
+```typescript
+interface ScoreTiming {
+  version: 1;
+  // Milliseconds from the take's end to each step; null when it did not happen
+  livePass: number | null;
+  recordersStopped: number | null;
+  saved: number | null;
+  analysisStarted: number | null;
+  analysisDone: number | null;
+  scoreShown: number | null;
+  shown: 'replay' | 'live' | null;           // Which score reached the screen
+  liveFrames: number | null;                 // The live detector's getFrameStats() over the capture
+  liveSeconds: number | null;
+  browserDecode: 'exact' | 'mapped' | 'unmapped' | null;
+  streamed?: boolean | null;                 // Read from the stream (true) or re-read whole (false)
+  worker?: { read: number; score: number };  // The worker's own milliseconds after the take ended
+}
+```
+
+Each Ear Training take saves it as `RecordingMetadata.scoreTiming`. /diagnostics shows it as one line under **Time to score** (`describeScoreTiming`), and the corpus export carries it as `scoreTiming`.
+
+Measured in the test sandbox before the take was read while it was played: the replay computed for 0.8 to 1.5 s after a take of 4 to 7 s (seven corpus takes), 96% of it the five frame-phase passes of the pitch detector, and the saved-take browser test showed its score 1470 ms after the take in Chromium and 1611 ms in WebKit. These are sandbox figures, not a statement about any player's machine. A take's own record is the measurement for that take.
+
+### `describeScoreTiming(t: ScoreTiming): string`
+
+The record as one line: which score was shown and when, each step that happened, the live frame rate, the browser's decode kind, whether the take was read from the stream, and the worker's time.
+
+### `learnBrowserDecode(context): Promise<BrowserDecode>`
+
+How `context` turns a 16-bit WAV into floats, asked once per context. The microphone capture is saved as such a WAV, and until 2026-12-21 the page scored a take by decoding that WAV with `decodeAudioData`. To score the capture's own samples and get the same score, the page has to know the numbers the browser would have given, and the engines do not agree (`tests/e2e/wav-decode.spec.ts` asks each one with no app code):
+
+| Engine (test sandbox) | A stored value `v` decodes to |
+|---|---|
+| Linux WebKit | `v / 32768` for every value, as `decodeWavMono16`, /diagnostics and the test corpora read it |
+| Firefox | `v / 32767` for a positive value, `v / 32768` for a negative one |
+| Chromium | A positive value times a single-precision `1 / 32767`, `v / 32768` for a negative one |
+
+So in Firefox and Chromium the page has always scored samples that differ in their last places from the ones /diagnostics replays, and it still does.
+
+The test decodes a WAV of every one of the 65,536 values, at the context's own rate so nothing is resampled, and keeps what came back as a table. A second WAV holds the same values in another order. Where its decode agrees with the table, value for value, the decoder gives a value the same float wherever it stands, and `mapMono16` with the table is that decoder.
+
+`BrowserDecode` is `{ kind, table }`:
+
+| `kind` | Meaning | What Ear Training does |
+|---|---|---|
+| `exact` | The numbers `decodeWavMono16` gives | Streams the capture to the worker and maps it through the table |
+| `mapped` | Another number for some values, but always the same number for the same value | The same |
+| `unmapped` | Anything else, a refused decode included; `table` is `null` | Keeps decoding the saved WAV with `decodeAudioData`; nothing streams, and the worker reads the take after it ends |
+
+Whether the page should read the app's own numbers in every browser is a decision nobody has made. It would be one line (`appDecodeTable()` in place of the learned table), and it would move Firefox's and Chromium's scores by whatever a 0.003% asymmetry in level moves.
 
 ---
 
@@ -1213,7 +1480,7 @@ One place for every number the live graph (backing-track.ts) and the offline bou
 
 Queryable snapshot of a scheduled backing track. Two consumers: the pitch-based bleed filter asks "what backing-track MIDI was active at transport time T?" (`activeMidiAt`), and the note segmenter asks "when do backing transients land inside this recording window?" (`bleedEventsIn` — the backing replaces the metronome grid as computed bleed evidence once the click is count-in only).
 
-### `BackingScheduleNote`, `BackingTrackSchedule` interfaces
+### `BackingScheduleNote`, `BackingScheduleData`, `BackingTrackSchedule` interfaces
 
 ```typescript
 interface BackingScheduleNote {
@@ -1223,11 +1490,19 @@ interface BackingScheduleNote {
   source: 'bass' | 'comp';
 }
 
+interface BackingScheduleData {   // everything activeMidiAt and bleedEventsIn read, as plain data
+  notes: BackingScheduleNote[];
+  transientOnsets: number[];
+  loopSeconds: number | null;
+  offsetSeconds: number;          // Transport seconds at which the (looped) material starts
+}
+
 interface BackingTrackSchedule {
   notes: BackingScheduleNote[];
   activeMidiAt(transportSeconds: number, tolerance?: number): number[];
   transientOnsets: number[];      // every audible start (bass+comp+drums), deduped 30ms
   loopSeconds: number | null;     // loop period when the parts loop
+  data: BackingScheduleData;      // the schedule as plain data, for scheduleFromData on the other side of a worker
   bleedEventsIn(recordingTransportSeconds: number, recordingDuration: number): number[];
 }
 ```
@@ -1238,7 +1513,11 @@ Drum hits contribute to `transientOnsets` only — never to the pitched `notes` 
 
 ### `buildSchedule(bassEvents, compEvents, drumEvents, tickOffset, ppq, tempo, loopTicks?): BackingTrackSchedule`
 
-Collapse the generated event arrays (tick-string `time` values) into the schedule. Comp chords are expanded so each voice becomes an individual schedule note; drum events feed the transient-onset lists only (unpitched — never the pitch list). `tickOffset` adds the count-in bar; `loopTicks` (default null) enables loop-aware queries.
+Collapse the generated event arrays (tick-string `time` values) into the schedule. Comp chords are expanded so each voice becomes an individual schedule note; drum events feed the transient-onset lists only (unpitched — never the pitch list). `tickOffset` adds the count-in bar; `loopTicks` (default null) enables loop-aware queries. It ends in `scheduleFromData`.
+
+### `scheduleFromData(data: BackingScheduleData): BackingTrackSchedule`
+
+The schedule a set of data describes (2026-12-21). A schedule holds functions, so it cannot cross to a worker. The Ear Training page sends `BackingTrackSchedule.data` with a finished take, and the worker makes the schedule of it again here. `buildSchedule` ends in the same function, so both sides answer `activeMidiAt` and `bleedEventsIn` with the same arithmetic (`tests/unit/audio/backing-track-schedule.test.ts`).
 
 ---
 
@@ -1246,7 +1525,7 @@ Collapse the generated event arrays (tick-string `time` values) into the schedul
 
 ### `resolveBleedEvidence(ctx): number[] | undefined`
 
-The one rule for what bleed evidence the segmenter receives, shared by the scored recording surfaces (ear training — live and the authoritative replay rescore — lick practice, tune practice). /diagnostics does not call it: it replays the evidence stored with the recording (`backingBleedOnsets`, else the metronome grid from the saved transport stamp). `ctx` is `{ schedule, backingTrackEnabled, metronomeEnabled, recordingTransportSeconds, tempo, recordingDuration }`. Backing enabled + schedule present → the schedule's `bleedEventsIn(...)` (the synth metronome is count-in only under backing, so the quarter-note click grid would be false evidence — and it never covered off-beat backing content); else metronome enabled → `getMetronomeBleedOnsets(...)`; else `undefined`. This also closes the old hole where metronome-off + backing-on produced no suppression at all.
+The one rule for what bleed evidence the segmenter receives, shared by the scored recording surfaces (ear training — live and the authoritative replay rescore — lick practice, tune practice). Since 2026-12-21 Ear Training (the live pass and the worker's replay) and /diagnostics reach it through `readTake` (`take-score.ts`), which uses a saved take's own `backingBleedOnsets` first where it is given them. /diagnostics passes those and no schedule, so it still replays the evidence stored with the recording: `backingBleedOnsets`, else the metronome grid from the saved transport stamp. `ctx` is `{ schedule, backingTrackEnabled, metronomeEnabled, recordingTransportSeconds, tempo, recordingDuration }`. Backing enabled + schedule present → the schedule's `bleedEventsIn(...)` (the synth metronome is count-in only under backing, so the quarter-note click grid would be false evidence — and it never covered off-beat backing content); else metronome enabled → `getMetronomeBleedOnsets(...)`; else `undefined`. This also closes the old hole where metronome-off + backing-on produced no suppression at all.
 
 ---
 

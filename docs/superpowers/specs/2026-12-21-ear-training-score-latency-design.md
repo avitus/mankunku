@@ -1,7 +1,9 @@
 # Ear Training: time from the end of a take to its score — Design
 
 **Date:** 2026-12-21
-**Status:** Stages 0–3 approved (Andy, 2026-12-21). Stage 4 left for later. Task plan: `docs/superpowers/plans/2026-12-21-ear-training-score-latency.md`.
+**Status:** Stages 0–3 approved (Andy, 2026-12-21) and built the same day. Sandbox, the saved-take browser test, take end to score on screen: Chromium 1470 ms before and 112 ms after, WebKit 1611 ms and 134 ms. Stage 4 left for later. Task plan: `docs/superpowers/plans/2026-12-21-ear-training-score-latency.md`.
+
+**Found while building:** the browsers do not decode a 16-bit WAV alike, and only Linux WebKit decodes it as the app's own decoder does (Firefox divides a positive value by 32767; Chromium multiplies it by a single-precision 1/32767). "Deliberate small difference 2" below assumed they would agree. They do not, so the worker reads the capture's samples through a table of the browser's own decode, learned once per visit, and every browser scores the numbers it scored before. Reading the app's numbers everywhere is a decision still to be made.
 
 **Changed after approval, in mechanism only:** the browser-decode check is one test per page visit that also gates the direct path at run time (stage 0 and stage 2 below), so stage 2 does not wait on a session in each browser; the corpus tests' helpers are left as they are (stage 1).
 

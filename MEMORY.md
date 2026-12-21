@@ -883,3 +883,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Guard.** At the end the worker compares the streamed samples with the capture's whole recording; a mismatch re-reads from the start.
 - **Kept out, Andy's to decide.** Levels from the final score; the two-beat grace; Lick Practice on the sample-based reading.
 - **Status.** Nothing built. Doc and notes uncommitted in the worktree.
+
+## Ear Training time to score: built (2026-12-21)
+
+- **Result.** Sandbox, saved-take test, take end to score: Chromium 1470 ms to 112, WebKit 1611 to 134. No rule or score changed.
+- **How.** One worker per visit follows each armed capture (`take-reader.ts`, `-core.ts`, `-worker.ts`); capture posts 2048-sample chunks (Ear Training only); `replay-reader.ts` reads as samples come; at the end the worker compares the stream with the whole recording, reads the tail or re-reads all, and scores (`take-score.ts`).
+- **Order after a take.** `take-finish.ts`: stop first, replay when the mic samples are in hand, save beside it, show when the mix is known non-empty, correct the saved record after the save.
+- **Decode finding.** `decodeAudioData` of a 16-bit WAV: WebKit over 32768 (as the app), Firefox positive over 32767, Chromium positive times float 1/32767. Page learns the browser's table (`learnBrowserDecode`) and the worker applies it (`mapMono16`). `tests/e2e/wav-decode.spec.ts` pins the engines.
+- **Proof.** `tests/integration/replay-stream.test.ts` keeps the old one-piece replay and compares on all 83 recordings. `take-reader-core.test.ts` breaks the stream every way.
+- **Timing record.** `RecordingMetadata.scoreTiming`, shown on /diagnostics.
+- **Open, Andy's.** App's own decode numbers in every browser; levels from the final score; the two-beat grace; Lick Practice on the sample reading; splitting `note-segmenter.ts`.
