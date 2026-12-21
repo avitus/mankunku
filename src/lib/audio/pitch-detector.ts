@@ -46,6 +46,12 @@ export interface PitchDetectorHandle {
 	/** Clear collected readings (confident and weak) */
 	clear: () => void;
 	/**
+	 * How many frames the detector has read since `start()`, with or without
+	 * a pitch, and the capture time of the last one: its frame rate over the
+	 * take, for the take's timing record (score-timing.ts).
+	 */
+	getFrameStats: () => { frames: number; seconds: number };
+	/**
 	 * Queue a reset of the octave stabilizer. The reset is applied at the
 	 * start of the next rAF tick, so an in-flight `detect()` call sees a
 	 * coherent state. Used by onset plumbing to warm up each note
@@ -103,6 +109,8 @@ export async function createPitchDetector(
 	let recordingStartTime = 0;
 	let stabilizer: OctaveStabilizer = createOctaveStabilizer();
 	let pendingReset = false;
+	let frames = 0;
+	let lastFrameTime = 0;
 	/** Each sample to `inputCeiling` once, though the analyser's windows overlap. */
 	const freshSamples = createFreshSampleReader(sampleRate, bufferSize);
 
@@ -122,6 +130,8 @@ export async function createPitchDetector(
 		analyser.getFloatTimeDomainData(buffer);
 		const now = analyser.context.currentTime;
 		const time = now - recordingStartTime;
+		frames++;
+		lastFrameTime = time;
 		if (options.inputCeiling) {
 			const fresh = freshSamples(buffer, now);
 			if (fresh) options.inputCeiling.push(fresh);
@@ -155,6 +165,8 @@ export async function createPitchDetector(
 			recordingStartTime = analyser.context.currentTime;
 			readings.length = 0;
 			weakReadings.length = 0;
+			frames = 0;
+			lastFrameTime = 0;
 			stabilizer.reset();
 			pendingReset = false;
 			freshSamples.restart();
@@ -169,6 +181,7 @@ export async function createPitchDetector(
 		},
 		getReadings: () => resolveRepeatedOctaveAttacks(readings),
 		getWeakReadings: () => weakReadings,
+		getFrameStats: () => ({ frames, seconds: lastFrameTime }),
 		/** Empty the confident and the weak streams without stopping. */
 		clear() {
 			readings.length = 0;

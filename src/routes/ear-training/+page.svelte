@@ -11,6 +11,7 @@
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { getAudioContext, setMasterVolume, getProgramGain } from '$lib/audio/audio-context';
 	import { replayTakeInWorker } from '$lib/audio/replay-take';
+	import { createScoreTimer, learnBrowserDecode, type ScoreTimer } from '$lib/audio/score-timing';
 	import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 	import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
 	import { prepareScoringCapture } from '$lib/audio/scoring-capture';
@@ -366,6 +367,9 @@
 			});
 			if (!currentRun(generation)) return false;
 			session.micPermission = 'granted';
+			// Once per visit, off any take's path: what this browser's decoder
+			// makes of a capture WAV (score-timing.ts).
+			void getAudioContext().then(learnBrowserDecode).catch(() => null);
 
 			if (onsetModule && !onsetDetector) {
 				try {
@@ -700,6 +704,10 @@
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
 	function finishRecording() {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
+		// The take has ended: every later step is timed from here.
+		const timer = createScoreTimer();
+		const liveFrames = pitchDetector.getFrameStats();
+		timer.set({ liveFrames: liveFrames.frames, liveSeconds: liveFrames.seconds });
 		const rawReadings = pitchDetector.getReadings();
 		const rawWeakReadings = pitchDetector.getWeakReadings();
 		stopRecording();
@@ -794,6 +802,7 @@
 			const dir = levelSignalDirection(prevScaleLevel, newScaleLevel, 0, 0);
 			if (dir) showLevelSignal(dir, SCALE_TYPE_NAMES[scaleType], newScaleLevel);
 		}
+		timer.mark('livePass');
 
 		// Save the listening mix and microphone audio, then re-score only
 		// the microphone WAV. The replay path is deterministic (no rAF jitter,
@@ -829,9 +838,13 @@
 			// a newer take's strip.
 			const revealProvisionalFallback = () => {
 				if (rescoreId === latestRescoreId && provisionalScore) revealScore(provisionalScore);
+				timer.mark('scoreShown');
+				timer.set({ shown: 'live' });
 			};
 			handle.stop().then(async ({ blob, scoringBlob }) => {
 				handle.dispose();
+				timer.mark('recordersStopped');
+				timer.set({ browserDecode: await getAudioContext().then(learnBrowserDecode).then((decode) => decode.kind, () => null) });
 				if (blob.size > 0 && sessionId) {
 					const { saveRecording } = await import('$lib/persistence/audio-store');
 					const { getBackingTrackLog } = await import('$lib/audio/backing-track');
@@ -875,6 +888,7 @@
 						supabase,
 						userId: user?.id
 					});
+					timer.mark('saved');
 					const produced = scoringBlob ? await rescoreFromBlob(
 						scoringBlob,
 						phraseForRescore,
@@ -886,12 +900,22 @@
 						instrumentForRescore,
 						sessionId,
 						baseMetadata,
-						rescoreId
+						rescoreId,
+						timer
 					).catch((err) => {
 						console.warn('post-hoc rescore failed', err);
-						return false;
-					}) : false;
-					if (!produced) revealProvisionalFallback();
+						return null;
+					}) : null;
+					if (!produced) {
+						revealProvisionalFallback();
+						// A replay that read nothing has written its own metadata; a
+						// take with no replay, or a failed one, has only what was saved.
+						if (produced === null) {
+							const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+							await updateRecordingMetadata(sessionId, { ...baseMetadata, scoreTiming: timer.timing() })
+								.catch((err) => console.warn('take timing not saved', err));
+						}
+					}
 				} else {
 					revealProvisionalFallback();
 				}
@@ -982,8 +1006,10 @@
 		instrument: ReturnType<typeof getInstrument>,
 		sessionId: string | null = null,
 		baseMetadata: import('$lib/persistence/audio-store').RecordingMetadata | null = null,
-		rescoreId: number = latestRescoreId
+		rescoreId: number = latestRescoreId,
+		timer: ScoreTimer = createScoreTimer()
 	): Promise<boolean> {
+		timer.mark('analysisStarted');
 		// Read at several frame phases, so a tongued repeat is one the majority
 		// of them found and not one that depends on where the first frame fell
 		// (phase-vote.ts). One detector pass per phase, in the worker.
@@ -991,6 +1017,7 @@
 			lockBands: harmonicLockBandsFor(instrument),
 			votePhases: REPLAY_VOTE_PHASES
 		});
+		timer.mark('analysisDone');
 		// Same trim the live path applied, re-derived from the blob rather than
 		// carried across — `transportSeconds` describes the blob's first sample,
 		// so the offset has to be added back on top of it here.
@@ -1034,7 +1061,9 @@
 		if (scoredReadings.length === 0) {
 			if (sessionId && baseMetadata) {
 				const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
-				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets });
+				timer.mark('scoreShown');
+				timer.set({ shown: 'live' });
+				await updateRecordingMetadata(sessionId, { ...baseMetadata, backingBleedOnsets, scoreTiming: timer.timing() });
 			}
 			return false;
 		}
@@ -1064,6 +1093,8 @@
 			session.lastScore = result.chosen;
 			revealScore(result.chosen);
 		}
+		timer.mark('scoreShown');
+		timer.set({ shown: 'replay' });
 
 		// Past this point the score is on screen — a persistence failure must
 		// not escape as a rejection, or the caller would read it as "no score
@@ -1088,7 +1119,8 @@
 					bleedFilterLog: result.bleedLog,
 					// Recording-relative backing onsets so /diagnostics replays this
 					// recording with the same bleed evidence the live path used.
-					backingBleedOnsets
+					backingBleedOnsets,
+					scoreTiming: timer.timing()
 				});
 			}
 		} catch (err) {

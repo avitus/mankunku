@@ -13,6 +13,7 @@
  */
 
 import { decodeWavMono16, encodeWavMono16 } from '$lib/audio/wav';
+import type { ScoreTiming } from '$lib/audio/score-timing';
 export { encodeWavMono16 } from '$lib/audio/wav';
 import { decodeRecordingBlob, replaySamples } from '$lib/audio/replay';
 import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
@@ -138,6 +139,8 @@ export interface DiagnosticsExport {
 	backingTrackLog: BackingTrackLog | null;
 	captureTiming: CaptureTiming | null;
 	captureAlignment: CaptureAlignment | null;
+	/** How long each step from the take's end to its score took (score-timing.ts); null on takes before 2026-12-21. */
+	scoreTiming: ScoreTiming | null;
 	phrase: Phrase | null;
 	flag: ScoringFlag | null;
 }
@@ -363,6 +366,7 @@ export function buildDiagnosticsPayload(
 		// replay measured from them. Null on takes recorded before 2026-09-17.
 		captureTiming: md?.captureTiming ?? null,
 		captureAlignment: replay.alignment,
+		scoreTiming: md?.scoreTiming ?? null,
 		phrase: opts.phrase ?? null,
 		flag: opts.flag ?? null
 	};
