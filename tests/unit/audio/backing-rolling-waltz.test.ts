@@ -1,3 +1,4 @@
+import { buildPerformanceForm } from '$lib/audio/performance-form';
 import { expect, it } from 'vitest';
 import { createRollingWaltz, advanceRollingWaltz, type WaltzBar, type WaltzCheckpoint } from '$lib/audio/backing-rolling-waltz';
 import { createRollingBackingRenderer } from '$lib/audio/backing-rolling-renderer';
@@ -118,4 +119,69 @@ it('ends written silence on the correct beat and handles repeated sections',()=>
  expect(b.compEvents).toEqual([]);
  expect(c.bassEvents[0].absBeat).toBe(7.5);
  expect(c.compEvents[0].absBeat).toBe(7.5);
+});
+
+// S48: one repeated chord isolates the performed form from the written changes.
+const repeatedForm = buildPerformanceForm({
+ totalBars:48,
+ sectionMap:[0,8,16,24,32,40].map((barOffset,i)=>({sourceSection:i%2,barOffset})),
+ choruses: ([0,16,32]).map(startBar=>({startBar,endBarExclusive:startBar+16,role:startBar===16?'solo':'head'}))
+});
+const oneChord: typeof phrase = {...phrase,performanceForm:repeatedForm,
+ harmony:[{...first,startOffset:[0,1],duration:[36,1]}]};
+const expressive = {...opts, phrasing:true};
+it.each([96,144])('S48 makes the same harmony breathe, walk and return in three at %i BPM',tempo=>{
+ const score=createRollingWaltz(oneChord,{...expressive,tempo});
+ const opening=score.render(0), solo=score.render(16), back=score.render(32);
+ const rhythm=(bar:typeof opening)=>bar.bassEvents.map(e=>e.absBeat%3);
+ expect(rhythm(opening)).toEqual([0,2]);
+ expect(opening.bassEvents[0].duration).toBeGreaterThan(1.6*60/tempo);
+ expect(rhythm(solo)).toEqual([0,1,2]);
+ expect(new Set(solo.bassEvents.map(e=>e.midi)).size).toBe(3);
+ expect(rhythm(back)).toEqual(rhythm(opening));
+ expect(opening.compEvents).toHaveLength(1);
+ expect(opening.compEvents[0].duration).toBeGreaterThan(2.4*60/tempo);
+ expect(solo.compEvents[1].absBeat%3).toBeCloseTo(1+opts.swing);
+ expect(back.compEvents).toHaveLength(1);
+ expect(back.drumEvents.some(e=>e.drum==='crash')).toBe(true);
+ expect(opening.drumEvents.some(e=>e.drum==='crash')).toBe(false);
+ expect(score.render(7).drumEvents.filter(e=>e.role==='commentary')).toHaveLength(2);
+ expect(score.render(3).drumEvents.some(e=>e.role==='commentary')).toBe(false);
+ expect(score.render(47).drumEvents.every(e=>e.role==='timekeeping')).toBe(true);
+ const {renderer}=harness(score);
+ let cp: WaltzCheckpoint|undefined;
+ for(let i=0;i<48;i++) {
+  const window:WaltzBar=advanceRollingWaltz(score,cp);
+  expect(window.drumEvents.filter(e=>e.drum==='ride').map(e=>e.absBeat%3)).toEqual(expect.arrayContaining([0,1,2]));
+  expect(renderer.commit(window)).toMatchObject({accepted:true});
+  cp=JSON.parse(JSON.stringify(window.checkpoint));
+  if(i<47) expect(advanceRollingWaltz(score,cp).compEvents).toEqual(score.render(i+1).compEvents);
+ }
+});
+it('keeps S48 out of basic replays and protects eighth-note changes, slash bass and solo breaks',()=>{
+ const source={...phrase, writtenHarmonyOnly:true, soloBreaks:[5]};
+ const basic=createRollingWaltz(source,opts), shaped=createRollingWaltz(source,expressive);
+ expect(()=>advanceRollingWaltz(shaped,advanceRollingWaltz(basic).checkpoint)).toThrow();
+ expect(shaped.render(2).bassEvents.find(e=>e.absBeat===7.5)?.midi).toBe(40);
+ expect(shaped.render(2).compEvents.some(e=>e.absBeat===7.5)).toBe(true);
+ for(const key of ['bassEvents','compEvents','drumEvents'] as const){
+  expect(shaped.render(5)[key]).toEqual([]);
+  expect(shaped.render(6)[key][0].absBeat).toBe(18);
+ }
+});
+it('follows an irregular section, varies the solo replies and leaves a gap before the next attack',()=>{
+ const performanceForm=buildPerformanceForm({totalBars:48,choruses:repeatedForm.choruses,
+  sectionMap:[0,6,16,32].map((barOffset,sourceSection)=>({barOffset,sourceSection}))});
+ const score=createRollingWaltz({...oneChord,performanceForm},{...expressive,instrument:'organ'});
+ expect(score.render(5).drumEvents.some(e=>e.role==='commentary')).toBe(true);
+ expect(score.render(7).drumEvents.some(e=>e.role==='commentary')).toBe(false);
+ const offsets=new Set<number>();
+ for(let i=16;i<32;i++){
+  const chords=score.render(i).compEvents;
+  if(chords.length===2) {
+   offsets.add(parseInt(chords[1].time)%576);
+   expect(chords[0].duration*opts.tempo/60).toBeLessThan(chords[1].absBeat-i*3);
+  }
+ }
+ expect(offsets.size).toBeGreaterThan(1);
 });

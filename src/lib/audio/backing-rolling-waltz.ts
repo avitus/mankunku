@@ -1,4 +1,5 @@
-/** Jazz waltz Phase 2 (S35, S44–47). Same seeded trio, one performed bar at a time. */
+/** Jazz waltz S35, S44–48. One performed bar at a time, with optional phrase development. */
+import { prepareWaltzPhrasing } from './backing-waltz-phrasing';
 import type { Phrase } from '$lib/types/music';
 import type { BackingInstrument } from '$lib/types/instruments';
 import { fractionToFloat } from '$lib/music/intervals';
@@ -22,7 +23,7 @@ export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId
 }
 
 export function createRollingWaltz(input: Phrase, options: {
- tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number;
+ tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number; phrasing?: boolean;
 }) {
  const {tempo, ppq, swing, instrument, seed, loopCount = 1, melodySwing = .5} = options;
  const phrase = structuredClone(input);
@@ -46,13 +47,15 @@ export function createRollingWaltz(input: Phrase, options: {
  if (end > length || (end !== length && !phrase.writtenHarmonyOnly)) throw new Error('Incomplete 3/4 form');
  const params = {phraseId:phrase.id, tempo, ppq, beatsPerBar, swing, performanceForm:form};
  const plan = prepareBasicMeterBars(continuousPlanningHarmony(harmony,length), BACKING_STYLES.swing, params, instrument, 4, seed);
+ const shape = options.phrasing ? prepareWaltzPhrasing(form,harmony,options) : undefined;
  const identity = JSON.stringify([timeSignature,params,instrument,seed,loopCount,melodySwing,
   harmony,phrase.notes,phrase.writtenHarmonyOnly,phrase.soloBreaks]);
- const fingerprint = ['waltz-v1',identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
+ const fingerprint = [shape ? 'waltz-phrased-v1' : 'waltz-v1',identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
  const sessionId = 'rolling:' + fingerprint;
  function render(bar: number) {
   let events: GeneratedBacking = {bassEvents:[],compEvents:[],drumEvents:[]};
   plan.append(bar, events);
+  shape?.(bar,events);
   if (phrase.writtenHarmonyOnly || phrase.soloBreaks?.length)
    events = fitBackingToWrittenHarmony(events,harmony,tempo,ppq,phrase.soloBreaks,beatsPerBar);
   const final = harmony.at(-1)!;
