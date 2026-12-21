@@ -1,0 +1,92 @@
+/** Jazz waltz Phase 2 (S35, S44–47). Same seeded trio, one performed bar at a time. */
+import type { Phrase } from '$lib/types/music';
+import type { BackingInstrument } from '$lib/types/instruments';
+import { fractionToFloat } from '$lib/music/intervals';
+import { quarterBeatsPerBar } from '$lib/tunes/meter';
+import { BACKING_STYLES } from './backing-styles';
+import { MAX_ADAPTIVE_BARS, MAX_ADAPTIVE_LOOPS } from './backing-performance-limits';
+import { prepareBasicMeterBars } from './backing-meter';
+import { continuousPlanningHarmony, fitBackingToWrittenHarmony, playWrittenFine } from './written-harmony';
+import { seedFrom } from './generation-rng';
+import type { GeneratedBacking } from './backing-generation';
+import type { RollingBackingBar, RollingBackingCheckpoint } from './backing-rolling';
+
+export interface WaltzCheckpoint extends Pick<RollingBackingCheckpoint, 'version' | 'sessionId' | 'fingerprint' | 'nextBar' | 'checkpointId'> {
+ readonly meter: '3/4';
+ readonly committedThroughTick: number;
+}
+export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId' | 'fromBar' | 'toBarExclusive' |
+ 'startTick' | 'earliestTick' | 'committedThroughTick' | 'previousCheckpointId' | 'bassEvents' | 'compEvents' |
+ 'drumEvents' | 'sourceBarIndex' | 'loopIndex'> {
+ readonly checkpoint: WaltzCheckpoint;
+}
+
+export function createRollingWaltz(input: Phrase, options: {
+ tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number;
+}) {
+ const {tempo, ppq, swing, instrument, seed, loopCount = 1, melodySwing = .5} = options;
+ const phrase = structuredClone(input);
+ const {timeSignature, harmony, performanceForm: form} = phrase;
+ if (timeSignature[0] !== 3 || timeSignature[1] !== 4 || !form || !harmony.length ||
+  !Number.isInteger(form.totalBars) || form.totalBars < 1 || form.totalBars > 128 ||
+  !Number.isInteger(loopCount) || loopCount < 1 || loopCount > MAX_ADAPTIVE_LOOPS ||
+  loopCount * form.totalBars > MAX_ADAPTIVE_BARS || !Number.isInteger(ppq) || ppq < 2 || ppq % 2 ||
+  !(tempo >= 30 && tempo <= 320 && swing >= 0 && swing < 1 && melodySwing >= 0 && melodySwing < 1) ||
+  !Number.isSafeInteger(seed)) throw new Error('Expected a finite 3/4 Swing form and clock');
+ const beatsPerBar = quarterBeatsPerBar(timeSignature);
+ const sourceBars = form.totalBars, totalBars = sourceBars * loopCount;
+ const length = sourceBars * beatsPerBar;
+ let end = 0;
+ for (const segment of harmony) {
+  const start = fractionToFloat(segment.startOffset) * 4, duration = fractionToFloat(segment.duration) * 4;
+  if (!Number.isSafeInteger(start * 2) || !Number.isSafeInteger(duration * 2) || duration <= 0 ||
+   start < end || (!phrase.writtenHarmonyOnly && start !== end)) throw new Error('Invalid 3/4 harmony');
+  end = start + duration;
+ }
+ if (end > length || (end !== length && !phrase.writtenHarmonyOnly)) throw new Error('Incomplete 3/4 form');
+ const params = {phraseId:phrase.id, tempo, ppq, beatsPerBar, swing, performanceForm:form};
+ const plan = prepareBasicMeterBars(continuousPlanningHarmony(harmony,length), BACKING_STYLES.swing, params, instrument, 4, seed);
+ const identity = JSON.stringify([timeSignature,params,instrument,seed,loopCount,melodySwing,
+  harmony,phrase.notes,phrase.writtenHarmonyOnly,phrase.soloBreaks]);
+ const fingerprint = ['waltz-v1',identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
+ const sessionId = 'rolling:' + fingerprint;
+ function render(bar: number) {
+  let events: GeneratedBacking = {bassEvents:[],compEvents:[],drumEvents:[]};
+  plan.append(bar, events);
+  if (phrase.writtenHarmonyOnly || phrase.soloBreaks?.length)
+   events = fitBackingToWrittenHarmony(events,harmony,tempo,ppq,phrase.soloBreaks,beatsPerBar);
+  const final = harmony.at(-1)!;
+  return bar === sourceBars - 1 && final.writtenFine ? playWrittenFine(events,phrase,final,params,melodySwing) : events;
+ }
+ return Object.freeze({sessionId, fingerprint, style:'swing' as const, meter:'3/4' as const, beatsPerBar,
+  tempo, ppq, totalBars, sourceBars, render});
+}
+export type WaltzDefinition = ReturnType<typeof createRollingWaltz>;
+
+// The basic trio has no carried releases or mutable phrase memory. Its entire
+// continuation is the next bar on this exact score, including the loop index.
+export function advanceRollingWaltz(score: WaltzDefinition, previous?: WaltzCheckpoint): WaltzBar {
+ const {sessionId, fingerprint, meter, beatsPerBar, ppq, sourceBars} = score;
+ const bar = previous ? previous.nextBar : 0;
+ const ticks = beatsPerBar * ppq;
+ const id = (next: number) => sessionId + ':' + next;
+ if (meter !== '3/4' || beatsPerBar !== 3 || !Number.isSafeInteger(bar) || bar >= score.totalBars ||
+  (previous && (previous.version !== 1 || previous.meter !== meter || previous.sessionId !== sessionId ||
+   previous.fingerprint !== fingerprint || bar < 1 || previous.committedThroughTick !== bar * ticks ||
+   previous.checkpointId !== id(bar)))) throw new Error('Invalid or exhausted waltz checkpoint');
+ const sourceBarIndex = bar % sourceBars, loopIndex = Math.floor(bar / sourceBars);
+ const events = score.render(sourceBarIndex);
+ const shift = (bar - sourceBarIndex) * beatsPerBar;
+ const all = [...events.bassEvents,...events.compEvents,...events.drumEvents];
+ let earliestTick = all.length ? (bar+1)*ticks : bar*ticks;
+ for (const event of all) {
+  const tick = parseInt(event.time,10) + shift*ppq;
+  if (shift) { event.absBeat += shift; event.time = tick + 'i'; }
+  earliestTick = Math.min(earliestTick,tick);
+ }
+ const committedThroughTick = (bar+1)*ticks;
+ return {version:1, sessionId, fromBar:bar, toBarExclusive:bar+1, sourceBarIndex, loopIndex, startTick:bar*ticks,
+  earliestTick, committedThroughTick, previousCheckpointId:previous?.checkpointId ?? null,
+  checkpoint:Object.freeze({version:1, sessionId, fingerprint, meter, nextBar:bar+1, checkpointId:id(bar+1), committedThroughTick}),
+  bassEvents:events.bassEvents, compEvents:events.compEvents, drumEvents:events.drumEvents};
+}

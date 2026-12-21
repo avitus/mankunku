@@ -29,7 +29,7 @@ vi.mock('$lib/audio/backing-track', async () => {
 			const renderer = createRollingBackingRenderer({ ...options, startAudioTime }, {
 				audioNow: () => { if (host.context.state !== 'running') throw new Error('suspended'); return host.context.currentTime; },
 				lookAhead: () => .1, updateInterval: () => .025,
-				isCurrent: () => host.active === renderer && options.isCurrent(),
+				isCurrent: (): boolean => host.active === renderer && options.isCurrent(),
 				scheduleOnce: (callback, time) => { const id = ++host.nextId; host.callbacks.set(id, { callback, tick: parseInt(time), origin: startAudioTime, tempo: options.tempo }); return id; },
 				clear: id => { host.callbacks.delete(id); }, play: () => () => {}, publishSchedule: schedule => { host.schedule = schedule; }
 			});
@@ -233,4 +233,27 @@ it('uses the existing fixed schedule for Swing in three and releases only the ow
  vi.advanceTimersByTime(40);
  expect(take.snapshot().status).toBe('error');
  expect(host.schedule).toBe(replacement);
+});
+
+it('rolls the waltz on the three-beat clock without publishing the future as heard', async () => {
+ const params = input();
+ const { AMAZING_GRACE } = await import('../../fixtures/tunes/amazing-grace');
+ params.phrase = buildListeningTuneSession({tuneId:AMAZING_GRACE.id,soloChoruses:1}).phrase;
+ params.rollingWaltz = true;
+ params.tempo = 120;
+ const take = player();
+ await take.start(params);
+ expect(take.snapshot().provenance).toMatchObject({engine:'causal-rolling',meter:'3/4',committedBars:2,committedThroughTick:1152});
+ advance(6280);
+ expect(take.snapshot().barIndex).toBe(3);
+ expect(take.snapshot().provenance!.committedBars).toBeGreaterThanOrEqual(5);
+ const {getListeningReviewExtent} = await import('$lib/musicality/listening-review');
+ take.stop();
+ expect(getListeningReviewExtent(take.snapshot(),51)?.lastBarIndex).toBe(3);
+ await take.start(params);
+ advance(6380);
+ expect(take.snapshot().barIndex).toBe(4);
+ advance(75000);
+ expect(take.snapshot().status).toBe('completed');
+ expect(take.snapshot().provenance).toMatchObject({committedBars:51,committedThroughTick:51*576});
 });

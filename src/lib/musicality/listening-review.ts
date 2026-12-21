@@ -18,7 +18,8 @@ export function getListeningReviewExtent(snapshot: ListeningSnapshot, totalBars:
 	if (!['stopped', 'completed', 'error'].includes(snapshot.status) || !snapshot.generated || !params || !provenance ||
 		!Number.isSafeInteger(totalBars) || totalBars < 1 || !Number.isSafeInteger(ppq) || ppq <= 0 ||
 		(barBeats !== 4 && barBeats !== 3) || params.phrase.timeSignature[1] !== 4 ||
-		(barBeats === 3 && (provenance.engine !== 'fixed' || params.style !== 'swing')) ||
+		(barBeats === 3 && (params.style !== 'swing' || (provenance.engine === 'causal-rolling'
+			? !params.rollingWaltz || provenance.meter !== '3/4' : params.rollingWaltz))) ||
 		!Number.isFinite(params.tempo) || params.tempo <= 0 ||
 		startAudioTime === null || audioTime === null || !Number.isFinite(startAudioTime) || !Number.isFinite(audioTime) ||
 		startAudioTime < 0 || audioTime < startAudioTime ||

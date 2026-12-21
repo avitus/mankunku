@@ -13,8 +13,11 @@ const waltz = {
 
 const chart = { ...AMAZING_GRACE, id: 'local-heads', source: 'user' };
 
+const shortHead = { ...waltz, id:'waltz-head', title:'Four bars in three',
+ sections:[{...waltz.sections[0], notes:AMAZING_GRACE.sections[0].notes.filter(n => n.offset[0]/n.offset[1] < 3)}] };
+
 test.beforeEach(async ({ page }) => {
- await seedTunes(page, [waltz, chart]);
+ await seedTunes(page, [waltz, chart, shortHead]);
  await seedOnboardedAnonymous(page);
  await observeAudio(page);
  await stubCdnInstrumentSamples(page);
@@ -92,4 +95,44 @@ test('written waltz melody is optional and leaves the solo chorus open', async (
  expect(new Set(attacks)).toEqual(new Set([0,2]));
  await heads.uncheck();
  await expect(page.getByTestId('waltz-position')).toContainText('Rhythm section only');
+});
+
+test('rolling waltz keeps the sax fader on the two heads and the solo open', async ({page}) => {
+ requireRealtimeAudio(page);
+ test.setTimeout(75000);
+ await page.goto('/musicality');
+ await page.getByTestId('listening-tune').selectOption(shortHead.id);
+ const sax=page.getByRole('slider',{name:'Sax volume'});
+ const position=page.getByTestId('waltz-position');
+ const heads=page.getByRole('checkbox',{name:'Play tenor melody on heads'});
+ await expect(page.getByTestId('waltz-rolling')).not.toBeChecked();
+ await page.getByTestId('waltz-rolling').check();
+ await heads.check();
+ await page.getByTestId('listening-choruses').selectOption('1');
+ await page.getByTestId('listening-tempo').fill('144');
+ await expect(sax).toHaveCount(0);
+ await page.getByTestId('listening-play').click();
+ await expect(sax).toBeVisible({timeout:30000});
+ await sax.fill('0.43');
+ await expect(sax).toHaveValue('0.43');
+ const mute=page.getByRole('button',{name:'Mute Sax'});
+ await mute.click();
+ await expect(sax).toHaveValue('0');
+ await mute.click();
+ await expect(sax).toHaveValue('0.43');
+ await expect(position).toContainText('Solo 1',{timeout:10000});
+ await expect(sax).toHaveCount(0);
+ await expect(position).toContainText('Head out',{timeout:10000});
+ await expect(sax).toHaveValue('0.43');
+ await expect(page.locator('[data-playback-status="completed"]')).toBeVisible({timeout:15000});
+ await expect(sax).toHaveCount(0);
+ const take=await exportTake(page);
+ expect(take.playback.provenance).toMatchObject({engine:'causal-rolling',meter:'3/4',committedBars:12,committedThroughTick:6912});
+ expect(take.playback.monitoring?.saxGain).toBeGreaterThan(0);
+ expect(take.decisions).toEqual([]);
+ await heads.uncheck();
+ await page.getByTestId('listening-play').click();
+ await expect(position).toContainText('Head in');
+ await expect(sax).toHaveCount(0);
+ await page.getByTestId('listening-stop').click();
 });

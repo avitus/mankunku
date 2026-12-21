@@ -94,7 +94,11 @@ export interface BounceParams {
 	soloistKeys?: true;
 	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
 	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
-	/** Listening guide with a written and audible sax chorus. */
+	/** Listening-only scheduling choice. The same notes are used for WAV export. */
+	rollingWaltz?: true;
+	/** Listening-only level relative to the user's melody setting. */
+	saxGain?: number;
+	/** Listening guide with a written and audible sax part. */
 	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */
 	performanceEnergySeed?: number;

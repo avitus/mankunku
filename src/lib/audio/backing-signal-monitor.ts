@@ -5,6 +5,7 @@ export interface BackingSignalLevel {
 	readonly peakSoFar: number;
 }
 export interface BackingSignalSnapshot {
+	readonly sax?: BackingSignalLevel | null;
 	readonly room?: BackingSignalLevel | null;
 	readonly master?: BackingSignalLevel | null;
 	readonly bass: BackingSignalLevel | null;
@@ -16,7 +17,7 @@ export interface BackingSignalMonitor {
 	dispose(): void;
 }
 type Instrument = keyof BackingSignalSnapshot;
-const instruments: readonly Instrument[] = ['bass', 'comp', 'drums', 'master', 'room'];
+const instruments: readonly Instrument[] = ['bass', 'comp', 'drums', 'master', 'room', 'sax'];
 
 /**
  * An unconnected analyser output observes its input without rerouting it.

@@ -59,6 +59,8 @@
  let tempo = $state(preview ? 96 : 140);
  let solos = $state(preview ? 1 : 2);
  let playHeads = $state(!!preview);
+ let rollingWaltz = $state(!!preview);
+ let saxGain = $state(1);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
  let selectedExample = $state<ListeningExample | null>(null);
@@ -279,6 +281,19 @@
   : selectedMeter?.[0] === 3 && selectedMeter[1] === 4);
  const hasHeads = $derived(waltz && shownSession?.phrase.notes.some(note => note.pitch !== null));
  const withHeads = $derived(hasHeads && playHeads);
+ // The fader belongs to a sounding virtual part. Leave it in place through
+ // rests within a melody pass, including while muted, but never in a trio pass.
+ const sax = $derived.by(() => {
+  const {params, status, barIndex, ending} = snapshot;
+  if (!params?.syntheticSax || status !== 'playing' || barIndex === null || ending) return;
+  const pass = params.phrase.performanceForm?.choruses.find(c => c.startBar <= barIndex && c.endBarExclusive > barIndex);
+  const beats = params.phrase.timeSignature[0];
+  if (!pass || !params.phrase.notes.some(n => {
+   const beat = n.offset[0] * 4 / n.offset[1];
+   return n.pitch !== null && beat >= pass.startBar * beats && beat < pass.endBarExclusive * beats;
+  })) return;
+  return { gain:saxGain, change:(level:number) => { if (player.setSaxGain(level)) saxGain = level; } };
+ });
  const endingSupported = $derived(!waltz && (style === 'swing' || style === 'straight' || style === 'ballad' || style === 'bossa-nova'));
  const endingAssessment = $derived(endingSupported && ending === 'hold-release' && session
   ? assessTerminalArrangement(session.phrase.harmony, BACKING_STYLES[style], {
@@ -348,6 +363,7 @@
    tempo = 96;
    solos = 1;
    playHeads = true;
+   rollingWaltz = true;
    clearTake();
    return;
   }
@@ -360,6 +376,7 @@
   if (!detailed && tuneId === FLY_LISTENING_BAND.id) { loadReleaseExample('keys-answer'); return; }
   const source = scenario?.tune ?? (isCuratedTuneId(tuneId) ? LISTENING_TUNES.find(t=>t.id===tuneId) : selectedBookEntry?.tune as Partial<Tune> | undefined);
   if (scenario) solos = Math.min(solos, scenario.maxSolos);
+  if (selectedMeter?.[0] === 3) { rollingWaltz = false; playHeads = false; }
   key=source?.key && PITCH_CLASSES.includes(source.key) ? source.key : 'C';
   clearTake();
  }
@@ -410,7 +427,8 @@
    : trial ? { drumSpaceTrial: trial } : withHeads ? { syntheticSax: 'tenor-sax' as const }
    : captured.performedScore && !markGuide ? { syntheticSax: saxVoice as typeof saxVoice } : {};
   const swing = exchangeGuide ? EXCHANGE_SWING : variedGuide || selectedExample === 'rhythm-reply' ? REPLY_SWING : keysGuide ? KEYS_ANSWER_RECIPE.swing : setupGuide ? SETUP_SOLO_RECIPE.swing : followGuide ? SOLO_ARC_RECIPE.swing : trial ? DRUM_SPACE_RECIPE.swing : settings.swing;
-  await player.start({ ...solo, ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
+  await player.start({ ...solo, ...('syntheticSax' in solo && solo.syntheticSax ? {saxGain} : {}),
+   ...(waltz && rollingWaltz ? {rollingWaltz:true as const} : {}), ...(markGuide && gradedMarks ? { sectionMarks: 'graded' as const } : {}), ...(waltz ? {} : { performanceEnergySeed: energySeed, orchestration: mode }),
    phrase: captured.phrase, style: waltz ? 'swing' : style, tempo, swing,
    instrument: keyboard, volume: settings.backingTrackVolume, mix: { ...$state.snapshot(monitorMix) },
    ...(endingSupported && ending === 'hold-release' ? { ending } : {}) }, guideMix);
@@ -607,7 +625,8 @@
 {#snippet waltzPanel()}
  <section class="waltz" data-testid="listening-waltz">
   <strong id="players-title">Swing · 3/4 · Basic trio</strong>
-  <p>Follow the pulse through a section change. Mark where the band feels repetitive or the harmony gets lost.</p>
+  <label class="head-melody"><input type="checkbox" data-testid="waltz-rolling" bind:checked={rollingWaltz} onchange={clearTake} disabled={busy} /> Rolling playback</label>
+  <p>{rollingWaltz ? 'Phase 2 · One bar at a time. Listen for a steady pulse across the section changes.' : 'Phase 1 · The trio prepares the whole take before playing.'}</p>
   {#if !detailed}
    <div class="waltz-controls">
     <label>Tempo<input data-testid="listening-tempo" type="number" min="40" max="240" bind:value={tempo} onchange={clearTake} disabled={busy}/></label>
@@ -644,7 +663,7 @@
   play={() => play()} stop={() => player.stop()} {busy} unavailable={!admission.ok ? admission.reason : endingUnavailable ?? tempoUnavailable}
   {snapshot} {displayBarIndex} {cues} {energySeed} decisions={blindTrial ? [] : decisions} style={decisionStyle}
   location={bar ? passName(bar.context.chorusIndex) + ' · bar ' + (bar.context.barInChorus + 1) : ''}
-  {keyboardLabel} {monitorMix} {changeMix} />
+  {keyboardLabel} {sax} {monitorMix} {changeMix} />
  {#if exchangeGuide || followGuide || markGuide || (variedGuide && takeSession)}{@render takeNotes()}{/if}
 {:else}
 <header class="tune-heading"><div><span class="eyebrow">Musicality <span class="release" data-testid="musicality-release">{CURRENT_MUSICALITY_RELEASE.version} · <span data-testid="musicality-engine-revision" title="Accompaniment engine revision">{CURRENT_MUSICALITY_RELEASE.engineRevision.slice(0, 8)}</span> · Pending listening</span></span><h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1></div> <label class="tune">Tune<select data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
@@ -750,7 +769,7 @@
   <div class="musicians">{#each ['bass','piano','drums'] as name,i}{@const decision=decisions.find(d=>d.instrument===name)}<article class={name} data-testid={`musician-${name}`} data-bar-index={displayBarIndex ?? ''}><div class="player-title"><h3><span aria-hidden="true">{['♩','▥','◌'][i]}</span>{name==='bass'?'Bass':name==='piano'?keyboardLabel:'Drums'}</h3><small>{decision?.role ?? 'Ready'}</small></div><h4>{decision?.action ?? 'Waiting for the first bar'}</h4>{#if decision}<p>{decision.detail}</p>{/if}{#if decision}<details class="evidence"><summary>{decision.eventCount} scheduled {decision.eventCount===1?'event':'events'} · Why this choice</summary><ul>{#each decision.evidence as evidence}<li>{evidence}</li>{/each}</ul></details>{/if}</article>{/each}</div>
   {/if}
   {#if selectedReviewBar!==null}<p class="evidence-note">Reviewing bar {selectedReviewBar+1} · Scheduled evidence</p>{/if}
-  <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status==='playing'} dark compact />
+  <ListeningMixer {keyboardLabel} {sax} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status==='playing'} dark compact />
 
  </section>
 </div>

@@ -1,22 +1,25 @@
 /** Causal clock-driven coordinator for a finite rolling listening-lab take. */
 import type { SoloObservationWindow } from './solo-observer';
 import type { SoloFeature } from './ensemble-plan';
-import type { RollingBackingBar, RollingBackingCheckpoint, RollingBackingDefinition } from './backing-rolling';
+import type { RollingBackingBar, RollingBackingDefinition } from './backing-rolling';
 
-export interface RollingSessionPort {
+import type { RollingWindow } from './backing-rolling-renderer';
+import type { WaltzDefinition } from './backing-rolling-waltz';
+
+export interface RollingSessionPort<B extends RollingWindow = RollingBackingBar> {
 	horizon(): { audioNow: number; dispatchThrough: number; renderSafeFrom: number };
-	commit(bar: RollingBackingBar, timing: { renderStartedAt: number; renderElapsedSeconds: number }): { accepted: boolean; reason?: string };
+	commit(bar: B, timing: { renderStartedAt: number; renderElapsedSeconds: number }): { accepted: boolean; reason?: string };
 	snapshot(): { status: string; dispatches: readonly { status: string }[] };
 	stop(): void;
 }
-export interface RollingSessionOptions {
+export interface RollingSessionOptions<D = RollingBackingDefinition, B extends RollingWindow = RollingBackingBar> {
 	/** A live exchange waits for the previous phrase before preparing even bar two. */
 	listenThroughBar?: boolean;
-	definition: RollingBackingDefinition;
+	definition: D;
 	startAudioTime: number;
 	observationSessionId: string;
-	renderer: RollingSessionPort;
-	generate(definition: RollingBackingDefinition, checkpoint?: RollingBackingCheckpoint, features?: readonly SoloFeature[]): RollingBackingBar;
+	renderer: RollingSessionPort<B>;
+	generate(definition: D, checkpoint?: B['checkpoint'], features?: readonly SoloFeature[]): B;
 	/** Monotonic wall clock, seconds; measures computation even while audio is suspended. */
 	measureNow(): number;
 	/** Keep accepted final voices ringing after verified dispatch; diagnostics default to zero. */
@@ -29,7 +32,7 @@ export interface RollingSessionOptions {
 	 * sounding here, which is the last moment it can reach the bar being decided.
 	 */
 	beforeCommit?(barIndex: number, nowSeconds: number): void;
-	onCommit?(bar: RollingBackingBar): void;
+	onCommit?(bar: B): void;
 	onError?(reason: string): void;
 	onComplete?(): void;
 }
@@ -67,16 +70,16 @@ export interface RollingSessionSnapshot {
  * the bar's lead when the audio clock did not advance during generation.
  * A stalled clock stops the take: there is never a burst of overdue notes.
  */
-export function createRollingSession(options: RollingSessionOptions) {
+export function createRollingSession<D extends RollingBackingDefinition | WaltzDefinition, B extends RollingWindow>(options: RollingSessionOptions<D, B>) {
 	const { definition, renderer } = options;
 	const releaseTailSeconds = options.releaseTailSeconds ?? 0;
 	if (!Number.isFinite(releaseTailSeconds) || releaseTailSeconds < 0 || releaseTailSeconds > 5) {
 		throw new RangeError('Rolling release tail must be between 0 and 5 seconds');
 	}
-	const barSeconds = 240 / definition.tempo;
+	const barSeconds = definition.beatsPerBar * 60 / definition.tempo;
 	let status: RollingSessionSnapshot['status'] = 'ready';
 	let error: string | null = null;
-	let checkpoint: RollingBackingCheckpoint | undefined;
+	let checkpoint: B['checkpoint'] | undefined;
 	let nextBar = 0;
 	const receipts: RollingObservationReceipt[] = [];
  const renderTimings: RollingRenderTiming[] = [];
@@ -134,6 +137,7 @@ export function createRollingSession(options: RollingSessionOptions) {
 		observe(window: SoloObservationWindow): boolean {
 			let receivedAtSeconds: number;
 			try { receivedAtSeconds = renderer.horizon().audioNow - options.startAudioTime; } catch { return false; }
+			if (definition.beatsPerBar === 3) return false;
 			const feature = window.feature;
 			if (window.provisional) {
 				// An early reading is of the bar sounding now and speaks only to the bar

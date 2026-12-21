@@ -35,12 +35,13 @@
    style: BackingStyle;
    location: string;
    keyboardLabel: 'Piano' | 'Organ';
+   sax?: {gain:number; change:(gain:number)=>void};
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
  let { basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
-   keyboardLabel, monitorMix, changeMix }: Props = $props();
+   keyboardLabel, sax, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
 </script>
 
@@ -94,7 +95,7 @@
       {/each}
     </section>
     {/if}
-    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
+    <ListeningMixer {keyboardLabel} {sax} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
   </aside>
 </div>
 

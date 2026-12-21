@@ -63,7 +63,7 @@ import { backingKeyboardTrim } from './backing-keyboard-level';
 import { loadBackingBass } from './backing-bass-instrument';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
 import {
-	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions
+	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions, type RollingWindow
 } from './backing-rolling-renderer';
 
 // ── Diagnostics log ──────────────────────────────────────────
@@ -353,7 +353,7 @@ let sectionParts: import('tone').Part<BassEvent | CompEvent | DrumEvent>[] = [];
  * the next schedule (or session stop). Keep them owned during the handoff. */
 let retiringParts: { part: import('tone').Part; stopTick: number }[] = [];
 let activeSchedule: BackingTrackSchedule | null = null;
-let activeRollingPlayback: RollingBackingRenderer | null = null;
+let activeRollingPlayback: RollingBackingRenderer<RollingWindow> | null = null;
 let rollingPlaybackId = 0;
 
 /** Monotonically increasing ID for cancelling stale loads. */
@@ -1016,7 +1016,7 @@ export interface RollingBackingPlaybackOptions extends Omit<RollingBackingRender
 	isCurrent(): boolean;
 }
 
-export interface RollingBackingPlayback extends RollingBackingRenderer {
+export interface RollingBackingPlayback<B extends RollingWindow = import('./backing-rolling').RollingBackingBar> extends RollingBackingRenderer<B> {
 	/** Physical graph ownership, retained through stop until replaced; independent of request cancellation. */
 	ownsOutput(): boolean;
 }
@@ -1026,7 +1026,7 @@ export interface RollingBackingPlayback extends RollingBackingRenderer {
  * playback remains untouched on stale async setup; normal bar commits neither
  * dispose Parts nor stop ringing voices. Stop handles use unique run/voice IDs.
  */
-export async function createRollingBackingPlayback(options: RollingBackingPlaybackOptions): Promise<RollingBackingPlayback> {
+export async function createRollingBackingPlayback<B extends RollingWindow = import('./backing-rolling').RollingBackingBar>(options: RollingBackingPlaybackOptions): Promise<RollingBackingPlayback<B>> {
 	const Tone = await getTone();
 	const assertCurrent = () => {
 		if (!options.isCurrent()) throw new DOMException('Rolling playback was cancelled.', 'AbortError');
@@ -1056,11 +1056,11 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 	const startAudioTime = options.startAudioTime ?? readyAt + context.lookAhead + updateInterval() + 0.2;
 	const epoch = graphEpoch;
 	const playbackId = ++rollingPlaybackId;
-	let renderer: RollingBackingRenderer;
+	let renderer: RollingBackingRenderer<B>;
 	const ownsOutput = () => activeRollingPlayback === renderer && epoch === graphEpoch;
 	const isCurrentOwner = () => ownsOutput() && options.isCurrent();
 	// Validate configuration before replacing the previous session.
-	renderer = createRollingBackingRenderer({ ...options, startAudioTime }, {
+	renderer = createRollingBackingRenderer<B>({ ...options, startAudioTime }, {
 		audioNow, lookAhead: () => context.lookAhead, updateInterval,
 		isCurrent: isCurrentOwner,
 		scheduleOnce: (callback, ticks) => transport.scheduleOnce(callback, ticks),

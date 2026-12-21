@@ -10,6 +10,17 @@ Choose **Mark moment** as you listen. Add a short note and save feedback. After 
 
 Use complete 3/4 charts with continuous harmony on eighth-note boundaries and at most 128 performed bars. Unsupported forms stay unavailable. This baseline uses the existing app playback schedule. Rolling interplay, energy arcs, hold-and-release endings and explanatory musician cards remain 4/4 features.
 
+## Phase 2 · Check the clock and replay
+
+Under S35, S41 and S44–47, **Rolling playback** schedules the same trio one performed bar at a time. The fixed take remains available for comparison. Ordinary saved waltzes open with rolling off. A private preview opens with it on. Normal app playback and WAV generation retain the fixed schedule.
+
+1. Choose the local 24-bar waltz at 96 BPM with one solo chorus. Enable the tenor and rolling playback. Listen for three even beats through bars 4–5 and the section changes at bars 9 and 17.
+2. Move the **Sax** fader on the opening head. Check that the piano, bass and drums keep their balance. The fader stays available between notes and while muted. The solo at bar 25 hides it, and the return at bar 49 restores it at the chosen level.
+3. In bars 10, 14, 21 and 22 the bass and keyboard move together on the “and” of two. Listen for those same changes in the solo and on the return. Mark a transition and save the take. Check that the mark refers to the performed bar after reload.
+4. Stop, switch rolling off and compare the same settings. Repeat at 144 BPM. A convincing result here is a tie. Record the performed bar of any missing entry, extra beat, cut-off chord or misplaced change.
+
+The transport reads three quarter notes per bar. At 192 ticks per quarter the first tick of performed bar 5 is 2304 and the end of the 72-bar performance is 41472. A committed bar can still be ahead of the listener. Only reached bars are available for review. S48 phrase development remains Phase 3.
+
 ## Why a whole chorus can sound flat
 
 The 0.18.0 trio knows the chord and the length of the bar. It checks that the form fits, then makes the same rhythmic decisions for an opening head, a solo and a returning head given the same changes. Bass and keyboard velocity can vary with the seed. The drum part has no such variation. A different seed cannot give the band a sense of where it is in the tune.
