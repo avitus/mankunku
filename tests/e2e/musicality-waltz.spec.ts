@@ -198,3 +198,19 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  await page.getByRole('button',{name:/Saved feedback/}).click();
  await expect(page.getByTestId('listening-feedback-archive')).toContainText('0.50.0');
 });
+
+test('S48 marks the walk into the next pass and switches back to the same 0.50 chart', async ({page})=>{
+ await page.goto('/musicality');
+ await page.getByTestId('listening-tune').selectOption(shortHead.id);
+ await page.getByTestId('listening-choruses').selectOption('1');
+ await page.getByTestId('waltz-phrasing').check();
+ const version=page.getByTestId('waltz-version');
+ await version.selectOption('walking');
+ await expect(page.getByTestId('musicality-release')).toContainText('0.51.0 preview');
+ const marker=page.locator('text[data-marker-id="listening-cue-4"]');
+ await expect(marker).toHaveText(/^Step (up|down)$/);
+ await version.selectOption('dialogue');
+ await expect(page.getByTestId('musicality-release')).toContainText('0.50.0 preview');
+ await expect(marker).toHaveCount(0);
+ await expect(page.getByTestId('listening-tune')).toHaveValue(shortHead.id);
+});

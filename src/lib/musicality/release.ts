@@ -27,7 +27,17 @@ export const WALTZ_DIALOGUE: Readonly<MusicalityRelease> = Object.freeze({
  status: 'listening-preview'
 });
 
-export function listeningRelease(waltz?: true | 'phrased' | 'dialogue') {
+/** S48 walking quality. The other musicians retain their 0.50.0 parts. */
+export const WALTZ_WALKING: Readonly<MusicalityRelease> = Object.freeze({
+ version: '0.51.0',
+ engineRevision: 'a02a013690db14083522322067c70a336483ce97',
+ status: 'listening-preview'
+});
+
+export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking';
+
+export function listeningRelease(waltz?: RollingWaltzMode) {
+ if (waltz === 'walking') return WALTZ_WALKING;
  if (waltz === 'dialogue') return WALTZ_DIALOGUE;
  return waltz === 'phrased' ? WALTZ_PREVIEW : CURRENT_MUSICALITY_RELEASE;
 }

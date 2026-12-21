@@ -51,6 +51,21 @@ The local preview opens on **0.50.0 · Keys and drums**. For a saved waltz, enab
 
 Listen again at 144 BPM. Is it easy to feel all three beats through each exchange? Does each chord still have support? This trial uses the written head, even when the tenor is disabled for playing along. It does not analyse a live solo. The score marks selected turns and rests on each pass. Listening acceptance and app-wide use remain open.
 
+## Phase 5 · Walk through the change
+
+**Musicality 0.51.0 preview · S48 walking quality, S11, S13 and S16.** Start the private Silent Night chart at 96 BPM with one solo. Enable Rolling playback and Phrase-aware trio. Select **0.51.0 · Walking bass**. Compare **0.50.0 · Keys and drums** at the same settings after saving notes. Try a second pass at 144 BPM.
+
+| Performed bars | Listen for |
+| --- | --- |
+| 4–5 and 52–53 | The bass dips, then rises by two half steps into the downbeat. The same pickup returns on the out-head. |
+| 24–25 | The last bass note under the head is a semitone below the first downbeat of the solo. |
+| 29–31 | Follow seven rising notes from the start of 29 to beat one of 31. Keep counting three. |
+| 48–49 | The bass plays below the destination, then above it, then lands as the tenor returns. |
+
+The score labels follow the performed pitches and pass. They move when the number of choruses changes. The bass still holds through beat two at the opening and plays the written changes on the “and” of two in 10, 14, 21 and 22 on each pass. The keys and drums play their 0.50.0 parts. If the climb is hard to pick out, lower the other two faders during the solo and then listen again in the full mix.
+
+This applies B14–17, B19–20, B28–29 and B59 on the three-beat clock. The bass keeps its downbeat root, connects through chord and scale tones, and can surround an arrival at the end of a solo. The test is whether the next chord is easier to hear coming while the pulse stays easy to follow.
+
 ## Why a whole chorus can sound flat
 
 The 0.18.0 trio knows the chord and the length of the bar. It checks that the form fits, then makes the same rhythmic decisions for an opening head, a solo and a returning head given the same changes. Bass and keyboard velocity can vary with the seed. The drum part has no such variation. A different seed cannot give the band a sense of where it is in the tune.

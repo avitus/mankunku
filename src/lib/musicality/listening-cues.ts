@@ -1,3 +1,4 @@
+import type { WaltzWalk } from '$lib/audio/backing-waltz-bass';
 import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
 
 // Performed bar numbers are one-based, including the Blues head's four-bar intro.
@@ -5,9 +6,43 @@ import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
 
+/** Mark the opening pickup, sustained direction and turnarounds. These
+ * numbers follow the performed score, even with multiple solo choruses. */
+function walkingCues(bars: readonly import('./listening-tunes').ListeningTuneBar[],
+ walks: readonly (WaltzWalk | undefined)[]): ListeningCue[] {
+ const marks = new Map<number,string>();
+ const direction = (walk?: WaltzWalk) => {
+  if (!walk) return 0;
+  const [a,b,c] = walk.notes;
+  const sign = Math.sign(b-a);
+  return Math.sign(c-b)===sign && Math.sign(walk.target-c)===sign ? sign : 0;
+ };
+ let firstInHead = true;
+ for (const {context,barNumber:n} of bars) {
+  if (context.isChorusFirstBar) firstInHead = true;
+  const walk = walks[n-1];
+  if (!walk) continue;
+  const dir = direction(walk);
+  if (context.isChorusFinalBar) {
+   marks.set(n,walk.enclosure ? 'Enclose' : walk.notes[2]<walk.target ? 'Step up' : 'Step down');
+   marks.set(n+1,'Bass lands');
+  } else if (dir && dir===direction(walks[n]) && !marks.has(n)) {
+   marks.set(n,dir>0 ? 'Bass climbs' : 'Bass descends');
+   marks.set(n+1,dir>0 ? 'Still rising' : 'Still falling');
+   marks.set(n+2,'Bass lands');
+  } else if (firstInHead && context.role==='head' && !marks.has(n)) {
+   marks.set(n,walk.notes[2]<walk.target ? 'Step up' : 'Step down');
+   marks.set(n+1,'Bass lands');
+  }
+  firstInHead = false;
+ }
+ return Array.from(marks,([n,note])=>cue(n,note));
+}
+
 /** S48 landmarks follow the performed form, including repeated sections. */
 export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean,
- space?: readonly (WaltzSpace | undefined)[]): ListeningCue[] {
+ space?: readonly (WaltzSpace | undefined)[], walks?: readonly (WaltzWalk | undefined)[]): ListeningCue[] {
+ if (walks) return walkingCues(bars,walks);
  const result:ListeningCue[]=[];
  const labels={keys:'Keys answer',rim:'Rim answers',snare:'Snare replies',open:'Let it ring'};
  for (const {context:c,barNumber:n} of bars) {

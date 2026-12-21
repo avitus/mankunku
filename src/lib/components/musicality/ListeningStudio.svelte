@@ -21,7 +21,8 @@
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
- import { listeningRelease, WALTZ_DIALOGUE, WALTZ_PREVIEW } from '$lib/musicality/release';
+ import { listeningRelease, WALTZ_DIALOGUE, WALTZ_PREVIEW, WALTZ_WALKING, type RollingWaltzMode } from '$lib/musicality/release';
+ import { planWaltzBass } from '$lib/audio/backing-waltz-bass';
  import { planWaltzSpace } from '$lib/audio/backing-waltz-space';
  import { createListeningFeedback, readListeningFeedback, saveListeningFeedback, serializeListeningFeedback, type ListeningFeedback } from '$lib/musicality/listening-feedback';
  import { page } from '$app/state';
@@ -62,7 +63,7 @@
  let playHeads = $state(!!preview);
  let rollingWaltz = $state(!!preview);
  let phrasing = $state(!!preview);
- let waltzVersion = $state<'phrased'|'dialogue'>(preview ? 'dialogue' : 'phrased');
+ let waltzVersion = $state<Exclude<RollingWaltzMode,true>>(preview ? 'walking' : 'phrased');
  let saxGain = $state(1);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
@@ -313,7 +314,8 @@
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived.by(() => {
   if (waltz && shownSession && rollingWaltz) return waltzCues(shownSession.bars,phrasing,
-   waltzMode==='dialogue' ? planWaltzSpace(shownSession.phrase,0) : undefined);
+   waltzMode==='dialogue' ? planWaltzSpace(shownSession.phrase,0) : undefined,
+   waltzMode==='walking' ? planWaltzBass(shownSession.phrase,0) : undefined);
   if (!selectedExample || (exchangeGuide && micTake)) return [];
   const marked = listeningGuides[selectedExample];
   if (!followGuide || bandListens) return marked;
@@ -373,7 +375,7 @@
    playHeads = true;
    rollingWaltz = true;
    phrasing = true;
-   waltzVersion = 'dialogue';
+   waltzVersion = 'walking';
    clearTake();
    return;
   }
@@ -638,6 +640,7 @@
   {#if phrasing}
    <div class="waltz-controls">
     <select aria-label="Jazz waltz version" data-testid="waltz-version" bind:value={waltzVersion} onchange={clearTake} disabled={busy}>
+     <option value="walking">{WALTZ_WALKING.version} · Walking bass</option>
      <option value="dialogue">{WALTZ_DIALOGUE.version} · Keys and drums</option>
      <option value="phrased">{WALTZ_PREVIEW.version} · Phrasing</option>
     </select>

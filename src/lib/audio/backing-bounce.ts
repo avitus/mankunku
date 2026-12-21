@@ -95,7 +95,7 @@ export interface BounceParams {
 	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
 	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
 	/** Listening only. True matches fixed playback. The S48 preview is not a WAV policy. */
-	rollingWaltz?: true | 'phrased' | 'dialogue';
+	rollingWaltz?: import('$lib/musicality/release').RollingWaltzMode;
 	/** Listening-only level relative to the user's melody setting. */
 	saxGain?: number;
 	/** Listening guide with a written and audible sax part. */
