@@ -96,3 +96,37 @@ it('identifies the S48 waltz preview separately from the shared engine',async()=
  expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-phrasing.ts') && e.revision===WALTZ_PREVIEW.engineRevision)).toBe(true);
  expect(WALTZ_PREVIEW.version).not.toEqual(CURRENT_MUSICALITY_RELEASE.version);
 });
+
+it('links the S47 files added after the 0.48.0 baseline at a revision that holds them',async()=>{
+ const {musicalityEvidenceUrl}=await import('$lib/musicality/manifest');
+ const {WALTZ_CONNECTED,CURRENT_MUSICALITY_RELEASE}=await import('$lib/musicality/release');
+ const row=MUSICALITY_AUDIT.find(entry=>entry.id==='S47')!;
+ // 'musicality' resolves to the shared baseline, which has none of these five
+ // files: pinned there, each ledger link opened a missing path (PR #335).
+ const added=['tests/e2e/musicality-waltz.spec.ts','src/lib/audio/backing-rolling-waltz.ts','tests/unit/audio/backing-rolling-waltz.test.ts',
+  'src/lib/musicality/guide-monitor.ts','tests/unit/musicality/guide-monitor.test.ts'];
+ for (const path of added) {
+  const entries=row.evidence.filter(e=>e.path===path);
+  expect(entries.length,path).toBeGreaterThan(0);
+  for (const entry of entries) {
+   expect(musicalityEvidenceUrl(entry),path).toContain(`/blob/${WALTZ_CONNECTED.engineRevision}/`);
+   expect(musicalityEvidenceUrl(entry),path).not.toContain(CURRENT_MUSICALITY_RELEASE.engineRevision);
+  }
+ }
+});
+
+it('links the two listening specs the one-take split created at the commit that created them',async()=>{
+ const {musicalityEvidenceUrl}=await import('$lib/musicality/manifest');
+ const {CURRENT_MUSICALITY_RELEASE}=await import('$lib/musicality/release');
+ // Both files date from 5f67a85f (2026-12-13), after the baseline: checked against git
+ // with the other 292 ledger links on 2026-12-22, these two opened a missing path.
+ const split=['tests/e2e/musicality-listening-drum-returns.spec.ts','tests/e2e/musicality-listening-bossa-terminal-f-sharp.spec.ts'];
+ for (const path of split) {
+  const entries=MUSICALITY_AUDIT.flatMap(row=>row.evidence).filter(e=>e.path===path);
+  expect(entries.length,path).toBeGreaterThan(0);
+  for (const entry of entries) {
+   expect(musicalityEvidenceUrl(entry),path).toContain('/blob/5f67a85ffb33a0202ac3970d663ddefa6f55ba46/');
+   expect(musicalityEvidenceUrl(entry),path).not.toContain(CURRENT_MUSICALITY_RELEASE.engineRevision);
+  }
+ }
+});

@@ -166,6 +166,9 @@ const FOUNDATION_REVISION = 'dfa5421a6f198152595a094a11b7414e3d8d9d7c';
 const CHECKPOINT_TIMING_REVISION = '19ab6bf3b23ae74fa35d4ae37c7993f1a2c4bad0';
 const PIANO_BASS_DEVELOPMENT_REVISION = '7f6692f6ee29398d42ad083be1c73fa9c2b0c878';
 const DRUM_DEVELOPMENT_REVISION = '546627edb29a9c5c6f356fbea0e6e3e2fa6cc260';
+// The real-time listening specs were split one take to a file after the 0.48.0
+// baseline that 'musicality' resolves to. A file that split created is linked here.
+const SPEC_SPLIT_REVISION = '5f67a85ffb33a0202ac3970d663ddefa6f55ba46';
 const foundationEvidence: MusicalityEvidence[] = [
 	{ ...source('ensemble-plan'), revision: FOUNDATION_REVISION },
 	{ ...source('backing-generation'), revision: FOUNDATION_REVISION },
@@ -213,7 +216,7 @@ const terminalEvidence: MusicalityEvidence[] = [
 	{ kind: 'test', path: 'tests/unit/musicality/listening-ending.test.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-terminal.spec.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal.spec.ts', revision: 'musicality' },
-	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal-f-sharp.spec.ts', revision: 'musicality' }
+	{ kind: 'test', path: 'tests/e2e/musicality-listening-bossa-terminal-f-sharp.spec.ts', revision: SPEC_SPLIT_REVISION }
 ];
 const bassDevelopmentEvidence: MusicalityEvidence[] = [
 	{ ...source('backing-bass-turnaround'), revision: PIANO_BASS_DEVELOPMENT_REVISION },
@@ -274,7 +277,7 @@ const reciprocalFeedbackEvidence: MusicalityEvidence[] = [
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-lifecycle.spec.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-replies.spec.ts', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/musicality-listening-returns.spec.ts', revision: 'musicality' },
-	{ kind: 'test', path: 'tests/e2e/musicality-listening-drum-returns.spec.ts', revision: 'musicality' },
+	{ kind: 'test', path: 'tests/e2e/musicality-listening-drum-returns.spec.ts', revision: SPEC_SPLIT_REVISION },
 	...['backing-ensemble-feedback', 'backing-rolling', 'backing-generation', 'backing-rolling-take'].map(file => ({ ...source(file), revision: 'musicality' })),
 	...['backing-drum-piano-feedback', 'backing-drum-piano-feedback-integration', 'backing-development-immutability'].map(file => ({ ...test(file), revision: 'musicality' })),
 	{ kind: 'source', path: 'src/lib/musicality/musician-decisions.ts', revision: 'musicality' },
@@ -614,12 +617,14 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 		assessment: 'The jazz-waltz selector compares 0.53.0 voice leading, 0.52.0 keyboard rhythm, 0.51.1 walking bass, 0.50.0 keyboard and drum replies and 0.49.0 phrasing on the same clock. Score cues track performed sections and feedback captures the selected version. Compare the same 3/4 chart on a fixed or rolling schedule. Review and save marks on performed bars. The Sax fader appears during virtual melody passes. The trio follows written eighth-note changes. An optional tenor plays the written melody on the heads and rests during solo choruses. The musicality studio plays complete curated and eligible local tune-book 4/4 forms: Musicality uses causal rolling orchestration with audio-clock musician decisions, listening marks and committed-event exports. Local charts use the existing form builders and are checked for complete harmony and the 128-bar arrangement limit before playback. After a take, a bounded bar selector and existing marks revisit captured decisions without starting audio. The former Original-versus-Musicality blind comparison has been retired. The 0.44 guide plays the written sax solo between the heads on the regular listening desk. The recorded comparison provides three matched labelled mixes, linked cue and response bars and exportable listening marks. In the three soloist-following guides you can switch between the full mix, band alone and sax alone during one continuous take. The band receives the same input at every monitor setting. The advanced lab retains historical WAV comparison and adaptive capture/replay.',
 		remaining: 'Recorded human acceptance across styles and varied real repertoire, local-chart blind comparisons, deliberately counterbalanced review sets and matched same-solo comparisons, saved Freestyle cue review and microphone-driven adaptation in the simple studio remain pending.',
 		scope: 'Two curated 4/4 tunes plus eligible saved 4/4 and 3/4 charts. Saved 3/4 takes support basic Swing and a phrase-aware preview. Energy arcs and musician decisions remain 4/4 features. Both meters support concert transposition and one to four solo choruses within 128 total bars. A regular 32-bar form fits one or two solos. No acceptance is inferred from decision text or tests.',
-		evidence: [...entry.evidence, { kind: 'test', path: 'tests/e2e/musicality-waltz.spec.ts', revision: 'musicality' },
-			{ kind: 'source', path: 'src/lib/audio/backing-rolling-waltz.ts', revision: 'musicality' },
-			{ kind: 'test', path: 'tests/unit/audio/backing-rolling-waltz.test.ts', revision: 'musicality' },
+		// 'musicality' resolves to the 0.48.0 baseline. The waltz files and the guide
+		// monitor were added after it, so their links name the 0.53.0 revision, which holds them.
+		evidence: [...entry.evidence, { kind: 'test', path: 'tests/e2e/musicality-waltz.spec.ts', revision: WALTZ_CONNECTED.engineRevision },
+			{ kind: 'source', path: 'src/lib/audio/backing-rolling-waltz.ts', revision: WALTZ_CONNECTED.engineRevision },
+			{ kind: 'test', path: 'tests/unit/audio/backing-rolling-waltz.test.ts', revision: WALTZ_CONNECTED.engineRevision },
 			...['guide-monitor', 'listening-tunes', 'listening-library', 'listening-player', 'listening-review', 'musician-decisions'].flatMap(name => [
-			{ kind: 'source' as const, path: `src/lib/musicality/${name}.ts`, revision: 'musicality' },
-			{ kind: 'test' as const, path: `tests/unit/musicality/${name}.test.ts`, revision: 'musicality' }
+			{ kind: 'source' as const, path: `src/lib/musicality/${name}.ts`, revision: name === 'guide-monitor' ? WALTZ_CONNECTED.engineRevision : 'musicality' },
+			{ kind: 'test' as const, path: `tests/unit/musicality/${name}.test.ts`, revision: name === 'guide-monitor' ? WALTZ_CONNECTED.engineRevision : 'musicality' }
 		]), { kind: 'test', path: 'tests/unit/musicality/listening-tunes-library.test.ts', revision: 'musicality' }, { kind: 'test', path: 'tests/unit/musicality/listening-tune-book-integration.test.ts', revision: 'musicality' }, { kind: 'test', path: 'tests/e2e/musicality-listening-lifecycle.spec.ts', revision: 'musicality' }, { kind: 'test', path: 'tests/e2e/musicality-listening-local-aaba.spec.ts', revision: 'musicality' }]
 	};
 	if (entry.id === 'P57') return { ...entry, assessment: 'Existing rest figures withhold piano attacks. Eligible explicit Coordinated listening-studio returning heads can additionally reserve the two bars after the arrival for piano space while bass and drums carry the groove. Higher-priority reservations and stronger silence remain authoritative.', remaining: 'This is a bounded returning-head gesture, not general phrase recognition or whole-ensemble dropout. Fixed and Original policies remain unchanged; human listening acceptance is pending.', evidence: [...entry.evidence, ...returningMelodyEvidence] };
