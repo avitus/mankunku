@@ -916,3 +916,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Left.** A band trace after the call is over still begins a take and its silence count (149 of 651 takes; least margin to the 2 s limit 0.3 s; under about 95 BPM a trace plus a bar-later answer would be lost). The tail is still in the recording, 26–31 dB under his notes, so the −30 dB floor keeps it in some takes; scoring frees it (`extras.test.ts`, four shapes).
 - **Access.** Firefox's store and the live database were both closed to the session; his Flag Scoring Error export gave the answer. A separate session was started to build read-only production access.
 - **Tests.** `capture-window.test.ts` (fixture `tests/fixtures/capture-windows/2026-12-22-pent-1-3-5-up.json`), `playback-call-end.test.ts` (Tone's real clock, both scheduling paths), `capture-timing.test.ts`, the saved-take e2e.
+
+## Ear Training: the silence that ends a take is a bar where a bar is longer (2026-12-21)
+
+- **Asked.** After the #334 release: lengthen the silence limit to a full bar where a bar is longer than two seconds? Andy: "Yes, a full bar".
+- **Rule.** `silenceLimitSeconds(barSeconds)` in listening-timer.ts: two seconds, or one bar. `startListeningTimer(firstTime, allowed, finish, { listenFrom, silenceSeconds })`; the ceiling is the line's time plus that silence.
+- **Why.** A band trace can begin a take before he does (149 of 651), and he rests a bar before about half his answers. Two seconds held at 100 BPM with 0.3 s to spare and not under about 95 BPM.
+- **Covers.** A bar-later answer after a call that runs to its bar line, at any tempo.
+- **Does not cover.** A call that ends a beat or more before its bar line, a trace at the first instant, and a bar-later answer: a tenth of a second or more late. He answers those on the next downbeat (119 of 126).
+- **Cost.** Under 120 BPM a take that is given up ends a bar after its last reading, or when its time runs out.
+- **Where.** Dev only until the next release.

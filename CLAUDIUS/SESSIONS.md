@@ -7325,3 +7325,15 @@ Andy: wait for #333, push the fix, open the next release, handle every comment, 
 - **Draft to live: 2 h 53 min.**
 - **Learnings CodeRabbit saved under Andy's name:** four, each from a reply of mine, each saying it was the review handler's judgement.
 - **Not built, for Andy.** The silence limit as a bar where a bar is longer than two seconds. The scale a frozen call was drawn under, for the take and for the attempt's credit.
+
+## 2026-12-21 — The silence limit becomes a bar
+
+Andy, to the question left in the box: "Yes, a full bar".
+
+- **Rule.** Two seconds, or one bar where a bar is longer. One function, one options object on the timer, three lines in the page.
+- **Test first.** 80 BPM, a trace at the first instant the entrance is listened for, the player a bar after the bar line. With two seconds the take ended a third of a second before him.
+- **My own test was wrong once.** Advanced the clock to the player's entrance, then advanced by the same gap again inside the loop. The failure looked like the rule failing.
+- **A ceiling test that could not fail.** First draft finished on the phrase timer and passed for the wrong reason. Rebuilt it so the moved deadline lies past the ceiling.
+- **Worked out what it does not cover** before writing the comment: a call that ends a beat or more before its bar line. He answers those on the downbeat.
+- **Checked.** Unit and integration, type check, Ear Training and speaker-room in the browser.
+- **On dev.** Not released.

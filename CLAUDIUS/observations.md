@@ -3924,3 +3924,10 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - "Skipped as similar" appeared on both incremental reviews. Two files each time, both documentation. The full reviews found three documentation faults.
 - The other session's commit arrived uninvited and brought the one finding in the whole PR that was a plain bug.
 - I did not lengthen the silence limit. I think I should have asked for it in the report and I did. It is one line and it is his habit it protects.
+
+## 2026-12-21 — A number that was the tempo's
+
+- Two seconds had been "the silence limit" since the page was written. It held for him because he practises at 100 and a bar there is 2.4 s. Nobody chose that.
+- The 0.3 s of margin I measured across 149 takes was real and told me nothing about 90 BPM.
+- A constant in seconds beside a musician is a claim about tempo. The grace is already in beats. The silence was the odd one.
+- A bar is the right unit and still not the whole answer: a call that ends early leaves a longer wait. I wrote the shortfall down instead of padding the rule to hide it.

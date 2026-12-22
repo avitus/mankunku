@@ -29,7 +29,8 @@
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
 	import { durationThroughLastReading, entranceListeningStart } from '$lib/audio/capture-window';
-	import { startListeningTimer } from '$lib/audio/listening-timer';
+	import { silenceLimitSeconds, startListeningTimer } from '$lib/audio/listening-timer';
+	import { quarterBeatsPerBar } from '$lib/tunes/meter';
 	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
 	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
@@ -761,8 +762,15 @@
 		session.isRecording = true;
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
-		const graceTime = 2 * (60 / session.tempo);
-		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording, entranceFrom);
+		const beat = 60 / session.tempo;
+		const graceTime = 2 * beat;
+		// The player may rest a bar before answering, so silence ends the take
+		// after two seconds or a bar, whichever is longer.
+		const barSeconds = quarterBeatsPerBar(session.phrase.timeSignature) * beat;
+		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording, {
+			listenFrom: entranceFrom,
+			silenceSeconds: silenceLimitSeconds(barSeconds)
+		});
 	}
 
 	/** Stop the current take and disarm all its deadlines. */
