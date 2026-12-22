@@ -926,3 +926,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Does not cover.** A call that ends a beat or more before its bar line, a trace at the first instant, and a bar-later answer: a tenth of a second or more late. He answers those on the next downbeat (119 of 126).
 - **Cost.** Under 120 BPM a take that is given up ends a bar after its last reading, or when its time runs out.
 - **Where.** Dev only until the next release.
+
+## Musicality listening: an export describes the instant of its click (2026-12-21 PST, CI failure dated 12-22 UTC)
+
+- **Failure.** Main pipeline 1630, job 6716, node 9 of 80, Chromium: `musicality-listening-lifecycle.spec.ts` "listens through a complete real tune", the arc compared with null on all three attempts. It held the deploy until the job was rerun.
+- **Cause.** `exportTake`, then `assertDecisionClock(page, export)`: the page was read after the download. A rolling take's export holds only committed bars, usually none past the sounding one. A bar later (240 BPM, one second) the export has no plan for the page's bar.
+- **To reproduce.** In the fixture's `setup`, wrap `page.waitForEvent` so a `download` resolves 0.8 s or more late. The old test fails with CI's message whenever the page's bar is not below the export's `committedBars`.
+- **Fix.** `exportTakeOnClock` (`tests/e2e/fixtures/musicality-listening.ts`): a document capture listener reads the position inside the export click's own task; it asserts the same sounding bar and a committed bar, then the old comparisons. `assertDecisionClock(page, tempo)` takes no score. `tests/e2e/README.md` has the rule.
+- **Evidence.** Slowed run: 3 of 6 failed before, 6 of 6 passed after. Lifecycle spec five times in Chromium and WebKit: 60 of 60 (standard VM). Eight other caller specs: 22 of 22. Cards made one bar late: red.
+- **Spare VM.** On `colima-mankunku-lick-library` Chromium's audio clock runs behind the wall clock beside a WebKit worker: "an early committed bar survives a bounded UI stall" fails there on unmodified dev (1 of 3; 5 of 5 in a full-file run) and passes on `mankunku-tests`.
+- **Left.** "Poll for bar N, then read as if still in bar N" in other listening specs: a full bar of 1.5–2 s to spare, none has failed.

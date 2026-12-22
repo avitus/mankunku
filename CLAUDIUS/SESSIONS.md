@@ -7337,3 +7337,19 @@ Andy, to the question left in the box: "Yes, a full bar".
 - **Worked out what it does not cover** before writing the comment: a call that ends a beat or more before its bar line. He answers those on the downbeat.
 - **Checked.** Unit and integration, type check, Ear Training and speaker-room in the browser.
 - **On dev.** Not released.
+
+## 2026-12-21 — The listening export and the page it is checked against, read in one click
+
+Started by the release session: make the Musicality lifecycle test that held main's deploy pass on a slow node, without weakening it.
+
+- **What failed.** Main pipeline 1630, one node of 80, Chromium, all three attempts: the page's arc compared with null. The same tree was green on the PR head a quarter of an hour before.
+- **Reproduced before touching anything.** Held the download for a fixed time before the test goes on: 0, 0, 0.4, 0.8, 1.2 and 2 s. Three passed, three failed, with CI's messages. Eighteen comparisons logged: the three where the page's bar was not below the export's committed bars failed, the fifteen others passed. Unslowed, the page is read 0.06–0.08 s after the export.
+- **Cause.** The test exported, then read the page in a later evaluation. An export of a playing take holds the bars committed so far, usually none past the sounding one. A bar later the export has no plan for what the page shows.
+- **Fix.** `exportTakeOnClock`: a capture listener on the document reads the row, the arc, the cards and the audio clock inside the export click's own task, ahead of the page's handler. It asserts that one snapshot made both (the same sounding bar, a committed bar), then makes the old comparisons unchanged. A real click and a real download, as before.
+- **`assertDecisionClock` no longer takes a score.** Eleven callers passed `undefined` and a tempo; they pass the tempo. No other spec passed a score.
+- **After.** Same delays: six of six. In 8 of 24 comparisons the page had passed the export's last bar by the time the download was read.
+- **Does it still bite.** Made the page's cards describe the bar before the sounding one: red in `exportTakeOnClock` at the piano evidence, on the first export.
+- **Checked.** Lifecycle spec, Chromium and WebKit, five times, no retries: 60 of 60 on the standard VM. The eight other caller specs once in Chromium: 22 of 22. Type check clean.
+- **A false alarm on the spare VM.** `mankunku-tests` was busy with another session's unit run, so the first five-times run went to `mankunku-lick-library`: 55 of 60, the five all "bounded UI stall" in Chromium. That test sets a wall-clock timer and checks it against the audio clock. Unmodified dev on the same VM: 1 of 3 failed the same way. Fixed tree on the standard VM: 6 of 6, then 10 of 10 in the full run. Not this change.
+- **On dev.** No PR is open, so no CI has run it. The next release PR's full run will.
+- **Left.** Other listening specs poll for bar N and then read the page or an export as if it were still bar N (the lifecycle file's drum-statement test, replies, ballad-colors). They have a whole bar of 1.5–2 s where this one had what was left of a one-second bar. None has failed. Not touched.

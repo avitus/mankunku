@@ -22,7 +22,7 @@ test('shows the actual piano top and its phrase target in the returning head', a
 	const missed = /Chord \d top-note target: ([A-G]♭?\d); actual top: (?!\1)[A-G]♭?\d/;
 	const shown = await awaitPianoEvidence(page, missed, headOut.startBar, 110_000);
 	expect(shown.bar).toBeLessThan(headOut.endBarExclusive);
-	await assertDecisionClock(page, undefined, 140);
+	await assertDecisionClock(page, 140);
 	const take = await exportTake(page);
 	causalProvenance(take.playback);
 	assertCommittedPrefix(opening.playback, take.playback);
@@ -51,7 +51,7 @@ test('shows Bossa native chord targets without importing Swing dialogue', async 
 	expect(shown.text).toContain('The native bossa comping pattern keeps its rhythmic character.');
 	expect(shown.text).not.toContain('Answer the drum phrase');
 	expect(shown.text).not.toContain('Leave a breath while the drum phrase returns');
-	await assertDecisionClock(page, undefined, 140);
+	await assertDecisionClock(page, 140);
 	const take = await exportTake(page);
 	causalProvenance(take.playback);
 	assertCommittedPrefix(opening.playback, take.playback);

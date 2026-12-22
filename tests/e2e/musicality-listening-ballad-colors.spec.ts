@@ -29,7 +29,7 @@ for (const witness of [
 			const contexts = (window as unknown as { __listeningAudio: { contexts: BaseAudioContext[] } }).__listeningAudio.contexts;
 			return ((contexts.at(-1)?.currentTime ?? 0) - origin) * tempo / 60;
 		}, witness.tempo), { timeout: 6_000 }).toBeGreaterThan(witness.replyBar * 4 + 2.2);
-		await assertDecisionClock(page, undefined, witness.tempo);
+		await assertDecisionClock(page, witness.tempo);
 		const replied = await exportTake(page);
 		assertCommittedPrefix(before.playback, replied.playback);
 		const generated = replied.playback.generated!;

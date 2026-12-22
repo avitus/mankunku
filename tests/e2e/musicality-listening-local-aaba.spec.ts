@@ -81,7 +81,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	await expect(slider).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Bar 20 · Bossa top line', exact: true })).toHaveCount(0);
 	await expect.poll(() => soundingBar(page), { timeout: 5_000 }).toBeGreaterThanOrEqual(0);
-	await assertDecisionClock(page, undefined, 140);
+	await assertDecisionClock(page, 140);
 	await page.getByTestId('listening-stop').click();
 	await page.getByTestId('listening-tempo').fill('180');
 	await page.getByTestId('listening-tempo').press('Tab');

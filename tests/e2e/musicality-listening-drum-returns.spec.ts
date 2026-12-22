@@ -29,7 +29,7 @@ for (const style of ['swing', 'straight'] as const) {
 		await expect(piano).toContainText('No new chord attack');
 		await expect(piano).toContainText('Comping decision: ensemble silence');
 		await expect(piano).not.toContainText('Leave a breath while the drum phrase returns');
-		await assertDecisionClock(page, undefined, 140);
+		await assertDecisionClock(page, 140);
 		const take = await exportTake(page);
 		causalProvenance(take.playback);
 		const generated = take.playback.generated!;

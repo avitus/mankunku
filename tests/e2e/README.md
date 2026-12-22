@@ -142,6 +142,10 @@ CI hands whole spec FILES to its nodes, each node runs two workers, and WebKit g
 
 A new real-time test must call `requireRealtimeAudio`, or it runs on every push in the `e2e` job. Keep one take to a test, and few takes to a file. Two takes played back to back in one test set the floor under the whole job (`musicality-keys-answer.spec.ts` was nine and a half minutes). Splitting the test is enough on a branch, where both workers are Chromium. On `main` each engine has one worker and plays a file's tests one after another, so the two bands are two FILES, and the files that looped over several takes (`playback-budget`, `ensemble-continuity`, `common-tones`, `cross-bar`, `performance-arc`, `soloist-setups`) are split the same way: on the first full run one file of eight takes kept a node busy for eleven minutes (pipeline 1566, 2026-12-13). The thirteen files that still held two to four takes followed the same day, one take to a file (two where the takes are about a minute each): on a full run each kept a node for 5–7 minutes against 4.8 for the longest single take (pipeline 1569).
 
+### An export describes the instant of its click
+
+A rolling take commits one bar at a time while it plays, and an export holds only the bars committed when it was clicked, often none past the sounding bar. A page reading taken after the download can be in a bar the export does not hold. To compare the page with an export, use `exportTakeOnClock` (`fixtures/musicality-listening.ts`): it reads the position row, the arc and the cards inside the export click's own task, ahead of the page's handler, and asserts that both describe one bar. `musicality-listening-lifecycle.spec.ts` read the page after the download instead. In the sandbox that read came 0.06–0.08 s behind the export and passed; on one slow node of 80 it failed all three attempts and held a deploy (main pipeline 1630, 2026-12-22 UTC). Held 0.8 s or more behind, it fails in the sandbox too.
+
 ## Coverage
 
 The browser suite visits every page route. Vitest covers server-only routes such as the auth callback, logout and sitemap. Playwright also checks the running server’s health response at `/api/health`.

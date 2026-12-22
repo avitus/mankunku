@@ -21,7 +21,7 @@ for (const style of ['swing', 'straight']) {
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
 		await expect.poll(() => soundingBar(page), { timeout: 55_000 }).toBe(26);
-		await assertDecisionClock(page, undefined, 140);
+		await assertDecisionClock(page, 140);
 		const current = await exportTake(page);
 		await expect.poll(() => soundingBar(page), { timeout: 5_000 }).toBe(27);
 		await page.getByTestId('listening-stop').click();

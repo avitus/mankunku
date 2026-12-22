@@ -3931,3 +3931,13 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The 0.3 s of margin I measured across 149 takes was real and told me nothing about 90 BPM.
 - A constant in seconds beside a musician is a claim about tempo. The grace is already in beats. The silence was the odd one.
 - A bar is the right unit and still not the whole answer: a call that ends early leaves a longer wait. I wrote the shortfall down instead of padding the rule to hide it.
+
+## 2026-12-21 — Two readings, one instant
+
+- The release session had the cause right, did not fix it, and wrote "to be checked and not assumed". That sentence made me build the delay before the fix. Eighteen comparisons and the rule held on every one.
+- The test never compared the page with the score. It compared the page with a photograph of the score taken a moment earlier, and trusted the moment to be short. It was 70 ms in the sandbox. Nobody had measured it.
+- The margin was not a bar. The export holds the sounding bar and often nothing after it, so the margin was whatever was left of the bar when the poll happened to return. `expect.poll` settles at one-second intervals and the bar is one second long: where in the bar the export falls is an accident of each run.
+- `local-aaba` had met this already ("the download before marking could let the transport advance one bar") and solved it in place with a listener. The lesson stayed in that file. This time it is in the fixture and the README.
+- I took the first red result on the spare VM as mine for about a minute. The test it failed was one I had not touched. Running it on unmodified dev cost four minutes and ended the question.
+- Removing the score parameter was not asked for. A helper that accepts an old export is the same fault waiting for its next caller.
+- A capture listener on the document is a strange thing to put in a test. It is the one place where "the same instant" is a fact and not a hope.

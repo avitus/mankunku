@@ -26,7 +26,7 @@ for (const style of ['swing', 'straight']) {
 		await expect.poll(() => soundingBar(page), { timeout: 14_000 }).toBe(26);
 		const piano = page.getByTestId('musician-piano');
 		await expect(piano).toContainText('Shift the comping idea');
-		await assertDecisionClock(page, undefined, 120);
+		await assertDecisionClock(page, 120);
 		const displaced = await exportTake(page);
 		assertCommittedPrefix(source.playback, displaced.playback);
 		const generated = displaced.playback.generated!;
