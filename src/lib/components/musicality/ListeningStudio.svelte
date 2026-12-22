@@ -1,7 +1,7 @@
 <script lang="ts">
  import { onDestroy, onMount, untrack } from 'svelte';
  import { GUIDE_MIXES, type GuideMix } from '$lib/musicality/guide-monitor';
- import { latestListeningGuide, listeningGuides, waltzCues, type ListeningExample } from '$lib/musicality/listening-cues';
+ import { latestListeningGuide, listeningGuides, waltzCues, voicingCues, type ListeningExample } from '$lib/musicality/listening-cues';
  import { FOUR_NOTE_EXCHANGE, bluesCallNotes, EXCHANGE_TEMPO, EXCHANGE_SWING, type CallVersion } from '$lib/musicality/blues-call';
  import { mixAudio } from '$lib/audio/media-playback';
  import { midiToNoteName } from '$lib/music/intervals';
@@ -21,7 +21,8 @@
  import ListeningMixer from './ListeningMixer.svelte';
  import type { BackingMixLevels } from '$lib/audio/backing-mix';
  import ListeningArc from './ListeningArc.svelte';
- import { listeningRelease, WALTZ_DIALOGUE, WALTZ_PREVIEW, WALTZ_WALKING, WALTZ_COMPING, type RollingWaltzMode } from '$lib/musicality/release';
+ import { listeningRelease, WALTZ_DIALOGUE, WALTZ_PREVIEW, WALTZ_WALKING, WALTZ_COMPING, WALTZ_CONNECTED, type RollingWaltzMode } from '$lib/musicality/release';
+ import { planWaltzVoicing } from '$lib/audio/backing-waltz-voicing';
  import { planWaltzComping } from '$lib/audio/backing-waltz-comping';
  import { planWaltzBass } from '$lib/audio/backing-waltz-bass';
  import { planWaltzSpace } from '$lib/audio/backing-waltz-space';
@@ -64,7 +65,7 @@
  let playHeads = $state(!!preview);
  let rollingWaltz = $state(!!preview);
  let phrasing = $state(!!preview);
- let waltzVersion = $state<Exclude<RollingWaltzMode,true>>(preview ? 'comping' : 'phrased');
+ let waltzVersion = $state<Exclude<RollingWaltzMode,true>>(preview ? 'connected' : 'phrased');
  let saxGain = $state(1);
  const mode = 'coordinated' as const;
  let energySeed = $state(0);
@@ -314,6 +315,7 @@
  const selectedReviewBar = $derived(!detailed && !waltz ? null : busy ? pinnedBarIndex : selectListeningReviewBar(reviewBarIndex ?? pinnedBarIndex, reviewExtent));
  const displayBarIndex = $derived(selectedReviewBar ?? snapshot.barIndex);
  const cues = $derived.by(() => {
+  if (waltzMode==='connected' && shownSession) return voicingCues(shownSession.bars,planWaltzVoicing(shownSession.phrase));
   if (waltz && shownSession && rollingWaltz) return waltzCues(shownSession.bars,phrasing,
    waltzMode==='dialogue' ? planWaltzSpace(shownSession.phrase,0) : undefined,
    waltzMode==='walking' ? planWaltzBass(shownSession.phrase,0) : undefined,
@@ -377,7 +379,7 @@
    playHeads = true;
    rollingWaltz = true;
    phrasing = true;
-   waltzVersion = 'comping';
+   waltzVersion = 'connected';
    clearTake();
    return;
   }
@@ -642,6 +644,7 @@
   {#if phrasing}
    <div class="waltz-controls">
     <select aria-label="Jazz waltz version" data-testid="waltz-version" bind:value={waltzVersion} onchange={clearTake} disabled={busy}>
+     <option value="connected">{WALTZ_CONNECTED.version} · Voice leading</option>
      <option value="comping">{WALTZ_COMPING.version} · Keyboard rhythm</option>
      <option value="walking">{WALTZ_WALKING.version} · Walking bass</option>
      <option value="dialogue">{WALTZ_DIALOGUE.version} · Keys and drums</option>

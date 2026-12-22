@@ -1,3 +1,4 @@
+import type { WaltzVoicing } from '$lib/audio/backing-waltz-voicing';
 import type { WaltzComp } from '$lib/audio/backing-waltz-comping';
 import type { WaltzWalk } from '$lib/audio/backing-waltz-bass';
 import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
@@ -38,6 +39,40 @@ function walkingCues(bars: readonly import('./listening-tunes').ListeningTuneBar
   firstInHead = false;
  }
  return Array.from(marks,([n,note])=>cue(n,note));
+}
+
+/** S8 P31/P36. Only mark unambiguous full bars. Show the clearest line in
+ * each performed pass, so the return need not repeat the opening markers. */
+export function voicingCues(bars: readonly Pick<import('./listening-tunes').ListeningTuneBar,'context'|'barNumber'>[],
+ plan: readonly WaltzVoicing[][]): ListeningCue[] {
+ const markers:ListeningCue[]=[];
+ let best:ListeningCue[]=[], score=0;
+ for(const {context,barNumber} of bars){
+  const line:ListeningCue[]=[];
+  let direction=0, steps=0;
+  let prior:readonly number[]|undefined;
+  const start=barNumber-1;
+  const length=Math.min(5,context.barsInSection-context.barInSection);
+  for(let i=start;i<start+length;i++){
+   const spans=plan[i];
+   if(spans?.length!==1 || spans[0].start!==i*3 || spans[0].end!==(i+1)*3) break;
+   const notes=spans[0].notes;
+   const delta=prior ? notes[2]-prior[2] : 0;
+   if(Math.abs(delta)>2 || (direction && delta*direction<0)) break;
+   if(prior?.every((n,k)=>n===notes[k])) break;
+   if(delta){ direction=Math.sign(delta); steps++; }
+   line.push(cue(i+1,!prior ? 'Top note' : delta===0 ? 'Same top' : delta>0 ? 'Step up' : 'Step down'));
+   prior=notes;
+   if(line.length<3) continue;
+   const rank=line.length + (context.chorusIndex===0 && !steps ? 5 : steps);
+   if(rank>score){ score=rank; best=line.slice(); }
+  }
+  if(context.isChorusFinalBar){
+   markers.push(...best);
+   best=[]; score=0;
+  }
+ }
+ return markers;
 }
 
 /** S48 landmarks follow the performed form, including repeated sections. */

@@ -82,8 +82,10 @@ it('pins current evidence to the release engine while retaining the original aud
 });
 
 it('identifies the S48 waltz preview separately from the shared engine',async()=>{
- const {WALTZ_COMPING,WALTZ_WALKING,WALTZ_DIALOGUE,WALTZ_PREVIEW,CURRENT_MUSICALITY_RELEASE}=await import('$lib/musicality/release');
+ const {WALTZ_CONNECTED,WALTZ_COMPING,WALTZ_WALKING,WALTZ_DIALOGUE,WALTZ_PREVIEW,CURRENT_MUSICALITY_RELEASE}=await import('$lib/musicality/release');
  const row=MUSICALITY_AUDIT.find(entry=>entry.id==='S48')!;
+ expect(row.assessment).toContain(WALTZ_CONNECTED.version);
+ expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-voicing.ts') && e.revision===WALTZ_CONNECTED.engineRevision)).toBe(true);
  expect(row.assessment).toContain(WALTZ_COMPING.version);
  expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-comping.ts') && e.revision===WALTZ_COMPING.engineRevision)).toBe(true);
  expect(row.assessment).toContain(WALTZ_WALKING.version);

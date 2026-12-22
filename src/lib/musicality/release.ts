@@ -41,9 +41,17 @@ export const WALTZ_COMPING: Readonly<MusicalityRelease> = Object.freeze({
  status: 'listening-preview'
 });
 
-export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking' | 'comping';
+/** S48 Phase 5. The 0.52.0 rhythm with connected upper voices. */
+export const WALTZ_CONNECTED: Readonly<MusicalityRelease> = Object.freeze({
+ version: '0.53.0',
+ engineRevision: 'd08e643336c587aeef97ddf82e7ed8afcc3da528',
+ status: 'listening-preview'
+});
+
+export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking' | 'comping' | 'connected';
 
 export function listeningRelease(waltz?: RollingWaltzMode) {
+ if (waltz === 'connected') return WALTZ_CONNECTED;
  if (waltz === 'comping') return WALTZ_COMPING;
  if (waltz === 'walking') return WALTZ_WALKING;
  if (waltz === 'dialogue') return WALTZ_DIALOGUE;

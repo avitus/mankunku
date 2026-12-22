@@ -481,3 +481,23 @@ it('covers every chord quality in all keys and keeps long chords stable across b
   }
  }
 });
+
+it('marks actual 0.53 top notes on performed passes without crossing split bars or rests',async()=>{
+ const {planWaltzVoicing}=await import('$lib/audio/backing-waltz-voicing');
+ const {voicingCues}=await import('$lib/musicality/listening-cues');
+ const {performanceBarContext}=await import('$lib/audio/performance-form');
+ const source={...cadence,soloBreaks:[2,18.5,35]};
+ const bars=Array.from({length:48},(_,i)=>({barNumber:i+1,context:performanceBarContext(repeatedForm,i)!}));
+ const cues=voicingCues(bars,planWaltzVoicing(source));
+ const score=createRollingWaltz(source,connected);
+ expect(cues.filter(c=>c.note==='Top note')).toHaveLength(3);
+ const top=(bar:number)=>score.render(bar).compEvents[0].notes.at(-1)!;
+ for(const {first,note} of cues){
+  const bar=first-1;
+  expect([2,18,35]).not.toContain(bar);
+  if(note==='Top note') continue;
+  const step=top(bar)-top(bar-1);
+  expect(Math.abs(step)).toBeLessThanOrEqual(2);
+  expect(note).toBe(step===0?'Same top':step>0?'Step up':'Step down');
+ }
+});

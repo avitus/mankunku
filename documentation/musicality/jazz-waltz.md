@@ -80,6 +80,18 @@ This applies B14–17, B19–20, B28–29 and B59 on the three-beat clock. The b
 
 The markers **Keys & of 2** and **Keys &1, 3** follow the performed pass. Other charts and solo counts can produce different bars or no eligible window. Repeat on organ, then compare the same passages at 144 BPM. Listen for clear changes and enough space for the melody. A player performing live cannot influence this preview.
 
+## Phase 7 · Follow the top of each chord
+
+**Musicality 0.53.0 preview · S48 Phase 5, S7 P16–18, S8 P31 and P35–36, S34.** Open Silent Night with the original preview key, 96 BPM, one solo and **0.53.0 · Voice leading**. Listen first to the piano with bass and drums, then add the tenor on the heads. Save any notes before switching to **0.52.0 · Keyboard rhythm** at identical settings. The rhythm, releases, loudness settings, bass and drums are shared.
+
+| Performed bars | Highest keyboard notes in concert pitch | Listen for |
+| --- | --- | --- |
+| 1–4 | E4, E4, E4, E4 | Each new chord sounds the same upper E while the notes underneath change. |
+| 27–31 | G4, A4, A4, B4, B4 | The piano climbs in steps above the walking bass. The upbeat moves in bar 29 while A stays on top. |
+| 50–54 | A♭4, G4, F♯4, F4, F4 | The return falls in half steps and settles on F beneath the tenor. |
+
+The labels **Top note**, **Same top**, **Step up** and **Step down** follow the performed pass. Repeated pitches sound again with the chord. They are not pedal holds. The planner looks for a clear line in each chorus, so a transposition, changed form or other chart can move the highlights. Try organ at 144 BPM after comparing piano. Listen for a clear sense of where the harmony resolves and whether the keyboard leaves enough room for the melody.
+
 ## Why a whole chorus can sound flat
 
 The 0.18.0 trio knows the chord and the length of the bar. It checks that the form fits, then makes the same rhythmic decisions for an opening head, a solo and a returning head given the same changes. Bass and keyboard velocity can vary with the seed. The drum part has no such variation. A different seed cannot give the band a sense of where it is in the tune.

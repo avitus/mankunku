@@ -1,4 +1,4 @@
-import { CURRENT_MUSICALITY_RELEASE, WALTZ_DIALOGUE, WALTZ_PREVIEW, WALTZ_WALKING, WALTZ_COMPING } from './release';
+import { CURRENT_MUSICALITY_RELEASE, WALTZ_DIALOGUE, WALTZ_PREVIEW, WALTZ_WALKING, WALTZ_COMPING, WALTZ_CONNECTED } from './release';
 import {
 	parseMusicalitySpec, validateMusicalityManifest,
 	type ImplementationStatus, type MusicalityAudit, type MusicalityEvidence, type MusicalityRequirement
@@ -279,6 +279,9 @@ const reciprocalFeedbackEvidence: MusicalityEvidence[] = [
 	{ kind: 'source', path: 'src/routes/diagnostics/backing-mixer/+page.svelte', revision: 'musicality' },
 	{ kind: 'test', path: 'tests/e2e/solo-listening.spec.ts', revision: 'musicality' }
 ];
+
+const waltzVoiceEvidence = [source('backing-waltz-voicing'), test('backing-rolling-waltz')]
+ .map(item => ({...item,revision:WALTZ_CONNECTED.engineRevision}));
 
 const causalVoicingEvidence: MusicalityEvidence[] = [
 	...['coordinated-voicing', 'coordinated-voicing-family', 'backing-generation', 'backing-rolling-piano', 'backing-rolling'].map(file => ({ ...source(file), revision: 'musicality' })),
@@ -593,19 +596,20 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 
 	if (entry.id === 'S48') return {
 		...entry, status: 'partial',
-		assessment: '0.52.0 repeats a short keyboard chord on the and of two, then shifts it to the and of one and lands on three (S6 P5, P12–14). Both comparisons use the 0.51.1 kick trim and sampler correction. 0.51.0 connects walking bass across three-beat bars with scale steps, chromatic approaches and close solo turnarounds (B14–17, B19–20, B28–29, B59). The 0.50.0 jazz-waltz preview applies S3.3, S26 and S40. Keys support busy written lines. When the line settles, keys or drums may answer, or both leave space. Both preserve the 0.49.0 pulse. Four- and eight-bar phrase positions shape the trio. The bass walks into solos, the keyboard varies its replies and the drums lead into section changes without dropping the ride.',
-		scope: 'Swing in 3/4 on the listening desk. Compare Keyboard rhythm against Walking bass with the same clock and chart. Live soloist density remains outside this trial.',
+		assessment: '0.53.0 connects thirds and sevenths, keeping common tones close and shaping the highest note across changes (S7 P16–18, S8 P31 and P35–36). 0.52.0 repeats a short keyboard chord on the and of two, then shifts it to the and of one and lands on three (S6 P5, P12–14). Both comparisons use the 0.51.1 kick trim and sampler correction. 0.51.0 connects walking bass across three-beat bars with scale steps, chromatic approaches and close solo turnarounds (B14–17, B19–20, B28–29, B59). The 0.50.0 jazz-waltz preview applies S3.3, S26 and S40. Keys support busy written lines. When the line settles, keys or drums may answer, or both leave space. Both preserve the 0.49.0 pulse. Four- and eight-bar phrase positions shape the trio. The bass walks into solos, the keyboard varies its replies and the drums lead into section changes without dropping the ride.',
+		scope: 'Swing in 3/4 on the listening desk. Compare Voice leading against Keyboard rhythm with the same clock and chart. Live soloist density remains outside this trial.',
 		remaining: 'Human listening across charts and tempos, normal playback comparisons and later roadmap phases remain open.',
 		evidence: [...entry.evidence, ...[source('backing-waltz-phrasing'), test('backing-rolling-waltz')]
 			.map(item => ({ ...item, revision: WALTZ_PREVIEW.engineRevision })),
 			...[source('backing-waltz-space'), test('backing-rolling-waltz')].map(item => ({ ...item, revision: WALTZ_DIALOGUE.engineRevision })),
 			...[source('backing-waltz-bass'), test('backing-rolling-waltz')].map(item => ({ ...item, revision: WALTZ_WALKING.engineRevision })),
 			...[source('drum-mixer'), source('mixer-policy'), test('backing-track-coverage')].map(item => ({ ...item, revision: WALTZ_WALKING.engineRevision })),
-			...[source('backing-waltz-comping'), test('backing-rolling-waltz')].map(item => ({ ...item, revision: WALTZ_COMPING.engineRevision }))]
+			...[source('backing-waltz-comping'), test('backing-rolling-waltz')].map(item => ({ ...item, revision: WALTZ_COMPING.engineRevision })),
+			...waltzVoiceEvidence]
 	};
 	if (entry.id === 'S47') return {
 		...entry, status: 'partial',
-		assessment: 'The jazz-waltz selector compares 0.52.0 keyboard rhythm, 0.51.1 walking bass, 0.50.0 keyboard and drum replies and 0.49.0 phrasing on the same clock. Score cues track performed sections and feedback captures the selected version. Compare the same 3/4 chart on a fixed or rolling schedule. Review and save marks on performed bars. The Sax fader appears during virtual melody passes. The trio follows written eighth-note changes. An optional tenor plays the written melody on the heads and rests during solo choruses. The musicality studio plays complete curated and eligible local tune-book 4/4 forms: Musicality uses causal rolling orchestration with audio-clock musician decisions, listening marks and committed-event exports. Local charts use the existing form builders and are checked for complete harmony and the 128-bar arrangement limit before playback. After a take, a bounded bar selector and existing marks revisit captured decisions without starting audio. The former Original-versus-Musicality blind comparison has been retired. The 0.44 guide plays the written sax solo between the heads on the regular listening desk. The recorded comparison provides three matched labelled mixes, linked cue and response bars and exportable listening marks. In the three soloist-following guides you can switch between the full mix, band alone and sax alone during one continuous take. The band receives the same input at every monitor setting. The advanced lab retains historical WAV comparison and adaptive capture/replay.',
+		assessment: 'The jazz-waltz selector compares 0.53.0 voice leading, 0.52.0 keyboard rhythm, 0.51.1 walking bass, 0.50.0 keyboard and drum replies and 0.49.0 phrasing on the same clock. Score cues track performed sections and feedback captures the selected version. Compare the same 3/4 chart on a fixed or rolling schedule. Review and save marks on performed bars. The Sax fader appears during virtual melody passes. The trio follows written eighth-note changes. An optional tenor plays the written melody on the heads and rests during solo choruses. The musicality studio plays complete curated and eligible local tune-book 4/4 forms: Musicality uses causal rolling orchestration with audio-clock musician decisions, listening marks and committed-event exports. Local charts use the existing form builders and are checked for complete harmony and the 128-bar arrangement limit before playback. After a take, a bounded bar selector and existing marks revisit captured decisions without starting audio. The former Original-versus-Musicality blind comparison has been retired. The 0.44 guide plays the written sax solo between the heads on the regular listening desk. The recorded comparison provides three matched labelled mixes, linked cue and response bars and exportable listening marks. In the three soloist-following guides you can switch between the full mix, band alone and sax alone during one continuous take. The band receives the same input at every monitor setting. The advanced lab retains historical WAV comparison and adaptive capture/replay.',
 		remaining: 'Recorded human acceptance across styles and varied real repertoire, local-chart blind comparisons, deliberately counterbalanced review sets and matched same-solo comparisons, saved Freestyle cue review and microphone-driven adaptation in the simple studio remain pending.',
 		scope: 'Two curated 4/4 tunes plus eligible saved 4/4 and 3/4 charts. Saved 3/4 takes support basic Swing and a phrase-aware preview. Energy arcs and musician decisions remain 4/4 features. Both meters support concert transposition and one to four solo choruses within 128 total bars. A regular 32-bar form fits one or two solos. No acceptance is inferred from decision text or tests.',
 		evidence: [...entry.evidence, { kind: 'test', path: 'tests/e2e/musicality-waltz.spec.ts', revision: 'musicality' },
@@ -649,18 +653,18 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 	if (entry.id === 'P31' || entry.id === 'P35') return {
 		...entry, status: 'partial',
 		assessment: entry.id === 'P31'
-			? 'The shared causal piano resolver explicitly favors exact common notes from the previous emitted chord, after minimizing eligible defining-tone motion. Rests do not introduce phantom voice-leading steps.'
-			: 'Eligible selected voicing families use legal thirds and sevenths (or the chord’s sixth/suspension/triad roles) to minimize motion from the previous emitted harmony; bounded inversions make smooth ii–V–I lines reachable.',
+			? 'The 0.53.0 jazz waltz rewards a shared pitch in the same octave across written changes. Each attack plays again. The shared causal piano resolver explicitly favors exact common notes from the previous emitted chord, after minimizing eligible defining-tone motion. Rests do not introduce phantom voice-leading steps.'
+			: 'The 0.53.0 jazz waltz keeps the defining tones in three-note inversions above the bass. Eligible selected voicing families use legal thirds and sevenths (or the chord’s sixth/suspension/triad roles) to minimize motion from the previous emitted harmony; bounded inversions make smooth ii–V–I lines reachable.',
 		remaining: 'The objective stays within the selected family and current chord. Quartal shapes retain their fourth-stack character and do not claim a guide-tone objective. P36 describes the new bounded 0.7.0 top-voice connection policy. Broader melodic composition and human listening acceptance remain pending.',
-		scope: 'Explicit-form Coordinated 4/4 playback in all four styles; native rhythms and family biases retained. Original and metadata-free paths unchanged.',
-		evidence: [...entry.evidence, ...causalVoicingEvidence]
+		scope: 'Swing in 3/4 on the listening desk and explicit-form Coordinated 4/4 playback in all four styles. Original and metadata-free paths unchanged.',
+		evidence: [...entry.evidence, ...causalVoicingEvidence, ...waltzVoiceEvidence]
 	};
 	if (entry.id === 'P36') return {
 		...entry, status: 'partial',
-		assessment: '0.37.1 follows the preceding register for a fresh keyboard entrance over held guide tones (P31). Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
+		assessment: 'The 0.53.0 jazz waltz favors a stepwise top line and marks its clearest passage in each eligible chorus. 0.37.1 follows the preceding register for a fresh keyboard entrance over held guide tones (P31). Musicality 0.7.0 adds seeded short top-voice contours anchored to actual preceding chords. A bounded choice can improve the requested connection ahead of ordinary movement ranking, with at most two extra semitones of guide motion and four of total movement. Bossa repeats/cadences; Ballad moves at half-phrase pace. The musician view describes actual connections and declined targets.',
 		remaining: 'Connections stay within each legal family and spacing. Guide and quartal shapes retain their native placement; unavailable melodic choices fall back. This is short causal contour development, not a through-composed melody, solo-register avoidance or completed human acceptance.',
-		scope: '0.7.0 Coordinated listening takes in all four styles. Native attack patterns remain intact. Original, fixed generation and omitted-policy histories retain their previous behavior.',
-		evidence: [...entry.evidence, ...causalVoicingEvidence,
+		scope: '0.53.0 Swing in 3/4 and 0.7.0 Coordinated listening takes in all four styles. Native attack patterns remain intact. Original, fixed generation and omitted-policy histories retain their previous behavior.',
+		evidence: [...entry.evidence, ...causalVoicingEvidence, ...waltzVoiceEvidence,
 			{ ...source('backing-keyboard-line'), revision: 'musicality' },
 			{ ...test('backing-keyboard-phrasing'), revision: 'musicality' },
 			{ ...source('backing-piano-contour'), revision: 'musicality' },
@@ -763,7 +767,7 @@ export const MUSICALITY_AUDIT: MusicalityAudit[] = baselineAudit.map((entry) => 
 		scope: 'Explicit-form Coordinated 4/4 in all four styles, restricted to maj7/min7/7 and selected rootless A/B. Original and metadata-free generation remain unchanged.',
 		evidence: [...entry.evidence, ...rootlessTextureEvidence] };
 	if (entry.id === 'S35') return { ...entry, status: 'partial',
-		assessment: 'The jazz-waltz amendment defines how to assess Swing in 3/4. 0.52.0 adds displaced keyboard jabs to the walking lines introduced in 0.51.0. The 0.50.0 preview adds turn-taking to the 0.49.0 phrase shapes on a three-beat clock. All four styles now use shared 4/4 roles, silence budgets, phrase timing, causal adaptation and cross-loop planner memory. Native bossa clave/root–fifth and ballad pads/two-feel remain protected; straight uses motif development on even eighths.',
+		assessment: 'The jazz-waltz amendment defines how to assess Swing in 3/4. 0.53.0 connects the keyboard voices over the changes. 0.52.0 adds displaced keyboard jabs to the walking lines introduced in 0.51.0. The 0.50.0 preview adds turn-taking to the 0.49.0 phrase shapes on a three-beat clock. All four styles now use shared 4/4 roles, silence budgets, phrase timing, causal adaptation and cross-loop planner memory. Native bossa clave/root–fifth and ballad pads/two-feel remain protected; straight uses motif development on even eighths.',
 		remaining: 'Traditional/bebop/post-bop profiles, native bossa/ballad motif development and human listening acceptance remain incomplete.',
 		scope: 'Coordinated 4/4 and fixed or rolling Swing for saved 3/4 charts. App-wide waltz phrasing awaits listening review.',
 		evidence: [...entry.evidence, { ...test('backing-style-coordination'), revision: 'musicality' }, { ...source('backing-rolling'), revision: 'musicality' }] };
