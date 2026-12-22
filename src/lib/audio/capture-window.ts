@@ -170,7 +170,7 @@ export function dropSubFloorRuns(
 export function listeningDeadline(
 	readings: PitchReading[],
 	allowedSeconds: number,
-	listenFrom = 0
+	listenFrom: number = 0
 ): number | null {
 	const heard = listenFrom > 0 ? readings.filter((r) => r.time >= listenFrom) : readings;
 	const performance = dropSubFloorRuns(heard);

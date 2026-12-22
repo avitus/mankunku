@@ -11,7 +11,7 @@ const SILENCE_MS = 2000;
  * for the entrance: readings before it (the call's own last note, when the
  * capture opened on it) take no part in moving the phrase timer.
  */
-export function startListeningTimer(firstTime: number, allowedSeconds: number, finish: () => void, listenFrom = 0) {
+export function startListeningTimer(firstTime: number, allowedSeconds: number, finish: () => void, listenFrom: number = 0) {
 	const allowedMs = allowedSeconds * 1000;
 	let corrected = false;
 	let stopped = false;
