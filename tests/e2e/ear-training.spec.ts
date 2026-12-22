@@ -313,6 +313,7 @@ test.describe('ear-training: saved take', () => {
 				lookAhead: number | null;
 				liveWindowSeconds: number;
 			};
+			entrance?: { listenFrom: number; heardAt: number };
 			recorder: { startEvent: { contextTime: number } | null } | null;
 			liveReadings: Array<[number, number, number]>;
 			liveOnsets: number[];
@@ -328,6 +329,15 @@ test.describe('ear-training: saved take', () => {
 		// detector read it.
 		expect(t.liveReadings.length).toBeGreaterThan(0);
 		expect(t.liveOnsets.length).toBeGreaterThan(1);
+		// The mocked tone sounds from before the window opens, as a call's last
+		// note does through speakers. It begins the take only once the call is
+		// over (2026-12-22: the call's own tail began a take, and the silence
+		// limit ended it before the player came in a bar later). The capture
+		// itself runs from the arm instant: the readings start before the take.
+		expect(t.entrance).toBeDefined();
+		expect(t.entrance!.listenFrom).toBeGreaterThanOrEqual(0);
+		expect(t.entrance!.heardAt).toBeGreaterThanOrEqual(t.entrance!.listenFrom);
+		expect(t.liveReadings[0][0]).toBeLessThanOrEqual(t.entrance!.heardAt);
 
 		// The take's time to score (score-timing.ts): the replay's score was the
 		// one shown, each step it passed is stamped, and this engine's decode

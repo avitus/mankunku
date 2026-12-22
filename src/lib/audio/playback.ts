@@ -121,6 +121,14 @@ let endPhraseEventId: number | null = null;
  *  superseded invocation can detect it was replaced and bail out before
  *  installing stale callbacks or overwriting newer state. */
 let currentScheduleId = 0;
+
+/**
+ * When the call now playing is over, as a transport tick: a beat after its
+ * last sounding note (`getPhraseEndTicks` under `resolveAtMelodyEnd`), with
+ * the length of a tick at the tempo it was scheduled at. Null while what
+ * plays is no call, and once playback has stopped. See `getSecondsToCallEnd`.
+ */
+let callEnd: { tick: number; secondsPerTick: number } | null = null;
 /** Monotonically increasing ID for cancelling stale loadInstrument calls. */
 let currentLoadId = 0;
 let transportMelodyId = 0;
@@ -1048,6 +1056,7 @@ export async function playPhrase(
 	// A call hands off to the microphone at its handoff tick, which can come
 	// before its notes are cleaned up.
 	const handoffTick = resolveAtMelodyEnd ? formStartTicks + getHandoffTicks(phrase, ppq) : endTick;
+	callEnd = resolveAtMelodyEnd ? { tick: endTick, secondsPerTick: 60 / (ppq * options.tempo) } : null;
 	if (opts.onDemonstration && !skipMelody) {
 		// The demonstration runs to the call's end, not to its handoff: the
 		// speaker check listens to the room for that long. Told the handoff
@@ -1142,6 +1151,7 @@ function stopPlaybackResources(Tone: ToneModule): void {
 	transport.cancel();
 
 	endPhraseEventId = null; // transport.cancel() already removed it
+	callEnd = null; // the transport's ticks start over
 	if (currentPart) {
 		currentPart.dispose();
 		currentPart = null;
@@ -1296,6 +1306,7 @@ export async function scheduleNextPhrase(
 	const resolveAtMelodyEnd = (opts.resolveAtMelodyEnd ?? false) && !skipMelody;
 	const endTicks = nextBarTicks + getPhraseEndTicks(phrase, ppq, resolveAtMelodyEnd);
 	const handoffTicks = resolveAtMelodyEnd ? nextBarTicks + getHandoffTicks(phrase, ppq) : endTicks;
+	callEnd = resolveAtMelodyEnd ? { tick: endTicks, secondsPerTick: 60 / (ppq * options.tempo) } : null;
 	if (opts.onDemonstration && !skipMelody) {
 		// To the call's end, which can lie past its handoff: see playPhrase.
 		const duration = (endTicks - nextBarTicks) * 60 / (ppq * options.tempo);
@@ -1370,4 +1381,23 @@ export function getTransportClockAt(
 		secondsAtContextTime: tone.getTransport().getSecondsAtTime(contextTime),
 		lookAhead: tone.getContext().lookAhead
 	};
+}
+
+/**
+ * Seconds from audio-clock time `contextTime` until the call now playing is
+ * over: a beat after its last sounding note, which is when its notes are
+ * cleaned up and, until 2026-12-19, when the microphone opened. Negative once
+ * that has passed. Null when no call is playing (a preview, a backing-only
+ * continuation, or after a stop).
+ *
+ * A call-and-response flow opens its capture at the handoff
+ * (`getHandoffTicks`), which can come a beat and a half before this, so the
+ * call's last note can still be coming out of the speakers when the capture
+ * opens. The flow asks here how long that lasts: until then what the
+ * microphone hears may be the call and not the player
+ * (`entranceListeningStart` in capture-window.ts).
+ */
+export function getSecondsToCallEnd(contextTime: number): number | null {
+	if (!tone || !callEnd) return null;
+	return (callEnd.tick - tone.getTransport().getTicksAtTime(contextTime)) * callEnd.secondsPerTick;
 }

@@ -7280,3 +7280,20 @@ Andy: "Open release PR". Opened, fixed, reviewed and merged in one go.
 - **Final head 8315bf53.** Carried `[full e2e]` on the last fix commit. 218 real-time tests green on 80 nodes, Chromium and WebKit. `test` and `e2e` green. Review complete, eight threads resolved, one finding withdrawn by the reviewer.
 - **Merged** 02:03 UTC on 2026-12-22 as cff80acf. No migrations. Main's pipeline green. Live at 02:19 UTC: `/api/health` names cff80acf, release 20261222-021723-cff80ac.
 - **Draft to merge: 3 h 15 min.** Most of it rounds 2 to 5.
+
+## 2026-12-21 — The take that began on the app's own note
+
+Andy: still losing the start of his playing in Ear Training; new since something recent; look at the last lick.
+
+- **Could not look.** Firefox's store: macOS refuses. Live database: the first read-only query got as far as a password prompt, the next two calls were refused by the permission check. Twenty minutes of code reading on a guess.
+- **He attached the export.** Everything after that took minutes.
+- **The recording has nothing of his in it.** Peak 0.023. The loudest thing is the call's last F4 from the speakers, 0.3 s, then the band's beats at −44 dB.
+- **Clock.** Armed at transport 158.1775, bar line at 158.4: the window opened 0.22 s early, as the 12-19 fix intends. Recording length 2.2988 s. Last tail reading 0.296 s. 0.296 + 2.0 = the silence limit.
+- **So.** The tail began the take. The silence limit ended it. He came in a bar later.
+- **Asked the archive whether he does that.** 650 takes with capture timing. After bar-filling calls: 281 on the next downbeat, 237 a bar later. Half and half.
+- **And whether it used to happen.** One empty take in 651 before 12-19.
+- **Fix.** The capture stays early. The entrance is listened for from when the call is over, where the window used to open. One function on the playback clock, one in capture-window, one condition in the page.
+- **Chose the plain gate.** Considered a level escape, run tracking, a session loudness reference, a longer silence limit. Each had a failure I could describe and no take to test it on. The plain gate restores a timing 651 takes ran on.
+- **Measured the old margin before trusting it.** 149 takes began on a band trace; the silence limit never had under 0.3 s to spare. Good enough to restore. Not good: that margin belongs to 100 BPM.
+- **Andy, mid-run.** Tired of the database being closed: start a session to fix that for good. Started. Then: wait for #333, push, open the next release, review, merge.
+- **#333 had merged while I was writing tests.**

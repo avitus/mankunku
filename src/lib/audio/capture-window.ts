@@ -163,6 +163,47 @@ export function listeningDeadline(readings: PitchReading[], allowedSeconds: numb
 	return performance.length === 0 ? null : performance[0].time + allowedSeconds;
 }
 
+/**
+ * How long after a call is over a reading can first be the player coming in.
+ * It is how long the window took to open after that instant while the window
+ * opened there: 0.051–0.127 s over the 651 Ear Training takes saved before
+ * 2026-12-19, median 0.068 s.
+ */
+export const ENTRANCE_AFTER_CALL_SECONDS = 0.07;
+
+/**
+ * When, on a capture's clock (0 is the instant it was armed), a reading can
+ * first be the player coming in. `secondsToCallEnd` is how long after the arm
+ * instant the call is over (`getSecondsToCallEnd` in playback.ts): a beat
+ * after its last sounding note. Zero when the call had been over for
+ * `ENTRANCE_AFTER_CALL_SECONDS` by the time the capture opened, or there is
+ * no call.
+ *
+ * Opening the capture and listening for the entrance were one thing until
+ * 2026-12-19, both a beat after the call's last note. Since then the capture
+ * opens half a beat before the answer's downbeat (`getHandoffTicks`), so that
+ * a player who answers on the downbeat keeps the attack. Through speakers the
+ * call's last note is then in the capture, and the detector reads it as a
+ * confident pitch at once. On the 2026-12-22 Pent 1-3-5 Up take that reading
+ * began the take, the tail faded 0.3 s later, the 2 s silence limit ended the
+ * take, and the player, who came in a bar later, was not in the recording at
+ * all (saved 1 of 3, the note "hit" being the call's own). In the 650 takes
+ * before that change the player answers a bar later after 237 of the 524
+ * calls that run to within a beat and a half of their bar line, and a bar at
+ * 100 BPM is longer than the silence limit.
+ *
+ * So the two are apart again: the capture keeps its early start, and the
+ * entrance is listened for from the instant it was until that day. A player
+ * already playing by then begins the take with the first reading after it,
+ * with the attack in the recording. Such a take's time (the line and two
+ * beats) is counted from up to a beat after the entrance, as it was before
+ * 2026-12-19 and up to a beat longer than in the two days after.
+ */
+export function entranceListeningStart(secondsToCallEnd: number | null): number {
+	if (secondsToCallEnd === null) return 0;
+	return Math.max(0, secondsToCallEnd + ENTRANCE_AFTER_CALL_SECONDS);
+}
+
 export interface TrimmedCapture {
 	readings: PitchReading[];
 	/**

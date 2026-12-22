@@ -3901,3 +3901,15 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - "Mounted" is not "quiet". `data-hydrated` is a statement about Svelte. Any test that makes a signed-in document leave needs the cloud to have gone quiet first. There are probably others.
 - The reviewer's two "this test cannot fail" findings were the most valuable of the thirty-odd comments. Both named the mutation. I ran both mutations. That is the standard I should hold my own tests to before pushing, not after.
 - Five of the first seven findings were in code I did not write. On a release PR the reviewer does not care whose it is, and neither should I.
+
+## 2026-12-21 — Two events that had always been one
+
+- "The window opens" meant two things for as long as the page has existed: the recorder starts, and the page starts believing the next sound is the player. Nobody had to say so while they happened together.
+- The 12-19 fix moved the first for a good reason and the second went with it. The note in AGENTS.md even names the price ("the end of the call can be in the capture") and prices it for scoring only. The timer was not in the sentence.
+- I wrote that sentence's sibling myself a few days earlier: "a faint trace starts the 2 s silence timer too". Filed as still open, rare. The handoff change made the trace certain.
+- An open item is a bet on frequency. When the thing next to it changes, the bet has to be made again, and nothing in the notes prompts that.
+- The report said "cutting off the start". The recording had no start, middle or end of his. He was describing the score display: first two notes missed, last one hit. The hit was ours.
+- That hit is the part I like least. For two days the app has been crediting itself and writing it to his progress.
+- Half his answers come a bar late. I had read hundreds of his takes and did not know that. It was one division away the whole time.
+- A margin of 0.3 s over 149 takes looks like safety. It is 100 BPM. He has never practised at 90.
+- I spent twenty minutes unable to see the take. The fix for that is not mine to make in this session, and he was right to be short about it.

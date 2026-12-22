@@ -904,3 +904,15 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Declined, Andy may overrule.** Resubmitting takes already queued behind a failing one (needs a copy of each take's samples and a blame rule). A heartbeat for a silently hung worker.
 - **Reader.** `ReplayReader.consumed`: how far it has read; 0 while holding.
 - **CodeRabbit.** 4 reviews an hour. "Skipped as similar" on an incremental review is a coverage gap; one `full review` on a quiet head closed it (132 of 132). Its findings arrive in review BODIES as well as threads; the checker counts neither the Architecture finding nor the non-inline ones.
+
+## Ear Training: the call's own last note began the take (2026-12-21 PST, export dated 12-22 UTC)
+
+- **Report.** Andy: "the recording cutting off the start of my playing"; "something new has introduced the problem". Pent 1-3-5 Up / Half Then Quarters, tenor, 100 BPM, saved 1 of 3.
+- **What the recording holds.** No playing. 2.3 s: the call's F4 through the speakers at −42 dBFS for 0.3 s, then the band.
+- **Chain.** Window opens 0.22 s before the bar line (the 12-19 handoff) with the call's last note still sounding → first confident reading begins the take → tail fades at 0.30 s → 2 s silence limit ends the take at 2.30 s → he came in on the downbeat after next, 2.4 s after the bar line.
+- **His habit, measured.** 650 archive takes at 100 BPM: after the 524 calls that run to within a beat and a half of their bar line he answers on the next downbeat in 281 and a bar later in 237. One take of 651 held no playing before 12-19.
+- **Fix.** Opening the capture and listening for the entrance are two moments. `getSecondsToCallEnd` (playback.ts), `entranceListeningStart` + `ENTRANCE_AFTER_CALL_SECONDS` 0.07 (capture-window.ts); the page gates `beginRecording` on `entranceFrom`. `CaptureTiming.entrance` saved per take.
+- **Cost.** A take answered on the downbeat is timed from up to a beat after the entrance: as before 12-19, up to a beat longer than on 12-20 and 12-21.
+- **Left.** A band trace after the call is over still begins a take and its silence count (149 of 651 takes; least margin to the 2 s limit 0.3 s; under about 95 BPM a trace plus a bar-later answer would be lost). The tail is still in the recording, 26–31 dB under his notes, so the −30 dB floor keeps it in some takes; scoring frees it (`extras.test.ts`, four shapes).
+- **Access.** Firefox's store and the live database were both closed to the session; his Flag Scoring Error export gave the answer. A separate session was started to build read-only production access.
+- **Tests.** `capture-window.test.ts` (fixture `tests/fixtures/capture-windows/2026-12-22-pent-1-3-5-up.json`), `playback-call-end.test.ts` (Tone's real clock, both scheduling paths), `capture-timing.test.ts`, the saved-take e2e.

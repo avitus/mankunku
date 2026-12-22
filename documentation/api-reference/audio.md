@@ -228,6 +228,10 @@ Get the Transport's current position in seconds. Returns `0` if Tone.js hasn't b
 
 Diagnostic only. The transport position AT audio-clock time `contextTime` (`transport.getSecondsAtTime`, so no lookahead), beside Tone's lookahead. Captures record it next to their `getTransportSeconds()` stamp so the lookahead's share of the click-grid error is measured rather than assumed (see capture-timing.ts). Null before Tone loads.
 
+### `getSecondsToCallEnd(contextTime): number | null`
+
+Seconds from audio-clock time `contextTime` until the call now playing is over: a beat after its last sounding note (`getPhraseEndTicks` under `resolveAtMelodyEnd`), which is when its notes are cleaned up and, until 2026-12-19, when the microphone opened. Negative once that has passed. Null when what plays is no call (a preview, a backing-only continuation) and after a stop. Ear Training asks it at the instant it arms a capture: the handoff can come a beat and a half sooner, so the call's last note can still be coming out of the speakers, and `entranceListeningStart` (capture-window.ts) turns the answer into the time from which a reading can be the player.
+
 ---
 
 ## capture.ts
@@ -297,6 +301,10 @@ For **reacted** entrances (ear training — the user comes in on their own react
 
 The gate `trimToPerformance` applies first. "Confident" is not "performance": McLeod clarity is amplitude-invariant, so a pure tone at the noise floor reads as a confident pitch. The metronome's ringing tail — a single ~271 Hz line at −58 dBFS decaying for ~400 ms after each click on the 2026-09-03 tonic-turn take — produced 1.2 s of clarity-0.9 readings before the player came in, 35–40 dB under the notes that followed; the trim anchored on it, the segmenter cut three phantom notes out of the ring, and DTW matched them against the expected line (a correct take saved as try-again). Splits the readings into runs at holes longer than `READING_RUN_GAP_SECONDS` (0.1 — six frames, so a decaying tail's clarity dropouts don't detach it) and drops every run whose peak never comes within `PERFORMANCE_FLOOR_DB` (−30) of the take's loudest reading, wherever it sits: leading, in a mid-phrase rest, or after the last note. The unit is the **run**, not the reading: a run that reached performance level keeps every reading, decay tail included, so the re-articulation tiers see exactly the evidence they were tuned on (the corpus tracks real decays to −46 dB) and the fixture corpus is byte-identical. Relative, not absolute, because the mic runs with auto-gain off — absolute levels track the user's gain, while a bleed artefact scales with the monitor and the played notes do not (measured margins: phantoms peak at −41 dB, the corpus's softest real note ~15 dB under its take's loudest). Returns the input array itself when nothing is dropped; an all-quiet capture keeps its loudest run and scores as it always did.
 
+### `entranceListeningStart(secondsToCallEnd): number`
+
+When, on a capture's clock (0 is the arm instant), a reading can first be the player coming in: `secondsToCallEnd` (from `getSecondsToCallEnd`) plus `ENTRANCE_AFTER_CALL_SECONDS` (0.07), never under 0, and 0 with no call. Opening the capture and listening for the entrance were one event until 2026-12-19, a beat after the call's last note. The capture has opened earlier since (`getHandoffTicks`), and through speakers the call's last note is then the first thing the detector reads. On the 2026-12-22 Pent 1-3-5 Up take that reading began the take, the tail faded 0.3 s later, the 2 s silence limit ended the take at 2.3 s, and the player, who came in a bar later (2.4 s at 100 BPM), was not in the recording; it was saved 1 of 3, the note "hit" being the call's own. In the 650 takes before the change the player answers a bar later after 237 of the 524 calls that run to within a beat and a half of their bar line. The capture keeps its early start; the entrance is listened for from the instant it was before. 0.07 s is the median time the window took to open after the call was over in the 651 takes saved before 2026-12-19 (0.051–0.127 s). A player already playing at that instant begins the take with the next reading and loses nothing from the recording; the take's time is then counted from up to a beat after the entrance.
+
 ### `diagnosticsReplayFrame(source, raw): TrimmedCapture`
 
 The frame /diagnostics replays a saved recording in — the one its own scoring path segmented. `source` is the recording's `metadata.source`; `raw` is a `ReplayResult`. Since 2026-12-21 its one caller is `readTake` (`take-score.ts`), so the Ear Training live pass, the worker's replay and /diagnostics all frame a take here.
@@ -328,6 +336,7 @@ Diagnostic instrumentation for where a recording starts on the audio clock, and 
 Each saved take carries a `CaptureTiming` block in `RecordingMetadata.captureTiming` (ear training and lick practice, recordings from 2026-09-17 on):
 
 - `arm`: the arm instant on every clock — `AudioContext.currentTime` (the live detectors' t=0), `performance.now()`, the stamped `transportSeconds` and the lookahead-free `transportSecondsAtContextTime`, `lookAhead`, sample rate, the live analyser window, `baseLatency` / `outputLatency` and `getOutputTimestamp()` where the browser exposes them (read through Tone's context wrapper to the native context).
+- `entrance` (Ear Training takes from 2026-12-22): `listenFrom`, from when a reading could begin the take (`entranceListeningStart`), and `heardAt`, the time of the reading that did, both in seconds from the arm instant. A take with `heardAt` equal to the first live reading's time and readings at a fraction of the later level began on something that was not the player.
 - `recorder`: the MediaRecorder's `start()` call and its `start` event, each on both clocks (`RecorderHandle.timing()`).
 - `liveOnsets` / `liveReadings`: the live worklet onsets and the live pitch readings as `[time, midiFloat, rms]`, seconds from the arm instant, stamped at the analyser window's END.
 
@@ -335,7 +344,7 @@ Each saved take carries a `CaptureTiming` block in `RecordingMetadata.captureTim
 
 Call in the same synchronous block that stamps `transportSeconds` and resets the live detectors. Fields a browser does not expose are recorded as `null`.
 
-### `buildCaptureTiming({ arm, recorder, liveOnsets, liveReadings }): CaptureTiming`
+### `buildCaptureTiming({ arm, entrance?, recorder, liveOnsets, liveReadings }): CaptureTiming`
 
 Assembles the saved block, compacting live readings.
 
