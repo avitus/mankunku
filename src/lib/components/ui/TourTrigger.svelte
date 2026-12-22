@@ -28,6 +28,7 @@
 {#if visible}
 	<button
 		type="button"
+		data-tour-control
 		onclick={() => runTour({ tourId, steps, supabase: supabase ?? undefined })}
 		class="tour-trigger {klass}"
 	>

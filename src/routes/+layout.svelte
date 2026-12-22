@@ -40,9 +40,18 @@
 		const desktop = window.matchMedia('(min-width: 64rem)');
 		/** Close the mobile menu. The two handlers below call it, and so does a change of the desktop-width query. */
 		const close = () => { mobileMenuOpen = false; };
-		/** Close the mobile menu when focus or a pointer press lands outside the main navigation. */
+		/**
+		 * Close the mobile menu when focus or a pointer press lands outside the
+		 * main navigation. A guided tour is left alone: the Welcome tour points
+		 * at the links in this menu, so neither the button that starts a tour
+		 * nor anything pressed or focused while one runs closes it.
+		 */
 		const outside = (event: Event) => {
-			if (event.target instanceof Node && !mainNav?.contains(event.target)) close();
+			const target = event.target;
+			if (!(target instanceof Node) || mainNav?.contains(target)) return;
+			if (document.body.classList.contains('driver-active')) return;
+			if (target instanceof Element && target.closest('.driver-popover, [data-tour-control]')) return;
+			close();
 		};
 		/**
 		 * On Escape, close the mobile menu and give the focus back to the menu

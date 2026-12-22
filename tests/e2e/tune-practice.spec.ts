@@ -246,7 +246,8 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.getByRole('region', { name: 'Solo chord chart, solo 2 of 3' })).toBeVisible({ timeout: 20_000 });
 		await expectChartVisibleInFollowViewport(page);
 		await expect(page.locator('.tcc-bar.active').first()).toBeVisible();
-		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({ timeout: 20_000 });
+		// Nothing was scored in this session: the report is headed as a review, not as a take.
+		await expect(page.getByRole('heading', { name: /session review/i })).toBeVisible({ timeout: 20_000 });
 		await expect(page.getByText('No matching licks in this take.', { exact: true })).toBeVisible();
 		const report = page.getByTestId('tune-practice-report');
 		await expect(report.getByRole('button', { name: 'Back to tune' })).toBeVisible();
@@ -298,7 +299,9 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		}
 
 		await page.getByRole('button', { name: /^stop$/i }).click();
-		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({
+		// Which heading the report carries depends on whether an opening had closed before Stop
+		// ("Take complete") or none had ("Session review"); either way the report is up.
+		await expect(page.getByRole('heading', { name: /take complete|session review/i })).toBeVisible({
 			timeout: 10_000
 		});
 	});
@@ -350,7 +353,9 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		).toBeVisible({ timeout: 75_000 });
 
 		await page.getByRole('button', { name: /^stop$/i }).click();
-		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({
+		// Which heading the report carries depends on whether an opening had closed before Stop
+		// ("Take complete") or none had ("Session review"); either way the report is up.
+		await expect(page.getByRole('heading', { name: /take complete|session review/i })).toBeVisible({
 			timeout: 10_000
 		});
 	});
