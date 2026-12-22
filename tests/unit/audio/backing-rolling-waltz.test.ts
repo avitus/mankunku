@@ -405,3 +405,79 @@ it('S48 keeps written gaps, split chords, breaks, snare calls and releases intac
  }
  expect(createRollingWaltz(phrase,comping).render(2)).toEqual(createRollingWaltz(phrase,walking).render(2));
 });
+
+const connected = {...opts,phrasing:'connected' as const};
+it.each(['piano','organ'] as const)('S48 connects the %s thirds and sevenths through ii–V–I without moving an attack',instrument=>{
+ const score=createRollingWaltz(cadence,{...connected,instrument});
+ const prior=createRollingWaltz(cadence,{...comping,instrument});
+ let previous: WaltzCheckpoint|undefined;
+ let last:number[]=[];
+ const rhythm=({notes,...event}:WaltzBar['compEvents'][number])=>event;
+ for(let i=0;i<48;i++){
+  const bar:WaltzBar=advanceRollingWaltz(score,previous);
+  if(previous) expect(advanceRollingWaltz(score,JSON.parse(JSON.stringify(previous)))).toEqual(bar);
+  previous=bar.checkpoint;
+  const old=prior.render(i);
+  expect(bar.bassEvents).toEqual(old.bassEvents);
+  expect(bar.drumEvents).toEqual(old.drumEvents);
+  expect(bar.compEvents.map(rhythm)).toEqual(old.compEvents.map(rhythm));
+  const notes=bar.compEvents[0].notes;
+  const pcs=notes.map(n=>n%12);
+  expect(pcs).toEqual(expect.arrayContaining([[5,0],[11,5],[4,11],[4,11]][i%4]));
+  expect(pcs).not.toContain([2,7,0,0][i%4]);
+  expect(new Set(pcs).size).toBe(3);
+  expect(notes[0]).toBeGreaterThanOrEqual(52);
+  expect(notes[2]).toBeLessThanOrEqual(76);
+  for(const attack of bar.compEvents) expect(attack.notes).toEqual(notes);
+  if(i%4===1 || i%4===2){
+   const common=i%4===1 ? 5 : 11;
+   expect(notes.find(n=>n%12===common)).toBe(last.find(n=>n%12===common));
+   expect(Math.abs(notes[2]-last[2])).toBeLessThanOrEqual(2);
+  }
+  last=notes;
+ }
+ expect(()=>advanceRollingWaltz(score,advanceRollingWaltz(prior).checkpoint)).toThrow();
+});
+it('P17/P35 voices both sides of split changes, respects altered colors and resets after silence',()=>{
+ const source=structuredClone(cadence);
+ source.harmony.splice(0,1,
+  {...source.harmony[0],duration:[3,8],chord:{root:'C',quality:'7#9'}},
+  {...source.harmony[0],startOffset:[3,8],duration:[3,8],chord:{root:'F',quality:'7b9',bass:'A'}});
+ const score=createRollingWaltz(source,connected);
+ const bar=score.render(0);
+ expect(bar.compEvents.map(e=>e.absBeat)).toContain(1.5);
+ for(const e of bar.compEvents) expect(e.notes.map(n=>n%12).sort((a,b)=>a-b)).toEqual(e.absBeat<1.5?[3,4,10]:[3,6,9]);
+ expect(bar.bassEvents).toEqual(createRollingWaltz(source,comping).render(0).bassEvents);
+ const gap={...source,writtenHarmonyOnly:true,soloBreaks:[10,15.5],harmony:source.harmony.filter((_,i)=>i!==6)};
+ const shifted=structuredClone(gap);
+ shifted.harmony[1].chord.root='Db';
+ const a=createRollingWaltz(gap,connected), b=createRollingWaltz(shifted,connected);
+ for(const bar of [5,10]) expect(a.render(bar).compEvents).toHaveLength(0);
+ for(let i=6;i<48;i++) expect(a.render(i)).toEqual(b.render(i));
+ expect(a.render(15).compEvents.every(e=>e.absBeat+e.duration*96/60<=46.5)).toBe(true);
+});
+
+it('covers every chord quality in all keys and keeps long chords stable across bars',async()=>{
+ const {CHORD_DEFINITIONS}=await import('$lib/music/chords');
+ const {PITCH_CLASSES}=await import('$lib/types/music');
+ const {planWaltzVoicing}=await import('$lib/audio/backing-waltz-voicing');
+ for(const root of PITCH_CLASSES){
+  const harmony=Object.values(CHORD_DEFINITIONS).map(({quality},i)=>({
+   ...first,chord:{quality,root},startOffset:[i*6,4] as [number,number],duration:[6,4] as [number,number]
+  }));
+  const plan=planWaltzVoicing({...oneChord,harmony});
+  for(const [i,segment] of harmony.entries()){
+   const notes=plan[i*2][0].notes;
+   expect(plan[i*2+1][0].notes).toEqual(notes);
+   expect(new Set(notes).size).toBe(3);
+   expect(notes.every(n=>Number.isInteger(n) && n>=52 && n<=76)).toBe(true);
+   const intervals=notes.map(n=>(n-PITCH_CLASSES.indexOf(root))%12);
+   const definition=CHORD_DEFINITIONS[segment.chord.quality].intervals;
+   if(definition.length>3) {
+    expect(intervals).not.toContain(0);
+    expect(intervals).toContain(definition.includes(4)?4:definition[1]);
+    expect(intervals).toContain(definition.at(-1));
+   } else expect(intervals).toEqual(expect.arrayContaining(definition));
+  }
+ }
+});
