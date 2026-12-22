@@ -7260,3 +7260,23 @@ Andy: "Approve 0–3". Built in one sitting, natively, stage by stage.
 - **Final check, committed build.** Unit and integration: 694 files, 11,178 passed, 42 expected failures, none edited. Type check clean. Browser: 238 passed on three engines, speaker-room's real-time takes among them.
 - **Under load.** One WebKit run with other specs beside it: 399 ms (worker 281 read, 87 score). The worker had fallen behind and finished after the take. Other WebKit runs 126 and 134.
 - **Docs.** A second agent brought `documentation/` up to date and caught two of my comments: Chromium's rule written as Firefox's, and a "200–500 ms" left in the page.
+
+## 2026-12-21 — Release PR #333: run to merge. Dev was red, five review rounds, one spiral
+
+Andy: "Open release PR". Opened, fixed, reviewed and merged in one go.
+
+- **Docstring scan first.** 130 of 187 functions described. Wrote the other 57, most of them other sessions' code. 100% before the PR opened.
+- **Dev was red and nobody knew.** Dev builds only while a PR is open. The draft's first pipeline failed five browser tests on every attempt. All five pass on d7173596 and fail from 33b5cd75, another session's Studio Standard pass pushed that afternoon.
+- **One real fault in the five.** The mobile menu now closes on a press outside it. That fired for the tour's own buttons, so the Welcome tour could not point at the menu's links. Four were tests expecting "Take complete" on a report with nothing scored; 33b5cd75 renamed that "Session review". Two of those sat behind an earlier failure in a serial file and had never run.
+- **Sixth failure, WebKit only.** `route-data-leaving.spec.ts`: passed on pipeline 1617, failed on 1618, failed 2 of 2 in the sandbox. A probe that timestamped every request to the stub cloud showed it. The page is mounted before its outbox has drained. The test started its navigation in that half second, and WebKit reports each cancelled sync request as a page error. Test now waits for the cloud to go quiet (`watchCloudTraffic`). 15 of 15 on three engines.
+- **Review round 1 (seven findings).** The real one was mine: the worker chained its messages on one promise with no catch. One failed pitch-detector load ended the chain, and every later take of the visit waited thirty seconds for its live score. `createTakeQueue`. Also: Escape during a tour closed the menu and left the tour up; a held route-data read ignored its caller's abort; the lateness diagnostic counted nested callbacks twice.
+- **Rounds 2 to 4, all worker recovery.** A stalled worker is closed at the take's deadline. A worker that cannot load its detector at a take's end says `unusable` and is replaced, because a browser can keep a failed module load for the worker's life. A take still being played when its worker is lost goes to the new worker at its end.
+- **Round 5: declined.** Resubmitting takes that were already queued behind a failing one. That needs a copy of every take's samples on the page and a blame rule. Said so, and said it is my call and Andy may overrule.
+- **Also declined.** One take to a test in `tune-playback-cue.spec.ts` (the cross-page comparison needs both; reason now in the test). A heartbeat for a silently hung worker. A global console allowlist entry for a line the leaving test counts.
+- **Coverage.** Second review skipped six files "as similar". One full review on the quiet head read all 132 text files. It brought five findings, four of them fair.
+- **Two tests that could not fail.** CodeRabbit named the mutation for each. Pause test: remove the pass counter, old assertions still pass. Hold test: a reader that ignores `hold` passes. Both checked, both true, both fixed.
+- **Allowance.** Four reviews an hour. Hit the limit once, waited four minutes, asked again, pushed.
+- **Learnings saved under Andy's name:** six, all from my replies. Reported.
+- **Final head 8315bf53.** Carried `[full e2e]` on the last fix commit. 218 real-time tests green on 80 nodes, Chromium and WebKit. `test` and `e2e` green. Review complete, eight threads resolved, one finding withdrawn by the reviewer.
+- **Merged** 02:03 UTC on 2026-12-22 as cff80acf. No migrations. Main's pipeline green. Live at 02:19 UTC: `/api/health` names cff80acf, release 20261222-021723-cff80ac.
+- **Draft to merge: 3 h 15 min.** Most of it rounds 2 to 5.

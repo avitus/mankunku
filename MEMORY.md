@@ -893,3 +893,14 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Proof.** `tests/integration/replay-stream.test.ts` keeps the old one-piece replay and compares on all 83 recordings. `take-reader-core.test.ts` breaks the stream every way.
 - **Timing record.** `RecordingMetadata.scoreTiming`, shown on /diagnostics.
 - **Open, Andy's.** App's own decode numbers in every browser; levels from the final score; the two-beat grace; Lick Practice on the sample reading; splitting `note-segmenter.ts`.
+
+## Release PR #333: dev red from another session; take reader recovery; where to stop (2026-12-21)
+
+- **Dev had no pipeline.** Five Chromium tests failed on the draft's first run, all from 33b5cd75 (Studio Standard, another session). Attribution: run the failing spec files on the commit before and on the head, `--retries=0`.
+- **Tour vs mobile menu.** The menu's outside-press and Escape handlers leave a guided tour alone (`touring()` reads driver.js's `driver-active` body class; tour start buttons carry `data-tour-control`).
+- **Tune-practice report heading.** "Take complete" only once an opening was scored; else "Session review".
+- **`watchCloudTraffic(page).quiet()`** (stub-cloud.ts) before any test makes a signed-in document leave. `data-hydrated` comes before the outbox has drained; WebKit reports each cancelled sync request as a page error.
+- **Take reader, after review.** `createTakeQueue`: one failed message never stops the next. A reader that cannot be made costs the take its stream; a second failure at the take's end answers `unusable` and the page replaces the worker. A worker that passes a take's deadline is closed. A take still being played when its worker is lost is reopened in the new worker at its end. `onScore`/`onLive` answer whether the score was shown; `scoreTiming.shown` is null for a stale take.
+- **Declined, Andy may overrule.** Resubmitting takes already queued behind a failing one (needs a copy of each take's samples and a blame rule). A heartbeat for a silently hung worker.
+- **Reader.** `ReplayReader.consumed`: how far it has read; 0 while holding.
+- **CodeRabbit.** 4 reviews an hour. "Skipped as similar" on an incremental review is a coverage gap; one `full review` on a quiet head closed it (132 of 132). Its findings arrive in review BODIES as well as threads; the checker counts neither the Architecture finding nor the non-inline ones.
