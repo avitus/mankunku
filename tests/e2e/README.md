@@ -146,6 +146,12 @@ A new real-time test must call `requireRealtimeAudio`, or it runs on every push 
 
 A rolling take commits one bar at a time while it plays, and an export holds only the bars committed when it was clicked, often none past the sounding bar. A page reading taken after the download can be in a bar the export does not hold. To compare the page with an export, use `exportTakeOnClock` (`fixtures/musicality-listening.ts`): it reads the position row, the arc and the cards inside the export click's own task, ahead of the page's handler, and asserts that both describe one bar. `musicality-listening-lifecycle.spec.ts` read the page after the download instead. In the sandbox that read came 0.06–0.08 s behind the export and passed; on one slow node of 80 it failed all three attempts and held a deploy (main pipeline 1630, 2026-12-22 UTC). Held 0.8 s or more behind, it fails in the sandbox too.
 
+### A bar is read by the page, while it sounds
+
+A bar of a listening take lasts between one and three and a half seconds, and a test's question reaches the page when its round trips are done. A test that waits for bar N with `expect.poll` and then reads a card, marks the bar or exports acts on whichever bar the page has reached by then. The poll itself can answer up to a second into the bar, and it can step over a bar shorter than its interval. Where the bar must be exact, call `recordBars(page)` before playback starts. The page then logs what its three cards say in each bar, in the task that shows the bar. `barShown(page, N, timeout, { piano: ['…'] })` reads that log, so its answer is the same whether the test asks in time or late, and `clickAtBar(button, N)` has the page make a click itself in bar N. A take that has ended fails `barShown` at once, with the status the page shows. A wait for "bar N or later" needs none of this.
+
+Measured in the sandbox on 2026-12-22 with every answer about the sounding bar held back. Polling, 5 of 16 takes failed at 0.7 s and 11 of 16 at 1.4 s, some because the read landed in a later bar and some because the poll for exactly bar N stepped over it. Reading the log, 48 of 48 passed at the same delays. The log also pins a card's text to its bar: a card drawn one bar late used to pass, because the old read retried until the text appeared.
+
 ## Coverage
 
 The browser suite visits every page route. Vitest covers server-only routes such as the auth callback, logout and sitemap. Playwright also checks the running server’s health response at `/api/health`.

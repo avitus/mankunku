@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { WHEN_THE_SAINTS } from '../fixtures/tunes/when-the-saints';
-import { setup, exportTake, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, assertDecisionClock } from './fixtures/musicality-listening';
+import { setup, exportTake, assertCommittedPrefix, assertNoMicrophone, sourceStarts, assertDecisionClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 for (const style of ['swing', 'straight']) {
 	test(`${style} displaces the played piano cell within its solo phrase and preserves its review evidence`, async ({ page }) => {
@@ -13,9 +13,10 @@ for (const style of ['swing', 'straight']) {
 		await page.getByTestId('listening-key').selectOption('C');
 		await page.getByTestId('listening-style').selectOption(style);
 		await page.getByTestId('listening-tempo').fill('120');
+		await recordBars(page);
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
-		await expect.poll(() => soundingBar(page), { timeout: 65_000 }).toBe(24);
+		await barShown(page, 24, 65_000);
 		const source = await exportTake(page);
 		const sourceEvents = source.playback.generated!.compEvents.filter(event => Math.floor(event.absBeat / 4) === 24);
 		// Common tones can split one chord onset across two separately gated voices.
@@ -23,9 +24,8 @@ for (const style of ['swing', 'straight']) {
 		const statement = source.playback.generated!.ensembleDevelopment!.pianoMotifs!.find(motif => motif.barIndex === 24)!;
 		expect(statement).toMatchObject({ transform: 'statement', sourceFigureId: 'offbeat-hold' });
 		expect(statement.motifId).toBeTruthy();
-		await expect.poll(() => soundingBar(page), { timeout: 14_000 }).toBe(26);
+		await barShown(page, 26, 14_000, { piano: ['Shift the comping idea'] });
 		const piano = page.getByTestId('musician-piano');
-		await expect(piano).toContainText('Shift the comping idea');
 		await assertDecisionClock(page, 120);
 		const displaced = await exportTake(page);
 		assertCommittedPrefix(source.playback, displaced.playback);

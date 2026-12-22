@@ -9,7 +9,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { WHEN_THE_SAINTS } from '../fixtures/tunes/when-the-saints';
-import { setup, exportTake, causalProvenance, assertNoMicrophone, soundingBar, assertDecisionClock } from './fixtures/musicality-listening';
+import { setup, exportTake, causalProvenance, assertNoMicrophone, assertDecisionClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 // The returning-head and Bossa chord-target takes are in musicality-listening-returns.spec.ts.
 for (const style of ['swing', 'straight'] as const) {
@@ -22,13 +22,11 @@ for (const style of ['swing', 'straight'] as const) {
 		await page.getByTestId('listening-key').selectOption('G');
 		await page.getByTestId('listening-style').selectOption(style);
 		await page.getByTestId('listening-tempo').fill('140');
+		await recordBars(page);
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
-		await expect.poll(() => soundingBar(page), { timeout: 45_000 }).toBe(18);
-		const piano = page.getByTestId('musician-piano');
-		await expect(piano).toContainText('No new chord attack');
-		await expect(piano).toContainText('Comping decision: ensemble silence');
-		await expect(piano).not.toContainText('Leave a breath while the drum phrase returns');
+		const shown = await barShown(page, 18, 45_000, { piano: ['No new chord attack', 'Comping decision: ensemble silence'] });
+		expect(shown.piano).not.toContain('Leave a breath while the drum phrase returns');
 		await assertDecisionClock(page, 140);
 		const take = await exportTake(page);
 		causalProvenance(take.playback);

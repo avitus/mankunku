@@ -7,7 +7,7 @@
  * Keep each listening spec small enough to balance; add a new file rather than
  * growing one.
  */
-import type { Download, Page } from '@playwright/test';
+import type { Download, Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './test';
 import { seedOnboardedAnonymous } from './storage';
@@ -24,6 +24,19 @@ export interface ListeningEvidence {
 	marks: { barIndex: number; elapsedBeats: number; note: string }[];
 	decisions: MusicianDecisionCard[];
 	review?: { barIndex: number; decisions: MusicianDecisionCard[] };
+}
+
+/** What the three musician cards said in one page task while a bar was sounding, with runs of white space made one space. */
+export interface BarShown { bar: number; bass: string; piano: string; drums: string }
+
+/** The log `recordBars` keeps in the page, on `__listeningAudio`. */
+interface BarLog {
+	/** The take the log belongs to: the position row's start time. */
+	take?: string | null;
+	/** Bar → every different reading of the cards while that bar was sounding, oldest first. */
+	shown?: Record<number, BarShown[]>;
+	/** Bar → what to do in the first task that shows it sounding. */
+	atBar?: Record<number, () => void>;
 }
 
 /** What the listening page shows for its bar, with the live audio clock, read in one page task. */
@@ -214,6 +227,103 @@ export async function playToBar(page: Page, bar: number = 1): Promise<void> {
 	requireRealtimeAudio(page);
 	await page.getByTestId('listening-play').click();
 	await expect.poll(() => soundingBar(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(bar);
+}
+
+/**
+ * Starts a log, kept by the page, of what the three musician cards showed while
+ * each bar of a take was sounding. Call it before playback starts.
+ *
+ * A test that waits for bar N and then asks the page what its cards say is told
+ * about whichever bar the page has reached when the question arrives. The wait
+ * can answer up to a second into the bar, or step over a bar shorter than its
+ * interval, and each question after it is another round trip. On a slow CI
+ * node a read has come back from a later bar than the step before it (main
+ * pipeline 1630, job 6716, 2026-12-22 UTC). The page writes this log itself, in
+ * the task that sees the bar, so `barShown` reads bar N whenever the test gets
+ * to it and `clickAtBar` acts in bar N.
+ */
+export async function recordBars(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const state = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (state.shown) return;
+		state.shown = {};
+		state.atBar = {};
+		setInterval(() => {
+			const row = document.querySelector('[data-testid="listening-position"]');
+			// After a stop the row shows the bar under review, which is not sounding.
+			if (document.querySelector('[data-testid="listening-status"]')?.textContent !== 'Playing') return;
+			const value = row?.getAttribute('data-bar-index');
+			if (value === null || value === undefined || value === '') return;
+			const cards = ['bass', 'piano', 'drums'].map(name => document.querySelector(`[data-testid="musician-${name}"]`));
+			// The row and the cards are drawn from one snapshot. A task that finds them apart has no reading.
+			if (cards.some(card => card?.getAttribute('data-bar-index') !== value)) return;
+			const take = row!.getAttribute('data-start-audio-time');
+			if (take !== state.take) {
+				state.take = take;
+				state.shown = {};
+			}
+			const bar = Number(value);
+			const [bass, piano, drums] = cards.map(card => (card!.textContent ?? '').replace(/\s+/g, ' ').trim());
+			const readings = (state.shown![bar] ??= []);
+			const last = readings.at(-1);
+			if (!last) {
+				const act = state.atBar![bar];
+				delete state.atBar![bar];
+				act?.();
+			}
+			if (!last || last.bass !== bass || last.piano !== piano || last.drums !== drums) readings.push({ bar, bass, piano, drums });
+		}, 20);
+	});
+}
+
+/**
+ * What the cards said while `bar` was sounding, from the log `recordBars` keeps.
+ *
+ * It is the first reading of that bar in which each card holds every text
+ * `wanted` names for it (a card can gain a line part-way through its bar), and
+ * those texts are asserted. Once the bar has gone by without them it is the
+ * bar's last reading, so the failure shows what the card said. It answers as
+ * soon as the log can, and the same whether the test asks in time or late. A
+ * take that has ended will never reach the bar, so that fails at once with the
+ * status the page shows ("Unable to play" after a missed scheduling deadline).
+ */
+export async function barShown(page: Page, bar: number, timeout: number,
+	wanted: Partial<Record<'bass' | 'piano' | 'drums', string[]>> = {}): Promise<BarShown> {
+	const handle = await page.waitForFunction(([bar, wanted]) => {
+		const { shown } = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (!shown) throw new Error('recordBars(page) must run before playback starts');
+		const status = document.querySelector('[data-testid="listening-status"]')?.textContent ?? '';
+		const readings = shown[bar] ?? [];
+		const found = readings.find(reading => (['bass', 'piano', 'drums'] as const).every(card =>
+			(wanted[card] ?? []).every(text => reading[card].includes(text))));
+		if (found) return { reading: found, status };
+		const gone = Object.keys(shown).some(key => Number(key) > bar);
+		const ended = ['Stopped', 'Take complete', 'Unable to play'].includes(status);
+		return gone || ended ? { reading: readings.at(-1) ?? null, status } : null;
+	}, [bar, wanted] as const, { timeout, polling: 40 });
+	const { reading, status } = await handle.jsonValue() as { reading: BarShown | null; status: string };
+	expect(reading?.bar, `the page showed bar ${bar} while it sounded (its status now: "${status}")`).toBe(bar);
+	for (const card of ['bass', 'piano', 'drums'] as const) {
+		for (const text of wanted[card] ?? []) expect(reading![card], `${card} card in bar ${bar}`).toContain(text);
+	}
+	return reading!;
+}
+
+/**
+ * Has the page click `button` itself, in the first task in which it shows `bar`
+ * sounding. A click sent from the test lands when its round trips are done,
+ * which can be in a later bar; this one cannot. The trial click first makes
+ * every check a real click makes (visible, enabled, not covered). Needs
+ * `recordBars`, and a bar that has not sounded yet.
+ */
+export async function clickAtBar(button: Locator, bar: number): Promise<void> {
+	await button.click({ trial: true });
+	await button.evaluate((element, bar) => {
+		const state = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (!state.shown || !state.atBar) throw new Error('recordBars(page) must run before playback starts');
+		if (state.shown[bar]) throw new Error(`Bar ${bar} has already sounded`);
+		state.atBar[bar] = () => (element as HTMLElement).click();
+	}, bar);
 }
 
 /**

@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { WHEN_THE_SAINTS } from '../fixtures/tunes/when-the-saints';
-import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertActualFeedback, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock, exportTakeOnClock } from './fixtures/musicality-listening';
+import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertActualFeedback, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock, exportTakeOnClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 test('listens through a complete real tune and follows each chorus on the audio clock', async ({ page }) => {
 	test.setTimeout(90_000);
@@ -146,12 +146,13 @@ test('shows a real previous drum statement and the pianist breathing in the curr
 	await page.getByTestId('listening-tune').selectOption('ls-when-the-saints');
 	await page.getByTestId('listening-key').selectOption('F');
 	await page.getByTestId('listening-tempo').fill('160');
+	await recordBars(page);
 	await playToBar(page);
-	await expect.poll(() => soundingBar(page), { timeout: 50_000, intervals: [50] }).toBe(25);
-	await expect(page.getByTestId('musician-piano')).toContainText('Drum statement in bar 25:');
-	await expect(page.getByTestId('musician-piano')).toContainText('Scheduled result: no new chord attack');
-	const { playback } = await exportTake(page);
-	expect(playback.barIndex).toBe(25);
+	await barShown(page, 25, 50_000, { piano: ['Drum statement in bar 25:', 'Scheduled result: no new chord attack'] });
+	// The export is made when the test gets to it, in bar 25 or after: it names
+	// the bar the page showed inside its own click and holds bar 25 either way.
+	const { playback } = await exportTakeOnClock(page, 160);
+	expect(playback.barIndex).toBeGreaterThanOrEqual(25);
 	assertActualFeedback(playback);
 	expect(playback.generated!.ensembleDevelopment!.pianoFeedback![25]).toMatchObject({
 		barIndex: 25, action: 'yield', reason: 'drum_statement', source: { barIndex: 24 },
