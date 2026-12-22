@@ -919,6 +919,9 @@
 					// The instrument the take was read and scored as: settings can
 					// change while the replay runs.
 					instrumentId,
+					// The scale the take's notes are spelled by on /diagnostics:
+					// the take outlives the session row that also holds it.
+					scaleType: activeTonality.scaleType,
 					tempo: takeContext.tempo,
 					key: phrase.key,
 					swing: takeContext.swing,

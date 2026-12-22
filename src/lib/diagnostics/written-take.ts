@@ -12,6 +12,8 @@ import {
 	spellingContextAt
 } from '$lib/music/notation';
 import { concertKeyToWritten, concertToWritten, transposePitchClass } from '$lib/music/transposition';
+import type { RecordingMetadata } from '$lib/persistence/audio-store';
+import type { ScaleType } from '$lib/tonality/tonality';
 import type { InstrumentConfig } from '$lib/types/instruments';
 import {
 	PITCH_CLASSES,
@@ -56,6 +58,20 @@ function parseLoggedChord(text: string): { root: PitchClass; quality: ChordQuali
 	const definition = Object.values(CHORD_DEFINITIONS).find((d: ChordDefinition): boolean => d.symbol === match[2]);
 	if (!PITCH_CLASSES.includes(root) || !definition) return null;
 	return { root, quality: definition.quality, suffix: match[2] };
+}
+
+/**
+ * The scale a saved take was played in: the one saved with the take, else the
+ * one its session row holds. A take outlives its session row (300 takes are
+ * kept, 100 sessions), so the row alone left an older take with no scale and
+ * its notes spelled by the key's default. Takes saved before 2026-12-22 carry
+ * none and have only the row.
+ */
+export function recordingScaleType(
+	metadata: Pick<RecordingMetadata, 'scaleType'> | null | undefined,
+	session: { scaleType?: ScaleType } | null | undefined
+): ScaleType | undefined {
+	return metadata?.scaleType ?? session?.scaleType;
 }
 
 /** A saved take's key, notes and backing chords in the written pitch of `instrument`. */

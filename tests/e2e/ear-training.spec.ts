@@ -287,7 +287,7 @@ test.describe('ear-training: saved take', () => {
 				});
 				try {
 					const rows = await new Promise<
-						Array<{ metadata: { source?: string; scoreSource?: string; captureTiming?: unknown; scoreTiming?: unknown } | null }>
+						Array<{ metadata: { source?: string; scoreSource?: string; scaleType?: string; captureTiming?: unknown; scoreTiming?: unknown } | null }>
 					>((resolve, reject) => {
 						const req = db.transaction('recordings', 'readonly').objectStore('recordings').getAll();
 						req.onsuccess = () => resolve(req.result);
@@ -295,7 +295,7 @@ test.describe('ear-training: saved take', () => {
 					});
 					const take = rows.find((r) => r.metadata?.source === 'ear-training' && r.metadata.scoreSource === 'replay');
 					return take
-						? { capture: take.metadata?.captureTiming ?? 'missing', score: take.metadata?.scoreTiming ?? 'missing' }
+						? { capture: take.metadata?.captureTiming ?? 'missing', score: take.metadata?.scoreTiming ?? 'missing', scale: take.metadata?.scaleType ?? 'missing' }
 						: null;
 				} finally {
 					db.close();
@@ -305,6 +305,14 @@ test.describe('ear-training: saved take', () => {
 		await expect.poll(readTiming, { timeout: 45_000 }).not.toBeNull();
 		expect(workerUrls).toContainEqual(expect.stringContaining('/take-reader-worker'));
 		const saved = (await readTiming())!;
+		// The take carries the scale it was played in, the one its session row
+		// names: /diagnostics spells its notes by it, and the take outlives the
+		// row. (Not the scale the seeded override asks for: a new player has not
+		// unlocked that one, and the page plays the one it falls back to.)
+		const sessionScale = await page.evaluate((): string | undefined =>
+			(JSON.parse(localStorage.getItem('mankunku:progress') ?? '{}').sessions ?? [])[0]?.scaleType);
+		expect(sessionScale).toBeTruthy();
+		expect(saved.scale).toBe(sessionScale);
 		const t = saved.capture as {
 			version: number;
 			arm: {

@@ -7,7 +7,7 @@
 	import { getBackingTrackLog } from '$lib/audio/backing-track';
 	import { describeScoreTiming } from '$lib/audio/score-timing';
 	import type { BackingTrackLog } from '$lib/audio/backing-track';
-	import { writtenTake, type WrittenTake } from '$lib/diagnostics/written-take';
+	import { recordingScaleType, writtenTake, type WrittenTake } from '$lib/diagnostics/written-take';
 	import type { InstrumentConfig } from '$lib/types/instruments';
 	import { getBaseLickFromId, transposeLick } from '$lib/phrases/library-loader';
 	import { progress } from '$lib/state/progress.svelte';
@@ -304,13 +304,14 @@
 	function writtenRecording(rec: RecordingSummary): WrittenTake {
 		const md = rec.metadata;
 		const lick = md ? getBaseLickFromId(md.phraseId) : null;
-		const scaleType = progress.sessions.find((s) => s.id === rec.sessionId)?.scaleType;
+		const scaleType = recordingScaleType(md, progress.sessions.find((s) => s.id === rec.sessionId));
 		return writtenTake(
 			{
 				key: md?.key,
 				lick,
 				// Ear Training may move a lick by its mode, so its own chords could be
-				// the wrong frame there; the session's scale is the right one.
+				// the wrong frame there; the session's scale is the right one. It is
+				// saved with the take, which outlives its session row.
 				harmony:
 					lick && md?.source === 'lick-practice'
 						? transposeLick(lick, md.key as PitchClass).harmony

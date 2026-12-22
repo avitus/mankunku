@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { writtenTake } from '$lib/diagnostics/written-take';
+import { recordingScaleType, writtenTake } from '$lib/diagnostics/written-take';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import type { Phrase } from '$lib/types/music';
 
@@ -55,6 +55,37 @@ describe('a saved take as its instrument reads it', () => {
 		expect(take.key).toBeNull();
 		expect(take.note(56)).toBe('Bb4');
 	});
+});
+
+// The store keeps 300 takes and progress keeps 100 sessions, so a take outlives
+// the session row that named its scale. Read from the row alone, an older
+// tenor take in concert Bb blues lost its scale and its b7 changed spelling.
+describe('the scale a saved take is spelled by', () => {
+	it('is the one saved with the take, whether or not its session row is still kept', () => {
+		expect(recordingScaleType({ scaleType: 'blues' }, undefined)).toBe('blues');
+		expect(recordingScaleType({ scaleType: 'blues' }, { scaleType: 'major' })).toBe('blues');
+	});
+
+	it('is the session row\'s for a take saved before the scale was stored with it', () => {
+		expect(recordingScaleType({}, { scaleType: 'dorian' })).toBe('dorian');
+		expect(recordingScaleType(null, { scaleType: 'dorian' })).toBe('dorian');
+	});
+
+	it('is unknown with neither, and the key alone then spells the note', () => {
+		expect(recordingScaleType({}, undefined)).toBeUndefined();
+		expect(recordingScaleType(undefined, null)).toBeUndefined();
+		// What the pruned take showed, beside what it shows with its scale.
+		expect(writtenTake({ key: 'Bb' }, tenor).note(56)).toBe('A#4');
+		expect(writtenTake({ key: 'Bb', scaleId: 'blues.minor' }, tenor).note(56)).toBe('Bb4');
+	});
+});
+
+it('/diagnostics spells a take by the scale saved with it before it asks the session row', () => {
+	const page = readFileSync('src/routes/diagnostics/+page.svelte', 'utf8');
+	expect(page).toContain('recordingScaleType(md, progress.sessions.find(');
+	expect(page).not.toMatch(/progress\.sessions\.find\([^)]*\)\)?\?\.scaleType/);
+	const earTraining = readFileSync('src/routes/ear-training/+page.svelte', 'utf8');
+	expect(earTraining).toMatch(/source: 'ear-training',[\s\S]{0,400}scaleType: activeTonality\.scaleType/);
 });
 
 it('/diagnostics names no pitch, key or chord except through the written take', () => {
