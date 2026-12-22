@@ -86,7 +86,7 @@ for (const practice of [false]) {
 			}
 			await page.screenshot({ path: info.outputPath('closing.png'), fullPage: true });
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-			if (practice) await expect(page.getByRole('heading', { name: 'Take complete' })).toBeVisible({ timeout: 15_000 });
+			if (practice) await expect(page.getByRole('heading', { name: /^(Take complete|Session review) — / })).toBeVisible({ timeout: 15_000 });
 			else await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
 		});
 	}

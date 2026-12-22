@@ -24,6 +24,19 @@ export interface BackingScheduleNote {
 	source: 'bass' | 'comp';
 }
 
+/**
+ * A schedule as plain data: everything `activeMidiAt` and `bleedEventsIn`
+ * read. It can cross to a worker, where `scheduleFromData` makes the same
+ * schedule of it.
+ */
+export interface BackingScheduleData {
+	notes: BackingScheduleNote[];
+	transientOnsets: number[];
+	loopSeconds: number | null;
+	/** Transport seconds at which the (looped) material starts. */
+	offsetSeconds: number;
+}
+
 export interface BackingTrackSchedule {
 	notes: BackingScheduleNote[];
 	/** Return MIDI numbers active at the given Transport time (within tolerance). */
@@ -36,6 +49,8 @@ export interface BackingTrackSchedule {
 	transientOnsets: number[];
 	/** Loop period in seconds when the parts loop, else null. */
 	loopSeconds: number | null;
+	/** The schedule as plain data, for `scheduleFromData` on the other side of a worker. */
+	data: BackingScheduleData;
 	/**
 	 * Backing transient onsets inside a recording window, recording-relative
 	 * seconds, loop-aware, with the same 250 ms pre-recording lookback the
@@ -130,6 +145,17 @@ export function buildSchedule(
 		if (last === undefined || t - last > ONSET_DEDUPE_SECONDS) transientOnsets.push(t);
 	}
 
+	return scheduleFromData({ notes, transientOnsets, loopSeconds, offsetSeconds });
+}
+
+/**
+ * The schedule a set of data describes. `buildSchedule` ends here, and so
+ * does a worker that was sent `BackingTrackSchedule.data`: one function, so
+ * both sides answer with the same arithmetic.
+ */
+export function scheduleFromData(data: BackingScheduleData): BackingTrackSchedule {
+	const { notes, transientOnsets, loopSeconds, offsetSeconds } = data;
+
 	/**
 	 * Map an absolute Transport time onto the first generated pass. Times
 	 * before the loop body started (count-in) pass through unchanged.
@@ -143,6 +169,7 @@ export function buildSchedule(
 		notes,
 		transientOnsets,
 		loopSeconds,
+		data,
 		activeMidiAt(transportSeconds: number, tolerance: number = 0.15): number[] {
 			const wrapped = wrapToFirstPass(transportSeconds);
 			// Loop-seam handling is symmetric: a query near the start of a pass

@@ -12,14 +12,37 @@ export async function prepareScoringCapture(context: AudioContext, signal?: Abor
 	contexts.set(context, native);
 }
 
+/** The microphone capture of one take. */
+export interface ScoringAudio {
+	/** The capture as a 16-bit WAV: what is saved. */
+	blob: Blob;
+	/** The capture's own samples, before the WAV rounded them. */
+	samples: Float32Array;
+	sampleRate: number;
+}
+
 export interface ScoringCapture {
 	start(contextTime: number): void;
-	stop(contextTime: number): Promise<Blob | null>;
+	stop(contextTime: number): Promise<ScoringAudio | null>;
 	dispose(): void;
 }
 
-/** Capture unity-gain mic PCM only; failure leaves the live mic score intact. */
-export function createScoringCapture(source: MediaStreamAudioSourceNode, context: AudioContext): ScoringCapture | null {
+/** Samples in each chunk a capture posts while it runs, when a caller asks for chunks: 46 ms at 44.1 kHz. */
+export const SCORING_CHUNK_SAMPLES = 2048;
+
+/**
+ * Capture unity-gain mic PCM only; failure leaves the live mic score intact.
+ *
+ * With `onChunk` the capture also hands on its samples while it runs, in
+ * chunks of `SCORING_CHUNK_SAMPLES` with each chunk's place in the
+ * recording, until `stop` is called. They are a copy for a reader that
+ * follows the take; the recording `stop` resolves with is the capture.
+ */
+export function createScoringCapture(
+	source: MediaStreamAudioSourceNode,
+	context: AudioContext,
+	onChunk?: (chunk: Float32Array, offset: number) => void
+): ScoringCapture | null {
 	const native = contexts.get(context);
 	if (!native) return null;
 	const mic = nativeMicrophoneInput(native, source);
@@ -35,25 +58,40 @@ export function createScoringCapture(source: MediaStreamAudioSourceNode, context
 	}
 	let disposed = false;
 	let failed = false;
-	let finish: ((blob: Blob | null) => void) | undefined;
-	let pending: Promise<Blob | null> | undefined;
+	let finish: ((audio: ScoringAudio | null) => void) | undefined;
+	let pending: Promise<ScoringAudio | null> | undefined;
 	node.onprocessorerror = () => { failed = true; finish?.(null); };
 	node.port.onmessage = ({ data }) => {
+		// A chunk is not the capture's answer, and none is wanted once it has been told to stop.
+		if (data.chunk) {
+			if (!pending && !disposed) onChunk?.(data.chunk, data.offset);
+			return;
+		}
 		if (data.failed) { failed = true; finish?.(null); return; }
 		try {
-			finish?.(data.samples?.length ? new Blob([encodeWavMono16(data.samples, native.sampleRate)], { type: 'audio/wav' }) : null);
+			finish?.(data.samples?.length
+				? { blob: new Blob([encodeWavMono16(data.samples, native.sampleRate)], { type: 'audio/wav' }), samples: data.samples, sampleRate: native.sampleRate }
+				: null);
 		} catch { failed = true; finish?.(null); }
 	};
 	return {
+		/** Tell the worklet which frame is the recording's first, and whether to post chunks as it goes. */
 		start(contextTime) {
-			if (!disposed) node.port.postMessage({ type: 'start', frame: Math.round(contextTime * native.sampleRate) });
+			if (!disposed) {
+				node.port.postMessage({
+					type: 'start',
+					frame: Math.round(contextTime * native.sampleRate),
+					...(onChunk ? { chunk: SCORING_CHUNK_SAMPLES } : {})
+				});
+			}
 		},
+		/** Tell the worklet which frame ends the recording and wait up to a second for it; null if it never answers. */
 		stop(contextTime) {
 			if (pending) return pending;
 			if (disposed || failed) return Promise.resolve(null);
 			pending = new Promise(resolve => {
 				const timeout = setTimeout(() => finish?.(null), 1000);
-				finish = blob => { clearTimeout(timeout); finish = undefined; resolve(blob); };
+				finish = audio => { clearTimeout(timeout); finish = undefined; resolve(audio); };
 				node.port.postMessage({ type: 'stop', frame: Math.round(contextTime * native.sampleRate) });
 			});
 			return pending;

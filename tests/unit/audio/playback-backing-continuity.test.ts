@@ -59,7 +59,11 @@ const options: PlaybackOptions = {
 };
 
 /** Compare a retry's band against the same vamp left running without a handoff. */
-async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', arrangement: 'coordinated' = 'coordinated') {
+async function runSession(
+	continuation: 'none' | 'retry' | 'stop' | 'disabled', arrangement: 'coordinated' = 'coordinated',
+	/** When the retry is queued, and how long after the scheduler's last pass (a browser runs one every 25 ms). */
+	handoff: { at: number; sincePass: number } = { at: 3.3, sincePass: 0 }
+) {
 	const sessionOptions = { ...options };
 	const nextOptions = { ...sessionOptions, backingPerformanceSeed: undefined };
 	const h = await createHeadlessTransport({ sampleRate: 48000, bpm: 120, startQuantum: 1 });
@@ -73,8 +77,9 @@ async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', 
 		const first = playback.playPhrase(phrase, sessionOptions, true, { resolveAtMelodyEnd: true, onStarted: started });
 		await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
 		hits.length = 0;
-		h.run(3.3); // Call has ended; band is still playing during the response.
+		h.run(handoff.at); // Call has ended; band is still playing during the response.
 		await first;
+		if (handoff.sincePass > 0) h.idle(handoff.sincePass);
 		let next: Promise<void> | undefined;
 		if (continuation !== 'none') {
 			started.mockClear();
@@ -85,7 +90,7 @@ async function runSession(continuation: 'none' | 'retry' | 'stop' | 'disabled', 
 		}
 		const beforeStop = hits.length;
 		if (continuation === 'stop') await playback.stopPlayback();
-		h.run(4);
+		h.run(4 + 3.3 - handoff.at - handoff.sincePass);
 		await next;
 		if (continuation === 'retry') {
 			// A later retry also reclaims the first outgoing band. It must not
@@ -205,6 +210,27 @@ describe('ear-training backing continuity', () => {
 		const retry = await runSession('retry', arrangement);
 		expect(uninterrupted.band.length).toBeGreaterThan(30);
 		expect(retry.band).toEqual(uninterrupted.band);
+	});
+
+	// 2026-12-21, "a stutter in the count-in, between 3 and 4": the retry is
+	// queued from a timer, some milliseconds after the scheduler last ran, and
+	// the outgoing band was ended with Tone's `Part.stop(barLine)`. Tone then
+	// rebuilds every looping hit from the transport's position NOW, so a hit
+	// due between the scheduler's last pass and now was never played. The
+	// other retry test queues on a scheduler pass and could not see it.
+	it('keeps the hit that is due between the scheduler\'s last pass and the moment a retry is queued', async () => {
+		const uninterrupted = await runSession('none');
+		// Every instant the outgoing band sounds from the call's handoff (3.1 s)
+		// to its bar line (4.1 s). Queue the retry 12 ms after a pass that
+		// stopped 4 ms short of each: the scheduler works 0.1 s ahead of the
+		// audio clock. A retry queued within a beat of the bar line takes the
+		// bar after it, and the vamp must be whole then too.
+		const instants = [...new Set(uninterrupted.band.map(hit => hit.time))].filter(time => time > 3.12 && time < 4.05);
+		expect(instants.length).toBeGreaterThanOrEqual(2);
+		for (const instant of instants) {
+			const retry = await runSession('retry', 'coordinated', { at: instant - 0.1 - 0.004, sincePass: 0.012 });
+			expect(retry.band, `the retry queued across the hit at ${instant} s`).toEqual(uninterrupted.band);
+		}
 	});
 
 	it('stops both the outgoing vamp and the queued band when stopped before the downbeat', async () => {

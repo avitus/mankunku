@@ -23,8 +23,11 @@
  */
 
 :root {
-	/* Display serif as a token so component-scoped CSS (the Knob readout)
-	   can reach it — `.font-display` below reads the same value. */
+	/* Studio Standard 1.12 — responsive display roles. */
+	--type-page: clamp(36px, 4vw, 48px);
+	--type-editor: clamp(24px, 2.5vw, 28px);
+	--type-report: clamp(30px, 4vw, 40px);
+	--type-playing: clamp(22px, 2.5vw, 28px);
 	--font-display: Fraunces, ui-serif, Georgia, 'Times New Roman', serif;
 
 	--color-bg: #0f172a;
@@ -225,6 +228,7 @@
 	--color-bg-secondary: #e2e8f0;
 	--color-bg-tertiary: #cbd5e1;
 	--color-text: #0f172a;
+	--chord-ink: var(--color-text);
 	--color-text-secondary: #475569;
 	--color-practice-divider: #8391a3;
 	/* Ear Training (default) — deeper teal for contrast on light backgrounds */
@@ -434,6 +438,7 @@ html {
    the music glyphs (Δ ♭ ♯) Fraunces lacks. Chosen from the chord-font
    showcase 2026-08-26; chord weight rides with it (Edwin at 500 → Roman). */
 :root {
+	--chord-ink: #f5f1e8;
 	--chord-font: Fraunces, Edwin, ui-serif, Georgia, serif;
 	--chord-font-weight: 500;
 }
@@ -806,6 +811,13 @@ html {
 	max-width: 1440px;
 	padding: 40px;
 }
+.main-nav:has(+ main .focused-playback) {
+	display: none;
+}
+:root:not(.light) .main-nav {
+	--color-text: #f5f1e8;
+	--color-text-secondary: #a3aebc;
+}
 .studio-page-heading {
 	display: flex;
 	align-items: center;
@@ -814,7 +826,8 @@ html {
 	margin-bottom: 36px;
 }
 .studio-page-heading h1 {
-	font: 500 48px/1.1 var(--font-display);
+	font: 500 var(--type-page)/1.1 var(--font-display);
+	overflow-wrap: anywhere;
 	letter-spacing: -0.04em;
 	margin: 14px 0;
 }
@@ -1037,9 +1050,6 @@ html {
 	}
 	.studio-page-heading {
 		margin-bottom: 26px;
-	}
-	.studio-page-heading h1 {
-		font-size: 38px;
 	}
 	.studio-heading-plate {
 		display: none;

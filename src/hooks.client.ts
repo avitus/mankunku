@@ -9,11 +9,12 @@ import {
   shouldAttemptNavRecovery,
   pendingNavTarget
 } from '$lib/util/stale-chunk';
-import { isEmptyErrorEvent, isLocalHostname } from '$lib/util/sentry-filters';
+import { IGNORED_ERROR_PATTERNS, isEmptyErrorEvent, isLocalHostname } from '$lib/util/sentry-filters';
 import { TRACES_SAMPLE_RATE } from '$lib/util/sentry-sampling';
 import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
 import { SENTRY_DSN } from '$lib/util/sentry-dsn';
 import { withRouteDataRetry } from '$lib/util/route-data-fetch';
+import { createLeaveWatch, watchForLeaving, type NavigationSource } from '$lib/util/document-leaving';
 import { serverReachable } from '$lib/util/server-reachable';
 import { documentSettled } from '$lib/util/document-settled';
 import { readAuthVerdict } from '$lib/persistence/auth-verdict';
@@ -68,11 +69,8 @@ function startSentry(): void {
     // load is in flight (Firefox is loud about this); not actionable. See
     // Sentry MANKUNKU-8 and MANKUNKU-M.
     ignoreErrors: [
-      // Browsers fire AbortError on media elements when the src changes mid-load
-      // or the user navigates away. Surfaces as an unhandled rejection in
-      // Firefox; harmless. Keep filtering across all environments.
-      /The fetching process for the media resource was aborted/i,
-      /AbortError: .*aborted by the user agent/i,
+      // Dropped in every environment: see IGNORED_ERROR_PATTERNS.
+      ...IGNORED_ERROR_PATTERNS,
       ...(SENTRY_ENVIRONMENT === 'development'
         ? [
             /error loading dynamically imported module/i,
@@ -268,5 +266,9 @@ export const init: ClientInit = async () => {
   // Pending until the reload replaces this realm; resolves only if it failed.
   if (reloading) await reloading;
   startSentry();
-  window.fetch = withRouteDataRetry(window.fetch.bind(window), location.origin);
+  // Route data cancelled by this document starting to leave is held, not
+  // reported as a failed load: see $lib/util/document-leaving.
+  const leave = createLeaveWatch();
+  watchForLeaving(leave, window, (window as unknown as { navigation?: NavigationSource }).navigation);
+  window.fetch = withRouteDataRetry(window.fetch.bind(window), location.origin, leave.stayed);
 };

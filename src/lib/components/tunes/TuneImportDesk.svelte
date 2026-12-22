@@ -167,7 +167,7 @@
 					{#if kind === 'musescore' && declaredTransposition !== 0 && sheets.length}<p class="ti-extraction"><TuneSourceIcon name="check" size={16} />Transposing part converted to concert pitch.</p>{/if}
 					<ImportResultList {sheets} {warnings} onreview={review} onadd={add} searchable={kind === 'ireal'} />
 					{#if kind === 'musescore' && sheets[0]}
-						<div class="ti-score-heading"><span>Score preview · {getInstrument().name}</span><button class="ti-text-button" aria-pressed={showKeyCenters} onclick={() => showKeyCenters = saveTuneDisplay('key-centers', !showKeyCenters)}>Show Key Centers</button></div>
+						<div class="ti-score-heading"><span>Score preview · {getInstrument().name}</span><button class="ti-text-button" aria-pressed={showKeyCenters} onclick={() => showKeyCenters = saveTuneDisplay('key-centers', !showKeyCenters)}>Show key centers</button></div>
 						<!-- Keyboard focus lets players pan a dense score without a pointer. -->
 						{#if showKeyCenters && keyCenters}<KeyCenterLegend display={keyCenters} />{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->

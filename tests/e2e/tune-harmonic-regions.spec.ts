@@ -60,7 +60,7 @@ test('Start carries the same major-region suggestion onto the playing chart', as
 	await expect(page.locator('[data-testid="tune-chord-chart"] [data-marker-id]')
 		.filter({ hasText: 'My Major Region Line · G' }).first()).toBeAttached({ timeout: 15_000 });
 	await page.getByRole('button', { name: 'Stop', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Take complete' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /^(Take complete|Session review) — / })).toBeVisible();
 });
 
 test('phrase support ranks the opening suggestion while setup retains both fitting licks', async ({ page, browserName }) => {
@@ -93,5 +93,5 @@ test('phrase support ranks the opening suggestion while setup retains both fitti
 	await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible({ timeout: 45_000 });
 	await expect(page.locator('[data-testid="tune-chord-chart"] [data-marker-id]').first()).toContainText('Z Target Line · G');
 	await page.getByRole('button', { name: 'Stop', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Take complete' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /^(Take complete|Session review) — / })).toBeVisible();
 });

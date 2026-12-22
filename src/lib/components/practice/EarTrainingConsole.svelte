@@ -196,7 +196,7 @@
 		align-items: center;
 		gap: 1.25cqw;
 		max-width: 54cqw;
-		font: 500 max(12px, 3.8cqw)/1.3 Arial, sans-serif;
+		font: 500 max(12px, 3.8cqw)/1.3 system-ui, sans-serif;
 		text-wrap: balance;
 	}
 	.promotion svg { width: 4.7cqw; flex: none; }
@@ -229,7 +229,7 @@
 		.scale { flex: 1; }
 		.scale h2 { font-size: 20px; }
 		.session-time { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border-top: 1px solid var(--studio-border); padding-top: 10px; }
-		.session-time [role='timer'] { font: 14px Arial, Helvetica, sans-serif; margin: 0; }
+		.session-time [role='timer'] { font: 14px system-ui, sans-serif; margin: 0; }
 		.status-strip { position: static; width: fit-content; margin: 12px 0 4px; }
 		.mic-caption { position: static; max-width: none; margin: 0 0 12px; }
 		.mic-caption :global(.caption) { justify-content: flex-start !important; text-align: start !important; }

@@ -86,7 +86,9 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.locator('.tcc-bar.active')).toHaveCount(1);
 
 		await page.getByRole('button', { name: /^stop$/i }).click();
-		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({
+		// Which heading the report carries depends on whether an opening had closed before Stop
+		// ("Take complete") or none had ("Session review"); either way the report is up.
+		await expect(page.getByRole('heading', { name: /take complete|session review/i })).toBeVisible({
 			timeout: 10_000
 		});
 	});
@@ -117,7 +119,7 @@ test(`key centers follow the solo and respect the setup switch: ${style}, ${show
 
 	await setTempoMax(page);
 	await startPracticeSession(page);
-	await expect(page.getByText(/melody once\s+through/i)).toBeVisible();
+	await expect(page.getByText(/Head · (Bar|Pickup)/)).toBeVisible();
 	const legend = page.getByRole('list', { name: 'Key center legend', exact: true });
 	await expect(legend).toBeHidden();
 	await expect(page.locator('.following .abcjs-staff')).toHaveCount(3);

@@ -29,6 +29,41 @@ for (const level of [0, 1]) test(`ear-training: Altered at level ${level} respec
 	}
 });
 
+test('ear-training: restarting changes the opening lick, including after reload', async ({ page, browserName }) => {
+	test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+		'Headless Linux Firefox needs an audio output device to start practice');
+	test.setTimeout(60_000);
+	await seedStorage(page, {
+		settings: { ...SETTINGS_ONBOARDED, backingTrackEnabled: true, tonalityOverride: { key: 'C', scaleType: 'major-pentatonic' } },
+		'tour-state': TOUR_DISMISSED
+	});
+	await installAudioMock(page);
+	await stubCdnInstrumentSamples(page);
+	await page.goto('/ear-training', { waitUntil: 'networkidle' });
+
+	/** Read what the band was actually scheduled to play, before any scoring or level change. */
+	const log = (): Promise<{ phraseId: string }[]> => page.evaluate((): { phraseId: string }[] =>
+		JSON.parse(sessionStorage.getItem('backing-track-log') ?? '[]'));
+	/**
+	 * Start practice, wait for the band's log to gain an entry, pause, and
+	 * return the phrase id of the newest entry (the log is newest first).
+	 */
+	const startAndPause = async (): Promise<string> => {
+		const count = (await log()).length;
+		await page.getByRole('button', { name: 'Start practice' }).click();
+		await expect.poll(async () => (await log()).length, { timeout: 20_000 }).toBeGreaterThan(count);
+		const { phraseId } = (await log())[0];
+		await page.getByRole('button', { name: 'Pause practice' }).click();
+		await expect(page.getByRole('button', { name: 'Start practice' })).toBeEnabled();
+		return phraseId;
+	};
+	const first = await startAndPause();
+	const second = await startAndPause();
+	expect(second).not.toBe(first);
+	await page.reload({ waitUntil: 'networkidle' });
+	expect(await startAndPause()).not.toBe(second);
+});
+
 /**
  * Regression: clicking the start button twice in quick succession used to
  * start two simultaneous practice sessions because handlePlay() awaits
@@ -237,7 +272,7 @@ test.describe('ear-training: saved take', () => {
 		await page.goto('/ear-training', { waitUntil: 'networkidle' });
 		await page.locator('[data-tour="play-button"]').click();
 
-		/** The capture timing of the first saved ear-training take, or null while there is none. */
+		/** The capture timing and the time-to-score record of the first saved ear-training take, or null while there is none. */
 		const readTiming = () =>
 			page.evaluate(async () => {
 				const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -252,22 +287,25 @@ test.describe('ear-training: saved take', () => {
 				});
 				try {
 					const rows = await new Promise<
-						Array<{ metadata: { source?: string; scoreSource?: string; captureTiming?: unknown } | null }>
+						Array<{ metadata: { source?: string; scoreSource?: string; captureTiming?: unknown; scoreTiming?: unknown } | null }>
 					>((resolve, reject) => {
 						const req = db.transaction('recordings', 'readonly').objectStore('recordings').getAll();
 						req.onsuccess = () => resolve(req.result);
 						req.onerror = () => reject(req.error);
 					});
 					const take = rows.find((r) => r.metadata?.source === 'ear-training' && r.metadata.scoreSource === 'replay');
-					return take ? (take.metadata?.captureTiming ?? 'missing') : null;
+					return take
+						? { capture: take.metadata?.captureTiming ?? 'missing', score: take.metadata?.scoreTiming ?? 'missing' }
+						: null;
 				} finally {
 					db.close();
 				}
 			});
 
 		await expect.poll(readTiming, { timeout: 45_000 }).not.toBeNull();
-		expect(workerUrls).toContainEqual(expect.stringContaining('/replay-take-worker'));
-		const t = (await readTiming()) as {
+		expect(workerUrls).toContainEqual(expect.stringContaining('/take-reader-worker'));
+		const saved = (await readTiming())!;
+		const t = saved.capture as {
 			version: number;
 			arm: {
 				transportSeconds: number;
@@ -290,6 +328,41 @@ test.describe('ear-training: saved take', () => {
 		// detector read it.
 		expect(t.liveReadings.length).toBeGreaterThan(0);
 		expect(t.liveOnsets.length).toBeGreaterThan(1);
+
+		// The take's time to score (score-timing.ts): the replay's score was the
+		// one shown, each step it passed is stamped, and this engine's decode
+		// of a capture WAV was learned (wav-decode.spec.ts holds which engine
+		// gives what). The worker followed the take while it was played and
+		// found its streamed samples to be the capture's whole recording
+		// (`streamed`), so only the tail was left to read when the take ended.
+		// Before 2026-12-21 the score came 1.5 s after the take here. The
+		// bound is generous on purpose: it is there to catch a wait put back
+		// in the path, not to measure the sandbox.
+		const timing = saved.score as {
+			shown: string;
+			livePass: number;
+			recordersStopped: number;
+			analysisStarted: number;
+			analysisDone: number;
+			scoreShown: number;
+			liveFrames: number;
+			liveSeconds: number;
+			browserDecode: string | null;
+			streamed: boolean | null;
+			worker: { read: number; score: number };
+		};
+		expect(timing).not.toBe('missing');
+		expect(timing.shown).toBe('replay');
+		expect(timing.livePass).toBeGreaterThanOrEqual(0);
+		expect(timing.analysisDone).toBeGreaterThanOrEqual(timing.analysisStarted);
+		expect(timing.scoreShown).toBeGreaterThanOrEqual(timing.analysisDone);
+		expect(timing.scoreShown).toBeLessThan(3000);
+		expect(timing.streamed).toBe(true);
+		expect(timing.worker.read).toBeGreaterThanOrEqual(0);
+		expect(timing.liveFrames).toBeGreaterThan(0);
+		expect(timing.liveSeconds).toBeGreaterThan(0);
+		expect(['exact', 'mapped']).toContain(timing.browserDecode);
+		console.log(`[time to score] ${browserName}: ${JSON.stringify(timing)}`);
 
 		// A real take supplies the redesigned score and paused quote; no demo data.
 		const quote = page.getByTestId('practice-quote');

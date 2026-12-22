@@ -84,7 +84,7 @@
 		margin-bottom: 30px;
 	}
 	.scale-page-header h1 {
-		font: 500 46px/1.15 var(--font-display);
+		font: 500 var(--type-page)/1.15 var(--font-display);
 		letter-spacing: -.04em;
 		margin: 9px 0 0;
 	}

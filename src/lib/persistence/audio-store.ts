@@ -25,6 +25,7 @@ import type { DetectedNote } from '$lib/types/audio';
 import type { Score, BleedFilterLog } from '$lib/types/scoring';
 import type { BackingTrackLog } from '$lib/audio/backing-track';
 import type { CaptureTiming } from '$lib/audio/capture-timing';
+import type { ScoreTiming } from '$lib/audio/score-timing';
 import { getActiveUid } from './namespace';
 
 /**
@@ -197,6 +198,16 @@ export interface RecordingMetadata {
 	 * before 2026-09-17.
 	 */
 	captureTiming?: CaptureTiming;
+	/**
+	 * How long each step from the end of the take to its score took
+	 * (score-timing.ts). Ear Training takes since 2026-12-21.
+	 *
+	 * Like every field here it lives in this browser's copy of the take and
+	 * nowhere else: the cloud keeps the listening mix alone, so a take
+	 * restored from there has no timing, and /diagnostics and the corpus
+	 * export then show none (null in the export, as for an older take).
+	 */
+	scoreTiming?: ScoreTiming;
 }
 
 export interface RecordingRecord {

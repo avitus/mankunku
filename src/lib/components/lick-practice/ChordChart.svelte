@@ -106,7 +106,7 @@
 			>
 				<span
 					class="chord-symbol text-2xl tracking-tight transition-colors
-						   text-[var(--color-text)]"
+						   text-[var(--chord-ink)]"
 					title={cellSymbol(cell.segmentIndex)}
 					aria-label={cellSymbol(cell.segmentIndex)}
 				>

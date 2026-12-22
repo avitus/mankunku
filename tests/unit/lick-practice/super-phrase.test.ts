@@ -25,6 +25,7 @@ import {
 	getPlannedKey,
 	buildLickSuperPhrase,
 	getKeyBars,
+	getLickCycle,
 	getKeyPasses,
 	getKeyPauses,
 	getLickBars,
@@ -34,7 +35,7 @@ import {
 	startInterLickTransition,
 	recordKeyAttempt
 } from '$lib/state/lick-practice.svelte';
-import { LEAD_SHEET_PASSES, LEAD_SHEET_PAUSE_BARS } from '$lib/state/lick-practice-rotation';
+import { cyclePositionAt, planCycleWindows, LEAD_SHEET_PASSES, LEAD_SHEET_PAUSE_BARS } from '$lib/state/lick-practice-rotation';
 import { bumpUnlockedKeyCount, updateKeyProgress } from '$lib/persistence/lick-practice-store';
 import type { Phrase } from '$lib/types/music';
 import type { LickPracticePlanItem } from '$lib/types/lick-practice';
@@ -804,5 +805,45 @@ describe('planned phrase mode follows the PROGRESSION', () => {
 		lickPractice.config.progressionType = 'ii-V-I-major';
 		lickPractice.plan = plan({ id: SHORT_LICK_ID, keys: ['C', 'F'] });
 		expect(getPlannedKey(0)?.phrase.mode).toBe('major');
+	});
+});
+
+describe('resuming a rotation', () => {
+	it('aligns the band, chart and recording windows on the unfinished rehearsal', () => {
+		lickPractice.plan = plan({ id: SHORT_LICK_ID, keys: ['C', 'F', 'Bb'] });
+		const cycle = {
+			demoBars: 0, passes: [1, 3, 1], pauses: [0, 0, 0], firstKey: 1, firstPass: 1
+		};
+		const phrase = buildLickSuperPhrase(0, cycle)!;
+		const timing = { ...cycle, audioStartTick: 400, ticksPerBar: 400, keyBars: getKeyBars() };
+		const windows = planCycleWindows({ ...timing, keyCount: 3, userBarsOffsetTicks: 0 });
+		expect(phrase.notes).toHaveLength(0);
+		expect(phrase.harmony[0].chord.root).toBe('G');
+		expect(windows.keyIndex).toEqual([1, 1, 2]);
+		expect(windows.finalPass).toEqual([false, true, true]);
+		expect(windows.opens).toEqual([400, 1200, 2000]);
+		expect(phrase.difficulty.lengthBars).toBe((windows.cycleEndTick - 400) / 400);
+		const layout = { ...timing, windows, ticksPerBeat: 100, loopBeats: 8 };
+		expect(cyclePositionAt(100, layout).keyFraction).toBe(1);
+		expect(cyclePositionAt(400, layout).keyFraction).toBeCloseTo(1 + 1 / 3);
+		expect(cyclePositionAt(1200, layout).keyFraction).toBeCloseTo(1 + 2 / 3);
+		expect(cyclePositionAt(2000, layout).keyFraction).toBe(2);
+	});
+
+	it('replays the interrupted call and opens the mic only for its answer', () => {
+		lickPractice.config.practiceMode = 'call-response';
+		lickPractice.plan = plan({ id: SHORT_LICK_ID, keys: ['C', 'F'] });
+		const cycle = { ...getLickCycle(0), firstKey: 1 };
+		const phrase = buildLickSuperPhrase(0, cycle)!;
+		const windows = planCycleWindows({
+			...cycle, audioStartTick: 400, ticksPerBar: 400, keyBars: getKeyBars(),
+			keyCount: 2, userBarsOffsetTicks: 800
+		});
+		expect(phrase.key).toBe('F');
+		expect(phrase.notes).toHaveLength(4);
+		expect(phrase.difficulty.lengthBars).toBe(4);
+		expect(windows.keyIndex).toEqual([1]);
+		expect(windows.opens).toEqual([1200]);
+		expect(windows.closes).toEqual([2000]);
 	});
 });

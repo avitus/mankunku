@@ -195,8 +195,8 @@ colors. The report's bar follows this session's tier; its history marker is
 neutral. Exact percentages remain visible and grade labels are available.
 
 The approved MagicPath Key Map is component `471114028945670144`, revision
-`472418531414253568`; Design System 1.6 is component `460231915702722560`,
-revision `472419107531280384`. Keep all 12 keys readable with horizontal
+`485876661137580032`. Studio Standard 1.12 is component `460231915702722560`,
+revision `485881477247152128`. Keep all 12 keys readable with horizontal
 scrolling on small screens and a sticky lick-name column. Canvas sample
 scores are examples only; the application retains real session results,
 written-key transposition, historical scores and Deep Practice actions.
@@ -205,7 +205,12 @@ written-key transposition, historical scores and Deep Practice actions.
 
 `TunePracticeReport.svelte` applies the Studio Desk palette to the existing
 chorus-comparison layout. Its source design is MagicPath component
-`472917335972401152`, revision `473223231814402048`.
+`472917335972401152`, revision `485876654464442368`.
+
+Group two bars per system below 550 px of report width and four otherwise.
+Only completed openings contribute to the denominator. Show No take when
+none completed, distinguish unavailable suggestions from an unplayed spot,
+and disable Needs work when there are no eligible spots.
 
 Each scored insertion uses `accuracyTierInfo()` on the original 0–1 result,
 before rounding its displayed percentage. Gold, silver and bronze reuse
@@ -447,16 +452,23 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 |---|---|---|
 | Home · Studio Desk | `460227723458142208` | `471099909966278656` |
 | Settings · Studio Desk | `459540987434397696` | `475480658450456576` |
-| Lick Practice · Studio Console | `459464126830383104` | `459511600479637504` |
+| Daily Practice · Session | `460526012434894848` | `485874102788300800` |
 | Licks · Studio Library | `460234239577821184` | `460236188301803520` |
-| Tunes · Studio Library | `460237458806812672` | `460237458806812673` |
-| Ear Training · Studio Console | `459411700509200384` | `460504190599458816` |
+| Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
+| Ear Training · Studio Console | `459411700509200384` | `485873766660976640` |
 | Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
 | Progress · Studio Desk | `460507092273475584` | `460509079647965184` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
-| Lick Editor · Studio Desk | `459517965835059200` | `460811927849934848` |
+| Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
 | Landing · Studio Desk | `460241787924140032` | `460242697312145408` |
+
+Studio Standard 1.12 defines Fraunces 500 title sizes for pages (36–48 px),
+editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
+Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
+and Edwin chord symbols. The dark navigation uses warm ivory for the two
+primary practice links and #A3AEBC for secondary links. Mobile links
+retain the desktop destinations and Escape returns focus to the menu button.
 
 React prototype state and handlers are not shipped. `StudioPage` and `StudioPanel`
 provide reusable structure; existing `Knob`, `SelectorPad`, and `RockerSwitch`
@@ -489,7 +501,11 @@ Fraunces for headings and larger readouts. The dial marker sits near the rim
 so it stays clear of four-character values such as `100%`. Swing is displayed
 as 50–80% in 1% increments while its stored ratio and audio behaviour remain unchanged.
 
-The shared tempo dial has a number-only face and a BPM caption. Settings keeps its 60–200 BPM range in five-beat steps.
+The shared tempo dial has a number-only face and a BPM caption. On tune pages,
+multiples of five occupy three times as much drag distance as other tempos.
+Every whole BPM from 40 to 240 is reachable. Hold Shift while dragging for
+evenly spaced fine adjustments, or use the arrow keys for one BPM at a time.
+Settings keeps its 60–200 BPM range in five-BPM steps.
 
 Settings groups the tempo and swing controls above the Metronome and Backing band rows. Level
 and power controls align across both rows. Speaker bleed reduction and its explicit
@@ -635,9 +651,9 @@ in its separate lane above the frame. `--practice-cell-height` lets the shared
 chart fill that frame without a Daily-only sizing rule. Verify both entry paths,
 chord and notation rows, and desktop/tablet/phone widths.
 
-MagicPath references: Lick Practice · Studio Console `459464126830383104`,
-revision `470341725584523264`; Design System `460231915702722560`, revision
-`470342025477234688`. The canvas sample data and preview controls are not shipped.
+Daily Practice (`/lick-practice/session`) uses MagicPath component `460526012434894848`,
+revision `485874102788300800`. Studio Standard `460231915702722560`, revision
+`485881477247152128`. The canvas sample data and preview controls are not shipped.
 
 Daily pairs terracotta Listen with brass Play;
 the entrance frame stays dashed until recording is audible. Chord charts and
@@ -744,9 +760,20 @@ uses the shared Studio surface tokens.
 
 Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) share the Lick
 Editor Studio Desk shell, inset score and grouped transport/accompaniment.
-Tune Detail retains its right-hand Setup inspector (MagicPath component
-`459518519676121088`, revision `461185056698941440`). The Tune Editor reference
-is component `459518430719139840`, revision `461693025576427520`.
+Tune setup sits above the score (MagicPath component `475448551728615424`,
+revision `485875090001629184`). Tune Editor uses component
+`459518430719139840`, revision `485872979637583872`.
+
+Ordinary playback and Lick Practice share `TunePlaybackCue`. The sounding
+bar determines the cue. Keep Count-in through a pickup's silent prefix,
+then show Pickup before Bar 1. Use the Listen text color for Head and Outro.
+Keep the title and Stop in reach. The practice solo gives the space to
+the chord chart. Keep elapsed time in the report.
+
+Both editors and Record a lick use `TempoDial`. Tap or press Enter to type
+a tempo, Enter or blur to apply and Escape to cancel. Retain vertical drag,
+fine adjustment with Shift, arrow keys and the existing per-page limits.
+The editor previews keep tempo local. Binary options use rockers.
 
 The editor puts note entry in a sticky right-hand rail that stays within the
 viewport as the full score scrolls. Section buttons navigate the score above
@@ -1013,7 +1040,7 @@ name, preserving unknown saved IDs and showing **Not selected** when absent. The
 ### Record a lick
 
 `/licks/record` follows the Studio Desk editor and import family (approved
-MagicPath revision `461320126810185728`). A large four-beat panel shows both
+MagicPath revision `485876677856075776`). A large four-beat panel shows both
 complete count-in bars: “Find the pulse”, then “Get ready to play”. Orange
 means count-in; brass “Play now” marks the bar-three entrance. Text and active
 beat borders carry the meaning independently of color. The cue reads the

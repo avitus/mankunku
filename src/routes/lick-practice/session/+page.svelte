@@ -34,9 +34,8 @@
 		queuedRetryRow,
 		buildLickSuperPhrase,
 		getKeyBars,
-		getDemoBars,
-		getKeyPasses,
-		getKeyPauses,
+		getLickCycle,
+		type LickCycle,
 		recordKeyAttempt,
 		advance,
 		startInterLickTransition,
@@ -165,8 +164,12 @@
 	let isRecording = $state(false);
 	let isSessionRunning = $state(false);
 	let isLoading = $state(false);
-	// The microphone was refused during setup: the key stack (built before the
-	// mic is asked for) is cleared and the banner takes its place.
+	let paused = $state(false);
+	let elapsedBeforePause = 0;
+	// The next take to play. A rehearsal advances only the pass, and opening
+	// a window consumes its demo / reading bars even if the take is interrupted.
+	let remainingCycle: LickCycle | null = null;
+	// Setup errors replace the stack until a paused player retries.
 	let micError = $state(false);
 	// The audio modules failed to import at mount; same banner slot, the
 	// session never starts.
@@ -470,10 +473,6 @@
 		// timer or a session opened here would outlive the page.
 		if (destroyed) return;
 
-		timerInterval = setInterval(() => {
-			updateElapsedTime();
-		}, 1000);
-
 		if (lickPractice.phase === 'count-in') {
 			await initializeSession();
 		}
@@ -499,7 +498,7 @@
 		};
 	}
 
-	/** Prepare one microphone per session and release acquisitions from superseded starts. */
+	/** Prepare one microphone per uninterrupted run and release acquisitions from superseded starts. */
 	async function ensureMicCapture(generation: number): Promise<boolean> {
 		if (!captureModule) return false;
 		if (micCapture) return true;
@@ -527,7 +526,7 @@
 						// Per-onset stabilizer reset: each note attack warms up
 						// independently so the McLeod subharmonic is warmup-
 						// flagged. pitchDetector is created in
-						// ensurePitchDetector and held session-long; gate on
+						// ensurePitchDetector and held until pause or end; gate on
 						// isRecording so onsets between recording windows
 						// don't waste warmup frames.
 						(time: number) => {
@@ -556,7 +555,7 @@
 	 * Ensure the continuously-running pitch detector exists.
 	 *
 	 * In the continuous lick-practice modes the detector runs for the
-	 * entire session; recording windows slice it by time rather than
+	 * entire uninterrupted run. Recording windows slice it by time rather than
 	 * starting/stopping the detector per key. This avoids the small
 	 * re-arm gap at bar boundaries where the first note could be missed.
 	 */
@@ -588,12 +587,11 @@
 	}
 
 	/**
-	 * Start the session: load instruments, open mic, and kick off the
-	 * first lick's audio via playPhrase. This schedules the 1-bar
-	 * count-in, infinite metronome, backing track for the full super-phrase
-	 * of the first lick, and (in call-response mode) the app's melody.
+	 * On start or resume, open the mic, prepare instruments and count in.
+	 * Only a new session gets a new log ID.
 	 */
-	async function initializeSession() {
+	async function initializeSession(): Promise<void> {
+		const resuming = paused;
 		if (!playback) return;
 		const generation = ++setupGeneration;
 		// A new session starts with a clear meter, whatever the last one heard.
@@ -607,29 +605,27 @@
 		// measured 20–45 s (three consecutive e2e builds on 2026-09-07 timed
 		// out waiting for the row). startLick rebuilds the same rows when the
 		// audio starts; the keyed rows keep their DOM.
-		plannedKeysForLick = getPlannedKeysForLick(lickPractice.currentLickIndex);
-		projectedRows = getFocusProjectionRows(lickPractice.currentLickIndex);
-		rowOfKey = rowIndexByKey(plannedKeysForLick);
+		if (!resuming || !remainingCycle) {
+			plannedKeysForLick = getPlannedKeysForLick(lickPractice.currentLickIndex);
+			projectedRows = getFocusProjectionRows(lickPractice.currentLickIndex);
+			rowOfKey = rowIndexByKey(plannedKeysForLick);
+		}
 
 		isLoading = true;
 		micError = false;
+		loadError = false;
 		const micOk = await ensureMicCapture(generation);
 		if (!setupIsCurrent(generation)) return;
 		if (!micOk) {
-			isLoading = false;
 			// The rows were built above, before the mic was asked for; a refused
 			// mic must not leave them standing as a populated, silent stack.
 			micError = true;
-			plannedKeysForLick = [];
-			projectedRows = [];
-			rowOfKey = [];
+			releaseAudio();
 			return;
 		}
 
-		// A rejected sample fetch (offline, a dropped connection) or a detector
-		// error must not strand the session behind its prebuilt rows with the
-		// rejection unhandled: unwind, clear the rows as the mic path does, and
-		// let the setup banner say why — as tune practice does at the same spot.
+		// A failed sample fetch or detector setup releases the mic and shows
+		// the setup banner. A paused session can retry with the same rows.
 		try {
 			if (!playback.isInstrumentLoaded(settings.instrumentId)) {
 				await playback.loadInstrument(
@@ -646,34 +642,29 @@
 			await ensurePitchDetector(generation);
 		} catch (err) {
 			if (!setupIsCurrent(generation)) return;
-			isLoading = false;
 			console.warn('[lick-practice] audio setup failed:', err);
-			// The mic, its level poll and the elapsed timer are already
-			// running; the banner below is a stopped session, not a paused one.
-			stopAll();
+			releaseAudio();
 			loadError = true;
-			plannedKeysForLick = [];
-			projectedRows = [];
-			rowOfKey = [];
 			return;
 		}
 		if (!setupIsCurrent(generation)) return;
-		isLoading = false;
 
 		// Stamp the session log base id + timestamp once per session. Per-key
 		// upserts keyed off the composite `${baseId}-${progressionType}` keep
 		// each entry's totalAttempts in sync with the keys played so far, so
 		// a browser crash mid-session preserves real activity (the
 		// daily-summary derivation reads from the same log).
-		lickPracticeSessionLogId = `lp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-		lickPracticeSessionStartTs = Date.now();
-		reportGeneration = currentLickReportGeneration();
+		if (!resuming) {
+			lickPracticeSessionLogId = `lp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+			lickPracticeSessionStartTs = Date.now();
+			reportGeneration = currentLickReportGeneration();
+		}
 
-		await startLick(lickPractice.currentLickIndex, /* isFirstLick */ true);
+		await startLick(lickPractice.currentLickIndex, /* startTransport */ true);
 	}
 
 	/**
-	 * Begin playback + scheduling for a single lick. For the first lick
+	 * Begin playback + scheduling for a single lick. On start or resume
 	 * this calls playPhrase (which performs the 1-bar count-in and starts
 	 * the transport). For subsequent licks the transport is already
 	 * running, so it calls scheduleNextPhrase instead, aligned to the end
@@ -681,7 +672,7 @@
 	 */
 	async function startLick(
 		lickIdx: number,
-		isFirstLick: boolean,
+		startTransport: boolean,
 		/** Pre-computed tick where the new lick's audio should begin.
 		 *  Only used for non-first licks (passed from scheduleLickWindows). */
 		nextAudioStartTick?: number,
@@ -689,8 +680,15 @@
 	): Promise<void> {
 		if (!playback || !toneModule || !backingTrack) return;
 
-		const superPhrase = buildLickSuperPhrase(lickIdx);
-		if (!superPhrase) return;
+		const resume = startTransport && paused ? remainingCycle : null;
+		const cycle = resume ?? getLickCycle(lickIdx);
+		const superPhrase = buildLickSuperPhrase(lickIdx, cycle);
+		if (!superPhrase) {
+			releaseAudio();
+			loadError = true;
+			return;
+		}
+		remainingCycle = cycle;
 
 		const opts = getPlaybackOptions();
 		const mode = lickPractice.config.practiceMode;
@@ -711,9 +709,9 @@
 		// updates on every lick boundary so the scroll resets cleanly when a
 		// new lick starts; the tick layout the scroll reads is installed with
 		// the windows (scheduleLickWindows), from the same plan.
-		if (boundaryTime === undefined) {
+		if (boundaryTime === undefined && !resume) {
 			const rows = getPlannedKeysForLick(lickIdx);
-			precedingKey = !isFirstLick && lickPractice.mode === 'single-lick' && currentItem?.kind !== 'trick'
+			precedingKey = !startTransport && lickPractice.mode === 'single-lick' && currentItem?.kind !== 'trick'
 				? precedingCycleRow(plannedKeysForLick, rows, isFocusTake()) : null;
 			plannedKeysForLick = rows;
 			nextCycleKey = getHandoffPreviewKey(lickIdx);
@@ -723,17 +721,17 @@
 		}
 
 		lickPractice.phase = 'lick-running';
-		lickPractice.currentKeyIndex = 0;
+		lickPractice.currentKeyIndex = cycle.firstKey;
 		// The display now flips to this lick's first key — end any score-hold
 		// left over from the previous lick so the breather card cross-fades
 		// back to the sliding chart.
 		inScoreHold = false;
 
-		if (isFirstLick) {
+		if (startTransport) {
 			isSessionRunning = true;
 			currentBeat = 0;
-			scrollFraction = 0;
-			startBeatTracking();
+			scrollFraction = rowFractionFor(cycle.firstKey);
+			const generation = setupGeneration;
 
 			// playPhrase schedules count-in (1 bar) + metronome + backing +
 			// the full super-phrase melody (which now includes the continuous
@@ -753,12 +751,18 @@
 					// everything before this — the navigation, the mic prompt,
 					// the instrument load — is off the transport, and the
 					// countdown's total (plannedSeconds) counts bars only.
-					markSessionTransportStart();
+					if (!setupIsCurrent(generation)) return;
+					markSessionTransportStart(elapsedBeforePause);
+					timerInterval = setInterval(updateElapsedTime, 1000);
+					paused = false;
+					isLoading = false;
+					startBeatTracking();
 					// Transport starts at tick 0 with a 1-bar count-in, so
 					// the lick's audio begins at tick `ticksPerBar`. The
 					// scheduler then offsets the user windows by demoBars.
 					scheduleLickWindows(
 						lickIdx,
+						cycle,
 						ticksPerBar,
 						keyBars,
 						lickBars,
@@ -766,6 +770,11 @@
 						/* countInBars */ 1
 					);
 				}
+			}).catch((error) => {
+				if (!setupIsCurrent(generation)) return;
+				console.warn('[lick-practice] playback failed:', error);
+				releaseAudio();
+				loadError = true;
 			});
 		} else {
 			// Use the pre-computed audioStartTick from scheduleLickWindows so
@@ -788,13 +797,13 @@
 				boundaryTime,
 				onStarted: boundaryTime === undefined ? undefined : () => {
 					if (!isSessionRunning) return;
-					scheduleLickWindows(lickIdx, audioStartTick, keyBars, lickBars, ticksPerBar, 0, boundaryTime);
+					scheduleLickWindows(lickIdx, cycle, audioStartTick, keyBars, lickBars, ticksPerBar, 0, boundaryTime);
 				}
 			});
 
 			if (boundaryTime === undefined) {
 				scrollFraction = 0;
-				scheduleLickWindows(lickIdx, audioStartTick, keyBars, lickBars, ticksPerBar);
+				scheduleLickWindows(lickIdx, cycle, audioStartTick, keyBars, lickBars, ticksPerBar);
 			}
 		}
 	}
@@ -813,6 +822,7 @@
 	 */
 	function scheduleLickWindows(
 		lickIdx: number,
+		cycle: LickCycle,
 		audioStartTick: number,
 		keyBars: number,
 		lickBars: number,
@@ -831,7 +841,7 @@
 		// Demo block (if any) precedes the first user window. Same source as
 		// startLick and buildLickSuperPhrase (getDemoBars), so a skipped
 		// demo shortens the audio and the windows in lockstep.
-		const demoBars = getDemoBars(lickIdx);
+		const { demoBars, passes, firstPass } = cycle;
 		// In call-response mode the user's bars start `lickBars` into each
 		// key window (after the app has played its half); continuous-mode
 		// users play the full window.
@@ -840,16 +850,12 @@
 		// Windows per key (one, or the lead-sheet passes for a revealed key)
 		// and the reading pause before a revealed key that does not open the
 		// cycle. Same sources buildLickSuperPhrase laid the backing out from.
-		const passes = getKeyPasses(lickIdx);
-		const pauses = getKeyPauses(lickIdx);
 		const windows = planCycleWindows({
+			...cycle,
 			audioStartTick,
-			demoBars,
 			keyBars,
 			ticksPerBar,
 			keyCount: item.keys.length,
-			passes,
-			pauses,
 			userBarsOffsetTicks: userBarsOffset
 		});
 		const lickEndTick = windows.cycleEndTick;
@@ -857,6 +863,7 @@
 		// The display reads its position from this same plan on each audio clock tick.
 		const ticksPerPrintedBeat = transport.PPQ * 4 / (getPhraseFor(lickIdx, 0)?.timeSignature[1] ?? 4);
 		const nextLayout: CyclePositionArgs = {
+			firstPass,
 			audioStartTick,
 			demoBars,
 			keyBars,
@@ -915,6 +922,7 @@
 			phaseTimeline = nextTimeline;
 		}
 
+		const generation = setupGeneration;
 		for (let w = 0; w < windows.opens.length; w++) {
 			const keyIndexForCallback = windows.keyIndex[w];
 			const finalPass = windows.finalPass[w];
@@ -927,12 +935,14 @@
 				openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, boundaryTime, windows.opens[w]);
 			} else {
 				const openId = transport.scheduleOnce((time: number) => {
+					if (!setupIsCurrent(generation)) return;
 					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
 				}, `${windows.opens[w]}i`);
 				scheduledEventIds.push(openId);
 			}
 
 			const closeId = transport.scheduleOnce((time: number) => {
+				if (!setupIsCurrent(generation)) return;
 				closeAndScoreWindow(time);
 				// Single-lick: the cycle boundary runs HERE — synchronously
 				// after the last window scores, from the scheduled callback
@@ -963,6 +973,7 @@
 			(INTER_LICK_REST_BARS - SCORE_HOLD_BARS) * nextBarTicks;
 
 		const restId = transport.scheduleOnce(() => {
+			if (!setupIsCurrent(generation)) return;
 			handleLickComplete(nextLickStartTick, nextBarTicks);
 		}, `${lickEndTick + SCORE_HOLD_BARS * ticksPerBar}i`);
 		scheduledEventIds.push(restId);
@@ -1315,6 +1326,10 @@
 			}
 		}
 
+		if (remainingCycle) {
+			remainingCycle.demoBars = 0;
+			remainingCycle.pauses[keyIdx] = 0;
+		}
 		isRecording = true;
 		onsetDetector?.reset(currentWindow.micStartTime);
 	}
@@ -1588,11 +1603,18 @@
 
 		// A rehearsal pass leaves the key where it is: the next window is the
 		// same key again, already scheduled.
-		if (!window.finalPass) return;
+		if (!window.finalPass) {
+			if (remainingCycle) remainingCycle.firstPass++;
+			return;
+		}
 
 		// Advance the key index. The scheduler has already scheduled the
 		// next key's window open callback, so the UI just needs to update.
 		const step = advance();
+		if (remainingCycle) {
+			remainingCycle.firstKey = lickPractice.currentKeyIndex;
+			remainingCycle.firstPass = 0;
+		}
 		if (step === 'end-of-lick' && lickPractice.mode !== 'single-lick') {
 			// Standard mode: the last key just scored — enter the score-hold.
 			// Snapshot the finished lick now, before the delayed
@@ -1651,10 +1673,53 @@
 		return getPhraseFor(lickIdx, keyIdx);
 	}
 
-	/** Stop playback and capture, discard pending visual cycles, and finalize completed attempts. */
+	/**
+	 * Pause a running session: keep the time played so far, show the rows of a
+	 * cycle already scheduled ahead, and release playback and the microphone,
+	 * which drops the unfinished take unscored. Does nothing during setup or
+	 * when no session is running.
+	 */
+	function pauseSession(): void {
+		if (!isSessionRunning || isLoading) return;
+		elapsedBeforePause = Date.now() - lickPractice.startTime;
+		updateElapsedTime();
+		paused = true;
+		// A Deep boundary may have already advanced the rotation in lookahead.
+		// Keep the newly scheduled rows even when their downbeat hasn't sounded.
+		if (pendingCycleDisplay) {
+			plannedKeysForLick = pendingCycleDisplay.rows;
+			nextCycleKey = pendingCycleDisplay.preview;
+			projectedRows = pendingCycleDisplay.projected;
+			precedingKey = null;
+			rowOfKey = rowIndexByKey(plannedKeysForLick);
+		}
+		scrollFraction = rowFractionFor(lickPractice.currentKeyIndex);
+		releaseAudio();
+	}
+
+	/**
+	 * Resume a paused session by setting the audio up again, which also retries
+	 * a setup that failed while paused. A pause taken in the score hold first
+	 * runs the lick transition the pause cancelled, and ends the session if
+	 * that was the last lick.
+	 */
+	function resumeSession(): void {
+		if (!paused || isLoading) return;
+		// The final key already counted. Its delayed transition was cancelled.
+		if (inScoreHold) {
+			inScoreHold = false;
+			remainingCycle = null;
+			if (startInterLickTransition() === 'complete') {
+				finishSession();
+				return;
+			}
+			scrollFraction = 0;
+		}
+		void initializeSession();
+	}
+
+	/** Finalize completed attempts only on end / navigation. */
 	function stopAll() {
-		setupGeneration++;
-		isLoading = false;
 		// If the session ends during the score-hold bar — after the last
 		// key was scored but before the delayed handleLickComplete has
 		// archived the lick — run the archival now so tempo adjustments,
@@ -1673,6 +1738,25 @@
 				startInterLickTransition();
 			}
 		}
+		remainingCycle = null;
+		paused = false;
+		elapsedBeforePause = 0;
+		nextCycleKey = null;
+		projectedRows = [];
+		releaseAudio();
+		// Completed takes keep saving across a pause.
+		for (const handle of pendingRecorders) {
+			void handle.stop().catch(() => undefined).finally(() => {
+				pendingRecorders.delete(handle);
+				handle.dispose();
+			});
+		}
+	}
+
+	/** Cancel audio setup, playback and the unfinished take without scoring it. */
+	function releaseAudio(): void {
+		setupGeneration++;
+		isLoading = false;
 		// Kill any in-flight score flash so a stale chip can't outlive the
 		// session into the report screen or a restart.
 		if (scoreFlashTimeout) {
@@ -1682,8 +1766,7 @@
 		scoreFlash = null;
 		lastBoundaryTick = null;
 		pendingCycleDisplay = null;
-		nextCycleKey = null;
-		projectedRows = [];
+		cycleLayout = null;
 		// Drop the listen/play cue so a stale "Play" can't outlive the session
 		// on the report screen or into a restart.
 		phaseTimeline = [];
@@ -1706,14 +1789,6 @@
 			recorderHandle = null;
 			void handle.stop().catch(() => undefined).finally(() => handle.dispose());
 		}
-		// Also drain recorders that were handed off for async save but
-		// haven't settled yet (user ended session mid-save).
-		for (const handle of pendingRecorders) {
-			void handle.stop().catch(() => undefined).finally(() => {
-				pendingRecorders.delete(handle);
-				handle.dispose();
-			});
-		}
 		stopBeatTracking();
 		pitchDetector?.stop();
 		pitchDetector = null;
@@ -1729,6 +1804,7 @@
 		// Dispose onset detector
 		onsetDetector?.dispose();
 		onsetDetector = null;
+		resetMicInput();
 		// Release microphone
 		if (micCapture) {
 			captureModule?.closeMicrophone(micCapture);
@@ -1832,13 +1908,6 @@
 			if (!started || lickPractice.phase !== 'count-in') {
 				goto('/lick-practice');
 				return;
-			}
-			// stopAll cleared the elapsed-time interval when the prior session
-			// finished; re-establish it so the SessionTimer ticks again.
-			if (!timerInterval) {
-				timerInterval = setInterval(() => {
-					updateElapsedTime();
-				}, 1000);
 			}
 			await initializeSession();
 		} finally {
@@ -2215,8 +2284,12 @@
 			statusLabel={rampStatusLabel}
 		>
 			{#snippet aside()}
-				<MicMeter />
-				<MicLimitCaption />
+				{#if paused}
+					<span class="text-sm font-medium" role="status">{isLoading ? 'Resuming…' : 'Paused'}</span>
+				{:else}
+					<MicMeter />
+					<MicLimitCaption />
+				{/if}
 			{/snippet}
 		</LickHeader>
 
@@ -2245,7 +2318,7 @@
 				data-testid="load-error"
 			>
 				<strong>Audio setup failed</strong>
-				<span>Check your connection, then reload the session.</span>
+				<span>{paused ? 'Check your connection, then try Resume again.' : 'Check your connection, then reload the session.'}</span>
 			</div>
 		{:else}
 		<div class="relative">
@@ -2301,6 +2374,15 @@
 
 		<!-- Controls -->
 		<div class="grid justify-items-center gap-[12px]">
+			{#if paused || isSessionRunning}
+				<button
+					class="pause-control text-sm font-semibold"
+					onclick={paused ? resumeSession : pauseSession}
+					disabled={isLoading}
+				>
+					{paused ? 'Resume' : 'Pause'}
+				</button>
+			{/if}
 			<button
 				onclick={handleEnd}
 				class="rounded-lg bg-[var(--color-bg-tertiary)] px-6 py-2 text-sm font-medium text-[var(--color-error-text)] hover:bg-[var(--color-bg-secondary)] transition-colors"
@@ -2330,6 +2412,8 @@
 	.session-rail { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; border-left: 1px solid color-mix(in srgb, var(--studio-border) 35%, transparent); padding-left: 16px; }
 	.session-rail button { min-height: 40px; border: 1px solid var(--studio-border); border-radius: 4px; background: transparent; color: var(--studio-muted); }
 	.session-rail button:hover { background: var(--studio-panel-highlight); color: var(--studio-text); }
+	.session-rail .pause-control { width: 100%; min-height: 44px; color: var(--studio-text); border-color: var(--color-accent); }
+	.session-rail .pause-control:disabled { opacity: .6; }
 	.session-music [role='alert'] { flex-direction: column; gap: 8px; text-align: center; min-height: var(--key-stack-min-height); display: flex; align-items: center; justify-content: center; padding: 24px; }
 	.daily > .studio-panel { --color-phase-listen: var(--color-accent); }
 	.daily.report { width: 100%; max-width: 1000px; margin-inline: auto; }

@@ -16,7 +16,33 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { decideNext, resolveBoundPhrase } from '$lib/state/ear-training-flow';
+import { decideNext, orderEarTrainingLicks, resolveBoundPhrase } from '$lib/state/ear-training-flow';
+
+describe('orderEarTrainingLicks', () => {
+	const pool = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id }));
+	const run = { seed: 42, previousOpener: null, previousLast: null };
+
+	it('shuffles the whole pool once per run and preserves every eligible lick', () => {
+		const first = orderEarTrainingLicks(pool, run);
+		expect(orderEarTrainingLicks([...pool], run)).toEqual(first);
+		expect(orderEarTrainingLicks(pool, { ...run, seed: 123 }).slice(1)).not.toEqual(first.slice(1));
+		expect(first.map(lick => lick.id).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+	});
+
+	it('avoids both the previous opener and the paused lick even on an identical random draw', () => {
+		const [opener, paused, next] = orderEarTrainingLicks(pool, run);
+		const restarted = orderEarTrainingLicks(pool, { ...run, previousOpener: opener.id, previousLast: paused.id });
+		expect(restarted[0]).toBe(next);
+		expect(new Set(restarted)).toEqual(new Set(pool));
+	});
+
+	it('uses only eligible choices, even with two, one or no licks', () => {
+		const restart = { ...run, previousOpener: 'a', previousLast: 'b' };
+		expect(orderEarTrainingLicks(pool.slice(0, 2), restart)).toEqual([pool[1], pool[0]]);
+		expect(orderEarTrainingLicks([pool[0]], restart)).toEqual([pool[0]]);
+		expect(orderEarTrainingLicks([], restart)).toEqual([]);
+	});
+});
 
 describe('an empty eligible pool stops the loop between attempts', () => {
 	it.each([0.4, 0.9])('stops after score %s instead of retrying or advancing', scoreOverall => {

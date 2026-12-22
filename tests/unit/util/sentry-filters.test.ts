@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	IGNORED_ERROR_PATTERNS,
 	isAnthropicContentFilterBlock,
 	isEmptyErrorEvent,
 	isLocalHostname,
@@ -112,5 +113,28 @@ describe('isAnthropicContentFilterBlock (MANKUNKU-1V)', () => {
 				exception: { values: [{ value: blocked, mechanism: { type: 'generic' } }] }
 			})
 		).toBe(false);
+	});
+});
+
+describe('IGNORED_ERROR_PATTERNS', () => {
+	/** Whether any pattern in the list matches the message. The browser's Sentry setup passes the list as `ignoreErrors`. */
+	const ignored = (message: string) => IGNORED_ERROR_PATTERNS.some((pattern) => pattern.test(message));
+
+	it("drops a browser extension's own messaging failure (MANKUNKU-2F)", () => {
+		// DuckDuckGo for Mac, 2026-12-19, on the home page: an unhandled rejection
+		// with no stack. The page has no `runtime` object; only extension code does.
+		expect(ignored('Invalid call to runtime.sendMessage(). Tab not found.')).toBe(true);
+	});
+
+	it('drops a media load the browser aborted (MANKUNKU-M)', () => {
+		expect(ignored('The fetching process for the media resource was aborted by the user agent at the user\'s request.')).toBe(true);
+		expect(ignored('AbortError: The operation was aborted by the user agent')).toBe(true);
+	});
+
+	it('keeps the failures the app can cause', () => {
+		expect(ignored('NetworkError when attempting to fetch resource. (mankunkujazz.com)')).toBe(false);
+		expect(ignored('TypeError: Failed to fetch (mankunkujazz.com)')).toBe(false);
+		expect(ignored("Cannot read properties of undefined (reading 'sendMessage')")).toBe(false);
+		expect(ignored('error loading dynamically imported module')).toBe(false);
 	});
 });

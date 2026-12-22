@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { observeChartWidth } from '$lib/notation/observe-chart-width';
-	import { printedBarCount, firstBarNumber } from '$lib/music/pickup';
+	import { printedBarCount } from '$lib/music/pickup';
+	import TunePlaybackCue from '$lib/components/tunes/TunePlaybackCue.svelte';
 	import { savedTuneKey, saveTuneKey, savedTuneDisplay, saveTuneDisplay, savedTunePracticeStyle, saveTunePracticeStyle } from '$lib/tunes/preferences';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
 	import { jamSheets } from '$lib/tunes/jam-sheets';
@@ -243,8 +244,6 @@
 	// The saved PDF opens with both written voltas. During a session
 	// the chart follows the ending chosen for the current chorus.
 	const displayedSheet = $derived(deskSheet?.source === 'imported-pdf' && !player.playing && !solosOnly ? deskSheet : playingSheet);
-	const openingBarNumber = $derived(displayedSheet ? firstBarNumber(displayedSheet) : 1);
-	const totalBars = $derived(displayedSheet ? printedBarCount(displayedSheet) : 0);
 	let showKeyCenters = $state(true);
 	onMount(() => {
 		player.restorePlaybackPreferences();
@@ -261,6 +260,7 @@
 		selectedWrittenKey = key;
 		if (baseId) saveTuneKey(baseId, writtenKeyToConcert(key, getInstrument()));
 	}
+	const totalBars = $derived(displayedSheet ? printedBarCount(displayedSheet) : 0);
 	const keyCenters = $derived(displayedSheet ? tuneKeyCenters(displayedSheet, getInstrument(), { solo: showChordChart }) : null);
 	const activeBar = $derived(player.chartBar === null ? null : Math.floor(player.chartBar));
 	const markers: RangeMarker[] = $derived([
@@ -396,7 +396,7 @@
 				<details class="sd-advanced" bind:this={settingsPanel}>
 					<summary>Chart display</summary>
 					<div class="sd-drawer">
-						<label class="sd-switch">Key centers <RockerSwitch compact label="Show key centers" checked={showKeyCenters} onChange={on => showKeyCenters = saveTuneDisplay('key-centers', on)} /></label>
+						<label class="sd-switch">Show key centers <RockerSwitch compact label="Show key centers" checked={showKeyCenters} onChange={on => showKeyCenters = saveTuneDisplay('key-centers', on)} /></label>
 						{@render highlightStyle()}
 						{#if bookSheet}
 							<label class="sd-switch">Lick Practice <RockerSwitch compact label="Lick Practice" checked={practice}
@@ -419,11 +419,9 @@
 				{#key bookSheet.id}<TunePracticeSession bind:this={practiceSession} baseSheet={bookSheet} onprint={() => printPreview = true} {player} {cacheVersion} {concertKey} {backingStyle} {showKeyCenters} onexit={() => setPractice(false)} />{/key}
 			{:else}
 				{#if player.busy}
-					<div class="td-status">
-						<span><i aria-hidden="true"></i><strong>{player.starting ? 'Loading…' : player.countingIn ? 'Count-in' : `${player.phase === 'solo' ? `Solo ${player.soloChorus} of ${player.soloChoruses}` : player.phase === 'outro' ? 'Outro' : 'Head'} · Bar ${Math.floor(player.chartBar ?? 0) + openingBarNumber}`}</strong>
-							Written in {writtenKey.replace('b', '♭').replace('#', '♯')}</span>
-						<span>{sheet.timeSignature.join('/')} · {totalBars} bars</span>
-					</div>
+					<TunePlaybackCue sheet={displayedSheet ?? sheet} {writtenKey} phase={player.phase}
+						loading={player.starting} countingIn={player.countingIn} chartBar={player.chartBar}
+						soloLabel={`Solo ${player.soloChorus} of ${player.soloChoruses}`} />
 				{/if}
 				<div class="td-score-well" use:observeChartWidth={(width) => { chartWidth = width; }}>
 					{#if showChordChart}

@@ -42,6 +42,7 @@
 		</div>
 		<button
 			type="button"
+			data-tour-control
 			onclick={start}
 			class="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
 		>

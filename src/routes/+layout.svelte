@@ -32,6 +32,56 @@
 
 	let { children, data }: Props = $props();
 	let mobileMenuOpen = $state(false);
+	let menuButton = $state<HTMLButtonElement>();
+	let mainNav = $state<HTMLElement>();
+
+	$effect(() => {
+		if (!mobileMenuOpen) return;
+		const desktop = window.matchMedia('(min-width: 64rem)');
+		/** Close the mobile menu. The two handlers below call it, and so does a change of the desktop-width query. */
+		const close = () => { mobileMenuOpen = false; };
+		/** Whether a guided tour is on screen: driver.js marks the body while one runs. */
+		const touring = () => document.body.classList.contains('driver-active');
+		/**
+		 * Close the mobile menu when focus or a pointer press lands outside the
+		 * main navigation. A guided tour is left alone: the Welcome tour points
+		 * at the links in this menu, so neither the button that starts a tour
+		 * nor anything pressed or focused while one runs closes it.
+		 */
+		const outside = (event: Event) => {
+			const target = event.target;
+			if (!(target instanceof Node) || mainNav?.contains(target)) return;
+			if (touring()) return;
+			if (target instanceof Element && target.closest('.driver-popover, [data-tour-control]')) return;
+			close();
+		};
+		/**
+		 * On Escape, close the mobile menu and give the focus back to the menu
+		 * button. It listens on the document in the capture phase and stops the
+		 * event, so handlers further down do not act on the same key press.
+		 * While a tour runs the key is the tour's: driver.js ends the tour on
+		 * the key's release only if it saw the press, and the menu the tour may
+		 * be pointing into stays as it is.
+		 */
+		const escape = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape') return;
+			if (touring()) return;
+			event.preventDefault();
+			event.stopPropagation();
+			close();
+			menuButton?.focus({ preventScroll: true });
+		};
+		desktop.addEventListener('change', close);
+		document.addEventListener('keydown', escape, true);
+		document.addEventListener('focusin', outside);
+		document.addEventListener('pointerdown', outside, true);
+		return () => {
+			desktop.removeEventListener('change', close);
+			document.removeEventListener('keydown', escape, true);
+			document.removeEventListener('focusin', outside);
+			document.removeEventListener('pointerdown', outside, true);
+		};
+	});
 	$effect(() => { setMixerLevels({ master: settings.masterVolume, melody: settings.melodyVolume, click: settings.metronomeVolume, backing: settings.backingTrackVolume }); });
 	let { supabase, session, user, isAdmin } = $derived(data);
 
@@ -60,6 +110,7 @@
 	});
 
 	afterNavigate((nav) => {
+		mobileMenuOpen = false;
 		setPendingNavTarget(null);
 		// A completed client-side navigation (not the initial 'enter') proves the
 		// router is healthy — reset the one-attempt recovery latch so the next
@@ -310,7 +361,7 @@
 		<div class="h-0.5 w-full bg-[var(--color-accent)]"></div>
 	{/if}
 
-	{#if !tuneDeskView.focus}<nav class="relative z-20 border-b border-[var(--color-bg-tertiary)] px-4 py-3">
+	{#if !tuneDeskView.focus}<nav bind:this={mainNav} class="main-nav relative z-20 border-b border-[var(--color-bg-tertiary)] px-4 py-3">
 		<div class="mx-auto flex max-w-5xl items-center justify-between">
 			<div class="flex items-center gap-3">
 				<a
@@ -332,6 +383,7 @@
 					{/if}
 					<a
 						{href}
+						aria-current={isActive(href) ? 'page' : undefined}
 						id="nav-{tourKey}"
 						data-tour="nav-{tourKey}"
 						class="relative transition-colors {primary
@@ -339,7 +391,7 @@
 							: 'text-sm'} {isActive(href)
 							? 'text-[var(--color-text)] font-medium'
 							: primary
-								? 'text-[var(--color-text)]/90 hover:text-[var(--color-brass)]'
+								? 'text-[var(--color-text)] hover:text-[var(--color-brass)]'
 								: 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)]'}"
 					>
 						{label}
@@ -406,7 +458,10 @@
 
 			<!-- Mobile hamburger -->
 			<button
-				class="lg:hidden rounded p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-tertiary)]"
+				bind:this={menuButton}
+				aria-expanded={mobileMenuOpen}
+				aria-controls={mobileMenuOpen ? 'mobile-navigation' : undefined}
+				class="lg:hidden rounded p-2.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-tertiary)]"
 				onclick={() => { mobileMenuOpen = !mobileMenuOpen; }}
 				aria-label="Toggle menu"
 			>
@@ -422,7 +477,7 @@
 
 		<!-- Mobile menu -->
 		{#if mobileMenuOpen}
-			<div class="mt-3 space-y-1 border-t border-[var(--color-bg-tertiary)] pt-3 lg:hidden">
+			<div id="mobile-navigation" class="mt-3 space-y-1 border-t border-[var(--color-bg-tertiary)] pt-3 lg:hidden">
 				{#each navItems as { href, label, primary, tourKey }, i}
 					{@const prevPrimary = i > 0 ? navItems[i - 1].primary : false}
 					{@const needsDivider = prevPrimary && !primary}
@@ -431,10 +486,11 @@
 					{/if}
 					<a
 						{href}
+						aria-current={isActive(href) ? 'page' : undefined}
 						data-tour="nav-{tourKey}"
 						data-tour-mobile="nav-{tourKey}"
 						onclick={() => { mobileMenuOpen = false; }}
-						class="block rounded px-3 py-2 transition-colors {primary
+						class="flex min-h-11 items-center rounded px-3 py-2 transition-colors {primary
 							? 'font-display text-xl tracking-tight'
 							: 'text-sm'} {isActive(href)
 							? 'text-[var(--color-text)] font-medium border-l-2 border-[var(--color-brass)]'

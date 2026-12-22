@@ -2,7 +2,11 @@
 .tr-masthead{display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--studio-border);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--studio-muted)}
 .tr-masthead time{font-family:monospace;letter-spacing:0}
 .tr-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 0}
-.tr-heading h1{font-family:var(--font-display);font-weight:500;font-size:clamp(28px,4vw,43px);line-height:1.1;letter-spacing:-.035em}
+.tr-heading h1{font-family:var(--font-display);font-weight:500;font-size:var(--type-report);line-height:1.1;letter-spacing:-.035em}
+.tr-heading>div:first-child{min-width:0;overflow-wrap:anywhere}
+.tr-no-take{display:grid;gap:4px;font-size:12px;color:var(--studio-muted)}
+.tr-no-take strong{font:500 22px/1.2 var(--font-display);color:var(--studio-text)}
+.tr-filter button:disabled{cursor:default;opacity:.7}
 .tr-heading p{color:var(--studio-muted);font-size:11px;margin-top:12px}
 .tr-heading p span{margin:0 10px}
 .tr-summary{display:flex;gap:20px;align-items:center;max-width:50%;overflow-x:auto;padding-bottom:4px}
@@ -26,7 +30,7 @@
 .tr-bar.selected{background:var(--studio-well)}
 .tr-bar>small{display:block;font-size:9px;color:var(--studio-muted);margin-bottom:5px}
 .tr-bar .chord-cell{padding:0!important;border:0!important;min-height:30px!important;align-items:flex-start!important;justify-content:center!important}
-.tr-bar .chord-symbol{font-size:clamp(15px,2.5vw,25px)}
+.tr-bar .chord-symbol{font-size:clamp(17px,2.5vw,25px)}
 .tr-bar .beat-dot,.tr-bar .beat-dots{display:none}
 .tr-slashes{display:flex;justify-content:space-around;align-items:center;height:24px;margin:8px -8px 0;border-top:1px solid var(--color-practice-divider);border-bottom:1px solid var(--color-practice-divider)}
 .tr-slashes i{height:11px;width:3px;transform:skew(-23deg);background:var(--studio-muted);opacity:.6}
@@ -72,7 +76,7 @@
 .tr-toolbar{align-items:flex-start;flex-direction:column;gap:10px}
 .tr-legend{gap:14px;font-size:9px}
 .tr-take{gap:4px;padding:6px 4px}
-.tr-name{font-size:9px}
+.tr-name{font-size:11px}
 .tr-name small{display:none}
 .tr-score{font-size:9px}
 .tr-symbol{font-size:11px}

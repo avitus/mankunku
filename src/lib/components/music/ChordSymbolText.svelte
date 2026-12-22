@@ -40,6 +40,7 @@
 
 <style>
 	.chord-symbol {
+		color: var(--chord-ink);
 		font-family: var(--chord-font);
 		font-weight: var(--chord-font-weight);
 		white-space: nowrap;

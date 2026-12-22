@@ -1735,6 +1735,26 @@ export function getKeyPauses(lickIdx: number): number[] {
 	return item.keys.map((key, slot) => pauseBarsFor(item, key, slot));
 }
 
+export interface LickCycle {
+	demoBars: number;
+	passes: number[];
+	pauses: number[];
+	/** Zero-based rotation slot and rehearsal to start after the count-in. */
+	firstKey: number;
+	firstPass: number;
+}
+
+/** Keep the original pass counts as the resume point moves through a rotation. */
+export function getLickCycle(lickIdx: number): LickCycle {
+	return {
+		demoBars: getDemoBars(lickIdx),
+		passes: getKeyPasses(lickIdx),
+		pauses: getKeyPauses(lickIdx),
+		firstKey: 0,
+		firstPass: 0
+	};
+}
+
 /**
  * What the lead-sheet reveal adds to a lick's cycle at PLAN time, before a
  * plan item exists: `LEAD_SHEET_PASSES − 1` extra windows for each key that
@@ -1786,7 +1806,7 @@ function leadSheetExtras(
  * ii-V-I) play the melody during the first portion and let the chord
  * progression resolve over the remainder.
  */
-export function buildLickSuperPhrase(lickIdx: number): Phrase | null {
+export function buildLickSuperPhrase(lickIdx: number, cycle = getLickCycle(lickIdx)): Phrase | null {
 	const item = lickPractice.plan[lickIdx];
 	if (!item) return null;
 
@@ -1799,7 +1819,7 @@ export function buildLickSuperPhrase(lickIdx: number): Phrase | null {
 	// that fit, otherwise extends to host a long lick's pickup + tail.
 	const lickBars = barsForItem(item, baseLick);
 	const keyBars = practiceMode === 'call-response' ? lickBars * 2 : lickBars;
-	const demoBars = demoBarsForItem(item, lickBars);
+	const { demoBars, passes, pauses, firstKey, firstPass } = cycle;
 
 	const superHarmony: HarmonicSegment[] = [];
 	const superNotes: Note[] = [];
@@ -1829,12 +1849,10 @@ export function buildLickSuperPhrase(lickIdx: number): Phrase | null {
 	// has one. `getKeyPasses`/`getKeyPauses` are the same sources the session
 	// page schedules the recording windows from. Bar offsets are whole-note
 	// fractions, with one full printed measure per bar.
-	const passes = getKeyPasses(lickIdx);
-	const pauses = getKeyPauses(lickIdx);
 	const barsToWhole = (bars: number): Fraction => multiplyFraction(baseLick.timeSignature, bars);
 	// Bars laid out so far — the demo, then each key's pause and passes.
 	let barCursor = demoBars;
-	for (let i = 0; i < item.keys.length; i++) {
+	for (let i = firstKey; i < item.keys.length; i++) {
 		const key = item.keys[i];
 		// Use the same per-key melody and harmony as notation and scoring.
 		// Progression-aware tricks must retain their generated pickup bar.
@@ -1862,7 +1880,7 @@ export function buildLickSuperPhrase(lickIdx: number): Phrase | null {
 			practiceMode === 'call-response'
 				? keyPhrase.notes
 				: [];
-		for (let pass = 0; pass < (passes[i] ?? 1); pass++, barCursor += keyBars) {
+		for (let pass = i === firstKey ? firstPass : 0; pass < (passes[i] ?? 1); pass++, barCursor += keyBars) {
 			const keyOffsetWhole = barsToWhole(barCursor);
 
 			// Harmony for the full keyBars span of this slot. In continuous mode
@@ -1897,7 +1915,7 @@ export function buildLickSuperPhrase(lickIdx: number): Phrase | null {
 		id: `${baseLick.id}:super:${practiceMode}`,
 		name: `${baseLick.name} (all keys)`,
 		timeSignature: baseLick.timeSignature,
-		key: item.keys[0],
+		key: item.keys[firstKey],
 		notes: superNotes,
 		harmony: superHarmony,
 		difficulty: {
@@ -2484,9 +2502,10 @@ export function advanceSingleLickRound(): boolean {
  * actually starts (playPhrase's `onStarted`, tick 0 = the count-in bar the
  * cost model's first charged bar).
  */
-export function markSessionTransportStart(): void {
-	lickPractice.startTime = Date.now();
-	lickPractice.elapsedSeconds = 0;
+export function markSessionTransportStart(elapsedMs = 0): void {
+	// Preserve fractional seconds across repeated pauses, excluding mic setup.
+	lickPractice.startTime = Date.now() - elapsedMs;
+	lickPractice.elapsedSeconds = Math.floor(elapsedMs / 1000);
 }
 
 /** Check if time budget is exceeded */

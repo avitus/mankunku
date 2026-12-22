@@ -193,7 +193,12 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 	// bass again. Two callers are meant to keep every note: record-a-lick
 	// transcribes what it heard, and the diagnostics replay shows the raw
 	// segmentation.
-	const RAW_ON_PURPOSE = ['src/lib/audio/record-transcription.ts', 'src/lib/diagnostics/recording-export.ts'];
+	//
+	// Since 2026-12-21 Ear Training and the diagnostics replay reach the
+	// segmenter through take-score.ts (`scoreTake`, `readTake`), which hands
+	// on the instrument its caller gave it; the tests further down hold what
+	// each of those callers gives.
+	const RAW_ON_PURPOSE = ['src/lib/audio/record-transcription.ts'];
 
 	/** Every `.ts` and `.svelte` file under a directory. */
 	function sources(dir: string): string[] {
@@ -221,12 +226,20 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 		const files = [...new Set(sites.map((s) => s.path))].sort();
 		expect(files).toEqual([
 			'src/lib/audio/record-transcription.ts',
+			'src/lib/audio/take-score.ts',
 			'src/lib/components/tune-practice/TunePracticeSession.svelte',
-			'src/lib/diagnostics/recording-export.ts',
-			'src/routes/ear-training/+page.svelte',
 			'src/routes/lick-practice/session/+page.svelte'
 		]);
-		expect(sites.filter((s) => s.path === 'src/routes/ear-training/+page.svelte')).toHaveLength(2);
+		// take-score.ts gives the segmenter exactly what its caller gave it.
+		expect(sites.find((s) => s.path === 'src/lib/audio/take-score.ts')!.call).toContain('instrument: context.instrument');
+	});
+
+	it('the diagnostics replay reads a take without an instrument, so it keeps every note', () => {
+		const source = readFileSync('src/lib/diagnostics/recording-export.ts', 'utf8');
+		const at = source.indexOf('readTake(raw, {');
+		expect(at).toBeGreaterThan(-1);
+		expect(source.indexOf('readTake(', at + 1)).toBe(-1);
+		expect(source.slice(at, source.indexOf('});', at))).not.toMatch(/\binstrument\b/);
 	});
 
 	it.each(sites.filter((s) => !RAW_ON_PURPOSE.includes(s.path)))('$path passes the instrument', ({ call }) => {
@@ -265,9 +278,22 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 		expect(page.includes('lockBands: harmonicLockBandsFor(INSTRUMENTS[instrumentId])')).toBe(true);
 		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
 		expect(page.includes('if (session.isDetecting && detectorInstrumentId !== getInstrumentId()) stopDetection();')).toBe(true);
-		expect(calls(page)[0]).toContain('instrument: INSTRUMENTS[detectorInstrumentId]');
-		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
-		expect(page.includes('const instrumentForRescore = INSTRUMENTS[instrumentIdForSave];')).toBe(true);
+		// One context for the take, taken when it ends: the live pass scores
+		// with it, the worker is told its instrument, and the take is saved
+		// under it.
+		expect(page).toContain('const instrumentId = detectorInstrumentId;');
+		expect(page.match(/scoreTake\(/g)).toHaveLength(1);
+		const context = page.slice(page.indexOf('const takeContext = {'), page.indexOf('};', page.indexOf('const takeContext = {')));
+		expect(context).toContain('instrument: INSTRUMENTS[instrumentId]');
+		const worker = page.slice(page.indexOf('const workerContext: TakeScoringContext = {'), page.indexOf('};', page.indexOf('const workerContext: TakeScoringContext = {')));
+		expect(worker).toMatch(/\binstrumentId\b/);
+		expect(page).toMatch(/source: 'ear-training',\n[^\n]*\n[^\n]*\n\s*instrumentId,/);
+		// The worker that follows a take is opened for the detector's
+		// instrument, and scores with the instrument it was told.
+		expect(page).toContain('takeReadOptions(detectorInstrumentId)');
+		expect(page).toContain('takeReadOptions(instrumentId)');
+		const core = readFileSync('src/lib/audio/take-reader-core.ts', 'utf8');
+		expect(core).toContain('instrument: INSTRUMENTS[context.instrumentId]');
 	});
 
 	it('tune practice scores a window as the instrument its detector was made for', () => {

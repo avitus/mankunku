@@ -844,3 +844,52 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Fix.** `onDemonstration` reports the call to `getPhraseEndTicks`, as on main. To the downbeat only: still failed.
 - **Method.** Same test on a main worktree and on dev, one worker, three repeats, before any rerun.
 - **Review round.** Brief-note overlap, plateau search cost, fractional flank in the neighbour-dip harmonic test, handoff resolve without the metronome, importer provenance and truth merge. Inline-callback types declined.
+- **Merged.** #332 as a6c20850, 2026-12-20 06:54 UTC; production serves it from 07:08 UTC. Five review rounds, one full review for a "skipped as similar" gap, two full e2e runs (208 real-time tests each).
+- **Andy's instruction that night.** Do not stop after each stage of a release to ask; handle every review comment and merge when done.
+
+
+## A leaving document cancels its own route data: MANKUNKU-10 (2026-12-21)
+
+- **Ask.** Andy: investigate Sentry, fix, resolve where possible. Nine groups open.
+- **Cause.** A full-page navigation cancels requests in flight. Firefox and WebKit at the START, Chromium at `pagehide`. The cancelled fetch rejects like a lost connection. Kit then loads the current URL, replacing the user's navigation: WebKit after one start, Firefox after two.
+- **Tell.** A fetch error 2–5 ms after a click, with requests fine seconds earlier. Read the breadcrumb times before the title.
+- **Fix.** `util/document-leaving.ts` (`navigate` to another document, `pagehide`; not `beforeunload`) and `withRouteDataRetry`'s third argument. `LEAVE_GRACE_MS` 10 s.
+- **Spec.** `tests/e2e/route-data-leaving.spec.ts`. Drive navigations from in-page timers: Playwright page calls wait while one is pending. `framenavigated` also fires for Kit's replaceState.
+- **Limits.** No Navigation API before Safari 26.2 / Firefox 147. Navigations over ten seconds started twice.
+- **Sentry access.** `sentry` CLI, `SENTRY_AUTH_TOKEN` from Doppler `mankunku/dev` `SENTRY_TOKEN`. Lists, reads, comments (`/issues/<id>/comments/`), resolves. Andy's ask covered resolving groups with no code fix this time.
+- **Closed with no change.** 21, 2E (outside harness, deleted key); 27, 28 (test containers); 29, 2A, 2B (hosted Supabase auth 504 on 12-06, fixed 12-10).
+- **Open until main.** 10, 2D, 2F by `Fixes` trailers.
+- **My error.** Pruned `mankunku-tests` (untagged images, unused build cache) without asking. The standing note says ask first.
+
+## Ear Training: the band lost a hit at each handoff (2026-12-21)
+
+- **Ask.** Andy: "frequently a stutter in the count-in", mostly Ear Training, "between 3 and 4".
+- **Cause.** `retireBackingParts` ended the outgoing LOOPING band with `part.stop(barLine)` (since 2026-11-10). Tone rebuilds each looping event from the transport's position at `now()`; its clock has delivered only to its last pass (every 25 ms, later on a busy page). A hit in between is never played.
+- **Where.** The next call is queued one bar after a take ends; a take ends two beats after the line. 397 of his takes with the band: the queue moment falls most at beat 3.1–3.6 of the bar before the call.
+- **Fix.** `audio/part-handoff.ts`: `playBefore(transport, end, play)` wraps every band Part's and the kit Sequence's callback; `endBefore(end, tick)` ends it. Never `Part.stop`/`Sequence.stop` on a running transport.
+- **Scope.** Ear Training with the band on. Lick and Tune Practice use non-looping Parts, which Tone stops correctly.
+- **Tests.** `part-handoff.test.ts` (Tone's drop pinned on the real clock), `playback-backing-continuity.test.ts` (retry queued across each hit of the outgoing bar). `headless-tone` has `idle()`: clock time with no scheduler pass.
+- **Ruled out, Chromium.** Main-thread stalls. `ear-training-schedule-lateness.diagnostic.ts` measures them.
+- **Open.** Estimated one handoff in six to ten; he said "frequently".
+- **WebKit stalls: the sandbox.** Traced the same day. No page callback in them, a worker's timer stalled too, container `cpu.stat` 253 throttled periods of 1529 (Chromium 11). Two CPUs and software painting. The diagnostic reports `cpuHeldBack`; read it before any WebKit stall. Nothing measured says anything about Safari on his machine.
+- **Lesson.** A real-clock test that acts straight after `run()` acts on a scheduler pass. Faults that live between passes need `idle()`.
+
+## Ear Training time to score: measured, plan awaiting approval (2026-12-21)
+
+- **Ask.** Andy: the wait for a score grew with each fix; simplify, re-architect, plan before any code.
+- **Measured.** Sandbox, seven mic-only takes of 3.9–6.6 s: rescore compute 810–1490 ms. Five pitch passes 96% (156–288 ms each). Attack pass 1–9 ms, sample scans 26–43, segmenting five streams 3–11, scoring under 2. Warm process 2–10% faster.
+- **Not measured.** MediaRecorder stop, the awaited IndexedDB save, the WAV decode, a new worker per take.
+- **Plan.** `docs/superpowers/specs/2026-12-21-ear-training-score-latency-design.md`. Stages: timing record; one `scoreTake`; kept worker with PCM direct and the save beside the rescore; capture streamed to the worker during the take; optional segmenter split.
+- **Guard.** At the end the worker compares the streamed samples with the capture's whole recording; a mismatch re-reads from the start.
+- **Kept out, Andy's to decide.** Levels from the final score; the two-beat grace; Lick Practice on the sample-based reading.
+- **Status.** Nothing built. Doc and notes uncommitted in the worktree.
+
+## Ear Training time to score: built (2026-12-21)
+
+- **Result.** Sandbox, saved-take test, take end to score: Chromium 1470 ms to 112, WebKit 1611 to 134. No rule or score changed.
+- **How.** One worker per visit follows each armed capture (`take-reader.ts`, `-core.ts`, `-worker.ts`); capture posts 2048-sample chunks (Ear Training only); `replay-reader.ts` reads as samples come; at the end the worker compares the stream with the whole recording, reads the tail or re-reads all, and scores (`take-score.ts`).
+- **Order after a take.** `take-finish.ts`: stop first, replay when the mic samples are in hand, save beside it, show when the mix is known non-empty, correct the saved record after the save.
+- **Decode finding.** `decodeAudioData` of a 16-bit WAV: WebKit over 32768 (as the app), Firefox positive over 32767, Chromium positive times float 1/32767. Page learns the browser's table (`learnBrowserDecode`) and the worker applies it (`mapMono16`). `tests/e2e/wav-decode.spec.ts` pins the engines.
+- **Proof.** `tests/integration/replay-stream.test.ts` keeps the old one-piece replay and compares on all 83 recordings. `take-reader-core.test.ts` breaks the stream every way.
+- **Timing record.** `RecordingMetadata.scoreTiming`, shown on /diagnostics.
+- **Open, Andy's.** App's own decode numbers in every browser; levels from the final score; the two-beat grace; Lick Practice on the sample reading; splitting `note-segmenter.ts`.

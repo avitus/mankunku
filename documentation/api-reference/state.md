@@ -144,7 +144,7 @@ Returns the most recent `count` sessions (default 10), newest first.
 
 ### `updateSessionScore(sessionId, score, supabase?): void`
 
-Overwrite the score fields of a recorded session with the authoritative post-hoc rescore (ear training records the provisional live score first, then rescores the saved blob ~200–500 ms later). Re-derives that session's day, because the summary is derive-on-write; proficiency and category aggregates deliberately keep their provisional inputs.
+Overwrite the score fields of a recorded session with the authoritative score from the replay of the take. Ear training records the provisional live score first (`recordAttempt`, which also moves the level). The final score comes from a replay of the microphone capture, which a worker reads while the take is played and finishes when the take ends; `finishTake` (`audio/take-finish.ts`) calls this through its `persistScore` once that score is on screen. No fixed delay separates the two: each take saves its own timings (`RecordingMetadata.scoreTiming`). Re-derives that session's day, because the summary is derive-on-write; proficiency and category aggregates deliberately keep their provisional inputs.
 
 ### `bumpStreakForToday(supabase?): void`
 

@@ -112,7 +112,7 @@ for (const practice of [false]) {
 			await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible({ timeout: 30_000 });
 			await expect(page.getByTestId('tune-chord-chart')).toBeVisible({ timeout: 20_000 });
 			// Chords must arrive during the head's early return, before solo audio starts.
-			await expect(page.getByText(practice ? /Head — melody once/ : /Head · Bar/).first()).toBeVisible();
+			await expect(page.getByText(/Head · Bar/).first()).toBeVisible();
 			await expect(page.locator('.abcjs-container svg')).toHaveCount(0);
 			await expect(page.locator('.tcc-bar.active')).toHaveCount(1);
 			await expect(page.locator('.tcc-bar .chord-symbol').first()).toContainText('D');
@@ -132,7 +132,7 @@ for (const practice of [false]) {
 			await page.screenshot({ path: info.outputPath(`outro-${width}.png`), fullPage: true });
 			if (practice) {
 				const report = page.getByTestId('tune-practice-report');
-				await expect(report.getByRole('heading', { name: 'Take complete' })).toBeVisible({ timeout: 10_000 });
+				await expect(report.getByRole('heading', { name: /^(Take complete|Session review) — / })).toBeVisible({ timeout: 10_000 });
 				await report.getByRole('button', { name: 'Back to tune' }).click();
 			} else await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 10_000 });
 			await expect(page.getByRole('region', { name: 'Session setup' })).toBeVisible();

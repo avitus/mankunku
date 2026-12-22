@@ -5,6 +5,7 @@
 	import { clearSpeakerExamples, startListenAudioCapture, stopListenAudioCapture, speakerExampleCount, speakerReport } from '$lib/diagnostics/speaker-checks';
 	import { onMount, onDestroy } from 'svelte';
 	import { getBackingTrackLog } from '$lib/audio/backing-track';
+	import { describeScoreTiming } from '$lib/audio/score-timing';
 	import type { BackingTrackLog } from '$lib/audio/backing-track';
 	import { midiToDisplayName } from '$lib/music/notation';
 	import { concertKeyToWritten } from '$lib/music/transposition';
@@ -757,6 +758,14 @@
 												{/if}
 											</div>
 										</div>
+									</div>
+								{/if}
+
+								<!-- Time to score: how long each step after the take took -->
+								{#if md?.scoreTiming}
+									<div data-testid="score-timing">
+										<h3 class="text-sm font-semibold mb-1">Time to score</h3>
+										<div class="text-xs font-mono">{describeScoreTiming(md.scoreTiming)}</div>
 									</div>
 								{/if}
 

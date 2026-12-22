@@ -505,6 +505,20 @@ describe('lead-sheet passes across a multi-lick Daily plan', () => {
  * time-up check can end a budget-filling plan a lick early.
  */
 describe('the session clock measures transport time, not loading time', () => {
+	it('excludes pause and mic setup time without rounding away partial seconds', () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date('2026-09-11T11:00:00Z'));
+			markSessionTransportStart(10_750);
+			expect(lickPractice.elapsedSeconds).toBe(10);
+			vi.advanceTimersByTime(250);
+			updateElapsedTime();
+			expect(lickPractice.elapsedSeconds).toBe(11);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('starts counting at the transport, not at the Start press', () => {
 		vi.useFakeTimers();
 		try {

@@ -33,7 +33,7 @@ for (const focus of [false, true]) {
 		}
 		await page.getByRole('button', { name: 'Play', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible({ timeout: 45_000 });
-		await expect(page.locator('.practice-session').getByText('Head', { exact: true })).toBeVisible({ timeout: 30_000 });
+		await expect(page.locator('.practice-session').getByText(/Head · (Bar|Pickup)/)).toBeVisible({ timeout: 30_000 });
 		// Playback reuses the same 32-bar chart for each pass.
 		await expect.poll(signature).toEqual(Array(8).fill(4));
 		await page.screenshot({ path: info.outputPath(`autumn-head-focus-${focus}.png`), fullPage: true });

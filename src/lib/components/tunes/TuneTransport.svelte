@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TempoDial from '$lib/components/console/TempoDial.svelte';
+	import RockerSwitch from '$lib/components/console/RockerSwitch.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import type { Tune } from '$lib/types/tune';
 	import type { BackingStyle } from '$lib/types/instruments';
@@ -24,20 +26,21 @@
 
 <div class="td-transport" class:td-desk-transport={!compact} aria-label="Tune playback">
 	<button class="le-button le-play" class:td-playing={player.playing} onclick={togglePlay} aria-label={player.starting ? 'Cancel loading playback' : player.playing ? 'Stop' : 'Play tune'}><EditorIcon name={player.busy ? 'stop' : 'play'} size={16} />{player.starting ? 'Loading…' : player.playing ? 'Stop' : 'Play tune'}<kbd>space</kbd></button>
-	{#if compact}<button class="le-loop" aria-pressed={player.loop} onclick={() => { player.loop = !player.loop; }}><EditorIcon name="loop" size={16} />Loop</button>{/if}
 	{#if compact}
-		<div class="le-tempo"><label for="tune-preview-tempo">Tempo</label><input id="tune-preview-tempo" type="number" min="40" max="240" value={player.tempo} onchange={e => player.setTempo(Number(e.currentTarget.value))} /><span>BPM</span></div>
+		<div class="le-tempo"><TempoDial editable value={player.tempo} onchange={bpm => player.setTempo(bpm)} /></div>
+		<label>Loop <RockerSwitch compact label="Loop" checked={player.loop} onChange={on => player.loop = on} /></label>
 	{:else}
 		<div class="td-play-summary"><strong>{player.backing ? `${BACKING_STYLE_NAMES[effectiveStyle]} backing` : 'Backing off'}</strong><span>{player.tempo} BPM · Melody {player.melody ? 'on' : 'off'}</span></div>
 		{#if onsettings}<button class="td-open-settings le-button le-quiet" onclick={onsettings}>Settings</button>{/if}
 	{/if}
 </div>
 {#if compact}
-	<div class="td-band" aria-label="Accompaniment">
+	<div class="te-band" role="group" aria-label={`${BACKING_STYLE_NAMES[effectiveStyle]} accompaniment`}>
 		<span class="studio-label">{BACKING_STYLE_NAMES[effectiveStyle]}</span>
-		<button aria-pressed={player.melody} onclick={() => { player.stop(); player.melody = !player.melody; }}>Melody <i class:active={player.melody}></i></button>
-		<button aria-pressed={player.metronome} onclick={() => { player.stop(); player.metronome = !player.metronome; }}>Metronome <i class:active={player.metronome}></i></button>
-		<button aria-pressed={player.backing} onclick={() => { player.stop(); player.backing = !player.backing; }}>Backing track <i class:active={player.backing}></i></button>
+		<label>Melody <RockerSwitch compact label="Melody" checked={player.melody} onChange={on => { player.stop(); player.melody = on; }} /></label>
+		<label>Swing <RockerSwitch compact label="Swing" checked={player.swingFor(effectiveStyle) > 0.5} disabled={player.busy || player.backing} onChange={() => player.toggleFeel(effectiveStyle)} /></label>
+		<label>Metronome <RockerSwitch compact label="Metronome" checked={player.metronome} onChange={on => { player.stop(); player.metronome = on; }} /></label>
+		<label>Backing track <RockerSwitch compact label="Backing track" checked={player.backing} onChange={on => { player.stop(); player.backing = on; }} /></label>
 	</div>
 {/if}
 {#if player.error}<p class="td-playback-error" role="status">{player.error}</p>{/if}

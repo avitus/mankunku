@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSchedule } from '$lib/audio/backing-track-schedule';
+import { buildSchedule, scheduleFromData } from '$lib/audio/backing-track-schedule';
 
 // Helper: create a bass event at a given tick
 function bass(ticks: number, midi: number, duration: number = 0.5) {
@@ -185,5 +185,51 @@ describe('bleedEventsIn', () => {
 	it('returns nothing for a zero-length window', () => {
 		const schedule = buildSchedule([bass(0, 40)], [], [], TICK_OFFSET, PPQ, TEMPO);
 		expect(schedule.bleedEventsIn(0.5, 0)).toEqual([]);
+	});
+});
+
+describe('a schedule as data', () => {
+	/**
+	 * The schedule crosses to the worker that scores a take as its `data`,
+	 * and is made again there. Both must answer alike at every time, or the
+	 * worker would filter and suppress other notes than the page did.
+	 */
+	const events = () => [
+		[bass(0, 40), bass(480, 43, 0.4), bass(960, 45), bass(1440, 47, 0.25)],
+		[comp(240, [60, 64, 67]), comp(1200, [58, 62, 65], 0.5)],
+		[drum(0), drum(320), drum(480), drum(800), drum(960), drum(1440), drum(1700)]
+	] as const;
+
+	it.each([
+		['played once', null],
+		['looping every four beats', 1920]
+	])('%s: the copy answers as the schedule does', (_, loopTicks) => {
+		const [b, c, d] = events();
+		const schedule = buildSchedule([...b], [...c], [...d], TICK_OFFSET, PPQ, TEMPO, loopTicks);
+		const copy = scheduleFromData(structuredClone(schedule.data));
+		expect(copy.notes).toEqual(schedule.notes);
+		expect(copy.transientOnsets).toEqual(schedule.transientOnsets);
+		expect(copy.loopSeconds).toBe(schedule.loopSeconds);
+		expect(copy.data).toEqual(schedule.data);
+		let active = 0;
+		for (let t = -0.5; t < 9; t += 0.0371) {
+			const expected = schedule.activeMidiAt(t);
+			active += expected.length;
+			expect(copy.activeMidiAt(t)).toEqual(expected);
+			expect(copy.activeMidiAt(t, 0.02)).toEqual(schedule.activeMidiAt(t, 0.02));
+			for (const duration of [0, 0.4, 3.3]) {
+				expect(copy.bleedEventsIn(t, duration)).toEqual(schedule.bleedEventsIn(t, duration));
+			}
+		}
+		expect(active).toBeGreaterThan(0);
+		expect(schedule.bleedEventsIn(0.5, 3.3).length).toBeGreaterThan(0);
+	});
+
+	it('is plain: it survives a structured clone and names where the looped material starts', () => {
+		const [b, c, d] = events();
+		const { data } = buildSchedule([...b], [...c], [...d], TICK_OFFSET, PPQ, TEMPO, 1920);
+		expect(structuredClone(data)).toEqual(data);
+		expect(data.offsetSeconds).toBeCloseTo(0.5, 6);
+		expect(data.loopSeconds).toBeCloseTo(2, 6);
 	});
 });

@@ -460,6 +460,8 @@ test.describe.serial('tune practice playhead on the stacked [2]', () => {
 		expect(geometry.overlay.top, 'playhead below the [2] staff').toBeGreaterThanOrEqual(geometry.staff.bottom - 1);
 
 		await page.getByRole('button', { name: /^stop$/i }).click();
-		await expect(page.getByRole('heading', { name: /take complete/i })).toBeVisible({ timeout: 10_000 });
+		// Which heading the report carries depends on whether an opening had closed before Stop
+		// ("Take complete") or none had ("Session review"); either way the report is up.
+		await expect(page.getByRole('heading', { name: /take complete|session review/i })).toBeVisible({ timeout: 10_000 });
 	});
 });

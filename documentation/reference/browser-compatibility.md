@@ -8,8 +8,8 @@ Mankunku relies on modern Web APIs. This page documents compatibility requiremen
 |---|---|---|---|---|---|
 | Web Audio API | All audio processing | 35+ | 25+ | 14.1+ | 79+ |
 | `getUserMedia` | Microphone capture | 53+ | 36+ | 14.1+ | 79+ |
-| AudioWorklet | Live onset detection (if it can't load, onsets are derived from the pitch readings — see [Algorithm Details](./algorithm-details.md#without-the-worklet)) | 66+ | 76+ | 14.1+ | 79+ |
-| `MediaRecorder` | Recording each take (mic + click mix) for replay, rescoring and diagnostics | 49+ | 25+ | 14.1+ | 79+ |
+| AudioWorklet | Live onset detection (if it can't load, onsets are derived from the pitch readings — see [Algorithm Details](./algorithm-details.md#without-the-worklet)). Also the microphone-only scoring capture (if it can't load, Ear Training keeps its live score) | 66+ | 76+ | 14.1+ | 79+ |
+| `MediaRecorder` | Recording each take's listening mix (microphone plus program audio) for playback. Scoring does not read it: the Ear Training score comes from a separate microphone-only capture, taken by an AudioWorklet and saved as a 16-bit WAV (see [WAV Decoding](#wav-decoding)). /diagnostics replays that WAV too, and the listening mix only for a take saved before the capture existed | 49+ | 25+ | 14.1+ | 79+ |
 | `Permissions.query` | Mic permission check (optional — falls back to `'prompt'`) | 43+ | 46+ | 16+ | 79+ |
 | `localStorage` + IndexedDB | Settings, progress and licks (localStorage); take recordings and stored tune PDFs (IndexedDB) | All | All | All | All |
 | `CacheStorage` | Backing-instrument sample cache (optional — falls back to plain `fetch`) | 40+ | 41+ | 11.1+ | 79+ |
@@ -81,6 +81,22 @@ await nativeCtx.audioWorklet.addModule(workletUrl);
 ```
 
 Two details matter. Tone.js wraps the AudioContext in `standardized-audio-context`, and the native `AudioWorkletNode` constructor rejects that wrapper, so the module is registered on the unwrapped native context (`getNativeAudioContext()` in `audio-context.ts`) — once per context lifetime. And the worklet is authored as a plain JavaScript file (`onset-worklet.js`) deliberately, so Vite emits it as-is with no TypeScript transpilation on the raw-asset URL; its algorithm is kept in sync with `onset-core.ts` (used by the replay path). A failed registration is caught by the calling route, which logs a warning and continues without worklet onsets.
+
+### WAV Decoding
+
+The microphone capture of a take is saved as a 16-bit WAV, and the engines do not turn such a file back into the same numbers. `tests/e2e/wav-decode.spec.ts` asks each engine in the test sandbox directly, with `decodeAudioData` and no app code (2026-12-21):
+
+| Engine | What a stored 16-bit value `v` decodes to |
+|---|---|
+| Linux WebKit | `v / 32768` for every value. This is what the app's own `decodeWavMono16`, /diagnostics and the test corpora give |
+| Firefox | `v / 32767` for a positive value, `v / 32768` for a negative one |
+| Chromium | A positive value times a single-precision `1 / 32767`, `v / 32768` for a negative one |
+
+The differences are in the last places of each sample. Until 2026-12-21 Ear Training scored a take by decoding its saved WAV with the browser. So in Firefox and Chromium the page has always scored samples that differ slightly from the ones /diagnostics replays, and it still does.
+
+Ear Training now scores the capture's own samples without decoding the WAV. To keep every score what it was, the page learns the browser's decoder once per visit (`learnBrowserDecode` in `src/lib/audio/score-timing.ts`). It decodes a WAV that holds all 65,536 values, keeps the result as a table, and decodes a second file with the values in another order to check that a value gives the same number wherever it stands. The scoring worker then reads the capture's samples through that table (`mapMono16` in `src/lib/audio/wav.ts`). A browser whose decoder fails the check keeps decoding the saved WAV, and its takes are read after they end and not while they are played.
+
+Each saved Ear Training take records which kind its browser reported (`exact`, `mapped` or `unmapped`) in its timing record, shown on /diagnostics. Linux WebKit does not establish what native Safari's decoder gives. Whether the page should read the app's own numbers in every browser has not been decided.
 
 ### SoundFont Loading
 

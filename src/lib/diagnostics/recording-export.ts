@@ -13,12 +13,11 @@
  */
 
 import { decodeWavMono16, encodeWavMono16 } from '$lib/audio/wav';
+import type { ScoreTiming } from '$lib/audio/score-timing';
 export { encodeWavMono16 } from '$lib/audio/wav';
 import { decodeRecordingBlob, replaySamples } from '$lib/audio/replay';
 import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
-import { segmentPerformance } from '$lib/audio/segment-performance';
-import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
-import { diagnosticsReplayFrame } from '$lib/audio/capture-window';
+import { readTake } from '$lib/audio/take-score';
 import {
 	describeCaptureAlignment,
 	type CaptureAlignment,
@@ -138,6 +137,8 @@ export interface DiagnosticsExport {
 	backingTrackLog: BackingTrackLog | null;
 	captureTiming: CaptureTiming | null;
 	captureAlignment: CaptureAlignment | null;
+	/** How long each step from the take's end to its score took (score-timing.ts); null on takes before 2026-12-21. */
+	scoreTiming: ScoreTiming | null;
 	phrase: Phrase | null;
 	flag: ScoringFlag | null;
 }
@@ -242,44 +243,40 @@ export async function replayRecording(
 	// Replay in the frame the recording's own scoring path used: ear training
 	// trims the armed lead-in and segments over the blob, lick practice
 	// segments its window untrimmed, through its last reading.
-	// `metadata.transportSeconds` always describes the blob's first sample,
-	// hence the offset is added back on top of it.
-	const trimmed = diagnosticsReplayFrame(full.metadata?.source, raw);
-	const { workletOnsets: onsets, duration, notches } = trimmed;
-	// Reconstruct the bleed evidence the app scored against. Backing
+	// `metadata.transportSeconds` always describes the blob's first sample;
+	// `readTake` adds the trim back on top of it.
+	//
+	// The bleed evidence is the one the app scored against. Backing
 	// recordings store their transient onsets directly (the metronome is
 	// count-in only when backing plays, so the click grid would be false
 	// evidence); older/metronome-only recordings reconstruct the click grid.
 	// Without either, the segmenter runs unsuppressed and the replay can
 	// disagree with the saved result — a phantom split on a click, most
 	// often — which is exactly backwards for a debugging tool.
-	const bleedOnsets =
-		full.metadata?.backingBleedOnsets ??
-		(full.metadata?.metronomeEnabled && full.metadata.transportSeconds != null
-			? getMetronomeBleedOnsets(
-					full.metadata.transportSeconds + trimmed.offset,
-					full.metadata.tempo,
-					duration,
-					full.metadata.metronomeDenominator,
-					full.metadata.metronomeGridOriginSeconds
-				)
-			: undefined);
-	// `readings` and `weakReadings` are the stream the notes were read from:
-	// the first, unless the vote across phases picked another.
-	const { detected: segmented, resolvedOnsets, readings, weakReadings } = segmentPerformance({
-		readings: trimmed.readings, duration, workletOnsets: onsets, bleedOnsets,
-		weakReadings: trimmed.weakReadings, notches, alternates: trimmed.alternates
+	//
+	// No instrument: a raw replay keeps every note, the ones under the horn
+	// included. `readings` and `weakReadings` are the stream the notes were
+	// read from: the first, unless the vote across phases picked another.
+	const md = full.metadata;
+	const read = readTake(raw, {
+		source: md?.source,
+		transportSeconds: md?.transportSeconds ?? null,
+		tempo: md?.tempo ?? 0,
+		savedBleedOnsets: md?.backingBleedOnsets,
+		metronomeEnabled: md?.metronomeEnabled,
+		metronomeDenominator: md?.metronomeDenominator,
+		metronomeGridOriginSeconds: md?.metronomeGridOriginSeconds
 	});
 	return {
-		readings,
-		weakReadings,
-		onsets,
-		resolvedOnsets,
-		segmented,
-		duration,
+		readings: read.readings,
+		weakReadings: read.weakReadings,
+		onsets: read.frame.workletOnsets,
+		resolvedOnsets: read.resolvedOnsets,
+		segmented: read.detected,
+		duration: read.frame.duration,
 		sampleRate: raw.sampleRate,
 		toWav: audio.toWav,
-		trimOffset: trimmed.offset,
+		trimOffset: read.frame.offset,
 		alignment,
 		instrument
 	};
@@ -363,6 +360,7 @@ export function buildDiagnosticsPayload(
 		// replay measured from them. Null on takes recorded before 2026-09-17.
 		captureTiming: md?.captureTiming ?? null,
 		captureAlignment: replay.alignment,
+		scoreTiming: md?.scoreTiming ?? null,
 		phrase: opts.phrase ?? null,
 		flag: opts.flag ?? null
 	};
