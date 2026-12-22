@@ -2,7 +2,7 @@ import { rideTimeFor } from './ride-time-mix';
 import { extendHarmonyTail } from '$lib/data/progressions';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createDrumMixer } from './drum-mixer';
-import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { isWaltzMeter, pitchedVelocity, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { getMixerLevels, setMixerLevels, subscribeMixer } from './mixer';
 import { preparePhraseArrangement } from './written-harmony';
 import { endBefore, openEnd, playBefore, type PartEnd } from './part-handoff';
@@ -56,7 +56,7 @@ import { loadBackingBass } from './backing-bass-instrument';
 import { GENERATED_COMP_NOTES } from './backing-piano-samples';
 import { createSignalMonitor, type BackingSignalMonitor } from './backing-signal-monitor';
 import {
-	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions
+	createRollingBackingRenderer, type RollingBackingRenderer, type RollingBackingRendererOptions, type RollingWindow
 } from './backing-rolling-renderer';
 
 // ── Diagnostics log ──────────────────────────────────────────
@@ -262,7 +262,7 @@ let retiringParts: { part: import('tone').Part; end: PartEnd }[] = [];
 /** Where each scheduled Part ends; open until the band is handed over (part-handoff.ts). */
 const partEnds = new WeakMap<object, PartEnd>();
 let activeSchedule: BackingTrackSchedule | null = null;
-let activeRollingPlayback: RollingBackingRenderer | null = null;
+let activeRollingPlayback: RollingBackingRenderer<RollingWindow> | null = null;
 let rollingPlaybackId = 0;
 
 /** Only the current preparation may publish instruments onto the backing bus. */
@@ -878,7 +878,7 @@ export function playTransitionChords(
 	if (!compInstrument) return;
 	for (const stab of stabs) {
 		for (const note of stab.notes) {
-			compInstrument.start({ note, velocity, duration: stab.duration, time: stab.time });
+			compInstrument.start({ note, velocity: pitchedVelocity(velocity), duration: stab.duration, time: stab.time });
 		}
 	}
 }
@@ -910,7 +910,7 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 			case 'bass':
 				keep((bassInstrument ?? listeningBass)?.start({
 					note: hit.midi,
-					velocity: hit.velocity,
+					velocity: pitchedVelocity(hit.velocity),
 					duration: hit.duration,
 					time, ...ownership()
 				}));
@@ -919,14 +919,14 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 				for (const note of hit.notes) {
 					keep(compInstrument?.start({
 						note,
-						velocity: hit.velocity,
+						velocity: pitchedVelocity(hit.velocity),
 						duration: hit.duration,
 						time, ...ownership()
 					}));
 				}
 				break;
 			case 'drum':
-				keep(drumMixer?.trigger(hit.drum, hit.velocity, time, ownership().stopId, hit.rideTime));
+				keep(drumMixer?.trigger(hit.drum, hit.velocity, time, ownership().stopId, hit.rideTime, hit.waltzKick));
 				break;
 		}
 	} } catch (error) { release(); throw error; }
@@ -934,12 +934,14 @@ export function playBackingHitsNow(hits: readonly BackingHit[], time: number, ow
 }
 
 export interface RollingBackingPlaybackOptions extends Omit<RollingBackingRendererOptions, 'startAudioTime'> {
+	/** Optional take-local listening gain after the compressor, including the room return. */
+	bandMonitor?: GainNode;
 	/** Omit to anchor after all asynchronous sample readiness checks. */
 	startAudioTime?: number;
 	isCurrent(): boolean;
 }
 
-export interface RollingBackingPlayback extends RollingBackingRenderer {
+export interface RollingBackingPlayback<B extends RollingWindow = import('./backing-rolling').RollingBackingBar> extends RollingBackingRenderer<B> {
 	/** Physical graph ownership, retained through stop until replaced; independent of request cancellation. */
 	ownsOutput(): boolean;
 }
@@ -949,7 +951,7 @@ export interface RollingBackingPlayback extends RollingBackingRenderer {
  * playback remains untouched on stale async setup; normal bar commits neither
  * dispose Parts nor stop ringing voices. Stop handles use unique run/voice IDs.
  */
-export async function createRollingBackingPlayback(options: RollingBackingPlaybackOptions): Promise<RollingBackingPlayback> {
+export async function createRollingBackingPlayback<B extends RollingWindow = import('./backing-rolling').RollingBackingBar>(options: RollingBackingPlaybackOptions): Promise<RollingBackingPlayback<B>> {
 	const Tone = await getTone();
 	const assertCurrent = () => {
 		if (!options.isCurrent()) throw new DOMException('Rolling playback was cancelled.', 'AbortError');
@@ -979,11 +981,11 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 	const startAudioTime = options.startAudioTime ?? readyAt + context.lookAhead + updateInterval() + 0.2;
 	const epoch = graphEpoch;
 	const playbackId = ++rollingPlaybackId;
-	let renderer: RollingBackingRenderer;
+	let renderer: RollingBackingRenderer<B>;
 	const ownsOutput = () => activeRollingPlayback === renderer && epoch === graphEpoch;
 	const isCurrentOwner = () => ownsOutput() && options.isCurrent();
 	// Validate configuration before replacing the previous session.
-	renderer = createRollingBackingRenderer({ ...options, startAudioTime }, {
+	renderer = createRollingBackingRenderer<B>({ ...options, startAudioTime }, {
 		audioNow, lookAhead: () => context.lookAhead, updateInterval,
 		isCurrent: isCurrentOwner,
 		scheduleOnce: (callback, ticks) => transport.scheduleOnce(callback, ticks),
@@ -994,11 +996,16 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 	});
 	if (startAudioTime <= renderer.horizon().renderSafeFrom) throw new Error('Rolling playback start is inside the scheduling horizon.');
 	disposeBackingParts();
+	let detachMonitor = options.bandMonitor ? bus?.attachMonitor(options.bandMonitor) : undefined;
 	activeRollingPlayback = renderer;
 	applyMixGains();
 	const stop = renderer.stop;
 	return Object.assign(renderer, { ownsOutput, stop() {
 		stop();
+		// disposeBackingParts clears the owner before calling stop. Restore the
+		// original route once, before a replacement take can attach its monitor.
+		detachMonitor?.();
+		detachMonitor = undefined;
 		// A request can be cancelled before its stop handler runs. Releasing
 		// this physical owner may clear its index even then, never a successor's.
 		if (ownsOutput()) activeSchedule = null;
@@ -1009,7 +1016,7 @@ export async function createRollingBackingPlayback(options: RollingBackingPlayba
 function playBass(time: number, event: BassEvent): void {
 	(bassInstrument ?? listeningBass)?.start({
 		note: event.midi,
-		velocity: event.velocity,
+		velocity: pitchedVelocity(event.velocity),
 		duration: event.duration,
 		time
 	});
@@ -1020,7 +1027,7 @@ function playComp(time: number, event: CompEvent): void {
 	for (const midi of event.notes) {
 		compInstrument?.start({
 			note: midi,
-			velocity: event.velocity,
+			velocity: pitchedVelocity(event.velocity),
 			duration: event.duration,
 			time
 		});
@@ -1028,8 +1035,8 @@ function playComp(time: number, event: CompEvent): void {
 }
 
 /** Dispatch a scheduled drum on the transport's audio clock. */
-function playDrum(time: number, event: DrumEvent, rideTime: boolean): void {
-	drumMixer?.trigger(event.drum, event.velocity, time, undefined, rideTime);
+function playDrum(time: number, event: DrumEvent, rideTime: boolean, waltz: boolean): void {
+	drumMixer?.trigger(event.drum, event.velocity, time, undefined, rideTime, waltz);
 }
 
 /** The harmony a phrase's backing follows and the bass, comp and drum events over it. */
@@ -1075,7 +1082,7 @@ export async function prepareBackingSection(
 		const parts = [
 			new Tone.Part(playBefore(transport, end, playBass), bassEvents),
 			new Tone.Part(playBefore(transport, end, playComp), compEvents),
-			new Tone.Part(playBefore(transport, end, (time, event: DrumEvent) => playDrum(time, event, usesRideTime(event))), drumEvents)
+			new Tone.Part(playBefore(transport, end, (time, event: DrumEvent) => playDrum(time, event, usesRideTime(event), isWaltzMeter(phrase.timeSignature))), drumEvents)
 		];
 		for (const part of parts) {
 			partEnds.set(part, end);
@@ -1209,7 +1216,7 @@ export async function scheduleBackingTrack(
 	applyMixGains();
 
 	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
-	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event));
+	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event), isWaltzMeter(phrase.timeSignature));
 	drumPart = new Tone.Part(playBefore(transport, end, playMixedDrum), scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
 	partEnds.set(drumPart, end);
 	drumPart.start(`${tickOffset}i`);

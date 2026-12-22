@@ -108,13 +108,14 @@ function fallbackStepsFor(quality: ChordQuality): number[] {
 	return FALLBACK_STEPS.mixolydian;
 }
 
+export function bassScalePcs(seg: HarmonicSegment): number[] {
+	return realizeScale(seg.chord.root, getScale(seg.scaleId)?.intervals ?? fallbackStepsFor(seg.chord.quality));
+}
+
 function toBassSegments(harmony: HarmonicSegment[]): BassSegment[] {
 	return harmony.map((seg) => {
 		const rootPc = pitchClassToNumber(seg.chord.root);
-		const scale = getScale(seg.scaleId);
-		const scalePcs = scale
-			? realizeScale(seg.chord.root, scale.intervals)
-			: realizeScale(seg.chord.root, fallbackStepsFor(seg.chord.quality));
+		const scalePcs = bassScalePcs(seg);
 		const tones = chordToneIntervalsForBass(seg.chord.quality);
 		const chordPcs = [0, tones.third, tones.fifth, ...(tones.seventh !== null ? [tones.seventh] : [])].map(
 			(i) => (rootPc + i) % 12

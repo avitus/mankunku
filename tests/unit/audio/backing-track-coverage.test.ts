@@ -541,10 +541,10 @@ describe('playBackingHitsNow', () => {
 		/** The fake instruments of one smplr class, in construction order. */
 		const only = (kind: string) => instruments.filter((i) => i.kind === kind);
 		/** Ordinary and timekeeping paths in voice construction order. */
-		const drumAt = (voice: string) => only('Sampler')[['kick','ride','ride-time','hihat','hihat-pedal','pedal-time','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
+		const drumAt = (voice: string) => only('Sampler')[['kick','waltz-kick','ride','ride-time','hihat','hihat-pedal','pedal-time','snare','crossstick','ride-bell','crash'].indexOf(voice)].inst;
 		const [bass] = only('Smolken');
 		const [comp] = only('SplendidGrandPiano');
-		expect(only('Sampler')).toHaveLength(11);
+		expect(only('Sampler')).toHaveLength(12);
 
 		mod.playBackingHitsNow(
 			[
@@ -581,6 +581,36 @@ describe('playBackingHitsNow', () => {
 		expect(drumAt('crossstick').start).not.toHaveBeenCalled();
   mod.playBackingHitsNow([{ kind: 'drum', drum: 'ride', velocity: .5, rideTime: true }], 13);
   expect(drumAt('ride-time').start).toHaveBeenCalledWith({ ...drumAt('ride').start.mock.calls[0][0], time: 13 });
+	});
+
+	it('dispatches complete pitched attacks between adjacent integer sample layers', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		await mod.loadBackingInstruments('piano');
+		mod.playBackingHitsNow([
+			{kind: 'bass', midi: 40, velocity: 74.7, duration: .4},
+			{kind: 'comp', notes: [53,60,63,68,73], velocity: 67.97646651599361, duration: .4}
+		], 1);
+		const velocities = (kind: string) => instruments.find(i => i.kind === kind)!.inst.start.mock.calls.map(([hit]) => hit.velocity);
+		expect(velocities('Smolken')).toEqual([75]);
+		expect(velocities('SplendidGrandPiano')).toEqual([68,68,68,68,68]);
+	});
+
+	it('trims only the waltz kick by 6 dB with the same sample and velocity', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		const { initAudio } = await import('$lib/audio/audio-context');
+		const ctx = await initAudio();
+		vi.mocked(ctx.decodeAudioData).mockImplementation(async () => ({}) as AudioBuffer);
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })));
+		await mod.loadBackingInstruments('piano');
+		const kick = {kind: 'drum', drum: 'kick', velocity: .21} as const;
+		mod.playBackingHitsNow([kick, {...kick, waltzKick: true}], 1);
+		const [plain, waltz] = instruments.filter(i => i.kind === 'Sampler');
+		expect(plain.inst.start).toHaveBeenCalledOnce();
+		expect(plain.inst.start).toHaveBeenCalledWith(expect.objectContaining({ note: drumBufferForVelocity('kick', .21) }));
+		expect(waltz.inst.start.mock.calls).toEqual(plain.inst.start.mock.calls);
+		const trim = (waltz.options as {destination: GainNode}).destination;
+		expect(trim.gain.value).toBeCloseTo(10 ** (-6/20), 6);
+		expect(trim.connect).toHaveBeenCalledWith((plain.options as {destination: GainNode}).destination);
 	});
 
 	it('owns unique note stop handles across sessions, including queued notes and partial trigger failure', async () => {
@@ -637,6 +667,25 @@ describe('rolling playback browser wrapper', () => {
 		expect(release).toHaveBeenCalledOnce();
 		expect(mod.getActiveSchedule()).toBeNull();
 		expect(playback.snapshot().status).toBe('stopped');
+	});
+
+	it('restores a guide monitor once before another take claims the band output', async () => {
+		const mod = await import('$lib/audio/backing-track');
+		await mod.loadBackingInstruments('piano');
+		const monitor = fakeGain();
+		const options = { sessionId: 'guide', tempo: 120, ppq: 480, totalBars: 4, isCurrent: () => true };
+		const first = await mod.createRollingBackingPlayback({ ...options, bandMonitor: monitor as unknown as GainNode });
+		const compressor = compressors.at(-1)!;
+		const output = mod.getBackingRecordingOutput();
+		expect(compressor.connect).toHaveBeenLastCalledWith(monitor);
+		expect(monitor.connect).toHaveBeenCalledWith(output);
+		const second = await mod.createRollingBackingPlayback(options);
+		expect(monitor.disconnect).toHaveBeenCalledOnce();
+		expect(compressor.connect).toHaveBeenLastCalledWith(output);
+		first.stop();
+		expect(monitor.disconnect).toHaveBeenCalledOnce();
+		expect(second.ownsOutput()).toBe(true);
+		second.stop();
 	});
 
 	it('does not let a superseded setup clear an existing schedule', async () => {

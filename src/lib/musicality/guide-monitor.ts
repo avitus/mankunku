@@ -1,0 +1,25 @@
+export const GUIDE_MIXES = { mix: 'Full mix', band: 'Band only', sax: 'Sax only' } as const;
+export type GuideMix = keyof typeof GUIDE_MIXES;
+
+/** S47. Only the listener's two audio paths change. The solo reader uses the dry recording. */
+export function createGuideMonitor(context: BaseAudioContext) {
+ const band = context.createGain();
+ const sax = context.createGain();
+ const fade = .004;
+ return {
+  band, sax,
+  select(mix: GuideMix, soloStart: number, soloEnd: number) {
+   const now = context.currentTime;
+   for (const node of [sax, band]) node.gain.cancelScheduledValues(now);
+   sax.gain.setTargetAtTime(mix === 'band' ? 0 : 1, now, fade);
+   // The trio plays the two heads alone. Leave both audible even when the
+   // listener selects the soloist before the solo starts.
+   if (mix === 'sax' && now < soloEnd) {
+    band.gain.setTargetAtTime(0, Math.max(now, soloStart), fade);
+    band.gain.setTargetAtTime(1, Math.max(now, soloEnd - 5 * fade), fade);
+   } else {
+    band.gain.setTargetAtTime(1, now, fade);
+   }
+  }
+ };
+}

@@ -80,3 +80,19 @@ it('pins current evidence to the release engine while retaining the original aud
  expect(row.evidence.filter(e => e.path.endsWith('/backing-inner-motion.ts')).every(e => e.revision === 'musicality')).toBe(true);
  expect(row.evidence[0].revision).toBe(MUSICALITY_AUDIT_REVISION);
 });
+
+it('identifies the S48 waltz preview separately from the shared engine',async()=>{
+ const {WALTZ_CONNECTED,WALTZ_COMPING,WALTZ_WALKING,WALTZ_DIALOGUE,WALTZ_PREVIEW,CURRENT_MUSICALITY_RELEASE}=await import('$lib/musicality/release');
+ const row=MUSICALITY_AUDIT.find(entry=>entry.id==='S48')!;
+ expect(row.assessment).toContain(WALTZ_CONNECTED.version);
+ expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-voicing.ts') && e.revision===WALTZ_CONNECTED.engineRevision)).toBe(true);
+ expect(row.assessment).toContain(WALTZ_COMPING.version);
+ expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-comping.ts') && e.revision===WALTZ_COMPING.engineRevision)).toBe(true);
+ expect(row.assessment).toContain(WALTZ_WALKING.version);
+ expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-bass.ts') && e.revision===WALTZ_WALKING.engineRevision)).toBe(true);
+ expect(row.assessment).toContain(WALTZ_PREVIEW.version);
+ expect(row.assessment).toContain(WALTZ_DIALOGUE.version);
+ expect(row.evidence.some(e=>e.path.endsWith("/backing-waltz-space.ts") && e.revision===WALTZ_DIALOGUE.engineRevision)).toBe(true);
+ expect(row.evidence.some(e=>e.path.endsWith('/backing-waltz-phrasing.ts') && e.revision===WALTZ_PREVIEW.engineRevision)).toBe(true);
+ expect(WALTZ_PREVIEW.version).not.toEqual(CURRENT_MUSICALITY_RELEASE.version);
+});

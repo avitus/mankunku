@@ -211,3 +211,11 @@ Recording is opt-in. Keep personal takes, stems, marks and their evidence in the
 | Review and decide | The ordinary studio already has musician cards, bar marks and a local verdict archive. The synthetic example has labelled mixes and session-only marks. | Add the solo lane, source-to-result links, saved feedback and matched same-solo blind comparison to the studio. Retain the fixture, engine revision, exports and an actual human verdict for each accepted response. |
 
 Track subsequent dated results and remaining gaps in the [Musicality development log](/docs/contributing/musicality-progress). To reproduce the listener evidence, run `npm run test:sandbox -- unit tests/unit/audio/solo-listener.test.ts` at the example revision, then use the [advanced listening lab](/diagnostics/backing-mixer) to render its event files.
+
+### Isolate the two sides of a response · S47
+
+On the listening desk, choose **Full mix**, **Band only** or **Sax only** before or during any of the three full-tune soloist-following guides. The position and the band's input stay the same. Both heads feature the trio. During the solos, Sax only makes breaths silent. Band only lets you judge whether the accompaniment makes sense on its own.
+
+- [Mankunku Blues](/musicality#guide-soloist-follow) · Hear the sax fall in bar 25. Switch to Band only for the piano and bass settling in bar 26, their lift from bar 39 and the drums in bar 48.
+- [Rhythm Changes](/musicality#guide-soloist-setups) · Compare the drum setup in bars 48–49 with the quieter end of bar 56.
+- [Fly Me to the Moon](/musicality#guide-keys-answer) · Switch to Band only in bar 75. Follow the piano under the busy line in bars 77–81. Restore Full mix for the handoff in bars 81–82.

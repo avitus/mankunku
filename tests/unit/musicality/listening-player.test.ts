@@ -12,6 +12,31 @@ function harness() {
 	const onChange = vi.fn(); const player = createListeningPlayer({ onChange }, runtime);
 	return { player, runtime, take, onChange, advance(time: number) { now = time; tick?.(); }, tick: () => tick };
 }
+it('switches the guide mix during the same take and keeps independent fader changes', async () => {
+	const h = harness();
+	const setGuideMix = vi.fn(() => true);
+	Object.assign(h.take, { setGuideMix, setMix: () => true });
+	const guide = { ...params, soloFollowTrial: 'following' as const, mix: { ...DEFAULT_BACKING_MIX } };
+	await h.player.start(guide, 'sax');
+	expect(setGuideMix).toHaveBeenCalledWith('sax');
+	h.advance(13);
+	const { elapsedBeats, generated } = h.player.snapshot();
+	expect(h.player.setGuideMix('band')).toBe(true);
+	const mix = { ...DEFAULT_BACKING_MIX, bass: .7 };
+	h.player.setMix(mix);
+	expect(h.player.snapshot().monitoring).toEqual({ guideMix: 'band', mix, adjusted: true });
+	expect(h.player.setGuideMix('mix')).toBe(true);
+	expect(h.player.snapshot().monitoring).toEqual({ guideMix: 'mix', mix, adjusted: true });
+	expect(h.player.snapshot().generated).toBe(generated);
+	expect(h.player.snapshot().elapsedBeats).toBe(elapsedBeats);
+	expect(h.take.start).toHaveBeenCalledOnce();
+	h.player.stop();
+	expect(h.player.setGuideMix('band')).toBe(false);
+	await h.player.start(params);
+	expect(h.player.setGuideMix('sax')).toBe(false);
+	expect(h.player.snapshot().monitoring).toBeUndefined();
+});
+
 describe('full-tune listening player', () => {
 	it('retains observed output evidence for export and clears it for a failed new take', async () => {
 		const h = harness();
@@ -209,4 +234,26 @@ describe('listening monitor controls', () => {
   expect(h.player.setMix({ ...DEFAULT_BACKING_MIX, bass: 0 })).toBe(false);
   expect(h.player.snapshot().monitoring).toBeUndefined();
  });
+});
+
+it('captures a distinct preview only for the S48 phrased waltz', async () => {
+ const h=harness();
+ const waltz: BounceParams={...params,phrase:{...params.phrase,timeSignature:[3,4],harmony:[{...params.phrase.harmony[0],duration:[3,4]}]}};
+ await h.player.start({...waltz,rollingWaltz:'connected'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.53.0');
+ h.player.stop();
+ await h.player.start({...waltz,rollingWaltz:'comping'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.52.0');
+ h.player.stop();
+ await h.player.start({...waltz,rollingWaltz:'walking'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.51.1');
+ h.player.stop();
+ await h.player.start({...waltz,rollingWaltz:'dialogue'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.50.0');
+ h.player.stop();
+ await h.player.start({...waltz,rollingWaltz:'phrased'});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.49.0');
+ h.player.stop();
+ await h.player.start({...waltz,rollingWaltz:true});
+ expect(h.player.snapshot().musicalityRelease?.version).toBe('0.48.0');
 });

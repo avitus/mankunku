@@ -3,12 +3,18 @@ import type { BackingStyle } from '$lib/types/instruments';
 import { rideTimeFor } from './ride-time-mix';
 import type { BassEvent, CompEvent, DrumEvent } from './backing-generation';
 import type { RollingBackingBar } from './backing-rolling';
+import type { WaltzBar } from './backing-rolling-waltz';
+
 import { buildSchedule, type BackingTrackSchedule } from './backing-track-schedule';
 import type { BackingHit } from './turnaround-bar';
 import { DRUM_FAMILY_BY_VOICE } from './sample-maps';
 import { MAX_ADAPTIVE_BARS } from './backing-performance-limits';
 
+export type RollingWindow = RollingBackingBar | WaltzBar;
+
 export interface RollingBackingRendererOptions {
+	/** Omitted on legacy 4/4 sessions. */
+	meter?: '3/4';
 	style?: BackingStyle;
 	sessionId: string;
 	tempo: number;
@@ -63,13 +69,15 @@ export interface RollingBackingDispatch {
 	readonly diagnostic?: RollingBackingDispatchDiagnostic;
 }
 
-export interface RollingBackingSnapshot {
+export interface RollingBackingSnapshot<B extends RollingWindow = RollingBackingBar> {
+	readonly meter?: '3/4';
+	readonly ppq?: number;
 	readonly sessionId: string;
 	readonly status: 'active' | 'stopped' | 'underrun';
 	readonly nextBar: number;
 	readonly checkpointId: string | null;
 	readonly committedThroughTick: number;
-	readonly windows: readonly RollingBackingBar[];
+	readonly windows: readonly B[];
 	readonly generated: {
 		readonly bassEvents: readonly BassEvent[];
 		readonly compEvents: readonly CompEvent[];
@@ -82,9 +90,9 @@ export interface RollingBackingSnapshot {
 // Ownership is an exact object identity, never an externally reproducible flag
 // or a shallow Object.isFrozen check. Only snapshots assembled from the
 // renderer's detached, deeply frozen evidence can share that evidence safely.
-const ownedSnapshots = new WeakSet<RollingBackingSnapshot>();
+const ownedSnapshots = new WeakSet<RollingBackingSnapshot<RollingWindow>>();
 
-export function isOwnedRollingBackingSnapshot(snapshot: RollingBackingSnapshot): boolean {
+export function isOwnedRollingBackingSnapshot(snapshot: RollingBackingSnapshot<RollingWindow>): boolean {
 	return ownedSnapshots.has(snapshot);
 }
 
@@ -92,11 +100,11 @@ export type RollingBackingCommitResult =
 	| { accepted: true; nextBar: number; committedThroughTick: number }
 	| { accepted: false; reason: 'stopped' | 'stale_session' | 'out_of_order' | 'invalid_window' | 'compute_budget' | 'deadline' | 'schedule_failure' };
 
-export interface RollingBackingRenderer {
+export interface RollingBackingRenderer<B extends RollingWindow = RollingBackingBar> {
 	readonly startAudioTime: number;
 	horizon(): RollingBackingHorizon;
-	commit(window: RollingBackingBar, timing?: { renderStartedAt: number; renderElapsedSeconds: number }): RollingBackingCommitResult;
-	snapshot(): RollingBackingSnapshot;
+	commit(window: B, timing?: { renderStartedAt: number; renderElapsedSeconds: number }): RollingBackingCommitResult;
+	snapshot(): RollingBackingSnapshot<B>;
 	stop(): void;
 }
 
@@ -106,10 +114,10 @@ export interface RollingBackingRenderer {
  * time its tick names, and a bar that can no longer be scheduled with the full
  * dispatch lead is refused whole, so a take is on the beat or it stops.
  */
-export function createRollingBackingRenderer(
+export function createRollingBackingRenderer<B extends RollingWindow = RollingBackingBar>(
 	options: RollingBackingRendererOptions,
 	runtime: RollingBackingRuntime
-): RollingBackingRenderer {
+): RollingBackingRenderer<B> {
 	const maxCompute = options.maxComputeSeconds ?? 0.025;
 	const safety = options.safetySeconds ?? 0.01;
 	if (!options.sessionId || !Number.isFinite(options.tempo) || options.tempo < 30 || options.tempo > 320 ||
@@ -119,19 +127,21 @@ export function createRollingBackingRenderer(
 		!Number.isFinite(maxCompute) || maxCompute <= 0 || maxCompute > 0.1 ||
 		!Number.isFinite(safety) || safety < 0 || safety > 0.1) throw new RangeError('Invalid rolling renderer configuration');
 	const secondsPerTick = 60 / options.tempo / options.ppq;
-	const barTicks = 4 * options.ppq;
+	if (options.meter !== undefined && options.meter !== '3/4') throw new RangeError('Invalid rolling meter');
+	const quarters = options.meter === '3/4' ? 3 : 4;
+	const barTicks = quarters * options.ppq;
 	let status: RollingBackingSnapshot['status'] = 'active';
 	let nextBar = 0;
 	let checkpointId: string | null = null;
 	let fingerprint: string | null = null;
-	let windows: readonly RollingBackingBar[] = Object.freeze([]);
+	let windows: readonly B[] = Object.freeze([]);
 	let generated: RollingBackingSnapshot['generated'] = Object.freeze({
 		bassEvents: Object.freeze([]), compEvents: Object.freeze([]), drumEvents: Object.freeze([])
 	});
 	let schedule: BackingTrackSchedule | null = null;
 	type DispatchEntry = { -readonly [K in keyof RollingBackingDispatch]: RollingBackingDispatch[K] };
 	const dispatches: DispatchEntry[] = [];
-	let cachedSnapshot: RollingBackingSnapshot | null = null;
+	let cachedSnapshot: RollingBackingSnapshot<B> | null = null;
 	const cachedDispatches = new WeakMap<DispatchEntry, RollingBackingDispatch>();
 	const pending = new Map<number, typeof dispatches[number]>();
 	const voiceStops = new Set<() => void>();
@@ -148,12 +158,13 @@ export function createRollingBackingRenderer(
 		return { audioNow, dispatchThrough, renderSafeFrom: dispatchThrough + maxCompute };
 	}
 
-	function snapshot(): RollingBackingSnapshot {
+	function snapshot(): RollingBackingSnapshot<B> {
 		// Clock polls do not change evidence. Keep the immutable projection until
 		// a transaction or callback changes it, and share rows unchanged by that
 		// transition instead of cloning the entire played history on every poll.
 		if (cachedSnapshot) return cachedSnapshot;
 		cachedSnapshot = Object.freeze({ sessionId: options.sessionId, status, nextBar, checkpointId,
+			...(options.meter && {meter:options.meter, ppq:options.ppq}),
 			committedThroughTick: nextBar * barTicks, windows, generated, schedule,
 			dispatches: Object.freeze(dispatches.map(entry => {
 				let copied = cachedDispatches.get(entry);
@@ -216,7 +227,7 @@ export function createRollingBackingRenderer(
 		options.onUnderrun?.(reason);
 	}
 
-	function validWindow(window: RollingBackingBar): boolean {
+	function validWindow(window: B): boolean {
 		const start = nextBar * barTicks;
 		const end = start + barTicks;
 		if (window.version !== 1 || window.startTick !== start || window.committedThroughTick !== end ||
@@ -228,6 +239,8 @@ export function createRollingBackingRenderer(
 			typeof window.checkpoint.checkpointId !== 'string' || !window.checkpoint.checkpointId ||
 			window.checkpoint.checkpointId === checkpointId ||
 			![window.bassEvents, window.compEvents, window.drumEvents].every(Array.isArray)) return false;
+		if ('meter' in window.checkpoint ? window.checkpoint.meter !== options.meter ||
+			window.checkpoint.committedThroughTick !== end : options.meter !== undefined) return false;
 		const all = [...window.bassEvents, ...window.compEvents, ...window.drumEvents];
 		if (all.length > 256) return false;
 		let earliest = end;
@@ -238,12 +251,14 @@ export function createRollingBackingRenderer(
 				!Number.isFinite(event.velocity) || event.velocity < 0) return false;
 			earliest = Math.min(earliest, tick);
 			const carry = 'barLineSustain' in event ? event.barLineSustain : undefined;
+			if (options.meter && (carry || !Number.isFinite(event.absBeat) ||
+				event.absBeat < nextBar * quarters || event.absBeat >= (nextBar+1) * quarters)) return false;
 			const permittedEnd = carry ? carry.releaseTick : end;
-			if (carry && (!window.compEvents.includes(event as import('./backing-generation').CompEvent) || !('duration' in event) || Math.abs(tick + event.duration / secondsPerTick - carry.releaseTick) > 1e-6 || carry.originalDuration >= event.duration || ![1,2].includes(carry.version) || !['piano','organ'].includes(carry.instrument) || !Number.isFinite(carry.originalDuration) || carry.originalDuration <= 0 || !Number.isSafeInteger(carry.releaseTick) || carry.releaseTick <= end || carry.releaseTick > end + options.ppq || nextBar + 1 >= options.totalBars || window.checkpoint.piano.crossBarReleaseTick !== carry.releaseTick)) return false;
+			if (carry && (!window.compEvents.includes(event as import('./backing-generation').CompEvent) || !('duration' in event) || Math.abs(tick + event.duration / secondsPerTick - carry.releaseTick) > 1e-6 || carry.originalDuration >= event.duration || ![1,2].includes(carry.version) || !['piano','organ'].includes(carry.instrument) || !Number.isFinite(carry.originalDuration) || carry.originalDuration <= 0 || !Number.isSafeInteger(carry.releaseTick) || carry.releaseTick <= end || carry.releaseTick > end + options.ppq || nextBar + 1 >= options.totalBars || !('piano' in window.checkpoint) || window.checkpoint.piano.crossBarReleaseTick !== carry.releaseTick)) return false;
 			if (carry?.version === 2) {
 				const held=event as CompEvent;
 				if (!Array.isArray(held.notes) || held.notes.length > 2 || new Set(held.notes).size !== held.notes.length ||
-					JSON.stringify(window.checkpoint.piano.commonToneNotes) !== JSON.stringify(held.notes) ||
+					!('piano' in window.checkpoint) || JSON.stringify(window.checkpoint.piano.commonToneNotes) !== JSON.stringify(held.notes) ||
 					!window.compEvents.some(other=>other !== held && other.time === held.time && !other.barLineSustain && other.duration === carry.originalDuration && Array.isArray(other.notes) && other.notes.length > 0 && other.notes.every(n=>!held.notes.includes(n)))) return false;
 			}
 			if ('duration' in event && (!Number.isFinite(event.duration) || event.duration <= 0 ||
@@ -262,7 +277,7 @@ export function createRollingBackingRenderer(
 	 * anything. `timing` is the coordinator's measurement of the bar's generation:
 	 * the audio-clock reading when it began and the wall-clock time it took.
 	 */
-	function commit(window: RollingBackingBar, timing?: { renderStartedAt: number; renderElapsedSeconds: number }): RollingBackingCommitResult {
+	function commit(window: B, timing?: { renderStartedAt: number; renderElapsedSeconds: number }): RollingBackingCommitResult {
 		if (status !== 'active') return { accepted: false, reason: 'stopped' };
 		if (!runtime.isCurrent() || window.sessionId !== options.sessionId) return { accepted: false, reason: 'stale_session' };
 		if (window.fromBar !== nextBar || window.previousCheckpointId !== checkpointId) return { accepted: false, reason: 'out_of_order' };
@@ -291,7 +306,7 @@ export function createRollingBackingRenderer(
 			return earliestAudioTime <= current.dispatchThrough + unseen;
 		};
 		if (missesDeadline(before)) return { accepted: false, reason: 'deadline' };
-		let copied: RollingBackingBar;
+		let copied: B;
 		try { copied = deepFreeze(structuredClone(window)); }
 		catch { return { accepted: false, reason: 'invalid_window' }; }
 		const nextGenerated = Object.freeze({
@@ -311,8 +326,8 @@ export function createRollingBackingRenderer(
 		};
 		for (const event of copied.bassEvents) add(event.time, { kind: 'bass', midi: event.midi, velocity: event.velocity, duration: event.duration });
 		for (const event of copied.compEvents) add(event.time, { kind: 'comp', notes: event.notes, velocity: event.velocity, duration: event.duration });
-		const usesRideTime = rideTimeFor(copied.drumEvents, options.style ?? 'swing', 4);
-		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity, ...(usesRideTime(event) ? { rideTime: true } : {}) });
+		const usesRideTime = rideTimeFor(copied.drumEvents, options.style ?? 'swing', quarters);
+		for (const event of copied.drumEvents) add(event.time, { kind: 'drum', drum: event.drum, velocity: event.velocity, ...(event.drum === 'kick' && options.meter === '3/4' ? {waltzKick:true} : {}), ...(usesRideTime(event) ? { rideTime: true } : {}) });
 		const prepared: { id?: number; hits?: readonly BackingHit[]; entry: typeof dispatches[number] }[] = [];
 		let activated = false;
 		const rollback = () => {

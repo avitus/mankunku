@@ -66,18 +66,24 @@ test('WAV export retains fader amplitude, exact mute and compressor behavior', a
   for (let i=0;i<data.length;i++) data[i]=.1*Math.sin(i*2*Math.PI*220/44100)*Math.exp(-i/10000);
   const generated = { bassEvents:[],compEvents:[],drumEvents:[{time:'0i',absBeat:0,drum:'kick',velocity:.4}],totalBeats:2 };
   const rows=[];
-  for (const [volume,kick] of [[.6,1],[.3,1],[0,1],[.6,.5]]) {
-   const blob = await lib.renderEventsToWav(generated,{kick:buffer},{instrument:'piano',style:'swing',tempo:120,volume,mix:{...lib.DEFAULT_BACKING_MIX,room:0,kick},durationSeconds:2});
+  for (const [volume,kick,waltz] of [[.6,1,false],[.3,1,false],[0,1,false],[.6,.5,false],[.6,1,true]] as const) {
+   const blob = await lib.renderEventsToWav(generated,{kick:buffer},{instrument:'piano',style:'swing',tempo:120,volume,waltz,quartersPerBar:waltz?3:4,mix:{...lib.DEFAULT_BACKING_MIX,room:0,kick},durationSeconds:2});
    rows.push((await decode.decodeAudioData(await blob.arrayBuffer())).getChannelData(0));
   }
   let peak=0,error=0,initialMixError=0,muted=0;
   for (let i=0;i<rows[0].length;i++) {peak=Math.max(peak,Math.abs(rows[0][i]));error=Math.max(error,Math.abs(rows[0][i]/2-rows[1][i]));initialMixError=Math.max(initialMixError,Math.abs(rows[0][i]/2-rows[3][i]));muted=Math.max(muted,Math.abs(rows[2][i]));}
-  return {peak,error,initialMixError,muted};
+  // Same waveform and velocity. A meter trim is independent of the fader.
+  let waltzError=0;
+  for (let i=0;i<rows[0].length;i++) {
+   waltzError=Math.max(waltzError,Math.abs(rows[0][i]*10**(-6/20)-rows[4][i]));
+  }
+  return {peak,error,initialMixError,muted,waltzError};
  },source);
  expect(result.peak).toBeGreaterThan(.01);
  expect(result.peak).toBeLessThan(.8);
  expect(result.error).toBeLessThan(2/32768);
  expect(result.initialMixError).toBeLessThan(2/32768);
+ expect(result.waltzError).toBeLessThan(2/32768);
  expect(result.muted).toBe(0);
 });
 
@@ -184,4 +190,42 @@ test('exported stereo keeps the ride closer to center and the pedal on the right
   expect(ride[1]).toBeGreaterThan(ride[0]);
   expect(db(hat[1]/hat[0])).toBeGreaterThan(db(ride[1]/ride[0]));
  }
+});
+
+test('4/4 export sounds the bass and complete piano chord between contiguous MIDI layers', async ({page})=>{
+ const {stubCdnInstrumentSamples,audibleSample}=await import('./fixtures/audio');
+ await stubCdnInstrumentSamples(page,audibleSample());
+ await page.route('https://smpldsnds.github.io/**/*.sfz', route=>route.fulfill({
+  headers:{'access-control-allow-origin':'*'}, contentType:'text/plain',
+  body:'<region> sample=low.wav key=40 lovel=1 hivel=74\n<region> sample=high.wav key=40 lovel=75 hivel=127\n'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async source=>{
+  const lib=await import(URL.createObjectURL(new Blob([source],{type:'text/javascript'})));
+  const decoder=new OfflineAudioContext(1,1,44100);
+  const render=async (bass:number,piano:number)=>{
+   const events={
+    bassEvents:[{time:'0i',absBeat:0,midi:40,velocity:bass,duration:.4}],
+    compEvents:[{time:'384i',absBeat:2,notes:[53,60,63,68,73],velocity:piano,duration:.4}],
+    drumEvents:[],totalBeats:4
+   };
+   const wav=await lib.renderEventsToWav(events,{},{
+    instrument:'piano',style:'swing',tempo:120,quartersPerBar:4,volume:.6,
+    mix:{...lib.DEFAULT_BACKING_MIX,room:0},durationSeconds:2
+   });
+   return (await decoder.decodeAudioData(await wav.arrayBuffer())).getChannelData(0);
+  };
+  const reference=await render(75,68);
+  const generated=await render(74.7,67.97646651599361);
+  const peaks=[0,0];
+  let error=0;
+  for(let i=0;i<reference.length;i++){
+   const half=Number(i>=44100);
+   peaks[half]=Math.max(peaks[half],Math.abs(reference[i]));
+   error=Math.max(error,Math.abs(reference[i]-generated[i]));
+  }
+  return {peaks,error};
+ },await audioReferenceBundle());
+ expect(Math.min(...result.peaks)).toBeGreaterThan(.0001);
+ expect(result.error).toBeLessThan(2/32768);
 });

@@ -1,7 +1,7 @@
 import { rideTimeFor } from './ride-time-mix';
 import { createOutputProtection } from './output-protection';
 import { createDrumMixer } from './drum-mixer';
-import { SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
+import { isWaltzMeter, pitchedVelocity, SAMPLE_OPTIONS, SOUNDFONT_OPTIONS } from './mixer-policy';
 import { preparePhraseArrangement } from './written-harmony';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { createBackingBus } from './backing-bus';
@@ -80,7 +80,11 @@ export interface BounceParams {
 	soloistKeys?: true;
 	/** Which recorded solo the following trial plays. Defaults to the Blues solo. */
 	soloFollowSolo?: import('$lib/musicality/solo-follow-trial').FollowSolo;
-	/** Listening guide with a written and audible sax chorus. */
+	/** Listening only. True matches fixed playback. The S48 preview is not a WAV policy. */
+	rollingWaltz?: import('$lib/musicality/release').RollingWaltzMode;
+	/** Listening-only level relative to the user's melody setting. */
+	saxGain?: number;
+	/** Listening guide with a written and audible sax part. */
 	syntheticSax?: true | 'soprano-sax' | 'alto-sax' | 'tenor-sax';
 	/** Listening-studio rolling policy only; captured separately from note generation RNG. */
 	performanceEnergySeed?: number;
@@ -157,6 +161,8 @@ export function generateForBounce(params: BounceParams): GeneratedBacking {
 
 export interface RenderOpts {
 	quartersPerBar?: number;
+	/** 6/8 also spans three quarters, but keeps its original kick. */
+	waltz?: boolean;
 	style?: BackingStyle;
 	tempo: number;
 	instrument: BackingInstrument;
@@ -186,6 +192,7 @@ export async function bounceBacking(
 		instrument: params.instrument,
 		style: params.style,
 		quartersPerBar: quarterBeatsPerBar(params.phrase.timeSignature),
+		waltz: isWaltzMeter(params.phrase.timeSignature),
 		volume: params.volume,
 		mix: params.mix,
 		durationSeconds,
@@ -251,7 +258,7 @@ export async function renderEventsToWav(
 			for (const e of generated.bassEvents) {
 				bass.start({
 					note: e.midi,
-					velocity: e.velocity,
+					velocity: pitchedVelocity(e.velocity),
 					duration: e.duration,
 					time: eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo)
 				});
@@ -259,12 +266,12 @@ export async function renderEventsToWav(
 			for (const e of generated.compEvents) {
 				const time = eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo);
 				for (const midi of e.notes) {
-					comp.start({ note: midi, velocity: e.velocity, duration: e.duration, time });
+					comp.start({ note: midi, velocity: pitchedVelocity(e.velocity), duration: e.duration, time });
 				}
 			}
 			const usesRideTime = rideTimeFor(generated.drumEvents, opts.style, opts.quartersPerBar ?? 4);
 			for (const e of generated.drumEvents) {
-				drums.trigger(e.drum, e.velocity, eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo), undefined, usesRideTime(e));
+				drums.trigger(e.drum, e.velocity, eventTicksToSeconds(e.time, BOUNCE_PPQ, tempo), undefined, usesRideTime(e), opts.waltz);
 			}
 		},
 		{ duration: durationSeconds, sampleRate: BOUNCE_SAMPLE_RATE }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createRollingSession } from '$lib/audio/backing-rolling-session';
+import { createRollingSession, type RollingSession } from '$lib/audio/backing-rolling-session';
 import type { RollingBackingBar, RollingBackingDefinition } from '$lib/audio/backing-rolling';
 import { createSoloObserver, type SoloObservationWindow } from '$lib/audio/solo-observer';
 
@@ -14,7 +14,7 @@ function harness(releaseTailSeconds?: number, captureRenderTiming = false,
 		return { fromBar, toBarExclusive: fromBar + 1, checkpoint: { nextBar: fromBar + 1 } } as RollingBackingBar;
 	});
 	const onError = vi.fn(); const onComplete = vi.fn();
-	const session = createRollingSession({ definition, renderer, generate, startAudioTime: 10.5, observationSessionId: 'take',
+	const session: RollingSession = createRollingSession({ definition, renderer, generate, startAudioTime: 10.5, observationSessionId: 'take',
 		releaseTailSeconds, captureRenderTiming, measureNow: () => measured += 0.001, onError, onComplete,
 		...(beforeCommit ? { beforeCommit: (barIndex: number, nowSeconds: number) => beforeCommit(window => session.observe(window), barIndex, nowSeconds) } : {}) });
 	return { session, renderer, generate, onError, onComplete, time(value: number) { audioNow = value; } };

@@ -132,6 +132,9 @@ let callEnd: { tick: number; secondsPerTick: number } | null = null;
 /** Monotonically increasing ID for cancelling stale loadInstrument calls. */
 let currentLoadId = 0;
 let transportMelodyId = 0;
+// Only a synthetic transport take owns this insert. Ordinary practice and
+// recorded guides retain the calibrated Melody path.
+let releaseTransportFader: (() => void) | undefined;
 
 /** Web Audio nodes for jazz expression effects */
 let vibratoLfo: OscillatorNode | null = null;
@@ -254,6 +257,7 @@ function shapeVibrato(time: number, durationSeconds: number, releaseSeconds: num
  * Clean up jazz expression audio nodes.
  */
 function cleanupJazzExpression(): void {
+	releaseTransportFader?.();
 	if (vibratoLfo) {
 		vibratoLfo.stop();
 		vibratoLfo.disconnect();
@@ -503,7 +507,7 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }, stopId
 
 /** A written melody on a transport owned by another player. Stop only this part and its voices. */
 export function prepareTransportMelody(
-	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean, random = Math.random
+	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean, random = Math.random, initialGain = 1
 ) {
 	const transport = Tone.getTransport();
 	const events = phraseToEvents(phrase, tempo, swing, transport.PPQ, {
@@ -513,8 +517,35 @@ export function prepareTransportMelody(
 	const takeId = ++transportMelodyId;
 	const voices: Array<() => void> = [];
 	let part: import('tone').Part<PlaybackEvent> | null = null;
+	let fader: GainNode | undefined;
+	let release: (() => void) | undefined;
 	return {
+		setSaxGain(gain: number) {
+			if (!fader || !isCurrent() || voiceGeneration !== currentLoadId || !(gain >= 0 && gain <= 3)) return false;
+			fader.gain.cancelScheduledValues(0);
+			fader.gain.setTargetAtTime(gain, fader.context.currentTime, .005);
+			return true;
+		},
 		start() {
+			if (!isCurrent() || voiceGeneration !== currentLoadId) return;
+			releaseTransportFader?.();
+			const filter = warmthFilter, trim = melodyTrim;
+			if (filter && trim && loadedInstrumentId?.endsWith('-sax')) {
+				const node = filter.context.createGain();
+				node.gain.value = initialGain >= 0 && initialGain <= 3 ? initialGain : 1;
+				filter.connect(node);
+				node.connect(trim);
+				filter.disconnect(trim);
+				fader = node;
+				release = releaseTransportFader = () => {
+					if (!fader) return;
+					filter.connect(trim);
+					filter.disconnect(node);
+					node.disconnect();
+					fader = undefined;
+					releaseTransportFader = undefined;
+				};
+			}
 			// The melody and backing each swing their own events.
 			transport.swing = 0;
 			part = new Tone.Part((time, event: PlaybackEvent) => {
@@ -529,6 +560,7 @@ export function prepareTransportMelody(
 			part?.dispose();
 			part = null;
 			for (const stop of voices.splice(0)) stop();
+			release?.();
 		}
 	};
 }

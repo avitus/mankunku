@@ -19,8 +19,16 @@ import { chordSymbol, CHORD_DEFINITIONS } from '$lib/music/chords';
 import type { Tune } from '$lib/types/tune';
 import { validateAdoptedTune } from '$lib/tunes/adopted-tune-validator';
 import { getScale } from '$lib/music/scales';
+import { quarterBeatsPerBar } from '$lib/tunes/meter';
 
-/** Real charts available in the app; the current orchestration supports 4/4. */
+function listeningBarLength(meter: Tune['timeSignature']): number {
+	if (meter[1] !== 4 || (meter[0] !== 3 && meter[0] !== 4)) {
+		throw new Error('Full-tune listening supports 4/4 and Swing in 3/4.');
+	}
+	return quarterBeatsPerBar(meter);
+}
+
+/** Built-in tunes use the coordinated band. Saved charts also support basic Swing in three. */
 export const LISTENING_TUNES = ALL_CURATED_TUNES
 	.filter((tune) => tune.timeSignature[0] === 4 && tune.timeSignature[1] === 4)
 	.map(({ id, title, composer, key }) => ({ id, title, composer, key }));
@@ -85,18 +93,20 @@ function writtenTake(tune: Tune, phrase: ListeningTuneSession['phrase'], form: P
 		const pass = form.choruses[section.chorusIndex], solo = solos.indexOf(pass);
 		const name = solo >= 0 ? (solos.length > 1 ? 'Solo ' + (solo + 1) : 'Solo') : pass.index === 0 ? 'Head in' : 'Head out';
 		const source = section.sourceSection === null ? undefined : tune.sections[section.sourceSection];
-		const from = section.startBar, to = section.endBarExclusive;
+		const [n, d] = tune.timeSignature;
+		const from = section.startBar * n / d, to = section.endBarExclusive * n / d;
+		const offset: Fraction = [-section.startBar * n, d];
 		const label = source?.label ? `${name} · ${source.label}` : name;
-		return { label, labelExplicit: true, bars: to - from,
+		return { label, labelExplicit: true, bars: section.endBarExclusive - section.startBar,
 			notes: phrase.notes.filter(note => { const at = fractionToFloat(note.offset); return at >= from - 1e-9 && at < to - 1e-9; })
-				.map(note => ({ ...note, offset: addFractions(note.offset, [-from, 1]) })),
+				.map(note => ({ ...note, offset: addFractions(note.offset, offset) })),
 			harmony: phrase.harmony.flatMap((segment) => {
 				const start = fractionToFloat(segment.startOffset), end = start + fractionToFloat(segment.duration);
 				if (end <= from + 1e-9 || start >= to - 1e-9) return [];
 				// A chord held across a section seam is cut at the seam.
-				const first: Fraction = start < from ? [from, 1] : segment.startOffset;
-				const last: Fraction = end > to + 1e-9 ? [to, 1] : addFractions(segment.startOffset, segment.duration);
-				return [{ ...segment, startOffset: addFractions(first, [-from, 1]), duration: addFractions(last, [-first[0], first[1]]) }];
+				const first: Fraction = start < from ? [section.startBar * n, d] : segment.startOffset;
+				const last: Fraction = end > to + 1e-9 ? [section.endBarExclusive * n, d] : addFractions(segment.startOffset, segment.duration);
+				return [{ ...segment, startOffset: addFractions(first, offset), duration: addFractions(last, [-first[0], first[1]]) }];
 			}) };
 	}) };
 }
@@ -128,9 +138,7 @@ const RECORDED_SOLOS = new Map<Tune, readonly (readonly Note[])[]>([
 
 function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptions): ListeningTuneSession {
 	assertSupportedListeningArrangement(original);
-	if (original.timeSignature[0] !== 4 || original.timeSignature[1] !== 4) {
-		throw new Error('Full-tune listening currently supports 4/4 charts');
-	}
+	const barBeats = listeningBarLength(original.timeSignature);
 	const soloStudy = SOLO_STUDIES.has(original);
 	const soloChoruses = options.soloChoruses ?? (soloStudy ? 1 : 2);
 	if (soloStudy && soloChoruses !== 1) throw new Error('This listening guide uses one solo chorus.');
@@ -162,12 +170,13 @@ function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptio
 	const bars: ListeningTuneBar[] = Array.from({ length: totalBars }, (_, barIndex) => {
 		const context = performanceBarContext(performanceForm, barIndex)!;
 		const changes = phrase.harmony.flatMap((segment) => {
-			const start = fractionToFloat(segment.startOffset);
-			const end = start + fractionToFloat(segment.duration);
-			if (end <= barIndex || start >= barIndex + 1) return [];
+			const start = fractionToFloat(segment.startOffset) * 4;
+			const end = start + fractionToFloat(segment.duration) * 4;
+			const from = barIndex * barBeats;
+			if (end <= from || start >= from + barBeats) return [];
 			const symbol = segment.symbol ?? `${chordSymbol(segment.chord.root, segment.chord.quality)}${segment.chord.bass ? `/${segment.chord.bass}` : ''}`;
-			return [{ symbol, beatOffset: (Math.max(start, barIndex) - barIndex) * 4,
-				durationBeats: (Math.min(end, barIndex + 1) - Math.max(start, barIndex)) * 4, held: start < barIndex }];
+			return [{ symbol, beatOffset: Math.max(start, from) - from,
+				durationBeats: Math.min(end, from + barBeats) - Math.max(start, from), held: start < from }];
 		});
 		return { barIndex, barNumber: barIndex + 1, context,
 			sectionLabel: context.sourceSection === null ? 'Unlabelled' : tune.sections[context.sourceSection].label,
@@ -223,13 +232,19 @@ export type ListeningTuneAssessment = { ok: true; session: ListeningTuneSession 
 /** Existing renderer source limit; this adapter never expands or truncates it. */
 export const MAX_LISTENING_SOURCE_BARS = 128;
 
+// The finite waltz scheduler follows written eighths. The rolling 4/4
+// planner still requires quarter-note boundaries.
+function onHarmonyGrid(beat: number, barBeats: number): boolean {
+	return Number.isSafeInteger(beat * (barBeats === 3 ? 2 : 1));
+}
+
 /** Validate existing local data without repairing harmony or inferring repeat markers. */
 function validateListeningSource(input: unknown, options: ListeningTuneBuildOptions): asserts input is Tune {
 	const shape = validateAdoptedTune(input);
 	if (!shape.valid) throw new Error(`This chart cannot be used for listening: ${shape.errors[0]}`);
 	const tune = input as Tune;
 	assertSupportedListeningArrangement(tune);
-	if (tune.timeSignature[0] !== 4 || tune.timeSignature[1] !== 4) throw new Error('Full-tune listening currently supports 4/4 charts');
+	const barBeats = listeningBarLength(tune.timeSignature);
 	if (typeof tune.source !== 'string' || !tune.source.length) throw new Error('This chart has no source identity');
 	const solos = options.soloChoruses ?? 2;
 	if (!Number.isInteger(solos) || solos < 1 || solos > 4) throw new Error('Choose between 1 and 4 solo choruses');
@@ -269,17 +284,17 @@ function validateListeningSource(input: unknown, options: ListeningTuneBuildOpti
 			if (!getScale(segment.scaleId)) throw new Error(`Unsupported harmony scale: ${segment.scaleId}`);
 			const start = fractionToFloat(segment.startOffset) * 4;
 			const length = fractionToFloat(segment.duration) * 4;
-			if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) || length <= 0 || start !== cursor || start + length > section.bars * 4) {
-				throw new Error('Listening needs complete contiguous harmony on quarter-note boundaries');
+			if (!onHarmonyGrid(start, barBeats) || !onHarmonyGrid(length, barBeats) || length <= 0 || start !== cursor || start + length > section.bars * barBeats) {
+				throw new Error(barBeats === 3 ? 'Listening needs complete contiguous harmony on eighth-note boundaries' : 'Listening needs complete contiguous harmony on quarter-note boundaries');
 			}
 			cursor = start + length;
 		}
-		if (cursor !== section.bars * 4) throw new Error('Listening needs harmony covering every bar of each section');
+		if (cursor !== section.bars * barBeats) throw new Error('Listening needs harmony covering every bar of each section');
 		for (const note of section.notes) {
 			if (![...note.offset, ...note.duration].every(Number.isSafeInteger)) throw new Error('Melody positions need safe rational values');
 			const start = fractionToFloat(note.offset);
 			const end = start + fractionToFloat(note.duration);
-			if (!Number.isFinite(end) || start < 0 || end > section.bars) throw new Error('A melody note extends beyond its chart section');
+			if (!Number.isFinite(end) || start < 0 || end * 4 > section.bars * barBeats) throw new Error('A melody note extends beyond its chart section');
 		}
 	}
 	if (openRepeat || needsSecondEnding) invalidForm();
@@ -316,6 +331,7 @@ export function assessListeningTune(input: unknown, options: ListeningTuneBuildO
 /** Check the actual expanded result too; unsafe fraction arithmetic cannot escape admission. */
 function validateExpandedSession(session: ListeningTuneSession): ListeningTuneSession {
 	const totalBars = session.phrase.performanceForm.totalBars;
+	const barBeats = listeningBarLength(session.phrase.timeSignature);
 	if (!Number.isSafeInteger(totalBars) || totalBars < 1 || totalBars > MAX_LISTENING_SOURCE_BARS || session.bars.length !== totalBars) {
 		throw new Error('The expanded listening form is invalid');
 	}
@@ -323,19 +339,19 @@ function validateExpandedSession(session: ListeningTuneSession): ListeningTuneSe
 	for (const segment of session.phrase.harmony) {
 		const start = fractionToFloat(segment.startOffset) * 4;
 		const length = fractionToFloat(segment.duration) * 4;
-		if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) || length <= 0 || start !== cursor) {
-			throw new Error('The expanded chart needs complete contiguous quarter-note harmony');
+		if (!onHarmonyGrid(start, barBeats) || !onHarmonyGrid(length, barBeats) || length <= 0 || start !== cursor) {
+			throw new Error(barBeats === 3 ? 'The expanded chart needs complete contiguous eighth-note harmony' : 'The expanded chart needs complete contiguous quarter-note harmony');
 		}
 		cursor = start + length;
 	}
-	if (cursor !== totalBars * 4) throw new Error('The expanded harmony does not cover the listening form');
+	if (cursor !== totalBars * barBeats) throw new Error('The expanded harmony does not cover the listening form');
 	for (const note of session.phrase.notes) {
 		if (note.pitch !== null && (!Number.isInteger(note.pitch) || note.pitch < 0 || note.pitch > 127)) {
 			throw new Error('The transposed melody contains a pitch outside MIDI range');
 		}
 		const start = fractionToFloat(note.offset);
 		const end = start + fractionToFloat(note.duration);
-		if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > totalBars) {
+		if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end * 4 > totalBars * barBeats) {
 			throw new Error('The expanded melody does not fit the listening form');
 		}
 	}

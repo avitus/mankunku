@@ -156,9 +156,10 @@ test('listens to an existing local AABA tune book chart with captured bridge evi
 });
 
 test('explains unavailable local arrangements without truncating or starting audio', async ({ page }) => {
-	const invalidMeter = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-waltz', title: 'Local waltz', timeSignature: [3, 4] };
+	const invalidMeter = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-odd', title: 'Odd meter', timeSignature: [5, 4] };
+	const mismatchedWaltz = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-waltz', title: 'Local waltz', timeSignature: [3, 4] };
 	const malformed = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-invalid', title: 'Local incomplete chart', sections: [] };
-	await seedTunes(page, [LOCAL_LISTENING_AABA, invalidMeter, malformed]);
+	await seedTunes(page, [LOCAL_LISTENING_AABA, invalidMeter, mismatchedWaltz, malformed]);
 	await setup(page);
 	const picker = page.getByTestId('listening-tune');
 	await picker.selectOption(LOCAL_LISTENING_AABA.id);
@@ -174,7 +175,7 @@ test('explains unavailable local arrangements without truncating or starting aud
 	await expect(page.getByTestId('listening-play')).toBeEnabled();
 	await solos.selectOption('2');
 	await expect(page.locator('.transport')).toContainText('128 bars');
-	for (const [id, reason] of [[invalidMeter.id, /4\/4/], [malformed.id, /chart|section|valid/i]] as const) {
+	for (const [id, reason] of [[invalidMeter.id, /4\/4/], [mismatchedWaltz.id, /harmony/i], [malformed.id, /chart|section|valid/i]] as const) {
 		await picker.selectOption(id);
 		await expect(page.getByTestId('listening-unavailable')).toContainText(reason);
 		await expect(page.getByTestId('listening-play')).toBeDisabled();
