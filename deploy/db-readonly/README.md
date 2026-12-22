@@ -111,9 +111,13 @@ newest recording back.
 
 ### Claude Code in auto mode
 
-Auto mode refuses reads from a production server unless told otherwise. Two
-entries in the user's own `~/.claude/settings.json` settle it (project
-settings cannot carry the second). Under `permissions.allow`:
+Auto mode judges each command that reaches a production server, and refused
+the reads this replaces (a root login, another role's password file). A fresh
+auto-mode session ran `ssh mankunku-ro query` and `recording` on the first try
+on 2026-12-22 with nothing added, but that is the checker's judgement and can
+go the other way. Two entries in the user's own `~/.claude/settings.json` make
+it a rule (project settings cannot carry the second). Under
+`permissions.allow`:
 
 ```json
 "Bash(ssh mankunku-ro query:*)",
