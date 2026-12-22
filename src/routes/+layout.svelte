@@ -40,6 +40,8 @@
 		const desktop = window.matchMedia('(min-width: 64rem)');
 		/** Close the mobile menu. The two handlers below call it, and so does a change of the desktop-width query. */
 		const close = () => { mobileMenuOpen = false; };
+		/** Whether a guided tour is on screen: driver.js marks the body while one runs. */
+		const touring = () => document.body.classList.contains('driver-active');
 		/**
 		 * Close the mobile menu when focus or a pointer press lands outside the
 		 * main navigation. A guided tour is left alone: the Welcome tour points
@@ -49,7 +51,7 @@
 		const outside = (event: Event) => {
 			const target = event.target;
 			if (!(target instanceof Node) || mainNav?.contains(target)) return;
-			if (document.body.classList.contains('driver-active')) return;
+			if (touring()) return;
 			if (target instanceof Element && target.closest('.driver-popover, [data-tour-control]')) return;
 			close();
 		};
@@ -57,9 +59,13 @@
 		 * On Escape, close the mobile menu and give the focus back to the menu
 		 * button. It listens on the document in the capture phase and stops the
 		 * event, so handlers further down do not act on the same key press.
+		 * While a tour runs the key is the tour's: driver.js ends the tour on
+		 * the key's release only if it saw the press, and the menu the tour may
+		 * be pointing into stays as it is.
 		 */
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return;
+			if (touring()) return;
 			event.preventDefault();
 			event.stopPropagation();
 			close();

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createTakeCore, scoreReplay, type TakeMessage, type TakeScoringContext, type TakeWorkerResult } from '$lib/audio/take-reader-core';
+import { createReplayReader } from '$lib/audio/replay-reader';
 import { replaySamples, type ReplayOptions } from '$lib/audio/replay';
 import { buildSchedule } from '$lib/audio/backing-track-schedule';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
@@ -246,6 +247,49 @@ describe('more than one take', () => {
 		// What still arrives for it is nobody's.
 		expect(await made.handle(chunks(f.samples, 1)[1])).toBeNull();
 		expect(await made.handle({ type: 'enter', take: 1 })).toBeNull();
+	});
+});
+
+describe('a reader that could not be made', () => {
+	/** A core whose first `failures` readers cannot be made, as when the pitch detector's chunk fails to load. */
+	async function faulty(failures: number): Promise<ReturnType<typeof createTakeCore>> {
+		let left = failures;
+		const made = createTakeCore(undefined, async (...args: Parameters<typeof createReplayReader>) => {
+			if (left-- > 0) throw new TypeError('Failed to fetch dynamically imported module');
+			return createReplayReader(...args);
+		});
+		await made.handle({ type: 'table', table });
+		return made;
+	}
+
+	it('when the take was opened: the take is read whole at its end, and the take after it is read from its stream', async () => {
+		const f = fixtures[1];
+		const made = await faulty(1);
+		// Opening must not throw: the worker handles messages in a chain, and a
+		// rejection here used to end the chain for the rest of the page visit.
+		expect(await made.handle({ type: 'begin', take: 1, sampleRate: f.sampleRate, opts: f.opts })).toBeNull();
+		await made.handle({ type: 'enter', take: 1 });
+		for (const chunk of chunks(f.samples, 1)) expect(await made.handle(chunk)).toBeNull();
+		const first = await finish(made, f, 1);
+		expect(first.streamed).toBe(false);
+		expect(first.outcome).toEqual(await whole(f));
+
+		await made.handle({ type: 'begin', take: 2, sampleRate: f.sampleRate, opts: f.opts });
+		await made.handle({ type: 'enter', take: 2 });
+		for (const chunk of chunks(f.samples, 2)) await made.handle(chunk);
+		const second = await finish(made, f, 2);
+		expect(second.streamed).toBe(true);
+		expect(second.outcome).toEqual(first.outcome);
+		expect(made.open).toBe(0);
+	}, 120_000);
+
+	it('at the take\'s end as well: the take is answered with the error, at once', async () => {
+		const f = fixtures[0];
+		const made = await faulty(2);
+		await made.handle({ type: 'begin', take: 1, sampleRate: f.sampleRate, opts: f.opts });
+		const reply = await made.handle({ type: 'finish', take: 1, samples: f.samples.slice(), mapped: true, context: f.context });
+		expect(reply).toEqual({ take: 1, error: 'TypeError: Failed to fetch dynamically imported module' });
+		expect(made.open).toBe(0);
 	});
 });
 

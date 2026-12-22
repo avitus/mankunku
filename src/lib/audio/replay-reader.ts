@@ -46,12 +46,15 @@ const WORKLET_BLOCK_SIZE = 128;
 
 type PitchyModule = typeof import('pitchy');
 
-let pitchyModulePromise: Promise<PitchyModule> | null = null;
+let pitchyModule: PitchyModule | null = null;
 
-/** Pitchy, loaded once. */
-function loadPitchy(): Promise<PitchyModule> {
-	if (!pitchyModulePromise) pitchyModulePromise = import('pitchy');
-	return pitchyModulePromise;
+/**
+ * Pitchy, loaded once. Only a module that loaded is kept: after a failed
+ * load the next reader asks again, as `createPitchDetector` does.
+ */
+async function loadPitchy(): Promise<PitchyModule> {
+	if (!pitchyModule) pitchyModule = await import('pitchy');
+	return pitchyModule;
 }
 
 /** One pass of the pitch detector: the take at one frame phase. */

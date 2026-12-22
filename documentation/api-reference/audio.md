@@ -962,8 +962,8 @@ One worker per page visit reads **and scores** Ear Training takes (2026-12-21). 
 | File | Role |
 |---|---|
 | `take-reader.ts` | The page's side: `createTakeReader` |
-| `take-reader-worker.ts` | The worker module. It handles messages one at a time in the order they came, because opening a take loads the pitch detector and a chunk must not overtake it |
-| `take-reader-core.ts` | What the worker does, as plain code a Node test drives: `createTakeCore`, `scoreReplay` |
+| `take-reader-worker.ts` | The worker module: `createTakeQueue` over `createTakeCore`, behind `onmessage` |
+| `take-reader-core.ts` | What the worker does, as plain code a Node test drives: `createTakeCore`, `createTakeQueue`, `scoreReplay` |
 
 ### `createTakeReader(table: Float32Array | null, spawn?): TakeReader`
 
@@ -996,14 +996,16 @@ How the Ear Training page uses it:
 
 `TakeWorkerResult` is `{ outcome, streamed, worker: { read, score } }`: the `TakeOutcome` (score, notes, bleed log, recording-relative bleed onsets; `take-finish.ts`), whether the take was read from the stream or from the whole recording, and the worker's own milliseconds after the take ended.
 
-### `createTakeCore(now?)` · `scoreReplay(raw: ReplayResult, context: TakeScoringContext): TakeOutcome`
+### `createTakeCore(now?, makeReader?)` · `createTakeQueue(core, post)` · `scoreReplay(raw: ReplayResult, context: TakeScoringContext): TakeOutcome`
+
+`createTakeQueue(core, post)` returns the function the worker calls with each message. It handles them one at a time in the order they came, because opening a take loads the pitch detector and a chunk must not overtake it, and it posts each answer. A message that fails does not stop the ones after it. A `finish` that fails, or whose answer cannot be posted, is answered with `{ take, error }`, so the page shows the live score at once and does not wait out its timeout.
 
 `createTakeCore().handle(message)` takes six messages and answers only `finish`:
 
 | Message | What the worker does |
 |---|---|
 | `table` | Keeps the browser's decode table, or `null` |
-| `begin` | Makes a held `createReplayReader` for the take |
+| `begin` | Makes a held `createReplayReader` for the take (`makeReader`, which a test replaces). If the reader cannot be made, because the pitch detector did not load, the take stays open with its stream marked broken: its `finish` asks for a reader again and reads the whole recording |
 | `chunk` | Maps the samples through the table and pushes them. A chunk whose `offset` is not the reader's length, or one that arrives with no table, marks the take's stream broken |
 | `enter` | `reader.read()`: reads what is held, then each later chunk as it comes |
 | `drop` | Forgets the take |
@@ -1090,7 +1092,7 @@ interface ScoreTiming {
 }
 ```
 
-Each Ear Training take saves it as `RecordingMetadata.scoreTiming`. /diagnostics shows it as one line under **Time to score** (`describeScoreTiming`), and the corpus export carries it as `scoreTiming`.
+Each Ear Training take saves it as `RecordingMetadata.scoreTiming`. /diagnostics shows it as one line under **Time to score** (`describeScoreTiming`), and the corpus export carries it as `scoreTiming`. Like the rest of a take's metadata it is kept in the browser that recorded the take and not in the cloud, which holds the listening mix alone: a take restored from the cloud has no timing, and the export then carries `null`, as it does for a take from before 2026-12-21.
 
 Measured in the test sandbox before the take was read while it was played: the replay computed for 0.8 to 1.5 s after a take of 4 to 7 s (seven corpus takes), 96% of it the five frame-phase passes of the pitch detector, and the saved-take browser test showed its score 1470 ms after the take in Chromium and 1611 ms in WebKit. These are sandbox figures, not a statement about any player's machine. A take's own record is the measurement for that take.
 

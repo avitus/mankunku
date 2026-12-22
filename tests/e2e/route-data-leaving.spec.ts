@@ -1,6 +1,6 @@
-import { test, expect } from './fixtures/auth';
+import { test, expect, expectCloudWritesSettled } from './fixtures/auth';
 import { seedOnboardedAnonymous } from './fixtures/storage';
-import { broadcastTokenRefresh, createStubCloud, installStubCloud } from './fixtures/stub-cloud';
+import { broadcastTokenRefresh, createStubCloud, installStubCloud, watchCloudTraffic } from './fixtures/stub-cloud';
 
 /**
  * MANKUNKU-10. A document that starts a full-page navigation cancels the
@@ -24,8 +24,19 @@ test('a full-page navigation that cancels route data in flight still arrives', a
 }) => {
 	await installStubCloud(page.context(), createStubCloud(), testUser, baseURL!);
 	await seedOnboardedAnonymous(page);
+	const cloud = watchCloudTraffic(page);
 	await page.goto('/lick-practice');
 	await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+	// The sign-in sync must be over before this document starts to leave, so
+	// that the held route-data read is the one request the navigation cancels.
+	// The app is mounted before its outbox has drained, and a sync request
+	// still in flight is cancelled like any other: WebKit then reports "Fetch
+	// API cannot load …/auth/v1/user due to access control checks", which
+	// failed this test on the release's second pipeline (1618, 2026-12-21)
+	// and in two of three sandbox runs, each time with the drain under way
+	// when the timers below were set.
+	await cloud.quiet();
+	await expectCloudWritesSettled(page, testUser);
 
 	// The refresh stays in flight: nothing answers it.
 	await page.route('**/lick-practice/__data.json*', () => {});

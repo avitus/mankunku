@@ -42,13 +42,13 @@ test('ear-training: restarting changes the opening lick, including after reload'
 	await page.goto('/ear-training', { waitUntil: 'networkidle' });
 
 	/** Read what the band was actually scheduled to play, before any scoring or level change. */
-	const log = () => page.evaluate((): { phraseId: string }[] =>
+	const log = (): Promise<{ phraseId: string }[]> => page.evaluate((): { phraseId: string }[] =>
 		JSON.parse(sessionStorage.getItem('backing-track-log') ?? '[]'));
 	/**
 	 * Start practice, wait for the band's log to gain an entry, pause, and
 	 * return the phrase id of the newest entry (the log is newest first).
 	 */
-	const startAndPause = async () => {
+	const startAndPause = async (): Promise<string> => {
 		const count = (await log()).length;
 		await page.getByRole('button', { name: 'Start practice' }).click();
 		await expect.poll(async () => (await log()).length, { timeout: 20_000 }).toBeGreaterThan(count);

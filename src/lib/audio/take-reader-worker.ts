@@ -1,14 +1,10 @@
-import { createTakeCore, type TakeMessage } from './take-reader-core';
+import { createTakeCore, createTakeQueue, type TakeMessage } from './take-reader-core';
 
 // The worker that reads and scores Ear Training takes (take-reader-core.ts).
-// Messages are handled one at a time, in the order they came: opening a take
-// loads the pitch detector, and a chunk must not overtake it.
-const core = createTakeCore();
-let queue: Promise<void> = Promise.resolve();
+// Messages are handled one at a time, in the order they came, and one that
+// fails does not stop the ones after it (`createTakeQueue`).
+const receive = createTakeQueue(createTakeCore(), (reply) => self.postMessage(reply));
 
 self.onmessage = ({ data }: MessageEvent<TakeMessage>) => {
-	queue = queue.then(async () => {
-		const reply = await core.handle(data);
-		if (reply) self.postMessage(reply);
-	});
+	void receive(data);
 };

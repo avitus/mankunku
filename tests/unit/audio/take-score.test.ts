@@ -1,15 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { replaySamples, type ReplayResult } from '$lib/audio/replay';
-import { readTake, scoreTake, scoreTakeReading, type TakeCapture } from '$lib/audio/take-score';
+import { readTake, scoreTake, scoreTakeReading, type TakeCapture, type TakeScoreContext } from '$lib/audio/take-score';
 import { segmentPerformance } from '$lib/audio/segment-performance';
-import { diagnosticsReplayFrame, durationThroughLastReading, trimToPerformance } from '$lib/audio/capture-window';
+import { diagnosticsReplayFrame, durationThroughLastReading, trimToPerformance, type TrimmedCapture } from '$lib/audio/capture-window';
 import { resolveBleedEvidence } from '$lib/audio/bleed-evidence';
 import { filterBleed } from '$lib/audio/bleed-filter';
 import { getMetronomeBleedOnsets } from '$lib/audio/note-segmenter';
 import { buildSchedule, type BackingTrackSchedule } from '$lib/audio/backing-track-schedule';
 import { harmonicLockBandsFor } from '$lib/audio/harmonic-lock-bands';
-import { runScorePipeline } from '$lib/scoring/score-pipeline';
+import { runScorePipeline, type ScorePipelineResult } from '$lib/scoring/score-pipeline';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import type { Phrase } from '$lib/types/music';
 import { loadWavFixture } from '../../helpers/audio-fixtures';
@@ -49,8 +49,18 @@ beforeAll(async () => {
 	);
 }, 60_000);
 
+/** What `segmentPerformance` returns. */
+type Segmented = ReturnType<typeof segmentPerformance>;
+
+/** What a caller's hand-written sequence gave: the notes, the bleed evidence and the score. */
+interface PageResult {
+	detected: Segmented['detected'];
+	bleedOnsets: number[] | undefined;
+	result: ScorePipelineResult;
+}
+
 /** The page's replay rescore, as `rescoreFromBlob` wrote it. */
-function pageRescore(sched: BackingTrackSchedule | null, metronomeEnabled: boolean) {
+function pageRescore(sched: BackingTrackSchedule | null, metronomeEnabled: boolean): PageResult & { offset: number } {
 	const trimmed = trimToPerformance(raw.readings, raw.onsets, raw.duration, undefined, raw.weakReadings, raw.notches, raw.alternates);
 	const transportSeconds = TRANSPORT + trimmed.offset;
 	const bleedOnsets = resolveBleedEvidence({
@@ -75,7 +85,7 @@ function pageRescore(sched: BackingTrackSchedule | null, metronomeEnabled: boole
 }
 
 /** The page's live pass, as `finishRecording` wrote it. */
-function pageLive(capture: TakeCapture, sched: BackingTrackSchedule | null, backingTrackEnabled: boolean, metronomeEnabled: boolean) {
+function pageLive(capture: TakeCapture, sched: BackingTrackSchedule | null, backingTrackEnabled: boolean, metronomeEnabled: boolean): PageResult {
 	const trimmed = trimToPerformance(capture.readings, capture.onsets, capture.duration, undefined, capture.weakReadings);
 	const transportSeconds = TRANSPORT + trimmed.offset;
 	const bleedOnsets = resolveBleedEvidence({
@@ -96,7 +106,8 @@ const liveCapture = (): TakeCapture => ({
 });
 
 /** What every Ear Training call passes: read after `beforeAll` has loaded the take. */
-const context = () => ({ source: 'ear-training', phrase, tempo, swing, transportSeconds: TRANSPORT, metronomeDenominator: phrase.timeSignature[1], instrument });
+const context = (): Pick<TakeScoreContext, 'source' | 'phrase' | 'tempo' | 'swing' | 'transportSeconds' | 'metronomeDenominator' | 'instrument'> =>
+	({ source: 'ear-training', phrase, tempo, swing, transportSeconds: TRANSPORT, metronomeDenominator: phrase.timeSignature[1], instrument });
 
 describe('scoreTake: the replay rescore', () => {
 	it('with a backing schedule: the schedule is the evidence and its notes are filtered', () => {
@@ -160,7 +171,7 @@ describe('scoreTake: the live pass', () => {
 
 describe('readTake: a saved take replayed on /diagnostics', () => {
 	/** `replayRecording`'s sequence as it stood. */
-	function diagnostics(source: string, saved: number[] | undefined, metronomeEnabled: boolean, transportSeconds: number | null) {
+	function diagnostics(source: string, saved: number[] | undefined, metronomeEnabled: boolean, transportSeconds: number | null): { read: Segmented; bleedOnsets: number[] | undefined; frame: TrimmedCapture } {
 		const frame = diagnosticsReplayFrame(source, raw);
 		const bleedOnsets = saved ?? (metronomeEnabled && transportSeconds != null
 			? getMetronomeBleedOnsets(transportSeconds + frame.offset, tempo, frame.duration, 4, undefined)

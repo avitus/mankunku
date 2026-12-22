@@ -17,7 +17,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import type { E2ETestUser } from './auth';
 
 /** Fallback when no PUBLIC_SUPABASE_URL is discoverable (the deployed project). */
@@ -342,6 +342,59 @@ async function handleAuth(route: Route, user: E2ETestUser, sub: string): Promise
 	}
 	// logout, verify, etc. — nothing the convergence paths depend on.
 	return json(route, 200, {});
+}
+
+/** What `watchCloudTraffic` returns. */
+export interface CloudTraffic {
+	/**
+	 * Resolves once no request to the cloud is in flight and none has started
+	 * or ended for `ms`. Rejects if that has not happened within `timeout` ms.
+	 */
+	quiet(ms?: number, timeout?: number): Promise<void>;
+}
+
+/**
+ * Watch a page's requests to the stub cloud, so a test can wait until the
+ * sign-in sync is over. Call BEFORE the navigation whose sync is waited for.
+ *
+ * `data-hydrated` says the app has mounted, not that it has finished talking
+ * to the cloud: the hydration reads, and then the outbox's drain (600 ms
+ * after the last enqueue, one `auth/v1/user` read and one write per kind),
+ * can run on for another half second. A test that makes its document leave
+ * in that time has those requests cancelled with it, and WebKit reports each
+ * one as a page error ("Fetch API cannot load … due to access control
+ * checks").
+ */
+export function watchCloudTraffic(page: Page): CloudTraffic {
+	let open = 0;
+	let last = Date.now();
+	/** Whether a request goes to the stub cloud. */
+	const toCloud = (request: Request): boolean => request.url().startsWith(SUPABASE_URL);
+	page.on('request', (request) => {
+		if (!toCloud(request)) return;
+		open++;
+		last = Date.now();
+	});
+	/** A request to the cloud was answered or failed. */
+	const ended = (request: Request): void => {
+		if (!toCloud(request)) return;
+		open = Math.max(0, open - 1);
+		last = Date.now();
+	};
+	page.on('requestfinished', ended);
+	page.on('requestfailed', ended);
+	return {
+		/** Poll until nothing is in flight and nothing has moved for `ms`; give up after `timeout`. */
+		async quiet(ms = 1000, timeout = 20_000): Promise<void> {
+			const deadline = Date.now() + timeout;
+			while (open > 0 || Date.now() - last < ms) {
+				if (Date.now() > deadline) {
+					throw new Error(`The stub cloud was still busy after ${timeout} ms (${open} requests in flight).`);
+				}
+				await new Promise((resolve) => setTimeout(resolve, 50));
+			}
+		}
+	};
 }
 
 /**

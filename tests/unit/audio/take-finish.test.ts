@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { finishTake, type TakeFinish, type TakeOutcome } from '$lib/audio/take-finish';
 import { createScoreTimer } from '$lib/audio/score-timing';
 import type { RecordingMetadata } from '$lib/persistence/audio-store';
@@ -15,18 +15,23 @@ const samples = Float32Array.of(0, 0.5);
 const audio = { blob: mic, samples, sampleRate: 48000 };
 
 /** A promise settled by hand. */
-function deferred<T>() {
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (reason: unknown) => void } {
 	let resolve!: (value: T) => void;
 	let reject!: (reason: unknown) => void;
 	const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
 	return { promise, resolve, reject };
 }
 
+/** The steps of a take that the tests spy on. */
+type Spied = 'analyse' | 'save' | 'updateMetadata' | 'onScore' | 'onLive' | 'persistScore';
+/** A take whose steps are spies. */
+type SpiedTake = TakeFinish & Record<Spied, ReturnType<typeof vi.fn>>;
+
 /** A take whose every step is a spy and records the order it ran in. */
-function take(over: Partial<TakeFinish> = {}) {
+function take(over: Partial<TakeFinish> = {}): { t: SpiedTake; order: string[] } {
 	const order: string[] = [];
 	/** A spy that writes `name` to `order` each time it runs and returns what `value` returns. */
-	const step = <A extends unknown[], R>(name: string, value?: (...args: A) => R) =>
+	const step = <A extends unknown[], R>(name: string, value?: (...args: A) => R): Mock<(...args: A) => R> =>
 		vi.fn((...args: A) => { order.push(name); return value?.(...args) as R; });
 	const t = {
 		parts: { playback: Promise.resolve(mix), scoring: Promise.resolve(audio) },
@@ -40,7 +45,7 @@ function take(over: Partial<TakeFinish> = {}) {
 		persistScore: step('persistScore'),
 		timer: createScoreTimer(),
 		...over
-	} as unknown as TakeFinish & Record<'analyse' | 'save' | 'updateMetadata' | 'onScore' | 'onLive' | 'persistScore', ReturnType<typeof vi.fn>>;
+	} as unknown as SpiedTake;
 	return { t, order };
 }
 

@@ -103,13 +103,31 @@ export function scoreReplay(raw: ReplayResult, context: TakeScoringContext): Tak
 interface Take {
 	sampleRate: number;
 	opts: ReplayOptions;
-	reader: ReplayReader;
-	/** A chunk went missing or came out of place: the stream is not the recording. */
+	/** The reader following the capture, or null when one could not be made as the take was opened. */
+	reader: ReplayReader | null;
+	/** A chunk went missing or came out of place, or there is no reader: the stream is not the recording. */
 	broken: boolean;
 }
 
-/** The worker's state and its answer to each message. Messages are handled one at a time, in order. */
-export function createTakeCore(now: () => number = () => performance.now()) {
+/** What handles the worker's messages: `createTakeCore`'s result. */
+export interface TakeCore {
+	/** Take the next message. Only `finish` is answered. */
+	handle(message: TakeMessage): Promise<TakeReply | null>;
+	/** Takes still open: for tests. */
+	readonly open: number;
+}
+
+/**
+ * The worker's state and its answer to each message. Messages are handled one at a time, in order.
+ *
+ * @param now - the clock, in ms
+ * @param makeReader - makes a take's reader; it rejects when the pitch
+ *   detector cannot be loaded, and a test passes one that does
+ */
+export function createTakeCore(
+	now: () => number = () => performance.now(),
+	makeReader: typeof createReplayReader = createReplayReader
+): TakeCore {
 	let table: Float32Array | null = null;
 	const takes = new Map<number, Take>();
 
@@ -124,13 +142,13 @@ export function createTakeCore(now: () => number = () => performance.now()) {
 			if (!table) throw new Error('No decode table for this browser.');
 			recording = mapMono16(recording, table);
 		}
-		let reader = take.reader;
-		const streamed = !take.broken && reader.length > 0 && reader.matches(recording);
-		if (streamed) {
+		let reader = take.broken ? null : take.reader;
+		const streamed = reader !== null && reader.length > 0 && reader.matches(recording);
+		if (reader && streamed) {
 			// The capture's last samples may not have filled a chunk.
 			if (recording.length > reader.length) reader.push(recording.subarray(reader.length));
 		} else {
-			reader = await createReplayReader(take.sampleRate, take.opts, { capacity: recording.length });
+			reader = await makeReader(take.sampleRate, take.opts, { capacity: recording.length });
 			reader.push(recording);
 		}
 		const raw = reader.finish(recording.length);
@@ -146,17 +164,23 @@ export function createTakeCore(now: () => number = () => performance.now()) {
 				case 'table':
 					table = message.table;
 					return null;
-				case 'begin':
+				case 'begin': {
+					// A reader that cannot be made (the pitch detector's chunk did
+					// not load) costs this take its stream and nothing else: the
+					// take stays open, and its end asks for a reader again and
+					// reads the whole recording.
+					const reader = await makeReader(message.sampleRate, message.opts, { hold: true }).catch(() => null);
 					takes.set(message.take, {
 						sampleRate: message.sampleRate,
 						opts: message.opts,
-						reader: await createReplayReader(message.sampleRate, message.opts, { hold: true }),
-						broken: false
+						reader,
+						broken: reader === null
 					});
 					return null;
+				}
 				case 'chunk': {
 					const take = takes.get(message.take);
-					if (!take || take.broken) return null;
+					if (!take || take.broken || !take.reader) return null;
 					if (!table || message.offset !== take.reader.length) {
 						take.broken = true;
 						return null;
@@ -166,7 +190,7 @@ export function createTakeCore(now: () => number = () => performance.now()) {
 				}
 				case 'enter': {
 					const take = takes.get(message.take);
-					if (take && !take.broken) take.reader.read();
+					if (take && !take.broken) take.reader?.read();
 					return null;
 				}
 				case 'drop':
@@ -182,8 +206,44 @@ export function createTakeCore(now: () => number = () => performance.now()) {
 			}
 		},
 		/** Takes still open: for tests. */
-		get open() {
+		get open(): number {
 			return takes.size;
 		}
+	};
+}
+
+/**
+ * The worker's message queue: each message is handled when the one before it
+ * is done, in the order they came (opening a take loads the pitch detector,
+ * and a chunk must not overtake it), and each answer is posted.
+ *
+ * A message that fails does not stop the ones after it. A `finish` that
+ * fails, or whose answer cannot be posted, is answered with the error, so
+ * the page shows the live score at once and does not wait out its timeout.
+ *
+ * @param core - handles one message
+ * @param post - sends an answer to the page
+ * @returns takes a message; the promise resolves when it has been handled, and never rejects
+ */
+export function createTakeQueue(
+	core: Pick<TakeCore, 'handle'>,
+	post: (reply: TakeReply) => void
+): (message: TakeMessage) => Promise<void> {
+	let queue: Promise<void> = Promise.resolve();
+	return (message) => {
+		queue = queue.then(async () => {
+			try {
+				const reply = await core.handle(message);
+				if (reply) post(reply);
+			} catch (error) {
+				if (message.type !== 'finish') return;
+				try {
+					post({ take: message.take, error: String(error) });
+				} catch {
+					// Nothing can be told to the page: its own timeout ends the wait.
+				}
+			}
+		});
+		return queue;
 	};
 }

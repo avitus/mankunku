@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTakeReader, type TakeScoringContext, type TakeWorkerResult } from '$lib/audio/take-reader';
+import { createTakeReader, type TakeReader, type TakeScoringContext, type TakeWorkerResult } from '$lib/audio/take-reader';
 import type { TakeMessage } from '$lib/audio/take-reader-core';
 
 /** A worker that keeps what it was sent and answers when told to. */
@@ -10,21 +10,21 @@ class FakeWorker {
 	onerror: ((event: { message: string }) => void) | null = null;
 	onmessageerror: (() => void) | null = null;
 	/** Keep the message and what was handed over with it; nothing is sent anywhere. */
-	postMessage(message: TakeMessage, transfer: Transferable[] = []) {
+	postMessage(message: TakeMessage, transfer: Transferable[] = []): void {
 		this.posted.push({ message, transfer });
 	}
 	/** Note that the reader closed this worker. */
-	terminate() {
+	terminate(): void {
 		this.terminated = true;
 	}
 	/** The messages of one kind, in order. */
-	sent<T extends TakeMessage['type']>(type: T) {
+	sent<T extends TakeMessage['type']>(type: T): Extract<TakeMessage, { type: T }>[] {
 		return this.posted.map((p) => p.message).filter((m): m is Extract<TakeMessage, { type: T }> => m.type === type);
 	}
 }
 
 /** A reader over fake workers, each one kept. */
-function reader(table: Float32Array | null = Float32Array.of(-1, 0, 1)) {
+function reader(table: Float32Array | null = Float32Array.of(-1, 0, 1)): { made: TakeReader; workers: FakeWorker[] } {
 	const workers: FakeWorker[] = [];
 	const made = createTakeReader(table, () => {
 		const worker = new FakeWorker();

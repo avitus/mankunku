@@ -90,6 +90,43 @@ describe('SvelteKit route-data fetch', () => {
 			expect(fetch).toHaveBeenCalledTimes(2);
 		});
 
+		it('a caller that aborts a held read is answered at once, with its reason', async () => {
+			// CodeRabbit on PR #333: the hold is up to ten seconds, and an aborted
+			// fetch must reject when it is aborted.
+			const controller = new AbortController();
+			const signal = controller.signal;
+			const removed = vi.spyOn(signal, 'removeEventListener');
+			let release!: (waited: boolean) => void;
+			const stayed = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; }));
+			const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
+			const read = withRouteDataRetry(fetch, origin, stayed)(dataUrl, { signal });
+			const settled = vi.fn();
+			read.then(settled, settled);
+			await vi.waitFor(() => expect(stayed).toHaveBeenCalledTimes(1));
+			const reason = new DOMException('The caller moved on.', 'AbortError');
+			controller.abort(reason);
+			await expect(read).rejects.toBe(reason);
+			// Nothing is read again for a caller that has gone, now or when the hold ends.
+			release(true);
+			await new Promise(resolve => setTimeout(resolve, 10));
+			expect(fetch).toHaveBeenCalledTimes(1);
+			expect(settled).toHaveBeenCalledTimes(1);
+			expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+		});
+
+		it('a held read whose caller never aborts is read again, and stops listening for an abort', async () => {
+			const signal = new AbortController().signal;
+			const added = vi.spyOn(signal, 'addEventListener');
+			const removed = vi.spyOn(signal, 'removeEventListener');
+			const response = new Response('{}');
+			const fetch = vi.fn<typeof window.fetch>().mockRejectedValueOnce(failure).mockResolvedValue(response);
+			expect(await withRouteDataRetry(fetch, origin, leaving(true))(dataUrl, { signal })).toBe(response);
+			expect(fetch).toHaveBeenCalledTimes(2);
+			const listener = added.mock.calls.find(([type]) => type === 'abort')?.[1];
+			expect(listener).toBeTypeOf('function');
+			expect(removed).toHaveBeenCalledWith('abort', listener);
+		});
+
 		it('is not asked about a read it would not retry', async () => {
 			const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
 			const stayed = leaving(true);

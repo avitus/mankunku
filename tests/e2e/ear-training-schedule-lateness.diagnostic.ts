@@ -3,6 +3,7 @@ import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
+import { coveredMs } from './fixtures/covered-time';
 
 /**
  * Where in the bar the page's main thread stalls during an Ear Training run,
@@ -303,7 +304,8 @@ for (const [backing, TEMPO] of [[true, 100], [true, 132], [false, 100]] as const
 		for (const [from, to] of log.gaps) {
 			// A callback that began before the stall and ran into it counts too.
 			const during = calls.filter(([, began, length]) => began < to && began + length > from - 1 && began > from - 200);
-			const own = during.reduce((sum, [, began, length]) => sum + Math.max(0, Math.min(to, began + length) - Math.max(from, began)), 0);
+			// A callback can run inside another, so the spans are merged before they are measured.
+			const own = coveredMs(from, to, during.map(([, began, length]) => [began, length] as const));
 			stalledMs += to - from;
 			unaccounted += Math.max(0, to - from - own);
 			const worst = during.slice().sort((a, b) => b[2] - a[2])[0];

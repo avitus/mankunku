@@ -11,6 +11,9 @@
  *
  * @param fetch - the fetch to wrap
  * @param origin - this app's origin; only its route data is retried
+ * A caller that aborts its signal while its read is held is answered at
+ * once, as `fetch` answers an abort, and not when the hold ends.
+ *
  * @param stayed - waits until the document is not leaving, and says whether it
  *   waited (`LeaveWatch.stayed`). Without one no read is held.
  */
@@ -32,6 +35,20 @@ export function withRouteDataRetry(
 			return fetch(input, init);
 		}
 		/**
+		 * Wait for `stayed`, unless the caller aborts first: then reject with the
+		 * signal's reason. The abort listener is removed whichever comes first.
+		 */
+		const held = (): Promise<boolean> => {
+			const signal = init?.signal;
+			if (!signal) return stayed();
+			return new Promise<boolean>((resolve, reject) => {
+				/** The caller gave up on this read while it was held. */
+				const aborted = () => reject(signal.reason);
+				signal.addEventListener('abort', aborted, { once: true });
+				stayed().then(resolve, reject).finally(() => signal.removeEventListener('abort', aborted));
+			});
+		};
+		/**
 		 * One read of the route data. A network rejection that the caller did not
 		 * abort, with the browser online, is read again: without using up `retry`
 		 * when the document was leaving and has stayed, otherwise once.
@@ -43,7 +60,7 @@ export function withRouteDataRetry(
 				if (!(error instanceof TypeError) || init?.signal?.aborted || navigator.onLine === false) {
 					throw error;
 				}
-				if (await stayed()) return read(retry);
+				if (await held()) return read(retry);
 				if (!retry) throw error;
 				return read(false);
 			}

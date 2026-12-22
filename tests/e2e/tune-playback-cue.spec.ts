@@ -30,6 +30,11 @@ for (const [width, theme] of [[390, 'light'], [1440, 'dark']] as const) {
 		await observeListeningOutput(page);
 		await stubCdnInstrumentSamples(page, audibleSample());
 		const positions: number[][] = [];
+		// Two takes in one test, against the README's one take to a test, on
+		// purpose: the last assertion compares where the cue and the staff sit
+		// on the tune desk with where they sit in practice, the cue is on
+		// screen only while a take plays, and each take is stopped at bar 1,
+		// after about five seconds of audio.
 		for (const practice of [false, true]) {
 			if (practice) await page.goto('/tunes/e2e-jam?licks=1');
 			else await page.goto('/tunes/e2e-jam');

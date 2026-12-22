@@ -41,3 +41,29 @@ for (const layout of ['desktop', 'mobile menu open', 'mobile menu closed'] as co
 		await expect(page.getByRole('button', { name: /start tour/i })).toHaveCount(0);
 	});
 }
+
+test('Escape ends a tour that points into the open mobile menu, and the menu stays open', async ({ page }) => {
+	// CodeRabbit on PR #333: the menu's own Escape handler took the key press
+	// before driver.js saw it, so the menu closed under the step that was
+	// pointing at one of its links and the tour stayed up.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedStorage(page, {
+		settings: SETTINGS_ONBOARDED,
+		'tour-state': { completed: [], dismissed: [] }
+	});
+	await page.goto('/');
+	const toggle = page.getByRole('button', { name: 'Toggle menu' });
+	await toggle.click();
+	await page.getByRole('button', { name: /start tour/i }).click();
+	const next = page.locator('.driver-popover-next-btn');
+	for (let i = 0; i < 4; i++) await next.click();
+	await expect(page.locator('[data-tour="nav-licks"]').and(page.locator('.driver-active-element'))).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.driver-popover')).toHaveCount(0);
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+	// With no tour on screen the key is the menu's again.
+	await page.keyboard.press('Escape');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
