@@ -288,8 +288,17 @@ describe('a reader that could not be made', () => {
 		const made = await faulty(2);
 		await made.handle({ type: 'begin', take: 1, sampleRate: f.sampleRate, opts: f.opts });
 		const reply = await made.handle({ type: 'finish', take: 1, samples: f.samples.slice(), mapped: true, context: f.context });
-		expect(reply).toEqual({ take: 1, error: 'TypeError: Failed to fetch dynamically imported module' });
+		// `unusable`: a browser can keep a module load that failed for as long
+		// as the worker lives, so the page is told to start another worker.
+		expect(reply).toEqual({ take: 1, error: 'TypeError: Failed to fetch dynamically imported module', unusable: true });
 		expect(made.open).toBe(0);
+	});
+
+	it('a take that cannot be scored for another reason does not call the worker unusable', async () => {
+		const f = fixtures[0];
+		const made = await faulty(0);
+		const reply = await made.handle({ type: 'finish', take: 5, samples: f.samples.slice(), mapped: true, context: f.context });
+		expect(reply).toEqual({ take: 5, error: 'Error: This take was never opened.' });
 	});
 });
 

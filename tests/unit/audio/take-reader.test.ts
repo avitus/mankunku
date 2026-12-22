@@ -97,6 +97,10 @@ describe('createTakeReader', () => {
 		const finished = take.finish(new Float32Array(4), true, context);
 		workers[0].onmessage!({ data: { take: 1, error: 'Error: No decode table for this browser.' } });
 		await expect(finished).rejects.toThrow('No decode table');
+		// One take's failure is not the worker's: the next take stays with it.
+		expect(workers[0].terminated).toBe(false);
+		made.begin(44100, {});
+		expect(workers).toHaveLength(1);
 	});
 
 	it('nothing follows a finished or dropped take', async () => {
@@ -141,6 +145,25 @@ describe('createTakeReader', () => {
 		const scored = next.finish(new Float32Array(4), true, context);
 		workers[1].onmessage!({ data: { take: 3, result: result(0.7) } });
 		expect((await scored).outcome.score).toEqual({ overall: 0.7 });
+	});
+
+	it('a worker that cannot make a reader even at a take\'s end is replaced, and the next take gets a new one', async () => {
+		// CodeRabbit on PR #333: a browser can keep a module load that failed
+		// for as long as the worker lives (retrying one is new in Chrome 156
+		// and Firefox 155), so asking the same worker again is not enough. A
+		// new worker loads its modules afresh.
+		const { made, workers } = reader();
+		const failed = made.begin(44100, {}).finish(new Float32Array(4), true, context);
+		const open = made.begin(44100, {});
+		workers[0].onmessage!({ data: { take: 1, error: 'TypeError: Failed to fetch dynamically imported module', unusable: true } });
+		await expect(failed).rejects.toThrow('Failed to fetch dynamically imported module');
+		expect(workers[0].terminated).toBe(true);
+		await expect(open.finish(new Float32Array(4), true, context)).rejects.toThrow('lost');
+		const next = made.begin(44100, {});
+		expect(workers).toHaveLength(2);
+		const scored = next.finish(new Float32Array(4), true, context);
+		workers[1].onmessage!({ data: { take: 3, result: result(0.9) } });
+		expect((await scored).outcome.score).toEqual({ overall: 0.9 });
 	});
 
 	it('an answer that cannot be read is a dead worker too', async () => {

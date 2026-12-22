@@ -83,9 +83,15 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 		const started = spawn();
 		started.onmessage = ({ data }: MessageEvent<TakeReply>) => {
 			const waiting = settle(data.take);
-			if (!waiting) return;
-			if ('error' in data) waiting.reject(new Error(data.error));
-			else waiting.resolve(data.result);
+			if ('error' in data) {
+				waiting?.reject(new Error(data.error));
+				// The worker could not load its pitch detector, at the take's
+				// start or at its end. A browser can keep a failed module load
+				// for the worker's whole life, and a new worker loads afresh.
+				if (data.unusable) lose(started, data.error);
+			} else {
+				waiting?.resolve(data.result);
+			}
 		};
 		started.onerror = (event) => lose(started, event.message || 'The take reader failed.');
 		started.onmessageerror = () => lose(started, 'Could not read the take reader\'s answer.');

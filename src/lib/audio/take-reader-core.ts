@@ -63,7 +63,15 @@ export type TakeMessage =
 	| { type: 'finish'; take: number; samples: Float32Array; mapped: boolean; context: TakeScoringContext }
 	| { type: 'drop'; take: number };
 
-export type TakeReply = { take: number; result: TakeWorkerResult } | { take: number; error: string };
+/**
+ * The worker's answer to a take's end. `unusable` on an error says the worker
+ * could not make a reader for the take even then, so it can read no take: the
+ * page closes it and starts another (take-reader.ts).
+ */
+export type TakeReply = { take: number; result: TakeWorkerResult } | { take: number; error: string; unusable?: true };
+
+/** No reader could be made for a take: the pitch detector did not load. `cause` is why. */
+class NoReader extends Error {}
 
 /**
  * Score a replayed take as the Ear Training rescore does: the armed lead-in
@@ -148,7 +156,9 @@ export function createTakeCore(
 			// The capture's last samples may not have filled a chunk.
 			if (recording.length > reader.length) reader.push(recording.subarray(reader.length));
 		} else {
-			reader = await makeReader(take.sampleRate, take.opts, { capacity: recording.length });
+			reader = await makeReader(take.sampleRate, take.opts, { capacity: recording.length }).catch((cause) => {
+				throw new NoReader('No reader for this take.', { cause });
+			});
 			reader.push(recording);
 		}
 		const raw = reader.finish(recording.length);
@@ -168,7 +178,9 @@ export function createTakeCore(
 					// A reader that cannot be made (the pitch detector's chunk did
 					// not load) costs this take its stream and nothing else: the
 					// take stays open, and its end asks for a reader again and
-					// reads the whole recording.
+					// reads the whole recording. Where that fails too, the answer
+					// says the worker is unusable: a browser can keep a module load
+					// that failed for as long as the worker lives.
 					const reader = await makeReader(message.sampleRate, message.opts, { hold: true }).catch(() => null);
 					takes.set(message.take, {
 						sampleRate: message.sampleRate,
@@ -201,6 +213,7 @@ export function createTakeCore(
 						return { take: message.take, result: await finish(message) };
 					} catch (error) {
 						takes.delete(message.take);
+						if (error instanceof NoReader) return { take: message.take, error: String(error.cause), unusable: true };
 						return { take: message.take, error: String(error) };
 					}
 			}

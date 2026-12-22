@@ -1005,7 +1005,7 @@ How the Ear Training page uses it:
 | Message | What the worker does |
 |---|---|
 | `table` | Keeps the browser's decode table, or `null` |
-| `begin` | Makes a held `createReplayReader` for the take (`makeReader`, which a test replaces). If the reader cannot be made, because the pitch detector did not load, the take stays open with its stream marked broken: its `finish` asks for a reader again and reads the whole recording |
+| `begin` | Makes a held `createReplayReader` for the take (`makeReader`, which a test replaces). If the reader cannot be made, because the pitch detector did not load, the take stays open with its stream marked broken: its `finish` asks for a reader again and reads the whole recording. If that fails too, the reply is `{ take, error, unusable: true }` and the page closes the worker and starts another for the next take, because a browser can keep a failed module load for as long as the worker lives |
 | `chunk` | Maps the samples through the table and pushes them. A chunk whose `offset` is not the reader's length, or one that arrives with no table, marks the take's stream broken |
 | `enter` | `reader.read()`: reads what is held, then each later chunk as it comes |
 | `drop` | Forgets the take |
