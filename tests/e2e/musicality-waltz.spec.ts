@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedTunes } from './fixtures/storage';
 import { stubCdnInstrumentSamples } from './fixtures/audio';
@@ -15,6 +16,37 @@ const chart = { ...AMAZING_GRACE, id: 'local-heads', source: 'user' };
 
 const shortHead = { ...waltz, id:'waltz-head', title:'Four bars in three',
  sections:[{...waltz.sections[0], notes:AMAZING_GRACE.sections[0].notes.filter(n => n.offset[0]/n.offset[1] < 3)}] };
+
+/**
+ * What the waltz desk said in the first task in which its position row showed
+ * `barIndex`: the row's text and the next-cue line. With `click`, the page
+ * presses that button itself in the same task. A bar at 144 BPM lasts 1.25 s,
+ * and a read or a click sent from the test lands when its round trips are
+ * done, which can be a bar later. Fails if that bar has already sounded.
+ */
+async function atWaltzBar(page: Page, barIndex: number, timeout: number, click?: Locator): Promise<{ position: string; cue: string }> {
+ // A trial click makes the checks a real click makes, and waits for the take to start.
+ if (click) await click.click({ trial: true, timeout });
+ const button = click ? await click.elementHandle() : null;
+ return page.evaluate(({ barIndex, timeout, button }) => new Promise<{ position: string; cue: string }>((resolve, reject) => {
+  const started = performance.now();
+  const timer = setInterval(() => {
+   const row = document.querySelector('[data-testid="waltz-position"]');
+   const shown = row?.getAttribute('data-bar-index') ?? '';
+   if (shown !== '' && Number(shown) > barIndex) {
+    clearInterval(timer);
+    reject(new Error(`Bar index ${barIndex} had already sounded: the desk shows ${shown}`));
+   } else if (shown === String(barIndex)) {
+    clearInterval(timer);
+    (button as HTMLElement | null)?.click();
+    resolve({ position: row?.textContent ?? '', cue: document.querySelector('[data-testid="waltz-cue"]')?.textContent ?? '' });
+   } else if (performance.now() - started > timeout) {
+    clearInterval(timer);
+    reject(new Error(`The desk did not reach bar index ${barIndex} in ${timeout} ms (it shows "${shown}")`));
+   }
+  }, 20);
+ }), { barIndex, timeout, button });
+}
 
 test.beforeEach(async ({ page }) => {
  await seedTunes(page, [waltz, chart, shortHead]);
@@ -49,9 +81,9 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  await page.getByTestId('listening-tempo').fill('144');
  await page.getByTestId('listening-play').click();
  const position = page.getByTestId('waltz-position');
- await expect.poll(() => position.getAttribute('data-bar-index'), { intervals: [50], timeout: 35000 }).toBe('4');
- await expect(position).toContainText('Solo 1 · Bar 5 of 12');
- await page.getByRole('button',{name:'Mark moment'}).click();
+ // The page takes the mark itself while bar 5 sounds.
+ const bar5 = await atWaltzBar(page, 4, 35000, page.getByRole('button',{name:'Mark moment'}));
+ expect(bar5.position).toContain('Solo 1 · Bar 5 of 12');
  await page.getByLabel('Note for marked moment 1').fill('First solo downbeat');
  await expect(page.locator('[data-playback-status="completed"]')).toBeVisible({timeout:30000});
  await expect(page.getByTestId('listening-review')).toHaveAttribute('max','11');
@@ -183,8 +215,7 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  await expect(page.getByTestId('musicality-release')).toContainText('0.50.0 preview');
  await page.getByTestId('listening-play').click();
  await expect(version).toBeDisabled();
- await expect(page.getByTestId('waltz-position')).toHaveAttribute('data-bar-index','5',{timeout:30000});
- await expect(page.getByTestId('waltz-cue')).toContainText('Snare replies');
+ expect((await atWaltzBar(page, 5, 30000)).cue).toContain('Snare replies');
  await page.getByTestId('listening-stop').click();
  const take=await exportTake(page);
  expect(take.playback.musicalityRelease?.version).toBe('0.50.0');
