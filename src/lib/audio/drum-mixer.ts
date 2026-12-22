@@ -69,6 +69,7 @@ export async function createDrumMixer(context: BaseAudioContext, Instrument: typ
    const player = (voice === 'kick' ? waltz : rideTime) ? trimmedPlayers[voice] ?? samplers[voice] : samplers[voice];
    return player.start({ note, velocity: Math.round(voiceVelocity(velocity, 1) * 127), time, ...(stopId === undefined ? {} : { stopId }) });
   },
+  /** Stop all notes on every drum player: the voice players, the trimmed kick, ride and hi-hat pedal players, and the count-off. */
   stop() {
    for (const player of Object.values(samplers)) player.stop();
    for (const player of Object.values(trimmedPlayers)) player.stop();

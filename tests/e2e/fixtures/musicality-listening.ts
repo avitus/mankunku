@@ -225,6 +225,7 @@ export async function playToBar(page: Page, bar: number = 1): Promise<void> {
  */
 const readDecisionPosition = (atExport: boolean): DecisionPosition | null => {
 	const audio = (window as unknown as { __listeningAudio: { contexts: BaseAudioContext[]; exportPosition?: DecisionPosition } }).__listeningAudio;
+	/** Read the position row, the arc, the three musician cards and the audio clock from the page as it stands now. */
 	const read = (): DecisionPosition => {
 		const row = document.querySelector('[data-testid="listening-position"]')!;
 		const arc = document.querySelector('[data-testid="listening-performance-arc"]');
@@ -241,6 +242,7 @@ const readDecisionPosition = (atExport: boolean): DecisionPosition | null => {
 	audio.exportPosition = undefined;
 	// On the document and in the capture phase: before the page's own click
 	// handler, and still there if the button is drawn again in between.
+	/** On the first click inside the "Export take" button, remove this listener and store a reading in `__listeningAudio.exportPosition`. */
 	const onClick = (event: Event): void => {
 		if (!(event.target as Element | null)?.closest?.('[data-testid="listening-export"]')) return;
 		document.removeEventListener('click', onClick, true);

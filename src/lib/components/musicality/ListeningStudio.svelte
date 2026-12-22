@@ -100,6 +100,7 @@
  let bandListens = $state(true);
  let showGuideNotes = $state(false);
  let guideMix = $state<GuideMix>('mix');
+ /** Choose the full mix, band only or sax only. While a take plays the choice is kept only if the player accepts it; otherwise it is kept for the next take. */
  function selectGuideMix(mix: GuideMix) {
   if (guideMix === mix || (snapshot.status === 'playing' && !player.setGuideMix(mix))) return;
   guideMix = mix;
@@ -109,6 +110,12 @@
  /** Which band a section-fill guide plays: the one with the graded fills, or the released one. */
  let gradedMarks = $state(true);
  const blindTrial = $derived(selectedExample === 'blues-drum-space' || selectedExample === 'rhythm-reply');
+ /**
+  * Load a listening guide: clear the current take, select the example and set
+  * the tune, key, style, tempo, solo choruses, energy seed and ending its
+  * recipe names. Some guides also set the keyboard to piano and switch their
+  * comparison to the listening or graded band.
+  */
  function loadReleaseExample(example: ListeningExample) {
   clearTake();
   showGuideNotes = false;
@@ -349,6 +356,7 @@
  const decisionStyle = $derived(snapshot.params?.style ?? style);
  const decisionMode = $derived(snapshot.params?.orchestration ?? mode);
  const playbackBarIndex = $derived(snapshot.barIndex);
+ /** The musicians' decisions described for one bar of the generated take. Empty for a 3/4 take, before anything is generated, or with no bar. */
  function decisionsAt(barIndex: number | null) {
   return !waltz && decisionGenerated && barIndex !== null ? describeMusicianDecisions(decisionGenerated,{barIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : [];
  }
@@ -358,8 +366,18 @@
  const performanceArc = $derived(!waltz && decisionGenerated && displayBarIndex !== null ? describePerformanceArc(decisionGenerated,{barIndex:displayBarIndex,ppq:decisionPpq,beatsPerBar:4,style:decisionStyle,orchestration:decisionMode}) : null);
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
  function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
+ /** Stop the player and reset everything tied to the current take: guide mix, recording, selected example, marks, note, verdict, review position and the snapshot's take data. */
  function clearTake() { guideMix = 'mix'; clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
+ /**
+  * Select a tune by id. Choosing the private preview chart before it is loaded
+  * navigates to fetch it; once loaded it sets its key, 96 BPM, one solo and
+  * the connected rolling waltz with heads. A guide's own chart loads that
+  * guide (all but the four-note exchange only outside the detailed view). Any
+  * other tune takes its own key (C when unknown), caps the solos for a
+  * scenario and puts a 3/4 chart on the fixed trio without heads. Every path
+  * but the navigation clears the current take.
+  */
  function changeTune(id: string) {
   if (id === previewOption?.id && !preview) {
    // Fetch the private chart only when chosen, leaving any guide hash behind.
@@ -417,6 +435,13 @@
   void page.data.session?.expires_at;
   untrack(()=>book.refresh(accountId));
  });
+ /**
+  * Start a take of the selected session. Captures a copy of the session and
+  * the account scope, resets marks, note and verdict, picks the solo options
+  * and swing for the selected guide or trial, and hands the player the phrase,
+  * style, tempo, keyboard, volume and monitor mix. Does nothing without a
+  * session or while the tempo or the chosen ending is unavailable.
+  */
  async function play(trial?: DrumSpaceCondition | ReplyTiming, version: CallVersion = exchangeVersion, microphone = false) {
   if(!session || endingUnavailable || tempoUnavailable) return;
   takeScope=JSON.stringify([getLastUserId(),getScopeGeneration()]);const captured=structuredClone(session);pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;marks=[];note='';
@@ -463,6 +488,12 @@
   reviewBarIndex=selectListeningReviewBar(requested, reviewExtent);
   if(reviewBarIndex !== null && focus) reviewSlider?.focus();
  }
+ /**
+  * Download the current take as a JSON file: build version, verdict and note,
+  * whether the take completed, the session's bars, the playback snapshot, the
+  * decisions at the playback bar, the marks, and the reviewed bar when one is
+  * selected. Does nothing before a take has generated events.
+  */
  function exportTake() {
   if(!snapshot.generated || !takeSession) return;
   const content={version:1,buildVersion,feedback:{verdict,note:note.trim()},completion:snapshot.status==='completed'?'complete':'partial',session:{tuneId:takeSession.tune.id,headBars:takeSession.headBars,chorusBars:takeSession.chorusBars,soloChoruses:takeSession.soloChoruses,bars:takeSession.bars,...(takeSource ? {source:takeSource} : {})},playback:snapshot,decisions:playbackDecisions,marks,...(selectedReviewBar === null ? {} : {review:{barIndex:selectedReviewBar,decisions}})};

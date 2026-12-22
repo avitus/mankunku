@@ -520,12 +520,26 @@ export function prepareTransportMelody(
 	let fader: GainNode | undefined;
 	let release: (() => void) | undefined;
 	return {
+		/**
+		 * Glide this take's sax fader to a linear gain between 0 and 3 with a 5 ms
+		 * time constant. Returns false, changing nothing, when no fader is
+		 * inserted, the take is no longer current, another voice has been loaded
+		 * since, or the gain is out of range.
+		 */
 		setSaxGain(gain: number) {
 			if (!fader || !isCurrent() || voiceGeneration !== currentLoadId || !(gain >= 0 && gain <= 3)) return false;
 			fader.gain.cancelScheduledValues(0);
 			fader.gain.setTargetAtTime(gain, fader.context.currentTime, .005);
 			return true;
 		},
+		/**
+		 * Build the melody Part and start it at transport position 0, giving each
+		 * note a stop id unique to this take, with the transport's own swing set
+		 * to 0. Any earlier take's sax fader is removed first; for a saxophone
+		 * voice a gain node set to the initial gain is then inserted between the
+		 * warmth filter and the melody trim. Does nothing when the take is no
+		 * longer current or another voice has been loaded.
+		 */
 		start() {
 			if (!isCurrent() || voiceGeneration !== currentLoadId) return;
 			releaseTransportFader?.();
@@ -556,6 +570,10 @@ export function prepareTransportMelody(
 			}, events);
 			part.start(0);
 		},
+		/**
+		 * Dispose this take's melody Part, stop the voices it started and remove
+		 * its sax fader, reconnecting the warmth filter straight to the melody trim.
+		 */
 		stop() {
 			part?.dispose();
 			part = null;

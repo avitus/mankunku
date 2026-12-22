@@ -92,6 +92,7 @@ export interface RollingBackingSnapshot<B extends RollingWindow = RollingBacking
 // renderer's detached, deeply frozen evidence can share that evidence safely.
 const ownedSnapshots = new WeakSet<RollingBackingSnapshot<RollingWindow>>();
 
+/** True only for the exact snapshot objects a rolling renderer assembled and returned from `snapshot()`. */
 export function isOwnedRollingBackingSnapshot(snapshot: RollingBackingSnapshot<RollingWindow>): boolean {
 	return ownedSnapshots.has(snapshot);
 }
@@ -158,6 +159,11 @@ export function createRollingBackingRenderer<B extends RollingWindow = RollingBa
 		return { audioNow, dispatchThrough, renderSafeFrom: dispatchThrough + maxCompute };
 	}
 
+	/**
+	 * The frozen record of the take so far: status, next bar, committed windows,
+	 * generated events, schedule and one row per dispatch. The same object is
+	 * returned until a commit, a change of dispatch status or a stop replaces it.
+	 */
 	function snapshot(): RollingBackingSnapshot<B> {
 		// Clock polls do not change evidence. Keep the immutable projection until
 		// a transaction or callback changes it, and share rows unchanged by that
@@ -227,6 +233,13 @@ export function createRollingBackingRenderer<B extends RollingWindow = RollingBa
 		options.onUnderrun?.(reason);
 	}
 
+	/**
+	 * Whether `window` is a well-formed next bar for this take: its ticks,
+	 * bar numbers, checkpoint, session and meter continue from the last commit,
+	 * and every event lies inside the bar with a finite velocity, valid MIDI
+	 * numbers and a duration that ends by the bar line. A comp event may ring
+	 * past the bar line only with a `barLineSustain` record the checkpoint confirms.
+	 */
 	function validWindow(window: B): boolean {
 		const start = nextBar * barTicks;
 		const end = start + barTicks;

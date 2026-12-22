@@ -42,6 +42,13 @@ export function prepareBasicMeterBars(harmony: HarmonicSegment[], style: StyleDe
  const kind = style.coordinatedStyle ?? 'swing', soft = kind === 'ballad', latin = kind === 'bossa-nova';
  const compound = denominator >= 8 && params.beatsPerBar % 3 === 0;
  const at = (beat: number) => spans.findIndex(s => beat >= s.start - 1e-9 && beat < s.end - 1e-9);
+ /**
+  * Append one bar's bass, comp and drum events to `out`. Bass and comp attack
+  * on their grid beats and on every chord change in the bar, with velocities
+  * from that bar's own seeded RNG, and each note is gated to a fraction of the
+  * time before the next attack, the chord's end or the bar's end. The drums
+  * keep a ride or hi-hat pulse over kick and foot or cross-stick support.
+  */
  function append(bar: number, out: GeneratedBacking) {
   const start=bar*barBeats, stop=Math.min(end,start+barBeats);
   const rng=createRng(seedFrom(params.phraseId,seed,bar,'basic-meter'));

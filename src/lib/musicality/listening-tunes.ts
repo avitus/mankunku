@@ -21,6 +21,10 @@ import { validateAdoptedTune } from '$lib/tunes/adopted-tune-validator';
 import { getScale } from '$lib/music/scales';
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 
+/**
+ * The length of one bar in quarter-note beats for a meter full-tune listening
+ * supports. Throws for any meter other than 4/4 or 3/4.
+ */
 function listeningBarLength(meter: Tune['timeSignature']): number {
 	if (meter[1] !== 4 || (meter[0] !== 3 && meter[0] !== 4)) {
 		throw new Error('Full-tune listening supports 4/4 and Swing in 3/4.');
@@ -136,6 +140,15 @@ const RECORDED_SOLOS = new Map<Tune, readonly (readonly Note[])[]>([
 	[BLUES_LISTENING_BAND, SOLO_ARC_CHORUSES], [RHYTHM_LISTENING_BAND, SETUP_SOLO_CHORUSES], [FLY_LISTENING_BAND, KEYS_ANSWER_CHORUSES]
 ]);
 
+/**
+ * Expand one chart into a finite listening performance in the chosen concert
+ * key: head in, one to four solo choruses and head out, or the chart played
+ * once for a solo study. Returns the transposed tune, the phrase with its
+ * performance form, one entry per performed bar with that bar's chord changes,
+ * and a performed score when the solos have written lines or `fullScore` is
+ * set. Throws when the arrangement, meter, key or chorus count is unsupported
+ * or the performance exceeds `MAX_LISTENING_SOURCE_BARS`.
+ */
 function buildSessionFromSource(original: Tune, options: ListeningTuneBuildOptions): ListeningTuneSession {
 	assertSupportedListeningArrangement(original);
 	const barBeats = listeningBarLength(original.timeSignature);
@@ -234,6 +247,7 @@ export const MAX_LISTENING_SOURCE_BARS = 128;
 
 // The finite waltz scheduler follows written eighths. The rolling 4/4
 // planner still requires quarter-note boundaries.
+/** True when a position or length in quarter-note beats lies on the harmony grid: half beats in a three-beat bar, whole beats otherwise. */
 function onHarmonyGrid(beat: number, barBeats: number): boolean {
 	return Number.isSafeInteger(beat * (barBeats === 3 ? 2 : 1));
 }

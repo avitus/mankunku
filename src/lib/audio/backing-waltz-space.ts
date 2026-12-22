@@ -18,6 +18,15 @@ export interface WaltzSpace {
  readonly changes: readonly number[];
 }
 
+/**
+ * Plan, for each performed bar of a 3/4 form, who answers in the room the
+ * written line leaves ('keys', 'rim' or 'snare') or that the bar stays 'open',
+ * with the optional commentary to withhold. A bar with three or more written
+ * attacks is 'open'. A quieter bar gets a turn only when it holds one chord
+ * and no written attack after its downbeat; the seeded choice then follows
+ * separate rules for head and solo choruses. Bars not fully covered by
+ * harmony, solo breaks and a section's last bar get no plan (`undefined`).
+ */
 export function planWaltzSpace(phrase: Phrase, seed: number): readonly (WaltzSpace | undefined)[] {
  const form=phrase.performanceForm;
  if (!form) return [];
@@ -100,6 +109,7 @@ export function applyWaltzSpace(events:GeneratedBacking, plan:WaltzSpace,
  // planted chord even when the keyboard yields the rest of the bar.
  if (plan.turn==='open') return;
  const late=Math.min(ppq-1,Math.round(Math.min(.75,Math.max(.5,swing))*ppq))/ppq;
+ /** The tick time string for a position in quarter-note beats, rounded to a whole tick. */
  const tick=(beat:number)=>Math.round(beat*ppq)+'i';
  if (plan.silence.part==='drums') {
   const chord=keys[0];

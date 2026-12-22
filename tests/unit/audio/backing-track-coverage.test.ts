@@ -590,6 +590,7 @@ describe('playBackingHitsNow', () => {
 			{kind: 'bass', midi: 40, velocity: 74.7, duration: .4},
 			{kind: 'comp', notes: [53,60,63,68,73], velocity: 67.97646651599361, duration: .4}
 		], 1);
+		/** The velocity of every note started on the mocked instrument of the given kind. */
 		const velocities = (kind: string) => instruments.find(i => i.kind === kind)!.inst.start.mock.calls.map(([hit]) => hit.velocity);
 		expect(velocities('Smolken')).toEqual([75]);
 		expect(velocities('SplendidGrandPiano')).toEqual([68,68,68,68,68]);

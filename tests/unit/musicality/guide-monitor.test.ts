@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGuideMonitor } from '$lib/musicality/guide-monitor';
 
+/** A guide monitor over a stub audio context whose gain nodes record their scheduling calls, returned with the band and sax gain mocks for these tests' assertions. */
 function fixture() {
  const context = {
   currentTime: 0,

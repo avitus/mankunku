@@ -8,6 +8,13 @@ export function createGuideMonitor(context: BaseAudioContext) {
  const fade = .004;
  return {
   band, sax,
+  /**
+   * Switch what the listener hears. Earlier scheduled gain changes are
+   * cancelled and each gain glides with a 4 ms time constant. 'band' silences
+   * the sax path. 'sax' silences the band path from `soloStart` until just
+   * before `soloEnd` (audio-clock seconds), so the heads stay audible. 'mix',
+   * and 'sax' chosen after the solo has ended, leave both paths at full gain.
+   */
   select(mix: GuideMix, soloStart: number, soloEnd: number) {
    const now = context.currentTime;
    for (const node of [sax, band]) node.gain.cancelScheduledValues(now);

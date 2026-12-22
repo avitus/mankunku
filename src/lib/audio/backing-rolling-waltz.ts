@@ -26,6 +26,13 @@ export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId
  readonly checkpoint: WaltzCheckpoint;
 }
 
+/**
+ * Build the definition of one rolling jazz-waltz take from a 3/4 phrase that
+ * carries a performance form. Checks the form, the clock and the harmony
+ * (chords in order, on a half-beat grid), plans the basic trio and the layers
+ * the `phrasing` option selects, and returns a frozen definition whose
+ * `render(bar)` generates one bar of the source form.
+ */
 export function createRollingWaltz(input: Phrase, options: {
  tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number; phrasing?: boolean | 'dialogue' | 'walking' | 'comping' | 'connected';
 }) {
@@ -63,6 +70,13 @@ export function createRollingWaltz(input: Phrase, options: {
   : space ? 'waltz-dialogue-v1' : shape ? 'waltz-phrased-v1' : 'waltz-v1';
  const fingerprint = [version,identity.length,seedFrom('score-a',identity),seedFrom('score-b',identity)].join(':');
  const sessionId = 'rolling:' + fingerprint;
+ /**
+  * Generate the bass, comp and drum events of one bar of the source form, with
+  * tick times counted from the start of the form. The basic trio bar comes
+  * first; the selected phrasing, walking bass, comping or space, and voicing
+  * layers then rewrite it; written rests, solo breaks and a written final
+  * chord are applied last.
+  */
  function render(bar: number) {
   let events: GeneratedBacking = {bassEvents:[],compEvents:[],drumEvents:[]};
   plan.append(bar, events);
@@ -87,10 +101,18 @@ export type WaltzDefinition = ReturnType<typeof createRollingWaltz>;
 
 // The basic trio has no carried releases or mutable phrase memory. Its entire
 // continuation is the next bar on this exact score, including the loop index.
+/**
+ * Generate the next bar of a waltz take: bar 0 when there is no checkpoint,
+ * else the bar the previous checkpoint names. The bar is rendered at its index
+ * in the source form and its events are moved later by the whole loops already
+ * played, in beats and ticks. Throws when the checkpoint is not this score's
+ * or the take has no bars left.
+ */
 export function advanceRollingWaltz(score: WaltzDefinition, previous?: WaltzCheckpoint): WaltzBar {
  const {sessionId, fingerprint, meter, beatsPerBar, ppq, sourceBars} = score;
  const bar = previous ? previous.nextBar : 0;
  const ticks = beatsPerBar * ppq;
+ /** The id of the checkpoint whose next bar is `next`: the session id, a colon and that bar number. */
  const id = (next: number) => sessionId + ':' + next;
  if (meter !== '3/4' || beatsPerBar !== 3 || !Number.isSafeInteger(bar) || bar >= score.totalBars ||
   (previous && (previous.version !== 1 || previous.meter !== meter || previous.sessionId !== sessionId ||

@@ -13,6 +13,7 @@ export type ListeningCue = ReturnType<typeof cue>;
 function walkingCues(bars: readonly import('./listening-tunes').ListeningTuneBar[],
  walks: readonly (WaltzWalk | undefined)[]): ListeningCue[] {
  const marks = new Map<number,string>();
+ /** 1 or -1 when a walk's three notes and its target all move the same way, else 0, as for a bar with no walk. */
  const direction = (walk?: WaltzWalk) => {
   if (!walk) return 0;
   const [a,b,c] = walk.notes;

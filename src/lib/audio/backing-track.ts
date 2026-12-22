@@ -1000,7 +1000,9 @@ export async function createRollingBackingPlayback<B extends RollingWindow = imp
 	activeRollingPlayback = renderer;
 	applyMixGains();
 	const stop = renderer.stop;
-	return Object.assign(renderer, { ownsOutput, stop() {
+	return Object.assign(renderer, { ownsOutput,
+	/** Stop the renderer, detach this take's band monitor once, and clear the active schedule if this take still owns the output. */
+	stop() {
 		stop();
 		// disposeBackingParts clears the owner before calling stop. Restore the
 		// original route once, before a replacement take can attach its monitor.
@@ -1216,6 +1218,7 @@ export async function scheduleBackingTrack(
 	applyMixGains();
 
 	const usesRideTime = rideTimeFor(drumEvents, currentKeyboardStyle, beatsPerBar);
+	/** Play one drum event at its audio-clock time, with the ride-time flag `rideTimeFor` gives it in this arrangement and the waltz flag when the phrase is in 3/4. */
 	const playMixedDrum = (time: number, event: DrumEvent) => playDrum(time, event, usesRideTime(event), isWaltzMeter(phrase.timeSignature));
 	drumPart = new Tone.Part(playBefore(transport, end, playMixedDrum), scheduleBoundaryEvents(drumEvents, playMixedDrum, boundary));
 	partEnds.set(drumPart, end);

@@ -12,6 +12,7 @@
  let remembered = $state({ bass: 1, comp: 1, drums: 1, room: 1, sax: 1 });
  const levels = $derived({...mix, sax:sax?.gain ?? 1});
  type Channel = keyof typeof remembered;
+ /** Set one channel's linear gain: the sax through its own callback, any other channel by emitting the mix with that level replaced. */
  function setLevel(key:Channel, gain:number) {
   if (key === 'sax') sax?.change(gain);
   else onchange({...mix,[key]:gain});

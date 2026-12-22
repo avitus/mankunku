@@ -134,6 +134,13 @@ export function createRollingSession<D extends RollingBackingDefinition | WaltzD
 			for (let n = 0; n < Math.min(options.listenThroughBar ? 1 : 2, definition.totalBars) && status === 'running'; n++) commit();
 		},
 		pump,
+		/**
+		 * Offer the session one solo observation window. An accepted window's
+		 * feature is kept as a receipt that later bars are generated from, and the
+		 * call returns true. It returns false when the take is not running, the
+		 * meter is 3/4, the bar was already received, or the window or its feature
+		 * fails the session, source, timing or range checks.
+		 */
 		observe(window: SoloObservationWindow): boolean {
 			let receivedAtSeconds: number;
 			try { receivedAtSeconds = renderer.horizon().audioNow - options.startAudioTime; } catch { return false; }

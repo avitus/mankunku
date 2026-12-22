@@ -16,6 +16,12 @@ next.duration = [9,8];
 next.chord.bass = 'E';
 const {phrase} = buildListeningTuneSessionFromTune(tune, {soloChoruses:1});
 const opts = { tempo:96, ppq:192, swing:.62, instrument:'piano' as const, seed:0 };
+/**
+ * A rolling renderer for the given waltz score over a stub runtime for these
+ * tests: the take starts at audio time 1, with a 0.1 s lookahead and a 25 ms
+ * update interval, and scheduling, playing and arming do nothing.
+ * `clock(time)` sets the audio time the renderer reads.
+ */
 function harness(score: ReturnType<typeof createRollingWaltz>) {
  let now = 0;
  const renderer = createRollingBackingRenderer<WaltzBar>({ ...score, startAudioTime:1 }, {
@@ -146,6 +152,7 @@ const expressive = {...opts, phrasing:true};
 it.each([96,144])('S48 makes the same harmony breathe, walk and return in three at %i BPM',tempo=>{
  const score=createRollingWaltz(oneChord,{...expressive,tempo});
  const opening=score.render(0), solo=score.render(16), back=score.render(32);
+ /** The beat within its 3/4 bar of each bass note in a rendered bar. */
  const rhythm=(bar:typeof opening)=>bar.bassEvents.map(e=>e.absBeat%3);
  expect(rhythm(opening)).toEqual([0,2]);
  expect(opening.bassEvents[0].duration).toBeGreaterThan(1.6*60/tempo);
@@ -303,6 +310,7 @@ const cadence: typeof phrase = {...oneChord, harmony:Array.from({length:48},(_,i
 }))};
 it('S48 walks into the actual next root by step and surrounds the returning head',()=>{
  const score=createRollingWaltz(cadence,walking);
+ /** The MIDI numbers of the bass notes in rendered bar `i`. */
  const pitches=(i:number)=>score.render(i).bassEvents.map(e=>e.midi);
  for(let i=16;i<32;i++) {
   const line=pitches(i);
@@ -327,6 +335,7 @@ it('S48 preserves 0.50 pulse and exchanges, and isolates replay across bass vers
   const oldBar=old.render(i);
   expect(window.compEvents).toEqual(oldBar.compEvents);
   expect(window.drumEvents).toEqual(oldBar.drumEvents);
+  /** A bass event without its pitch, leaving its time, duration and velocity to compare. */
   const clock=({midi,...event}:WaltzBar['bassEvents'][number])=>event;
   expect(window.bassEvents.map(clock)).toEqual(oldBar.bassEvents.map(clock));
   expect(window.bassEvents).toEqual(createRollingWaltz(cadence,walking).render(i).bassEvents);
@@ -346,6 +355,7 @@ it('B17/B20 lands on the written slash pitch, with half and whole steps elsewher
  const source={...cadence,harmony:cadence.harmony.map((h,i)=>i===23
   ? {...h,chord:{...h.chord,bass:'E' as const}} : h)};
  const score=createRollingWaltz(source,walking);
+ /** The MIDI numbers of the bass notes in rendered bar `i`. */
  const notes=(i:number)=>score.render(i).bassEvents.map(e=>e.midi);
  expect(notes(23)).toEqual([40,40,40]);
  expect([1,2]).toContain(Math.abs(notes(22)[2]-40));
@@ -412,6 +422,7 @@ it.each(['piano','organ'] as const)('S48 connects the %s thirds and sevenths thr
  const prior=createRollingWaltz(cadence,{...comping,instrument});
  let previous: WaltzCheckpoint|undefined;
  let last:number[]=[];
+ /** A comp event without its notes, leaving its time, duration and velocity to compare. */
  const rhythm=({notes,...event}:WaltzBar['compEvents'][number])=>event;
  for(let i=0;i<48;i++){
   const bar:WaltzBar=advanceRollingWaltz(score,previous);
@@ -491,6 +502,7 @@ it('marks actual 0.53 top notes on performed passes without crossing split bars 
  const cues=voicingCues(bars,planWaltzVoicing(source));
  const score=createRollingWaltz(source,connected);
  expect(cues.filter(c=>c.note==='Top note')).toHaveLength(3);
+ /** The last, highest note of the first comp event in a rendered bar. */
  const top=(bar:number)=>score.render(bar).compEvents[0].notes.at(-1)!;
  for(const {first,note} of cues){
   const bar=first-1;

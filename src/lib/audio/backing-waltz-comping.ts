@@ -11,6 +11,16 @@ import { planWaltzSpace } from './backing-waltz-space';
 
 export type WaltzComp = 'late' | 'early';
 
+/**
+ * Choose, for each performed bar of a 3/4 form, whether the keyboard plays the
+ * 'late' or the 'early' reattack pattern or leaves the bar as generated
+ * (`undefined`). A head bar whose space plan gives the turn to the keys plays
+ * 'late' in the first chorus and 'early' in later ones. In solo sections, two
+ * or three clear bars in a row state one pattern and answer with the other in
+ * the last of them. A bar is clear when one chord fills it, it has no written
+ * notes and no space plan, the next bar plans no snare reply, and more than
+ * two bars remain before the section ends.
+ */
 export function planWaltzComping(phrase: Phrase, seed: number, space = planWaltzSpace(phrase,seed)) {
  const form = phrase.performanceForm;
  const result: (WaltzComp | undefined)[] = Array(form?.totalBars ?? 0).fill(undefined);
@@ -49,6 +59,13 @@ export function planWaltzComping(phrase: Phrase, seed: number, space = planWaltz
  return result;
 }
 
+/**
+ * Rewrite one bar's comp events to the given pattern, in place. The bar's
+ * first chord keeps its attack and voicing and is shortened to end just before
+ * a reattack on the swung offbeat, one beat later for 'late' than for 'early';
+ * 'early' adds a second reattack two beats after the first chord. Does nothing
+ * when the bar has no comp event.
+ */
 export function applyWaltzComping(events: GeneratedBacking, pattern: WaltzComp,
  clock: {ppq:number; tempo:number; swing:number; instrument:BackingInstrument}) {
  const chord = events.compEvents[0];
@@ -58,6 +75,7 @@ export function applyWaltzComping(events: GeneratedBacking, pattern: WaltzComp,
  const organ = instrument==='organ';
  const swung = Math.min(ppq-1,Math.round(Math.min(.75,Math.max(.5,swing))*ppq))/ppq;
  const pickup = (pattern==='late' ? 1 : 0) + swung;
+ /** A copy of the bar's first chord `offset` beats later, `beats` beats long, with `accent` added to its velocity. */
  const attack = (offset:number, beats:number, accent:number) => {
   const absBeat = chord.absBeat+offset;
   return {...chord, notes:[...chord.notes], absBeat, time:Math.round(absBeat*ppq)+'i',

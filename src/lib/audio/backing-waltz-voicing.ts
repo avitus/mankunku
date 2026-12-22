@@ -14,6 +14,12 @@ export interface WaltzVoicing {
 
 // Keep three voices and give the upright the root. A written alteration
 // takes the colour slot before any optional fifth or ninth.
+/**
+ * Every candidate voicing of a chord as three ascending MIDI notes, the lowest
+ * between 52 and 69 and the highest no higher than 76. A chord with a sixth or
+ * seventh voices its third, that sixth or seventh and one colour tone; a
+ * triad voices its own three tones.
+ */
 function inversions({root,quality}: HarmonicSegment['chord']) {
  const intervals=CHORD_DEFINITIONS[quality].intervals;
  const seventh=intervals.find(n=>n>=9);
@@ -41,6 +47,11 @@ interface Path {
  previous?:Path;
 }
 
+/**
+ * Voice-leading cost of moving from voicing `a` to voicing `b`: the semitones
+ * each of the three voices moves, the top voice counted double, plus five per
+ * semitone past three, less two for each note of `a` that `b` also holds.
+ */
 function motion(a:number[],b:number[]){
  let cost=0;
  for(let i=0;i<3;i++){

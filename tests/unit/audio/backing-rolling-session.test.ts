@@ -3,6 +3,13 @@ import { createRollingSession, type RollingSession } from '$lib/audio/backing-ro
 import type { RollingBackingBar, RollingBackingDefinition } from '$lib/audio/backing-rolling';
 import { createSoloObserver, type SoloObservationWindow } from '$lib/audio/solo-observer';
 
+/**
+ * A rolling session over stub parts for these tests: an eight-bar 4/4
+ * definition at 240 BPM (one-second bars) that starts at audio time 10.5, a
+ * renderer that accepts every bar, a generator that returns a bare bar
+ * numbered after the checkpoint it is given, and spies for errors and
+ * completion. `time(value)` sets the audio clock the renderer's horizon reports.
+ */
 function harness(releaseTailSeconds?: number, captureRenderTiming = false,
 	beforeCommit?: (observe: (window: SoloObservationWindow) => boolean, barIndex: number, nowSeconds: number) => void) {
 	let audioNow = 10;

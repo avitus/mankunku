@@ -6,6 +6,7 @@ vi.mock('$app/env', () => ({ version: 'test' }));
 afterEach(() => { vi.unstubAllEnvs(); });
 
 const preview = { ...AMAZING_GRACE, id: 'private-waltz', source: 'imported-pdf' };
+/** Run the page's server load for one address and return its preview tune, its preview option and the `setHeaders` spy. */
 function request(address: string) {
  const setHeaders = vi.fn();
  const result = load({ url: new URL(address), setHeaders } as unknown as Parameters<typeof load>[0]);

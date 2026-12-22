@@ -108,10 +108,20 @@ function fallbackStepsFor(quality: ChordQuality): number[] {
 	return FALLBACK_STEPS.mixolydian;
 }
 
+/**
+ * Pitch classes (0-11) of the scale the bass uses over one harmonic segment,
+ * starting on the chord root. The segment's own scale is used when its id is
+ * known, else the fallback steps for the chord's family.
+ */
 export function bassScalePcs(seg: HarmonicSegment): number[] {
 	return realizeScale(seg.chord.root, getScale(seg.scaleId)?.intervals ?? fallbackStepsFor(seg.chord.quality));
 }
 
+/**
+ * Reduce each harmonic segment to what the bass planner reads: its start and
+ * length in quarter-note beats (length rounded to a whole beat), the root
+ * pitch class, the chord quality, and the scale and chord-tone pitch classes.
+ */
 function toBassSegments(harmony: HarmonicSegment[]): BassSegment[] {
 	return harmony.map((seg) => {
 		const rootPc = pitchClassToNumber(seg.chord.root);

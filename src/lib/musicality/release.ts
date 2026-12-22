@@ -50,6 +50,11 @@ export const WALTZ_CONNECTED: Readonly<MusicalityRelease> = Object.freeze({
 
 export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking' | 'comping' | 'connected';
 
+/**
+ * The engine release a listening take is labelled with. The rolling-waltz
+ * modes 'phrased', 'dialogue', 'walking', 'comping' and 'connected' each map
+ * to their own preview release; every other take gets the current release.
+ */
 export function listeningRelease(waltz?: RollingWaltzMode) {
  if (waltz === 'connected') return WALTZ_CONNECTED;
  if (waltz === 'comping') return WALTZ_COMPING;

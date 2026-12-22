@@ -11,9 +11,18 @@ import { pitchClassToNumber } from './voicings';
 
 // Pick nearby chord tones for the journey to the next written bass. Prefer
 // stepwise movement and avoid playing the destination twice at the seam.
+/**
+ * Pick the bass notes for beats two and three of a bar that starts on `root`
+ * and leads to `target` (MIDI numbers). Candidates are the chord's intervals
+ * of 2 to 10 semitones, above the root or an octave lower, between MIDI 30
+ * and 52. When `walk` is false the middle note stays on the root. Returns the
+ * pair with the lowest total interval cost, where a last note equal to the
+ * target costs six more.
+ */
 function bassPath(root: number, intervals: number[], target: number, walk: boolean) {
  const tones = intervals.filter(i => i >= 2 && i <= 10).flatMap(i => [root+i,root+i-12])
   .filter(n => n >= 30 && n <= 52);
+ /** The distance between two notes in semitones, with each semitone past five counted three times. */
  const cost = (a:number,b:number) => Math.abs(a-b) + Math.max(0,Math.abs(a-b)-5)*2;
  let best = Infinity, middle = root, last = root;
  for (const a of walk ? tones : [root]) for (const b of tones) {
@@ -41,6 +50,17 @@ export function waltzFeel(ctx: PerformanceBarContext, seed: number) {
   return {setup,shape,swell,walk:solo || setup || (phrase4.isFinalBar && swell>.5)};
 }
 
+/**
+ * Return a function that reshapes one freshly generated basic 3/4 bar in place
+ * from its position in the performed form. Velocities move with the bar's
+ * energy. Where one chord without a slash bass fills the bar, the bass leads
+ * to the next written bass note with three walking quarters or a held note and
+ * one approach, and holds a single note in the final bar. Where one chord
+ * fills the bar, the keyboard's second attack moves to a swung offbeat or a
+ * later quarter, or is dropped. The drums gain a setup figure in the last bar
+ * of a chorus or of a section of four bars or more, and a crash where a later
+ * head chorus begins.
+ */
 export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSegment[],
  options: { tempo:number; ppq:number; swing:number; instrument:BackingInstrument; seed:number }) {
  const {tempo,ppq,swing,instrument,seed}=options;
@@ -98,6 +118,7 @@ export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSeg
    hit.velocity*=1+energy/55;
    if (isSectionFirstBar && hit.absBeat===start) hit.velocity*=1.15;
   }
+  /** Add a drum stroke `offset` beats into the bar. A crash is filed as an accent, a snare or cross-stick as commentary. */
   const add=(offset:number,drum:'snare'|'crossstick'|'crash',velocity:number)=>{
    const absBeat=start+offset;
    kit.push({absBeat,time:Math.round(absBeat*ppq)+'i',drum,velocity,role:drum==='crash'?'accent':'commentary'});

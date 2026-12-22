@@ -63,6 +63,7 @@ export function pitchedVelocity(value: number): number {
  return value > 0 && Number.isFinite(value) ? Math.max(1, Math.min(127, Math.round(value))) : 0;
 }
 
+/** True when a time signature, given as [numerator, denominator], is 3/4. */
 export function isWaltzMeter(signature: readonly number[]): boolean {
  return signature[0] === 3 && signature[1] === 4;
 }

@@ -7,6 +7,11 @@ import type { PageServerLoad } from './$types';
 
 // A loopback preview can supply one score at runtime without shipping it in
 // the catalog, accepting uploads, or writing to the signed-in user's book.
+/**
+ * The tune held as JSON in the `MUSICALITY_PREVIEW_TUNE` environment variable,
+ * returned only when the request's host is a loopback name and the tune passes
+ * `validateAdoptedTune`. Undefined otherwise, malformed JSON included.
+ */
 function localPreview(url: URL): Tune | undefined {
 	const raw = process.env.MUSICALITY_PREVIEW_TUNE;
 	if (!raw || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return;

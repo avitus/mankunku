@@ -14,6 +14,17 @@ export interface WaltzWalk {
  readonly enclosure: boolean;
 }
 
+/**
+ * Choose the three quarter notes of one walking bar as MIDI numbers: `root` on
+ * beat one, then two notes that lead to `target`, the next bar's bass note.
+ * At a turnaround whose root is within three semitones of the target, the last
+ * two notes enclose the target from both sides. Otherwise the middle note is
+ * a chord or scale tone within seven semitones of the root, the last note sits
+ * one or two semitones from the target, and the line with the lowest score
+ * wins. The score adds interval sizes, changes of direction, leaps over five
+ * semitones, notes outside the chord or scale, and a seeded random term under
+ * two.
+ */
 function connect(segment: HarmonicSegment, root: number, target: number, previous: WaltzWalk | undefined,
  turnaround: boolean, seed: number): WaltzWalk {
  const rng = createRng(seed);
@@ -56,6 +67,14 @@ function connect(segment: HarmonicSegment, root: number, target: number, previou
  return line;
 }
 
+/**
+ * Plan a three-note walk for each performed bar of a 3/4 form, or `undefined`
+ * where the bar does not walk. A bar walks when the form's feel asks for it,
+ * one chord with no slash bass lasts from its downbeat to its bar line, it is
+ * neither the final bar nor a solo break, and the next bar has harmony to
+ * arrive on. Each bar's arrival note is chosen by working back from the last
+ * bar, with a cost on the distance walked and on arrivals far from MIDI 40.
+ */
 export function planWaltzBass(phrase: Phrase, seed: number): (WaltzWalk | undefined)[] {
  const form = phrase.performanceForm;
  if (!form) return [];
@@ -75,6 +94,7 @@ export function planWaltzBass(phrase: Phrase, seed: number): (WaltzWalk | undefi
  });
  // A slash chord or split bar can be the destination, but must keep its
  // own part. Never promise an arrival in a rest or across a break.
+ /** Whether bar `i` walks and the bar after it has harmony to arrive on. */
  const canWalk = (i:number) => bars[i]?.walk && !!bars[i+1];
  // Work back from fixed arrivals. A repeated chord may otherwise strand
  // the line an octave away from the next section. All costs concern the
