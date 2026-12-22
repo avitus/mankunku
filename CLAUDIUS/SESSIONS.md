@@ -7303,3 +7303,25 @@ Andy: still losing the start of his playing in Ear Training; new since something
 - Andy: everything on /diagnostics is in concert key; show the instrument's. Only the key labels were already written.
 - `lib/diagnostics/written-take.ts`: one place for the key, note names, note numbers and backing chords of a take, on the instrument that played it. The JSON export stays in concert pitch; the corpus is written in it.
 - Spelling comes from the take's key, scale and chords. The page used to write every accidental as a flat.
+
+## 2026-12-21 — Release PR #334: five rounds, most of the time spent waiting for the allowance
+
+Andy: wait for #333, push the fix, open the next release, handle every comment, merge.
+
+- **#333 had already merged** when the instruction came. Pushed the fix (68b25fb5), opened #334 as a draft, read the draft's `test`, `e2e`, `e2e-realtime` green, then marked it ready.
+- **Another session pushed to dev mid-review** (fa3fa5d1, written pitch on /diagnostics). The review in progress was cancelled as superseded. The release carried that commit from then on; its findings were mine to answer.
+- **Round 1 (fa3fa5d1).** Three type-annotation threads, one architecture finding: an answer whose confident readings all come before the entrance is listened for gets no outcome. Typed the named functions. Declined the inline test callbacks with a count (9,923 untyped against 66); the reviewer withdrew. Declined the architecture finding: an in-time answer cannot end there (557 of 688 archive lines follow such a call, all three beats or more), and telling a fragment from the call's tail needs a level the player has not given yet. Wrote the limit down and pinned both sides.
+- **Round 2 (3af56c4d).** One real fault in the other session's code: /diagnostics read a take's scale from its session row, 100 rows kept against 300 takes, so an old take lost its scale (A#4 for Bb4 on tenor). Saved the scale with the take; `recordingScaleType` reads it first.
+- **My e2e assertion was wrong first.** Expected the seeded override's scale; a new player has not unlocked it and the page plays its fallback. Compared with the session row instead.
+- **Allowance: two reviews an hour.** Spent after round 2. Paused automatic reviews, pushed, let CI run, asked for a full review by command when the allowance came back. One review per head, no rejected attempts, and the full review closed the "skipped as similar" gap.
+- **Round 3 (full review of 086523da).** Three documentation threads, fixed. "Save the scale that selected the call": declined, a take and its row are written with one scale by construction and the other choice is progress accounting. Reviewer kept it open as a follow-up.
+- **Found while answering.** The 12-17 deadline correction read every reading since the arm, and the tail is the first, inside the 30 dB floor on a quieter take. A trace-begun take answered a bar later would have ended inside the line. `listenFrom` through `listeningDeadline` and `startListeningTimer`. My fix was incomplete for three hours and no review said so.
+- **Round 4 (54bbddd0).** One type on a default parameter. One inferred security point: a waiting capture holds the room. It always has, since 2026-08-09. Answered.
+- **Round 5 (full review of e32631df).** 22 of 22 text files read, no threads. One more trivial inferred point (the 180 s capture limit). Answered.
+- **Final head e32631df.** `test`, `e2e`, `e2e-realtime` green; 218 real-time tests, Chromium and WebKit.
+- **Merged** 05:01 UTC on 2026-12-22 as 74b96fdc. No migration.
+- **Main's `e2e-realtime` failed** on one node of 80: `musicality-listening-lifecycle.spec.ts`, the page's bar against an export taken a moment before, all three attempts on that node. Main's tree is the PR head's, where the same test passed in the full run a quarter of an hour earlier. Sandbox, main's tree, two workers, no retries: 4 of 4. Reran from failed once `build` and `db-migrate` were green.
+- **Live** 05:21 UTC: `/api/health` names 74b96fdc, release 20261222-052003-74b96fd.
+- **Draft to live: 2 h 53 min.**
+- **Learnings CodeRabbit saved under Andy's name:** four, each from a reply of mine, each saying it was the review handler's judgement.
+- **Not built, for Andy.** The silence limit as a bar where a bar is longer than two seconds. The scale a frozen call was drawn under, for the take and for the attempt's credit.

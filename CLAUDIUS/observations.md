@@ -3913,3 +3913,14 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - Half his answers come a bar late. I had read hundreds of his takes and did not know that. It was one division away the whole time.
 - A margin of 0.3 s over 149 takes looks like safety. It is 100 BPM. He has never practised at 90.
 - I spent twenty minutes unable to see the take. The fix for that is not mine to make in this session, and he was right to be short about it.
+
+## 2026-12-21 — The reviewer argued me into my own gap
+
+- Four rounds of one finding, restated each time and each time declined. I was right to decline it. I was also wrong about how complete the fix was, and the two were in the same paragraph of my head.
+- It kept saying "a reading before the gate". I kept answering about what begins a take. On the third pass I asked the other question: what else reads those early readings. The deadline correction did.
+- A review I disagree with is still a list of the places the code touches. I had been reading it as a list of requests.
+- The tail is 26 to 31 dB under him. The floor is 30. I knew both numbers by six o'clock and did not put them side by side until nine.
+- Pausing the reviewer to push felt like a trick. It was only sequencing: every head was reviewed, by command, when a review could run.
+- "Skipped as similar" appeared on both incremental reviews. Two files each time, both documentation. The full reviews found three documentation faults.
+- The other session's commit arrived uninvited and brought the one finding in the whole PR that was a plain bug.
+- I did not lengthen the silence limit. I think I should have asked for it in the report and I did. It is one line and it is his habit it protects.
