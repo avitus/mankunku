@@ -3,7 +3,7 @@
  * take, and everything in its export, is concert pitch; /diagnostics shows
  * the written pitch of the instrument, as the rest of the app does.
  */
-import { CHORD_DEFINITIONS } from '$lib/music/chords';
+import { CHORD_DEFINITIONS, type ChordDefinition } from '$lib/music/chords';
 import { lickMode } from '$lib/music/mode';
 import {
 	displayPitchClass,
@@ -53,14 +53,15 @@ function parseLoggedChord(text: string): { root: PitchClass; quality: ChordQuali
 	const match = /^([A-G][#b]?)(.*)$/.exec(text);
 	if (!match) return null;
 	const root = match[1] as PitchClass;
-	const definition = Object.values(CHORD_DEFINITIONS).find((d) => d.symbol === match[2]);
+	const definition = Object.values(CHORD_DEFINITIONS).find((d: ChordDefinition): boolean => d.symbol === match[2]);
 	if (!PITCH_CLASSES.includes(root) || !definition) return null;
 	return { root, quality: definition.quality, suffix: match[2] };
 }
 
+/** A saved take's key, notes and backing chords in the written pitch of `instrument`. */
 export function writtenTake(source: WrittenTakeSource, instrument: InstrumentConfig): WrittenTake {
 	const transposition = instrument.transpositionSemitones;
-	const concertKey = PITCH_CLASSES.find((pc) => pc === source.key) ?? null;
+	const concertKey = PITCH_CLASSES.find((pc: PitchClass): boolean => pc === source.key) ?? null;
 	const key = concertKey && concertKeyToWritten(concertKey, instrument);
 	const mode = source.lick ? lickMode(source.lick) : 'major';
 	const { scaleId, harmony = null } = source;
@@ -71,8 +72,9 @@ export function writtenTake(source: WrittenTakeSource, instrument: InstrumentCon
 		scaleId,
 		harmony,
 		transposition,
-		midi: (concertMidi) => concertToWritten(concertMidi, instrument),
-		note(concertMidi, concertChord) {
+		midi: (concertMidi: number): number => concertToWritten(concertMidi, instrument),
+		/** The written name of a concert note, spelled against its chord, else the take's harmony or key. */
+		note(concertMidi: number, concertChord?: string): string {
 			const written = concertToWritten(concertMidi, instrument);
 			if (!key) return midiToDisplayName(written, true);
 			const chord = concertChord ? parseLoggedChord(concertChord) : null;
@@ -89,7 +91,8 @@ export function writtenTake(source: WrittenTakeSource, instrument: InstrumentCon
 			});
 			return midiToDisplayName(written, resolveUseFlats(written, spelling));
 		},
-		chord(concertChord) {
+		/** A backing-log chord name in written pitch; text that is no chord is returned as it is. */
+		chord(concertChord: string): string {
 			const chord = parseLoggedChord(concertChord);
 			if (!chord) return concertChord;
 			const root = transposePitchClass(chord.root, transposition);

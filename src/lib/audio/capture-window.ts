@@ -198,6 +198,17 @@ export const ENTRANCE_AFTER_CALL_SECONDS = 0.07;
  * with the attack in the recording. Such a take's time (the line and two
  * beats) is counted from up to a beat after the entrance, as it was before
  * 2026-12-19 and up to a beat longer than in the two days after.
+ *
+ * An answer that starts and stops before this instant begins no take: the
+ * page goes on waiting, as it did before 2026-12-19, when the window was not
+ * open during that beat at all. An answer played in time cannot end there. It
+ * has the call's shape, so its last note ends where the call's did, late in
+ * the bar: of the 688 archive takes saved with their line, 557 follow such a
+ * call and every one of those lines spans three beats or more. What can end
+ * there is an answer given up inside its first beat.
+ * The capture keeps it, and it is in the take that begins when the player
+ * plays again. Telling it from the call's tail would take a level to compare
+ * with, and before the player has played there is none.
  */
 export function entranceListeningStart(secondsToCallEnd: number | null): number {
 	if (secondsToCallEnd === null) return 0;

@@ -8,6 +8,7 @@
 	import { describeScoreTiming } from '$lib/audio/score-timing';
 	import type { BackingTrackLog } from '$lib/audio/backing-track';
 	import { writtenTake, type WrittenTake } from '$lib/diagnostics/written-take';
+	import type { InstrumentConfig } from '$lib/types/instruments';
 	import { getBaseLickFromId, transposeLick } from '$lib/phrases/library-loader';
 	import { progress } from '$lib/state/progress.svelte';
 	import { SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
@@ -295,7 +296,7 @@
 	}
 
 	/** The instrument a take was played on, or the selected one where it stored none. */
-	function takeInstrument(md: RecordingSummary['metadata']) {
+	function takeInstrument(md: RecordingSummary['metadata']): InstrumentConfig {
 		return recordingInstrument(md, getInstrumentId())?.config ?? getInstrument();
 	}
 

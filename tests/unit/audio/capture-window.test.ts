@@ -604,6 +604,25 @@ describe('entranceListeningStart', () => {
 		});
 	});
 
+	// The limit of a rule that goes by time: an answer given up inside the beat
+	// after a call held to its bar line is over before the entrance is listened
+	// for, so it begins no take and the page goes on waiting, as it did before
+	// 2026-12-19 (the window opened a beat after the bar line then). It stays in
+	// the capture, and in the take that begins when the player plays again. An
+	// answer played in time ends late in its bar, as its call did.
+	it('an answer that starts and stops inside the beat after the call begins no take, and one played in time does', () => {
+		const beat = 0.6;
+		const listenFrom = entranceListeningStart(0.2225 + beat);
+		const givenUp = run(58, 0.35, 0.2225 + 0.5, 0.3);
+		expect(givenUp.length).toBeGreaterThan(10);
+		expect(givenUp.filter((r) => r.time >= listenFrom)).toEqual([]);
+		// Half, quarter, quarter from the downbeat: the last note sounds to the
+		// end of the bar.
+		const inTime = run(58, 0.35, 0.2225 + 4 * beat, 0.3);
+		const first = inTime.find((r) => r.time >= listenFrom)!;
+		expect(first.time - listenFrom).toBeLessThan(1 / 60 + 1e-9);
+	});
+
 	it('2026-12-18 Root Climb: a window that opened after the call was over listens from its first instant', () => {
 		// Opened 0.07 s after the call was over, as every window did then.
 		expect(entranceListeningStart(-0.07)).toBe(0);

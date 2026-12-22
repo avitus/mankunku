@@ -31,9 +31,9 @@ vi.mock('$lib/audio/metronome', () => ({ warmUpMetronome: vi.fn(), disposeMetron
 vi.mock('$lib/audio/audio-context', async () => {
 	const { fakeAudioContext } = await import('../../helpers/fake-audio-context');
 	/** An AudioParam that accepts automation and renders nothing. */
-	const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
+	const param = (): Record<string, unknown> => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
 	/** A node that connects to nothing. */
-	const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+	const node = (): Record<string, unknown> => ({ connect: vi.fn(), disconnect: vi.fn() });
 	const ctx = {
 		...fakeAudioContext(),
 		createGain: () => ({ ...node(), gain: param() }),
@@ -88,7 +88,7 @@ async function runUntil(h: HeadlessTransport, promise: Promise<void>): Promise<n
 }
 
 /** Run `run` against the real playback module on a fresh headless transport, and stop it afterwards. */
-async function withPlayback(run: (h: HeadlessTransport, playback: typeof import('$lib/audio/playback')) => Promise<void>) {
+async function withPlayback(run: (h: HeadlessTransport, playback: typeof import('$lib/audio/playback')) => Promise<void>): Promise<void> {
 	const h = await createHeadlessTransport({ sampleRate: 44100, bpm: TEMPO, startQuantum: 1 });
 	h.Tone.setContext(h.context);
 	const playback = await import('$lib/audio/playback');
