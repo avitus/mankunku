@@ -242,4 +242,39 @@ describe('the end of the call heard at the top of a take', () => {
 		expect(withTail.extrasCharged).toBe(0);
 		expect(withTail.overall).toBeCloseTo(clean.overall, 5);
 	});
+
+	// 2026-12-22 Pent 1-3-5 Up / Half Then Quarters at 100 BPM: the window
+	// opened 0.22 s before the bar line on the call's F4, and the player
+	// answered a bar later. A take that waits for that answer holds the
+	// call's F4 from its first instant, as a note that runs to the entry.
+	const pentUp = makePhrase([
+		makeNote(58, [0, 1], [1, 2]),
+		makeNote(62, [1, 2], [1, 4]),
+		makeNote(65, [3, 4], [1, 4])
+	]);
+	// A line that starts on the pitch it ends on, so the call's last note is
+	// also the pitch of the answer's first.
+	const sameAtBothEnds = makePhrase([
+		makeNote(65, [0, 1], [1, 2]),
+		makeNote(69, [1, 2], [1, 4]),
+		makeNote(65, [3, 4], [1, 4])
+	]);
+
+	it.each([
+		['the 2026-12-22 line, answered a bar later', pentUp, [58, 62, 65], 2.62],
+		['the 2026-12-22 line, answered on the downbeat', pentUp, [58, 62, 65], 0.3],
+		['a line that ends on its first pitch, answered a bar later', sameAtBothEnds, [65, 69, 65], 2.62],
+		['a line that ends on its first pitch, answered on the downbeat', sameAtBothEnds, [65, 69, 65], 0.3]
+	] as const)('%s: every written note is hit and nothing is charged', (_name, line, pitches, entry) => {
+		const played = [det(pitches[0], 0, 1.2), det(pitches[1], 1.2, 0.6), det(pitches[2], 1.8, 0.6)];
+		const clean = scoreAttempt(line, played, 100);
+		// The call's F4 from the capture's first instant to the entry, quieter
+		// and less clear than the horn.
+		const heard = [det(65, 0, entry, 0.89), ...played.map((n) => ({ ...n, onsetTime: n.onsetTime + entry }))];
+		const withTail = scoreAttempt(line, heard, 100);
+		expect(clean.notesHit).toBe(3);
+		expect(withTail.notesHit).toBe(3);
+		expect(withTail.extrasCharged).toBe(0);
+		expect(withTail.overall).toBeCloseTo(clean.overall, 5);
+	});
 });

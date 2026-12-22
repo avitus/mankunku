@@ -259,6 +259,20 @@ describe('buildCaptureTiming', () => {
 		});
 		expect(timing).toEqual({ version: 1, arm, recorder: null, liveOnsets: [0.4], liveReadings: [[0.5, 61.2, 0.18]] });
 	});
+
+	it('carries when the page began listening for the player and which reading began the take', () => {
+		const arm = snapshotArmTiming({ currentTime: 1, sampleRate: 48000 }, 2, null, 4096, 0);
+		const timing = buildCaptureTiming({
+			arm,
+			entrance: { listenFrom: 0.89, heardAt: 2.62 },
+			recorder: null,
+			liveOnsets: [],
+			liveReadings: []
+		});
+		expect(timing.entrance).toEqual({ listenFrom: 0.89, heardAt: 2.62 });
+		// A take saved before 2026-12-22 has none, and none is invented for it.
+		expect('entrance' in buildCaptureTiming({ arm, recorder: null, liveOnsets: [], liveReadings: [] })).toBe(false);
+	});
 });
 
 describe('describeCaptureAlignment', () => {

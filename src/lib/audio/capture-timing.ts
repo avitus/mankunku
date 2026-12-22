@@ -81,10 +81,27 @@ export interface RecorderTiming {
  */
 export type LiveReadingSample = [number, number, number];
 
+/**
+ * When the page began listening for the player, and what began the take:
+ * both in seconds from the arm instant, on the live readings' clock.
+ */
+export interface EntranceTiming {
+	/**
+	 * From when a reading could begin the take (`entranceListeningStart`):
+	 * later than the arm instant when the capture opened with the call still
+	 * sounding.
+	 */
+	listenFrom: number;
+	/** The time of the reading that began the take. */
+	heardAt: number;
+}
+
 /** Everything saved with a take to place its recording on the audio clock. */
 export interface CaptureTiming {
 	version: 1;
 	arm: ArmTiming;
+	/** Absent on takes saved before 2026-12-22, which listened from the arm instant. */
+	entrance?: EntranceTiming;
 	recorder: RecorderTiming | null;
 	/** Live worklet onsets, seconds from the arm instant (mic only; the recording also holds the metronome). */
 	liveOnsets: number[];
@@ -157,6 +174,7 @@ export function snapshotArmTiming(
 /** Assemble the saved block, compacting the live readings. */
 export function buildCaptureTiming(input: {
 	arm: ArmTiming;
+	entrance?: EntranceTiming;
 	recorder: RecorderTiming | null;
 	liveOnsets: number[];
 	liveReadings: PitchReading[];
@@ -164,6 +182,7 @@ export function buildCaptureTiming(input: {
 	return {
 		version: 1,
 		arm: input.arm,
+		...(input.entrance ? { entrance: input.entrance } : {}),
 		recorder: input.recorder,
 		liveOnsets: [...input.liveOnsets],
 		liveReadings: input.liveReadings.map((r) => [r.time, r.midiFloat, r.rms])

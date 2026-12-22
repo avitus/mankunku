@@ -8,6 +8,8 @@ import {
 	rebaseToAnchor,
 	dropSubFloorRuns,
 	listeningDeadline,
+	entranceListeningStart,
+	ENTRANCE_AFTER_CALL_SECONDS,
 	PERFORMANCE_PREROLL_SECONDS,
 	PERFORMANCE_FLOOR_DB,
 	READING_RUN_GAP_SECONDS,
@@ -505,6 +507,23 @@ describe('listeningDeadline', () => {
 		expect(listeningDeadline([], 3.6)).toBeNull();
 	});
 
+	// Since 2026-12-19 the capture can open on the call's own last note. Through
+	// speakers it reads 26 to 31 dB under the player, inside the 30 dB floor on
+	// a quieter take, so it is kept, and it is the capture's first reading.
+	it('counts from the player and not from the call\'s tail, given when the entrance was listened for', () => {
+		const tail = run(65, 0, 0.3, 0.008);
+		const trace = run(46, 0.95, 1.05, 0.002);
+		const player = run(58, 2.62, 3.4, 0.16);
+		const readings = [...tail, ...trace, ...player];
+		// Unaware of the entrance, the count starts at the arm instant: a take
+		// that a trace began at 0.95 s would end at 4.55 s, inside the line of a
+		// player who came in at 2.62 s and plays to 5.0 s.
+		expect(listeningDeadline(readings, 3.6)).toBeCloseTo(0 + 3.6, 6);
+		expect(listeningDeadline(readings, 3.6, 0.8925)).toBeCloseTo(2.62 + 3.6, 6);
+		// With nothing heard since, there is nothing to count from.
+		expect(listeningDeadline(tail, 3.6, 0.8925)).toBeNull();
+	});
+
 	// 2026-12-18 Root Climb (soprano, 100 BPM, one bar): the band's decay read as
 	// a confident pitch 0.09 s after the window opened, at 1% of the level of the
 	// notes. The take's 3.6 s were counted from there, the player came in at
@@ -525,5 +544,104 @@ describe('listeningDeadline', () => {
 		// Once the horn is heard, the count is from the horn.
 		expect(listeningDeadline(readings, allowed)).toBeCloseTo(entry + allowed, 6);
 		expect(listeningDeadline(readings, allowed)!).toBeGreaterThan(take.recordedSeconds + 1.5);
+	});
+});
+
+describe('entranceListeningStart', () => {
+	it('is the capture\'s first instant when the call was over before the window opened', () => {
+		// A call that leaves a beat and a half or more of its bar: the window
+		// opens a beat after its last note, as it did before 2026-12-19.
+		expect(entranceListeningStart(-0.07)).toBe(0);
+		expect(entranceListeningStart(-1.2)).toBe(0);
+	});
+
+	it('is the capture\'s first instant with no call to wait out', () => {
+		expect(entranceListeningStart(null)).toBe(0);
+	});
+
+	it('waits until the call is over, and as long again as the window used to take to open', () => {
+		expect(entranceListeningStart(0.9)).toBeCloseTo(0.9 + ENTRANCE_AFTER_CALL_SECONDS, 9);
+		// The 651 Ear Training takes saved before 2026-12-19 opened 0.051–0.127 s
+		// after the call was over (median 0.068 s).
+		expect(ENTRANCE_AFTER_CALL_SECONDS).toBeGreaterThanOrEqual(0.05);
+		expect(ENTRANCE_AFTER_CALL_SECONDS).toBeLessThanOrEqual(0.13);
+	});
+
+	// 2026-12-22 UTC Pent 1-3-5 Up / Half Then Quarters (tenor, 100 BPM, one bar:
+	// half, quarter, quarter, the last note held to the bar line). Since
+	// 2026-12-19 the window opens half a beat before the answer's downbeat, so
+	// here it opened 0.22 s before the bar line with the call's F4 still coming
+	// out of the speakers. The detector read that F4 at once (rms 0.008, 30 dB
+	// under the horn), which began the take. The tail faded at 0.30 s, the 2 s
+	// silence limit ended the take at 2.30 s, and the player, who answers a bar
+	// later about half the time, came in at about 2.6 s. Saved: 1 of 3, the one
+	// note "hit" being the app's own.
+	describe('2026-12-22 Pent 1-3-5 Up: the call\'s last note through the speakers', () => {
+		const take = JSON.parse(
+			readFileSync('tests/fixtures/capture-windows/2026-12-22-pent-1-3-5-up.json', 'utf8')
+		) as { tempo: number; recordedSeconds: number; armTransportSeconds: number; liveReadings: number[][] };
+		const beat = 60 / take.tempo;
+		const bar = 4 * beat;
+		const readings = take.liveReadings.map(([time, midiFloat, rms]) =>
+			makeReading(Math.round(midiFloat), time, 0.9, rms)
+		);
+		// The call fills its bar, so it is over a beat after the bar line the
+		// window opened ahead of.
+		const barLine = Math.ceil(take.armTransportSeconds / bar) * bar - take.armTransportSeconds;
+		const listenFrom = entranceListeningStart(barLine + beat);
+
+		it('the window opened before the bar line, with the call still sounding', () => {
+			expect(barLine).toBeCloseTo(0.2225, 3);
+			expect(readings[0].time).toBe(0);
+			expect(Math.max(...readings.map((r) => r.rms))).toBeLessThan(0.01);
+		});
+
+		it('what happened: the silence limit ended the take two seconds after the tail, before the next downbeat', () => {
+			const lastTail = readings.at(-1)!.time;
+			expect(lastTail).toBeCloseTo(0.296, 3);
+			expect(take.recordedSeconds).toBeGreaterThan(lastTail + 2 - 0.01);
+			expect(take.recordedSeconds).toBeLessThan(lastTail + 2 + 0.02);
+			expect(take.recordedSeconds).toBeLessThan(barLine + bar);
+		});
+
+		it('no reading of the tail can begin a take', () => {
+			expect(listenFrom).toBeCloseTo(barLine + beat + ENTRANCE_AFTER_CALL_SECONDS, 9);
+			expect(readings).toHaveLength(19);
+			expect(readings.filter((r) => r.time >= listenFrom)).toEqual([]);
+		});
+
+		it('a player who comes in a bar later is still awaited, and one on the downbeat is heard within a beat', () => {
+			// Nothing in the capture began a take, so there is no silence count to
+			// run out before the downbeat after next.
+			expect(listenFrom).toBeLessThan(barLine + bar);
+			// On the downbeat: the take begins at the first reading once the call
+			// is over. The capture has run since the window opened, so the attack
+			// is in the recording either way.
+			expect(listenFrom - barLine).toBeLessThanOrEqual(beat + 0.13);
+		});
+	});
+
+	// The limit of a rule that goes by time: an answer given up inside the beat
+	// after a call held to its bar line is over before the entrance is listened
+	// for, so it begins no take and the page goes on waiting, as it did before
+	// 2026-12-19 (the window opened a beat after the bar line then). It stays in
+	// the capture, and in the take that begins when the player plays again. An
+	// answer played in time ends late in its bar, as its call did.
+	it('an answer that starts and stops inside the beat after the call begins no take, and one played in time does', () => {
+		const beat = 0.6;
+		const listenFrom = entranceListeningStart(0.2225 + beat);
+		const givenUp = run(58, 0.35, 0.2225 + 0.5, 0.3);
+		expect(givenUp.length).toBeGreaterThan(10);
+		expect(givenUp.filter((r) => r.time >= listenFrom)).toEqual([]);
+		// Half, quarter, quarter from the downbeat: the last note sounds to the
+		// end of the bar.
+		const inTime = run(58, 0.35, 0.2225 + 4 * beat, 0.3);
+		const first = inTime.find((r) => r.time >= listenFrom)!;
+		expect(first.time - listenFrom).toBeLessThan(1 / 60 + 1e-9);
+	});
+
+	it('2026-12-18 Root Climb: a window that opened after the call was over listens from its first instant', () => {
+		// Opened 0.07 s after the call was over, as every window did then.
+		expect(entranceListeningStart(-0.07)).toBe(0);
 	});
 });

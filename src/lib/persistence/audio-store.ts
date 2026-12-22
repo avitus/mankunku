@@ -156,6 +156,17 @@ export interface RecordingMetadata {
 	 * takes saved before 2026-12-16, which replay as the selected instrument.
 	 */
 	instrumentId?: import('$lib/types/instruments').InstrumentId;
+	/**
+	 * The scale the session was played in (Ear Training). /diagnostics spells
+	 * a take's written notes by it where no chord governs them. Saved with the
+	 * take since 2026-12-22: the store keeps 300 takes and progress keeps 100
+	 * sessions, so a take outlives the session row that named its scale, and
+	 * a tenor take in concert Bb blues then read A#4 where it had read Bb4.
+	 * Absent on earlier takes, which are spelled by their session row while it
+	 * lasts (`recordingScaleType`), and on lick practice, whose takes are
+	 * spelled by their chords.
+	 */
+	scaleType?: import('$lib/tonality/tonality').ScaleType;
 	tempo: number;
 	/** Concert-pitch key — display layer transposes to written as needed. */
 	key: string;

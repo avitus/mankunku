@@ -28,7 +28,7 @@
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
-	import { durationThroughLastReading } from '$lib/audio/capture-window';
+	import { durationThroughLastReading, entranceListeningStart } from '$lib/audio/capture-window';
 	import { startListeningTimer } from '$lib/audio/listening-timer';
 	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
 	import { getScale } from '$lib/music/scales';
@@ -127,6 +127,10 @@
 		votePhases: REPLAY_VOTE_PHASES
 	});
 	let awaitingInput = $state(false);
+	/** From when, on the armed capture's clock, a reading can be the player coming in. */
+	let entranceFrom = 0;
+	/** The time of the reading that began the take now being played, on the same clock. */
+	let entranceHeardAt: number | null = null;
 	let recordingTransportSeconds = 0;
 	/** The clocks at the arm instant, saved with the take for the click-grid investigation (capture-timing.ts). */
 	let armTiming: ArmTiming | null = null;
@@ -444,8 +448,11 @@
 				if (reading) {
 					session.currentPitchMidi = reading.midi;
 					session.currentPitchCents = reading.cents;
-					if (awaitingInput) {
+					// Until the call is over, what the microphone hears may be the
+					// call's last note through the speakers (`entranceListeningStart`).
+					if (awaitingInput && reading.time >= entranceFrom) {
 						awaitingInput = false;
+						entranceHeardAt = reading.time;
 						beginRecording(reading.time);
 					} else if (session.isRecording && pitchDetector) {
 						listeningTimer?.hear(reading.time, pitchDetector.getReadings);
@@ -644,6 +651,14 @@
 	 *
 	 * `finishRecording` trims the resulting lead-in back off — see
 	 * `trimToPerformance`.
+	 *
+	 * Arming the capture is not yet listening for the entrance. The capture
+	 * opens at the call's handoff, which can be a beat and a half before the
+	 * call is over, and through speakers the call's last note is then the
+	 * first thing the detector reads. A reading begins the take only from
+	 * `entranceFrom` on (`entranceListeningStart`): 2026-12-22, the call's own
+	 * tail began a take and the silence limit ended it before the player, who
+	 * answered a bar later, had played a note.
 	 */
 	async function enterAwaitingInput(generation = playGeneration) {
 		if (!pitchModule || !captureModule) return;
@@ -667,6 +682,11 @@
 		recordingTransportSeconds = playback?.getTransportSeconds() ?? 0;
 		const armContextTime = micCapture?.context.currentTime ?? 0;
 		onsetDetector?.reset(armContextTime);
+		// The capture is open; the entrance is listened for once the call is
+		// over, which can be a beat and a half from now.
+		const secondsToCallEnd = playback?.getSecondsToCallEnd(armContextTime) ?? null;
+		entranceFrom = entranceListeningStart(secondsToCallEnd);
+		entranceHeardAt = null;
 		// Diagnostic: where this instant sits on every clock the recording's
 		// alignment depends on, taken in the same synchronous block as the
 		// stamp above.
@@ -742,7 +762,7 @@
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
 		const graceTime = 2 * (60 / session.tempo);
-		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording);
+		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording, entranceFrom);
 	}
 
 	/** Stop the current take and disarm all its deadlines. */
@@ -771,6 +791,7 @@
 		const captureTiming = armTiming
 			? buildCaptureTiming({
 					arm: armTiming,
+					entrance: entranceHeardAt === null ? undefined : { listenFrom: entranceFrom, heardAt: entranceHeardAt },
 					recorder: recorderHandle?.timing() ?? null,
 					liveOnsets: rawWorkletOnsets,
 					liveReadings: rawReadings
@@ -898,6 +919,9 @@
 					// The instrument the take was read and scored as: settings can
 					// change while the replay runs.
 					instrumentId,
+					// The scale the take's notes are spelled by on /diagnostics:
+					// the take outlives the session row that also holds it.
+					scaleType: activeTonality.scaleType,
 					tempo: takeContext.tempo,
 					key: phrase.key,
 					swing: takeContext.swing,

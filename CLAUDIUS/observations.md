@@ -3888,3 +3888,28 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - The old replay kept in the test file is the best thing in the change. Without it the comparison becomes the new code against itself the day someone refactors.
 - The 96% figure from the morning held in the browser: the replay was 1163 of 1470 ms.
 - A page-source sweep is a test I cannot see from the code I am editing. Run the whole suite after a restructure, not the files I think I touched.
+
+## 2026-12-21 — The release PR: where I should have stopped one round earlier
+
+- Rounds 2 to 5 were one conversation. I shared a worker across takes. The reviewer then asked, one failure at a time, for the isolation the per-take worker had given for free.
+- Each answer was small and right. Together they are a recovery system for a worker that hangs with no error, which I have never seen happen.
+- I wrote this lesson down on #327 and walked into it again. What was different: the first finding was a real bug with a thirty-second cost. That made the next three look like the same kind of thing. They were not. They were "restore the old design's failure isolation".
+- The line I would draw now: fix what makes a failure cost more than the fallback (the wait). Decline what only narrows which takes get the fallback.
+- The open-take handover I would keep anyway. It is ten lines and it is the case a player would notice: they played a clean take and got the provisional score.
+- Dev has no CI between releases. Three red things from two sessions landed in one afternoon and the first pipeline was mine. A standing draft PR from dev to main would make every dev push build. It costs credits. It is Andy's call and worth raising.
+- The WebKit failure looked exactly like the flakes I have rerun before. Twenty lines of timestamps said otherwise in one run. Probe before rerun.
+- "Mounted" is not "quiet". `data-hydrated` is a statement about Svelte. Any test that makes a signed-in document leave needs the cloud to have gone quiet first. There are probably others.
+- The reviewer's two "this test cannot fail" findings were the most valuable of the thirty-odd comments. Both named the mutation. I ran both mutations. That is the standard I should hold my own tests to before pushing, not after.
+- Five of the first seven findings were in code I did not write. On a release PR the reviewer does not care whose it is, and neither should I.
+
+## 2026-12-21 — Two events that had always been one
+
+- "The window opens" meant two things for as long as the page has existed: the recorder starts, and the page starts believing the next sound is the player. Nobody had to say so while they happened together.
+- The 12-19 fix moved the first for a good reason and the second went with it. The note in AGENTS.md even names the price ("the end of the call can be in the capture") and prices it for scoring only. The timer was not in the sentence.
+- I wrote that sentence's sibling myself a few days earlier: "a faint trace starts the 2 s silence timer too". Filed as still open, rare. The handoff change made the trace certain.
+- An open item is a bet on frequency. When the thing next to it changes, the bet has to be made again, and nothing in the notes prompts that.
+- The report said "cutting off the start". The recording had no start, middle or end of his. He was describing the score display: first two notes missed, last one hit. The hit was ours.
+- That hit is the part I like least. For two days the app has been crediting itself and writing it to his progress.
+- Half his answers come a bar late. I had read hundreds of his takes and did not know that. It was one division away the whole time.
+- A margin of 0.3 s over 149 takes looks like safety. It is 100 BPM. He has never practised at 90.
+- I spent twenty minutes unable to see the take. The fix for that is not mine to make in this session, and he was right to be short about it.
