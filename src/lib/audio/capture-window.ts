@@ -157,9 +157,23 @@ export function dropSubFloorRuns(
  * five. The floor is relative to the loudest reading so far, so a caller asks
  * again as readings arrive. Successively louder runs can move this estimate
  * more than once. The listening timer accepts only the first correction.
+ *
+ * `listenFrom` is from when the page listened for the entrance
+ * (`entranceListeningStart`); readings before it take no part. Since
+ * 2026-12-19 the capture can open on the call's own last note, which through
+ * speakers reads 26 to 31 dB under the player (2026-12-22 Pent 1-3-5 Up
+ * against two of the same player's takes): inside the floor, so it is kept,
+ * and as the first reading of the capture it would anchor this count at the
+ * arm instant. A take begun by a faint trace and answered a bar later would
+ * then never have its time moved to the player, the fault of 2026-12-18 again.
  */
-export function listeningDeadline(readings: PitchReading[], allowedSeconds: number): number | null {
-	const performance = dropSubFloorRuns(readings);
+export function listeningDeadline(
+	readings: PitchReading[],
+	allowedSeconds: number,
+	listenFrom = 0
+): number | null {
+	const heard = listenFrom > 0 ? readings.filter((r) => r.time >= listenFrom) : readings;
+	const performance = dropSubFloorRuns(heard);
 	return performance.length === 0 ? null : performance[0].time + allowedSeconds;
 }
 

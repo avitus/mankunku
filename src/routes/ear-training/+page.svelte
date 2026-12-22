@@ -762,7 +762,7 @@
 		session.recordedNotes = [];
 		const phraseDuration = playback?.getPhraseDuration(session.phrase, session.tempo) ?? 10;
 		const graceTime = 2 * (60 / session.tempo);
-		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording);
+		listeningTimer = startListeningTimer(firstTime, phraseDuration + graceTime, finishRecording, entranceFrom);
 	}
 
 	/** Stop the current take and disarm all its deadlines. */

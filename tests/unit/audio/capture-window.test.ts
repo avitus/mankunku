@@ -507,6 +507,23 @@ describe('listeningDeadline', () => {
 		expect(listeningDeadline([], 3.6)).toBeNull();
 	});
 
+	// Since 2026-12-19 the capture can open on the call's own last note. Through
+	// speakers it reads 26 to 31 dB under the player, inside the 30 dB floor on
+	// a quieter take, so it is kept, and it is the capture's first reading.
+	it('counts from the player and not from the call\'s tail, given when the entrance was listened for', () => {
+		const tail = run(65, 0, 0.3, 0.008);
+		const trace = run(46, 0.95, 1.05, 0.002);
+		const player = run(58, 2.62, 3.4, 0.16);
+		const readings = [...tail, ...trace, ...player];
+		// Unaware of the entrance, the count starts at the arm instant: a take
+		// that a trace began at 0.95 s would end at 4.55 s, inside the line of a
+		// player who came in at 2.62 s and plays to 5.0 s.
+		expect(listeningDeadline(readings, 3.6)).toBeCloseTo(0 + 3.6, 6);
+		expect(listeningDeadline(readings, 3.6, 0.8925)).toBeCloseTo(2.62 + 3.6, 6);
+		// With nothing heard since, there is nothing to count from.
+		expect(listeningDeadline(tail, 3.6, 0.8925)).toBeNull();
+	});
+
 	// 2026-12-18 Root Climb (soprano, 100 BPM, one bar): the band's decay read as
 	// a confident pitch 0.09 s after the window opened, at 1% of the level of the
 	// notes. The take's 3.6 s were counted from there, the player came in at

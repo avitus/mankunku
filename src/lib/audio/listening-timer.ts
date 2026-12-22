@@ -7,9 +7,11 @@ const SILENCE_MS = 2000;
  * Bound one Ear Training take from its first confident reading. A faint
  * lead-in can move the phrase timer once. The independent ceiling allows
  * at most one silence window of extra time, even if readings keep arriving
- * or the detector clock stalls.
+ * or the detector clock stalls. `listenFrom` is from when the page listened
+ * for the entrance: readings before it (the call's own last note, when the
+ * capture opened on it) take no part in moving the phrase timer.
  */
-export function startListeningTimer(firstTime: number, allowedSeconds: number, finish: () => void) {
+export function startListeningTimer(firstTime: number, allowedSeconds: number, finish: () => void, listenFrom = 0) {
 	const allowedMs = allowedSeconds * 1000;
 	let corrected = false;
 	let stopped = false;
@@ -38,7 +40,7 @@ export function startListeningTimer(firstTime: number, allowedSeconds: number, f
 		clearTimeout(silence);
 		silence = setTimeout(expire, SILENCE_MS);
 		if (corrected) return;
-		const deadline = listeningDeadline(getReadings(), allowedSeconds);
+		const deadline = listeningDeadline(getReadings(), allowedSeconds, listenFrom);
 		if (deadline === null || deadline <= firstTime + allowedSeconds) return;
 		corrected = true;
 		clearTimeout(phrase);
