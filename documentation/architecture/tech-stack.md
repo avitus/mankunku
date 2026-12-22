@@ -146,8 +146,11 @@ fires only on `main` and only when a change lands under `nginx/`, `deploy/nginx/
 `.circleci/` (deliberately *not* `deploy/app/`), and `omr` runs the hermetic Python suite
 (`omr-test`: `uv sync --frozen`, ruff, pytest — no model downloads) when `omr/` or
 `.circleci/` changed, on any branch, and never deploys anything. `db-migrate`
-authenticates with `SUPABASE_ACCESS_TOKEN` and runs `supabase link` +
-`supabase db push --linked` (no DB password) against the production project.
+applies pending migrations to production's own Postgres through
+`deploy/app/push-droplet-migrations.sh` (an ssh tunnel and
+`supabase db push --db-url`); its `supabase link` + `supabase db push --linked`
+branch, authenticated by `SUPABASE_ACCESS_TOKEN`, is for a build pointed at the
+hosted Supabase project, which production was until 2026-12-10.
 
 The `deploy` job rsyncs the built bundle (plus `package.json` and the lockfile) into
 a **new, timestamped release directory** on the server, scp's `ecosystem.config.cjs`
@@ -309,9 +312,12 @@ when production is sick must not itself 500. The response carries
 
 Supabase Postgres, one **shared** project for dev and prod historically — the root
 of every dev/prod data contamination incident until 2026-06-21, when dev moved
-to the local Supabase stack (`npm run db:start`). The CLI is linked to the
-**production** project ref, so local commands need an explicit `--local`
-(`npx supabase migration up --local`); the `--linked` variants target production.
+to the local Supabase stack (`npm run db:start`). Since 2026-12-11 production
+runs its own Postgres on the application server, behind `api.mankunkujazz.com`;
+`deploy/db-readonly/README.md` is how to read it. The CLI is still linked to the
+**hosted** project, which is history since that move, so local commands need an
+explicit `--local` (`npx supabase migration up --local`); the `--linked` variants
+reach the hosted project.
 `npm run db:reset` defaults to local but rebuilds from scratch, so prefer
 `migration up --local` to apply pending migrations in place.
 

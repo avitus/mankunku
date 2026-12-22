@@ -239,7 +239,7 @@ Set in the CircleCI project settings (none of these live in the repo):
 | `DEPLOY_HOST` | Server hostname or IP, read by both the app and nginx deploy jobs. A server move is finished only once this is updated — the 2026-09-08 move to a new droplet missed it, and PR #247's deploy landed on the retired box until the public verify step caught it |
 | `DEPLOY_USER` | SSH user (must have passwordless `sudo` for `nginx`, `systemctl`, `install`, `mkdir`, `cp`, `ln`, `rm` on the nginx paths) |
 | `DEPLOY_PORT` | *(optional, nginx job only)* SSH port; defaults to `22` |
-| `SUPABASE_ACCESS_TOKEN` | Lets `db-migrate` run `supabase link` + `supabase db push --linked` — no database password needed |
+| `SUPABASE_ACCESS_TOKEN` | Only for a build pointed at the hosted Supabase project: lets `db-migrate` run `supabase link` + `supabase db push --linked`. Production's migrations go to its own Postgres through `deploy/app/push-droplet-migrations.sh` and use no token |
 | `PRODUCTION_URL` | *(optional)* Base URL for the public health check; defaults to `https://mankunkujazz.com` |
 
 The `build` job — and the `e2e` job, which builds and serves the app once per node — also need `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` in the environment, since they are inlined at build time. The `build` job also requires `PUBLIC_SENTRY_DSN`, the Sentry DSN production reports to: it is inlined at build time too and is deliberately absent from the repository, so a clone built without it sends no events anywhere. The job also refuses a DSN for any host or project other than the one `/api/monitoring` forwards to (`scripts/check-sentry-dsn.mjs`). The SSH key is attached via `add_ssh_keys` using the fingerprint registered for the deploy jobs.

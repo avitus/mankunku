@@ -1,0 +1,693 @@
+#!/usr/bin/env bash
+# deploy/db-readonly/test.sh: tests for the read-only production access.
+#
+# Three programs, each run for real against stubs on PATH, so this runs
+# anywhere and touches nothing:
+#   - mankunku-prod-read, the server's forced command (psql stubbed)
+#   - scripts/prod-db.sh, the client (ssh stubbed; one test wires the stub to
+#     the real wrapper, so the two are exercised end to end)
+#   - install.sh and setup.sh (docker, useradd and the rest stubbed)
+#
+# What these cannot show is that the DATABASE refuses a write: that is
+# tests/database/readonly-role-checks.sh, which runs role.sql on a real one.
+#
+# Usage: bash deploy/db-readonly/test.sh   (exit 0 = pass)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+WRAPPER="$HERE/mankunku-prod-read"
+CLIENT="$REPO/scripts/prod-db.sh"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+BIN="$WORK/bin"
+LOG="$WORK/log"
+mkdir -p "$BIN" "$LOG" "$WORK/home"
+
+failures=0
+current=
+start() {
+	current=$1
+	rm -rf "$LOG"
+	mkdir -p "$LOG"
+}
+# The same run as the test before, looked at for something else.
+next() { current=$1; }
+ok() { printf 'ok    %s\n' "$current"; }
+fail() {
+	printf 'FAIL  %s: %s\n' "$current" "$1"
+	failures=$((failures + 1))
+}
+# check <description> <command...>: the command must succeed.
+check() {
+	local what=$1
+	shift
+	"$@" || fail "$what"
+}
+same() { [[ $1 == "$2" ]]; }
+contains() { [[ $1 == *"$2"* ]]; }
+absent() { [[ ! -e $1 ]]; }
+no_line() { ! grep -qF -- "$2" "$1" 2>/dev/null; }
+has_line() { grep -qxF -- "$2" "$1" 2>/dev/null; }
+
+# Run "$@" on a stdin that stays open and never delivers anything, the way a
+# session's shell holds it. True when the command ends within two seconds.
+ends_without_stdin() {
+	local waiting ended=1
+	[[ -p $WORK/idle ]] || mkfifo "$WORK/idle"
+	exec 3<>"$WORK/idle"
+	"$@" <&3 >/dev/null 2>&1 &
+	waiting=$!
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		if ! kill -0 "$waiting" 2>/dev/null; then
+			ended=0
+			break
+		fi
+		sleep 0.1
+	done
+	kill "$waiting" 2>/dev/null || true
+	exec 3>&-
+	wait "$waiting" 2>/dev/null || true
+	return "$ended"
+}
+
+USER_ID=0d0e2a5c-7c1e-4a50-9a3b-2f6f0e1d4c3b
+TAKE=$USER_ID/take_2026-12-21.webm
+
+# ==== The wrapper ================================================================
+
+# psql stub: records how it was called and what environment reached it, then
+# answers from a file. The wrapper starts psql with an emptied environment,
+# so the paths are written into the stub.
+cat >"$BIN/psql" <<EOF
+#!/bin/sh
+echo call >> "$LOG/psql.calls"
+env | sort > "$LOG/psql.env"
+: > "$LOG/psql.args"
+previous=
+for argument in "\$@"; do
+	printf '%s\n' "\$argument" >> "$LOG/psql.args"
+	if [ "\$previous" = -c ]; then printf '%s' "\$argument" > "$LOG/psql.sql"; fi
+	previous=\$argument
+done
+if [ -f "$WORK/psql.out" ]; then cat "$WORK/psql.out"; fi
+exit "\$(cat "$WORK/psql.exit" 2>/dev/null || echo 0)"
+EOF
+chmod +x "$BIN/psql"
+
+STORAGE="$WORK/storage/store/tenant"
+cat >"$WORK/conf" <<EOF
+PG_HOST=127.0.0.1
+PG_PORT=55432
+PG_DATABASE=mankunku
+PG_PASSFILE=$WORK/home/.pgpass
+STORAGE_ROOT=$STORAGE
+EOF
+
+# Run the wrapper as sshd would for the request in \$1: nothing in the
+# environment but what sshd sets, the request in SSH_ORIGINAL_COMMAND.
+wrapper() {
+	env -i PATH="$BIN:/usr/bin:/bin" HOME="$WORK/home" MANKUNKU_RO_CONF="$WORK/conf" \
+		SSH_ORIGINAL_COMMAND="$1" bash "$WRAPPER"
+}
+psql_calls() { wc -l <"$LOG/psql.calls" 2>/dev/null | tr -d ' ' || echo 0; }
+psql_answers() {
+	printf '%s' "$1" >"$WORK/psql.out"
+	echo "${2:-0}" >"$WORK/psql.exit"
+}
+psql_answers ''
+
+start 'query: the SQL reaches psql as one -c argument, byte for byte'
+SQL="select name, 'it''s; \$1 \"x\"' from session_results
+where source = 'ear-training' -- tail
+order by 1"
+wrapper "query $SQL" >/dev/null </dev/null
+check 'the SQL changed on the way' same "$(cat "$LOG/psql.sql")" "$SQL"
+check 'psql ran more than once' same "$(psql_calls)" 1
+ok
+
+start 'query: connects as the read-only role, read-only, with the server-side password file'
+wrapper 'query select 1' >/dev/null </dev/null
+for argument in -X -w mankunku_readonly mankunku 55432 --csv; do
+	check "psql was not given $argument" has_line "$LOG/psql.args" "$argument"
+done
+check 'the transaction default is not read-only' grep -q '^PGOPTIONS=.*default_transaction_read_only=on' "$LOG/psql.env"
+check 'the password file is not the configured one' has_line "$LOG/psql.env" "PGPASSFILE=$WORK/home/.pgpass"
+ok
+
+start 'query: nothing in the caller'"'"'s environment reaches psql'
+env -i PATH="$BIN:/usr/bin:/bin" HOME="$WORK/home" MANKUNKU_RO_CONF="$WORK/conf" \
+	PGUSER=postgres PGHOST=elsewhere PGDATABASE=other PGPASSWORD=x PGSERVICE=y \
+	PGOPTIONS='-c default_transaction_read_only=off' \
+	SSH_ORIGINAL_COMMAND='query select 1' bash "$WRAPPER" >/dev/null </dev/null
+check 'PGUSER leaked' no_line "$LOG/psql.env" 'PGUSER='
+check 'PGHOST leaked' no_line "$LOG/psql.env" 'PGHOST='
+check 'PGPASSWORD leaked' no_line "$LOG/psql.env" 'PGPASSWORD='
+check 'PGSERVICE leaked' no_line "$LOG/psql.env" 'PGSERVICE='
+check 'the caller switched read-only off' no_line "$LOG/psql.env" 'read_only=off'
+ok
+
+start 'query: over ssh a client cannot name another settings file'
+cat >"$WORK/other.conf" <<EOF
+PG_PORT=1
+PG_PASSFILE=/somewhere/else
+EOF
+env -i PATH="$BIN:/usr/bin:/bin" HOME="$WORK/home" MANKUNKU_RO_CONF="$WORK/other.conf" \
+	SSH_CONNECTION='192.0.2.1 50000 192.0.2.2 22' \
+	SSH_ORIGINAL_COMMAND='query select 1' bash "$WRAPPER" >/dev/null </dev/null
+check 'the other file was read' no_line "$LOG/psql.env" 'PGPASSFILE=/somewhere/else'
+check 'the port came from the other file' has_line "$LOG/psql.args" 55432
+ok
+
+start 'query: output formats'
+wrapper 'query --tuples select 1' >/dev/null </dev/null
+check '--tuples did not ask for unaligned tuples' has_line "$LOG/psql.args" -At
+check '--tuples reached the SQL' same "$(cat "$LOG/psql.sql")" 'select 1'
+wrapper 'query --table select 1' >/dev/null </dev/null
+check '--table still asked for CSV' no_line "$LOG/psql.args" --csv
+ok
+
+start 'query: a lone - reads the SQL from stdin'
+printf 'select 2\n' | wrapper 'query --csv -' >/dev/null
+check 'stdin was not used' same "$(cat "$LOG/psql.sql")" 'select 2'
+ok
+
+start 'query: with no SQL it fails at once and never waits on stdin'
+check 'it is still waiting after two seconds' ends_without_stdin wrapper 'query --csv'
+check 'psql was started' absent "$LOG/psql.calls"
+ok
+
+start 'query: psql'"'"'s output and exit status come back'
+psql_answers 'id,score
+7,0.91
+' 3
+status=0
+out=$(wrapper 'query select 1' </dev/null) || status=$?
+check 'output lost' same "$out" 'id,score
+7,0.91'
+check 'exit status lost' same "$status" 3
+psql_answers ''
+ok
+
+# Each of these must be refused BEFORE psql is started.
+refused() { # <name> <request> [stdin]
+	start "$1"
+	local status=0
+	printf '%s' "${3:-}" | wrapper "$2" >/dev/null 2>"$LOG/stderr" || status=$?
+	check 'it was accepted' test "$status" -ne 0
+	check 'psql was started' absent "$LOG/psql.calls"
+	ok
+}
+refused 'query: no SQL at all' 'query'
+refused 'query: a psql command (shell escape) is not SQL' 'query \! id'
+refused 'query: a psql command behind leading space' 'query    \copy t to program x'
+refused 'query: a psql command on stdin' 'query -' '\! id'
+refused 'query: SET default_transaction_read_only = off' 'query set default_transaction_read_only = off; delete from t'
+refused 'query: SET SESSION default_transaction_read_only' 'query SET  SESSION default_transaction_read_only TO off'
+refused 'query: SET LOCAL transaction_read_only' 'query begin; set local transaction_read_only = off; delete from t'
+refused 'query: BEGIN READ WRITE' 'query BEGIN READ   WRITE; delete from t; commit'
+refused 'query: SET TRANSACTION READ WRITE across a newline' 'query set transaction read
+write'
+refused 'query: set_config' "query select set_config ('default_transaction_read_only', 'off', false)"
+refused 'query: longer than the limit' "query select '$(head -c 100001 /dev/zero | tr '\0' a)'"
+refused 'no command (an interactive login)' ''
+refused 'a shell command' 'sh -c id'
+refused 'psql itself' 'psql -U postgres'
+refused 'scp' 'scp -t /tmp'
+refused 'a verb that only starts like one' 'queryx select 1'
+
+start 'query: reading the read-only setting is not a switch'
+wrapper "query select current_setting('transaction_read_only')" >/dev/null </dev/null
+check 'a harmless read was refused' same "$(psql_calls)" 1
+ok
+
+start 'help prints the two verbs'
+out=$(wrapper help)
+check 'no usage text' contains "$out" 'recording <userId>/<sessionId>.webm'
+ok
+
+# ---- recording ----
+mkdir -p "$STORAGE/recordings/$TAKE" "$STORAGE/tunes/$USER_ID"
+printf 'OpusHead\000\001\002binary\377take' >"$STORAGE/recordings/$TAKE/v1-abc"
+printf 'secret' >"$WORK/secret"
+
+start 'recording: the stored bytes come back unchanged'
+psql_answers 'version=v1-abc
+'
+wrapper "recording $TAKE" >"$WORK/out.webm" </dev/null
+check 'bytes differ' cmp -s "$WORK/out.webm" "$STORAGE/recordings/$TAKE/v1-abc"
+check 'the lookup did not name the object' contains "$(cat "$LOG/psql.sql")" "name = '$TAKE'"
+check 'the lookup left the recordings bucket' contains "$(cat "$LOG/psql.sql")" "bucket_id = 'recordings'"
+ok
+
+start 'recording: the bucket prefix is accepted'
+wrapper "recording recordings/$TAKE" >"$WORK/out.webm" </dev/null
+check 'bytes differ' cmp -s "$WORK/out.webm" "$STORAGE/recordings/$TAKE/v1-abc"
+ok
+
+start 'recording: an object stored without a version directory'
+mkdir -p "$STORAGE/recordings/$USER_ID"
+printf 'flat' >"$STORAGE/recordings/$USER_ID/flat.webm"
+psql_answers 'version=
+'
+check 'not served' same "$(wrapper "recording $USER_ID/flat.webm" </dev/null)" flat
+ok
+
+start 'recording: unknown to the database'
+psql_answers ''
+status=0
+wrapper "recording $TAKE" >"$WORK/out.webm" 2>/dev/null </dev/null || status=$?
+check 'it was served' test "$status" -ne 0
+check 'something was written' test ! -s "$WORK/out.webm"
+ok
+
+start 'recording: a link in place of the stored file is not followed'
+mkdir -p "$STORAGE/recordings/$USER_ID/link.webm"
+ln -s "$WORK/secret" "$STORAGE/recordings/$USER_ID/link.webm/v9"
+psql_answers 'version=v9
+'
+status=0
+out=$(wrapper "recording $USER_ID/link.webm" 2>/dev/null </dev/null) || status=$?
+check 'the link was followed' test "$status" -ne 0
+check 'the link target was served' same "$out" ''
+ok
+
+start 'recording: a version that would leave the object'"'"'s directory'
+psql_answers 'version=../../../../../../secret
+'
+status=0
+out=$(wrapper "recording $TAKE" 2>/dev/null </dev/null) || status=$?
+check 'it was served' test "$status" -ne 0
+check 'something came back' same "$out" ''
+ok
+
+psql_answers 'version=v1-abc
+'
+for name in "../$TAKE" "$USER_ID/../../secret.webm" "/etc/passwd" "$USER_ID/a/b.webm" "$USER_ID/take.wav" \
+	"$USER_ID/take.webm; id" "$USER_ID/'x'.webm" "tunes/$USER_ID/chart.webm" "$USER_ID/take.webm extra"; do
+	refused "recording: refuses $name" "recording $name"
+done
+
+# ==== The client =================================================================
+
+# ssh stub. "ssh -G alias" answers with the user the test chose. Anything else
+# records the arguments and stdin; with SSH_STUB_WRAPPER set it then does what
+# sshd would: start the forced command with the remote command as data.
+cat >"$BIN/ssh" <<EOF
+#!/bin/sh
+if [ "\$1" = -G ] || [ "\$2" = -G ]; then
+	echo "user \${SSH_STUB_USER:-mankunku-ro}"
+	echo "hostname unused"
+	exit 0
+fi
+echo call >> "$LOG/ssh.calls"
+: > "$LOG/ssh.args"
+for argument in "\$@"; do printf '%s\n' "\$argument" >> "$LOG/ssh.args"; done
+while [ \$# -gt 0 ]; do
+	case \$1 in
+		-o) shift 2 ;;
+		-*) shift ;;
+		*) break ;;
+	esac
+done
+echo "\$1" > "$LOG/ssh.host"
+shift
+echo "\$*" > "$LOG/ssh.command"
+if [ -n "\${SSH_STUB_WRAPPER:-}" ]; then
+	exec env -i PATH="$BIN:/usr/bin:/bin" HOME="$WORK/home" MANKUNKU_RO_CONF="$WORK/conf" \\
+		SSH_ORIGINAL_COMMAND="\$*" bash "$WRAPPER"
+fi
+cat > "$LOG/ssh.stdin"
+if [ -f "$WORK/ssh.out" ]; then cat "$WORK/ssh.out"; fi
+exit "\${SSH_STUB_EXIT:-0}"
+EOF
+chmod +x "$BIN/ssh"
+client() { PATH="$BIN:$PATH" bash "$CLIENT" "$@"; }
+
+start 'client query: the remote command is fixed text and the SQL travels on stdin'
+client query "$SQL" >/dev/null
+check 'the remote command carries more than the verb, the format and the stdin mark' same "$(cat "$LOG/ssh.command")" 'query --csv -'
+check 'the SQL changed on the way' same "$(cat "$LOG/ssh.stdin")" "$SQL"
+check 'not the read-only alias' same "$(cat "$LOG/ssh.host")" mankunku-ro
+check 'ssh could stop to ask a question' has_line "$LOG/ssh.args" BatchMode=yes
+ok
+
+start 'client query: SQL on stdin, and a format'
+printf 'select 3' | client query --tuples - >/dev/null
+check 'format lost' same "$(cat "$LOG/ssh.command")" 'query --tuples -'
+check 'stdin lost' same "$(cat "$LOG/ssh.stdin")" 'select 3'
+ok
+
+start 'client query: another alias by MANKUNKU_RO_SSH'
+MANKUNKU_RO_SSH=some-other-alias client query 'select 1' >/dev/null
+check 'alias ignored' same "$(cat "$LOG/ssh.host")" some-other-alias
+ok
+
+start 'client: an alias that logs in as root is never used'
+status=0
+SSH_STUB_USER=root client query 'select 1' >/dev/null 2>&1 || status=$?
+check 'it ran' test "$status" -ne 0
+check 'ssh was started' absent "$LOG/ssh.calls"
+ok
+
+start 'client: an alias with ssh options in it is refused'
+status=0
+MANKUNKU_RO_SSH='-oProxyCommand=id' client query 'select 1' >/dev/null 2>&1 || status=$?
+check 'it ran' test "$status" -ne 0
+check 'ssh was started' absent "$LOG/ssh.calls"
+ok
+
+start 'client query: with no SQL it fails at once and never waits on stdin'
+check 'it is still waiting after two seconds' ends_without_stdin client query
+check 'ssh was started' absent "$LOG/ssh.calls"
+ok
+
+start 'client: an unknown option is not taken for SQL'
+status=0
+client query --json 'select 1' >/dev/null 2>&1 || status=$?
+check 'it ran' test "$status" -ne 0
+check 'ssh was started' absent "$LOG/ssh.calls"
+ok
+
+start 'client recording: bad names never reach ssh'
+for name in "../$TAKE" "$USER_ID/take.webm; id" "$USER_ID/\$(id).webm" '' "$USER_ID/take.wav"; do
+	status=0
+	client recording "$name" "$WORK/never.webm" >/dev/null 2>&1 || status=$?
+	check "accepted: $name" test "$status" -ne 0
+done
+check 'ssh was started' absent "$LOG/ssh.calls"
+check 'a file was written' absent "$WORK/never.webm"
+ok
+
+start 'client recording: writes the file it was asked for and prints its path'
+printf 'webm-bytes' >"$WORK/ssh.out"
+out=$(client recording "recordings/$TAKE" "$WORK/fetched/take.webm")
+check 'path not printed' same "$out" "$WORK/fetched/take.webm"
+check 'content differs' same "$(cat "$WORK/fetched/take.webm")" webm-bytes
+check 'remote command' same "$(cat "$LOG/ssh.command")" "recording $TAKE"
+rm -f "$WORK/ssh.out"
+ok
+
+start 'client recording: a failed fetch leaves no file behind'
+status=0
+SSH_STUB_EXIT=65 client recording "$TAKE" "$WORK/failed/take.webm" >/dev/null 2>&1 || status=$?
+check 'it reported success' test "$status" -ne 0
+check 'a file was left' absent "$WORK/failed/take.webm"
+check 'a partial file was left' absent "$WORK/failed/take.webm.partial"
+ok
+
+start 'client recording: the default place is one git ignores'
+(cd "$WORK" && printf 'x' >"$WORK/ssh.out" && client recording "$TAKE" >"$LOG/path")
+check 'default path' same "$(cat "$LOG/path")" 'test-results/prod-recordings/take_2026-12-21.webm'
+check 'not ignored by git' git -C "$REPO" check-ignore -q test-results/prod-recordings/take_2026-12-21.webm
+rm -f "$WORK/ssh.out"
+ok
+
+start 'end to end: client, forced command, psql'
+psql_answers 'n
+5
+'
+out=$(SSH_STUB_WRAPPER=1 client query "$SQL")
+check 'result lost' same "$out" 'n
+5'
+check 'the SQL changed between the client and psql' same "$(cat "$LOG/psql.sql")" "$SQL"
+psql_answers 'version=v1-abc
+'
+SSH_STUB_WRAPPER=1 client recording "$TAKE" "$WORK/e2e.webm" >/dev/null
+check 'recording differs' cmp -s "$WORK/e2e.webm" "$STORAGE/recordings/$TAKE/v1-abc"
+status=0
+SSH_STUB_WRAPPER=1 client query 'begin read write; delete from session_results' >/dev/null 2>&1 || status=$?
+check 'a read-write request was carried' test "$status" -ne 0
+ok
+
+# ==== The installer ==============================================================
+
+ROOT="$WORK/root"
+MOUNT="$WORK/srv/storage"
+mkdir -p "$MOUNT/store/tenant/recordings" "$MOUNT/store/tenant/tunes"
+PUB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq0xkQhJ5mJ0vXkQO3o1y1T1b9nq2l2Gk3s0S5W4fXz mankunku-readonly'
+
+stub() { # <name>: the body is on stdin
+	{
+		echo '#!/bin/sh'
+		cat
+	} >"$BIN/$1"
+	chmod +x "$BIN/$1"
+}
+stub id <<EOF
+if [ "\$1" = -u ]; then echo "\${ID_STUB_UID:-0}"; exit 0; fi
+[ -e "$WORK/user-exists" ]
+EOF
+stub useradd <<EOF
+echo "useradd \$*" >> "$LOG/changes"; touch "$WORK/user-exists"
+EOF
+stub usermod <<EOF
+echo "usermod \$*" >> "$LOG/changes"
+EOF
+stub userdel <<EOF
+echo "userdel \$*" >> "$LOG/changes"; rm -f "$WORK/user-exists"
+EOF
+stub chown <<EOF
+echo "chown \$*" >> "$LOG/chown"
+EOF
+stub setfacl <<EOF
+echo "setfacl \$*" >> "$LOG/changes"
+for last in "\$@"; do :; done
+echo "\$last" >> "$WORK/opened"
+EOF
+stub sshd <<EOF
+echo 'pubkeyauthentication yes'
+EOF
+# install(1) without the ownership it cannot give in a test.
+stub install <<EOF
+echo "install \$*" >> "$LOG/install"
+arguments=
+while [ \$# -gt 0 ]; do
+	case \$1 in
+		-o | -g) shift 2 ;;
+		*) arguments="\$arguments \$1"; shift ;;
+	esac
+done
+exec /usr/bin/install \$arguments
+EOF
+# runuser: "test -x <dir>" fails for the directory the test closed until
+# setfacl has opened it; the wrapper answers as the installed one would.
+stub runuser <<EOF
+shift 3
+if [ "\$1" = test ]; then
+	if [ "\$3" = "$MOUNT" ] && ! grep -qxF "$MOUNT" "$WORK/opened" 2>/dev/null; then exit 1; fi
+	exit 0
+fi
+case "\$*" in
+	*current_user*) echo 'mankunku_readonly read_only=on' ;;
+	*'create table'*) echo 'ERROR:  cannot execute CREATE TABLE in a read-only transaction' >&2; exit 3 ;;
+	*storage.objects*) echo '$TAKE 9' ;;
+	*recording*) printf '123456789' ;;
+esac
+EOF
+# docker: the two containers, and psql inside the database one.
+stub docker <<EOF
+echo "docker \$*" >> "$LOG/docker"
+case \$1 in
+	ps)
+		case "\$*" in
+			*publish=*) echo database-1 ;;
+			*) echo 'storage-1 registry.example/storage-api:v1'; echo 'database-1 postgres:16' ;;
+		esac ;;
+	inspect) echo "$MOUNT" ;;
+	exec)
+		shift
+		while :; do
+			case \$1 in
+				-i) shift ;;
+				-e) shift 2 ;;
+				*) break ;;
+			esac
+		done
+		shift
+		if [ "\$1" = printenv ]; then echo postgres; exit 0; fi
+		number=\$(wc -l < "$LOG/docker" | tr -d ' ')
+		cat > "$LOG/psql-stdin.\$number"
+		case "\$*" in
+			*'SET SESSION AUTHORIZATION'*) echo 'ERROR:  permission denied for table session_results' >&2; exit 3 ;;
+			*'CASE WHEN EXISTS'*) echo 'does not exist; apply creates it' ;;
+		esac ;;
+esac
+EOF
+
+installer() { # <mode> [client.pub text]
+	local stage="$WORK/stage"
+	rm -rf "$stage" "$ROOT" "$WORK/opened" "$WORK/user-exists"
+	mkdir -p "$stage" "$ROOT"
+	cp "$HERE/install.sh" "$HERE/role.sql" "$HERE/mankunku-prod-read" "$stage/"
+	if [[ $# -gt 1 ]]; then printf '%s' "$2" >"$stage/client.pub"; fi
+	PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$stage/install.sh" "$1" </dev/null
+}
+
+start 'install plan: reports and changes nothing'
+out=$(installer plan)
+check 'no closing line' contains "$out" 'plan only: nothing was changed'
+check 'the storage directory was not found' contains "$out" "$MOUNT/store/tenant"
+check 'a change was made' absent "$LOG/changes"
+check 'a file was written' same "$(find "$ROOT" -type f | wc -l | tr -d ' ')" 0
+check 'role.sql was run' no_line "$LOG/docker" '-f -'
+check 'a statement that changes a role was sent' bash -c "! grep -rqiE 'alter role|create role|grant ' '$LOG'/psql-stdin.* '$LOG/docker'"
+ok
+
+start 'install apply: the key can run the wrapper and nothing else'
+out=$(installer apply "$PUB
+")
+check 'authorized_keys' same "$(cat "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys")" \
+	"restrict,command=\"/usr/local/bin/mankunku-prod-read\" $PUB"
+check 'authorized_keys mode' same "$(ls -l "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys" | cut -c1-10)" '-rw-------'
+check 'the wrapper is not the one in the repository' cmp -s "$ROOT/usr/local/bin/mankunku-prod-read" "$WRAPPER"
+check 'the account can have a password' grep -qF "usermod --password * mankunku-ro" "$LOG/changes"
+ok
+
+next 'install apply: the password is random, stays in one file, and the database gets only its hash'
+pgpass=$(cat "$ROOT/var/lib/mankunku-ro/.pgpass")
+check 'pgpass line' bash -c "[[ '$pgpass' =~ ^127\.0\.0\.1:55432:mankunku:mankunku_readonly:[0-9a-f]{64}$ ]]"
+check 'pgpass mode' same "$(ls -l "$ROOT/var/lib/mankunku-ro/.pgpass" | cut -c1-10)" '-rw-------'
+password=${pgpass##*:}
+check 'the password was sent to the database or printed' bash -c "! grep -rqF '$password' '$LOG' && [[ '$out' != *'$password'* ]]"
+verifier=$(grep -o 'SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]*\$[A-Za-z0-9+/=]*:[A-Za-z0-9+/=]*' "$LOG/docker" | head -1 || true)
+check 'no verifier was sent' test -n "$verifier"
+# The hash the database got is the hash of the password in the file.
+expected=$(VERIFIER=$verifier PASSWORD=$password node -e '
+const crypto = require("node:crypto");
+const [, salt, stored] = /:([^$]+)\$([^:]+):/.exec(process.env.VERIFIER);
+const salted = crypto.pbkdf2Sync(process.env.PASSWORD, Buffer.from(salt, "base64"), 4096, 32, "sha256");
+const client = crypto.createHmac("sha256", salted).update("Client Key").digest();
+console.log(crypto.createHash("sha256").update(client).digest("base64") === stored ? "match" : "differ");
+')
+check 'the verifier is not of the stored password' same "$expected" match
+ok
+
+next 'install apply: role.sql is what the database is given, and the settings name what was found'
+check 'role.sql was not sent' bash -c "cmp -s '$HERE/role.sql' \"\$(grep -lF 'CREATE ROLE mankunku_readonly' '$LOG'/psql-stdin.* | head -1)\""
+check 'settings' same "$(cat "$ROOT/etc/mankunku-readonly.conf")" "PG_HOST=127.0.0.1
+PG_PORT=55432
+PG_DATABASE=mankunku
+PG_PASSFILE=/var/lib/mankunku-ro/.pgpass
+STORAGE_ROOT=$MOUNT/store/tenant"
+check 'the closed directory was not opened for the user alone' has_line "$LOG/changes" "setfacl -m u:mankunku-ro:--x $MOUNT"
+check 'another directory was opened' same "$(grep -c '^setfacl' "$LOG/changes")" 1
+check 'the checks did not run' contains "$out" 'the role itself is refused (permission denied)'
+check 'the recording was not read back' contains "$out" 'reads back whole (9 bytes)'
+ok
+
+start 'install apply: stops when the role could write with read-only off'
+cp "$BIN/docker" "$WORK/docker.good"
+sed 's/echo .ERROR:  permission denied for table session_results. >&2; exit 3/exit 0/' "$WORK/docker.good" >"$BIN/docker"
+status=0
+installer apply "$PUB" >/dev/null 2>&1 || status=$?
+check 'it reported success' test "$status" -ne 0
+cp "$WORK/docker.good" "$BIN/docker"
+ok
+
+start 'install apply: stops when that probe fails for any reason but a refusal'
+sed 's/permission denied for table session_results/relation "public.session_results" does not exist/' "$WORK/docker.good" >"$BIN/docker"
+status=0
+installer apply "$PUB" >/dev/null 2>&1 || status=$?
+check 'it reported success' test "$status" -ne 0
+cp "$WORK/docker.good" "$BIN/docker"
+ok
+
+bad_key() { # <name> <client.pub text>
+	start "install apply: refuses $1"
+	local status=0
+	installer apply "$2" >/dev/null 2>&1 || status=$?
+	check 'it was installed' test "$status" -ne 0
+	check 'authorized_keys was written' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+	check 'something was changed first' absent "$LOG/changes"
+	check 'the role was created first' no_line "$LOG/docker" '-f -'
+	ok
+}
+bad_key 'a second key on a second line' "$PUB
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq0xkQhJ5mJ0vXkQO3o1y1T1b9nq2l2Gk3s0S5W4fXz other"
+bad_key 'a key with options in front' "command=\"/bin/sh\" $PUB"
+bad_key 'a key of another type' 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7 x'
+bad_key 'a comment that could carry more' "$PUB\" extra"
+
+start 'install apply: refuses without a key file'
+status=0
+installer apply >/dev/null 2>&1 || status=$?
+check 'it ran' test "$status" -ne 0
+check 'something was changed' absent "$LOG/changes"
+ok
+
+start 'install: refuses to run as anyone but root'
+status=0
+ID_STUB_UID=501 installer plan >/dev/null 2>&1 || status=$?
+check 'it ran' test "$status" -ne 0
+check 'docker was reached' absent "$LOG/docker"
+ok
+
+start 'install remove: the user, the files and the role go'
+installer apply "$PUB" >/dev/null
+rm -f "$LOG/changes" "$LOG/docker"
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove >/dev/null </dev/null
+check 'user kept' has_line "$LOG/changes" 'userdel --remove mankunku-ro'
+check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
+check 'settings kept' absent "$ROOT/etc/mankunku-readonly.conf"
+check 'role kept' bash -c "grep -qF 'DROP ROLE mankunku_readonly' '$LOG'/psql-stdin.*"
+ok
+
+# ==== setup.sh key ===============================================================
+# With the real ssh, because the question is what ssh itself resolves.
+
+rm -f "$BIN/ssh"
+if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
+	setup() { MANKUNKU_SSH_CONFIG="$WORK/ssh/config" bash "$HERE/setup.sh" "$@"; }
+	mkdir -p "$WORK/ssh"
+
+	start 'setup key: makes the key and an alias that logs in as the read-only user'
+	cat >"$WORK/ssh/config" <<'EOF'
+Host mankunku
+  HostName server.invalid
+  Port 2222
+  User root
+EOF
+	setup key "$WORK/ssh/ro_key" >/dev/null
+	check 'no private key' test -f "$WORK/ssh/ro_key"
+	check 'not an ed25519 key' grep -q '^ssh-ed25519 ' "$WORK/ssh/ro_key.pub"
+	resolved=$(ssh -F "$WORK/ssh/config" -T -G mankunku-ro | grep -E '^(user|hostname|port|batchmode|identitiesonly) ' | sort | tr '\n' ' ')
+	check 'alias' same "$resolved" 'batchmode yes hostname server.invalid identitiesonly yes port 2222 user mankunku-ro '
+	check 'the admin alias changed' same "$(ssh -F "$WORK/ssh/config" -T -G mankunku | awk '$1 == "user" { print $2 }')" root
+	ok
+
+	start 'setup key: running it again changes nothing'
+	before=$(cat "$WORK/ssh/config")
+	setup key "$WORK/ssh/ro_key" >/dev/null
+	check 'the file changed' same "$(cat "$WORK/ssh/config")" "$before"
+	ok
+
+	start 'setup key: an earlier block that sets the user leaves the file as it was'
+	cat >"$WORK/ssh/config" <<'EOF'
+Host *
+  User root
+Host mankunku
+  HostName server.invalid
+EOF
+	before=$(cat "$WORK/ssh/config")
+	status=0
+	setup key "$WORK/ssh/ro_key" >/dev/null 2>&1 || status=$?
+	check 'it reported success' test "$status" -ne 0
+	check 'the file changed' same "$(cat "$WORK/ssh/config")" "$before"
+	ok
+
+	start 'setup apply: refuses before the alias exists'
+	status=0
+	setup apply >/dev/null 2>&1 || status=$?
+	check 'it ran' test "$status" -ne 0
+	ok
+else
+	echo 'skip  setup key (no ssh on this machine)'
+fi
+
+if ((failures > 0)); then
+	printf '\n%d failed\n' "$failures"
+	exit 1
+fi
+printf '\nall passed\n'

@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# deploy/db-readonly/install.sh: runs ON the production server, as root.
+# setup.sh copies this directory there and starts it.
+#
+#   install.sh plan     report what is there and what apply would do; changes nothing
+#   install.sh apply    create or converge everything; needs client.pub beside this file
+#   install.sh remove   take all of it away again
+#
+# What apply leaves behind:
+#   - the Postgres role mankunku_readonly (role.sql), with a new random password
+#   - the Unix user mankunku-ro, whose one authorized key can run only the wrapper
+#   - /usr/local/bin/mankunku-prod-read (the wrapper) and /etc/mankunku-readonly.conf
+#   - the password in the user's own ~/.pgpass, readable by that user and root
+#   - search permission for that user on the storage directories it could not enter
+#
+# Running apply again is how the key or the password is replaced.
+#
+# Nothing here names the server's containers: they are found by what they do
+# (the one publishing the database port, the one running the storage service).
+set -euo pipefail
+umask 077
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+mode=${1:-}
+root=${MRO_ROOT:-} # the tests point this at a scratch directory
+
+readonly ro_role=mankunku_readonly
+readonly ro_user=mankunku-ro
+readonly ro_home=/var/lib/$ro_user
+readonly wrapper=/usr/local/bin/mankunku-prod-read
+readonly conf=/etc/mankunku-readonly.conf
+readonly db=${MRO_DATABASE:-mankunku}
+readonly pg_port=${MRO_PG_PORT:-55432}
+
+say() { printf '%s\n' "$*"; }
+die() {
+	printf 'install.sh: %s\n' "$*" >&2
+	exit 1
+}
+
+case $mode in
+	plan | apply | remove) ;;
+	*) die 'usage: install.sh plan|apply|remove' ;;
+esac
+[[ $(id -u) == 0 ]] || die 'run as root'
+
+# --- What is on this server ---------------------------------------------------
+
+only_line() { # the single non-empty line of stdin, or nothing
+	awk 'NF { n++; line = $0 } END { if (n == 1) print line }'
+}
+
+pg_container=$(docker ps --filter "publish=$pg_port" --format '{{.Names}}' | only_line)
+[[ -n $pg_container ]] || die "expected exactly one container publishing port $pg_port"
+pg_superuser=$(docker exec "$pg_container" printenv POSTGRES_USER 2>/dev/null || true)
+pg_superuser=${pg_superuser:-postgres}
+
+admin_psql() {
+	docker exec -i "$pg_container" psql -X -q -v ON_ERROR_STOP=1 -U "$pg_superuser" -d "$db" "$@"
+}
+
+storage_container=$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /storage-api/ { print $1 }' | only_line)
+storage_mount=
+storage_root=
+if [[ -n $storage_container ]]; then
+	storage_mount=$(docker inspect --format '{{range .Mounts}}{{if eq .Type "bind"}}{{println .Source}}{{end}}{{end}}' "$storage_container" | only_line)
+fi
+if [[ -n $storage_mount && -d $storage_mount ]]; then
+	# <mount>/<store>/<tenant>/<bucket>/<object name>/<version>
+	recordings_dir=$(find "$storage_mount" -mindepth 3 -maxdepth 3 -type d -name recordings | only_line)
+	[[ -z $recordings_dir ]] || storage_root=$(dirname "$recordings_dir")
+fi
+
+# The directories from / down to the recordings, outermost first.
+storage_path() {
+	local dir=$storage_root/recordings
+	local -a path=()
+	while [[ $dir != / && -n $dir ]]; do
+		path=("$dir" ${path[@]+"${path[@]}"})
+		dir=$(dirname "$dir")
+	done
+	printf '%s\n' ${path[@]+"${path[@]}"}
+}
+
+# Those of them an account that is neither owner nor group cannot enter: the
+# tenth character of the mode, as ls prints it, is the search bit for others.
+closed_to_others() {
+	local dir mode
+	while IFS= read -r dir; do
+		mode=$(ls -ld "$dir" | cut -c10)
+		[[ $mode == x || $mode == t ]] || printf '%s\n' "$dir"
+	done < <(storage_path)
+}
+
+# Functions that run with their owner's rights and that $1 may call. They are
+# the one route to a write that the role's own privileges do not close: only
+# the read-only transaction stands in front of them.
+definer_functions() {
+	admin_psql -At <<SQL
+SELECT p.oid::regprocedure
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+  AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
+  AND has_schema_privilege('$1', n.oid, 'USAGE')
+  AND has_function_privilege('$1', p.oid, 'EXECUTE')
+ORDER BY 1;
+SQL
+}
+
+# --- plan -----------------------------------------------------------------------
+
+plan() {
+	say "database:  container $pg_container, superuser $pg_superuser, database $db, port $pg_port"
+	admin_psql -At <<'SQL'
+SET default_transaction_read_only = on;
+SELECT 'server:    ' || current_setting('server_version') ||
+       ', connected as ' || current_user ||
+       CASE WHEN (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN ' (superuser)' ELSE ' (NOT a superuser: apply would fail)' END;
+SELECT 'roles:     ' || string_agg(rolname ||
+         CASE WHEN rolsuper THEN '[super]' ELSE '' END ||
+         CASE WHEN rolbypassrls THEN '[bypassrls]' ELSE '' END ||
+         CASE WHEN NOT rolcanlogin THEN '[nologin]' ELSE '' END, ' ' ORDER BY rolname)
+FROM pg_roles WHERE rolname !~ '^pg_';
+SELECT 'tables:    ' || count(*) || ' in public, ' ||
+       count(*) FILTER (WHERE rowsecurity) || ' with row-level security, owned by ' ||
+       coalesce(string_agg(DISTINCT tableowner, ', '), 'nobody')
+FROM pg_tables WHERE schemaname = 'public';
+SELECT 'recordings: ' || count(*) || ' objects in the bucket'
+FROM storage.objects WHERE bucket_id = 'recordings';
+SELECT 'BLOCKER: every role can write to ' || string_agg(c.oid::regclass::text, ', ')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+  AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
+  AND has_table_privilege('public', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+HAVING count(*) > 0;
+SELECT 'BLOCKER: every role can create objects in the schemas ' || string_agg(nspname, ', ')
+FROM pg_namespace
+WHERE nspname !~ '^pg_' AND has_schema_privilege('public', oid, 'CREATE')
+HAVING count(*) > 0;
+SQL
+	say "role:      $ro_role $(admin_psql -At -c "SELECT CASE WHEN EXISTS (SELECT FROM pg_roles WHERE rolname = '$ro_role') THEN 'exists; apply converges it and replaces its password' ELSE 'does not exist; apply creates it' END")"
+	local fn
+	fn=$(definer_functions public)
+	say "definer functions any role may call (a read-only transaction refuses their writes): ${fn:+$(printf '%s' "$fn" | tr '\n' ' ')}${fn:-none}"
+	say "storage:   container ${storage_container:-NOT FOUND}, directory ${storage_root:-NOT FOUND}"
+	if id "$ro_user" >/dev/null 2>&1; then
+		say "user:      $ro_user exists"
+	else
+		say "user:      $ro_user does not exist; apply creates it (system account, no password, home $ro_home)"
+	fi
+	if [[ -n $storage_root ]]; then
+		say "           storage directories closed to other accounts, which apply opens to $ro_user alone (search only, by ACL): $(closed_to_others | tr '\n' ' ')"
+	fi
+	say "wrapper:   $wrapper $([[ -e $root$wrapper ]] && echo 'exists; apply replaces it' || echo 'does not exist; apply installs it')"
+	say "settings:  $conf $([[ -e $root$conf ]] && echo 'exists; apply rewrites it' || echo 'does not exist; apply writes it')"
+	say "sshd:      $(sshd -T 2>/dev/null | grep -iE '^(allowusers|allowgroups|denyusers|denygroups|pubkeyauthentication|authorizedkeysfile) ' | tr '\n' ';')"
+	local tool
+	for tool in psql node setfacl runuser useradd; do
+		command -v "$tool" >/dev/null 2>&1 || say "BLOCKER: $tool is not installed"
+	done
+	say 'plan only: nothing was changed'
+}
+
+# --- apply ----------------------------------------------------------------------
+
+# A SCRAM-SHA-256 verifier for the password in MRO_PASSWORD, so the database
+# is sent a hash and the password itself appears in no server log.
+scram_verifier() {
+	node - <<'JS'
+const crypto = require('node:crypto');
+const salt = crypto.randomBytes(16);
+const rounds = 4096;
+const salted = crypto.pbkdf2Sync(process.env.MRO_PASSWORD, salt, rounds, 32, 'sha256');
+const hmac = (key, text) => crypto.createHmac('sha256', key).update(text).digest();
+const stored = crypto.createHash('sha256').update(hmac(salted, 'Client Key')).digest();
+const server = hmac(salted, 'Server Key');
+const b64 = (raw) => raw.toString('base64');
+console.log(`SCRAM-SHA-256$${rounds}:${b64(salt)}$${b64(stored)}:${b64(server)}`);
+JS
+}
+
+# One line, one ed25519 key, nothing that could start a second entry or carry
+# an option: this text goes into authorized_keys.
+read_public_key() {
+	local file=$here/client.pub key
+	[[ -f $file ]] || die 'client.pub is missing: run setup.sh, which sends it'
+	key=$(cat "$file")
+	[[ $key =~ ^ssh-ed25519\ AAAAC3NzaC1lZDI1NTE5[A-Za-z0-9+/]{40,}=*(\ [A-Za-z0-9@._+-]{1,64})?$ ]] ||
+		die 'client.pub is not a single ed25519 public key'
+	printf '%s' "$key"
+}
+
+apply() {
+	local public_key password verifier dir
+	public_key=$(read_public_key)
+	[[ -n $storage_root ]] || die 'the storage directory was not found'
+
+	say "role: $ro_role in $db"
+	admin_psql -f - <"$here/role.sql"
+	password=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+	[[ ${#password} == 64 ]] || die 'could not generate a password'
+	verifier=$(MRO_PASSWORD=$password scram_verifier)
+	[[ $verifier =~ ^SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$ ]] ||
+		die 'could not derive the password verifier'
+	admin_psql -c "ALTER ROLE $ro_role PASSWORD '$verifier'"
+
+	say "user: $ro_user"
+	if ! id "$ro_user" >/dev/null 2>&1; then
+		useradd --system --user-group --home-dir "$ro_home" --create-home --shell /bin/sh "$ro_user"
+		# No password can ever match, and the account is not "locked", which
+		# some sshd configurations refuse even for a key.
+		usermod --password '*' "$ro_user"
+	fi
+	install -d -m 0750 -o "$ro_user" -g "$ro_user" "$root$ro_home"
+	install -d -m 0700 -o "$ro_user" -g "$ro_user" "$root$ro_home/.ssh"
+
+	say "wrapper: $wrapper"
+	install -d -m 0755 "$root$(dirname "$wrapper")"
+	install -m 0755 -o root -g root "$here/mankunku-prod-read" "$root$wrapper"
+
+	# The key can start the wrapper and nothing else: no shell, no forwarding,
+	# no terminal, whatever the client asks for.
+	printf 'restrict,command="%s" %s\n' "$wrapper" "$public_key" >"$root$ro_home/.ssh/authorized_keys.new"
+	chown "$ro_user:$ro_user" "$root$ro_home/.ssh/authorized_keys.new"
+	chmod 0600 "$root$ro_home/.ssh/authorized_keys.new"
+	mv "$root$ro_home/.ssh/authorized_keys.new" "$root$ro_home/.ssh/authorized_keys"
+
+	printf '127.0.0.1:%s:%s:%s:%s\n' "$pg_port" "$db" "$ro_role" "$password" >"$root$ro_home/.pgpass.new"
+	chown "$ro_user:$ro_user" "$root$ro_home/.pgpass.new"
+	chmod 0600 "$root$ro_home/.pgpass.new"
+	mv "$root$ro_home/.pgpass.new" "$root$ro_home/.pgpass"
+
+	install -d -m 0755 "$root$(dirname "$conf")"
+	cat >"$root$conf.new" <<EOF
+PG_HOST=127.0.0.1
+PG_PORT=$pg_port
+PG_DATABASE=$db
+PG_PASSFILE=$ro_home/.pgpass
+STORAGE_ROOT=$storage_root
+EOF
+	chmod 0644 "$root$conf.new"
+	mv "$root$conf.new" "$root$conf"
+
+	# Outermost first, asking again at each step: opening one directory is
+	# what makes the next one reachable at all.
+	while IFS= read -r dir; do
+		if ! runuser -u "$ro_user" -- test -x "$dir" </dev/null 2>/dev/null; then
+			say "storage: search permission for $ro_user on $dir"
+			setfacl -m "u:$ro_user:--x" "$dir"
+		fi
+	done < <(storage_path)
+
+	check
+	say 'applied'
+}
+
+# The installed path, end to end, as the user sshd will run it as.
+check() {
+	local as_user=(runuser -u "$ro_user" -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$ro_home" "$wrapper")
+	local out newest fn
+	out=$("${as_user[@]}" query --tuples "select current_user || ' read_only=' || current_setting('transaction_read_only')")
+	[[ $out == "$ro_role read_only=on" ]] || die "check failed: the wrapper connected as '$out'"
+	say "check: connects as $out"
+
+	if out=$("${as_user[@]}" query "create table public.mankunku_readonly_probe ()" 2>&1); then
+		die 'check failed: the wrapper created a table'
+	fi
+	say "check: a write through the wrapper is refused (${out##*ERROR:  })"
+
+	# The same with the read-only transaction out of the way, which only a
+	# superuser session standing in for the role can arrange: the privileges
+	# alone must refuse. The statement could change no row even if they did not.
+	if out=$(admin_psql -c "SET SESSION AUTHORIZATION $ro_role" -c 'SET default_transaction_read_only = off' \
+		-c 'UPDATE public.session_results SET id = id WHERE false' 2>&1); then
+		die 'check failed: the role holds UPDATE on session_results'
+	fi
+	[[ $out == *'permission denied'* ]] || die "check failed: unexpected refusal: $out"
+	say 'check: with read-only transactions switched off, the role itself is refused (permission denied)'
+
+	newest=$("${as_user[@]}" query --tuples "select name || ' ' || coalesce(metadata->>'size', '') from storage.objects where bucket_id = 'recordings' order by created_at desc limit 1")
+	if [[ -n $newest ]]; then
+		out=$("${as_user[@]}" recording "${newest%% *}" | wc -c | tr -d ' ')
+		[[ $out == "${newest##* }" ]] || die "check failed: the newest recording came back as $out bytes, the database says ${newest##* }"
+		say "check: the newest recording reads back whole ($out bytes)"
+	else
+		say 'check: no recording is stored yet, so none was read'
+	fi
+
+	fn=$(definer_functions "$ro_role")
+	say "note: definer functions the role may call, refused while its transactions are read-only: ${fn:+$(printf '%s' "$fn" | tr '\n' ' ')}${fn:-none}"
+}
+
+# --- remove ---------------------------------------------------------------------
+
+remove() {
+	local dir
+	if id "$ro_user" >/dev/null 2>&1; then
+		if [[ -n $storage_root ]]; then
+			dir=$storage_root/recordings
+			while [[ $dir != / && -n $dir ]]; do
+				setfacl -x "u:$ro_user" "$dir" 2>/dev/null || true
+				dir=$(dirname "$dir")
+			done
+		fi
+		userdel --remove "$ro_user"
+	fi
+	rm -f -- "$root$wrapper" "$root$conf"
+	admin_psql <<SQL
+DO \$\$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = '$ro_role') THEN
+    DROP OWNED BY $ro_role;
+    DROP ROLE $ro_role;
+  END IF;
+END
+\$\$;
+SQL
+	say 'removed'
+}
+
+"$mode"
