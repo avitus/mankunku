@@ -966,3 +966,10 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Local preview.** `MUSICALITY_PREVIEW_TUNE` is gated on the request's host name, which is the `Host` header unless `ORIGIN` is set. It is a guard against a mistake, not access control. The preview container binds all interfaces and is published on the host's loopback.
 - **Open fault, not from this release.** `recorder-editor-pitch.spec.ts`: record-a-lick saves a steady held C3 as two notes in 4 of 30 sandbox runs, on main and on dev alike (Chromium, two workers, no retries). CI's retries usually hide it; one node failed all three.
 - **Waltz spec.** `atWaltzBar` in `tests/e2e/musicality-waltz.spec.ts` reads the position row and presses "Mark moment" inside the page, in the task that shows the bar.
+
+## The jazz-waltz guide is a published page (2026-12-22)
+
+- `musicality/jazz-waltz` is in `DOC_TREE` (Reference). Link it from other published pages by relative path (`../musicality/jazz-waltz.md`).
+- A published page links to SOURCE files by GitHub URL. A relative `../../src/…` link renders as `/docs/src/…` and fails `doc-links.test.ts`.
+- To see whether a document is ready to publish: add it to the tree and run `tests/unit/docs`. The rendered-link check covers published pages only.
+- `tests/e2e/docs-desk.spec.ts` holds the number of guides in the index (18). Every page added to the tree moves it.

@@ -130,6 +130,11 @@ export const DOC_TREE: DocSection[] = [
 				blurb: 'How the band listens to a solo and how to review a response by ear, bar and beat.'
 			},
 			{
+				slug: 'musicality/jazz-waltz',
+				title: 'Jazz Waltz in 3/4',
+				blurb: 'Listening to the trio on a Swing chart in 3/4, one phase at a time, and the questions a jazz waltz is judged by.'
+			},
+			{
 				slug: 'reference/scale-and-lick-catalog',
 				title: 'Scales & Lick Categories',
 				blurb:

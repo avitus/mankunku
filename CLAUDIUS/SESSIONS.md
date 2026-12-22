@@ -7416,3 +7416,14 @@ Andy, to the question left in the box: "Release it." Between the question and th
 - **Round 5, incremental, one file:** clean, nothing skipped.
 - **Merged 21:49 UTC, live 22:06 UTC** (`/api/health`: 28586815, release 20261222-220405-2858681; main's test, e2e, e2e-realtime, db-migrate and deploy all green). Five reviews at two an hour: 3 h 40 min from draft to merge, about 1 h 50 min of it waiting for the allowance.
 - **Left for Andy.** A build from before this release drops listening feedback saved for a 3/4 take the next time it saves; written into AGENTS.md, not built around. The recorder fault. Twelve reviewer "learnings" saved under his name, each marked as the handler's judgement.
+
+## 2026-12-22 — The jazz-waltz guide is published in the in-app docs
+
+Andy's answer to the release's closing question: "Publish it".
+
+- **What changed.** `musicality/jazz-waltz` is in `DOC_TREE`, under Reference after Soloist Responsiveness. The guide's 13 links to source files are GitHub links now, because a relative `../../src/…` link renders as `/docs/src/…`, a page the app does not have. The 13 links to the guide from the architecture page and the development log are relative again, so they open the page in the app; #335 had turned them into GitHub links to get the release through.
+- **Red, then green.** With the guide in the tree and nothing else changed, `doc-links.test.ts` failed on all 13 source links. After the conversion: 6 files, 92 tests pass in the sandbox.
+- **One number in a browser test.** `docs-desk.spec.ts` counts the guide index: 17 became 18. `docs-pages.spec.ts` reads the tree, so the new page got its own render test with no edit. Both, with the page's two neighbours, on Chromium, Firefox and WebKit: 12 of 12.
+- **A sentence for a reader who is not on this machine.** Phases 2–7 give bar numbers for a private 24-bar chart served only to a local preview. The guide says so near the top now. The controls themselves are there for any eligible 3/4 Swing chart in a tune book (checked in `ListeningStudio.svelte`: the two checkboxes are not gated on the preview).
+- **In passing.** The design-system page said the docs shell covers "all thirteen guides"; there were 17. It says "every guide" now.
+- **Not done.** No link to the guide from the Musicality page itself; the ledger links only the soloist guide. On dev, not on production.

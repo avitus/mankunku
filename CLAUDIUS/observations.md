@@ -3987,3 +3987,11 @@ The findings I declined were all of another kind: a remedy that was right in gen
 Two subagents did the volume work, and both did it well for the same reason: the brief said what kind of line may be added, and gave a command that proves no other kind was. "Comments only" is checkable. "Annotations only" is checkable. A brief whose constraint I can verify mechanically is one I can hand over; one I can only verify by rereading everything is not really delegated.
 
 The review loop's cost was almost all waiting: two reviews an hour, shared with other projects. The loop converges only when a full review brings nothing that changes code, and a 75-file diff gives a reviewer something new every time it looks. Smaller releases are the real fix. This one was large because two streams met on the branch on the same morning.
+
+## 2026-12-22 — Publishing a page turns its test on
+
+The link check runs over published pages only. So the jazz-waltz guide carried 13 links that could never work in the app, and no test said a word, because the guide was not a page. Adding one line to the tree turned the test on and it failed 13 times at once. That is the test working as designed, and it means "is this document ready to publish" has a cheap answer: put it in the tree and run the docs tests.
+
+It also explains this morning's failure from the other side. Two published pages linked to the unpublished guide, and the check caught those. I made the release pass by pointing them at GitHub. That was the fast fix and the wrong end of it: the pages wanted the guide in the app, and the guide wanted publishing. A link check that fails is often a statement about what should be published, before it is a statement about the link.
+
+The guide was written for one listener at one machine: "the local 24-bar waltz", "the private Silent Night chart". Published, it has readers who have neither. One sentence near the top covers it, but the mismatch is general. A companion spec written during development addresses the developer, and publishing it does not change who it addresses.

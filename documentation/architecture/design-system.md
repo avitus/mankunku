@@ -1061,7 +1061,7 @@ concert pitch and recording provenance. Longer takes retain direct saving.
 Fraunces headings, brass accents and compact divided rows. The index has one
 paired “Start here” panel and a topic directory. A searchable guidebook stays
 visible on desktop; on phones “Browse guides” reveals it and closes after
-navigation. The same shell covers all thirteen guides in `DOC_TREE`.
+navigation. The same shell covers every guide in `DOC_TREE`.
 
 Article pages pair a bounded reading panel with a quiet “On this page” rail.
 At narrower widths the contents become an inline disclosure. Retain heading

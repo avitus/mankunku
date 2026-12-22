@@ -2898,7 +2898,7 @@ A new Chromium test in `solo-listening.spec.ts` plays a generated horn into the 
 
 ## 18 December 2026 — Swing in 3/4, specification review
 
-**Finding.** A listener reported a flat 3/4 performance. At `da64133e` the basic trio from `8163dc15` follows harmony but does not use section or chorus roles to shape its playing. This is a capability review. The individual take was unavailable. The [jazz-waltz proposal](https://github.com/avitus/mankunku/blob/main/documentation/musicality/jazz-waltz.md) maps that gap to S1–4, S5–26, S31, S35, S38–42 and S44–48 and separates the three-beat clock from the question of musical feel. The architecture roadmap now links to it.
+**Finding.** A listener reported a flat 3/4 performance. At `da64133e` the basic trio from `8163dc15` follows harmony but does not use section or chorus roles to shape its playing. This is a capability review. The individual take was unavailable. The [jazz-waltz proposal](../musicality/jazz-waltz.md) maps that gap to S1–4, S5–26, S31, S35, S38–42 and S44–48 and separates the three-beat clock from the question of musical feel. The architecture roadmap now links to it.
 
 **Checks.** Compared `backing-arrangement.ts`, `backing-meter.ts` and `written-harmony.ts` against production revision `182e9168` with `git diff --exit-code`. All three matched. Traced the rolling windows, chart builder, player, review and saved feedback. Verified the bar 5 example arithmetically at 192 PPQ and checked the local document links and roadmap heading. Documentation only. No engine, ledger, release or listening-desk behavior changed. No test suite, audio audition, CI or sidecar ran.
 
@@ -2906,7 +2906,7 @@ A new Chromium test in `solo-listening.spec.ts` plays a generated horn into the 
 
 ## 18 December 2026 — Jazz waltz Phase 1 · Full-tune listening
 
-**Scope.** Andy approved the [jazz-waltz amendment](https://github.com/avitus/mankunku/blob/main/documentation/musicality/jazz-waltz.md) following the review at `69565368`. S35 defines the Swing scope, S41 governs the existing playback route and S44–47 govern the comparison and its evidence. This milestone leaves 0.48.0 and its arrangement policy intact. Native 3/4 phrasing is still pending.
+**Scope.** Andy approved the [jazz-waltz amendment](../musicality/jazz-waltz.md) following the review at `69565368`. S35 defines the Swing scope, S41 governs the existing playback route and S44–47 govern the comparison and its evidence. This milestone leaves 0.48.0 and its arrangement policy intact. Native 3/4 phrasing is still pending.
 
 **Desk and studio.** Select a saved 3/4 tune to use the normal finite Swing schedule. The basic trio panel shows tempo, solo count, the current pass, the performed bar, its harmony and three beat indicators. The existing lead sheet follows the written bar even on later passes. The basic take has no energy controls, invented ensemble decisions, soloist trial or terminal arrangement. The detailed studio retains key and keyboard choice. Switching back to 4/4 restores the selected style.
 
@@ -2964,7 +2964,7 @@ Four private chart checks compared the complete generated event lists against th
 
 ## 2026-12-21 · 0.49.0 preview · Jazz waltz Phase 3
 
-**Intent and version.** Under the approved [jazz-waltz plan](https://github.com/avitus/mankunku/blob/main/documentation/musicality/jazz-waltz.md), S48 prioritises four- and eight-bar phrases, performed sections, chorus boundaries and energy. S35 and S44–47 govern the trial. The desk previously showed only the shared 0.48.0 version for every experiment. The earlier clock comparison deliberately used the same playing. This audible candidate now has its own label, exported identity and saved feedback version. The 0.48.0 basic trio, normal playback, 4/4 and WAV policy remain available unchanged.
+**Intent and version.** Under the approved [jazz-waltz plan](../musicality/jazz-waltz.md), S48 prioritises four- and eight-bar phrases, performed sections, chorus boundaries and energy. S35 and S44–47 govern the trial. The desk previously showed only the shared 0.48.0 version for every experiment. The earlier clock comparison deliberately used the same playing. This audible candidate now has its own label, exported identity and saved feedback version. The 0.48.0 basic trio, normal playback, 4/4 and WAV policy remain available unchanged.
 
 **Engine.** Local checkpoint `c492d135` shapes the current three-beat window from the performed form before written gates and Fine. It keeps internal changes and slash pitches. A broad two-attack bass pattern opens into a walk toward the next bass note. Longer keyboard chords alternate with varied replies. Shorter gates leave space for two drum strokes into a new section, with the ride continuing underneath. A cymbal marks the returning head. Different fingerprints prevent replaying a checkpoint under the wrong policy. The chart supplies form and harmony. There are no tune-specific decisions or new live inputs.
 
@@ -2980,7 +2980,7 @@ Eight disposable checks covered 96 and 144 BPM with piano and organ on the actua
 
 ## 2026-12-21 · 0.50.0 preview · Jazz waltz Phase 4
 
-**Intent.** Following the positive reaction to 0.49.0, move to S48 silence and density control under the [approved Swing waltz criteria](https://github.com/avitus/mankunku/blob/main/documentation/musicality/jazz-waltz.md). S3.3 and S26 call for one player to take the opening or for everyone to leave it alone. S40 requires a reason for withholding commentary. D76 lets the drummer answer the keyboard. This is a score-based listening trial. An empty solo staff does not measure live playing.
+**Intent.** Following the positive reaction to 0.49.0, move to S48 silence and density control under the [approved Swing waltz criteria](../musicality/jazz-waltz.md). S3.3 and S26 call for one player to take the opening or for everyone to leave it alone. S40 requires a reason for withholding commentary. D76 lets the drummer answer the keyboard. This is a score-based listening trial. An empty solo staff does not measure live playing.
 
 **Engine.** Local checkpoint `66176da9`. The planner counts tie-merged written attacks. When a moving line settles, it weighs a pair of keyboard chords, a cross-stick response or an unanswered opening, accounting for recent choices. On busy bars the keys hold through the written changes without optional re-attacks. In the open solo the drummer can answer a keyboard pickup in the next eligible window. Replies are separated by at least four solo bars. The bass and timekeeping remain exactly as in 0.49.0. The plans respect written gaps, breaks, section endings and final gates. The new checkpoint identity prevents cross-version restores.
 
@@ -2998,7 +2998,7 @@ Twelve disposable contract checks compared basic, phrased and dialogue playback 
 
 ## 2026-12-21 · 0.51.0 preview · Jazz waltz Phase 5
 
-**Intent.** Improve the line across the barline under S48 walking quality and the [approved waltz criteria](https://github.com/avitus/mankunku/blob/main/documentation/musicality/jazz-waltz.md). S11 places stable time and clear harmony first. S13 B14–17, B19–20 and B28–29 cover chord tones, approaches, enclosures and direction. S16 B59 covers the launch into another chorus. No amendment required.
+**Intent.** Improve the line across the barline under S48 walking quality and the [approved waltz criteria](../musicality/jazz-waltz.md). S11 places stable time and clear harmony first. S13 B14–17, B19–20 and B28–29 cover chord tones, approaches, enclosures and direction. S16 B59 covers the launch into another chorus. No amendment required.
 
 **Engine.** Local checkpoint `a02a0136`. The 0.50.0 walk used chord tones inside each bar and returned to a fixed octave at every root. The new planner chooses root octaves across a continuous walk, scores the two intervening notes, and reaches the actual next bass by a half or whole step. At a close solo turnaround it approaches from both sides. The keyboard and drums retain 0.50.0, as do all bass attacks, velocities and durations. Split bars and slash basses remain written. Gaps, breaks and the final chord stay protected. Checkpoints have a distinct version fingerprint. The ordinary player and 4/4 arrangements keep their existing policies.
 
