@@ -13,13 +13,13 @@
  const levels = $derived({...mix, sax:sax?.gain ?? 1});
  type Channel = keyof typeof remembered;
  /** Set one channel's linear gain: the sax through its own callback, any other channel by emitting the mix with that level replaced. */
- function setLevel(key:Channel, gain:number) {
+ function setLevel(key:Channel, gain:number): void {
   if (key === 'sax') sax?.change(gain);
   else onchange({...mix,[key]:gain});
  }
  const outputDb = $derived(playing && signal?.master?.peak ? Math.max(-60,20*Math.log10(signal.master.peak)) : -60);
  /** Toggle silence while remembering the previous instrument balance. */
- function mute(key: Channel) {
+ function mute(key: Channel): void {
   if (levels[key] > 0) { remembered[key] = levels[key]; setLevel(key,0); }
   else setLevel(key,remembered[key]);
  }

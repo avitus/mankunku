@@ -101,7 +101,7 @@
  let showGuideNotes = $state(false);
  let guideMix = $state<GuideMix>('mix');
  /** Choose the full mix, band only or sax only. While a take plays the choice is kept only if the player accepts it; otherwise it is kept for the next take. */
- function selectGuideMix(mix: GuideMix) {
+ function selectGuideMix(mix: GuideMix): void {
   if (guideMix === mix || (snapshot.status === 'playing' && !player.setGuideMix(mix))) return;
   guideMix = mix;
  }
@@ -367,7 +367,7 @@
  const position = $derived(bar ? `${passName(bar.context.chorusIndex)} · ${bar.sectionLabel} · Bar ${bar.context.barInChorus+1} of ${bar.context.barsInChorus}` : 'Ready to listen');
  function passName(index:number):string { if (shownSession?.phrase.performanceForm.choruses.length === 1 && shownSession.phrase.performanceForm.choruses[0].role === 'solo') return 'Solo'; return index === 0 ? 'Head in' : index === (shownSession?.phrase.performanceForm.choruses.length ?? 0)-1 ? 'Head out' : `Solo ${index}`; }
  /** Stop the player and reset everything tied to the current take: guide mix, recording, selected example, marks, note, verdict, review position and the snapshot's take data. */
- function clearTake() { guideMix = 'mix'; clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
+ function clearTake(): void { guideMix = 'mix'; clearRecording(); exchangeVersion='opening'; micTake=false; selectedExample=null;pinnedBarIndex=null;feedbackMessage='';feedbackError='';verdict='unsure';reviewBarIndex=null;player.stop();snapshot={...player.snapshot(),status:'idle',generated:null,params:null,barIndex:null,startAudioTime:null,provenance:undefined,outputSignal:undefined};takeSession=null;takeSource=null;marks=[];note=''; }
  function changeArrangement() { ending='continue';clearTake(); }
  /**
   * Select a tune by id. Choosing the private preview chart before it is loaded
@@ -378,7 +378,7 @@
   * scenario and puts a 3/4 chart on the fixed trio without heads. Every path
   * but the navigation clears the current take.
   */
- function changeTune(id: string) {
+ function changeTune(id: string): void {
   if (id === previewOption?.id && !preview) {
    // Fetch the private chart only when chosen, leaving any guide hash behind.
    const url = new URL(page.url.href);

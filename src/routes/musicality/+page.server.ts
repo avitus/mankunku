@@ -11,6 +11,9 @@ import type { PageServerLoad } from './$types';
  * The tune held as JSON in the `MUSICALITY_PREVIEW_TUNE` environment variable,
  * returned only when the request's host is a loopback name and the tune passes
  * `validateAdoptedTune`. Undefined otherwise, malformed JSON included.
+ * The host name is the request's `Host` header unless `ORIGIN` is set, so
+ * this is no access control: set the variable only on a server that this
+ * machine alone can reach. Production's `ecosystem.config.cjs` pins `ORIGIN`.
  */
 function localPreview(url: URL): Tune | undefined {
 	const raw = process.env.MUSICALITY_PREVIEW_TUNE;
