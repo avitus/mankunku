@@ -583,7 +583,9 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 
 - The hosted Supabase project stops at 2026-12-10 16:20 PST and is history only. The live site uses `api.mankunkujazz.com` on the droplet. Check the newest row's date before reading "no rows" as "no session".
 - Andy practises soprano on a separate account from his main one; find it by `user_settings.instrument_id`. `user_settings.bleed_filter_enabled` is a legacy column that controls nothing.
-- A read-only ssh query to the droplet was refused in a Claude Code auto-mode session; Andy has to allow it.
+- **Reading it (live since 2026-12-22):** `ssh mankunku-ro query "<sql>"` and `ssh mankunku-ro recording <userId>/<sessionId>.webm > take.webm`, or `npm run -s db:prod:query -- "<sql>"`. The alias is a login whose only program connects as `mankunku_readonly` (SELECT only, read-only transactions); `deploy/db-readonly/README.md` has the design, and `AGENTS.md` has the section "Reading production". Never the root login or the migrator's password file.
+- **Why it failed before (2026-12-21).** Two separate causes. The root login had no database credential (`fe_sendauth: no password supplied`), and auto mode refuses production reads over ssh unless the command is allow-listed. A credential alone would not have fixed it: what could be allow-listed was a command that cannot write whatever it is handed.
+- **If a session is refused the command,** the two entries in Andy's `~/.claude/settings.json` are missing (text in the README, "Claude Code in auto mode"). Say so and stop; do not look for another way in.
 
 ## Auto-fix review events can reach a session that does not own the PR (2026-12-14)
 
