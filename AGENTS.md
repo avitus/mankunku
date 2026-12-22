@@ -316,6 +316,8 @@ A uv-managed Python 3.12 project (own `pyproject.toml`/`uv.lock`/`.venv`) that t
 
 ## Musicality listening guides
 
+**Listening feedback and a build from before 2026-12-22 (release PR #335).** `saveListeningFeedback` writes the whole browser archive back from the rows its own reader accepts. A build from before this release accepts only the 4/4 modes (`original`, `coordinated`), so it hides feedback saved for a 3/4 take (`basic`, `rolling`) and its next save writes the archive without those rows. Reading alone loses nothing: the rows are there again in a newer build. Nothing in a later build can change one that has shipped. Export waltz feedback before rolling production back past this release, and reload a tab left open across the deploy before saving in it. A reader that widens what the archive holds again meets the same limit unless the writer first keeps the rows it cannot read.
+
 Track rhythm-section responses to the soloist under Musicality. Rotate new listening trials through Mankunku Blues, Rhythm Changes and Fly Me to the Moon as the passage warrants. Keep a matched pair on one tune. Highlight the exact bars, instrument and audible detail the listener should follow on `/musicality` and in the handoff. See `documentation/musicality/soloist-responsiveness.md`.
 
 ## Automated testing
