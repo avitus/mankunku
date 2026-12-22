@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { WHEN_THE_SAINTS } from '../fixtures/tunes/when-the-saints';
-import { setup, exportTake, causalProvenance, assertNoMicrophone, soundingBar, playToBar, assertDecisionClock } from './fixtures/musicality-listening';
+import { setup, exportTake, causalProvenance, assertNoMicrophone, playToBar, assertDecisionClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 for (const style of ['swing', 'straight'] as const) {
 	test(`${style} explains an actual shared piano arrival in the sounding bar`, async ({ page }) => {
@@ -10,10 +10,10 @@ for (const style of ['swing', 'straight'] as const) {
 		await page.getByTestId('listening-key').selectOption('F#');
 		await page.getByTestId('listening-style').selectOption(style);
 		await page.getByTestId('listening-tempo').fill('140');
-		await playToBar(page, 4);
-		expect(await soundingBar(page)).toBe(4);
-		await expect(page.getByTestId('musician-piano')).toContainText('Chord 1 arrival: shared catch with bass and drums');
-		await assertDecisionClock(page, undefined, 140);
+		await recordBars(page);
+		await playToBar(page);
+		await barShown(page, 4, 20_000, { piano: ['Chord 1 arrival: shared catch with bass and drums'] });
+		await assertDecisionClock(page, 140);
 		const take = await exportTake(page);
 		causalProvenance(take.playback);
 		const generated = take.playback.generated!;
@@ -40,11 +40,11 @@ test('explains an actual scalar bass continuation across a real chord change', a
 	await setup(page);
 	await page.getByTestId('listening-key').selectOption('F');
 	await page.getByTestId('listening-tempo').fill('200');
+	await recordBars(page);
 	requireRealtimeAudio(page);
 	await page.getByTestId('listening-play').click();
-	await expect.poll(() => soundingBar(page), { timeout: 40_000 }).toBe(23);
-	await expect(page.getByTestId('musician-bass')).toContainText('Quarter-note line continues downward through the chord change');
-	await assertDecisionClock(page, undefined, 200);
+	await barShown(page, 23, 40_000, { bass: ['Quarter-note line continues downward through the chord change'] });
+	await assertDecisionClock(page, 200);
 	const take = await exportTake(page);
 	causalProvenance(take.playback);
 	const generated = take.playback.generated!;
@@ -69,12 +69,12 @@ for (const style of ['swing', 'straight'] as const) {
 		await page.getByTestId('listening-key').selectOption('G');
 		await page.getByTestId('listening-style').selectOption(style);
 		await page.getByTestId('listening-tempo').fill('140');
+		await recordBars(page);
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
-		await expect.poll(() => soundingBar(page), { timeout: 40_000 }).toBe(17);
-		await expect(page.getByTestId('musician-piano')).toContainText('Answer the drum phrase from bar 17 with one chord');
-		await expect(page.getByTestId('musician-drums')).toContainText('Leave commentary space for the piano answer');
-		await assertDecisionClock(page, undefined, 140);
+		await barShown(page, 17, 40_000, { piano: ['Answer the drum phrase from bar 17 with one chord'],
+			drums: ['Leave commentary space for the piano answer'] });
+		await assertDecisionClock(page, 140);
 		const take = await exportTake(page);
 		causalProvenance(take.playback);
 		const generated = take.playback.generated!;

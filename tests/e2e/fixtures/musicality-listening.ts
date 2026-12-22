@@ -7,7 +7,7 @@
  * Keep each listening spec small enough to balance; add a new file rather than
  * growing one.
  */
-import type { Download, Page } from '@playwright/test';
+import type { Download, Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './test';
 import { seedOnboardedAnonymous } from './storage';
@@ -24,6 +24,30 @@ export interface ListeningEvidence {
 	marks: { barIndex: number; elapsedBeats: number; note: string }[];
 	decisions: MusicianDecisionCard[];
 	review?: { barIndex: number; decisions: MusicianDecisionCard[] };
+}
+
+/** What the three musician cards said in one page task while a bar was sounding, with runs of white space made one space. */
+export interface BarShown { bar: number; bass: string; piano: string; drums: string }
+
+/** The log `recordBars` keeps in the page, on `__listeningAudio`. */
+interface BarLog {
+	/** The take the log belongs to: the position row's start time. */
+	take?: string | null;
+	/** Bar → every different reading of the cards while that bar was sounding, oldest first. */
+	shown?: Record<number, BarShown[]>;
+	/** Bar → what to do in the first task that shows it sounding. */
+	atBar?: Record<number, () => void>;
+}
+
+/** What the listening page shows for its bar, with the live audio clock, read in one page task. */
+export interface DecisionPosition {
+	origin: number;
+	bar: number;
+	now?: number;
+	arc: { bar: number; phase: string | null } | null;
+	pianoEvidence: string;
+	cards: number[];
+	counts: number[];
 }
 
 /**
@@ -205,45 +229,198 @@ export async function playToBar(page: Page, bar: number = 1): Promise<void> {
 	await expect.poll(() => soundingBar(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(bar);
 }
 
-/** Asserts the musician cards show the bar the audio clock is in, and match the score's events for it. */
-export async function assertDecisionClock(page: Page, score?: ListeningSnapshot, tempo: number = 240): Promise<void> {
-	// Read all positions and the live clock atomically. A 150 ms allowance
-	// covers the 40 ms UI poll; it does not allow scheduling lookahead to
-	// advance the cards to a future bar.
-	const position = await page.evaluate(() => {
+/**
+ * Starts a log, kept by the page, of what the three musician cards showed while
+ * each bar of a take was sounding. Call it before playback starts.
+ *
+ * A test that waits for bar N and then asks the page what its cards say is told
+ * about whichever bar the page has reached when the question arrives. The wait
+ * can answer up to a second into the bar, or step over a bar shorter than its
+ * interval, and each question after it is another round trip. On a slow CI
+ * node a read has come back from a later bar than the step before it (main
+ * pipeline 1630, job 6716, 2026-12-22 UTC). The page writes this log itself, in
+ * the task that sees the bar, so `barShown` reads bar N whenever the test gets
+ * to it and `clickAtBar` acts in bar N.
+ */
+export async function recordBars(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const state = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (state.shown) return;
+		state.shown = {};
+		state.atBar = {};
+		setInterval(() => {
+			const row = document.querySelector('[data-testid="listening-position"]');
+			// After a stop the row shows the bar under review, which is not sounding.
+			if (document.querySelector('[data-testid="listening-status"]')?.textContent !== 'Playing') return;
+			const value = row?.getAttribute('data-bar-index');
+			if (value === null || value === undefined || value === '') return;
+			const cards = ['bass', 'piano', 'drums'].map(name => document.querySelector(`[data-testid="musician-${name}"]`));
+			// The row and the cards are drawn from one snapshot. A task that finds them apart has no reading.
+			if (cards.some(card => card?.getAttribute('data-bar-index') !== value)) return;
+			const take = row!.getAttribute('data-start-audio-time');
+			if (take !== state.take) {
+				state.take = take;
+				state.shown = {};
+			}
+			const bar = Number(value);
+			const [bass, piano, drums] = cards.map(card => (card!.textContent ?? '').replace(/\s+/g, ' ').trim());
+			const readings = (state.shown![bar] ??= []);
+			const last = readings.at(-1);
+			if (!last) {
+				const act = state.atBar![bar];
+				delete state.atBar![bar];
+				act?.();
+			}
+			if (!last || last.bass !== bass || last.piano !== piano || last.drums !== drums) readings.push({ bar, bass, piano, drums });
+		}, 20);
+	});
+}
+
+/**
+ * What the cards said while `bar` was sounding, from the log `recordBars` keeps.
+ *
+ * It is the first reading of that bar in which each card holds every text
+ * `wanted` names for it (a card can gain a line part-way through its bar), and
+ * those texts are asserted. Once the bar has gone by without them it is the
+ * bar's last reading, so the failure shows what the card said. It answers as
+ * soon as the log can, and the same whether the test asks in time or late. A
+ * take that has ended will never reach the bar, so that fails at once with the
+ * status the page shows ("Unable to play" after a missed scheduling deadline).
+ */
+export async function barShown(page: Page, bar: number, timeout: number,
+	wanted: Partial<Record<'bass' | 'piano' | 'drums', string[]>> = {}): Promise<BarShown> {
+	const handle = await page.waitForFunction(([bar, wanted]) => {
+		const { shown } = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (!shown) throw new Error('recordBars(page) must run before playback starts');
+		const status = document.querySelector('[data-testid="listening-status"]')?.textContent ?? '';
+		const readings = shown[bar] ?? [];
+		const found = readings.find(reading => (['bass', 'piano', 'drums'] as const).every(card =>
+			(wanted[card] ?? []).every(text => reading[card].includes(text))));
+		if (found) return { reading: found, status };
+		const gone = Object.keys(shown).some(key => Number(key) > bar);
+		const ended = ['Stopped', 'Take complete', 'Unable to play'].includes(status);
+		return gone || ended ? { reading: readings.at(-1) ?? null, status } : null;
+	}, [bar, wanted] as const, { timeout, polling: 40 });
+	const { reading, status } = await handle.jsonValue() as { reading: BarShown | null; status: string };
+	expect(reading?.bar, `the page showed bar ${bar} while it sounded (its status now: "${status}")`).toBe(bar);
+	for (const card of ['bass', 'piano', 'drums'] as const) {
+		for (const text of wanted[card] ?? []) expect(reading![card], `${card} card in bar ${bar}`).toContain(text);
+	}
+	return reading!;
+}
+
+/**
+ * Has the page click `button` itself, in the first task in which it shows `bar`
+ * sounding. A click sent from the test lands when its round trips are done,
+ * which can be in a later bar; this one cannot. The trial click first makes
+ * every check a real click makes (visible, enabled, not covered). Needs
+ * `recordBars`, and a bar that has not sounded yet.
+ */
+export async function clickAtBar(button: Locator, bar: number): Promise<void> {
+	await button.click({ trial: true });
+	await button.evaluate((element, bar) => {
+		const state = (window as unknown as { __listeningAudio: BarLog }).__listeningAudio;
+		if (!state.shown || !state.atBar) throw new Error('recordBars(page) must run before playback starts');
+		if (state.shown[bar]) throw new Error(`Bar ${bar} has already sounded`);
+		state.atBar[bar] = () => (element as HTMLElement).click();
+	}, bar);
+}
+
+/**
+ * Runs in the page. Reads the position row, the arc, the three musician cards
+ * and the live audio clock in one task, so no clock poll falls between them.
+ * With `atExport` it reads nothing now: it arms the next click on "Export
+ * take" to take that reading inside the click's own task, ahead of the page's
+ * handler, and leaves it in `__listeningAudio.exportPosition`.
+ */
+const readDecisionPosition = (atExport: boolean): DecisionPosition | null => {
+	const audio = (window as unknown as { __listeningAudio: { contexts: BaseAudioContext[]; exportPosition?: DecisionPosition } }).__listeningAudio;
+	/** Read the position row, the arc, the three musician cards and the audio clock from the page as it stands now. */
+	const read = (): DecisionPosition => {
 		const row = document.querySelector('[data-testid="listening-position"]')!;
-		const origin = Number(row.getAttribute('data-start-audio-time'));
-		const bar = Number(row.getAttribute('data-bar-index'));
-		const contexts = (window as unknown as { __listeningAudio: { contexts: BaseAudioContext[] } }).__listeningAudio.contexts;
 		const arc = document.querySelector('[data-testid="listening-performance-arc"]');
-		return { origin, bar, now: contexts.at(-1)?.currentTime,
+		return { origin: Number(row.getAttribute('data-start-audio-time')), bar: Number(row.getAttribute('data-bar-index')),
+			now: audio.contexts.at(-1)?.currentTime,
 			arc: arc ? { bar: Number(arc.getAttribute('data-bar-index')), phase: arc.getAttribute('data-phase') } : null,
 			pianoEvidence: document.querySelector('[data-testid="musician-piano"]')?.textContent ?? '',
 			cards: ['bass', 'piano', 'drums'].map((instrument) =>
 				Number(document.querySelector(`[data-testid="musician-${instrument}"]`)?.getAttribute('data-bar-index'))),
 			counts: ['bass', 'piano', 'drums'].map((instrument) => Number.parseInt(
 				document.querySelector(`[data-testid="musician-${instrument}"] summary`)?.textContent ?? '', 10)) };
-	});
+	};
+	if (!atExport) return read();
+	audio.exportPosition = undefined;
+	// On the document and in the capture phase: before the page's own click
+	// handler, and still there if the button is drawn again in between.
+	/** On the first click inside the "Export take" button, remove this listener and store a reading in `__listeningAudio.exportPosition`. */
+	const onClick = (event: Event): void => {
+		if (!(event.target as Element | null)?.closest?.('[data-testid="listening-export"]')) return;
+		document.removeEventListener('click', onClick, true);
+		audio.exportPosition = read();
+	};
+	document.addEventListener('click', onClick, true);
+	return null;
+};
+
+/** The cards all show the row's bar, and the audio clock is in that bar. */
+function expectOnClock(position: DecisionPosition, tempo: number): void {
 	expect(position.origin).toBeGreaterThan(0);
 	expect(position.now).toBeDefined();
 	expect(position.cards).toEqual([position.bar, position.bar, position.bar]);
+	// A 150 ms allowance covers the 40 ms UI poll; it does not allow scheduling
+	// lookahead to advance the cards to a future bar.
 	const elapsed = position.now! - position.origin;
 	const barSeconds = 240 / tempo;
 	expect(elapsed).toBeGreaterThanOrEqual(position.bar * barSeconds);
 	expect(elapsed).toBeLessThan((position.bar + 1) * barSeconds + 0.15);
-	if (score?.generated) {
-		/** Whether a scheduled event falls in the sounding bar. */
-		const inBar = (event: { time: string }): boolean => Math.floor(parseInt(event.time, 10) / score.ppq / 4) === position.bar;
-		const plannedArc = score.generated.ensemblePlan?.bars[position.bar]?.performanceEnergy;
-		expect(position.arc).toEqual(plannedArc ? { bar: position.bar, phase: plannedArc.phase } : null);
-		const heardThree = score.generated.ensembleDevelopment?.pianoVoicings?.some(entry => inBar(entry) &&
-			entry.decision.rootlessTexture?.applied === 'three' && entry.notes.length === 3) ?? false;
-		expect(position.pianoEvidence.includes('texture: three-note rootless support')).toBe(heardThree);
-		if (score.generated.ensemblePlan?.bars[position.bar]?.piano.rootlessTexture)
-			expect(position.pianoEvidence).toContain('Planned rootless texture:');
-		// A chord can contain separate release groups on the same attack.
-		expect(position.counts).toEqual([score.generated.bassEvents.filter(inBar).length,
-			new Set(score.generated.compEvents.filter(inBar).map(event => event.time)).size,
-			score.generated.drumEvents.filter(inBar).length]);
-	}
+}
+
+/** Asserts the musician cards show the bar the audio clock is in. */
+export async function assertDecisionClock(page: Page, tempo: number = 240): Promise<void> {
+	expectOnClock((await page.evaluate(readDecisionPosition, false))!, tempo);
+}
+
+/**
+ * Exports the take and asserts, for the instant of that export, what
+ * `assertDecisionClock` asserts and that the arc and the cards match the
+ * exported score's events for the sounding bar.
+ *
+ * The page's position is read inside the click that makes the export, never
+ * after the download. A rolling take commits a bar at a time while it plays
+ * and an export holds only the bars committed so far, often none past the
+ * sounding one, so a position read later can be in a bar the export does not
+ * hold. Read after the download it came 0.06–0.08 s behind the export in the
+ * sandbox and passed. On one slow CI node the page had reached a bar the
+ * export had no plan for, and the arc it showed was compared with null on all
+ * three attempts (main pipeline 1630, job 6716, 2026-12-22 UTC).
+ */
+export async function exportTakeOnClock(page: Page, tempo: number = 240): Promise<ListeningEvidence> {
+	await page.evaluate(readDecisionPosition, true);
+	const evidence = await exportTake(page);
+	const position = await page.evaluate(() =>
+		(window as unknown as { __listeningAudio: { exportPosition?: DecisionPosition } }).__listeningAudio.exportPosition ?? null);
+	expect(position, 'the position read inside the export click').not.toBeNull();
+	expectOnClock(position!, tempo);
+	const score = evidence.playback;
+	// One snapshot made both: the row shows the bar the export calls sounding,
+	// and the export holds that bar.
+	expect(position!.bar).toBe(score.barIndex);
+	expect(position!.bar).toBeLessThan(score.provenance!.committedBars);
+	expect(score.generated).not.toBeNull();
+	const generated = score.generated!;
+	const bar = position!.bar;
+	/** Whether a scheduled event falls in the sounding bar. */
+	const inBar = (event: { time: string }): boolean => Math.floor(parseInt(event.time, 10) / score.ppq / 4) === bar;
+	const plannedArc = generated.ensemblePlan?.bars[bar]?.performanceEnergy;
+	expect(position!.arc).toEqual(plannedArc ? { bar, phase: plannedArc.phase } : null);
+	const heardThree = generated.ensembleDevelopment?.pianoVoicings?.some(entry => inBar(entry) &&
+		entry.decision.rootlessTexture?.applied === 'three' && entry.notes.length === 3) ?? false;
+	expect(position!.pianoEvidence.includes('texture: three-note rootless support')).toBe(heardThree);
+	if (generated.ensemblePlan?.bars[bar]?.piano.rootlessTexture)
+		expect(position!.pianoEvidence).toContain('Planned rootless texture:');
+	// A chord can contain separate release groups on the same attack.
+	expect(position!.counts).toEqual([generated.bassEvents.filter(inBar).length,
+		new Set(generated.compEvents.filter(inBar).map(event => event.time)).size,
+		generated.drumEvents.filter(inBar).length]);
+	return evidence;
 }

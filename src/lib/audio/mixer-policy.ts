@@ -56,3 +56,14 @@ export function gainLabel(gain: number): string {
  const db = 20 * Math.log10(gain);
  return `${db > 0.05 ? '+' : ''}${Math.abs(db) < .05 ? '0.0' : db.toFixed(1)} dB`;
 }
+
+/** smplr's pitched regions have inclusive integer bounds. A fractional value
+ * between adjacent layers (e.g. 74.7) matches neither. Keep zero silent. */
+export function pitchedVelocity(value: number): number {
+ return value > 0 && Number.isFinite(value) ? Math.max(1, Math.min(127, Math.round(value))) : 0;
+}
+
+/** True when a time signature, given as [numerator, denominator], is 3/4. */
+export function isWaltzMeter(signature: readonly number[]): boolean {
+ return signature[0] === 3 && signature[1] === 4;
+}

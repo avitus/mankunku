@@ -70,6 +70,13 @@ describe('turnaroundHarmony', () => {
 });
 
 describe('buildTurnaroundBarEvents', () => {
+	it.each([[3,4,true],[6,8,false],[4,4,false]] as const)('marks the kick in %i/%i by written meter', (beatsPerBar,denominator,waltz) => {
+		const hits = build({beatsPerBar,denominator}).map(e=>e.hit);
+		const kicks = hits.filter(hit=>hit.kind==='drum' && hit.drum==='kick');
+		expect(kicks.length).toBeGreaterThan(0);
+		expect(hits.filter(hit=>'waltzKick' in hit)).toEqual(waltz ? kicks : []);
+	});
+
 	it('keeps every event inside the single turnaround bar', () => {
 		const events = build();
 		const barTicks = 4 * PPQ;

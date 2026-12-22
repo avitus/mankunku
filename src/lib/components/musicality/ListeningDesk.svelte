@@ -1,5 +1,4 @@
 <script lang="ts">
- import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
  import ListeningScore from './ListeningScore.svelte';
  import ListeningArc from './ListeningArc.svelte';
  import ListeningMixer from './ListeningMixer.svelte';
@@ -13,10 +12,13 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
+   releaseLabel: string;
+   basicPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
    shownSession: ListeningTuneSession | null;
    tuneId: string;
+   preview?: {id: string; title: string};
    shownBookEntries: {id: string; title: string}[];
    changeTune: (id: string) => void;
    guideLoaded: boolean;
@@ -33,22 +35,25 @@
    style: BackingStyle;
    location: string;
    keyboardLabel: 'Piano' | 'Organ';
+   sax?: {gain:number; change:(gain:number)=>void};
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { guidePanel, trialPanel, shownSession, tuneId, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { releaseLabel, basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
-   keyboardLabel, monitorMix, changeMix }: Props = $props();
+   keyboardLabel, sax, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
 </script>
 
 <header class="session-heading">
   <div class="tune-title">
-    <span class="eyebrow" data-testid="musicality-release">Musicality {CURRENT_MUSICALITY_RELEASE.version}</span>
+    <span class="eyebrow" data-testid="musicality-release">Musicality {releaseLabel}</span>
     <div class="tune-picker">
       <h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1>
+      <span class="choose-tune">Choose tune</span>
       <svg aria-hidden="true" width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
       <select aria-label="Choose a tune" data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
+        {#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}
         <optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>
         <optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>
         {#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>{/if}
@@ -77,6 +82,9 @@
     {#if shownSession}<ListeningScore session={shownSession} barIndex={displayBarIndex} {cues} compactHeading />{/if}
   </div>
   <aside aria-label="Band">
+    {#if basicPanel}
+      {@render basicPanel()}
+    {:else}
     {#if shownSession}<ListeningArc seed={snapshot.params?.performanceEnergySeed ?? energySeed} form={shownSession.phrase.performanceForm} orchestration="coordinated" barIndex={displayBarIndex} />{/if}
     <section class="players" aria-label="Rhythm section">
       {#each instruments as name}
@@ -86,7 +94,8 @@
           ppq={snapshot.ppq} {location} />
       {/each}
     </section>
-    <ListeningMixer {keyboardLabel} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
+    {/if}
+    <ListeningMixer {keyboardLabel} {sax} mix={monitorMix} onchange={changeMix} disabled={snapshot.status === 'loading'} signal={snapshot.outputSignal} playing={snapshot.status === 'playing'} dark compact minimal />
   </aside>
 </div>
 
@@ -96,7 +105,8 @@
  .eyebrow{font:600 10px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#cfad78}
  .tune-picker{display:flex;align-items:center;gap:10px;position:relative;width:fit-content;max-width:100%;color:#a3b2c0}
  h1{font:400 clamp(23px,2.6vw,34px)/1.17 var(--font-display);letter-spacing:-.035em;color:#f3eee5;margin:2px 0 0}
- .tune-picker svg{flex-shrink:0}
+ .choose-tune{white-space:nowrap;font:500 12px system-ui,sans-serif;color:#d9b67e}
+ .tune-picker svg{flex-shrink:0;color:#d9b67e;margin-left:-5px}
  .tune-picker select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;color-scheme:dark}
  .tune-picker:focus-within,button:focus-visible{outline:2px solid #d8b574;outline-offset:3px}
  .actions{display:flex;align-items:center;gap:8px;flex-shrink:0}

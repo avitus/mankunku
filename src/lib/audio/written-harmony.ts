@@ -11,7 +11,7 @@ import type { BackingGenerationParams, BassEvent, CompEvent, GeneratedBacking } 
 
 /** Musicality plans a continuous bar grid. Give its planner harmonic context in
  * written gaps, then gate the generated events against the original spans. */
-function continuousPlanningHarmony(harmony: HarmonicSegment[], formQuarters: number): HarmonicSegment[] {
+export function continuousPlanningHarmony(harmony: HarmonicSegment[], formQuarters: number): HarmonicSegment[] {
 	const first = harmony[0];
 	if (!first) return harmony;
 	const result: HarmonicSegment[] = [];
@@ -86,7 +86,7 @@ export function fitBackingToWrittenHarmony(
 
 /** A chord change printed on the final melody attack is the band's written
  * landing. Ordinary jazz comping can otherwise miss a last offbeat entirely. */
-function playWrittenFine(
+export function playWrittenFine(
 	backing: GeneratedBacking, phrase: Phrase, chord: HarmonicSegment, params: BackingGenerationParams, melodySwing: number
 ): GeneratedBacking {
 	const last = phrase.notes.findLast(note => note.pitch !== null);

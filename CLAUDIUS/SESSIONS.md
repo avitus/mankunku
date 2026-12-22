@@ -7303,3 +7303,68 @@ Andy: still losing the start of his playing in Ear Training; new since something
 - Andy: everything on /diagnostics is in concert key; show the instrument's. Only the key labels were already written.
 - `lib/diagnostics/written-take.ts`: one place for the key, note names, note numbers and backing chords of a take, on the instrument that played it. The JSON export stays in concert pitch; the corpus is written in it.
 - Spelling comes from the take's key, scale and chords. The page used to write every accidental as a flat.
+
+## 2026-12-21 — Release PR #334: five rounds, most of the time spent waiting for the allowance
+
+Andy: wait for #333, push the fix, open the next release, handle every comment, merge.
+
+- **#333 had already merged** when the instruction came. Pushed the fix (68b25fb5), opened #334 as a draft, read the draft's `test`, `e2e`, `e2e-realtime` green, then marked it ready.
+- **Another session pushed to dev mid-review** (fa3fa5d1, written pitch on /diagnostics). The review in progress was cancelled as superseded. The release carried that commit from then on; its findings were mine to answer.
+- **Round 1 (fa3fa5d1).** Three type-annotation threads, one architecture finding: an answer whose confident readings all come before the entrance is listened for gets no outcome. Typed the named functions. Declined the inline test callbacks with a count (9,923 untyped against 66); the reviewer withdrew. Declined the architecture finding: an in-time answer cannot end there (557 of 688 archive lines follow such a call, all three beats or more), and telling a fragment from the call's tail needs a level the player has not given yet. Wrote the limit down and pinned both sides.
+- **Round 2 (3af56c4d).** One real fault in the other session's code: /diagnostics read a take's scale from its session row, 100 rows kept against 300 takes, so an old take lost its scale (A#4 for Bb4 on tenor). Saved the scale with the take; `recordingScaleType` reads it first.
+- **My e2e assertion was wrong first.** Expected the seeded override's scale; a new player has not unlocked it and the page plays its fallback. Compared with the session row instead.
+- **Allowance: two reviews an hour.** Spent after round 2. Paused automatic reviews, pushed, let CI run, asked for a full review by command when the allowance came back. One review per head, no rejected attempts, and the full review closed the "skipped as similar" gap.
+- **Round 3 (full review of 086523da).** Three documentation threads, fixed. "Save the scale that selected the call": declined, a take and its row are written with one scale by construction and the other choice is progress accounting. Reviewer kept it open as a follow-up.
+- **Found while answering.** The 12-17 deadline correction read every reading since the arm, and the tail is the first, inside the 30 dB floor on a quieter take. A trace-begun take answered a bar later would have ended inside the line. `listenFrom` through `listeningDeadline` and `startListeningTimer`. My fix was incomplete for three hours and no review said so.
+- **Round 4 (54bbddd0).** One type on a default parameter. One inferred security point: a waiting capture holds the room. It always has, since 2026-08-09. Answered.
+- **Round 5 (full review of e32631df).** 22 of 22 text files read, no threads. One more trivial inferred point (the 180 s capture limit). Answered.
+- **Final head e32631df.** `test`, `e2e`, `e2e-realtime` green; 218 real-time tests, Chromium and WebKit.
+- **Merged** 05:01 UTC on 2026-12-22 as 74b96fdc. No migration.
+- **Main's `e2e-realtime` failed** on one node of 80: `musicality-listening-lifecycle.spec.ts`, the page's bar against an export taken a moment before, all three attempts on that node. Main's tree is the PR head's, where the same test passed in the full run a quarter of an hour earlier. Sandbox, main's tree, two workers, no retries: 4 of 4. Reran from failed once `build` and `db-migrate` were green.
+- **Live** 05:21 UTC: `/api/health` names 74b96fdc, release 20261222-052003-74b96fd.
+- **Draft to live: 2 h 53 min.**
+- **Learnings CodeRabbit saved under Andy's name:** four, each from a reply of mine, each saying it was the review handler's judgement.
+- **Not built, for Andy.** The silence limit as a bar where a bar is longer than two seconds. The scale a frozen call was drawn under, for the take and for the attempt's credit.
+
+## 2026-12-21 — The silence limit becomes a bar
+
+Andy, to the question left in the box: "Yes, a full bar".
+
+- **Rule.** Two seconds, or one bar where a bar is longer. One function, one options object on the timer, three lines in the page.
+- **Test first.** 80 BPM, a trace at the first instant the entrance is listened for, the player a bar after the bar line. With two seconds the take ended a third of a second before him.
+- **My own test was wrong once.** Advanced the clock to the player's entrance, then advanced by the same gap again inside the loop. The failure looked like the rule failing.
+- **A ceiling test that could not fail.** First draft finished on the phrase timer and passed for the wrong reason. Rebuilt it so the moved deadline lies past the ceiling.
+- **Worked out what it does not cover** before writing the comment: a call that ends a beat or more before its bar line. He answers those on the downbeat.
+- **Checked.** Unit and integration, type check, Ear Training and speaker-room in the browser.
+- **On dev.** Not released.
+
+## 2026-12-21 — The listening export and the page it is checked against, read in one click
+
+Started by the release session: make the Musicality lifecycle test that held main's deploy pass on a slow node, without weakening it.
+
+- **What failed.** Main pipeline 1630, one node of 80, Chromium, all three attempts: the page's arc compared with null. The same tree was green on the PR head a quarter of an hour before.
+- **Reproduced before touching anything.** Held the download for a fixed time before the test goes on: 0, 0, 0.4, 0.8, 1.2 and 2 s. Three passed, three failed, with CI's messages. Eighteen comparisons logged: the three where the page's bar was not below the export's committed bars failed, the fifteen others passed. Unslowed, the page is read 0.06–0.08 s after the export.
+- **Cause.** The test exported, then read the page in a later evaluation. An export of a playing take holds the bars committed so far, usually none past the sounding one. A bar later the export has no plan for what the page shows.
+- **Fix.** `exportTakeOnClock`: a capture listener on the document reads the row, the arc, the cards and the audio clock inside the export click's own task, ahead of the page's handler. It asserts that one snapshot made both (the same sounding bar, a committed bar), then makes the old comparisons unchanged. A real click and a real download, as before.
+- **`assertDecisionClock` no longer takes a score.** Eleven callers passed `undefined` and a tempo; they pass the tempo. No other spec passed a score.
+- **After.** Same delays: six of six. In 8 of 24 comparisons the page had passed the export's last bar by the time the download was read.
+- **Does it still bite.** Made the page's cards describe the bar before the sounding one: red in `exportTakeOnClock` at the piano evidence, on the first export.
+- **Checked.** Lifecycle spec, Chromium and WebKit, five times, no retries: 60 of 60 on the standard VM. The eight other caller specs once in Chromium: 22 of 22. Type check clean.
+- **A false alarm on the spare VM.** `mankunku-tests` was busy with another session's unit run, so the first five-times run went to `mankunku-lick-library`: 55 of 60, the five all "bounded UI stall" in Chromium. That test sets a wall-clock timer and checks it against the audio clock. Unmodified dev on the same VM: 1 of 3 failed the same way. Fixed tree on the standard VM: 6 of 6, then 10 of 10 in the full run. Not this change.
+- **On dev.** No PR is open, so no CI has run it. The next release PR's full run will.
+- **Left.** Other listening specs poll for bar N and then read the page or an export as if it were still bar N (the lifecycle file's drum-statement test, replies, ballad-colors). They have what is left of a 1.5–1.7 s bar after a poll that can return up to a second into it, so at worst about as little as this test had. None has failed. Not touched.
+
+## 2026-12-22 — The listening specs read each bar where it sounds
+
+Andy, after the export fix: "Harden them", the other listening specs that wait for a bar and then read the page as if it had not moved.
+
+- **Where.** Eleven waits for an exact bar in six files: `-replies` (bars 4, 23, 17), `-drum-returns` (18), `-solo-memory` (24, 26), `-bass-approach` (26, 27), `-ballad-colors` (source and reply bar), the lifecycle file's drum-statement test (25). Reading the files turned up two that were not on my list, in `-local-aaba`: the test clicks "Mark this bar" after seeing bar 16 (240 BPM, a one-second bar) and bar 19.
+- **Reproduced first.** Every answer about the sounding bar held back by 0, 0.7 and 1.4 s: 16 of 48 takes failed (0, 5 and 11 of 16). Two mechanisms. The read lands in a later bar (a card's text, a mark at bar 17 or 18, an export at bar 26). Or the poll for exactly bar N steps over the bar and times out (`Expected: 18, Received: 24`). The Bossa mark test held to 1.4 s and failed 2 of 2 at 2 s: its bar is 1.7 s.
+- **Fix.** The page keeps the log. `recordBars(page)` starts a 20 ms reader in the page that writes down what the three cards say in each bar while the take plays. `barShown(page, N, timeout, { piano: [...] })` reads the log and asserts the texts. `clickAtBar(button, N)` has the page make a click itself in the first task that shows bar N, after a trial click from the test has made the checks a real click makes. The drum-statement test's export goes through `exportTakeOnClock`, which reads the bar inside the click; "is 25" became "is 25 or later".
+- **After.** Same delays: 48 of 48.
+- **Stricter, not only steadier.** With the cards drawn one bar late, the old replies and drum-returns specs passed (2 of 2): the read retried for ten seconds and found the text a bar later. The new ones fail naming the bar (3 of 3, the Bossa mark test among them).
+- **dev moved under the work.** The Musicality merge through 0.53.0 landed while I was verifying and rewrote much of the listening page. I stopped my run on the old base at 63 of 63, rebased (clean) and verified again on the merged code.
+- **Checked, on the merged dev.** The 16 tests three times in Chromium and WebKit, no retries: 94 of 96. WebKit 48 of 48. In Chromium two drum-returns takes stopped at the same instant with the app's own "Audio scheduling stopped: deadline". Docker's event log for that VM shows another session's sandbox container on the same two CPUs from 10:06:54 to 10:07:34, and the takes died at about 10:07:32. Those two tests then passed 10 of 10 on the other VM. On the final tree, once more in both engines: 32 of 32. Type check clean; build and Musicality unit tests 715 of 715.
+- **A stopped take now says so.** That failure reported only "Timeout 45000ms exceeded", and I had to read the page snapshot inside the container to learn the band had stopped. `barShown` now fails at once when the take has ended, with the page's status in the message ("Unable to play"). Shown with a 3 s block of the page: 8 s to fail, where it took 45.
+- **Left.** `musicality-waltz.spec.ts`, new in that merge, has the same shape twice (a mark that must land in a 1.25 s bar after a poll for bar 4; a cue read after waiting for bar 5). Its desk has no musician cards, so the log does not fit as it is, and the spec belongs to the session that is still working on the waltz. The terminal specs and the 128-bar AABA test read a passing status ("Letting the last chord ring", about 2.5 s long) from outside, and export once at "bar 49 or later" expecting the take still playing; margins of 2.5 s and more. Neither changed.
+- **The standard test VM is shared and has two CPUs.** A real-time take there can be stopped by another session's sandbox run. Docker's events (`docker --context colima-mankunku-tests events --since 30m --until 0s --filter type=container`) show who was running when.

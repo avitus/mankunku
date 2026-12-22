@@ -90,3 +90,17 @@ describe('unavailable and malformed evidence', () => {
 		expect(selectListeningReviewBar(0, { ...extent, lastBarIndex: -1 })).toBeNull();
 	});
 });
+
+it('does not grant review of the next 3/4 bar until both clocks have reached it', () => {
+ const take = snapshot({ durationBeats: 18, elapsedBeats: 12, audioTime: 15.999, barIndex: 4,
+  provenance: { engine:'fixed',totalBars:6,committedBars:6,committedThroughTick:3456 } });
+ take.params!.phrase.timeSignature = [3,4];
+ take.params!.style = 'swing';
+ expect(getListeningReviewExtent(take,6)?.lastBarIndex).toBe(3);
+ take.audioTime = 16;
+ expect(getListeningReviewExtent(take,6)?.lastBarIndex).toBe(4);
+ take.elapsedBeats = 11.999;
+ expect(getListeningReviewExtent(take,6)?.lastBarIndex).toBe(3);
+ take.params!.phrase.timeSignature = [6,8];
+ expect(getListeningReviewExtent(take,6)).toBeNull();
+});

@@ -1,11 +1,114 @@
+import type { WaltzVoicing } from '$lib/audio/backing-waltz-voicing';
+import type { WaltzComp } from '$lib/audio/backing-waltz-comping';
+import type { WaltzWalk } from '$lib/audio/backing-waltz-bass';
+import type { WaltzSpace } from '$lib/audio/backing-waltz-space';
+
 // Performed bar numbers are one-based, including the Blues head's four-bar intro.
 // Keep cues attached to the loaded recipe. A fresh arc can choose different notes.
 function cue(first: number, note: string, last = first) { return { first, last, note }; }
 export type ListeningCue = ReturnType<typeof cue>;
+
+/** Mark the opening pickup, sustained direction and turnarounds. These
+ * numbers follow the performed score, even with multiple solo choruses. */
+function walkingCues(bars: readonly import('./listening-tunes').ListeningTuneBar[],
+ walks: readonly (WaltzWalk | undefined)[]): ListeningCue[] {
+ const marks = new Map<number,string>();
+ /** 1 or -1 when a walk's three notes and its target all move the same way, else 0, as for a bar with no walk. */
+ const direction = (walk?: WaltzWalk): number => {
+  if (!walk) return 0;
+  const [a,b,c] = walk.notes;
+  const sign = Math.sign(b-a);
+  return Math.sign(c-b)===sign && Math.sign(walk.target-c)===sign ? sign : 0;
+ };
+ let firstInHead = true;
+ for (const {context,barNumber:n} of bars) {
+  if (context.isChorusFirstBar) firstInHead = true;
+  const walk = walks[n-1];
+  if (!walk) continue;
+  const dir = direction(walk);
+  if (context.isChorusFinalBar) {
+   marks.set(n,walk.enclosure ? 'Enclose' : walk.notes[2]<walk.target ? 'Step up' : 'Step down');
+   marks.set(n+1,'Bass lands');
+  } else if (dir && dir===direction(walks[n]) && !marks.has(n)) {
+   marks.set(n,dir>0 ? 'Bass climbs' : 'Bass descends');
+   marks.set(n+1,dir>0 ? 'Still rising' : 'Still falling');
+   marks.set(n+2,'Bass lands');
+  } else if (firstInHead && context.role==='head' && !marks.has(n)) {
+   marks.set(n,walk.notes[2]<walk.target ? 'Step up' : 'Step down');
+   marks.set(n+1,'Bass lands');
+  }
+  firstInHead = false;
+ }
+ return Array.from(marks,([n,note])=>cue(n,note));
+}
+
+/** S8 P31/P36. Only mark unambiguous full bars. Show the clearest line in
+ * each performed pass, so the return need not repeat the opening markers. */
+export function voicingCues(bars: readonly Pick<import('./listening-tunes').ListeningTuneBar,'context'|'barNumber'>[],
+ plan: readonly WaltzVoicing[][]): ListeningCue[] {
+ const markers:ListeningCue[]=[];
+ let best:ListeningCue[]=[], score=0;
+ for(const {context,barNumber} of bars){
+  const line:ListeningCue[]=[];
+  let direction=0, steps=0;
+  let prior:readonly number[]|undefined;
+  const start=barNumber-1;
+  const length=Math.min(5,context.barsInSection-context.barInSection);
+  for(let i=start;i<start+length;i++){
+   const spans=plan[i];
+   if(spans?.length!==1 || spans[0].start!==i*3 || spans[0].end!==(i+1)*3) break;
+   const notes=spans[0].notes;
+   const delta=prior ? notes[2]-prior[2] : 0;
+   if(Math.abs(delta)>2 || (direction && delta*direction<0)) break;
+   if(prior?.every((n,k)=>n===notes[k])) break;
+   if(delta){ direction=Math.sign(delta); steps++; }
+   line.push(cue(i+1,!prior ? 'Top note' : delta===0 ? 'Same top' : delta>0 ? 'Step up' : 'Step down'));
+   prior=notes;
+   if(line.length<3) continue;
+   const rank=line.length + (context.chorusIndex===0 && !steps ? 5 : steps);
+   if(rank>score){ score=rank; best=line.slice(); }
+  }
+  if(context.isChorusFinalBar){
+   markers.push(...best);
+   best=[]; score=0;
+  }
+ }
+ return markers;
+}
+
+/** S48 landmarks follow the performed form, including repeated sections. */
+export function waltzCues(bars: readonly import('./listening-tunes').ListeningTuneBar[], phrased: boolean,
+ space?: readonly (WaltzSpace | undefined)[], walks?: readonly (WaltzWalk | undefined)[],
+ comping?: readonly (WaltzComp | undefined)[]): ListeningCue[] {
+ if (comping) return bars.flatMap(({barNumber:n})=>{
+  const pattern=comping[n-1];
+  return pattern ? [cue(n,pattern==='late' ? 'Keys & of 2' : 'Keys &1, 3')] : [];
+ });
+ if (walks) return walkingCues(bars,walks);
+ const result:ListeningCue[]=[];
+ const labels={keys:'Keys answer',rim:'Rim answers',snare:'Snare replies',open:'Let it ring'};
+ for (const {context:c,barNumber:n} of bars) {
+  const choice=space?.[n-1];
+  if (space) {
+   // Keep the chart focused on this comparison. Busy bars are intentionally quiet.
+   if (choice && choice.silence.reason!=='busy-line') result.push(cue(n,labels[choice.turn]));
+   else if (space[n]?.turn==='snare') result.push(cue(n,'Keys lead'));
+   continue;
+  }
+  if (c.isFinalBar) result.push(cue(n,'Final bar'));
+  else if (c.isChorusFirstBar) {
+   const entry=c.role==='solo' ? 'Solo begins' : c.chorusIndex ? 'Head returns' : 'Opening head';
+   result.push(cue(n,phrased && c.role==='head' && c.chorusIndex ? 'Cymbal on one' : entry));
+  } else if (c.isSectionFinalBar && (c.barsInSection>=4 || c.isChorusFinalBar)) {
+   result.push(cue(n,!phrased ? 'End of phrase' : c.isChorusFinalBar || c.role==='solo' ? 'Snare on three' : 'Two rim taps'));
+  } else if (c.isSectionFirstBar && c.barsInSection>=4) result.push(cue(n,'New section'));
+ }
+ return result;
+}
 export const listeningGuides = {
  // The piano answers the sax in the bar after a phrase ends, and stays light under the one busy line.
  'keys-answer': [cue(39, 'Sax ends on A♭'), cue(40, 'Piano answers'), cue(53, 'Sax ends on A'), cue(54, 'Piano answers'), cue(61, 'Sax ends on D'), cue(62, 'Piano answers'),
-  cue(76, 'Sax run begins'), cue(77, 'One soft chord', 80), cue(81, 'Sax ends on E'), cue(82, 'Piano answers'), cue(88, 'Sax ends on C'), cue(89, 'Piano answers')],
+  cue(75, 'Hear the trio'), cue(76, 'Sax run begins'), cue(77, 'One soft chord', 80), cue(81, 'Sax ends on E'), cue(82, 'Piano answers'), cue(88, 'Sax ends on C'), cue(89, 'Piano answers')],
  // The graded section fills (`sectionMarks: 'graded'`), one guide per style. The fill grows with the change it leads into; a bar that already holds a bigger fill keeps it.
  'marks-swing': [cue(8, 'Two taps'), cue(16, 'Bigger fill'), cue(24, 'Bigger fill'), cue(32, 'Four taps'), cue(40, 'Two taps'), cue(48, 'Three taps'),
   cue(56, 'Three taps'), cue(64, 'Four taps'), cue(72, 'Bigger fill'), cue(80, 'Three taps'), cue(88, 'Bigger fill')],
@@ -19,7 +122,7 @@ export const listeningGuides = {
   cue(61, 'Sax stops', 63), cue(64, 'Two soft taps'), cue(72, 'Two soft taps'), cue(79, 'Sax drives'), cue(80, 'Half-bar fill'), cue(81, 'Crash'),
   cue(87, 'Harder still'), cue(88, 'Fill again'), cue(89, 'Crash'), cue(95, 'Sax winds down'), cue(96, 'Two soft taps'),
   cue(104, 'Two soft taps'), cue(112, 'Ride and kick'), cue(120, 'Two soft taps')],
- 'soloist-follow': [cue(25, 'Sax whispers'), cue(26, 'Band comes down', 36), cue(37, 'Sax climbs', 38), cue(39, 'Band lifts too', 48)],
+ 'soloist-follow': [cue(25, 'Sax whispers'), cue(26, 'Band comes down', 36), cue(37, 'Sax climbs', 38), cue(39, 'Band lifts too', 47), cue(48, 'Drum fill')],
  'four-note-exchange': [cue(2, 'Sax call'), cue(3, 'Piano answer'), cue(4, 'Sax repeats'), cue(5, 'Bass answer')],
  'fly-snare-variation': [cue(2, 'First breath'), cue(4, 'Second breath'), cue(6, 'Third breath'), cue(8, 'Last breath')],
  'rhythm-reply': [cue(2, 'Sax run'), cue(3, 'Run ends'), cue(4, 'One bar later')],

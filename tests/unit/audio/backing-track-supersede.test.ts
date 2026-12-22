@@ -283,10 +283,11 @@ describe('scheduleBackingTrack supersession', () => {
 		// eight voices, two timekeeping paths, and the independent count-off.
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');
-		expect(drumKitLoads).toBe(11);
+		// Eight voices, two timekeeping trims, waltz kick trim and count-off.
+		expect(drumKitLoads).toBe(12);
 
 		await mod.scheduleBackingTrack(PHRASE, OPTIONS, 480, false, () => true);
-		expect(drumKitLoads).toBe(11); // scheduling reused the kit, no second load
+		expect(drumKitLoads).toBe(12); // scheduling reused the kit, no second load
 	});
 
 	it('reports a voice playable only once its samples decoded, until disposal', async () => {
@@ -308,7 +309,7 @@ describe('scheduleBackingTrack supersession', () => {
 	it('reports no voice playable from a kit that decoded nothing', async () => {
 		const mod = await import('$lib/audio/backing-track');
 		await mod.loadBackingInstruments('piano');
-		expect(drumKitLoads).toBe(11);
+		expect(drumKitLoads).toBe(12);
 		expect(mod.canPlayDrum('crossstick')).toBe(false);
 	});
 

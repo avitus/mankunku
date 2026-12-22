@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { WHEN_THE_SAINTS } from '../fixtures/tunes/when-the-saints';
-import { setup, exportTake, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, assertDecisionClock } from './fixtures/musicality-listening';
+import { setup, exportTake, assertCommittedPrefix, assertNoMicrophone, sourceStarts, assertDecisionClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 for (const witness of [
 	{ tempo: 70, seed: 162, sourceBar: 16, replyBar: 17, sourceBeat: 66.5, drum: 'snare', velocity: 46 },
@@ -16,20 +16,20 @@ for (const witness of [
 		await page.getByTestId('listening-key').selectOption('D');
 		await page.getByTestId('listening-style').selectOption('ballad');
 		await page.getByTestId('listening-tempo').fill(String(witness.tempo));
+		await recordBars(page);
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
-		await expect.poll(() => soundingBar(page), { timeout: 75_000 }).toBe(witness.sourceBar);
+		const source = await barShown(page, witness.sourceBar, 75_000);
 		const before = await exportTake(page);
 		const label = `Answer the drum color from bar ${witness.sourceBar + 1} with a late pad`;
-		await expect(page.getByTestId('musician-piano')).not.toContainText(label);
-		await expect.poll(() => soundingBar(page), { timeout: 10_000 }).toBe(witness.replyBar);
-		await expect(page.getByTestId('musician-piano')).toContainText(label);
+		expect(source.piano).not.toContain(label);
+		await barShown(page, witness.replyBar, 10_000, { piano: [label] });
 		await expect.poll(async () => page.evaluate(tempo => {
 			const origin = Number(document.querySelector('[data-testid="listening-position"]')!.getAttribute('data-start-audio-time'));
 			const contexts = (window as unknown as { __listeningAudio: { contexts: BaseAudioContext[] } }).__listeningAudio.contexts;
 			return ((contexts.at(-1)?.currentTime ?? 0) - origin) * tempo / 60;
 		}, witness.tempo), { timeout: 6_000 }).toBeGreaterThan(witness.replyBar * 4 + 2.2);
-		await assertDecisionClock(page, undefined, witness.tempo);
+		await assertDecisionClock(page, witness.tempo);
 		const replied = await exportTake(page);
 		assertCommittedPrefix(before.playback, replied.playback);
 		const generated = replied.playback.generated!;

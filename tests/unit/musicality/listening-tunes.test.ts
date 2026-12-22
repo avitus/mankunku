@@ -12,7 +12,7 @@ describe('full-tune listening sessions', () => {
 		expect(PUBLIC_LISTENING_TUNES.map((tune) => tune.id).sort()).toEqual([MANKUNKU_BLUES.id, RHYTHM_CHANGES.id].sort());
 		expect(() => buildPublicListeningTuneSession({ tuneId: WHEN_THE_SAINTS.id })).toThrow(/unknown listening tune/i);
 		expect(LISTENING_TUNES.map((tune) => tune.id).sort()).toEqual([MANKUNKU_BLUES.id, WHEN_THE_SAINTS.id].sort());
-		expect(() => buildListeningTuneSession({ tuneId: AMAZING_GRACE.id })).toThrow(/4\/4/);
+		expect(buildListeningTuneSession({ tuneId: AMAZING_GRACE.id }).phrase.timeSignature).toEqual([3, 4]);
 	});
 
 	it('plays a finite head–solo–solo–head over the complete 16-bar Saints form', () => {

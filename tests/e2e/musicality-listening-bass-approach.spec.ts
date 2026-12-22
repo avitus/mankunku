@@ -7,7 +7,7 @@
  */
 import { test, expect } from './fixtures/test';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
-import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, assertDecisionClock } from './fixtures/musicality-listening';
+import { setup, exportTake, causalProvenance, assertCommittedPrefix, assertNoMicrophone, sourceStarts, assertDecisionClock, recordBars, barShown } from './fixtures/musicality-listening';
 
 // The played-piano-cell takes are in musicality-listening-solo-memory.spec.ts.
 for (const style of ['swing', 'straight']) {
@@ -18,12 +18,13 @@ for (const style of ['swing', 'straight']) {
 		await page.getByTestId('listening-key').selectOption('C');
 		await page.getByTestId('listening-style').selectOption(style);
 		await page.getByTestId('listening-tempo').fill('140');
+		await recordBars(page);
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
-		await expect.poll(() => soundingBar(page), { timeout: 55_000 }).toBe(26);
-		await assertDecisionClock(page, undefined, 140);
+		await barShown(page, 26, 55_000);
+		await assertDecisionClock(page, 140);
 		const current = await exportTake(page);
-		await expect.poll(() => soundingBar(page), { timeout: 5_000 }).toBe(27);
+		await barShown(page, 27, 5_000);
 		await page.getByTestId('listening-stop').click();
 		const stopped = await exportTake(page);
 		assertCommittedPrefix(current.playback, stopped.playback);

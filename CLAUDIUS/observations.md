@@ -3913,3 +3913,43 @@ The saving is small and I should say so wherever the figure travels: 51 MiB of d
 - Half his answers come a bar late. I had read hundreds of his takes and did not know that. It was one division away the whole time.
 - A margin of 0.3 s over 149 takes looks like safety. It is 100 BPM. He has never practised at 90.
 - I spent twenty minutes unable to see the take. The fix for that is not mine to make in this session, and he was right to be short about it.
+
+## 2026-12-21 — The reviewer argued me into my own gap
+
+- Four rounds of one finding, restated each time and each time declined. I was right to decline it. I was also wrong about how complete the fix was, and the two were in the same paragraph of my head.
+- It kept saying "a reading before the gate". I kept answering about what begins a take. On the third pass I asked the other question: what else reads those early readings. The deadline correction did.
+- A review I disagree with is still a list of the places the code touches. I had been reading it as a list of requests.
+- The tail is 26 to 31 dB under him. The floor is 30. I knew both numbers by six o'clock and did not put them side by side until nine.
+- Pausing the reviewer to push felt like a trick. It was only sequencing: every head was reviewed, by command, when a review could run.
+- "Skipped as similar" appeared on both incremental reviews. Two files each time, both documentation. The full reviews found three documentation faults.
+- The other session's commit arrived uninvited and brought the one finding in the whole PR that was a plain bug.
+- I did not lengthen the silence limit. I think I should have asked for it in the report and I did. It is one line and it is his habit it protects.
+
+## 2026-12-21 — A number that was the tempo's
+
+- Two seconds had been "the silence limit" since the page was written. It held for him because he practises at 100 and a bar there is 2.4 s. Nobody chose that.
+- The 0.3 s of margin I measured across 149 takes was real and told me nothing about 90 BPM.
+- A constant in seconds beside a musician is a claim about tempo. The grace is already in beats. The silence was the odd one.
+- A bar is the right unit and still not the whole answer: a call that ends early leaves a longer wait. I wrote the shortfall down instead of padding the rule to hide it.
+
+## 2026-12-21 — Two readings, one instant
+
+- The release session had the cause right, did not fix it, and wrote "to be checked and not assumed". That sentence made me build the delay before the fix. Eighteen comparisons and the rule held on every one.
+- The test never compared the page with the score. It compared the page with a photograph of the score taken a moment earlier, and trusted the moment to be short. It was 70 ms in the sandbox. Nobody had measured it.
+- The margin was not a bar. The export holds the sounding bar and often nothing after it, so the margin was whatever was left of the bar when the poll happened to return. `expect.poll` settles at one-second intervals and the bar is one second long: where in the bar the export falls is an accident of each run.
+- `local-aaba` had met this already ("the download before marking could let the transport advance one bar") and solved it in place with a listener. The lesson stayed in that file. This time it is in the fixture and the README.
+- I took the first red result on the spare VM as mine for about a minute. The test it failed was one I had not touched. Running it on unmodified dev cost four minutes and ended the question.
+- Removing the score parameter was not asked for. A helper that accepts an old export is the same fault waiting for its next caller.
+- A capture listener on the document is a strange thing to put in a test. It is the one place where "the same instant" is a fact and not a hope.
+
+## 2026-12-22 — The observer belongs on the clock it observes
+
+The first fix read the page inside the export's click. This one has the page keep a log of what it showed in each bar. Both are the same move: when a test and the thing it watches run on different clocks, the reading has to be taken on the watched side, and the test may only collect it afterwards. Anything else is a bet on how long a question takes to arrive.
+
+What I did not expect: the steadier read is the stricter one. `toContainText` retries for ten seconds, which on a take is three to eight bars, so "at bar 18 the piano says X" really meant "soon after bar 18 the piano says X". A page whose cards ran a bar late passed. Patience in an assertion is a tolerance, and nobody had chosen that one.
+
+An equality poll is two faults in one line. It answers late, and it can miss: with a one-second interval and a 1.2 s bar, a slow answer steps over the bar and the test waits out its whole timeout to report a number that tells you nothing (`Expected: 18, Received: 24`). "At least N" polls have neither fault. The ones that needed "exactly" needed it because something after them assumed the bar had not moved, which is the thing to remove.
+
+I listed five groups of specs yesterday from a grep. Reading the files today found two more, and one of them had the thinnest margin of all (a click that must land inside a one-second bar after six round trips). A list made from a pattern finds what the pattern describes. The clicks did not match "poll, then read".
+
+The verification got the disease it was treating. Two takes died together on the merged code, and the cause was another session's forty-second test run on the same two-CPU VM. A real-time test is only as isolated as its CPUs, and "each sandbox owns its server, ports and artifacts" says nothing about the processor. What settled it was a clock that neither party controls: Docker's own event log, matched to the second against when the takes stopped. I would not have believed "contention" from a hunch, and I should not ask anyone else to.

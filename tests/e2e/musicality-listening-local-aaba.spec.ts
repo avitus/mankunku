@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedTunes } from './fixtures/storage';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { LOCAL_LISTENING_AABA } from '../fixtures/musicality-local-aaba';
-import { assertTopNoteLines, setup, exportTake, readTakeDownload, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock } from './fixtures/musicality-listening';
+import { assertTopNoteLines, setup, exportTake, readTakeDownload, assertCommittedPrefix, assertNoMicrophone, soundingBar, sourceStarts, playToBar, assertDecisionClock, recordBars, barShown, clickAtBar } from './fixtures/musicality-listening';
 
 test('reviews a marked Bossa passage after stopping without changing the take or restarting audio', async ({ page }) => {
 	test.setTimeout(75_000);
@@ -10,6 +10,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	await page.getByTestId('listening-key').selectOption('F#');
 	await page.getByTestId('listening-style').selectOption('bossa-nova');
 	await page.getByTestId('listening-tempo').fill('140');
+	await recordBars(page);
 	requireRealtimeAudio(page);
 	await page.getByTestId('listening-play').click();
 	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
@@ -23,12 +24,12 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 			document.querySelector<HTMLButtonElement>('[data-testid="listening-export"]')!.click();
 		}, { once: true });
 	});
-	const atBar = page.locator('body:has([data-testid="listening-position"][data-bar-index="19"])');
-	const [download] = await Promise.all([
-		page.waitForEvent('download', { timeout: 45_000 }),
-		atBar.getByRole('button', { name: 'Mark this bar', exact: true }).click({ timeout: 45_000 })
-	]);
-	const atMark = await readTakeDownload(download);
+	// The page makes that click itself when it shows bar 19. A click sent from
+	// here on seeing bar 19 lands when its round trips are done: held 2 s
+	// behind, with a bar 1.7 s long at 140 BPM, it marked bar 20.
+	const download = page.waitForEvent('download', { timeout: 45_000 });
+	await clickAtBar(mark, 19);
+	const atMark = await readTakeDownload(await download);
 	expect(atMark.playback.barIndex).toBe(19);
 	const markedLines = atMark.decisions.find(card => card.instrument === 'piano')!.evidence.filter(line => /top-note target/.test(line));
 	expect(markedLines).toHaveLength(2);
@@ -81,7 +82,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	await expect(slider).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Bar 20 · Bossa top line', exact: true })).toHaveCount(0);
 	await expect.poll(() => soundingBar(page), { timeout: 5_000 }).toBeGreaterThanOrEqual(0);
-	await assertDecisionClock(page, undefined, 140);
+	await assertDecisionClock(page, 140);
 	await page.getByTestId('listening-stop').click();
 	await page.getByTestId('listening-tempo').fill('180');
 	await page.getByTestId('listening-tempo').press('Tab');
@@ -95,6 +96,7 @@ test('listens to an existing local AABA tune book chart with captured bridge evi
 	test.setTimeout(45_000);
 	await seedTunes(page, [LOCAL_LISTENING_AABA]);
 	await setup(page);
+	await recordBars(page);
 	const picker = page.getByTestId('listening-tune');
 	await expect(picker.locator(`option[value="${LOCAL_LISTENING_AABA.id}"]`))
 		.toHaveText(LOCAL_LISTENING_AABA.title, { timeout: 2000 });
@@ -130,10 +132,13 @@ test('listens to an existing local AABA tune book chart with captured bridge evi
 		edited.sections[2].harmony[0].chord.root = 'B';
 		localStorage.setItem('mankunku:user-tunes', JSON.stringify([edited]));
 	}, LOCAL_LISTENING_AABA);
-	await expect.poll(() => soundingBar(page), { timeout: 20_000, intervals: [25] }).toBe(16);
-	await assertDecisionClock(page);
+	// A bar lasts a second here, so the page marks bar 16 itself: the note is
+	// written first and the click is armed well ahead of the bar. Sent from the
+	// test 0.7 s after it saw bar 16, the click marked bar 17.
 	await page.getByLabel('Listening note', { exact: true }).fill('First bridge');
-	await page.getByRole('button', { name: 'Mark this bar', exact: true }).click();
+	await clickAtBar(page.getByRole('button', { name: 'Mark this bar', exact: true }), 16);
+	await barShown(page, 16, 20_000);
+	await assertDecisionClock(page);
 	await expect.poll(() => soundingBar(page), { timeout: 5000, intervals: [25] }).toBeGreaterThanOrEqual(18);
 	await page.getByTestId('listening-stop').click();
 	const stopped = await exportTake(page);
@@ -156,9 +161,10 @@ test('listens to an existing local AABA tune book chart with captured bridge evi
 });
 
 test('explains unavailable local arrangements without truncating or starting audio', async ({ page }) => {
-	const invalidMeter = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-waltz', title: 'Local waltz', timeSignature: [3, 4] };
+	const invalidMeter = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-odd', title: 'Odd meter', timeSignature: [5, 4] };
+	const mismatchedWaltz = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-waltz', title: 'Local waltz', timeSignature: [3, 4] };
 	const malformed = { ...LOCAL_LISTENING_AABA, id: 'e2e-listening-invalid', title: 'Local incomplete chart', sections: [] };
-	await seedTunes(page, [LOCAL_LISTENING_AABA, invalidMeter, malformed]);
+	await seedTunes(page, [LOCAL_LISTENING_AABA, invalidMeter, mismatchedWaltz, malformed]);
 	await setup(page);
 	const picker = page.getByTestId('listening-tune');
 	await picker.selectOption(LOCAL_LISTENING_AABA.id);
@@ -174,7 +180,7 @@ test('explains unavailable local arrangements without truncating or starting aud
 	await expect(page.getByTestId('listening-play')).toBeEnabled();
 	await solos.selectOption('2');
 	await expect(page.locator('.transport')).toContainText('128 bars');
-	for (const [id, reason] of [[invalidMeter.id, /4\/4/], [malformed.id, /chart|section|valid/i]] as const) {
+	for (const [id, reason] of [[invalidMeter.id, /4\/4/], [mismatchedWaltz.id, /harmony/i], [malformed.id, /chart|section|valid/i]] as const) {
 		await picker.selectOption(id);
 		await expect(page.getByTestId('listening-unavailable')).toContainText(reason);
 		await expect(page.getByTestId('listening-play')).toBeDisabled();

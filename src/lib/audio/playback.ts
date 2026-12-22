@@ -132,6 +132,9 @@ let callEnd: { tick: number; secondsPerTick: number } | null = null;
 /** Monotonically increasing ID for cancelling stale loadInstrument calls. */
 let currentLoadId = 0;
 let transportMelodyId = 0;
+// Only a synthetic transport take owns this insert. Ordinary practice and
+// recorded guides retain the calibrated Melody path.
+let releaseTransportFader: (() => void) | undefined;
 
 /** Web Audio nodes for jazz expression effects */
 let vibratoLfo: OscillatorNode | null = null;
@@ -254,6 +257,7 @@ function shapeVibrato(time: number, durationSeconds: number, releaseSeconds: num
  * Clean up jazz expression audio nodes.
  */
 function cleanupJazzExpression(): void {
+	releaseTransportFader?.();
 	if (vibratoLfo) {
 		vibratoLfo.stop();
 		vibratoLfo.disconnect();
@@ -503,7 +507,7 @@ function startNote(event: Omit<PlaybackEvent, 'time'> & { time: number }, stopId
 
 /** A written melody on a transport owned by another player. Stop only this part and its voices. */
 export function prepareTransportMelody(
-	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean, random = Math.random
+	Tone: ToneModule, phrase: Phrase, tempo: number, swing: number, isCurrent: () => boolean, random = Math.random, initialGain = 1
 ) {
 	const transport = Tone.getTransport();
 	const events = phraseToEvents(phrase, tempo, swing, transport.PPQ, {
@@ -513,8 +517,49 @@ export function prepareTransportMelody(
 	const takeId = ++transportMelodyId;
 	const voices: Array<() => void> = [];
 	let part: import('tone').Part<PlaybackEvent> | null = null;
+	let fader: GainNode | undefined;
+	let release: (() => void) | undefined;
 	return {
-		start() {
+		/**
+		 * Glide this take's sax fader to a linear gain between 0 and 3 with a 5 ms
+		 * time constant. Returns false, changing nothing, when no fader is
+		 * inserted, the take is no longer current, another voice has been loaded
+		 * since, or the gain is out of range.
+		 */
+		setSaxGain(gain: number): boolean {
+			if (!fader || !isCurrent() || voiceGeneration !== currentLoadId || !(gain >= 0 && gain <= 3)) return false;
+			fader.gain.cancelScheduledValues(0);
+			fader.gain.setTargetAtTime(gain, fader.context.currentTime, .005);
+			return true;
+		},
+		/**
+		 * Build the melody Part and start it at transport position 0, giving each
+		 * note a stop id unique to this take, with the transport's own swing set
+		 * to 0. Any earlier take's sax fader is removed first; for a saxophone
+		 * voice a gain node set to the initial gain is then inserted between the
+		 * warmth filter and the melody trim. Does nothing when the take is no
+		 * longer current or another voice has been loaded.
+		 */
+		start(): void {
+			if (!isCurrent() || voiceGeneration !== currentLoadId) return;
+			releaseTransportFader?.();
+			const filter = warmthFilter, trim = melodyTrim;
+			if (filter && trim && loadedInstrumentId?.endsWith('-sax')) {
+				const node = filter.context.createGain();
+				node.gain.value = initialGain >= 0 && initialGain <= 3 ? initialGain : 1;
+				filter.connect(node);
+				node.connect(trim);
+				filter.disconnect(trim);
+				fader = node;
+				release = releaseTransportFader = () => {
+					if (!fader) return;
+					filter.connect(trim);
+					filter.disconnect(node);
+					node.disconnect();
+					fader = undefined;
+					releaseTransportFader = undefined;
+				};
+			}
 			// The melody and backing each swing their own events.
 			transport.swing = 0;
 			part = new Tone.Part((time, event: PlaybackEvent) => {
@@ -525,10 +570,15 @@ export function prepareTransportMelody(
 			}, events);
 			part.start(0);
 		},
-		stop() {
+		/**
+		 * Dispose this take's melody Part, stop the voices it started and remove
+		 * its sax fader, reconnecting the warmth filter straight to the melody trim.
+		 */
+		stop(): void {
 			part?.dispose();
 			part = null;
 			for (const stop of voices.splice(0)) stop();
+			release?.();
 		}
 	};
 }

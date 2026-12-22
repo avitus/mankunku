@@ -36,7 +36,10 @@
   {#key data.user?.id}<SoloistExample />{/key}
  {:else}
   <div id={view} tabindex="-1">
-   {#key initialGuide}<ListeningStudio buildVersion={data.buildVersion} detailed={view === 'studio'} {initialGuide} />{/key}
+   {#key initialGuide ?? data.previewTune?.id}
+    <ListeningStudio buildVersion={data.buildVersion} detailed={view === 'studio'} {initialGuide}
+     previewOption={data.previewOption} previewTune={data.previewTune} />
+   {/key}
   </div>
  {/if}
  <nav class="view-links" aria-label="Musicality views">

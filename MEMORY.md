@@ -916,3 +916,35 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Left.** A band trace after the call is over still begins a take and its silence count (149 of 651 takes; least margin to the 2 s limit 0.3 s; under about 95 BPM a trace plus a bar-later answer would be lost). The tail is still in the recording, 26–31 dB under his notes, so the −30 dB floor keeps it in some takes; scoring frees it (`extras.test.ts`, four shapes).
 - **Access.** Firefox's store and the live database were both closed to the session; his Flag Scoring Error export gave the answer. A separate session was started to build read-only production access.
 - **Tests.** `capture-window.test.ts` (fixture `tests/fixtures/capture-windows/2026-12-22-pent-1-3-5-up.json`), `playback-call-end.test.ts` (Tone's real clock, both scheduling paths), `capture-timing.test.ts`, the saved-take e2e.
+
+## Ear Training: the silence that ends a take is a bar where a bar is longer (2026-12-21)
+
+- **Asked.** After the #334 release: lengthen the silence limit to a full bar where a bar is longer than two seconds? Andy: "Yes, a full bar".
+- **Rule.** `silenceLimitSeconds(barSeconds)` in listening-timer.ts: two seconds, or one bar. `startListeningTimer(firstTime, allowed, finish, { listenFrom, silenceSeconds })`; the ceiling is the line's time plus that silence.
+- **Why.** A band trace can begin a take before he does (149 of 651), and he rests a bar before about half his answers. Two seconds held at 100 BPM with 0.3 s to spare and not under about 95 BPM.
+- **Covers.** A bar-later answer after a call that runs to its bar line, at any tempo.
+- **Does not cover.** A call that ends a beat or more before its bar line, a trace at the first instant, and a bar-later answer: a tenth of a second or more late. He answers those on the next downbeat (119 of 126).
+- **Cost.** Under 120 BPM a take that is given up ends a bar after its last reading, or when its time runs out.
+- **Where.** Dev only until the next release.
+
+## Musicality listening: an export describes the instant of its click (2026-12-21 PST, CI failure dated 12-22 UTC)
+
+- **Failure.** Main pipeline 1630, job 6716, node 9 of 80, Chromium: `musicality-listening-lifecycle.spec.ts` "listens through a complete real tune", the arc compared with null on all three attempts. It held the deploy until the job was rerun.
+- **Cause.** `exportTake`, then `assertDecisionClock(page, export)`: the page was read after the download. A rolling take's export holds only committed bars, usually none past the sounding one. A bar later (240 BPM, one second) the export has no plan for the page's bar.
+- **To reproduce.** In the fixture's `setup`, wrap `page.waitForEvent` so a `download` resolves 0.8 s or more late. The old test fails with CI's message whenever the page's bar is not below the export's `committedBars`.
+- **Fix.** `exportTakeOnClock` (`tests/e2e/fixtures/musicality-listening.ts`): a document capture listener reads the position inside the export click's own task; it asserts the same sounding bar and a committed bar, then the old comparisons. `assertDecisionClock(page, tempo)` takes no score. `tests/e2e/README.md` has the rule.
+- **Evidence.** Slowed run: 3 of 6 failed before, 6 of 6 passed after. Lifecycle spec five times in Chromium and WebKit: 60 of 60 (standard VM). Eight other caller specs: 22 of 22. Cards made one bar late: red.
+- **Spare VM.** On `colima-mankunku-lick-library` Chromium's audio clock runs behind the wall clock beside a WebKit worker: "an early committed bar survives a bounded UI stall" fails there on unmodified dev (1 of 3; 5 of 5 in a full-file run) and passes on `mankunku-tests`.
+- **Left, then done 2026-12-22.** The other listening specs that waited for bar N and read as if still in it: see the next section.
+
+## Musicality listening: a bar is read by the page while it sounds (2026-12-22)
+
+- **Rule.** Where a listening spec needs exactly bar N, the page takes the reading. `recordBars(page)` before playback; `barShown(page, N, timeout, { piano: [...] })` for card text; `clickAtBar(button, N)` for a click that must land in bar N. All in `tests/e2e/fixtures/musicality-listening.ts`; `tests/e2e/README.md` states it. A wait for "bar N or later" stays a plain poll.
+- **Why.** `expect.poll(...).toBe(N)` answers up to a second into the bar and can step over a short bar; every read after it is another round trip. Held back 0.7 s and 1.4 s, 5 and 11 of 16 takes failed; with the log 48 of 48 pass at the same delays.
+- **To reproduce the old fault.** In the fixture, make `soundingBar` return late (`await` a timer after the read). No app change needed.
+- **Stricter too.** Cards drawn one bar late (`playbackDecisions` from `playbackBarIndex - 1` in `ListeningStudio.svelte`) passed the old replies and drum-returns specs, whose `toContainText` retried into the next bar. They fail the new ones.
+- **Specs changed.** `-replies`, `-drum-returns`, `-solo-memory`, `-bass-approach`, `-ballad-colors`, the lifecycle file's drum-statement test, `-local-aaba` (both marks).
+- **Checked.** On the merged dev (Musicality through 0.53.0), three times in Chromium and WebKit: 94 of 96; the two were takes stopped by a scheduling deadline while another session's sandbox ran on the same two-CPU VM, and passed 10 of 10 on the other VM. On the final tree, once more in both engines: 32 of 32.
+- **A take that has ended fails `barShown` at once**, with the page's status in the message ("Unable to play"). Before that it was a bare 45 s timeout.
+- **Shared VM.** `colima-mankunku-tests` has two CPUs and other sessions run sandboxes on it. Two takes dying at one instant with "Audio scheduling stopped: deadline" is contention: read `docker --context colima-mankunku-tests events --since 30m --until 0s --filter type=container` for who ran then.
+- **Left.** `tests/e2e/musicality-waltz.spec.ts` (new in the 0.53.0 merge) has the shape twice: line 52 polls for bar 4 and then clicks "Mark moment" (a 3/4 bar at 144 BPM is 1.25 s), line 186 waits for bar 5 and then reads `waltz-cue`. The compact desk has no musician cards, so `recordBars` needs a variant. Also the passing-status reads from outside: "Letting the last chord ring" (about 2.5 s) in the terminal specs and the 128-bar AABA test, and their export at "bar 49 or later" that expects the take still playing. Not changed.

@@ -39,6 +39,18 @@ export function createBackingBus(context: BaseAudioContext, destination: AudioNo
 	let convolver: ConvolverNode | undefined;
 	return {
 		bass, comp, drums, pans, room, output,
+		/** Insert a take-local band fader after compression, including room tails. */
+		attachMonitor(monitor: GainNode): () => void {
+			// Connect first so a rejected cross-context connection leaves the dry route intact.
+			monitor.connect(output);
+			compressor.connect(monitor);
+			compressor.disconnect(output);
+			return () => {
+				compressor.connect(output);
+				compressor.disconnect(monitor);
+				monitor.disconnect();
+			};
+		},
 		/** Connect post-pan sends when the impulse response becomes available. */
 		attachRoom(impulse: AudioBuffer) {
 			if (convolver) return;
