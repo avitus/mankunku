@@ -40,8 +40,8 @@ function take(over: Partial<TakeFinish> = {}): { t: SpiedTake; order: string[] }
 		analyse: step('analyse', async () => outcome),
 		save: step('save', async () => {}),
 		updateMetadata: step('updateMetadata', async () => {}),
-		onScore: step('onScore'),
-		onLive: step('onLive'),
+		onScore: step('onScore', () => true),
+		onLive: step('onLive', () => true),
 		persistScore: step('persistScore'),
 		timer: createScoreTimer(),
 		...over
@@ -138,6 +138,28 @@ describe('finishTake', () => {
 		expect(saved.backingBleedOnsets).toEqual([1.25]);
 		expect(saved.score).toBe(liveScore);
 		expect(saved.scoreSource).toBe('live');
+	});
+
+	it('a take gone stale by the time its score comes: the row and the record are still corrected, and the timing does not say a score was shown', async () => {
+		// CodeRabbit on PR #333. The page ignores a stale take's score on the
+		// screen, and the saved timing said "replay score after N ms" all the same.
+		const { t, order } = take({ onScore: vi.fn(() => false) });
+		await finishTake(t);
+		expect(t.onScore).toHaveBeenCalledWith(outcome);
+		expect(order).toEqual(['analyse', 'save', 'persistScore', 'updateMetadata']);
+		expect(t.onLive).not.toHaveBeenCalled();
+		const saved = t.updateMetadata.mock.calls[0][0] as RecordingMetadata;
+		expect(saved).toMatchObject({ score, scoreSource: 'replay' });
+		expect(saved.scoreTiming).toMatchObject({ shown: null, scoreShown: null });
+		expect(saved.scoreTiming?.analysisDone).not.toBeNull();
+	});
+
+	it('a stale take with no final score: the live score is not shown either, and the timing says so', async () => {
+		const { t } = take({ analyse: vi.fn(async () => null), onLive: vi.fn(() => false) });
+		await finishTake(t);
+		expect(t.onLive).toHaveBeenCalledTimes(1);
+		const saved = t.updateMetadata.mock.calls[0][0] as RecordingMetadata;
+		expect(saved.scoreTiming).toMatchObject({ shown: null, scoreShown: null });
 	});
 
 	it('a failure to persist the final score does not bring the live score back', async () => {

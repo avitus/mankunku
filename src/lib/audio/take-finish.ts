@@ -48,10 +48,13 @@ export interface TakeFinish {
 	analyse(audio: ScoringAudio): Promise<TakeOutcome | null>;
 	save(blob: Blob, scoringBlob: Blob | undefined, metadata: RecordingMetadata): Promise<void>;
 	updateMetadata(metadata: RecordingMetadata): Promise<void>;
-	/** The final score: session state and the screen. The page ignores a stale take here. */
-	onScore(outcome: TakeOutcome & { score: Score }): void;
-	/** No final score: show the live one. */
-	onLive(): void;
+	/**
+	 * The final score: session state and the screen. The page ignores a stale
+	 * take here, and says so: the answer is whether the score reached the screen.
+	 */
+	onScore(outcome: TakeOutcome & { score: Score }): boolean;
+	/** No final score: show the live one. The answer is whether it reached the screen. */
+	onLive(): boolean;
 	/** Correct the session row. Keyed by its id, so never ignored for a stale take. */
 	persistScore(score: Score): void;
 	timer: ScoreTimer;
@@ -61,11 +64,15 @@ export interface TakeFinish {
 export async function finishTake(take: TakeFinish): Promise<void> {
 	const { timer } = take;
 	let shown = false;
-	/** Show the live score, once, unless a final score is already up. */
+	/**
+	 * Show the live score, once, unless a final score is already up. The
+	 * timing records a score as shown only when the page says it showed one:
+	 * a take that had gone stale shows nothing.
+	 */
 	const showLive = () => {
 		if (shown) return;
 		shown = true;
-		take.onLive();
+		if (!take.onLive()) return;
 		timer.mark('scoreShown');
 		timer.set({ shown: 'live' });
 	};
@@ -97,11 +104,13 @@ export async function finishTake(take: TakeFinish): Promise<void> {
 		const outcome = await analysis;
 		if (outcome?.score) {
 			shown = true;
-			take.onScore({ ...outcome, score: outcome.score });
-			timer.mark('scoreShown');
-			timer.set({ shown: 'replay' });
-			// Past this point the score is on screen: a failure to persist it
-			// must not read as "no score" and bring the live one back.
+			if (take.onScore({ ...outcome, score: outcome.score })) {
+				timer.mark('scoreShown');
+				timer.set({ shown: 'replay' });
+			}
+			// Past this point the take has its final score, on screen unless
+			// the take had gone stale: a failure to persist it must not read
+			// as "no score" and bring the live one back.
 			try {
 				take.persistScore(outcome.score);
 				await saved;

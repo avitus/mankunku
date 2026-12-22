@@ -215,12 +215,28 @@ describe('an attack in the block that straddles the end', () => {
 describe('the reader\'s own bookkeeping', () => {
 	const { channel, sampleRate } = loadWavFixture('recordings/2026-12-12-up-to-the-seventh.wav');
 
+	/** The samples a reader has read once it has read every whole attack block of `held`. */
+	const wholeBlocks = (held: number): number => Math.floor(held / 128) * 128;
+
 	it('holds: nothing is read until it is told to', async () => {
 		const reader = await createReplayReader(sampleRate, {}, { hold: true });
-		reader.push(channel);
-		expect(reader.length).toBe(channel.length);
+		const half = channel.length >> 1;
+		reader.push(channel.subarray(0, half));
+		expect(reader.length).toBe(half);
+		// Held and not read: a reader that ignored `hold` would have read all of it.
+		expect(reader.consumed).toBe(0);
 		reader.read();
+		expect(reader.consumed).toBe(wholeBlocks(half));
+		// From here on each push is read as it comes.
+		reader.push(channel.subarray(half));
+		expect(reader.consumed).toBe(wholeBlocks(channel.length));
 		expect(reader.finish()).toEqual(replayWhole(channel, sampleRate));
+	});
+
+	it('does not hold unless asked to: samples are read as they are pushed', async () => {
+		const reader = await createReplayReader(sampleRate);
+		reader.push(channel.subarray(0, 30000));
+		expect(reader.consumed).toBe(wholeBlocks(30000));
 	});
 
 	it('matches a recording as far as both go, and not one that differs in a sample', async () => {

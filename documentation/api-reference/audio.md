@@ -935,6 +935,7 @@ The replay of a recording, taking its samples as they come (2026-12-21). `replay
 ```typescript
 interface ReplayReader {
   readonly length: number;                    // Samples held
+  readonly consumed: number;                  // Samples read so far, in whole 128-sample blocks: 0 while it only holds
   push(chunk: Float32Array): void;            // Append samples, and read as far as they allow unless the reader is holding
   read(): void;                               // Stop holding: read what is held, and each later push as it comes
   matches(recording: Float32Array): boolean;  // Whether what is held and `recording` are the same samples as far as both go
@@ -990,7 +991,7 @@ How the Ear Training page uses it:
 3. `finishRecording` calls `stopParts()`, runs the live pass, and hands the rest to `finishTake`, whose `analyse` calls `finish` with the capture's whole recording.
 4. `disposeArmedRecorder` calls `drop` for a window nobody entered (Stop, or leaving the page). A take that has ended is no longer the armed one and is still scored and saved after the page is left; the page calls `dispose` once those takes are through.
 
-`finish` takes the whole recording, handed over and not copied. When `mapped` is true the samples are the capture's own and the worker reads them through the decode table. When it is false they are samples the browser has already decoded from the saved WAV (a browser with no table), and the take was not streamed. The promise rejects when the worker fails, when it replies that it could not score the take, when its answer cannot be read, or when it does not answer within 30 seconds or the take's own length, whichever is longer. The live score then stands. A worker that dies fails the takes it held, and the next `begin` starts a new one. A worker that lets a take's deadline pass is closed in the same way: it handles its messages in order, so the takes waiting behind that one could not have been answered either. A finished take always reports: `dispose` closes the worker only after the last finished take has answered.
+`finish` takes the whole recording, handed over and not copied. When `mapped` is true the samples are the capture's own and the worker reads them through the decode table. When it is false they are samples the browser has already decoded from the saved WAV (a browser with no table), and the take was not streamed. The promise rejects when the worker fails, when it replies that it could not score the take, when its answer cannot be read, or when it does not answer within 30 seconds or the take's own length, whichever is longer. The live score then stands. A worker that dies fails the takes it held, and the next `begin` starts a new one. A worker that lets a take's deadline pass is closed in the same way: it handles its messages in order, so the takes waiting behind that one could not have been answered either. A take that was still being played when its worker was lost loses its stream and nothing else: at its end `finish` opens it afresh in a new worker, under a new number, and hands over the whole recording. A finished take always reports: `dispose` closes the worker only after the last finished take has answered.
 
 `TakeScoringContext` is what scoring needs as plain data that can cross to a worker: `{ phrase, tempo, swing, transportSeconds, schedule, metronomeEnabled, metronomeDenominator, instrumentId }`. `transportSeconds` is the raw transport stamp of the recording's first sample, before any trim. `schedule` is `BackingTrackSchedule.data` or `null`.
 
@@ -1056,6 +1057,8 @@ What happens to an Ear Training take after it ends, in an order that can be test
 3. Otherwise the save starts, beside the replay and not ahead of it, with `scoringAudio` set to `'microphone'` or `'unavailable'`.
 4. When the replay returns a score: `onScore` shows it (the page ignores a stale take here), then `persistScore` corrects the session row (keyed by its id, so never ignored for a stale take). After the save, `updateMetadata` writes the score, `scoreSource: 'replay'`, the notes, the bleed log, the bleed onsets and `scoreTiming`.
 5. When there is no score (no microphone audio, a replay that failed, or one that read nothing): `onLive`, then after the save `updateMetadata` writes the timing and, where the replay returned, its bleed onsets. Recordings that fail to stop also end in `onLive`.
+
+`onScore` and `onLive` answer whether the score reached the screen. The page answers `false` for a take that has gone stale, and `scoreTiming` then keeps `shown: null` and `scoreShown: null`: the stale take's row and record are still corrected, and its timing does not claim a score that nobody saw.
 
 Once a score is on screen, nothing that fails afterwards puts the live score back: a failed save or a failed correction is logged.
 

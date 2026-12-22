@@ -126,24 +126,32 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 				 * answered by then is taken for stalled and closed like one that
 				 * failed. It handles its messages in order, so every take waiting
 				 * behind this one fails with it, and the next take gets a new worker.
+				 *
+				 * If this take's own worker was lost while the take was being played
+				 * (an earlier take's failure closed it), the recording is still whole:
+				 * the take is opened afresh in a new worker, which reads all of it as
+				 * it reads a take that was never streamed.
 				 */
 				finish(samples, mapped, context) {
 					if (closed) return Promise.reject(new Error('This take has already ended.'));
-					if (worker !== owner) {
-						closed = true;
-						return Promise.reject(new Error('The take reader was lost during this take.'));
-					}
 					closed = true;
+					let reads = owner;
+					let id = take;
+					if (worker !== owner) {
+						reads = current();
+						id = nextTake++;
+						reads.postMessage({ type: 'begin', take: id, sampleRate, opts } satisfies TakeMessage);
+					}
 					return new Promise<TakeWorkerResult>((resolve, reject) => {
 						const seconds = samples.length / sampleRate;
 						const timeout = setTimeout(() => {
 							const reason = 'The take reader did not answer.';
-							lose(owner, reason);
+							lose(reads, reason);
 							// Only if the worker had been replaced already, which settles its takes.
-							settle(take)?.reject(new Error(reason));
+							settle(id)?.reject(new Error(reason));
 						}, Math.max(MIN_ANSWER_MS, seconds * 1000));
-						pending.set(take, { resolve, reject, timeout });
-						owner.postMessage({ type: 'finish', take, samples, mapped, context } satisfies TakeMessage, [samples.buffer]);
+						pending.set(id, { resolve, reject, timeout });
+						reads.postMessage({ type: 'finish', take: id, samples, mapped, context } satisfies TakeMessage, [samples.buffer]);
 					});
 				},
 				/** Tell the worker to forget a window nobody entered. Does nothing once the take has ended. */

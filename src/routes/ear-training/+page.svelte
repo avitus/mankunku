@@ -946,14 +946,17 @@
 				// the screen: an earlier-started replay finishing after the user
 				// has moved on would otherwise clobber the current take's score.
 				onScore: (outcome) => {
-					if (rescoreId !== latestRescoreId) return;
+					if (rescoreId !== latestRescoreId) return false;
 					session.bleedFilterLog = outcome.bleedLog;
 					session.recordedNotes = outcome.notes;
 					session.lastScore = outcome.score;
 					revealScore(outcome.score);
+					return true;
 				},
 				onLive: () => {
-					if (rescoreId === latestRescoreId && provisionalScore) revealScore(provisionalScore);
+					if (rescoreId !== latestRescoreId || !provisionalScore) return false;
+					revealScore(provisionalScore);
+					return true;
 				},
 				// Align the persisted session entry with the authoritative score so
 				// the progress page matches what the user just saw. Keyed by id,

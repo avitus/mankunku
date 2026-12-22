@@ -127,24 +127,73 @@ describe('createTakeReader', () => {
 	it('a worker that dies fails the takes it held, and the next take gets a new worker', async () => {
 		const { made, workers } = reader();
 		const waiting = made.begin(44100, {});
-		const open = made.begin(44100, {});
+		const dropped = made.begin(44100, {});
 		const lost = waiting.finish(new Float32Array(4), true, context);
 		workers[0].onerror!({ message: 'out of memory' });
 		await expect(lost).rejects.toThrow('out of memory');
 		expect(workers[0].terminated).toBe(true);
-		// The open take of the dead worker sends nothing more and cannot be scored.
+		// A window that was open in the dead worker sends it nothing more, and
+		// dropping it starts no worker.
 		const sent = workers[0].posted.length;
-		open.push(new Float32Array(4), 0);
-		open.enter();
-		open.drop();
+		dropped.push(new Float32Array(4), 0);
+		dropped.enter();
+		dropped.drop();
 		expect(workers[0].posted).toHaveLength(sent);
-		await expect(open.finish(new Float32Array(4), true, context)).rejects.toThrow('lost');
+		expect(workers).toHaveLength(1);
 		const next = made.begin(44100, {});
 		expect(workers).toHaveLength(2);
 		expect(workers[1].sent('table')).toHaveLength(1);
 		const scored = next.finish(new Float32Array(4), true, context);
 		workers[1].onmessage!({ data: { take: 3, result: result(0.7) } });
 		expect((await scored).outcome.score).toEqual({ overall: 0.7 });
+	});
+
+	it('a take that was still being played when its worker was lost is read whole by a new worker', async () => {
+		// CodeRabbit on PR #333: the page keeps the handle it was given when
+		// the capture was armed. When an earlier take's failure closed that
+		// handle's worker, the handle refused the take's whole recording at its
+		// end, and a take captured without a fault kept its live score.
+		const { made, workers } = reader();
+		const earlier = made.begin(44100, {}).finish(new Float32Array(4), true, context);
+		const playing = made.begin(48000, { votePhases: 5 });
+		workers[0].onerror!({ message: 'out of memory' });
+		await expect(earlier).rejects.toThrow('out of memory');
+		// Nothing more goes to the dead worker, and no worker is started for a
+		// take that may yet be dropped.
+		const sent = workers[0].posted.length;
+		playing.push(new Float32Array(4), 0);
+		playing.enter();
+		expect(workers[0].posted).toHaveLength(sent);
+		expect(workers).toHaveLength(1);
+
+		const samples = new Float32Array(4);
+		const scored = playing.finish(samples, true, context);
+		expect(workers).toHaveLength(2);
+		expect(workers[1].sent('table')).toHaveLength(1);
+		// Opened afresh under a new number, with what it was opened with, and
+		// handed the whole recording with no chunks before it.
+		expect(workers[1].sent('begin')).toEqual([{ type: 'begin', take: 3, sampleRate: 48000, opts: { votePhases: 5 } }]);
+		expect(workers[1].sent('chunk')).toEqual([]);
+		expect(workers[1].sent('finish')).toEqual([{ type: 'finish', take: 3, samples, mapped: true, context }]);
+		workers[1].onmessage!({ data: { take: 3, result: result(0.75) } });
+		expect((await scored).outcome.score).toEqual({ overall: 0.75 });
+		// It can end once.
+		await expect(playing.finish(new Float32Array(4), true, context)).rejects.toThrow('already ended');
+		// The take after it stays with the new worker.
+		made.begin(44100, {});
+		expect(workers).toHaveLength(2);
+	});
+
+	it('a take read by a new worker is under that worker\'s deadline', async () => {
+		vi.useFakeTimers();
+		const { made, workers } = reader();
+		const playing = made.begin(44100, {});
+		workers[0].onerror!({ message: 'out of memory' });
+		const outcomes: string[] = [];
+		playing.finish(new Float32Array(4), true, context).catch((e) => outcomes.push(e.message));
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(outcomes).toEqual(['The take reader did not answer.']);
+		expect(workers[1].terminated).toBe(true);
 	});
 
 	it('a worker that cannot make a reader even at a take\'s end is replaced, and the next take gets a new one', async () => {
@@ -158,11 +207,15 @@ describe('createTakeReader', () => {
 		workers[0].onmessage!({ data: { take: 1, error: 'TypeError: Failed to fetch dynamically imported module', unusable: true } });
 		await expect(failed).rejects.toThrow('Failed to fetch dynamically imported module');
 		expect(workers[0].terminated).toBe(true);
-		await expect(open.finish(new Float32Array(4), true, context)).rejects.toThrow('lost');
+		// The take that was open in it goes to the new worker at its end.
+		const late = open.finish(new Float32Array(4), true, context);
+		expect(workers).toHaveLength(2);
+		workers[1].onmessage!({ data: { take: 3, result: result(0.5) } });
+		expect((await late).outcome.score).toEqual({ overall: 0.5 });
 		const next = made.begin(44100, {});
 		expect(workers).toHaveLength(2);
 		const scored = next.finish(new Float32Array(4), true, context);
-		workers[1].onmessage!({ data: { take: 3, result: result(0.9) } });
+		workers[1].onmessage!({ data: { take: 4, result: result(0.9) } });
 		expect((await scored).outcome.score).toEqual({ overall: 0.9 });
 	});
 
@@ -226,14 +279,17 @@ describe('createTakeReader', () => {
 		await vi.advanceTimersByTimeAsync(30_000);
 		expect(outcomes).toEqual(['stalled: The take reader did not answer.', 'behind: The take reader did not answer.']);
 		expect(workers[0].terminated).toBe(true);
-		// A take that was open on the stalled worker cannot be scored by it.
-		await expect(open.finish(new Float32Array(4), true, context)).rejects.toThrow('lost');
+		// A take that was still open on the stalled worker is read by a new one.
+		const late = open.finish(new Float32Array(4), true, context);
+		expect(workers).toHaveLength(2);
+		workers[1].onmessage!({ data: { take: 4, result: result(0.6) } });
+		expect((await late).outcome.score).toEqual({ overall: 0.6 });
 
 		const next = made.begin(44100, {});
 		expect(workers).toHaveLength(2);
 		expect(workers[1].sent('table')).toHaveLength(1);
 		const scored = next.finish(new Float32Array(4), true, context);
-		workers[1].onmessage!({ data: { take: 4, result: result(0.8) } });
+		workers[1].onmessage!({ data: { take: 5, result: result(0.8) } });
 		expect((await scored).outcome.score).toEqual({ overall: 0.8 });
 		// Nothing is left waiting on a timer of the worker that was closed.
 		await vi.advanceTimersByTimeAsync(60_000);

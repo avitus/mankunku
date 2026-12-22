@@ -74,6 +74,11 @@ interface Pass {
 export interface ReplayReader {
 	/** Samples held. */
 	readonly length: number;
+	/**
+	 * Samples read so far, in whole attack blocks from the start: 0 for as long
+	 * as the reader only holds. A test reads it to tell holding from reading.
+	 */
+	readonly consumed: number;
 	/** Append samples, and read as far as they allow unless the reader is holding. */
 	push(chunk: Float32Array): void;
 	/** Stop holding: read what is held, and read each later push as it comes. */
@@ -209,6 +214,11 @@ export async function createReplayReader(
 		/** Samples held so far, read or not. */
 		get length() {
 			return length;
+		},
+
+		/** How far the attack pass has read, which every frame pass follows. */
+		get consumed() {
+			return onsetNext;
 		},
 
 		/** Store `chunk` after what is held, growing the buffer as needed, and read on unless holding. */

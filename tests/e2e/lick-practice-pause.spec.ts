@@ -62,11 +62,27 @@ test('Daily pauses on the second key, preserves the rehearsal pass and finishes 
 	// Span two timer ticks while the mic is released.
 	await page.waitForTimeout(2100);
 	await expect(clock).toHaveText(frozen);
+	// Every pass the play tab shows from here on, in order. Waiting for pass 2
+	// to be visible is not enough: a resume that went back to pass 1 reaches
+	// pass 2 as well, a few seconds later (CodeRabbit on PR #333).
+	await page.evaluate(() => {
+		const passes: string[] = [];
+		(window as unknown as { __resumedPasses: string[] }).__resumedPasses = passes;
+		new MutationObserver(() => {
+			const pass = document
+				.querySelector('.row.current[data-key="Bb"] .phase-tab[data-kind="play"]')
+				?.getAttribute('data-pass');
+			if (pass && passes[passes.length - 1] !== pass) passes.push(pass);
+		}).observe(document.body, { subtree: true, childList: true, attributes: true });
+	});
 	await page.getByRole('button', { name: 'Resume', exact: true }).click();
 	await expect(row.locator('.phase-tab[data-kind="play-in"]')).toBeVisible();
 	await expect(passTwo).toBeVisible();
 	expect(await tracks(page)).toEqual(['ended', 'live']);
 	await expect(row.locator('.phase-tab[data-pass="3"]')).toBeVisible({ timeout: 15_000 });
+	// The unfinished pass is the first one played again, and the one before it is not.
+	expect(await page.evaluate(() => (window as unknown as { __resumedPasses: string[] }).__resumedPasses))
+		.toEqual(['2', '3']);
 	await expect(clock).not.toHaveText(frozen);
 	await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 20_000 });
 	expect(await sessions(page)).toEqual([{ id: log[0].id, attempts: 2 }]);
