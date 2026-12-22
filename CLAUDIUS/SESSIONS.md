@@ -7297,3 +7297,9 @@ Andy: still losing the start of his playing in Ear Training; new since something
 - **Measured the old margin before trusting it.** 149 takes began on a band trace; the silence limit never had under 0.3 s to spare. Good enough to restore. Not good: that margin belongs to 100 BPM.
 - **Andy, mid-run.** Tired of the database being closed: start a session to fix that for good. Started. Then: wait for #333, push, open the next release, review, merge.
 - **#333 had merged while I was writing tests.**
+
+## 2026-12-21 — /diagnostics in written pitch
+
+- Andy: everything on /diagnostics is in concert key; show the instrument's. Only the key labels were already written.
+- `lib/diagnostics/written-take.ts`: one place for the key, note names, note numbers and backing chords of a take, on the instrument that played it. The JSON export stays in concert pitch; the corpus is written in it.
+- Spelling comes from the take's key, scale and chords. The page used to write every accidental as a flat.

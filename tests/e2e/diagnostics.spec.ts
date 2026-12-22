@@ -392,7 +392,10 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 			tx.objectStore('recordings').put({
 				sessionId: 'rhythm-feedback', timestamp: Date.now(),
 				bytes: Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer, type: 'audio/wav',
-				metadata: { phraseId: 'timing-fixture', phraseName: 'Timing test line', source: 'lick-practice', tempo: 120, key: 'C', swing: .5, score, detectedNotes: [], backingTrackLog: null, bleedFilterLog: null,
+				metadata: { phraseId: 'timing-fixture', phraseName: 'Timing test line', source: 'lick-practice', tempo: 120, key: 'C', swing: .5, score, detectedNotes: [{ midi: 60, cents: 0, onsetTime: 0, duration: 2, clarity: 1 }],
+					backingTrackLog: { timestamp: Date.now(), phraseId: 'timing-fixture', phraseName: 'Timing test line', key: 'C', tempo: 120, timeSignature: [4, 4],
+						segments: [{ chord: 'G7', startBeat: 1, durationBeats: 1, beats: [{ beat: 1, bassMidi: 43, compMidi: [53, 59], compVelocity: 0.5, drumParts: ['ride'], melodyMidi: 60 }] }] },
+					bleedFilterLog: null,
 					backingBleedOnsets: [0, .5], speakerReduction: { atOpen: true, atClose: false } }
 			});
 			await new Promise<void>((resolve, reject) => {
@@ -407,7 +410,9 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 	await expect(page.getByText(/Active at start · Off at end/)).toBeVisible();
 	const extras = diagnostics.getByRole('region', { name: 'Extra detections' });
 	await expect(extras).toContainText('1 counted · 0 ignored');
-	await expect(extras.getByText('A3')).toBeVisible();
+	// The tenor's written pitch throughout, a major ninth over the stored notes.
+	await expect(extras.getByText('B4')).toBeVisible();
+	await expect(diagnostics.getByText('D5', { exact: true })).toHaveCount(8);
 	await expect(extras.getByText('1.85s')).toBeVisible();
 	await expect(diagnostics).toContainText('Bias: +12ms');
 	await expect(diagnostics).toContainText('Spread: 30ms');
@@ -415,11 +420,20 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 	await expect(diagnostics.getByText('Offset', { exact: true })).toBeVisible();
 	await expect(diagnostics.getByText('+48ms', { exact: true })).toBeVisible();
 	await expect(diagnostics).not.toContainText('Steady pulse.');
+	await expect(page.getByRole('cell', { name: /^D5 \(74\)$/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: /D5 @ .*D5 @/ })).toBeVisible();
+	await expect(page.locator('svg text', { hasText: 'D5' })).toHaveCount(1);
+	await expect(page.getByRole('row', { name: 'Melody D5' })).toBeVisible();
+	await expect(page.getByRole('row', { name: 'Bass A3' })).toBeVisible();
+	await expect(page.getByRole('row', { name: 'Comp G4 C#5' })).toBeVisible();
+	await expect(page.getByText('A7', { exact: true })).toBeVisible();
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
 		page.getByRole('button', { name: 'Download diagnostics' }).click()
 	]);
 	const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
+	// The export keeps concert pitch: the corpus is written in it.
+	expect(exported.context.concertKey).toBe('C');
 	expect(exported.scoring.savedScore).toEqual(savedTake);
 	expect(exported.context.speakerReduction).toEqual({ atOpen: true, atClose: false });
 	expect(exported.context.backingTrackUsed).toBe(true);

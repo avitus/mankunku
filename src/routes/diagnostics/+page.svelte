@@ -7,8 +7,10 @@
 	import { getBackingTrackLog } from '$lib/audio/backing-track';
 	import { describeScoreTiming } from '$lib/audio/score-timing';
 	import type { BackingTrackLog } from '$lib/audio/backing-track';
-	import { midiToDisplayName } from '$lib/music/notation';
-	import { concertKeyToWritten } from '$lib/music/transposition';
+	import { writtenTake, type WrittenTake } from '$lib/diagnostics/written-take';
+	import { getBaseLickFromId, transposeLick } from '$lib/phrases/library-loader';
+	import { progress } from '$lib/state/progress.svelte';
+	import { SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
 	import { session } from '$lib/state/session.svelte';
 	import { getInstrument, getInstrumentId } from '$lib/state/settings.svelte';
 	import {
@@ -292,14 +294,35 @@
 		return `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} ms`;
 	}
 
-	/** A concert key as `instrument` reads it: the take's own where it stored one, else the selected one. */
-	function displayKey(concertKey: string | undefined, instrument = getInstrument()): string {
-		if (!concertKey) return '—';
-		try {
-			return concertKeyToWritten(concertKey as PitchClass, instrument);
-		} catch {
-			return concertKey;
-		}
+	/** The instrument a take was played on, or the selected one where it stored none. */
+	function takeInstrument(md: RecordingSummary['metadata']) {
+		return recordingInstrument(md, getInstrumentId())?.config ?? getInstrument();
+	}
+
+	/** An open recording's pitches as its instrument reads them. */
+	function writtenRecording(rec: RecordingSummary): WrittenTake {
+		const md = rec.metadata;
+		const lick = md ? getBaseLickFromId(md.phraseId) : null;
+		const scaleType = progress.sessions.find((s) => s.id === rec.sessionId)?.scaleType;
+		return writtenTake(
+			{
+				key: md?.key,
+				lick,
+				// Ear Training may move a lick by its mode, so its own chords could be
+				// the wrong frame there; the session's scale is the right one.
+				harmony:
+					lick && md?.source === 'lick-practice'
+						? transposeLick(lick, md.key as PitchClass).harmony
+						: null,
+				scaleId: scaleType && SCALE_TYPE_TO_SCALE_ID[scaleType]
+			},
+			takeInstrument(md)
+		);
+	}
+
+	/** A scheduled backing track's pitches as the selected instrument reads them. */
+	function writtenBacking(entry: BackingTrackLog): WrittenTake {
+		return writtenTake({ key: entry.key, lick: getBaseLickFromId(entry.phraseId) }, getInstrument());
 	}
 
 	// ── Chart ───────────────────────────────────────────────
@@ -477,7 +500,7 @@
 									{md?.phraseName ?? 'Untitled recording'}
 								</span>
 								<span class="text-xs text-[var(--color-accent)] font-mono">
-									{displayKey(md?.key, recordingInstrument(md, getInstrumentId())?.config)}
+									{writtenTake({ key: md?.key }, takeInstrument(md)).key ?? '—'}
 								</span>
 							</div>
 							<div class="mt-1 text-xs text-[var(--color-text-secondary)] flex flex-wrap gap-x-3 gap-y-0.5">
@@ -515,6 +538,7 @@
 
 					<!-- Expanded body -->
 					{#if isOpen}
+						{@const take = writtenRecording(rec)}
 						<div class="border-t border-[var(--color-bg-tertiary)] p-4 space-y-4">
 							<!-- Playback + actions -->
 							<div class="flex flex-wrap items-center gap-3">
@@ -591,8 +615,17 @@
 							{#if md?.score?.timing}
 								<section aria-label="Saved timing diagnostics" class="space-y-2">
 									<h3 class="text-sm font-semibold">Saved timing diagnostics</h3>
-									<p class="text-xs text-[var(--color-text-secondary)]">From the original score; note names are concert pitch. Offsets and bias are measured after the median correction; positive is late, negative is early. The correction includes reaction and detection delay, not just microphone latency.</p>
-									<NoteComparison noteResults={md.score.noteResults} timing={md.score.timing} diagnostic />
+									<p class="text-xs text-[var(--color-text-secondary)]">From the original score; note names are written pitch for the instrument. Offsets and bias are measured after the median correction; positive is late, negative is early. The correction includes reaction and detection delay, not just microphone latency.</p>
+									<NoteComparison
+										noteResults={md.score.noteResults}
+										timing={md.score.timing}
+										transpositionSemitones={take.transposition}
+										displayKey={take.key ?? undefined}
+										harmony={take.harmony}
+										displayMode={take.mode}
+										displayScaleId={take.scaleId}
+										diagnostic
+									/>
 								</section>
 							{/if}
 
@@ -650,7 +683,7 @@
 												font-size="9"
 												font-family="monospace"
 											>
-												{midiToDisplayName(m)}
+												{take.note(m)}
 											</text>
 										{/each}
 									</svg>
@@ -667,7 +700,7 @@
 												<thead>
 													<tr class="border-b border-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)]">
 														<th class="pb-1 pr-2 text-left">#</th>
-														<th class="pb-1 px-2 text-left">Midi</th>
+														<th class="pb-1 px-2 text-left">Note</th>
 														<th class="pb-1 px-2 text-right">Onset</th>
 														<th class="pb-1 px-2 text-right">Dur</th>
 														<th class="pb-1 px-2 text-right">Clarity</th>
@@ -678,8 +711,8 @@
 														<tr class="border-b border-[var(--color-bg-tertiary)]">
 															<td class="py-1 pr-2 text-[var(--color-text-secondary)]">{i + 1}</td>
 															<td class="py-1 px-2">
-																{midiToDisplayName(n.midi)}
-																<span class="text-[var(--color-text-secondary)]">({n.midi})</span>
+																{take.note(n.midi)}
+																<span class="text-[var(--color-text-secondary)]">({take.midi(n.midi)})</span>
 																{#if n.ghost}
 																	<span class="text-[var(--color-text-secondary)]" title="Recovered from low-clarity frames (a ghosted note)">ghost</span>
 																{/if}
@@ -797,10 +830,10 @@
 													<tr class="border-b border-[var(--color-bg-tertiary)] {row.matches ? '' : 'bg-[var(--color-warning)]/15'}">
 														<td class="py-1 pr-2 text-[var(--color-text-secondary)]">{i + 1}</td>
 														<td class="py-1 px-2">
-															{row.saved ? `${midiToDisplayName(row.saved.midi)} @ ${row.saved.onsetTime.toFixed(2)}s` : '—'}
+															{row.saved ? `${take.note(row.saved.midi)} @ ${row.saved.onsetTime.toFixed(2)}s` : '—'}
 														</td>
 														<td class="py-1 px-2">
-															{row.current ? `${midiToDisplayName(row.current.midi)} @ ${row.current.onsetTime.toFixed(2)}s` : '—'}
+															{row.current ? `${take.note(row.current.midi)} @ ${row.current.onsetTime.toFixed(2)}s` : '—'}
 														</td>
 													</tr>
 												{/each}
@@ -869,12 +902,12 @@
 									<div class="text-xs text-[var(--color-text-secondary)] mb-2">
 										{bt.timeSignature[0]}/{bt.timeSignature[1]} ·
 										{bt.tempo} BPM ·
-										{bt.segments.map((s) => s.chord).join(' | ')}
+										{bt.segments.map((s) => take.chord(s.chord)).join(' | ')}
 									</div>
 									{#each bt.segments as seg}
 										<div class="mb-2">
 											<div class="flex items-baseline gap-2">
-												<span class="text-sm font-semibold">{seg.chord}</span>
+												<span class="text-sm font-semibold">{take.chord(seg.chord)}</span>
 												<span class="text-[10px] text-[var(--color-text-secondary)]">
 													{seg.durationBeats} beats
 												</span>
@@ -894,7 +927,7 @@
 															<td class="py-0.5 pr-3 font-sans text-[var(--color-text-secondary)]">Melody</td>
 															{#each seg.beats as b}
 																<td class="py-0.5 px-1 text-center {b.melodyMidi !== null ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-secondary)]'}">
-																	{b.melodyMidi !== null ? midiToDisplayName(b.melodyMidi) : '\u2013'}
+																	{b.melodyMidi !== null ? take.note(b.melodyMidi, seg.chord) : '\u2013'}
 																</td>
 															{/each}
 														</tr>
@@ -902,7 +935,7 @@
 															<td class="py-0.5 pr-3 font-sans text-[var(--color-text-secondary)]">Bass</td>
 															{#each seg.beats as b}
 																<td class="py-0.5 px-1 text-center">
-																	{b.bassMidi >= 0 ? midiToDisplayName(b.bassMidi) : '\u2013'}
+																	{b.bassMidi >= 0 ? take.note(b.bassMidi, seg.chord) : '\u2013'}
 																</td>
 															{/each}
 														</tr>
@@ -911,7 +944,7 @@
 															{#each seg.beats as b}
 																<td class="py-0.5 px-1 text-center">
 																	{#if b.compMidi}
-																		{b.compMidi.map((m) => midiToDisplayName(m)).join(' ')}
+																		{b.compMidi.map((m) => take.note(m, seg.chord)).join(' ')}
 																	{:else}
 																		&ndash;
 																	{/if}
@@ -970,14 +1003,15 @@
 			</summary>
 			<div class="mt-3 space-y-3">
 				{#each btHistory as entry}
+					{@const take = writtenBacking(entry)}
 					<div class="text-xs border-t border-[var(--color-bg-tertiary)] pt-2">
 						<div class="flex justify-between">
 							<span class="font-semibold">{entry.phraseName}</span>
 							<span class="text-[var(--color-text-secondary)]">{formatTime(entry.timestamp)}</span>
 						</div>
 						<div class="text-[var(--color-text-secondary)]">
-							{displayKey(entry.key)} · {entry.tempo} BPM ·
-							{entry.segments.map((s) => s.chord).join(' | ')}
+							{take.key ?? '—'} · {entry.tempo} BPM ·
+							{entry.segments.map((s) => take.chord(s.chord)).join(' | ')}
 						</div>
 					</div>
 				{/each}
