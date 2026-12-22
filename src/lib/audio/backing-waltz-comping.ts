@@ -4,10 +4,10 @@ import { extractSoundingNotes } from '$lib/music/expression';
 import { fractionToFloat } from '$lib/music/intervals';
 import type { Phrase } from '$lib/types/music';
 import type { BackingInstrument } from '$lib/types/instruments';
-import type { GeneratedBacking } from './backing-generation';
+import type { CompEvent, GeneratedBacking } from './backing-generation';
 import { seedFrom } from './generation-rng';
 import { performanceBarContext } from './performance-form';
-import { planWaltzSpace } from './backing-waltz-space';
+import { planWaltzSpace, type WaltzSpace } from './backing-waltz-space';
 
 export type WaltzComp = 'late' | 'early';
 
@@ -21,7 +21,8 @@ export type WaltzComp = 'late' | 'early';
  * notes and no space plan, the next bar plans no snare reply, and more than
  * two bars remain before the section ends.
  */
-export function planWaltzComping(phrase: Phrase, seed: number, space = planWaltzSpace(phrase,seed)) {
+export function planWaltzComping(phrase: Phrase, seed: number,
+ space: readonly (WaltzSpace | undefined)[] = planWaltzSpace(phrase,seed)): (WaltzComp | undefined)[] {
  const form = phrase.performanceForm;
  const result: (WaltzComp | undefined)[] = Array(form?.totalBars ?? 0).fill(undefined);
  if (!form) return result;
@@ -67,7 +68,7 @@ export function planWaltzComping(phrase: Phrase, seed: number, space = planWaltz
  * when the bar has no comp event.
  */
 export function applyWaltzComping(events: GeneratedBacking, pattern: WaltzComp,
- clock: {ppq:number; tempo:number; swing:number; instrument:BackingInstrument}) {
+ clock: {ppq:number; tempo:number; swing:number; instrument:BackingInstrument}): void {
  const chord = events.compEvents[0];
  if (!chord) return;
  const {ppq,tempo,swing,instrument} = clock;
@@ -76,7 +77,7 @@ export function applyWaltzComping(events: GeneratedBacking, pattern: WaltzComp,
  const swung = Math.min(ppq-1,Math.round(Math.min(.75,Math.max(.5,swing))*ppq))/ppq;
  const pickup = (pattern==='late' ? 1 : 0) + swung;
  /** A copy of the bar's first chord `offset` beats later, `beats` beats long, with `accent` added to its velocity. */
- const attack = (offset:number, beats:number, accent:number) => {
+ const attack = (offset:number, beats:number, accent:number): CompEvent => {
   const absBeat = chord.absBeat+offset;
   return {...chord, notes:[...chord.notes], absBeat, time:Math.round(absBeat*ppq)+'i',
    duration:beats*seconds, velocity:chord.velocity+accent};

@@ -20,7 +20,7 @@ export interface WaltzVoicing {
  * seventh voices its third, that sixth or seventh and one colour tone; a
  * triad voices its own three tones.
  */
-function inversions({root,quality}: HarmonicSegment['chord']) {
+function inversions({root,quality}: HarmonicSegment['chord']): number[][] {
  const intervals=CHORD_DEFINITIONS[quality].intervals;
  const seventh=intervals.find(n=>n>=9);
  const third=intervals.includes(4) ? 4 : intervals[1];
@@ -52,7 +52,7 @@ interface Path {
  * each of the three voices moves, the top voice counted double, plus five per
  * semitone past three, less two for each note of `a` that `b` also holds.
  */
-function motion(a:number[],b:number[]){
+function motion(a:number[],b:number[]):number{
  let cost=0;
  for(let i=0;i<3;i++){
   const step=Math.abs(a[i]-b[i]);

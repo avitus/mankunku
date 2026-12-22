@@ -40,7 +40,7 @@ export function createBackingBus(context: BaseAudioContext, destination: AudioNo
 	return {
 		bass, comp, drums, pans, room, output,
 		/** Insert a take-local band fader after compression, including room tails. */
-		attachMonitor(monitor: GainNode) {
+		attachMonitor(monitor: GainNode): () => void {
 			// Connect first so a rejected cross-context connection leaves the dry route intact.
 			monitor.connect(output);
 			compressor.connect(monitor);

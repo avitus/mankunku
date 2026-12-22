@@ -1,8 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createGuideMonitor } from '$lib/musicality/guide-monitor';
+import { describe, expect, it, vi, type Mock, type MockedObject } from 'vitest';
+import { createGuideMonitor, type GuideMonitor } from '$lib/musicality/guide-monitor';
+
+/** What `fixture` returns: the stub audio context, the guide monitor built on it, and the band and sax gain params as mocks. */
+interface GuideMonitorFixture {
+ context: { currentTime: number; createGain: () => { connect: Mock; disconnect: Mock; gain: { cancelScheduledValues: Mock; setTargetAtTime: Mock } } };
+ monitor: GuideMonitor;
+ band: MockedObject<AudioParam>;
+ sax: MockedObject<AudioParam>;
+}
 
 /** A guide monitor over a stub audio context whose gain nodes record their scheduling calls, returned with the band and sax gain mocks for these tests' assertions. */
-function fixture() {
+function fixture(): GuideMonitorFixture {
  const context = {
   currentTime: 0,
   createGain: () => ({

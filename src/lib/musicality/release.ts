@@ -55,7 +55,7 @@ export type RollingWaltzMode = true | 'phrased' | 'dialogue' | 'walking' | 'comp
  * modes 'phrased', 'dialogue', 'walking', 'comping' and 'connected' each map
  * to their own preview release; every other take gets the current release.
  */
-export function listeningRelease(waltz?: RollingWaltzMode) {
+export function listeningRelease(waltz?: RollingWaltzMode): Readonly<MusicalityRelease> {
  if (waltz === 'connected') return WALTZ_CONNECTED;
  if (waltz === 'comping') return WALTZ_COMPING;
  if (waltz === 'walking') return WALTZ_WALKING;

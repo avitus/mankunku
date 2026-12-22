@@ -94,7 +94,7 @@ export function planWaltzSpace(phrase: Phrase, seed: number): readonly (WaltzSpa
 
 /** Shape a new, uncommitted bar after phrase planning, before written gates. */
 export function applyWaltzSpace(events:GeneratedBacking, plan:WaltzSpace,
- clock:{ppq:number;tempo:number;swing:number;instrument:BackingInstrument}) {
+ clock:{ppq:number;tempo:number;swing:number;instrument:BackingInstrument}): void {
  const {ppq,tempo,swing,instrument}=clock;
  const seconds=60/tempo;
  const start=plan.changes[0], end=start+plan.silence.beats;
@@ -110,7 +110,7 @@ export function applyWaltzSpace(events:GeneratedBacking, plan:WaltzSpace,
  if (plan.turn==='open') return;
  const late=Math.min(ppq-1,Math.round(Math.min(.75,Math.max(.5,swing))*ppq))/ppq;
  /** The tick time string for a position in quarter-note beats, rounded to a whole tick. */
- const tick=(beat:number)=>Math.round(beat*ppq)+'i';
+ const tick=(beat:number):string=>Math.round(beat*ppq)+'i';
  if (plan.silence.part==='drums') {
   const chord=keys[0];
   chord.duration=1.38*seconds;

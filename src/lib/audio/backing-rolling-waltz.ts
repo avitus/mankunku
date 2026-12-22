@@ -26,6 +26,21 @@ export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId
  readonly checkpoint: WaltzCheckpoint;
 }
 
+/** The frozen definition of one rolling jazz-waltz take, as `createRollingWaltz` returns it. */
+export interface WaltzDefinition {
+ readonly sessionId: string;
+ readonly fingerprint: string;
+ readonly style: 'swing';
+ readonly meter: '3/4';
+ readonly beatsPerBar: number;
+ readonly tempo: number;
+ readonly ppq: number;
+ readonly totalBars: number;
+ readonly sourceBars: number;
+ /** Generate one bar of the source form, with tick times counted from the start of the form. */
+ readonly render: (bar: number) => GeneratedBacking;
+}
+
 /**
  * Build the definition of one rolling jazz-waltz take from a 3/4 phrase that
  * carries a performance form. Checks the form, the clock and the harmony
@@ -35,7 +50,7 @@ export interface WaltzBar extends Pick<RollingBackingBar, 'version' | 'sessionId
  */
 export function createRollingWaltz(input: Phrase, options: {
  tempo: number; ppq: number; swing: number; instrument: BackingInstrument; seed: number; loopCount?: number; melodySwing?: number; phrasing?: boolean | 'dialogue' | 'walking' | 'comping' | 'connected';
-}) {
+}): WaltzDefinition {
  const {tempo, ppq, swing, instrument, seed, loopCount = 1, melodySwing = .5} = options;
  const phrase = structuredClone(input);
  const {timeSignature, harmony, performanceForm: form} = phrase;
@@ -77,7 +92,7 @@ export function createRollingWaltz(input: Phrase, options: {
   * layers then rewrite it; written rests, solo breaks and a written final
   * chord are applied last.
   */
- function render(bar: number) {
+ function render(bar: number): GeneratedBacking {
   let events: GeneratedBacking = {bassEvents:[],compEvents:[],drumEvents:[]};
   plan.append(bar, events);
   shape?.(bar,events);
@@ -97,7 +112,6 @@ export function createRollingWaltz(input: Phrase, options: {
  return Object.freeze({sessionId, fingerprint, style:'swing' as const, meter:'3/4' as const, beatsPerBar,
   tempo, ppq, totalBars, sourceBars, render});
 }
-export type WaltzDefinition = ReturnType<typeof createRollingWaltz>;
 
 // The basic trio has no carried releases or mutable phrase memory. Its entire
 // continuation is the next bar on this exact score, including the loop index.
@@ -113,7 +127,7 @@ export function advanceRollingWaltz(score: WaltzDefinition, previous?: WaltzChec
  const bar = previous ? previous.nextBar : 0;
  const ticks = beatsPerBar * ppq;
  /** The id of the checkpoint whose next bar is `next`: the session id, a colon and that bar number. */
- const id = (next: number) => sessionId + ':' + next;
+ const id = (next: number): string => sessionId + ':' + next;
  if (meter !== '3/4' || beatsPerBar !== 3 || !Number.isSafeInteger(bar) || bar >= score.totalBars ||
   (previous && (previous.version !== 1 || previous.meter !== meter || previous.sessionId !== sessionId ||
    previous.fingerprint !== fingerprint || bar < 1 || previous.committedThroughTick !== bar * ticks ||

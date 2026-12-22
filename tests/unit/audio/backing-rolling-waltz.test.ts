@@ -1,7 +1,7 @@
 import { buildPerformanceForm } from '$lib/audio/performance-form';
 import { expect, it } from 'vitest';
 import { createRollingWaltz, advanceRollingWaltz, type WaltzBar, type WaltzCheckpoint } from '$lib/audio/backing-rolling-waltz';
-import { createRollingBackingRenderer } from '$lib/audio/backing-rolling-renderer';
+import { createRollingBackingRenderer, type RollingBackingRenderer } from '$lib/audio/backing-rolling-renderer';
 import { createRollingSession } from '$lib/audio/backing-rolling-session';
 import { aggregateRollingBacking } from '$lib/audio/backing-rolling-take';
 import { preparePhraseArrangement } from '$lib/audio/written-harmony';
@@ -22,7 +22,7 @@ const opts = { tempo:96, ppq:192, swing:.62, instrument:'piano' as const, seed:0
  * update interval, and scheduling, playing and arming do nothing.
  * `clock(time)` sets the audio time the renderer reads.
  */
-function harness(score: ReturnType<typeof createRollingWaltz>) {
+function harness(score: ReturnType<typeof createRollingWaltz>): { renderer: RollingBackingRenderer<WaltzBar>; clock: (time: number) => void } {
  let now = 0;
  const renderer = createRollingBackingRenderer<WaltzBar>({ ...score, startAudioTime:1 }, {
   audioNow:()=>now, lookAhead:()=>.1, updateInterval:()=>.025, isCurrent:()=>true,

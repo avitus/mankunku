@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi, type Mock } from 'vitest';
+import type { Tune } from '$lib/types/tune';
 import { load } from '../../../src/routes/musicality/+page.server';
 import { AMAZING_GRACE } from '../../fixtures/tunes/amazing-grace';
 
@@ -7,7 +8,7 @@ afterEach(() => { vi.unstubAllEnvs(); });
 
 const preview = { ...AMAZING_GRACE, id: 'private-waltz', source: 'imported-pdf' };
 /** Run the page's server load for one address and return its preview tune, its preview option and the `setHeaders` spy. */
-function request(address: string) {
+function request(address: string): { tune: Tune | undefined; option: { id: string; title: string } | undefined; setHeaders: Mock } {
  const setHeaders = vi.fn();
  const result = load({ url: new URL(address), setHeaders } as unknown as Parameters<typeof load>[0]);
  return { tune: result.previewTune, option: result.previewOption, setHeaders };

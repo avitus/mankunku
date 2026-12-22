@@ -13,7 +13,7 @@ import type { RollingSessionSnapshot, RollingSessionOptions } from '$lib/audio/b
 import { quarterBeatsPerBar } from '$lib/tunes/meter';
 import { fractionToFloat } from '$lib/music/intervals';
 import { listeningRelease, type MusicalityRelease } from './release';
-import { createSignalMonitor, type BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
+import { createSignalMonitor, type BackingSignalMonitor, type BackingSignalSnapshot } from '$lib/audio/backing-signal-monitor';
 
 export interface ListeningTakeExtent {
 	readonly totalBars: number;
@@ -195,7 +195,7 @@ export function createListeningPlayer(
 				 * complete. A failure releases the take and publishes the error with
 				 * the last evidence.
 				 */
-				const update = () => {
+				const update = (): void => {
 					if (!isCurrent() || state.status !== 'playing') return;
 					try {
 					const progress = prepared.progress?.();
@@ -292,7 +292,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		 * and the take's sax gain. Resolves to undefined when the take has no
 		 * synthetic sax or is no longer current; throws when the voice cannot load.
 		 */
-		const prepareSax = async (swing: number) => {
+		const prepareSax = async (swing: number): Promise<{ setSaxGain(gain: number): boolean; start(): void; stop(): void } | undefined> => {
 			if (!params.syntheticSax) return;
 			const voice = params.syntheticSax === true ? 'tenor-sax' : params.syntheticSax;
 			const sax = await import('$lib/audio/playback');
@@ -308,17 +308,17 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 		 * the melody bus. Returns `read()` for the current peak levels and
 		 * `dispose()` to remove the taps.
 		 */
-		function monitorOutput() {
+		function monitorOutput(): BackingSignalMonitor {
 			const band = backing.createBackingSignalMonitor();
 			const sax = params.syntheticSax ? createSignalMonitor({sax:audio.getMelodyGain()}, current) : null;
 			return {
 				/** The band's peak levels, with the sax level added when the take has a sax tap; null with neither a band reading nor a sax tap. */
-				read() {
+				read(): BackingSignalSnapshot | null {
 					const output = band?.read() ?? null;
 					return sax ? { ...(output ?? {bass:null,comp:null,drums:null}), sax:sax.read()?.sax } : output;
 				},
 				/** Remove the sax and band taps. */
-				dispose() { sax?.dispose(); band?.dispose(); }
+				dispose(): void { sax?.dispose(); band?.dispose(); }
 			};
 		}
 		if (fixedWaltz) {
@@ -338,35 +338,35 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			if (!generated) return null;
 			const schedule = backing.getActiveSchedule();
 			/** Whether the schedule this take installed is still the backing track's active schedule. */
-			const owns = () => schedule !== null && backing.getActiveSchedule() === schedule;
+			const owns = (): boolean => schedule !== null && backing.getActiveSchedule() === schedule;
 			const signal = monitorOutput();
 			const startAudioTime = Tone.now() + 0.15;
 			/** Throw unless this take is current, still owns the backing schedule and the audio context is running. */
-			function checkOutput() {
+			function checkOutput(): void {
 				if (!current() || !owns()) throw new Error('This listening take no longer owns the audio output.');
 				if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.');
 			}
 			return {
 				generated, ppq: transport.PPQ, startAudioTime,
 				/** The audio context's current time in seconds. Throws when the take has lost the output or the context is not running. */
-				audioNow() { checkOutput(); return context.currentTime; },
+				audioNow(): number { checkOutput(); return context.currentTime; },
 				/**
 				 * Apply the take's mix without persisting it, start the melody if there
 				 * is one, and start the transport at the take's start time. Throws when
 				 * the take has lost the output or the context is not running.
 				 */
-				start() {
+				start(): void {
 					checkOutput();
 					backing.setBackingMix(params.mix, { persist: false });
 					melody?.start();
 					transport.start(startAudioTime);
 				},
 				/** Pass a sax gain to the melody. False when the take no longer owns the schedule, has no melody, or the melody refuses the gain. */
-				setSaxGain(gain) { return owns() && !!melody?.setSaxGain(gain); },
+				setSaxGain(gain: number): boolean { return owns() && !!melody?.setSaxGain(gain); },
 				/** The current output peak levels, or null once the take no longer owns the schedule. */
-				readOutputSignal() { return owns() ? signal?.read() ?? null : null; },
+				readOutputSignal(): BackingSignalSnapshot | null { return owns() ? signal?.read() ?? null : null; },
 				/** Apply a backing mix without persisting it. False when the take is no longer current or no longer owns the schedule. */
-				setMix(mix) {
+				setMix(mix: BackingMixLevels): boolean {
 					if (!current() || !owns()) return false;
 					backing.setBackingMix(mix, { persist: false });
 					return true;
@@ -376,7 +376,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				 * schedule, also stop the transport, dispose the backing Parts and restore
 				 * the mix that was set before the take.
 				 */
-				stop() {
+				stop(): void {
 					melody?.stop();
 					signal?.dispose();
 					if (!owns()) return;
@@ -474,9 +474,11 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 			const signal = monitorOutput();
 			return { generated, recording: exchange?.recording, ppq: definition.ppq, startAudioTime: playback.startAudioTime,
 				/** Pass a sax gain to the take's melody source. False when the take no longer owns the output, or that source has no gain control or refuses the gain. */
-				setSaxGain(gain) { return playback.ownsOutput() && !!melody?.setSaxGain?.(gain); },
-				readOutputSignal() { return current() && playback.ownsOutput() ? signal?.read() ?? null : null; },
-				audioNow() { if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.'); return context.currentTime; },
+				setSaxGain(gain: number): boolean { return playback.ownsOutput() && !!melody?.setSaxGain?.(gain); },
+				/** The current output peak levels, or null once the take is no longer current or no longer owns the output. */
+				readOutputSignal(): BackingSignalSnapshot | null { return current() && playback.ownsOutput() ? signal?.read() ?? null : null; },
+				/** The audio context's current time in seconds. Throws when the context is not running. */
+				audioNow(): number { if (context.state !== 'running') throw new Error('Audio context is suspended. Start a new take.'); return context.currentTime; },
 				/**
 				 * Apply the take's mix and volume, then start the rolling session, the
 				 * motif exchange, the melody and the transport at the playback's start
@@ -484,7 +486,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				 * pumps the session. Throws when the take has lost the output or the
 				 * session does not start.
 				 */
-				start() {
+				start(): void {
 					if (!current() || !playback.ownsOutput()) throw new Error('This listening take no longer owns the audio output.');
 					backing.setBackingMix(params.mix, { persist: false }); backing.setBackingTrackVolume(params.volume);
 					session.start();
@@ -510,7 +512,7 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				 * and a frozen provenance record with the bars committed, the session
 				 * status and every dispatch.
 				 */
-				progress() {
+				progress(): { generated: GeneratedBacking; provenance: CausalListeningProvenance; error: string | null } {
 					const snapshot = playback.snapshot();
 					if (committedBars !== snapshot.nextBar) { generated = aggregateRollingBacking(snapshot); committedBars = snapshot.nextBar; }
 					const state = session.snapshot();
@@ -530,21 +532,22 @@ const browserListeningRuntime: ListeningPlayerRuntime = {
 				 * times at which the first solo pass begins and the last one ends.
 				 * False without a monitor, a solo pass or ownership of the output.
 				 */
-				setGuideMix(mix) {
+				setGuideMix(mix: GuideMix): boolean {
 					if (!monitor || !current() || !playback.ownsOutput() || !soloPasses.length) return false;
 					/** The audio-clock time at which a bar begins, counting four quarter-note beats to the bar. */
-					const barTime = (bar: number) => playback.startAudioTime + bar * 240 / params.tempo;
+					const barTime = (bar: number): number => playback.startAudioTime + bar * 240 / params.tempo;
 					monitor.select(mix, barTime(soloPasses[0].startBar), barTime(soloPasses.at(-1)!.endBarExclusive));
 					return true;
 				},
-				setMix(mix) { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
+				/** Apply a backing mix without persisting it. False when the take is no longer current or no longer owns the output. */
+				setMix(mix: BackingMixLevels): boolean { if (!current() || !playback.ownsOutput()) return false; backing.setBackingMix(mix, { persist: false }); return true; },
 				/**
 				 * Stop the motif exchange and the melody, disconnect the sax monitor
 				 * path, remove the signal taps, clear the timer and stop the session.
 				 * If the take still owned the output, also stop the transport and
 				 * restore the mix that was set before the take.
 				 */
-				stop() {
+				stop(): void {
 					exchange?.stop();
 					monitor?.sax.disconnect();
 					melody?.stop();

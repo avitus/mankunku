@@ -19,11 +19,11 @@ import { pitchClassToNumber } from './voicings';
  * pair with the lowest total interval cost, where a last note equal to the
  * target costs six more.
  */
-function bassPath(root: number, intervals: number[], target: number, walk: boolean) {
+function bassPath(root: number, intervals: number[], target: number, walk: boolean): { middle: number; last: number } {
  const tones = intervals.filter(i => i >= 2 && i <= 10).flatMap(i => [root+i,root+i-12])
   .filter(n => n >= 30 && n <= 52);
  /** The distance between two notes in semitones, with each semitone past five counted three times. */
- const cost = (a:number,b:number) => Math.abs(a-b) + Math.max(0,Math.abs(a-b)-5)*2;
+ const cost = (a:number,b:number): number => Math.abs(a-b) + Math.max(0,Math.abs(a-b)-5)*2;
  let best = Infinity, middle = root, last = root;
  for (const a of walk ? tones : [root]) for (const b of tones) {
   if ((a-b)%12 === 0) continue;
@@ -34,12 +34,15 @@ function bassPath(root: number, intervals: number[], target: number, walk: boole
 }
 
 /** Optional second keyboard attack in an unsplit solo bar, outside cadences. */
-export function soloKeyPickup(ctx: PerformanceBarContext) {
+export function soloKeyPickup(ctx: PerformanceBarContext): boolean {
  return ctx.isSectionFirstBar || !ctx.phrase4.isFinalBar;
 }
 
+/** One bar's phrasing decisions, as `waltzFeel` returns them: a section setup, the phrase's seeded shape and swell, and whether the bass walks. */
+export interface WaltzFeel { setup: boolean; shape: number; swell: number; walk: boolean }
+
 /** Both bass versions must open into three quarters at exactly the same places. */
-export function waltzFeel(ctx: PerformanceBarContext, seed: number) {
+export function waltzFeel(ctx: PerformanceBarContext, seed: number): WaltzFeel {
   const {phrase4,phrase8,isSectionFinalBar,isChorusFinalBar,isFinalBar}=ctx;
   const solo=ctx.role==='solo';
   const setup=isSectionFinalBar && !isFinalBar && (ctx.barsInSection>=4 || isChorusFinalBar);
@@ -62,7 +65,7 @@ export function waltzFeel(ctx: PerformanceBarContext, seed: number) {
  * head chorus begins.
  */
 export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSegment[],
- options: { tempo:number; ppq:number; swing:number; instrument:BackingInstrument; seed:number }) {
+ options: { tempo:number; ppq:number; swing:number; instrument:BackingInstrument; seed:number }): (bar:number, events:GeneratedBacking) => void {
  const {tempo,ppq,swing,instrument,seed}=options;
  const spans=harmony.map(h=>({chord:h.chord,start:fractionToFloat(h.startOffset)*4,
   end:(fractionToFloat(h.startOffset)+fractionToFloat(h.duration))*4}));
@@ -119,7 +122,7 @@ export function prepareWaltzPhrasing(form: PerformanceForm, harmony: HarmonicSeg
    if (isSectionFirstBar && hit.absBeat===start) hit.velocity*=1.15;
   }
   /** Add a drum stroke `offset` beats into the bar. A crash is filed as an accent, a snare or cross-stick as commentary. */
-  const add=(offset:number,drum:'snare'|'crossstick'|'crash',velocity:number)=>{
+  const add=(offset:number,drum:'snare'|'crossstick'|'crash',velocity:number):void=>{
    const absBeat=start+offset;
    kit.push({absBeat,time:Math.round(absBeat*ppq)+'i',drum,velocity,role:drum==='crash'?'accent':'commentary'});
   };

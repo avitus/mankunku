@@ -28,9 +28,16 @@ export function prepareBasicMeterArrangement(harmony: HarmonicSegment[], style: 
  return out;
 }
 
+/** A planned basic-meter form, as `prepareBasicMeterBars` returns it: its bar count and the function that writes one bar. */
+export interface BasicMeterBars {
+ bars: number;
+ /** Append one bar's bass, comp and drum events to `out`. */
+ append: (bar: number, out: GeneratedBacking) => void;
+}
+
 /** Plan only score spans and their voice-led shells. Each bar owns its RNG and attacks. */
 export function prepareBasicMeterBars(harmony: HarmonicSegment[], style: StyleDefinition,
- params: BackingGenerationParams, instrument: BackingInstrument, denominator: number, seed: number) {
+ params: BackingGenerationParams, instrument: BackingInstrument, denominator: number, seed: number): BasicMeterBars {
  const groups = basicMeterGroups(params.beatsPerBar, denominator);
  const barBeats = params.beatsPerBar * 4 / denominator, unit = 4 / denominator;
  if (!(Number.isFinite(params.tempo) && params.tempo > 0 && Number.isSafeInteger(params.ppq) && params.ppq > 0)) throw new Error('Invalid backing clock');
@@ -49,7 +56,7 @@ export function prepareBasicMeterBars(harmony: HarmonicSegment[], style: StyleDe
   * time before the next attack, the chord's end or the bar's end. The drums
   * keep a ride or hi-hat pulse over kick and foot or cross-stick support.
   */
- function append(bar: number, out: GeneratedBacking) {
+ function append(bar: number, out: GeneratedBacking): void {
   const start=bar*barBeats, stop=Math.min(end,start+barBeats);
   const rng=createRng(seedFrom(params.phraseId,seed,bar,'basic-meter'));
   const changes=spans.filter(s=>s.start>=start&&s.start<stop).map(s=>s.start-start);

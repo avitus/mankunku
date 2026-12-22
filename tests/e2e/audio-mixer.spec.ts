@@ -204,7 +204,7 @@ test('4/4 export sounds the bass and complete piano chord between contiguous MID
   const lib=await import(URL.createObjectURL(new Blob([source],{type:'text/javascript'})));
   const decoder=new OfflineAudioContext(1,1,44100);
   /** Render two seconds holding one bass note (MIDI 40) and one five-note piano chord at the given velocities, and return channel 0 of the decoded WAV. */
-  const render=async (bass:number,piano:number)=>{
+  const render=async (bass:number,piano:number):Promise<Float32Array<ArrayBuffer>>=>{
    const events={
     bassEvents:[{time:'0i',absBeat:0,midi:40,velocity:bass,duration:.4}],
     compEvents:[{time:'384i',absBeat:2,notes:[53,60,63,68,73],velocity:piano,duration:.4}],

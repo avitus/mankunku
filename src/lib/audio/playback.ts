@@ -526,7 +526,7 @@ export function prepareTransportMelody(
 		 * inserted, the take is no longer current, another voice has been loaded
 		 * since, or the gain is out of range.
 		 */
-		setSaxGain(gain: number) {
+		setSaxGain(gain: number): boolean {
 			if (!fader || !isCurrent() || voiceGeneration !== currentLoadId || !(gain >= 0 && gain <= 3)) return false;
 			fader.gain.cancelScheduledValues(0);
 			fader.gain.setTargetAtTime(gain, fader.context.currentTime, .005);
@@ -540,7 +540,7 @@ export function prepareTransportMelody(
 		 * warmth filter and the melody trim. Does nothing when the take is no
 		 * longer current or another voice has been loaded.
 		 */
-		start() {
+		start(): void {
 			if (!isCurrent() || voiceGeneration !== currentLoadId) return;
 			releaseTransportFader?.();
 			const filter = warmthFilter, trim = melodyTrim;
@@ -574,7 +574,7 @@ export function prepareTransportMelody(
 		 * Dispose this take's melody Part, stop the voices it started and remove
 		 * its sax fader, reconnecting the warmth filter straight to the melody trim.
 		 */
-		stop() {
+		stop(): void {
 			part?.dispose();
 			part = null;
 			for (const stop of voices.splice(0)) stop();

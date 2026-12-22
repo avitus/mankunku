@@ -1,8 +1,16 @@
 export const GUIDE_MIXES = { mix: 'Full mix', band: 'Band only', sax: 'Sax only' } as const;
 export type GuideMix = keyof typeof GUIDE_MIXES;
 
+/** The listener's band and sax gain paths, as `createGuideMonitor` returns them, with the switch between guide mixes. */
+export interface GuideMonitor {
+ band: GainNode;
+ sax: GainNode;
+ /** Switch what the listener hears: the full mix, the band only or the sax only. */
+ select(mix: GuideMix, soloStart: number, soloEnd: number): void;
+}
+
 /** S47. Only the listener's two audio paths change. The solo reader uses the dry recording. */
-export function createGuideMonitor(context: BaseAudioContext) {
+export function createGuideMonitor(context: BaseAudioContext): GuideMonitor {
  const band = context.createGain();
  const sax = context.createGain();
  const fade = .004;
@@ -15,7 +23,7 @@ export function createGuideMonitor(context: BaseAudioContext) {
    * before `soloEnd` (audio-clock seconds), so the heads stay audible. 'mix',
    * and 'sax' chosen after the solo has ended, leave both paths at full gain.
    */
-  select(mix: GuideMix, soloStart: number, soloEnd: number) {
+  select(mix: GuideMix, soloStart: number, soloEnd: number): void {
    const now = context.currentTime;
    for (const node of [sax, band]) node.gain.cancelScheduledValues(now);
    sax.gain.setTargetAtTime(mix === 'band' ? 0 : 1, now, fade);

@@ -95,7 +95,7 @@ export function planWaltzBass(phrase: Phrase, seed: number): (WaltzWalk | undefi
  // A slash chord or split bar can be the destination, but must keep its
  // own part. Never promise an arrival in a rest or across a break.
  /** Whether bar `i` walks and the bar after it has harmony to arrive on. */
- const canWalk = (i:number) => bars[i]?.walk && !!bars[i+1];
+ const canWalk = (i:number): boolean | undefined => bars[i]?.walk && !!bars[i+1];
  // Work back from fixed arrivals. A repeated chord may otherwise strand
  // the line an octave away from the next section. All costs concern the
  // written score only, and each new run starts in the reference register.
