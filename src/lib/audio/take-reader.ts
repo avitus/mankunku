@@ -114,7 +114,13 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 				enter() {
 					if (alive()) owner.postMessage({ type: 'enter', take } satisfies TakeMessage);
 				},
-				/** Send the whole recording and wait for the score: thirty seconds at least, the take's own length if longer. */
+				/**
+				 * Send the whole recording and wait for the score: thirty seconds at
+				 * least, the take's own length if longer. A worker that has not
+				 * answered by then is taken for stalled and closed like one that
+				 * failed. It handles its messages in order, so every take waiting
+				 * behind this one fails with it, and the next take gets a new worker.
+				 */
 				finish(samples, mapped, context) {
 					if (closed) return Promise.reject(new Error('This take has already ended.'));
 					if (worker !== owner) {
@@ -124,10 +130,12 @@ export function createTakeReader(table: Float32Array | null, spawn: () => Worker
 					closed = true;
 					return new Promise<TakeWorkerResult>((resolve, reject) => {
 						const seconds = samples.length / sampleRate;
-						const timeout = setTimeout(
-							() => settle(take)?.reject(new Error('The take reader did not answer.')),
-							Math.max(MIN_ANSWER_MS, seconds * 1000)
-						);
+						const timeout = setTimeout(() => {
+							const reason = 'The take reader did not answer.';
+							lose(owner, reason);
+							// Only if the worker had been replaced already, which settles its takes.
+							settle(take)?.reject(new Error(reason));
+						}, Math.max(MIN_ANSWER_MS, seconds * 1000));
 						pending.set(take, { resolve, reject, timeout });
 						owner.postMessage({ type: 'finish', take, samples, mapped, context } satisfies TakeMessage, [samples.buffer]);
 					});

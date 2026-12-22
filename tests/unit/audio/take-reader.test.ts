@@ -172,21 +172,48 @@ describe('createTakeReader', () => {
 		expect(workers[0].terminated).toBe(true);
 	});
 
-	it('a take that gets no answer in thirty seconds, or its own length if longer, rejects', async () => {
+	it.each([
+		[5, 30_000],
+		[45, 45_000]
+	])('a %i s take that gets no answer in thirty seconds, or its own length if longer, rejects', async (seconds, deadline) => {
 		vi.useFakeTimers();
 		const { made, workers } = reader();
-		const short = made.begin(44100, {}).finish(new Float32Array(44100 * 5), true, context);
-		const long = made.begin(44100, {}).finish(new Float32Array(44100 * 45), true, context);
 		const outcomes: string[] = [];
-		short.catch((e) => outcomes.push(`short: ${e.message}`));
-		long.catch((e) => outcomes.push(`long: ${e.message}`));
-		await vi.advanceTimersByTimeAsync(29_999);
+		made.begin(44100, {}).finish(new Float32Array(44100 * seconds), true, context).catch((e) => outcomes.push(e.message));
+		await vi.advanceTimersByTimeAsync(deadline - 1);
 		expect(outcomes).toEqual([]);
 		await vi.advanceTimersByTimeAsync(1);
-		expect(outcomes).toEqual(['short: The take reader did not answer.']);
-		await vi.advanceTimersByTimeAsync(15_000);
-		expect(outcomes).toHaveLength(2);
+		expect(outcomes).toEqual(['The take reader did not answer.']);
 		// A late answer to a take that gave up is nobody's.
 		expect(() => workers[0].onmessage!({ data: { take: 1, result: result(1) } })).not.toThrow();
+	});
+
+	it('a worker that does not answer in time is taken for stalled: the takes behind it fail with it, and the next take gets a new worker', async () => {
+		// CodeRabbit on PR #333: the worker serves the whole visit and handles
+		// its messages in a chain, so one operation that never ends, with no
+		// error to report, held every later take until that take's own
+		// timeout. Before there was one worker for the visit, a take that
+		// timed out had its own worker closed and the next take got a new one.
+		vi.useFakeTimers();
+		const { made, workers } = reader();
+		const outcomes: string[] = [];
+		made.begin(44100, {}).finish(new Float32Array(44100 * 5), true, context).catch((e) => outcomes.push(`stalled: ${e.message}`));
+		made.begin(44100, {}).finish(new Float32Array(44100 * 45), true, context).catch((e) => outcomes.push(`behind: ${e.message}`));
+		const open = made.begin(44100, {});
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(outcomes).toEqual(['stalled: The take reader did not answer.', 'behind: The take reader did not answer.']);
+		expect(workers[0].terminated).toBe(true);
+		// A take that was open on the stalled worker cannot be scored by it.
+		await expect(open.finish(new Float32Array(4), true, context)).rejects.toThrow('lost');
+
+		const next = made.begin(44100, {});
+		expect(workers).toHaveLength(2);
+		expect(workers[1].sent('table')).toHaveLength(1);
+		const scored = next.finish(new Float32Array(4), true, context);
+		workers[1].onmessage!({ data: { take: 4, result: result(0.8) } });
+		expect((await scored).outcome.score).toEqual({ overall: 0.8 });
+		// Nothing is left waiting on a timer of the worker that was closed.
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(outcomes).toHaveLength(2);
 	});
 });
