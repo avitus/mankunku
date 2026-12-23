@@ -402,11 +402,6 @@ const PART_STAFF_CLEARANCE_SPACINGS = 1.75;
 const PART_CLEF_TOP_CLEARANCE_SPACINGS = 0.35;
 /** Clearance from mark bottom to any x-overlapping bar-number box. */
 const PART_BAR_NUMBER_CLEARANCE_SPACINGS = 0.3;
-/**
- * If the mark's left edge is further right than this fraction of the staff
- * width past the clef, treat it as mid-line (do not snap to the clef).
- */
-const PART_SYSTEM_START_FRACTION = 0.28;
 
 /**
  * Compute dx/dy to re-seat a rehearsal mark. Pure math for unit tests.
@@ -414,7 +409,7 @@ const PART_SYSTEM_START_FRACTION = 0.28;
  * @param partBox — bounding box of the part group (letter + box)
  * @param clefBox — clef glyph box on the same system, or null
  * @param staffTop — y of the top staff line
- * @param staffWidth — full staff / system content width (for mid-line detect)
+ * @param startsSystem — abcjs marks measure zero even on a narrow system with a wide key signature
  * @param spacing — one staff-space in user units
  * @param obstacles — boxes that must stay clear (bar numbers on this system)
  */
@@ -422,7 +417,7 @@ export function partLabelDelta(
 	partBox: Box,
 	clefBox: Box | null,
 	staffTop: number,
-	staffWidth: number,
+	startsSystem: boolean,
 	spacing: number,
 	obstacles: Box[] = []
 ): { dx: number; dy: number } {
@@ -430,18 +425,8 @@ export function partLabelDelta(
 		return { dx: 0, dy: 0 };
 	}
 
-	// Horizontal: only snap toward the clef when this looks like a system-start mark.
-	let dx = 0;
-	let systemStart = false;
-	if (clefBox && Number.isFinite(clefBox.x) && Number.isFinite(clefBox.width)) {
-		const systemStartLimit =
-			clefBox.x + Math.max(clefBox.width, staffWidth * PART_SYSTEM_START_FRACTION);
-		if (partBox.x <= systemStartLimit) {
-			systemStart = true;
-			const targetLeft = clefBox.x + PART_CLEF_INSET_SPACINGS * spacing;
-			dx = targetLeft - partBox.x;
-		}
-	}
+	const systemStart = startsSystem && clefBox && Number.isFinite(clefBox.x) && Number.isFinite(clefBox.width);
+	const dx = systemStart ? clefBox.x + PART_CLEF_INSET_SPACINGS * spacing - partBox.x : 0;
 
 	// Final horizontal span after the snap (for obstacle / clef overlap tests).
 	const finalLeft = partBox.x + dx;

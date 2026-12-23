@@ -1,0 +1,20 @@
+/* Shared with the independent SVGs on the printable sheet. abcjs fills
+   paths for both the staff and notes. A second heavy outline closes the
+   gaps in accidentals. Firefox also draws single-stroke staff lines. */
+.notation-container.lead-sheet svg .abcjs-staff path {
+	fill: currentColor !important;
+	stroke: currentColor !important;
+	stroke-width: .33;
+	opacity: .63;
+}
+.notation-container.lead-sheet svg .abcjs-staff line {
+	stroke: currentColor !important;
+	opacity: .63;
+}
+.lead-sheet.chart-print svg .abcjs-staff :is(path, line) { opacity: .74; }
+.lead-sheet svg :is(.abcjs-rest, .abcjs-clef, .abcjs-key-signature, .abcjs-time-signature) path {
+	stroke-width: .32;
+}
+.lead-sheet svg .abcjs-note path { stroke-width: .09; }
+.lead-sheet svg .abcjs-note path.abcjs-stem { stroke-width: .44; }
+.lead-sheet svg .abcjs-ending text { font: 600 16px Fraunces, serif; }

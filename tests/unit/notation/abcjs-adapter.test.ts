@@ -510,14 +510,13 @@ describe('chordSymbolDeltas — MuseScore-style chord drop toward the staff', ()
 describe('partLabelDelta — seat rehearsal marks at the clef', () => {
 	const spacing = 10;
 	const staffTop = 100;
-	const staffWidth = 400;
 	// Clef extends well above the staff top (G-clef curl).
 	const clef = { x: 20, y: 55, width: 30, height: 55 };
 
 	it('snaps a system-start mark left toward the clef and drops toward the staff', () => {
 		// Mark parked high and right of the first bar (abcjs default).
-		const part = { x: 90, y: 10, width: 22, height: 22 };
-		const { dx, dy } = partLabelDelta(part, clef, staffTop, staffWidth, spacing);
+		const part = { x: 160, y: 10, width: 22, height: 22 };
+		const { dx, dy } = partLabelDelta(part, clef, staffTop, true, spacing);
 		// Target left ≈ clef.x + 0.35*spacing = 23.5
 		expect(part.x + dx).toBeCloseTo(23.5, 5);
 		// Must clear clef top (55 - 0.35*10 = 51.5) which is higher than
@@ -529,7 +528,7 @@ describe('partLabelDelta — seat rehearsal marks at the clef', () => {
 	it('stays above an x-overlapping bar number', () => {
 		const part = { x: 90, y: 10, width: 22, height: 22 };
 		const barNum = { x: 22, y: 48, width: 12, height: 10 };
-		const { dx, dy } = partLabelDelta(part, clef, staffTop, staffWidth, spacing, [barNum]);
+		const { dx, dy } = partLabelDelta(part, clef, staffTop, true, spacing, [barNum]);
 		const finalBottom = part.y + part.height + dy;
 		const finalLeft = part.x + dx;
 		// After snap the mark overlaps the bar number in x → bottom ≤ barNum.y - 3
@@ -538,12 +537,10 @@ describe('partLabelDelta — seat rehearsal marks at the clef', () => {
 	});
 
 	it('does not snap a mid-line mark all the way to the clef', () => {
-		// Past 28% of staff width from clef → mid-line section letter.
-		const part = { x: 250, y: 10, width: 22, height: 22 };
-		const { dx, dy } = partLabelDelta(part, clef, staffTop, staffWidth, spacing);
+		// An inline label can be close to the clef after a short pickup.
+		const part = { x: 80, y: 10, width: 22, height: 22 };
+		const { dx, dy } = partLabelDelta(part, clef, staffTop, false, spacing);
 		expect(dx).toBe(0);
-		// Mid-line: staff clearance only (no clef x-overlap after dx=0... wait,
-		// part at 250 does not x-overlap clef, so target = staffTop - 1.75*sp = 82.5
 		expect(part.y + part.height + dy).toBeCloseTo(82.5, 5);
 	});
 
@@ -551,13 +548,13 @@ describe('partLabelDelta — seat rehearsal marks at the clef', () => {
 		// Bottom already at 52, past clef-top clearance 51.5 → no further drop,
 		// and we never move upward (dy clamped ≥ 0).
 		const part = { x: 25, y: 32, width: 22, height: 20 }; // bottom = 52
-		const { dy } = partLabelDelta(part, clef, staffTop, staffWidth, spacing);
+		const { dy } = partLabelDelta(part, clef, staffTop, true, spacing);
 		expect(dy).toBe(0);
 	});
 
 	it('drops only (no horizontal snap) when there is no clef', () => {
 		const part = { x: 90, y: 10, width: 22, height: 22 };
-		const { dx, dy } = partLabelDelta(part, null, staffTop, staffWidth, spacing);
+		const { dx, dy } = partLabelDelta(part, null, staffTop, true, spacing);
 		expect(dx).toBe(0);
 		expect(part.y + part.height + dy).toBeCloseTo(82.5, 5);
 	});

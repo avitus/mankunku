@@ -443,3 +443,33 @@ export function planStackedEndingRigidGlyphs(
 
 	return { labelExtraDx, chordExtraDx, labelScreen, chordScreens, hookScreenX };
 }
+
+/**
+ * Fit full-size symbols under a compressed second ending. Compute the latest
+ * possible left edge for each, then keep each attack as close to its original
+ * position as its neighbours allow. The digit sits above the chord lane, so
+ * its horizontal clearance can yield before the chord gaps do. All units px.
+ */
+export function fitEndingChords(
+	chords: readonly { left: number; width: number }[],
+	rail: { left: number; right: number },
+	labelRight: number,
+	gap: number
+): number[] {
+	const ink = chords.reduce((sum, c) => sum + c.width, 0);
+	const space = (rail.right - rail.left - ink) / (chords.length + 1);
+	if (space < 0) return chords.map(() => 0);
+	const pad = Math.min(gap, space);
+	let right = rail.right - pad;
+	const limits = chords.map(() => 0);
+	for (let j = chords.length - 1; j >= 0; j--) {
+		limits[j] = right - chords[j].width;
+		right = limits[j] - pad;
+	}
+	let left = Math.max(rail.left + pad, labelRight + ENDING_LABEL_CHORD_MIN_GAP);
+	return chords.map((box, j) => {
+		const x = Math.min(limits[j], Math.max(left, box.left));
+		left = x + box.width + pad;
+		return x - box.left;
+	});
+}
