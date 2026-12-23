@@ -131,6 +131,8 @@ async function main() {
 	const snapshot = path.join(work, 'snapshot');
 	await mkdir(snapshot);
 	const name = `mankunku-test-${randomUUID()}`;
+	// -t works with both Docker 27 (--time) and newer clients (--timeout).
+	const stopContainer = () => docker('stop', '-t', '5', name);
 	const artifacts = path.join(root, 'test-results', 'sandbox', name);
 	// Outside the snapshot: cleanup removes the image this file names, so no file
 	// of the checkout may stand in for it.
@@ -147,7 +149,7 @@ async function main() {
 	/** @param {string} signal */
 	const stop = (signal) => {
 		interrupted = signal === 'SIGINT' ? 130 : 143;
-		if (created) void docker('stop', '--timeout', '5', name).catch(() => {});
+		if (created) void stopContainer().catch(() => {});
 		else buildAbort.abort();
 	};
 	/** Stop this run on a terminal interruption. */
@@ -223,7 +225,7 @@ async function main() {
 	} finally {
 		let containerGone = true;
 		if (created) {
-			await docker('stop', '--timeout', '5', name);
+			await stopContainer();
 			await mkdir(artifacts, { recursive: true });
 			let copyFailed = false;
 			for (const directory of ['test-results', 'playwright-report']) {

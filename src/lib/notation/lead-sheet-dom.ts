@@ -12,11 +12,15 @@ type HarmonyItem = AdapterVoiceItem & { chord?: ChordProperties[] };
  * superscripts. Only touch our H voice, never melody annotations or ABC text
  * offsets. Each render owns its own substitutions.
  */
-export function melodySpacing() {
+export function melodySpacing(): {
+	afterParsing(score: TuneObject): TuneObject;
+	restore(): boolean;
+	fits(): boolean;
+} {
 	const deferred: { item: HarmonyItem; chord: ChordProperties; name: string }[] = [];
 	const rows = new Set<Element>();
 	return {
-		afterParsing(score: TuneObject) {
+		afterParsing(score: TuneObject): TuneObject {
 			for (const line of score.lines) {
 				const voices = line.staff?.[0]?.voices;
 				if (!voices?.[1] || !voices[0].some(item =>
@@ -34,7 +38,7 @@ export function melodySpacing() {
 			}
 			return score;
 		},
-		restore() {
+		restore(): boolean {
 			for (const { item, chord, name } of deferred) {
 				chord.name = name;
 				const group = item.abselem?.elemset?.[0];
@@ -48,7 +52,7 @@ export function melodySpacing() {
 		},
 		// If long alterations compete for space, let abcjs reserve the
 		// full widths. Never lose a symbol if its DOM carrier changes.
-		fits() {
+		fits(): boolean {
 			for (const row of rows) {
 				let right = -Infinity;
 				for (const text of row.querySelectorAll<SVGTextElement>('text.abcjs-chord')) {

@@ -5,7 +5,7 @@ import { seedOnboardedAnonymous, seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 
 /** A newly unlocked scale can start; an invalid legacy level cannot bypass the gates. */
-for (const level of [0, 1]) test(`ear-training: Altered at level ${level} respects pool eligibility`, async ({ page }) => {
+for (const level of [0, 1]) test(`ear-training: Altered at level ${level} respects pool eligibility`, async ({ page }: { page: Page }): Promise<void> => {
 	await seedStorage(page, {
 		settings: { ...SETTINGS_ONBOARDED, tonalityOverride: { key: 'C', scaleType: 'altered' } },
 		'tour-state': TOUR_DISMISSED,
@@ -29,7 +29,7 @@ for (const level of [0, 1]) test(`ear-training: Altered at level ${level} respec
 	}
 });
 
-test('ear-training: restarting changes the opening lick, including after reload', async ({ page, browserName }) => {
+test('ear-training: restarting changes the opening lick, including after reload', async ({ page, browserName }: { page: Page; browserName: string }): Promise<void> => {
 	test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 		'Headless Linux Firefox needs an audio output device to start practice');
 	test.setTimeout(60_000);
@@ -77,7 +77,7 @@ test('ear-training: restarting changes the opening lick, including after reload'
  * await resolves. Exactly one call proves the guard is in place.
  */
 test.describe('ear-training: double-start guard', () => {
-	test('rapid double-click on play does not start two sessions', async ({ page, browserName }) => {
+	test('rapid double-click on play does not start two sessions', async ({ page, browserName }: { page: Page; browserName: string }): Promise<void> => {
 		// Headless Linux Firefox in CI hangs in Tone.start() →
 		// AudioContext.resume(), which never resolves without a real audio
 		// output device (cubeb backend). The click never reaches getUserMedia
@@ -151,7 +151,7 @@ test.describe('ear-training: double-start guard', () => {
  * console.error, so this flow had no e2e until the refusal became a warning).
  */
 test.describe('ear-training: refused microphone', () => {
-	test('plays listen-only and asks for the microphone, with no error logged', async ({ page, browserName }) => {
+	test('plays listen-only and asks for the microphone, with no error logged', async ({ page, browserName }: { page: Page; browserName: string }): Promise<void> => {
 		// Mic capture initialises the AudioContext before getUserMedia.
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
@@ -192,7 +192,7 @@ test.describe('ear-training: practice-time counter', () => {
 		return parts.reduce((acc, part) => acc * 60 + part, 0);
 	};
 
-	test('stays hidden until a practice run starts, then counts up', async ({ page }) => {
+	test('stays hidden until a practice run starts, then counts up', async ({ page }: { page: Page }): Promise<void> => {
 		await seedOnboardedAnonymous(page);
 		await installAudioMock(page);
 		// Flow test, never asserts audible output: serve the piano/sax samples
@@ -231,7 +231,7 @@ test.describe('ear-training: practice-time counter', () => {
  * read both ways, the recorder's start call and start event, and the live
  * detectors' readings on the audio clock.
  */
-test('ear-training: console fits phone and tablet in both themes', async ({ page }) => {
+test('ear-training: console fits phone and tablet in both themes', async ({ page }: { page: Page }): Promise<void> => {
 	await seedOnboardedAnonymous(page);
 	await installAudioMock(page);
 	await stubCdnInstrumentSamples(page);

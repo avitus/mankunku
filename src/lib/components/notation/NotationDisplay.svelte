@@ -316,15 +316,24 @@
 
 	// Load the local chord faces alongside abcjs. A late font swap can
 	// invalidate all the measured superscripts and ending clearances.
-	let chordFontsReady = $state(false);
+	let chordFontsSettled = $state(false);
+	let allowFallbackFonts = $state(false);
 	$effect(() => {
-		if (!keyCenterRails || chordFontsReady) return;
+		if (!keyCenterRails || chordFontsSettled) return;
 		let current = true;
+		// Keep the load alive after the first paint so late fonts trigger a fresh layout.
+		const fallback = setTimeout((): void => { allowFallbackFonts = true; }, 500);
 		void Promise.allSettled([
 			document.fonts.load('500 20px Fraunces', 'A7'),
 			document.fonts.load('500 20px Edwin', 'Δ♭♯')
-		]).then(() => { if (current) chordFontsReady = true; });
-		return () => { current = false; };
+		]).then((): void => {
+			clearTimeout(fallback);
+			if (current) chordFontsSettled = true;
+		});
+		return (): void => {
+			current = false;
+			clearTimeout(fallback);
+		};
 	});
 
 	// Fetch the engine unless the shared loader already holds it. The chart
@@ -355,7 +364,7 @@
 
 	$effect(() => {
 		if (!abcjs || !containerEl || (!phrase && !tune)) return;
-		if (keyCenterRails && !chordFontsReady) return;
+		if (keyCenterRails && !chordFontsSettled && !allowFallbackFonts) return;
 
 		// Drop any stale follow-scroll translate before replacing the SVG.
 		// Head→changes sheet swaps re-render a (often shorter) chart into the

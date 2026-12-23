@@ -357,7 +357,10 @@ async function decodeDrumBuffers(
  * A WAV export needs no live output device. Decode the kit and room at
  * the render rate. A convolver rejects an IR decoded at a different rate.
  */
-export async function getBounceBuffers(sampleRate: number) {
+export async function getBounceBuffers(sampleRate: number): Promise<{
+	drumBuffers: Record<DrumBufferName, AudioBuffer>;
+	roomIr: AudioBuffer | null;
+}> {
 	const context = new OfflineAudioContext(2, 1, sampleRate);
 	const [drumBuffers, roomIr] = await Promise.all([
 		decodeDrumBuffers(context),

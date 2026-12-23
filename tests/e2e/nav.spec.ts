@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
@@ -20,11 +21,11 @@ const NAV_LINKS = [
 ];
 
 test.describe('global navigation', () => {
-	test.beforeEach(async ({ page }) => {
+	test.beforeEach(async ({ page }: { page: Page }): Promise<void> => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('every desktop nav link routes to the expected path', async ({ page }) => {
+	test('every desktop nav link routes to the expected path', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/');
 		const nav = page.getByRole('navigation').first();
 
@@ -32,7 +33,7 @@ test.describe('global navigation', () => {
 		await expect(nav.locator('a[href="/library"], a[href="/licks/community"], a[href="/licks/add"]')).toHaveCount(0);
 		for (const link of NAV_LINKS) {
 			await nav.getByRole('link', { name: link.name }).first().click();
-			await expect(page).toHaveURL(url => url.pathname === link.expectPath);
+			await expect(page).toHaveURL((url: URL): boolean => url.pathname === link.expectPath);
 			await expect(nav.locator('a[aria-current="page"]:visible')).toHaveAttribute('href', link.expectPath);
 			const domain = link.expectPath === '/lick-practice' ? 'lick-practice'
 				: ['/ear-training', '/progress'].includes(link.expectPath) ? 'ear-training' : 'neutral';
@@ -40,7 +41,7 @@ test.describe('global navigation', () => {
 		}
 	});
 
-	test('selecting a mobile menu link closes the menu and leaves the destination usable', async ({ page }) => {
+	test('selecting a mobile menu link closes the menu and leaves the destination usable', async ({ page }: { page: Page }): Promise<void> => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/');
 		const nav = page.getByRole('navigation').first();
@@ -59,7 +60,7 @@ test.describe('global navigation', () => {
 		await expect(page).toHaveURL('/');
 	});
 
-	test('"Sign in" link appears for anonymous users and routes to /auth', async ({ page }) => {
+	test('"Sign in" link appears for anonymous users and routes to /auth', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/');
 		// Layout shows "Sign in" for anonymous users (the account-name label
 		// renders only when there is a user).
