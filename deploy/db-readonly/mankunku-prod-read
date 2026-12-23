@@ -105,6 +105,11 @@ do_query() {
 	# psql -c runs a string that starts with a backslash as a psql command.
 	[[ $(ltrim "$sql") != \\* ]] || refuse 'psql backslash commands are not accepted, only SQL'
 	shopt -s nocasematch
+	# Guard against accidental contention with application writes. This
+	# text check is not isolation from PostgreSQL's shared lock namespace.
+	if [[ $sql =~ pg_(try_)?advisory_(xact_)?lock ]]; then
+		refuse 'advisory locks are reserved for application coordination'
+	fi
 	if [[ $sql =~ $READ_WRITE_SWITCH ]]; then
 		refuse 'this connection is read-only; a statement that asks for a read-write transaction is not accepted'
 	fi

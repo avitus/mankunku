@@ -46,6 +46,7 @@ query() {
 			format=$1
 			shift
 			;;
+		--*$'\n'*) ;; # A report can begin with a SQL comment.
 		-?*) die "unknown option $1" ;;
 	esac
 	# Stdin only when asked for: with nothing given this must fail at once,

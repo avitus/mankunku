@@ -134,7 +134,7 @@ run_on_server() {
 	# extended attributes macOS would otherwise add to the archive.
 	COPYFILE_DISABLE=1 tar --format ustar -C "$stage" -cf - . |
 		ssh ${file[@]+"${file[@]}"} -o BatchMode=yes -o ConnectTimeout=15 -T "$admin" \
-			"set -eu; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar -xf - -C \"\$d\"; bash \"\$d/install.sh\" $mode"
+			"set -eu; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar --no-same-owner -xf - -C \"\$d\"; bash \"\$d/install.sh\" $mode"
 	if [[ $mode == apply ]]; then
 		# No cached session or agent can satisfy this check on behalf of
 		# the selected file. The installer replaces the entire key list.

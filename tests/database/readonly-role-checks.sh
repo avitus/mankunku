@@ -82,6 +82,11 @@ ok 'refuses inherited access to owner-rights functions and extra columns'
 # The production migrator may not own any tables on a fresh installation.
 admin -c 'CREATE ROLE mankunku_migrator NOLOGIN' -c 'GRANT USAGE, CREATE ON SCHEMA public TO mankunku_migrator'
 
+# The preflight rehearses the very same grants and must leave no role.
+admin -v plan_only=1 -f "$dir/role.sql"
+out=$(admin -Atc "SELECT count(*) FROM pg_roles WHERE rolname = 'mankunku_readonly'")
+[[ $out == 0 ]] && ok 'planning rolls back role creation' || fail 'plan committed changes' "$out roles"
+
 # Twice: the second run has to converge on the same role, not trip over it.
 admin -f "$dir/role.sql"
 admin -f "$dir/role.sql"

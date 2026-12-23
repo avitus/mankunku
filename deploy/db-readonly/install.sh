@@ -142,22 +142,19 @@ SELECT 'tables:    ' || count(*) || ' in public, ' ||
 FROM pg_tables WHERE schemaname = 'public';
 SELECT 'recordings: ' || count(*) || ' objects in the bucket'
 FROM storage.objects WHERE bucket_id = 'recordings';
-SELECT 'BLOCKER: every role can write to ' || string_agg(c.oid::regclass::text, ', ')
-FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
-  AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
-  AND has_table_privilege('public', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
-HAVING count(*) > 0;
-SELECT 'BLOCKER: every role can create objects in the schemas ' || string_agg(nspname, ', ')
-FROM pg_namespace
-WHERE nspname !~ '^pg_' AND has_schema_privilege('public', oid, 'CREATE')
-HAVING count(*) > 0;
 SQL
 	say "role:      $ro_role $(admin_psql -At -c "SELECT CASE WHEN EXISTS (SELECT FROM pg_roles WHERE rolname = '$ro_role') THEN 'exists; apply converges it and replaces its password' ELSE 'does not exist; apply creates it' END")"
 	local fn
 	fn=$(definer_functions public | paste -sd ' ' -)
 	say "definer functions any role may call (a read-only transaction refuses their writes): ${fn:-none}"
+	local result
+	if result=$(admin_psql -v plan_only=1 -f - <"$here/role.sql" 2>&1); then
+		say 'role checks passed and rolled back'
+	else
+		say "BLOCKER: $result"
+	fi
 	say "storage:   container ${storage_container:-NOT FOUND}, directory ${storage_root:-NOT FOUND}"
+	if ! result=$(verify_storage 2>&1); then say "BLOCKER: $result"; fi
 	if id "$ro_user" >/dev/null 2>&1; then
 		say "user:      $ro_user exists"
 	else

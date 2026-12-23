@@ -219,6 +219,9 @@ refused 'query: BEGIN READ WRITE' 'query BEGIN READ   WRITE; delete from t; comm
 refused 'query: SET TRANSACTION READ WRITE across a newline' 'query set transaction read
 write'
 refused 'query: set_config' "query select set_config ('default_transaction_read_only', 'off', false)"
+refused 'query: advisory lock' 'query select pg_catalog.pg_advisory_lock(1)'
+refused 'query: non-blocking transaction lock' 'query select PG_TRY_ADVISORY_XACT_LOCK(1)'
+refused 'query: shared advisory lock' 'query select pg_advisory_xact_lock_shared(1)'
 refused 'query: longer than the limit' "query select '$(head -c 100001 /dev/zero | tr '\0' a)'"
 refused 'no command (an interactive login)' ''
 refused 'a shell command' 'sh -c id'
@@ -354,6 +357,14 @@ check 'format lost' same "$(cat "$LOG/ssh.command")" 'query --tuples -'
 check 'stdin lost' same "$(cat "$LOG/ssh.stdin")" 'select 3'
 ok
 
+start 'client query: a multiline report can begin with a SQL comment'
+report=$'-- report\nselect 1'
+status=0
+client query "$report" >/dev/null 2>&1 || status=$?
+check 'treated as an option' same "$status" 0
+check 'report changed' same "$(cat "$LOG/ssh.stdin")" "$report"
+ok
+
 start 'client query: another alias by MANKUNKU_RO_SSH'
 MANKUNKU_RO_SSH=some-other-alias client query 'select 1' >/dev/null
 check 'alias ignored' same "$(cat "$LOG/ssh.host")" some-other-alias
@@ -473,7 +484,10 @@ stub setfacl <<EOF
 echo "setfacl \$*" >> "$LOG/changes"
 if [ "\$1" = -x ]; then
 	[ -z "\${ACL_FAIL:-}" ] || exit 1
-	[ -n "\${ACL_LINGER:-}" ] || rm -f "$WORK/opened"
+	if [ -z "\${ACL_LINGER:-}" ]; then
+		awk -v dir="\$3" '\$0 != dir' "$WORK/opened" >"$WORK/remaining" || exit 1
+		mv "$WORK/remaining" "$WORK/opened" || exit 1
+	fi
 	exit 0
 fi
 for last in "\$@"; do :; done
@@ -503,7 +517,9 @@ EOF
 stub runuser <<EOF
 shift 3
 if [ "\$1" = test ]; then
-	if [ "\$3" = "$MOUNT" ] && ! grep -qxF "$MOUNT" "$WORK/opened" 2>/dev/null; then exit 1; fi
+	if [ "\$3" = "$MOUNT" ] || [ "\$3" = "$MOUNT/store" ]; then
+		grep -qxF "\$3" "$WORK/opened" 2>/dev/null || exit 1
+	fi
 	exit 0
 fi
 case "\$*" in
@@ -540,6 +556,7 @@ case \$1 in
 			printf '%s' "\${DEFINERS:-}"
 		fi
 		case "\$*" in
+			*'plan_only=1'*) if [ -n "\${ROLE_BLOCKER:-}" ]; then echo "\$ROLE_BLOCKER" >&2; exit 3; fi ;;
 			*'SET SESSION AUTHORIZATION'*) echo 'ERROR:  permission denied for table session_results' >&2; exit 3 ;;
 			*'CASE WHEN EXISTS'*) echo 'does not exist; apply creates it' ;;
 		esac ;;
@@ -562,8 +579,13 @@ check 'no closing line' contains "$out" 'plan only: nothing was changed'
 check 'the storage directory was not found' contains "$out" "$MOUNT/store/tenant"
 check 'a change was made' absent "$LOG/changes"
 check 'a file was written' same "$(find "$ROOT" -type f | wc -l | tr -d ' ')" 0
-check 'role.sql was run' no_line "$LOG/docker" '-f -'
-check 'a statement that changes a role was sent' bash -c "! grep -rqiE 'alter role|create role|grant ' '$LOG'/psql-stdin.* '$LOG/docker'"
+check 'role.sql was not rehearsed' grep -qF -- '-v plan_only=1 -f -' "$LOG/docker"
+check 'the role changes could commit' bash -c "! grep -F -- '-f -' '$LOG/docker' | grep -vF -- 'plan_only=1'"
+ok
+
+start 'install plan: a role refusal appears as a blocker'
+out=$(ROLE_BLOCKER='could advance the sequences' installer plan)
+check 'missing installation blocker' contains "$out" 'BLOCKER: could advance the sequences'
 ok
 
 start 'install apply: the key can run the wrapper and nothing else'
@@ -603,7 +625,8 @@ PG_DATABASE=mankunku
 PG_PASSFILE=/var/lib/mankunku-ro/.pgpass
 STORAGE_ROOT=$MOUNT/store/tenant"
 check 'the closed directory was not opened for the user alone' has_line "$LOG/changes" "setfacl -m u:mankunku-ro:--x $MOUNT"
-check 'another directory was opened' same "$(grep -c '^setfacl' "$LOG/changes")" 1
+check 'the inner directory was not opened' has_line "$LOG/changes" "setfacl -m u:mankunku-ro:--x $MOUNT/store"
+check 'another directory was opened' same "$(grep -c '^setfacl' "$LOG/changes")" 2
 check 'the checks did not run' contains "$out" 'the role itself is refused (permission denied)'
 check 'the recording was not read back' contains "$out" 'reads back whole (9 bytes)'
 ok
@@ -686,7 +709,10 @@ for fault in NO_MOUNT ACL_FAIL ACL_LINGER; do
 	check 'login still active' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
 done
 PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove >/dev/null </dev/null
-check 'ACL kept' absent "$WORK/opened"
+check 'ACL ledger missing' test -f "$WORK/opened"
+check 'ACL kept' test ! -s "$WORK/opened"
+check 'outer ACL untouched' has_line "$LOG/changes" "setfacl -x u:mankunku-ro $MOUNT"
+check 'inner ACL untouched' has_line "$LOG/changes" "setfacl -x u:mankunku-ro $MOUNT/store"
 check 'user kept' has_line "$LOG/changes" 'userdel --remove mankunku-ro'
 check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
 check 'settings kept' absent "$ROOT/etc/mankunku-readonly.conf"
@@ -751,6 +777,7 @@ EOF
 	check 'rotation failed' same "$status" 0
 	check 'wrong public key sent' cmp -s "$WORK/ssh/new key.pub" "$LOG/sent"
 	check 'config not used' grep -qF -- "-F $WORK/ssh/config" "$LOG/connect"
+	check 'archive owner retained' grep -qF 'tar --no-same-owner -xf' "$LOG/connect"
 	check 'no confirmation with the replacement' grep -q 'mankunku-ro query' "$LOG/connect"
 	ok
 

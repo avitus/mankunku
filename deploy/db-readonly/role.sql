@@ -203,4 +203,10 @@ BEGIN
 END
 $checks$;
 
+-- setup.sh plan passes plan_only. Keep the rehearsal and installation
+-- identical through all effective-privilege checks.
+\if :{?plan_only}
+ROLLBACK;
+\else
 COMMIT;
+\endif

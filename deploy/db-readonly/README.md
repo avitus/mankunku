@@ -77,8 +77,15 @@ installation time. Recheck grants and views after migrations or restores.
 A direct database login would have a weaker guarantee. PostgreSQL lets a
 login change its own password in a writable transaction. Keep the password
 on the server and give readers only the restricted SSH path. Read-only
-queries can still use resources, acquire advisory locks and return sensitive
-data. Removing access cannot recall local copies.
+queries can still use resources and return sensitive data. Removing access
+cannot recall local copies.
+
+This is a trusted operator login on the primary. The wrapper rejects direct
+advisory lock calls, even in comments and literals, to prevent accidental
+contention with uploads and moderation. This text check cannot isolate
+lock namespaces or prevent arbitrary SQL from causing contention. Do not
+give the key to untrusted readers. Use a separate read replica if that
+isolation is required.
 
 The password of the role is generated on the server and stays there, in a file
 only the wrapper's user and root can read. The database is sent its hash.
@@ -97,6 +104,11 @@ bash deploy/db-readonly/setup.sh key <new private key file>   # a dedicated key 
 bash deploy/db-readonly/setup.sh plan                         # what the server holds, what apply would do; changes nothing
 bash deploy/db-readonly/setup.sh apply                        # install
 ```
+
+`plan` rehearses the role grants and checks inside a transaction that rolls
+back. It reports the first database refusal as a blocker. Fix the cause and
+repeat the plan before applying. The rehearsal can briefly take catalog
+locks. It makes no persistent role or grant changes.
 
 `plan` and `apply` use the existing root login (the `mankunku` alias, or
 `MANKUNKU_ADMIN_SSH`) to copy this directory to the server and run
@@ -156,7 +168,7 @@ and under `autoMode`, beside the lists already there:
 ```json
 "allow": [
   "$defaults",
-  "Mankunku read-only production access: `ssh mankunku-ro query ...`, `ssh mankunku-ro recording ...`, `scripts/prod-db.sh ...` and `npm run db:prod:query` / `npm run db:prod:recording` in the mankunku repository reach a dedicated login whose only program connects to the production database as a SELECT-only role in read-only transactions (deploy/db-readonly). The owner allows these reads at any time without asking. This covers the `mankunku-ro` alias only: any other ssh to the production server, and anything that writes there, is not covered."
+  "The owner allows only `ssh mankunku-ro query ...` and `ssh mankunku-ro recording ...` for unattended Mankunku production reads through the restricted login. This permission excludes other SSH commands, local scripts, npm commands and all writes."
 ]
 ```
 
