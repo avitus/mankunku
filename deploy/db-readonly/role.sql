@@ -153,6 +153,42 @@ BEGIN
     RAISE EXCEPTION 'mankunku_readonly could create schemas in %', current_database();
   END IF;
 
+  -- Check effective reads as well as the explicit grants. A table-level
+  -- SELECT also implies SELECT on every column, including future columns.
+  SELECT format('%I.%I.%I', n.nspname, c.relname, a.attname) INTO found
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_attribute a ON a.attrelid = c.oid
+  WHERE n.nspname NOT IN ('public', 'information_schema')
+    AND n.nspname !~ '^pg_'
+    AND a.attnum > 0 AND NOT a.attisdropped
+    AND (n.nspname, c.relname) NOT IN (
+      ('storage', 'objects'), ('storage', 'buckets'), ('supabase_migrations', 'schema_migrations')
+    )
+    AND NOT (n.nspname = 'auth' AND c.relname = 'users'
+      AND a.attname IN ('id', 'email', 'created_at', 'last_sign_in_at'))
+    AND has_schema_privilege('mankunku_readonly', n.oid, 'USAGE')
+    AND CASE WHEN c.relkind IN ('r', 'p', 'v', 'm', 'f') THEN
+      has_column_privilege('mankunku_readonly', c.oid, a.attnum, 'SELECT')
+    ELSE false END
+  LIMIT 1;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'mankunku_readonly could read outside the allowed columns: %', found;
+  END IF;
+
+  -- Trigger functions cannot be invoked directly. Any other callable
+  -- owner-rights routine would need an explicit review before installation.
+  SELECT p.oid::regprocedure::text INTO found
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE p.prosecdef AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
+    AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
+    AND has_schema_privilege('mankunku_readonly', n.oid, 'USAGE')
+    AND has_function_privilege('mankunku_readonly', p.oid, 'EXECUTE')
+  LIMIT 1;
+  IF found IS NOT NULL THEN
+    RAISE EXCEPTION 'mankunku_readonly could execute security definer routine: %', found;
+  END IF;
+
   IF EXISTS (SELECT FROM pg_auth_members WHERE member = 'mankunku_readonly'::regrole) THEN
     RAISE EXCEPTION 'mankunku_readonly is a member of another role';
   END IF;

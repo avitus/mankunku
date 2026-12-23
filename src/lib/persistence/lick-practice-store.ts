@@ -466,8 +466,8 @@ export function seedProgressHistoryFromSessions(): void {
 }
 
 /**
- * Compute the tempo adjustment based on average score across 12 keys.
- * Returns the signed BPM delta.
+ * Return the signed BPM delta for the keys attempted this session.
+ * Unlocking another key for next time does not change the adjustment.
  */
 export function computeAutoTempoAdjustment(averageScore: number): number {
 	if (averageScore >= 0.95) return 2;

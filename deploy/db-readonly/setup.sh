@@ -28,17 +28,38 @@ die() {
 	exit 1
 }
 
-# One value from the configuration ssh would use for a host.
+for name in "$alias_name" "$admin"; do
+	[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die 'expected an SSH alias'
+done
+file=()
+[[ -z ${MANKUNKU_SSH_CONFIG-} ]] || file=(-F "$ssh_config")
+
+# Drain ssh -G even after a match (pipefail), and preserve embedded spaces.
 resolved() {
-	local -a file=()
-	[[ -z ${MANKUNKU_SSH_CONFIG-} ]] || file=(-F "$ssh_config")
-	ssh ${file[@]+"${file[@]}"} -T -G "$1" </dev/null | awk -v key="$2" '$1 == key { print $2; exit }'
+	ssh ${file[@]+"${file[@]}"} -T -G "$1" </dev/null |
+		awk -v key="$2" '$1 == key { print substr($0, length(key) + 2) }'
+}
+
+# IdentityFile accumulates across matching Host blocks. Never choose one
+# implicitly, including when an earlier wildcard supplies a general key.
+identity() {
+	local path
+	path=$(resolved "$alias_name" identityfile) || return 1
+	[[ $path == /* && $path != *$'\n'* ]] || die "$alias_name needs exactly one absolute IdentityFile"
+	printf '%s' "$path"
 }
 
 make_key() {
 	local key=${1:-}
 	[[ -n $key ]] || die 'usage: setup.sh key <private key file>'
-	[[ $alias_name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "the alias must start with a letter or digit and hold only letters, digits, dot, dash and underscore"
+	[[ $key == /* ]] || key=$PWD/$key
+	[[ $key != *[[:cntrl:]]* && $key != *'"'* && $key != *'\'* && $key != *%* && $key != *'$'* ]] ||
+		die 'use a literal path without SSH expansion or escape characters'
+	local existing
+	existing=$(resolved "$alias_name" user)
+	if [[ $existing == "$remote_user" ]]; then
+		[[ $(identity) == "$key" ]] || die "alias already exists with a different identity; see README for rotation"
+	fi
 	if [[ ! -e $key ]]; then
 		# No passphrase: a session must be able to use it unattended, and all
 		# it opens is the read-only wrapper.
@@ -46,7 +67,7 @@ make_key() {
 	fi
 	[[ -f $key.pub ]] || die "$key.pub is missing"
 
-	if [[ $(resolved "$alias_name" user) == "$remote_user" ]]; then
+	if [[ $existing == "$remote_user" ]]; then
 		echo "ssh alias $alias_name is already set up"
 		return
 	fi
@@ -67,7 +88,7 @@ Host $alias_name
   HostName $host
   Port ${port:-22}
   User $remote_user
-  IdentityFile $key
+  IdentityFile "$key"
   IdentitiesOnly yes
   BatchMode yes
   RequestTTY no
@@ -75,9 +96,9 @@ Host $alias_name
 EOF
 	# An earlier "Host *" block wins over an appended one. If it sets the
 	# user, this alias would log in as someone else, so undo and say so.
-	if [[ $(resolved "$alias_name" user) != "$remote_user" ]]; then
+	if [[ $(resolved "$alias_name" user) != "$remote_user" || $(identity) != "$key" ]]; then
 		mv "$backup" "$ssh_config"
-		die "an earlier block in $ssh_config sets the user for $alias_name; the file is unchanged"
+		die "an earlier block in $ssh_config changes the user or identity for $alias_name; the file is unchanged"
 	fi
 	echo "ssh alias $alias_name added to $ssh_config (the previous file is $backup)"
 }
@@ -93,16 +114,38 @@ run_on_server() {
 	if [[ $mode == apply ]]; then
 		[[ $(resolved "$alias_name" user) == "$remote_user" ]] ||
 			die "ssh alias $alias_name is not set up: run setup.sh key <private key file> first"
-		key=$(resolved "$alias_name" identityfile)
-		key=${key/#\~/$HOME}
+		local field target
+		for field in hostname port; do
+			target=$(resolved "$admin" "$field")
+			[[ -n $target && $(resolved "$alias_name" "$field") == "$target" ]] ||
+				die "$alias_name and $admin must use the same $field"
+		done
+		key=$(identity)
 		[[ -f $key.pub ]] || die "no public key beside the identity file of $alias_name"
-		cp "$key.pub" "$stage/client.pub"
+		# Derive the public key from the selected private file. A stale
+		# .pub left after rotation must not re-authorize the previous key.
+		local public
+		public=$(ssh-keygen -y -P '' -f "$key" </dev/null)
+		[[ $(awk '{ print $1, $2 }' "$key.pub") == "$(awk '{ print $1, $2 }' <<<"$public")" ]] ||
+			die "the public key does not match the selected private key"
+		printf '%s\n' "$public" >"$stage/client.pub"
 	fi
 	# The remote command is fixed text. The ustar format cannot carry the
 	# extended attributes macOS would otherwise add to the archive.
 	COPYFILE_DISABLE=1 tar --format ustar -C "$stage" -cf - . |
-		ssh -o BatchMode=yes -o ConnectTimeout=15 -T "$admin" \
+		ssh ${file[@]+"${file[@]}"} -o BatchMode=yes -o ConnectTimeout=15 -T "$admin" \
 			"set -eu; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar -xf - -C \"\$d\"; bash \"\$d/install.sh\" $mode"
+	if [[ $mode == apply ]]; then
+		# No cached session or agent can satisfy this check on behalf of
+		# the selected file. The installer replaces the entire key list.
+		local reader
+		reader=$(ssh ${file[@]+"${file[@]}"} -o BatchMode=yes -o ConnectTimeout=15 \
+			-o ControlPath=none -o IdentityAgent=none -o IdentitiesOnly=yes -T "$alias_name" \
+			query --tuples 'select current_user' </dev/null) ||
+			die 'server applied the change but SSH verification failed'
+		[[ $reader == mankunku_readonly ]] || die 'unexpected database identity after apply'
+		echo 'verified the read-only login with the configured key'
+	fi
 }
 
 case ${1:-} in

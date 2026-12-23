@@ -13,7 +13,8 @@
 #   - the password in the user's own ~/.pgpass, readable by that user and root
 #   - search permission for that user on the storage directories it could not enter
 #
-# Running apply again is how the key or the password is replaced.
+# Each apply rotates the password. Only a replacement client.pub rotates
+# the SSH key. Publish that key last, after validating the installed path.
 #
 # Nothing here names the server's containers: they are found by what they do
 # (the one publishing the database port, the one running the storage service).
@@ -43,6 +44,11 @@ case $mode in
 	*) die 'usage: install.sh plan|apply|remove' ;;
 esac
 [[ $(id -u) == 0 ]] || die 'run as root'
+if [[ $mode != plan ]]; then
+	# Serialize changes across independent setup sessions.
+	exec 9>"${root:-/run}/mankunku-readonly.lock"
+	flock -n 9 || die 'another read-only setup operation is running'
+fi
 
 # --- What is on this server ---------------------------------------------------
 
@@ -109,6 +115,13 @@ ORDER BY 1;
 SQL
 }
 
+# The wrapper uses psql's zero-argument \bind to enforce a single statement.
+supports_bind() {
+	local version
+	version=$(psql --version) || return 1
+	[[ $version =~ PostgreSQL\)[[:space:]]+([0-9]+) ]] && ((BASH_REMATCH[1] >= 16))
+}
+
 # --- plan -----------------------------------------------------------------------
 
 plan() {
@@ -142,8 +155,8 @@ HAVING count(*) > 0;
 SQL
 	say "role:      $ro_role $(admin_psql -At -c "SELECT CASE WHEN EXISTS (SELECT FROM pg_roles WHERE rolname = '$ro_role') THEN 'exists; apply converges it and replaces its password' ELSE 'does not exist; apply creates it' END")"
 	local fn
-	fn=$(definer_functions public)
-	say "definer functions any role may call (a read-only transaction refuses their writes): ${fn:+$(printf '%s' "$fn" | tr '\n' ' ')}${fn:-none}"
+	fn=$(definer_functions public | paste -sd ' ' -)
+	say "definer functions any role may call (a read-only transaction refuses their writes): ${fn:-none}"
 	say "storage:   container ${storage_container:-NOT FOUND}, directory ${storage_root:-NOT FOUND}"
 	if id "$ro_user" >/dev/null 2>&1; then
 		say "user:      $ro_user exists"
@@ -157,9 +170,10 @@ SQL
 	say "settings:  $conf $([[ -e $root$conf ]] && echo 'exists; apply rewrites it' || echo 'does not exist; apply writes it')"
 	say "sshd:      $(sshd -T 2>/dev/null | grep -iE '^(allowusers|allowgroups|denyusers|denygroups|pubkeyauthentication|authorizedkeysfile) ' | tr '\n' ';')"
 	local tool
-	for tool in psql node setfacl runuser useradd; do
+	for tool in psql node setfacl getfacl flock runuser useradd; do
 		command -v "$tool" >/dev/null 2>&1 || say "BLOCKER: $tool is not installed"
 	done
+	supports_bind || say 'BLOCKER: the wrapper requires psql 16 or newer'
 	say 'plan only: nothing was changed'
 }
 
@@ -192,10 +206,24 @@ read_public_key() {
 	printf '%s' "$key"
 }
 
+# The stored path is written before any ACL is granted. Refuse to lose
+# track of an earlier installation if the storage mount changes.
+verify_storage() {
+	local previous
+	[[ -n $storage_root ]] || die 'the storage directory was not found'
+	if [[ -f $root$conf ]]; then
+		previous=$(sed -n 's/^STORAGE_ROOT=//p' "$root$conf")
+		[[ $previous == "$storage_root" ]] || die 'restore the original storage mount before changing access'
+	fi
+}
+
 apply() {
 	local public_key password verifier dir
 	public_key=$(read_public_key)
-	[[ -n $storage_root ]] || die 'the storage directory was not found'
+	verify_storage
+	supports_bind || die 'the wrapper requires psql 16 or newer'
+	# A failed reapply must not leave the old key on the new credentials.
+	rm -f -- "$root$ro_home/.ssh/authorized_keys"
 
 	say "role: $ro_role in $db"
 	admin_psql -f - <"$here/role.sql"
@@ -219,13 +247,6 @@ apply() {
 	say "wrapper: $wrapper"
 	install -d -m 0755 "$root$(dirname "$wrapper")"
 	install -m 0755 -o root -g root "$here/mankunku-prod-read" "$root$wrapper"
-
-	# The key can start the wrapper and nothing else: no shell, no forwarding,
-	# no terminal, whatever the client asks for.
-	printf 'restrict,command="%s" %s\n' "$wrapper" "$public_key" >"$root$ro_home/.ssh/authorized_keys.new"
-	chown "$ro_user:$ro_user" "$root$ro_home/.ssh/authorized_keys.new"
-	chmod 0600 "$root$ro_home/.ssh/authorized_keys.new"
-	mv "$root$ro_home/.ssh/authorized_keys.new" "$root$ro_home/.ssh/authorized_keys"
 
 	printf '127.0.0.1:%s:%s:%s:%s\n' "$pg_port" "$db" "$ro_role" "$password" >"$root$ro_home/.pgpass.new"
 	chown "$ro_user:$ro_user" "$root$ro_home/.pgpass.new"
@@ -253,6 +274,12 @@ EOF
 	done < <(storage_path)
 
 	check
+	# The key can start the wrapper and nothing else: no shell, no forwarding,
+	# no terminal, whatever the client asks for.
+	printf 'restrict,command="%s" %s\n' "$wrapper" "$public_key" >"$root$ro_home/.ssh/authorized_keys.new"
+	chown "$ro_user:$ro_user" "$root$ro_home/.ssh/authorized_keys.new"
+	chmod 0600 "$root$ro_home/.ssh/authorized_keys.new"
+	mv "$root$ro_home/.ssh/authorized_keys.new" "$root$ro_home/.ssh/authorized_keys"
 	say 'applied'
 }
 
@@ -267,11 +294,11 @@ check() {
 	if out=$("${as_user[@]}" query "create table public.mankunku_readonly_probe ()" 2>&1); then
 		die 'check failed: the wrapper created a table'
 	fi
+	[[ $out == *'read-only transaction'* ]] || die "check failed: unexpected refusal: $out"
 	say "check: a write through the wrapper is refused (${out##*ERROR:  })"
 
-	# The same with the read-only transaction out of the way, which only a
-	# superuser session standing in for the role can arrange: the privileges
-	# alone must refuse. The statement could change no row even if they did not.
+	# Check grants independently in an administrative test session. The
+	# statement could change no row even if the grants were wrong.
 	if out=$(admin_psql -c "SET SESSION AUTHORIZATION $ro_role" -c 'SET default_transaction_read_only = off' \
 		-c 'UPDATE public.session_results SET id = id WHERE false' 2>&1); then
 		die 'check failed: the role holds UPDATE on session_results'
@@ -288,22 +315,32 @@ check() {
 		say 'check: no recording is stored yet, so none was read'
 	fi
 
-	fn=$(definer_functions "$ro_role")
-	say "note: definer functions the role may call, refused while its transactions are read-only: ${fn:+$(printf '%s' "$fn" | tr '\n' ' ')}${fn:-none}"
+	fn=$(definer_functions "$ro_role" | paste -sd ' ' -)
+	say "check: definer functions the role may call: ${fn:-none}"
+	[[ -z $fn ]] || die 'review callable security definer functions before enabling access'
 }
 
 # --- remove ---------------------------------------------------------------------
 
 remove() {
-	local dir
+	local dir acl
+	rm -f -- "$root$ro_home/.ssh/authorized_keys"
 	if id "$ro_user" >/dev/null 2>&1; then
-		if [[ -n $storage_root ]]; then
-			dir=$storage_root/recordings
-			while [[ $dir != / && -n $dir ]]; do
-				setfacl -x "u:$ro_user" "$dir" 2>/dev/null || true
-				dir=$(dirname "$dir")
-			done
-		fi
+		# Keep both the UID and the recorded path until every grant is
+		# gone. If a step fails, remove can be retried safely.
+		verify_storage
+		dir=$storage_root/recordings
+		while [[ $dir != / && -n $dir ]]; do
+			acl=$(getfacl -cp -- "$dir")
+			if grep -q "^user:$ro_user:" <<<"$acl"; then
+				setfacl -x "u:$ro_user" "$dir"
+				acl=$(getfacl -cp -- "$dir")
+				if grep -q "^user:$ro_user:" <<<"$acl"; then
+					die "search permission remains on $dir"
+				fi
+			fi
+			dir=$(dirname "$dir")
+		done
 		userdel --remove "$ro_user"
 	fi
 	rm -f -- "$root$wrapper" "$root$conf"

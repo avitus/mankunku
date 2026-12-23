@@ -32,13 +32,15 @@ const CUT_LEVEL = 0.5;
  * to belong to one piece of the tone. */
 const RENDER_BLOCK = 128;
 
+type PacketEvidence = 'missing packet' | 'separate stop' | null;
+
 /** A missing microphone packet can insert a short run of exact zeros. Only
  * identify a digital pause if the tone ran at its level right up to both cut
  * edges and, with the zeros taken out, goes on from where it stopped.
  * A fading release or a new attack fails those checks. Both are read from
  * the cycles around the cut and not from the two samples at it: until
  * 2026-12-16 a cut near a zero crossing was never recognised. */
-function hasMissingPacket(samples: Float32Array, start: number, end: number, sampleRate: number, hz: number) {
+function packetEvidence(samples: Float32Array, start: number, end: number, center: number, sampleRate: number, hz: number): PacketEvidence {
 	const period = sampleRate / hz;
 	const cycle = Math.round(period);
 	const half = Math.round(cycle / 2);
@@ -48,13 +50,13 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 	const low = cycle > 2 * RENDER_BLOCK;
 	const span = low ? cycle : Math.min(cycle, RENDER_BLOCK);
 	/** RMS level of the samples in `[from, to)`. */
-	const rms = (from: number, to: number) => {
+	const rms = (from: number, to: number): number => {
 		let power = 0;
 		for (let i = from; i < to; i++) power += samples[i] ** 2;
 		return Math.sqrt(power / (to - from));
 	};
 	/** RMS of the difference between `count` samples from `a` and the `count` from `b`. */
-	const difference = (a: number, b: number, count: number) => {
+	const difference = (a: number, b: number, count: number): number => {
 		let power = 0;
 		for (let k = 0; k < count; k++) power += (samples[a + k] - samples[b + k]) ** 2;
 		return Math.sqrt(power / count);
@@ -71,8 +73,8 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 		if (Math.min(before, after) < 0.01 || rms(left - half, left) < CUT_LEVEL * before ||
 			rms(i, i + half) < CUT_LEVEL * after) continue;
 		const allowed = RESUME_DIFFERENCE * Math.min(before, after);
-		if (difference(i + cycle - span, left - span, span) <= allowed) return true;
-		if (!low) continue;
+		const resumed = difference(i + cycle - span, left - span, span) <= allowed;
+		if (!resumed && !low) continue;
 		// A low note the stream cut one block before the zeros. The stream
 		// skips ahead, plays one block, is silent for as long as it skipped
 		// and is then back on its own timeline: all 16 events in 60 takes of
@@ -85,10 +87,22 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 		// corpora's steady low tones: 343 of 348 recognised, 0 of 1,039 that
 		// resume a quarter, third or half cycle away (the block alone: 3).
 		const back = Math.round(Math.ceil((length + RENDER_BLOCK + cycle) / period) * period);
-		if (i - back >= 0 && difference(i + cycle - RENDER_BLOCK, left - RENDER_BLOCK, RENDER_BLOCK) <= allowed &&
-			difference(i, i - back, cycle) <= allowed) return true;
+		const skippedBlock = low && i >= back &&
+			difference(i + cycle - RENDER_BLOCK, left - RENDER_BLOCK, RENDER_BLOCK) <= allowed &&
+			difference(i, i - back, cycle) <= allowed;
+		if (!resumed && !skippedBlock) continue;
+		// A packet explains a delayed split only while the tone carries
+		// through to it. Check whole cycles on the boundary's side, never
+		// counting the packet itself as a tongue stop. Include the cycle
+		// leading into an attack that precedes the packet.
+		const from = center < left ? Math.max(0, center - cycle) : i;
+		const to = center < left ? left : Math.min(center, samples.length);
+		for (let j = from; j + cycle <= to; j += half) {
+			if (rms(j, j + cycle) < CUT_LEVEL * Math.min(before, after)) return 'separate stop';
+		}
+		return 'missing packet';
 	}
-	return false;
+	return null;
 }
 
 /** How far before and after a boundary a packet the stream lost is looked
@@ -98,14 +112,13 @@ function hasMissingPacket(samples: Float32Array, start: number, end: number, sam
 const PACKET_BEFORE = 0.105;
 const PACKET_AFTER = 0.08;
 
-/** Whether the stream lost a packet near `onset` (`hasMissingPacket`), as
- * far as the recording reaches. */
-function hasMissingPacketNear(signal: RecorderSignal, onset: number, hz: number): boolean {
+/** Inspect packet continuity near the onset, as far as the recording reaches. */
+function packetEvidenceNear(signal: RecorderSignal, onset: number, hz: number): PacketEvidence {
 	const { samples, sampleRate, anchorOffset } = signal;
 	const center = Math.round((onset + anchorOffset) * sampleRate);
 	const start = Math.max(2, center - Math.round(PACKET_BEFORE * sampleRate));
 	const end = Math.min(samples.length, center + Math.round(PACKET_AFTER * sampleRate));
-	return start < end && hasMissingPacket(samples, start, end, sampleRate, hz);
+	return start < end ? packetEvidence(samples, start, end, center, sampleRate, hz) : null;
 }
 
 /** A stream clock can splice two samples in a held note. The resulting click
@@ -220,13 +233,19 @@ export function recorderBoundaries(input: DetectedNote[], readings: PitchReading
 		// that fail. On a C3 a block out of place and a block of zeros leave
 		// no window a reading for a tenth of a second (2026-12-22), and the
 		// hole they leave is the boundary being judged.
-		const lostPacket = !!signal && onPitch &&
-			hasMissingPacketNear(signal, note.onsetTime, midiToFrequency(note.midi + note.cents / 100));
+		const packet = signal && onPitch &&
+			packetEvidenceNear(signal, note.onsetTime, midiToFrequency(note.midi + note.cents / 100));
+		if (packet === 'separate stop') {
+			// Override even a short candidate marked optional above.
+			skipCosts[i] = Infinity;
+			reasons[i] = null;
+			continue;
+		}
 		const tracked = near.length >= 6 && !near.some((f, j) => j && f.t - near[j - 1].t > 0.038);
 		// A tracked, continuously periodic tone through the boundary can be
 		// one note. Never make a gap, tongue disturbance, or energy stop
 		// optional solely because two adjacent notes share a pitch.
-		if (lostPacket || (tracked && signal && onPitch && hasSampleDiscontinuity(signal, note.onsetTime))) {
+		if (packet === 'missing packet' || (tracked && signal && onPitch && hasSampleDiscontinuity(signal, note.onsetTime))) {
 			// The exact sample discontinuity is positive evidence for a single
 			// note, even when its click happens to land on a legal grid slot.
 			skipCosts[i] = -0.12;

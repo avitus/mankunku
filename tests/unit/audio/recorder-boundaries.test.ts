@@ -79,6 +79,20 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	const notes = [note(62, 0, 0.57), note(62, 0.57, 0.25)];
 	const frames = Array.from({ length: 50 }, (_, i) => ({ ...frame(62, i / 60), shapeBreak: 0.8 }));
 	expect(recorderBoundaries(notes, frames, 120, signal).reasons[1]).toBe('sample discontinuity');
+	// The same packet 60 ms before an independent tongue stop and attack.
+	const attack = Math.round(0.57 * sampleRate);
+	const repeat = { ...signal, samples: signal.samples.slice() };
+	for (let i = attack - 2 * gap; i < attack; i++) repeat.samples[i] *= 0.05;
+	expect(recorderBoundaries(notes, frames, 120, repeat).skipCosts[1]).toBe(Infinity);
+	expect(recorderBoundaries(notes, [], 120, repeat).skipCosts[1]).toBe(Infinity);
+	const short = [notes[0], note(62, 0.57, 0.15), note(64, 0.72, 0.25)];
+	const lateFrames = [frame(64, 0.68), frame(64, 0.70)];
+	expect(recorderBoundaries(short, lateFrames, 120, repeat).skipCosts[1]).toBe(Infinity);
+	// A second silence also needs protection when the packet comes later.
+	const earlier = [note(62, 0, 0.46), note(62, 0.46, 0.25)];
+	const before = { ...signal, samples: signal.samples.slice() };
+	before.samples.fill(0, Math.round(0.43 * sampleRate), Math.round(0.46 * sampleRate));
+	expect(recorderBoundaries(earlier, frames, 120, before).skipCosts[1]).toBe(Infinity);
 	// An attack starting from silence instead of continuing the waveform.
 	for (let i = 0; i < 220; i++) signal.samples[cut + gap + i] *= i / 220;
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);

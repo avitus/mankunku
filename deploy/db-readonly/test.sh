@@ -82,6 +82,7 @@ TAKE=$USER_ID/take_2026-12-21.webm
 # so the paths are written into the stub.
 cat >"$BIN/psql" <<EOF
 #!/bin/sh
+if [ "\$1" = --version ]; then echo "psql (PostgreSQL) \${PSQL_MAJOR:-17}.6"; exit 0; fi
 echo call >> "$LOG/psql.calls"
 env | sort > "$LOG/psql.env"
 : > "$LOG/psql.args"
@@ -200,6 +201,14 @@ refused() { # <name> <request> [stdin]
 	ok
 }
 refused 'query: no SQL at all' 'query'
+refused 'query: mistyped format' 'query --tuple select 1'
+refused 'query: mistyped format after a format' 'query --table --tuple select 1'
+start 'query: a leading SQL comment on its own line is valid'
+wrapper $'query -- report\nselect 1' >/dev/null </dev/null
+check 'SQL changed' same "$(cat "$LOG/psql.sql")" $'-- report\nselect 1'
+check 'transaction not pinned' has_line "$LOG/psql.args" 'BEGIN READ ONLY'
+check 'extended protocol missing' has_line "$LOG/psql.args" '\bind'
+ok
 refused 'query: a psql command (shell escape) is not SQL' 'query \! id'
 refused 'query: a psql command behind leading space' 'query    \copy t to program x'
 refused 'query: a psql command on stdin' 'query -' '\! id'
@@ -333,6 +342,12 @@ check 'not the read-only alias' same "$(cat "$LOG/ssh.host")" mankunku-ro
 check 'ssh could stop to ask a question' has_line "$LOG/ssh.args" BatchMode=yes
 ok
 
+start 'client query: SQL on stdin with the default CSV format'
+printf 'select 2' | client query - >/dev/null
+check 'default format lost' same "$(cat "$LOG/ssh.command")" 'query --csv -'
+check 'stdin lost' same "$(cat "$LOG/ssh.stdin")" 'select 2'
+ok
+
 start 'client query: SQL on stdin, and a format'
 printf 'select 3' | client query --tuples - >/dev/null
 check 'format lost' same "$(cat "$LOG/ssh.command")" 'query --tuples -'
@@ -400,7 +415,10 @@ ok
 start 'client recording: the default place is one git ignores'
 (cd "$WORK" && printf 'x' >"$WORK/ssh.out" && client recording "$TAKE" >"$LOG/path")
 check 'default path' same "$(cat "$LOG/path")" 'test-results/prod-recordings/take_2026-12-21.webm'
-check 'not ignored by git' git -C "$REPO" check-ignore -q test-results/prod-recordings/take_2026-12-21.webm
+# The sandbox copies .gitignore but deliberately leaves .git behind.
+git init -q "$WORK/checkout"
+cp "$REPO/.gitignore" "$WORK/checkout/"
+check 'not ignored by git' git -C "$WORK/checkout" -c core.excludesFile=/dev/null check-ignore -q "$(cat "$LOG/path")"
 rm -f "$WORK/ssh.out"
 ok
 
@@ -453,8 +471,17 @@ echo "chown \$*" >> "$LOG/chown"
 EOF
 stub setfacl <<EOF
 echo "setfacl \$*" >> "$LOG/changes"
+if [ "\$1" = -x ]; then
+	[ -z "\${ACL_FAIL:-}" ] || exit 1
+	[ -n "\${ACL_LINGER:-}" ] || rm -f "$WORK/opened"
+	exit 0
+fi
 for last in "\$@"; do :; done
 echo "\$last" >> "$WORK/opened"
+EOF
+stub getfacl <<EOF
+for last in "\$@"; do :; done
+if grep -Fxq "\$last" "$WORK/opened" 2>/dev/null; then echo 'user:mankunku-ro:--x'; fi
 EOF
 stub sshd <<EOF
 echo 'pubkeyauthentication yes'
@@ -495,7 +522,7 @@ case \$1 in
 			*publish=*) echo database-1 ;;
 			*) echo 'storage-1 registry.example/storage-api:v1'; echo 'database-1 postgres:16' ;;
 		esac ;;
-	inspect) echo "$MOUNT" ;;
+	inspect) [ -n "\${NO_MOUNT:-}" ] || echo "$MOUNT" ;;
 	exec)
 		shift
 		while :; do
@@ -509,6 +536,9 @@ case \$1 in
 		if [ "\$1" = printenv ]; then echo postgres; exit 0; fi
 		number=\$(wc -l < "$LOG/docker" | tr -d ' ')
 		cat > "$LOG/psql-stdin.\$number"
+		if grep -q 'WHERE p.prosecdef' "$LOG/psql-stdin.\$number"; then
+			printf '%s' "\${DEFINERS:-}"
+		fi
 		case "\$*" in
 			*'SET SESSION AUTHORIZATION'*) echo 'ERROR:  permission denied for table session_results' >&2; exit 3 ;;
 			*'CASE WHEN EXISTS'*) echo 'does not exist; apply creates it' ;;
@@ -526,7 +556,8 @@ installer() { # <mode> [client.pub text]
 }
 
 start 'install plan: reports and changes nothing'
-out=$(installer plan)
+out=$(DEFINERS=$'f()\ng()' installer plan)
+check 'functions were repeated' same "$(printf '%s\n' "$out" | grep 'definer functions')" 'definer functions any role may call (a read-only transaction refuses their writes): f() g()'
 check 'no closing line' contains "$out" 'plan only: nothing was changed'
 check 'the storage directory was not found' contains "$out" "$MOUNT/store/tenant"
 check 'a change was made' absent "$LOG/changes"
@@ -583,7 +614,25 @@ sed 's/echo .ERROR:  permission denied for table session_results. >&2; exit 3/ex
 status=0
 installer apply "$PUB" >/dev/null 2>&1 || status=$?
 check 'it reported success' test "$status" -ne 0
+check 'key active after failed validation' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
 cp "$WORK/docker.good" "$BIN/docker"
+ok
+
+start 'install apply: needs a psql with extended protocol support before making changes'
+status=0
+PSQL_MAJOR=15 installer apply "$PUB" >/dev/null 2>&1 || status=$?
+check 'it ran with an old client' test "$status" -ne 0
+check 'the role changed' no_line "$LOG/docker" '-f -'
+check 'the account changed' absent "$LOG/changes"
+ok
+
+start 'install apply: a failed recheck retires the existing key'
+installer apply "$PUB" >/dev/null
+status=0
+DEFINERS='unexpected()' PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" apply </dev/null >"$LOG/recheck" 2>&1 || status=$?
+check 'it succeeded with a definer routine' test "$status" -ne 0
+check 'the previous key stayed authorized' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+check 'wrong function report' has_line "$LOG/recheck" 'check: definer functions the role may call: unexpected()'
 ok
 
 start 'install apply: stops when that probe fails for any reason but a refusal'
@@ -591,6 +640,7 @@ sed 's/permission denied for table session_results/relation "public.session_resu
 status=0
 installer apply "$PUB" >/dev/null 2>&1 || status=$?
 check 'it reported success' test "$status" -ne 0
+check 'key active after failed validation' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
 cp "$WORK/docker.good" "$BIN/docker"
 ok
 
@@ -627,7 +677,16 @@ ok
 start 'install remove: the user, the files and the role go'
 installer apply "$PUB" >/dev/null
 rm -f "$LOG/changes" "$LOG/docker"
+for fault in NO_MOUNT ACL_FAIL ACL_LINGER; do
+	status=0
+	env "$fault=1" PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >"$LOG/remove" 2>&1 || status=$?
+	check "$fault was ignored" test "$status" -ne 0
+	check 'account deleted before ACL cleanup' test -e "$WORK/user-exists"
+	check 'lost path for retry' test -e "$ROOT/etc/mankunku-readonly.conf"
+	check 'login still active' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+done
 PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove >/dev/null </dev/null
+check 'ACL kept' absent "$WORK/opened"
 check 'user kept' has_line "$LOG/changes" 'userdel --remove mankunku-ro'
 check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
 check 'settings kept' absent "$ROOT/etc/mankunku-readonly.conf"
@@ -639,7 +698,20 @@ ok
 
 rm -f "$BIN/ssh"
 if command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1; then
-	setup() { MANKUNKU_SSH_CONFIG="$WORK/ssh/config" bash "$HERE/setup.sh" "$@"; }
+	real_ssh=$(command -v ssh)
+	# Real config resolution. All connections stop in this stub, including
+	# when the alias guard itself is broken.
+	stub ssh <<EOF
+for arg in "\$@"; do
+	if [ "\$arg" = -G ]; then exec "$real_ssh" "\$@"; fi
+done
+echo "\$*" >> "$LOG/connect"
+case "\$*" in
+	*'mankunku-ro query'*) echo mankunku_readonly ;;
+	*) tar -xOf - ./client.pub > "$LOG/sent" ;;
+esac
+EOF
+	setup() { PATH="$BIN:$PATH" MANKUNKU_SSH_CONFIG="$WORK/ssh/config" bash "$HERE/setup.sh" "$@"; }
 	mkdir -p "$WORK/ssh"
 
 	start 'setup key: makes the key and an alias that logs in as the read-only user'
@@ -663,6 +735,58 @@ EOF
 	check 'the file changed' same "$(cat "$WORK/ssh/config")" "$before"
 	ok
 
+	start 'setup key: requesting a different identity cannot silently reuse the old one'
+	status=0
+	setup key "$WORK/ssh/different" >/dev/null 2>&1 || status=$?
+	check 'rotation falsely succeeded' test "$status" -ne 0
+	check 'created an unused replacement' absent "$WORK/ssh/different"
+	ok
+
+	start 'setup apply: a relative key with a space survives a directory change'
+	head -4 "$WORK/ssh/config" > "$WORK/ssh/base"
+	cp "$WORK/ssh/base" "$WORK/ssh/config"
+	(cd "$WORK" && setup key "ssh/new key") >/dev/null
+	status=0
+	setup apply >/dev/null 2>&1 || status=$?
+	check 'rotation failed' same "$status" 0
+	check 'wrong public key sent' cmp -s "$WORK/ssh/new key.pub" "$LOG/sent"
+	check 'config not used' grep -qF -- "-F $WORK/ssh/config" "$LOG/connect"
+	check 'no confirmation with the replacement' grep -q 'mankunku-ro query' "$LOG/connect"
+	ok
+
+	start 'setup apply: refuses a stale public key after rotation'
+	cp "$WORK/ssh/new key.pub" "$WORK/ssh/new.pub"
+	cp "$WORK/ssh/ro_key.pub" "$WORK/ssh/new key.pub"
+	status=0
+	out=$(setup apply 2>&1) || status=$?
+	check 'it installed the old key' test "$status" -ne 0
+	check 'unexpected failure' contains "$out" 'public key does not match'
+	check 'it contacted the server' absent "$LOG/connect"
+	mv "$WORK/ssh/new.pub" "$WORK/ssh/new key.pub"
+	ok
+
+	start 'setup apply: refuses a reader targeting a different host'
+	sed 's/  HostName server.invalid$/  HostName other.invalid/' "$WORK/ssh/config" >"$WORK/ssh/other"
+	head -4 "$WORK/ssh/config" >"$WORK/ssh/base"
+	tail -n +5 "$WORK/ssh/other" >>"$WORK/ssh/base"
+	mv "$WORK/ssh/config" "$WORK/ssh/ok"
+	mv "$WORK/ssh/base" "$WORK/ssh/config"
+	status=0
+	setup apply >/dev/null 2>&1 || status=$?
+	check 'it accepted an unrelated reader' test "$status" -ne 0
+	check 'it contacted the server' absent "$LOG/connect"
+	mv "$WORK/ssh/ok" "$WORK/ssh/config"
+	ok
+
+	start 'setup apply: inherited identities are ambiguous'
+	echo "Host *
+  IdentityFile $WORK/ssh/ro_key" >> "$WORK/ssh/config"
+	status=0
+	setup apply >/dev/null 2>&1 || status=$?
+	check 'it used the first identity' test "$status" -ne 0
+	check 'it contacted the server' absent "$LOG/connect"
+	ok
+
 	start 'setup key: an earlier block that sets the user leaves the file as it was'
 	cat >"$WORK/ssh/config" <<'EOF'
 Host *
@@ -679,7 +803,9 @@ EOF
 
 	start 'setup apply: refuses before the alias exists'
 	status=0
-	setup apply >/dev/null 2>&1 || status=$?
+	out=$(setup apply 2>&1) || status=$?
+	check 'unexpected failure' contains "$out" 'ssh alias mankunku-ro is not set up'
+	check 'it contacted the server' absent "$LOG/connect"
 	check 'it ran' test "$status" -ne 0
 	ok
 else

@@ -8,8 +8,8 @@
 # matters most: that the DATABASE refuses a write, with the read-only
 # transaction in the way and with it out of the way.
 #
-# It leaves the role and one stored-object row behind. Never run it against a
-# database that is not disposable.
+# It removes pg_net's PUBLIC grants and leaves the role and one stored-object
+# row behind. Never run it against a database that is not disposable.
 #
 #   SUPABASE_DB_CONTAINER   the database container (default: supabase_db_mankunku)
 #   SUPABASE_DB_NAME        the database in it (default: postgres)
@@ -40,6 +40,47 @@ fail() {
 	echo "FAIL  $1: $2"
 	failures=$((failures + 1))
 }
+
+# Supabase CLI installs pg_net with table and sequence writes for PUBLIC.
+# Prove the installer rejects those grants, then prepare the disposable
+# fixture for the success case. Never change other users' grants in role.sql.
+if [[ $(admin -Atc "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mankunku_readonly')") == t ]]; then
+	echo 'expected a fresh database without mankunku_readonly' >&2
+	exit 1
+fi
+if [[ $(admin -Atc "SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'pg_net')") == t ]]; then
+	if out=$(admin -f "$dir/role.sql" 2>&1) || [[ $out != *'could write to: net._http_response, net.http_request_queue'* ]]; then
+		echo "expected role.sql to refuse pg_net table writes: $out" >&2
+		exit 1
+	fi
+	admin -c 'REVOKE ALL ON net._http_response, net.http_request_queue FROM PUBLIC'
+	if out=$(admin -f "$dir/role.sql" 2>&1) || [[ $out != *'could advance the sequences: net.http_request_queue_id_seq'* ]]; then
+		echo "expected role.sql to refuse pg_net sequence writes: $out" >&2
+		exit 1
+	fi
+	admin -c 'REVOKE ALL ON SEQUENCE net.http_request_queue_id_seq FROM PUBLIC'
+	ok 'role.sql refuses the pg_net table and sequence grants to PUBLIC'
+fi
+
+# A callable owner-rights function or a PUBLIC grant on an unrelated
+# column would reach beyond the reader's documented scope.
+admin -c 'CREATE FUNCTION public.reader_fixture() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$' \
+	-c 'GRANT EXECUTE ON FUNCTION public.reader_fixture() TO PUBLIC'
+if out=$(admin -f "$dir/role.sql" 2>&1) || [[ $out != *'could execute security definer'* ]]; then
+	echo "expected refusal of a security definer function: $out" >&2
+	exit 1
+fi
+admin -c 'DROP FUNCTION public.reader_fixture()'
+admin -c 'CREATE TABLE storage.reader_fixture (secret text); GRANT SELECT (secret) ON storage.reader_fixture TO PUBLIC'
+if out=$(admin -f "$dir/role.sql" 2>&1) || [[ $out != *'could read outside'* ]]; then
+	echo "expected refusal of an extra readable column: $out" >&2
+	exit 1
+fi
+admin -c 'DROP TABLE storage.reader_fixture'
+ok 'refuses inherited access to owner-rights functions and extra columns'
+
+# The production migrator may not own any tables on a fresh installation.
+admin -c 'CREATE ROLE mankunku_migrator NOLOGIN' -c 'GRANT USAGE, CREATE ON SCHEMA public TO mankunku_migrator'
 
 # Twice: the second run has to converge on the same role, not trip over it.
 admin -f "$dir/role.sql"
@@ -124,7 +165,15 @@ refused 'its own defaults' 'alter role mankunku_readonly set statement_timeout =
 refused 'a write into storage' "delete from storage.objects where name = '$take'"
 refused 'the secrets in auth.users' "select encrypted_password from auth.users where id = '$user'"
 refused 'all of auth.users' "select * from auth.users where id = '$user'"
-refused 'becoming another role' 'set role postgres; select 1'
+refused 'becoming another role' 'set role postgres'
+
+if out=$(ro 'query select 1; select 2' 2>&1) || [[ $out != *'cannot insert multiple commands'* ]]; then
+	fail 'one command per session' "expected the extended protocol to refuse two commands: $out"
+else
+	ok 'the server permits only one command per query'
+fi
+out=$(ro "query --tuples select 'a;b';")
+[[ $out == 'a;b' ]] && ok 'a semicolon in a value is data' || fail 'literal semicolon' "$out"
 
 if out=$(ro 'query begin read write; delete from public.user_profiles; commit' 2>&1); then
 	fail 'the wrapper' 'carried a request for a read-write transaction'
@@ -201,11 +250,13 @@ out=$(ro "query --tuples select count(*) from public.user_profiles where id = '$
 
 # ---- A table that arrives later ----
 owner=$(admin -At -c "select tableowner from pg_tables where schemaname = 'public' and tablename = 'session_results'")
-admin -c "SET ROLE $owner" -c 'CREATE TABLE public.readonly_check_later (x int)'
-out=$(admin -At -c "select has_table_privilege('mankunku_readonly', 'public.readonly_check_later', 'SELECT')::text || has_table_privilege('mankunku_readonly', 'public.readonly_check_later', 'INSERT')::text")
-admin -c 'DROP TABLE public.readonly_check_later'
-[[ $out == truefalse ]] && ok "a table $owner creates afterwards is readable, and only readable" ||
-	fail 'default privileges' "select/insert on a new table: $out"
+for creator in "$owner" mankunku_migrator; do
+	admin -c "SET ROLE $creator" -c 'CREATE TABLE public.readonly_check_later (x int)'
+	out=$(admin -At -c "select has_table_privilege('mankunku_readonly', 'public.readonly_check_later', 'SELECT')::text || has_table_privilege('mankunku_readonly', 'public.readonly_check_later', 'INSERT,UPDATE,DELETE,TRUNCATE')::text")
+	admin -c 'DROP TABLE public.readonly_check_later'
+	[[ $out == truefalse ]] && ok "a table $creator creates afterwards is readable, and only readable" ||
+		fail 'default privileges' "select/write on a new table: $out"
+done
 
 admin -c "DELETE FROM auth.users WHERE id = '$user'"
 if ((failures > 0)); then

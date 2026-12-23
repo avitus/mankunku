@@ -29,14 +29,16 @@ forms do the same thing; the first needs no checkout. A recording's path is
 `<userId>/<sessionId>.webm` in the `recordings` bucket, and `sessionId` is
 `session_results.id`.
 
-Limits: one statement string of at most 100 kB, 60 seconds a statement, four
+Limits: one SQL statement of at most 100 kB, 60 seconds a statement, four
 connections at a time. Query results land in the terminal or transcript of
 whoever asked, so ask for the columns you need.
 
 ## What it can read
 
 - Every table and view in `public`, with row-level security bypassed for
-  reading. Tables that later migrations add are included from the start.
+  reading. Default grants cover future tables created by existing public
+  table owners and by `mankunku_migrator` if present. Rerun setup when a new
+  creator takes over.
 - `storage.objects` and `storage.buckets` (names, sizes, dates), and the
   files of the `recordings` bucket through `recording`.
 - From `auth.users` only `id`, `email`, `created_at` and `last_sign_in_at`:
@@ -56,31 +58,38 @@ database's own:
    counting what every role gets through `PUBLIC`; if it could insert, update,
    delete, truncate, create or advance a sequence anywhere, the installation
    is rolled back.
-2. **Read-only transactions.** Every transaction on the connection starts
-   read-only: the wrapper sets it on each connection, and the role carries it
-   as its default for any other way in. That is what refuses a write that
-   needs no privilege of the role's own, such as a function that runs with
-   its owner's rights.
-3. **The login.** The ssh key can start one program, as an unprivileged user,
-   with no shell, terminal or forwarding. The request is passed to it as text
-   and never read by a shell; `psql` receives the SQL through `-c`, where its
-   backslash commands do not exist. The wrapper also refuses a statement that
-   asks for a read-write transaction.
+2. **One read-only transaction per query.** The wrapper begins a read-only
+   transaction and takes a snapshot before accepting the caller's statement.
+   It uses psql's zero-parameter [`\bind`](https://www.postgresql.org/docs/16/app-psql.html)
+   to make PostgreSQL enforce [one command](https://www.postgresql.org/docs/17/libpq-exec.html).
+   A request cannot end the transaction and run a second command. Semicolons
+   in values work as usual. The wrapper also reports common requests for
+   read-write mode early.
+3. **The login.** The dedicated key runs a single forced command as an
+   unprivileged user, without shell, terminal or forwarding. The wrapper
+   rejects psql commands and passes the SQL as data to `psql -c`.
 
-The second layer can be switched off by a client that sets out to, since
-PostgreSQL lets any session choose its transaction mode; the wrapper's refusal
-is a fence in front of that, not a guarantee. What would remain then is the
-first layer: no table could be written. A temporary table, a large object or
-an advisory lock could be made, because every PostgreSQL role may make those.
-`install.sh` lists any function that would become a route to a table; at the
-time of writing there is none.
+The installer also rejects extra readable application columns outside the
+allowed schemas and callable security definer routines outside the system
+schemas. Trigger functions cannot be called directly. These checks apply at
+installation time. Recheck grants and views after migrations or restores.
+
+A direct database login would have a weaker guarantee. PostgreSQL lets a
+login change its own password in a writable transaction. Keep the password
+on the server and give readers only the restricted SSH path. Read-only
+queries can still use resources, acquire advisory locks and return sensitive
+data. Removing access cannot recall local copies.
 
 The password of the role is generated on the server and stays there, in a file
 only the wrapper's user and root can read. The database is sent its hash.
 
 ## Setup
 
-Once, by the owner of the server. `setup.sh` reads host names and key files
+The server owner runs setup separately from the app deployment. The server
+needs psql 16 or newer, Node, flock and the ACL utilities. Verify the resolved
+host, port, account and dedicated identity before enabling unattended reads.
+Exclude this alias from wildcard IdentityFile entries so it has exactly one
+identity. Use an absolute path for an existing alias. `setup.sh` reads host names and key files
 from `~/.ssh/config`; none is written in this repository.
 
 ```sh
@@ -101,13 +110,31 @@ bash deploy/db-readonly/setup.sh apply                        # install
 - search permission for that user, by ACL, on the storage directory that is
   otherwise closed to other accounts.
 
-It ends by using the installed path: it connects, tries a write through the
-wrapper, tries one with read-only transactions switched off, and reads the
-newest recording back.
+Once the inputs and storage path are validated, the installer withdraws the
+existing key. It tests the database identity, write denials and the newest
+recording (when present) before publishing the single replacement key.
+The client then checks a fresh SSH connection without using the agent.
+If that final client check fails, the server change may already be active.
+Check the alias and server state before retrying. A failed server check
+after withdrawal leaves access disabled until a successful apply.
 
-- **A new key or password:** `setup.sh apply` again. Both are replaced.
-- **Removal:** `setup.sh remove` takes away the user, the files, the ACL entry
-  and the role. Then delete the key and the `Host mankunku-ro` block locally.
+### Rotation and removal
+
+- **Database password only.** `setup.sh apply` changes the database password
+  and reuses the configured SSH key. It does **not** retire that key.
+- **SSH key.** Move both files of the old pair to a secure location, then
+  run `setup.sh key` with the same absolute path to generate a new pair.
+  Alternatively remove only the old alias block and run `setup.sh key` with
+  a new, unused path. Check the new public key fingerprint against the old
+  one. Run `setup.sh apply` and confirm the new key works and the old key is
+  refused on a fresh connection before declaring rotation complete. The
+  server replaces the entire authorized key list for this account. A key
+  change does not disconnect existing sessions.
+- **Removal.** Run `setup.sh remove` before deleting the local key and alias.
+  The server removes the authorized key, checks the saved storage path and
+  verifies ACL removal before deleting the account. If the mount has moved
+  or ACL cleanup fails, restore the original mount or fix the ACL problem
+  and retry while the original account and settings still exist.
 
 ### Claude Code in auto mode
 
@@ -141,6 +168,9 @@ follows `mankunku-ro` on the command line, the server runs the wrapper.
 - `bash deploy/db-readonly/test.sh` (part of `npm run test:deploy`): the
   wrapper, the client and the installer against stubs. Runs anywhere.
 - `bash tests/database/readonly-role-checks.sh` (the `db-test` job): `role.sql`
-  and the wrapper on a real database with every migration applied. This is
-  the test that shows the database refusing each kind of write, with the
-  read-only transaction in the way and without it.
+  and the wrapper on a fresh, disposable database with every migration applied.
+  The Supabase CLI installs `pg_net` with table and sequence writes granted to
+  `PUBLIC`. The test proves that each grant blocks installation, then removes
+  those grants in the test database alone. It checks that the database refuses
+  writes both with and without read-only transactions. The installer never
+  changes those shared grants.

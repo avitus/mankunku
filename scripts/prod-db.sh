@@ -34,8 +34,8 @@ usage() {
 remote() {
 	local user
 	[[ $host =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die 'MANKUNKU_RO_SSH must be an ssh alias'
-	user=$(ssh -T -G "$host" </dev/null | awk '$1 == "user" { print $2; exit }')
-	[[ $user != root ]] || die "ssh alias $host logs in as root; this script only uses the read-only login" 78
+	user=$(ssh -T -G "$host" </dev/null | awk '$1 == "user" && !seen++ { print $2 }')
+	[[ $user == mankunku-ro ]] || die "ssh alias $host must log in as mankunku-ro" 78
 	ssh -o BatchMode=yes -o ConnectTimeout=15 -T "$host" "$@"
 }
 
@@ -46,7 +46,7 @@ query() {
 			format=$1
 			shift
 			;;
-		-*) die "unknown option $1" ;;
+		-?*) die "unknown option $1" ;;
 	esac
 	# Stdin only when asked for: with nothing given this must fail at once,
 	# not wait on a stdin that nothing will ever close.

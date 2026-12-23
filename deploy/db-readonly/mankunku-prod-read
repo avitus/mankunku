@@ -10,11 +10,8 @@
 #   recording <userId>/<sessionId>.webm     write one stored recording to stdout
 #   help
 #
-# What keeps this read-only is the database, in two layers this file only
-# selects: it connects as mankunku_readonly, which holds SELECT and no other
-# privilege on any table (role.sql), and every transaction on the connection
-# starts read-only. The refusal of read-write switches below is a fence in
-# front of the second layer, not a third one.
+# Connect as a SELECT-only role and let PostgreSQL parse exactly one caller
+# statement in an already active read-only transaction (psql 16 or later).
 set -euo pipefail
 export LC_ALL=C
 
@@ -79,8 +76,7 @@ run_psql() {
 }
 
 # The plain ways to make a transaction read-write. A statement that asks for
-# one has no business here. This is a fence: the role's privileges are what
-# hold if someone climbs it.
+# one gets an early error. The transaction and protocol enforce the limit.
 readonly READ_WRITE_SWITCH='read[[:space:]]+write|set_config[[:space:]]*\(|set[[:space:]]+((session|local)[[:space:]]+)?(default_)?transaction_read_only'
 
 do_query() {
@@ -104,6 +100,7 @@ do_query() {
 		sql=$(head -c "$((MAX_SQL_BYTES + 1))")
 	fi
 	[[ $sql =~ [^[:space:]] ]] || refuse 'no SQL given' 64
+	[[ $sql != --* || $sql == *$'\n'* ]] || refuse 'unknown format or comment without SQL' 64
 	((${#sql} <= MAX_SQL_BYTES)) || refuse "the SQL is longer than $MAX_SQL_BYTES bytes"
 	# psql -c runs a string that starts with a backslash as a psql command.
 	[[ $(ltrim "$sql") != \\* ]] || refuse 'psql backslash commands are not accepted, only SQL'
@@ -113,7 +110,12 @@ do_query() {
 	fi
 	shopt -u nocasematch
 	exec 0</dev/null
-	run_psql ${format[@]+"${format[@]}"} -c "$sql"
+	# Take a snapshot before handing over the query so its transaction mode
+	# is fixed. PERFORM produces no result rows or headings. Zero-argument
+	# \bind forces the extended protocol, so even a transaction-ending
+	# command cannot be followed by another statement on this connection.
+	run_psql ${format[@]+"${format[@]}"} -c 'BEGIN READ ONLY' \
+		-c 'DO $$ BEGIN PERFORM 1; END $$' -c '\bind' -c "$sql"
 }
 
 do_recording() {
