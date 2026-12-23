@@ -7427,3 +7427,12 @@ Andy's answer to the release's closing question: "Publish it".
 - **A sentence for a reader who is not on this machine.** Phases 2–7 give bar numbers for a private 24-bar chart served only to a local preview. The guide says so near the top now. The controls themselves are there for any eligible 3/4 Swing chart in a tune book (checked in `ListeningStudio.svelte`: the two checkboxes are not gated on the preview).
 - **In passing.** The design-system page said the docs shell covers "all thirteen guides"; there were 17. It says "every guide" now.
 - **Not done.** No link to the guide from the Musicality page itself; the ledger links only the soloist guide. On dev, not on production.
+
+## 2026-12-22 — The auto-memory index, compacted
+
+Andy asked for the follow-up I had proposed after the read-only access work. The index of the machine-local auto-memory folder (`~/.claude/projects/…/memory/MEMORY.md`, loaded into every session) stood at 24.3 KB against a 24.4 KB read limit, and a hook asks for under 17.1 KB.
+
+- **Done.** 148 notes are 88 and the index is 15.3 KB. Sixty notes were merged into the note for their subject: the CodeRabbit loop and its rate limits, git rules, reports, testing rules, octave-up and twelfth-up locks, frame phase, ghost notes, cracked attacks, sample notches, re-articulation tiers, the Ear Training take window, tune practice, Deep Practice, the production server, WebKit e2e faults and others. Each is kept word for word under its own heading with its old file name and index line. A script did it, checked every old body against the result, and left a copy of the folder beside it.
+- **Stale notes.** Five were wrong and nobody had noticed: LEGATO 2 "unreleased" (published upstream, verified 2026-12-10), the design-system colours (blue and green; they are teal and terracotta), the read-only query command (it named the hosted project), "dev and prod share one Supabase project" (fixed in June, and production left it in December), the Playwright port clash (the sandbox ended it). One was retired: the empty-chunk warning filter went with adapter-node 6. Ten notes had never had an index line, so no session had seen them, among them "show written pitch, never concert" and the design-system rule.
+- **Kept working.** A new note, `reference_memory_index_budget.md`, says how to add a memory without growing the index back.
+- **Not in the repository.** Nothing here changed except this log and one observation.
