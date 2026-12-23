@@ -18,7 +18,7 @@
 		"pdf:eval:corpus": "node scripts/evaluate-pdf-corpus.mjs",
 		"backing:report": "UPDATE_BACKING_REPORT=1 vitest run tests/unit/audio/backing-report.test.ts",
 		"backing:golden": "UPDATE_BACKING_GOLDEN=1 vitest run tests/unit/audio/backing-golden.test.ts",
-		"test:deploy": "bash deploy/app/release.test.sh && bash deploy/db-readonly/test.sh",
+		"test:deploy": "bash deploy/app/release.test.sh && bash deploy/app/push-droplet-migrations.test.sh && bash deploy/db-readonly/test.sh",
 		"test:watch": "vitest",
 		"test:sandbox": "node scripts/test-sandbox.mjs",
 		"test:e2e": "node scripts/test-sandbox.mjs e2e",

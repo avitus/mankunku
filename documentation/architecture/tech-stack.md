@@ -144,6 +144,17 @@ applies pending migrations to production's own Postgres through
 branch, authenticated by `SUPABASE_ACCESS_TOKEN`, is for a build pointed at the
 hosted Supabase project, which production was until 2026-12-10.
 
+After each successful production push, even when no migrations remain, the
+script sends `NOTIFY pgrst, 'reload schema'` through the same tunnel. It then
+checks that an anonymous request for `daily_upload_started_at` reaches the
+function's permission check (HTTP 401, SQLSTATE 42501). A stale PostgREST
+cache returns `PGRST202` even when the migration succeeded. This blocked daily
+summary sync on December 12–23, 2026 while individual takes kept arriving.
+After a refresh, signed-in browsers sync their retained days on retry or
+reload. Check the latest `daily_summaries.date` and `updated_at` through
+`mankunku-ro` to confirm recovery. Ear-training timestamps alone miss
+lick-only days and do not preserve the player's local date.
+
 The `deploy` job rsyncs the built bundle (plus `package.json` and the lockfile) into
 a **new, timestamped release directory** on the server, scp's `ecosystem.config.cjs`
 into it from the job's own checkout — comparing sha256 on both ends and aborting on a
