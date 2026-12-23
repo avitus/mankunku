@@ -2130,9 +2130,8 @@
 						{/if}
 						<span class="ml-2 text-xs text-[var(--color-text-secondary)]">
 							{#if lick.unlockedKey}
-								<!-- An unlock drops the tempo 10% to give the new key
-								     headroom; showing that as a red delta would read as a
-								     penalty for the session that earned the key. -->
+								<!-- The saved tempo already includes the score adjustment.
+								     The new key takes the place of the delta in this row. -->
 								{lick.newTempo ?? lick.tempo} BPM
 								<span class="text-[var(--color-success)]" data-testid="unlocked-key">
 									· Adding {keyChipLabel(concertKeyToWritten(lick.unlockedKey, instrument), progressionMode(lick.progressionType ?? currentProgressionType))} next time

@@ -1,4 +1,5 @@
 import type { MicCapture } from './capture';
+import { preferBrowserEchoCancellation } from './microphone-constraints';
 import { getMasterGain, getNativeAudioContext } from './audio-context';
 import { ownRoomGraph, roomChecks, roomInputs, setRoomActive } from './room-scoring-state.svelte';
 import { speakerJournalScope, speakerCaptureUntil, recordSpeakerCheck, type SpeakerCheck } from '$lib/diagnostics/speaker-checks';
@@ -175,7 +176,7 @@ export async function measure(
 export async function calibrateRoom(
 	capture: MicCapture,
 	request: { mode: 'practice' } | { mode: 'sound-check'; signal: AbortSignal }
-): Promise<'saved' | 'rejected' | 'silent-output' | 'unsaved' | undefined> {
+): Promise<'saved' | 'rejected' | 'silent-output' | 'unsaved' | 'browser-echo' | undefined> {
 	const journal = speakerJournalScope();
 	const soundCheck = request.mode === 'sound-check' ? request.signal : undefined;
 	const { source, stream, analyser } = capture;
@@ -195,6 +196,7 @@ export async function calibrateRoom(
 	) {
 		if (!soundCheck) setRoomActive(source, false);
 		report(request.mode === 'practice' ? 'practice' : 'sound-check', 'unsupported-input');
+		if (soundCheck && settings.echoCancellation && preferBrowserEchoCancellation()) return 'browser-echo';
 		return;
 	}
 	const setup = roomSetup(track, ctx);

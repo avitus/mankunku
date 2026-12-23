@@ -20,6 +20,31 @@ async function countSoundChecks(page: Page): Promise<void> {
 	});
 }
 
+test('iPad desktop mode uses browser echo cancellation without playing a calibration hiss', async ({ page, browserName }) => {
+	test.skip(browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
+		'Headless Linux Firefox has no audio device to resume the context');
+	await seedOnboardedAnonymous(page);
+	await countSoundChecks(page);
+	await page.addInitScript(() => {
+		Object.defineProperties(navigator, {
+			userAgent: { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+			platform: { value: 'MacIntel' },
+			maxTouchPoints: { value: 5 }
+		});
+		MediaDevices.prototype.getUserMedia = async constraints => {
+			const stream = new AudioContext().createMediaStreamDestination().stream;
+			const echoCancellation = typeof constraints?.audio === 'object' && constraints.audio.echoCancellation === true;
+			stream.getAudioTracks()[0].getSettings = () => ({ echoCancellation });
+			return stream;
+		};
+	});
+	await page.goto('/settings');
+	await page.getByRole('switch', { name: 'Speaker bleed reduction' }).click();
+	await page.getByRole('button', { name: 'Calibrate speakers' }).click();
+	await expect(page.getByTestId('speaker-check-status')).toContainText('Your browser is cancelling echo');
+	expect(await page.evaluate(() => sessionStorage.getItem('probeCount'))).toBeNull();
+});
+
 test('the Settings sound check reaches the speaker output before any music has played', async ({ page, browserName }) => {
 	test.skip(browserName !== 'chromium', 'Uses the native speaker graph in Chromium');
 	test.setTimeout(45_000);

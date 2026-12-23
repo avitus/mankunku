@@ -30,7 +30,7 @@ run: npx vitest run --reporter=default --reporter=junit --outputFile.junit="<< o
 #     unit-analysis twice, 2026-12-12. At the measured ratio a longer timeout
 #     would add over half an hour to every analysis that reaches them;
 #   - tune-practice-window reads one recorded take through the detector, and
-#     recorder-dropouts two at seven frame phases. They are listed by the
+#     recorder-dropouts eight at seven frame phases. They are listed by the
 #     rule, not because they timed out: no analysis time was measured.
 #   - the frame-phase sweep replays every corpus recording at five frame
 #     phases (83 s uninstrumented in the sandbox). Listed by the rule too: no

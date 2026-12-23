@@ -259,8 +259,9 @@ Returns `'granted'`, `'prompt'`, or `'unavailable'`. Conservatively returns `'pr
 
 Each call opens a microphone graph owned by its caller. Aborting while permission is pending releases the stream when the browser returns it.
 
-**Audio constraints:**
-- `echoCancellation: false` — don't filter the instrument signal
+**Microphone preferences** (shared with the solo listener)
+
+- `echoCancellation` — true on iPhone and iPad to keep backing audible, false elsewhere
 - `noiseSuppression: false` — preserve harmonics
 - `autoGainControl: false` — consistent levels
 

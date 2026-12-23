@@ -99,6 +99,7 @@
 			const result = await calibrateRoom(mic, { mode: 'sound-check', signal: controller.signal });
 			if (controller.signal.aborted) return;
 			switch (result) {
+				case 'browser-echo': roomMessage = 'Your browser is cancelling echo. Speaker calibration is skipped.'; break;
 				case 'saved': roomMessage = 'Calibration complete.'; break;
 				case 'rejected': roomMessage = 'The microphone could not match the test hiss. Check your speakers and mic, then retry in a quiet room.'; break;
 				case 'silent-output': roomMessage = 'The sound check produced no output. Check Master and retry.'; break;

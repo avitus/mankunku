@@ -466,8 +466,8 @@ export function seedProgressHistoryFromSessions(): void {
 }
 
 /**
- * Compute the tempo adjustment based on average score across 12 keys.
- * Returns the signed BPM delta.
+ * Return the signed BPM delta for the keys attempted this session.
+ * Unlocking another key for next time does not change the adjustment.
  */
 export function computeAutoTempoAdjustment(averageScore: number): number {
 	if (averageScore >= 0.95) return 2;
@@ -479,17 +479,6 @@ export function computeAutoTempoAdjustment(averageScore: number): number {
 /** Clamp a tempo to the allowed range (50–300 BPM). */
 export function clampTempo(tempo: number): number {
 	return Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, tempo));
-}
-
-/**
- * Tempo after a session unlocks a new key: a 10% drop, replacing the
- * score-weighted bump for that session. The unlock gate requires a strong
- * session, so without this the brand-new key would arrive at a FASTER tempo
- * than the one just played — the drop hands the unfamiliar key headroom
- * instead, and the player earns the tempo back while consolidating it.
- */
-export function tempoAfterKeyUnlock(tempo: number): number {
-	return clampTempo(Math.round(tempo * 0.9));
 }
 
 // ── Unlocked-key count ──────────────────────────────────────

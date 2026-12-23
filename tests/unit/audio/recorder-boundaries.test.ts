@@ -79,6 +79,36 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	const notes = [note(62, 0, 0.57), note(62, 0.57, 0.25)];
 	const frames = Array.from({ length: 50 }, (_, i) => ({ ...frame(62, i / 60), shapeBreak: 0.8 }));
 	expect(recorderBoundaries(notes, frames, 120, signal).reasons[1]).toBe('sample discontinuity');
+	// The same packet 60 ms before an independent tongue stop and attack.
+	const attack = Math.round(0.57 * sampleRate);
+	const repeat = { ...signal, samples: signal.samples.slice() };
+	for (let i = attack - 2 * gap; i < attack; i++) repeat.samples[i] *= 0.05;
+	expect(recorderBoundaries(notes, frames, 120, repeat).skipCosts[1]).toBe(Infinity);
+	expect(recorderBoundaries(notes, [], 120, repeat).skipCosts[1]).toBe(Infinity);
+	const short = [notes[0], note(62, 0.57, 0.15), note(64, 0.72, 0.25)];
+	const lateFrames = [frame(64, 0.68), frame(64, 0.70)];
+	expect(recorderBoundaries(short, lateFrames, 120, repeat).skipCosts[1]).toBe(Infinity);
+	// A second silence also needs protection when the packet comes later.
+	const earlier = [note(62, 0, 0.46), note(62, 0.46, 0.25)];
+	const before = { ...signal, samples: signal.samples.slice() };
+	before.samples.fill(0, Math.round(0.43 * sampleRate), Math.round(0.46 * sampleRate));
+	expect(recorderBoundaries(earlier, frames, 120, before).skipCosts[1]).toBe(Infinity);
+	// The first window can place the split after both the attack and the lost packet.
+	const delayed = [note(62, 0, 0.55), note(62, 0.55, 0.25)];
+	expect(recorderBoundaries(delayed, [], 120, signal).reasons[1]).toBe('sample discontinuity');
+	expect(recorderBoundaries(delayed, [], 120, before).skipCosts[1]).toBe(Infinity);
+	expect(recorderBoundaries(delayed, frames, 120, before).skipCosts[1]).toBe(Infinity);
+	// Also cover a split stamped between the stop and the packet.
+	const between = [note(62, 0, 0.49), note(62, 0.49, 0.25)];
+	expect(recorderBoundaries(between, frames, 120, before).skipCosts[1]).toBe(Infinity);
+	// Only 100 ms of this tone precede the split. The previous 5 ms
+	// belong to the silence before the first attack, even with pre-roll.
+	const brief = [note(62, 0.31, 0.10), note(62, 0.41, 0.25)];
+	const onset = { ...signal, anchorOffset: 0.05, samples: signal.samples.slice() };
+	onset.samples.fill(0, 0, Math.round(0.36 * sampleRate));
+	expect(recorderBoundaries(brief, [], 120, onset).reasons[1]).toBe('sample discontinuity');
+	onset.samples.fill(0, Math.round(0.43 * sampleRate), Math.round(0.46 * sampleRate));
+	expect(recorderBoundaries(brief, [], 120, onset).skipCosts[1]).toBe(Infinity);
 	// An attack starting from silence instead of continuing the waveform.
 	for (let i = 0; i < 220; i++) signal.samples[cut + gap + i] *= i / 220;
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);
@@ -176,5 +206,111 @@ describe('a missing packet on a held tone', () => {
 
 	it.each(Object.entries(tones))('is not assumed after a cut when the %s tone comes back elsewhere in its cycle', (_, partials) => {
 		expect(cuts.filter(cut => afterCut(partials, cut, Math.round(period / 3)) === 'sample discontinuity')).toEqual([]);
+	});
+});
+
+/**
+ * A held concert C3 that a browser test saved as two or three notes
+ * (2026-12-22, recorder-editor-pitch.spec.ts; the takes are in
+ * tests/fixtures/recorder-dropouts). The stream skips ahead, plays one
+ * 128-sample block, is silent for as long as it skipped and is then back on
+ * its own timeline. One cycle of C3 is 337 samples, more than two blocks, and
+ * there the rule compared the whole cycle before the zeros, which holds the
+ * cut: 0 of 176 such events put into the corpora's steady low tones were
+ * recognised.
+ */
+describe('a packet lost from a held low note', () => {
+	const sampleRate = 44100;
+	const hz = 440 * 2 ** ((48 - 69) / 12);
+	const period = sampleRate / hz;
+	const notes = [note(48, 0, 0.57), note(48, 0.57, 0.25)];
+	const frames = Array.from({ length: 50 }, (_, i) => ({ ...frame(48, i / 60), shapeBreak: 0.8 }));
+	const tones = { pure: [1], reed: Array.from({ length: 12 }, (_, h) => 0.55 / (h + 1) ** 1.2) };
+	interface Event {
+		/** Samples the stream skips, and then is silent for. */
+		lost?: number;
+		/** Samples the one block is off the stream's timeline. */
+		block?: number;
+		/** Samples the tone after the zeros is off it. */
+		resume?: number;
+		edge?: (distance: number) => number;
+		/** Seconds of recording. */
+		seconds?: number;
+		windows?: PitchReading[];
+	}
+	/** A C3 the stream skipped ahead in at `cut`: one block from further on, zeros, then the tone again. */
+	function skipped(partials: number[], cut: number, { lost = 128, block = 0, resume = 0, edge = () => 1, seconds = 1, windows = frames }: Event = {}) {
+		const samples = new Float32Array(Math.round(seconds * sampleRate));
+		const zeros = cut + 128;
+		for (let i = 0; i < samples.length; i++) {
+			if (i >= zeros && i < zeros + lost) continue;
+			const played = i < cut ? i : i < zeros ? i + lost + block : i + resume;
+			const level = 0.2 * edge(i < zeros ? zeros - i : i - zeros - lost);
+			for (const [h, a] of partials.entries()) samples[i] += level * a * Math.sin(2 * Math.PI * hz * (h + 1) * played / sampleRate + h);
+		}
+		const found = recorderBoundaries(notes, windows, 120, { samples, sampleRate, anchorOffset: 0 });
+		return { reason: found.reasons[1], cost: found.skipCosts[1] };
+	}
+	/** Every fourth sample of one cycle, so the cut lands everywhere in it. */
+	const cuts = Array.from({ length: Math.ceil(period / 4) }, (_, i) => 22050 + 4 * i);
+	/** The cuts at which the event is read as lost samples. */
+	const recognised = (partials: number[], event?: Event) =>
+		cuts.filter(cut => skipped(partials, cut, event).reason === 'sample discontinuity');
+	const cases = Object.entries(tones).flatMap(([name, partials]) => [128, 512].map(lost => ({ name, partials, lost })));
+
+	it.each(cases)('is recognised wherever in the cycle the $name tone is cut, $lost samples skipped', ({ partials, lost }) => {
+		expect(recognised(partials, { lost })).toEqual(cuts);
+	});
+
+	// The windows that hold the loss are the ones that do not read: on this
+	// C3 none does for a tenth of a second. A hole in the readings beside the
+	// boundary is what lost samples leave, and until 2026-12-22 it kept the
+	// samples from being asked at all.
+	const holed = frames.filter(f => f.time - 0.05 < 0.49 || f.time - 0.05 > 0.55);
+
+	it.each(Object.entries(tones))('is recognised on the %s tone with no reading across it', (_, partials) => {
+		expect(recognised(partials, { windows: holed })).toEqual(cuts);
+	});
+
+	// The boundary is at 0.57 s and the recording ends at 0.62 s. Until
+	// 2026-12-22 nothing was looked for within 80 ms of either end of a
+	// recording, so a loss in a take's last sixth of a second made a note.
+	it.each(Object.entries(tones))('is recognised on the %s tone when the recording ends just after the boundary', (_, partials) => {
+		expect(recognised(partials, { seconds: 0.62 })).toEqual(cuts);
+	});
+
+	// With the hole in the readings the samples alone decide, and a boundary
+	// they do not explain stays a note: no reason, and never skipped.
+	describe('is not assumed', () => {
+		/** The cuts at which the boundary is anything but a mandatory note. */
+		const excused = (partials: number[], event: Event) => cuts.filter(cut => {
+			const { reason, cost } = skipped(partials, cut, { ...event, windows: holed });
+			return reason !== null || cost !== Infinity;
+		});
+		const shares = [1 / 4, 1 / 3, 1 / 2];
+
+		it.each(cases)('when the $name tone comes back elsewhere in its cycle, $lost skipped', ({ partials, lost }) => {
+			for (const share of shares) expect(excused(partials, { lost, resume: Math.round(period * share) })).toEqual([]);
+		});
+
+		// The block runs on into the tone after the zeros, which is all the
+		// rule asks of a higher note. The tone from before the cut does not
+		// come back on its timeline, and a block is too little of this cycle
+		// to go by. (Half a cycle on top of 512 samples is two whole cycles of
+		// this C3: the tone resuming where it stopped, the older rule's case.)
+		it.each(cases)('when the $name tone and its block are both off the timeline, $lost skipped', ({ partials, lost }) => {
+			for (const share of [1 / 4, 1 / 3]) {
+				const off = Math.round(period * share);
+				expect(excused(partials, { lost, block: off, resume: off })).toEqual([]);
+			}
+		});
+
+		it.each(cases)('when the block is no part of the $name tone, $lost skipped', ({ partials, lost }) => {
+			for (const share of shares) expect(excused(partials, { lost, block: Math.round(period * share) })).toEqual([]);
+		});
+
+		it.each(cases)('when the $name tone fades out and in around the zeros, $lost skipped', ({ partials, lost }) => {
+			expect(excused(partials, { lost, edge: d => Math.min(1, d / 441) })).toEqual([]);
+		});
 	});
 });

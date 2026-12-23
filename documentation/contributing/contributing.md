@@ -111,12 +111,14 @@ injected by CI at build time and are never read from `.env`.
 | `npm run db:stop` | Shuts the stack down |
 | `npm run db:types:check` | Verifies the hand-maintained `src/lib/supabase/types.ts` still matches the schema |
 
-**The Supabase CLI is linked to the production project.** The commands that take
+**The Supabase CLI is linked to the hosted Supabase project**, which was
+production until 2026-12-10 and is history since. The commands that take
 `--linked` / `--local` — `migration up`, `migration list`, `db push`, `db reset`,
-`gen types` — can all reach production, and **`db push` targets the remote
+`gen types` — can all reach it, and **`db push` targets the remote
 database by default**. Pass `--local` explicitly whenever you mean the local
 stack. (`npx supabase migration new`, `db:start`, and `db:stop` accept neither
-flag — they are local-only and can't touch production.)
+flag — they are local-only.) Production now runs its own Postgres behind
+`api.mankunkujazz.com`; to read it, see `deploy/db-readonly/README.md`.
 
 `npm run db:reset` defaults to local, but prefer `migration up --local` when you
 only need to apply what's pending — a reset rebuilds from scratch for no reason.
@@ -132,7 +134,7 @@ lockstep, and if files and rows disagree the CLI treats every migration as
 pending and CI's `db-migrate` job fails. The mixed schemes sort correctly
 (`00023` before any `2026…`). Apply a new one locally with
 `npx supabase migration up --local`; CI pushes it to production after the
-build on `main` (`supabase db push --linked`).
+build on `main` (`deploy/app/push-droplet-migrations.sh`).
 
 `src/lib/supabase/types.ts` is **hand-maintained**, not generator output. Edit
 it by hand when a migration changes the schema, then run `npm run db:types:check`
@@ -256,7 +258,7 @@ CI on `musicality`, deliberately remove the setup workflow's `unless` guard.
 | `e2e-realtime` | every eligible push | The tests that play a take on the real audio clock: on a branch only those a change reaches, in Chromium; on `main` all of them, in Chromium and WebKit |
 | `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, beside the tests | Refresh the test-impact data |
 | `build` | `main`, after `test` | `npm run build` |
-| `db-migrate` | `main`, after `build` | `supabase db push --linked` against production |
+| `db-migrate` | `main`, after `build` | Pending migrations to production's Postgres, through `deploy/app/push-droplet-migrations.sh` |
 | `deploy` | `main`, after `build` + `db-migrate` + `e2e` + `e2e-realtime` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
 | `omr-test` | any eligible branch, only when `omr/**` or `.circleci/**` changed | `uv sync --frozen`, `ruff check`, hermetic `pytest` |
 | `nginx-deploy` | `main`, only when `nginx/**`, `deploy/nginx/**` or `.circleci/**` changed | Installs and reloads the nginx config (see the root README) |

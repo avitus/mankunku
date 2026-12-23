@@ -11,7 +11,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
 	clampTempo,
-	tempoAfterKeyUnlock,
+	loadLickPracticeProgress,
+	loadLickProgressHistory,
 	NEW_LICK_DEFAULT_TEMPO,
 	loadUnlockCounts
 } from '$lib/persistence/lick-practice-store';
@@ -26,7 +27,7 @@ import type {
 	LickPracticeKeyResult,
 	LickPracticeProgress
 } from '$lib/types/lick-practice';
-import type { PitchClass } from '$lib/types/music';
+import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
 import { settings } from '$lib/state/settings.svelte';
 
 // Minimal localStorage mock so saveLickPracticeProgress doesn't warn.
@@ -423,6 +424,7 @@ describe('startInterLickTransition — unlock count bump', () => {
 		store['mankunku:lick-unlock-count'] = JSON.stringify({ [LICK_ID]: 11 });
 		startInterLickTransition();
 		expect(loadUnlockCounts()[LICK_ID]).toBe(12);
+		expect(getSessionReport().licks[0]).toMatchObject({ unlockedKey: 'F#', newTempo: 101 });
 
 		// A second qualifying session should not push past 12.
 		setupLick({
@@ -463,25 +465,8 @@ describe('startInterLickTransition — unlock count bump', () => {
 	});
 });
 
-describe('tempoAfterKeyUnlock — 10% drop on key unlock', () => {
-	it('drops the tempo 10%, rounded to a whole BPM', () => {
-		expect(tempoAfterKeyUnlock(100)).toBe(90);
-		expect(tempoAfterKeyUnlock(200)).toBe(180);
-		// 62 * 0.9 = 55.8 → 56
-		expect(tempoAfterKeyUnlock(62)).toBe(56);
-	});
-
-	it('never drops below MIN_TEMPO = 50', () => {
-		// 54 * 0.9 = 48.6 → 49 → clamped to 50
-		expect(tempoAfterKeyUnlock(54)).toBe(50);
-		expect(tempoAfterKeyUnlock(50)).toBe(50);
-	});
-});
-
-describe('startInterLickTransition — 10% tempo drop when a key unlocks', () => {
-	it('replaces the score-weighted bump with a 10% drop on an unlock session', () => {
-		// avg 0.92 + passCount 3 → unlock fires. Without the drop this session
-		// would land at 101 (+1 BPM); the new key instead buys headroom: 90.
+describe('startInterLickTransition — score-based tempo on key unlock', () => {
+	it('saves the +1 BPM adjustment for the next session and the progress chart', () => {
 		setupLick({
 			currentTempo: 100,
 			results: [{ key: 'C', score: 0.92 }],
@@ -492,12 +477,13 @@ describe('startInterLickTransition — 10% tempo drop when a key unlocks', () =>
 		};
 		startInterLickTransition();
 		expect(loadUnlockCounts()[LICK_ID]).toBe(2);
-		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(90);
+		expect(resolveLickTempo(loadLickPracticeProgress(), LICK_ID)).toBe(101);
+		expect(loadLickProgressHistory()[LICK_ID]?.at(-1)).toMatchObject({ bpm: 101, keys: 2 });
 	});
 
-	it("writes the dropped tempo to all of the lick's keys, not just the scored ones", () => {
+	it("writes the +2 BPM adjustment to all of the lick's keys, not just the scored ones", () => {
 		// D is planned but never scored (session rolled over before it played).
-		// It sits mid-list so the newest-key gate still reads G's passCount.
+		// C is the newest unlocked key in this fixture.
 		setupLick({
 			currentTempo: 100,
 			results: [
@@ -514,12 +500,12 @@ describe('startInterLickTransition — 10% tempo drop when a key unlocks', () =>
 		};
 		startInterLickTransition();
 		expect(loadUnlockCounts()[LICK_ID]).toBe(2);
-		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(90);
-		expect(lickPractice.progress[LICK_ID]?.D?.currentTempo).toBe(90);
-		expect(lickPractice.progress[LICK_ID]?.G?.currentTempo).toBe(90);
+		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(102);
+		expect(lickPractice.progress[LICK_ID]?.D?.currentTempo).toBe(102);
+		expect(lickPractice.progress[LICK_ID]?.G?.currentTempo).toBe(102);
 	});
 
-	it('does not drop the tempo on a strong session that stops short of the unlock gate', () => {
+	it('applies the same +1 BPM when the session stops short of the unlock gate', () => {
 		// avg 0.92 but passCount 2 → no unlock → the normal +1 bump applies.
 		setupLick({
 			currentTempo: 100,
@@ -534,18 +520,18 @@ describe('startInterLickTransition — 10% tempo drop when a key unlocks', () =>
 		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(101);
 	});
 
-	it('clamps the drop at MIN_TEMPO = 50 for a slow lick', () => {
+	it('still unlocks at the 300 BPM ceiling', () => {
 		setupLick({
-			currentTempo: 54,
+			currentTempo: 300,
 			results: [{ key: 'C', score: 0.92 }],
 			plannedKeys: ['C']
 		});
 		lickPractice.progress = {
-			[LICK_ID]: { C: { currentTempo: 54, lastPracticedAt: 0, passCount: 3, memoryPassCount: 3 } }
+			[LICK_ID]: { C: { currentTempo: 300, lastPracticedAt: 0, passCount: 3, memoryPassCount: 3 } }
 		};
 		startInterLickTransition();
 		expect(loadUnlockCounts()[LICK_ID]).toBe(2);
-		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(50);
+		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(300);
 	});
 });
 
@@ -592,9 +578,7 @@ describe('startInterLickTransition — slowed unlock cadence (brand-new lick wal
 		};
 		startInterLickTransition();
 		expect(loadUnlockCounts()[LICK_ID]).toBe(2);
-		// The unlock trades the +1 bump for a 10% drop: 62 * 0.9 = 55.8 → 56.
-		// The freshly-earned key arrives with headroom instead of at speed.
-		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(56);
+		expect(lickPractice.progress[LICK_ID]?.C?.currentTempo).toBe(63);
 	});
 
 	it('a single ≥0.95 session does not unlock on a brand-new lick', () => {
@@ -612,6 +596,19 @@ describe('startInterLickTransition — slowed unlock cadence (brand-new lick wal
 });
 
 describe('startInterLickTransition — per-key floor (KEY_FLOOR_THRESHOLD = 0.75)', () => {
+	it.each([
+		{ knownScore: 1, expectedTempo: 100 },
+		{ knownScore: 0.9, expectedTempo: 99 }
+	])('scores the twelfth key at 50% with the other eleven at $knownScore', ({ knownScore, expectedTempo }) => {
+		store['mankunku:lick-unlock-count'] = JSON.stringify({ [LICK_ID]: 12 });
+		setupLick({
+			currentTempo: 100,
+			results: PITCH_CLASSES.map(key => ({ key, score: key === 'F#' ? 0.5 : knownScore }))
+		});
+		startInterLickTransition();
+		expect(resolveLickTempo(loadLickPracticeProgress(), LICK_ID)).toBe(expectedTempo);
+	});
+
 	it('caps tempo delta at 0 when one played key is below 0.75 even if avg ≥ 0.90', () => {
 		// Three keys: two at 1.0, one at 0.70. avg = 0.90 → raw +1 BPM,
 		// but worst (0.70) is below the 0.75 floor so the floor caps delta at 0.
@@ -705,9 +702,6 @@ describe('startInterLickTransition — per-key floor (KEY_FLOOR_THRESHOLD = 0.75
 });
 
 describe('getSessionReport — names the key an unlock session adds', () => {
-	// The unlock's 10% drop reads as a red tempo delta on the report — a
-	// penalty for a session that earned a key. The report carries the new key
-	// so the UI can say "Adding G next time" instead.
 	it('reports the newly unlocked key on the lick that earned it', () => {
 		setupLick({
 			currentTempo: 100,
@@ -720,7 +714,7 @@ describe('getSessionReport — names the key an unlock session adds', () => {
 		startInterLickTransition();
 		const lick = getSessionReport().licks[0];
 		expect(lick.unlockedKey).toBe('G');
-		expect(lick.newTempo).toBe(90);
+		expect(lick.newTempo).toBe(101);
 	});
 
 	it('names the NEXT key on the ramp, not the entry key', () => {

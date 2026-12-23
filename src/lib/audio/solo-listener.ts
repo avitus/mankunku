@@ -1,6 +1,7 @@
 /** Owned microphone capture for a finite listening-lab take; independent of scoring. */
 import type { BackingTrackSchedule } from './backing-track-schedule';
 import { initAudio } from './audio-context';
+import { microphoneConstraints } from './microphone-constraints';
 import { createOctaveStabilizer, detectFrame } from './pitch-frame';
 import { createSoloObserver, type SoloObservationWindow, type SoloObserver, type SoloObserverConfig, type SoloObservationFrame } from './solo-observer';
 
@@ -137,9 +138,7 @@ export function createSoloListener(
 			if (options.input) {
 				run.source = options.input;
 			} else {
-				run.stream = await deps.getUserMedia({ audio: {
-					echoCancellation: false, noiseSuppression: false, autoGainControl: false
-				} });
+				run.stream = await deps.getUserMedia(microphoneConstraints());
 				if (!isCurrent(run)) { release(run); return; }
 				const mic = context.createMediaStreamSource(run.stream);
 				run.source = mic;
