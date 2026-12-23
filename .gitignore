@@ -55,6 +55,7 @@ supabase/.temp/
 __pycache__/
 *.py[cod]
 omr/.venv/
+omr/.legato/.venv/
 .pytest_cache/
 .coverage
 .ruff_cache/
