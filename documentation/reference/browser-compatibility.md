@@ -61,7 +61,11 @@ Note: Microphone access requires HTTPS in all browsers. Development via `localho
 
 ## Microphone Processing
 
-`openMicrophone()` (`capture.ts`) requests the mic with **`echoCancellation`, `noiseSuppression` and `autoGainControl` all off**, so the pipeline sees the raw signal. Level-based rules depend on that: the capture trim's performance floor (−30 dB) is relative to the take's loudest reading, on the premise that played notes keep a stable level while click bleed scales with the monitor, and the re-articulation tiers read energy dips and step-ups inside a note. With echo cancellation off, speaker playback reaches the mic — metronome bleed is handled inside the scoring pipeline ([Audio Pipeline](../architecture/audio-pipeline.md)), and headphones avoid it altogether.
+On **iPhone and iPad**, Mankunku requests browser echo cancellation to keep the backing audible while the microphone is open. This includes iPads browsing in desktop mode. When the microphone reports echo cancellation is active, Mankunku skips its own speaker calibration and leaves saved room profiles intact.
+
+On desktop and other devices, Mankunku requests echo cancellation off. All devices request noise suppression and automatic gain control off. Practice, recording and solo listening share these defaults in `microphone-constraints.ts`.
+
+Microphone processing can affect how the [scoring pipeline](../architecture/audio-pipeline.md) reads changes in level. The capture trim's performance floor (−30 dB) is relative to the take's loudest reading, and the re-articulation rules look for energy dips and step-ups within a note. The scoring pipeline also checks for metronome bleed.
 
 ## Known Limitations
 

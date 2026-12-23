@@ -113,6 +113,20 @@ function harness(extra: Partial<SoloListenerOptions> = {}, dependencies: Partial
 }
 
 describe('owned listening-lab microphone lifecycle', () => {
+	it.each([0, 5])('distinguishes a Mac from an iPad in desktop mode (%i touch points)', async maxTouchPoints => {
+		vi.stubGlobal('navigator', { platform: 'MacIntel', maxTouchPoints });
+		const h = harness();
+		try {
+			await h.listener.start();
+			expect(h.getUserMedia).toHaveBeenCalledWith({
+				audio: { echoCancellation: maxTouchPoints === 5, noiseSuppression: false, autoGainControl: false }
+			});
+		} finally {
+			h.listener.stop();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('cancels a pending permission promise immediately and stops only its late stream', async () => {
 		const h = harness();
 		const permission = deferred<MediaStream>();

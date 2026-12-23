@@ -89,12 +89,22 @@ describe('checkMicPermission', () => {
 });
 
 describe('openMicrophone', () => {
-	it('calls getUserMedia with correct constraints', async () => {
+	it.each([
+		['iPhone Safari', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)', 'iPhone', 5, true],
+		['iPhone Firefox', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) FxiOS/161.0', '', 0, true],
+		['iPad', 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X)', 'iPad', 5, true],
+		['iPad desktop mode', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5, true],
+		['desktop Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0, false],
+		['Windows touchscreen', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10, false],
+		['Android', 'Mozilla/5.0 (Linux; Android 15)', 'Linux armv8l', 5, false],
+		['unknown device', '', '', 0, false]
+	] as const)('requests the microphone defaults for %s', async (_, userAgent, platform, maxTouchPoints, echoCancellation) => {
+		Object.assign(navigator, { userAgent, platform, maxTouchPoints });
 		await captureModule.openMicrophone();
 
 		expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
 			audio: {
-				echoCancellation: false,
+				echoCancellation,
 				noiseSuppression: false,
 				autoGainControl: false
 			}

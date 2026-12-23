@@ -9,6 +9,7 @@
 import type { MicPermissionState } from '$lib/types/audio';
 import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import { initAudio } from './audio-context';
+import { microphoneConstraints } from './microphone-constraints';
 import { beginPracticeRoom, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
 
 export interface MicCapture {
@@ -44,13 +45,7 @@ export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> 
 	const audioCtx = await initAudio();
 	signal?.throwIfAborted();
 
-	const stream = await navigator.mediaDevices.getUserMedia({
-		audio: {
-			echoCancellation: false,
-			noiseSuppression: false,
-			autoGainControl: false
-		}
-	});
+	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
 
 	try {
 		signal?.throwIfAborted();
