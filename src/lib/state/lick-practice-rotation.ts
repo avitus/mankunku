@@ -206,9 +206,7 @@ export function nextCycleTempo(current: number, percent: number): number {
 // ── Focus ramp ─────────────────────────────────────────────
 
 /**
- * How far under the lick's saved tempo a focus ramp opens. Ten percent is
- * the same dip a key unlock applies (`tempoAfterKeyUnlock`): a key that just
- * failed is, for drilling purposes, a new key — it resets your headroom. The
+ * A focus drill starts 10% below the saved tempo. The usual
  * 2% deep-practice ease-in is a courtesy for a key that nearly made it; it
  * is meaningless for one that came in at 41%.
  */

@@ -482,7 +482,7 @@ describe('cyclePositionAt', () => {
 // policy is pure so every transition below is pinned without audio.
 
 describe('focusStartTempo', () => {
-	it('opens 10% below the saved tempo, rounded — the same dip as a key unlock', () => {
+	it('opens 10% below the saved tempo, rounded', () => {
 		expect(FOCUS_START_DISCOUNT).toBe(0.1);
 		expect(focusStartTempo(100)).toBe(90);
 		expect(focusStartTempo(120)).toBe(108);
