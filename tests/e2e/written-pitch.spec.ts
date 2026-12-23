@@ -31,10 +31,7 @@ test.describe('written pitch follows the instrument setting', () => {
 		await stubCdnInstrumentSamples(page);
 	});
 
-	test("today's key on /ear-training and /settings re-spells when the instrument changes", async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test("today's key on /ear-training and /settings re-spells when the instrument changes", async ({ page }) => {
 		/** The tonality well: the written key, then the scale name beside it. */
 		const todaysKey = () => page.getByText("Today's key", { exact: true }).locator('../..');
 
@@ -79,10 +76,7 @@ test.describe('written pitch follows the instrument setting', () => {
 		await expect(todaysKey()).toContainText(/Today's key\s*C\s*Your tonality\s*Major Pentatonic/);
 	});
 
-	test('key-unlock hints on /progress and /settings name written keys', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('key-unlock hints on /progress and /settings name written keys', async ({ page }) => {
 		// No progress is seeded, so only concert C is unlocked. /progress names
 		// the next key — concert G, gated on concert C ≥ 10 — and on the
 		// Settings key pad the locked concert D (gated on concert G ≥ 10)

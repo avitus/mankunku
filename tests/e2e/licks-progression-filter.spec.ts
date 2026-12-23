@@ -61,8 +61,7 @@ test.describe('licks progression filter', () => {
 	});
 
 	test('narrows the collection to licks tagged for the chosen progression', async ({
-		page,
-		consoleCollector: _c
+		page
 	}) => {
 		await page.goto('/licks');
 		const cards = page.locator('main').getByRole('heading', { level: 3 });
@@ -94,8 +93,7 @@ test.describe('licks progression filter', () => {
 	});
 
 	test('explains the empty state when nothing is tagged for the progression', async ({
-		page,
-		consoleCollector: _c
+		page
 	}) => {
 		await page.goto('/licks');
 		await expect(page.locator('main').getByRole('heading', { level: 3 }).first()).toBeVisible();
@@ -106,7 +104,7 @@ test.describe('licks progression filter', () => {
 		await expect(page.locator('main').getByRole('heading', { level: 3 })).toHaveCount(0);
 	});
 
-	test('composes with the search box', async ({ page, consoleCollector: _c }) => {
+	test('composes with the search box', async ({ page }) => {
 		await page.goto('/licks');
 		const cards = page.locator('main').getByRole('heading', { level: 3 });
 		await expect(cards.first()).toBeVisible();

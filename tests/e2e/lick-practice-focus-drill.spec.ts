@@ -13,11 +13,7 @@ import { FAST_TEMPO, SUB_FLOOR_PROGRESS } from './fixtures/lick-practice-seeds';
  */
 test.describe('lick-practice session flow', () => {
 	for (const isolatedLapse of [false, true]) {
-	test(`daily session reports ${isolatedLapse ? 'no extra drill for an isolated lapse' : 'a learning-key focus drill'}`, async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test(`daily session reports ${isolatedLapse ? 'no extra drill for an isolated lapse' : 'a learning-key focus drill'}`, async ({ page, browserName }) => {
 		// Same Tone.start() hang as ear-training on headless Linux Firefox CI.
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,

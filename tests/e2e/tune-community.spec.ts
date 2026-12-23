@@ -13,7 +13,7 @@ import type { E2ETestUser } from './fixtures/auth';
 /**
  * /tunes/community — the tune browse page.
  *
- * Anonymous visitors get a sign-in prompt and no browse UI. Signed in, the
+ * Anonymous access is covered in community-anon.spec.ts. Signed in, the
  * page lists shared tunes from the `tunes` table (with author names joined
  * from `public_tune_authors`); the browser Supabase client is intercepted at
  * the REST layer and answered with one deterministic shared sheet, so the
@@ -83,24 +83,6 @@ function seedCommunitySheet(cloud: StubCloud): void {
 	cloud.seedRow('tunes', COMMUNITY_TUNE_ROW);
 	cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 }
-
-test.describe('tune community — anonymous gate', () => {
-	test('shows a sign-in prompt instead of the browse UI', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
-		await seedOnboardedAnonymous(page);
-		await page.goto('/tunes/community');
-
-		await expect(page.getByRole('heading', { name: 'Community Tunes' })).toBeVisible();
-		await expect(page.getByText('Sign in to browse community tunes.')).toBeVisible();
-		await expect(page.locator('main').getByRole('link', { name: /sign in/i })).toHaveAttribute(
-			'href',
-			'/auth'
-		);
-		await expect(page.getByPlaceholder(/search by title/i)).toHaveCount(0);
-	});
-});
 
 test.describe('tune community — authed browse', () => {
 	test.beforeEach(async ({ signedInPage }) => {
@@ -178,19 +160,13 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage.getByText(/Tune not found/)).toHaveCount(0);
 	});
 
-	test('an unknown id still reads as not found', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('an unknown id still reads as not found', async ({ signedInPage }) => {
 		await signedInPage.goto('/tunes/sheet-0-nope');
 
 		await expect(signedInPage.getByText('Tune not found: sheet-0-nope')).toBeVisible();
 	});
 
-	test('an empty corpus shows the first-to-share prompt', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('an empty corpus shows the first-to-share prompt', async ({ signedInPage }) => {
 		await signedInPage.goto('/tunes/community');
 
 		await expect(signedInPage.getByText('No shared tunes yet.')).toBeVisible();
@@ -283,11 +259,7 @@ test.describe('tune community — add from the detail page', () => {
 		await expect(page.getByRole('img', { name: 'Sheet Music for "Community Test Tune"' })).toBeVisible();
 	});
 
-	test('adding a shared tune puts it in the book and unlocks practice', async ({
-		page,
-		baseURL,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('adding a shared tune puts it in the book and unlocks practice', async ({ page, baseURL }) => {
 		const cloud = createStubCloud();
 		cloud.seedRow('tunes', COMMUNITY_TUNE_ROW);
 		cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);

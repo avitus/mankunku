@@ -27,6 +27,7 @@ export function includeInSnapshot(file) {
 export function playwrightVersion(lock) {
 	const version = lock.packages?.['node_modules/@playwright/test']?.version;
 	if (!/^\d+\.\d+\.\d+$/.test(version ?? '') ||
+		lock.packages?.['node_modules/playwright']?.version !== version ||
 		lock.packages?.['node_modules/playwright-core']?.version !== version) {
 		throw new Error('The lockfile must resolve matching Playwright test and browser versions.');
 	}
@@ -146,7 +147,7 @@ async function main() {
 	/** @param {string} signal */
 	const stop = (signal) => {
 		interrupted = signal === 'SIGINT' ? 130 : 143;
-		if (created) void docker('stop', '--time', '5', name).catch(() => {});
+		if (created) void docker('stop', '--timeout', '5', name).catch(() => {});
 		else buildAbort.abort();
 	};
 	/** Stop this run on a terminal interruption. */
@@ -222,7 +223,7 @@ async function main() {
 	} finally {
 		let containerGone = true;
 		if (created) {
-			await docker('stop', '--time', '5', name);
+			await docker('stop', '--timeout', '5', name);
 			await mkdir(artifacts, { recursive: true });
 			let copyFailed = false;
 			for (const directory of ['test-results', 'playwright-report']) {

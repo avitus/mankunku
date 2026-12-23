@@ -34,6 +34,8 @@ const ROUTES: RouteCheck[] = [
 	{ path: '/practice', finalPath: '/ear-training', notes: '308 redirect to /ear-training' },
 	{ path: '/lick-practice' },
 	{ path: '/licks' },
+	{ path: '/lickbrowser' },
+	{ path: '/musicality' },
 	{ path: '/licks/community' },
 	{ path: '/licks/record' },
 	{ path: '/licks/editor' },
@@ -82,16 +84,15 @@ test.describe('smoke: every route renders cleanly', () => {
 	});
 
 	for (const route of ROUTES) {
-		test(`${route.path} renders without console errors${route.notes ? ` (${route.notes})` : ''}`, async ({
-			page,
-			consoleCollector: _consoleCollector
-		}) => {
+		test(`${route.path} renders without console errors${route.notes ? ` (${route.notes})` : ''}`, async ({ page }) => {
 			const response = await page.goto(route.path);
-			expect(response, `goto(${route.path}) returned no response`).not.toBeNull();
-			expect(response!.status(), `unexpected status from ${route.path}`).toBeLessThan(400);
+			expect(response?.status(), `unexpected status from ${route.path}`).toBe(200);
 
 			if (route.finalPath) {
-				await expect(page).toHaveURL(new RegExp(route.finalPath.replace(/\//g, '\\/')));
+				const original = response!.request().redirectedFrom();
+				expect(original && new URL(original.url()).pathname).toBe(route.path);
+				expect((await original!.response())?.status()).toBe(308);
+				await expect(page).toHaveURL(route.finalPath);
 			}
 
 			// Every page in the app renders inside a <main> landmark via the

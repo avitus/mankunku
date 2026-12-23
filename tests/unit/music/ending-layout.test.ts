@@ -10,6 +10,7 @@ import {
 	endingChordGroupNudge,
 	endingLabelHookNudge,
 	endingChordVerticalMatchDy,
+	fitEndingChords,
 	meanFinite,
 	planStackedEndingRigidGlyphs,
 	ENDING_LABEL_CHORD_MIN_GAP,
@@ -348,5 +349,17 @@ describe('placeEndingSection / advanceEndingLayout — pickup bars', () => {
 		expect(advanceEndingLayout(a, p, state, 4).prevEndColumn).toBe(4);
 		const b = { bars: 6, pickupBar: true }; // partial + 5 full → last line holds 1
 		expect(advanceEndingLayout(b, placeEndingSection(b, null, state, 4), state, 4).prevEndColumn).toBe(1);
+	});
+});
+
+describe('fitEndingChords', () => {
+	const rail = { left: 200, right: 300 };
+	it('preserves a clear attack and moves only the crowded symbols off the right edge', () => {
+		const chords = [{ left: 219, width: 24 }, { left: 258, width: 27 }, { left: 280, width: 21 }];
+		expect(fitEndingChords(chords, rail, 211, 3)).toEqual([0, -12, -4]);
+	});
+	it('lets the separate digit lane sit above the first symbol on a narrow row', () => {
+		const chords = [{ left: 225, width: 51 }, { left: 254, width: 43 }];
+		expect(fitEndingChords(chords, rail, 211, 3)).toEqual([-23, 1]);
 	});
 });

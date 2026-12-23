@@ -45,10 +45,7 @@ test.describe('lick detail page', () => {
 		await seedUserLicks(page, [MAJOR_CHORD_LICK]);
 	});
 
-	test('renders the lick with an engraved chart and fit-gated progression pills', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('renders the lick with an engraved chart and fit-gated progression pills', async ({ page }) => {
 		await page.goto(`/licks/${LICK_ID}`);
 		await expect(page.getByRole('heading', { name: 'Test Major Chord Line' })).toBeVisible();
 		await expect(page.getByText('Major', { exact: true }).first()).toBeVisible();
@@ -74,10 +71,7 @@ test.describe('lick detail page', () => {
 		await expect(pill('Dominant')).toHaveAttribute('title', WRONG_CHORD);
 	});
 
-	test('engraves the lick over its primary progression in the selected key', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('engraves the lick over its primary progression in the selected key', async ({ page }) => {
 		// Tagged onto the short ii-V-I, the one-bar major-chord line sits on the
 		// I bar and the chart carries the template's chords — the lick itself
 		// stores a lone Cmaj7, and user licks usually store none. On tenor the
@@ -109,10 +103,7 @@ test.describe('lick detail page', () => {
 		await expect.poll(chordTexts).toEqual(['FΔ7']);
 	});
 
-	test('tagging a fitting progression is written to the tag store', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('tagging a fitting progression is written to the tag store', async ({ page }) => {
 		await page.goto(`/licks/${LICK_ID}`);
 		await page.getByRole('button', { name: 'Major', exact: true }).click();
 
@@ -132,10 +123,7 @@ test.describe('lick detail page', () => {
 		await expect.poll(readTags).not.toContain('prog:major-vamp');
 	});
 
-	test('Reset Progress clears the seeded per-key progress after a confirm', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('Reset Progress clears the seeded per-key progress after a confirm', async ({ page }) => {
 		await seedStorage(page, {
 			'lick-practice-progress': {
 				[LICK_ID]: {
@@ -171,11 +159,7 @@ test.describe('lick detail page', () => {
 		await expect(page.getByRole('button', { name: /reset/i })).toHaveCount(0);
 	});
 
-	test('Practice launches a Deep Practice session on this lick', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('Practice launches a Deep Practice session on this lick', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

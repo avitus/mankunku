@@ -37,7 +37,6 @@ test('shows a real score beside factual band insights with a release and compact
  await expect(page.getByTestId('listening-arc-marker')).toHaveCount(0);
  await expect(page.getByTestId('listening-arc-curve')).toBeVisible();
  await expect(page.getByTestId('listening-release-focus')).toBeVisible();
- await expect(page.getByTestId('listening-arc-curve')).toBeVisible();
  const intention=await page.locator('.intention').boundingBox();
  const panel=await page.locator('.score-panel').boundingBox();
  expect(Math.abs(intention!.y-panel!.y)).toBeLessThan(2);

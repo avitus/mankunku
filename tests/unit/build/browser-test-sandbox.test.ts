@@ -81,15 +81,17 @@ describe('Test sandbox snapshot and invocation', () => {
 	('copies source %s', (file) => {
 		expect(includeInSnapshot(file)).toBe(true);
 	});
-	it('uses the locked browser version and refuses mismatched browser packages', () => {
-		expect(playwrightVersion({ packages: {
-			'node_modules/@playwright/test': { version: '1.62.1' },
-			'node_modules/playwright-core': { version: '1.62.1' }
-		} })).toBe('1.62.1');
-		expect(() => playwrightVersion({ packages: {
-			'node_modules/@playwright/test': { version: '1.62.1' },
-			'node_modules/playwright-core': { version: '1.61.0' }
-		} })).toThrow('matching Playwright');
+	const packages = {
+		'node_modules/@playwright/test': { version: '1.66.1' },
+		'node_modules/playwright': { version: '1.66.1' },
+		'node_modules/playwright-core': { version: '1.66.1' }
+	};
+	it('selects the browser image from the locked version', () => {
+		expect(playwrightVersion({ packages })).toBe('1.66.1');
+	});
+	it.each(Object.keys(packages))('rejects a mismatched %s before building an image', key => {
+		expect(() => playwrightVersion({ packages: { ...packages, [key]: { version: '1.65.2' } } }))
+			.toThrow('matching Playwright');
 	});
 	it('preserves spaces and shell syntax in grep arguments', () => {
 		const pattern = 'Two words | $(touch /tmp/never-run)';
@@ -98,11 +100,9 @@ describe('Test sandbox snapshot and invocation', () => {
 		]);
 	});
 	it('runs two workers unless PLAYWRIGHT_WORKERS names another count, and refuses anything but a count', () => {
-		expect(testCommand('e2e', [])).toContain('--workers=2');
-		expect(testCommand('e2e', [], {})).toContain('--workers=2');
 		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '' })).toContain('--workers=2');
-		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '3' })).toContain('--workers=3');
-		expect(testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '3' })).not.toContain('--workers=2');
+		const args = testCommand('e2e', [], { PLAYWRIGHT_WORKERS: '3' });
+		expect(args.filter(arg => arg.startsWith('--workers='))).toEqual(['--workers=3']);
 		for (const value of ['0', '-1', '50%', '3; rm -rf /', '100', ' 3']) {
 			expect(() => testCommand('e2e', [], { PLAYWRIGHT_WORKERS: value }), value).toThrow('PLAYWRIGHT_WORKERS');
 		}

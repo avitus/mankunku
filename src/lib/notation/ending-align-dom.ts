@@ -28,6 +28,7 @@ import {
 	endingLineArtTransform,
 	planStackedEndingRigidGlyphs,
 	endingChordVerticalMatchDy,
+	fitEndingChords,
 	meanFinite,
 	ENDING_LABEL_CHORD_MIN_GAP,
 	ENDING_LABEL_HOOK_MIN_GAP,
@@ -502,5 +503,42 @@ export function applyPrintedRepeatWings(container: ParentNode, sections: TuneSec
 			ink.setAttribute('fill', 'currentColor');
 			group.append(ink);
 		}
+	}
+}
+
+/** Use the final, unscaled chord widths. The stacked system has been compressed
+ * horizontally, so a rightward nudge past the number can overflow the staff.
+ * Move only the symbols which need clearance, working back from the closing bar.
+ * The label has its own vertical lane when the horizontal room is exhausted. */
+export function clearEndingChords(container: ParentNode, sections: TuneSection[]): void {
+	const numbered = sections.filter(s => s.ending);
+	const endings = [...container.querySelectorAll<SVGGElement>('g.abcjs-ending')];
+	for (const [i, ending] of endings.entries()) {
+		if (numbered[i]?.printedEndingBracket) continue;
+		const path = ending.querySelector<SVGGraphicsElement>('path, line');
+		const label = ending.querySelector('text');
+		const row = ending.closest('g.abcjs-staff-wrapper');
+		const scale = ending.getScreenCTM()?.a;
+		if (!row || !path || !label || !scale) continue;
+		const rail = path.getBoundingClientRect();
+		const layer = ending.closest('g.abcjs-ending-align');
+		const chords = [...(layer ?? row).querySelectorAll<SVGTextElement>('text.abcjs-chord')]
+			.map(el => ({ el, box: el.getBoundingClientRect() }));
+		if (!chords.length) continue;
+		const top = Math.min(...chords.map(c => c.box.top));
+		const digit = label.getBoundingClientRect();
+		// Keep half a staff space free below the deeper of the hook and number.
+		const depth = Math.max(rail.height, digit.height);
+		const rise = (top - rail.top - depth) / scale - 4;
+		const dy = (rail.top + depth - digit.bottom) / scale;
+		prependTransform(label, `translate(0,${dy})`);
+		prependTransform(ending, `translate(0,${rise})`);
+		if (!layer) continue;
+		const shifts = fitEndingChords(
+			chords.map(c => c.box), rail, digit.right, 3 * scale
+		);
+		chords.forEach(({ el }, j) => {
+			if (Math.abs(shifts[j]) > 0.01) prependTransform(el, `translate(${shifts[j] / scale},0)`);
+		});
 	}
 }

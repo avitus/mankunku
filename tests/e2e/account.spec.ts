@@ -16,23 +16,9 @@ test.describe('account section (authed)', () => {
 		await seedOnboardedAnonymous(signedInPage);
 	});
 
-	test('settings page renders the Account section for authed users', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('delete-account confirmation reveals + cancels cleanly', async ({ signedInPage }) => {
 		await signedInPage.goto('/settings');
-		await expect(signedInPage.getByText(/account/i).first()).toBeVisible();
-		// Display name field appears (label + input)
 		await expect(signedInPage.getByPlaceholder(/dexter g\./i)).toBeVisible();
-		// Delete Account button is the destructive entry-point
-		await expect(signedInPage.getByRole('button', { name: /delete account/i })).toBeVisible();
-	});
-
-	test('delete-account confirmation reveals + cancels cleanly', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
-		await signedInPage.goto('/settings');
 		await signedInPage.getByRole('button', { name: /^delete account$/i }).click();
 
 		// Confirm dialog reveals: red copy + Yes/Cancel buttons
@@ -75,10 +61,7 @@ test.describe('account section (authed)', () => {
 		await expect(signedInPage).toHaveURL(/\/settings$/);
 	});
 
-	test('confirming deletion fires DELETE /api/account', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('confirming deletion fires DELETE /api/account', async ({ signedInPage }) => {
 		// Intercept the API call before the user can trigger it. Returning a
 		// 200 + empty JSON lets the success path run (which navigates to /auth).
 		let deleteFired = false;

@@ -22,8 +22,7 @@ function proficiency(level: number) {
 }
 
 test('unlock card shows counts and next requirements; adaptive card is gone', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	await seedStorage(page, {
 		settings: SETTINGS_ONBOARDED,
@@ -61,8 +60,7 @@ test('unlock card shows counts and next requirements; adaptive card is gone', as
 });
 
 test('fully unlocked state reads as complete, not saturated', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	const scaleProficiency = Object.fromEntries(
 		[

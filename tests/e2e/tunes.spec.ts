@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 	await seedTunes(page);
 });
 
-test('browse links route to the community browse and the add chooser', async ({ page, consoleCollector: _c }) => {
+test('browse links route to the community browse and the add chooser', async ({ page }) => {
 	await page.goto('/tunes');
 	await expect(page.getByRole('link', { name: /browse community/i }).first()).toHaveAttribute(
 		'href',
@@ -31,7 +31,7 @@ test('browse links route to the community browse and the add chooser', async ({ 
 	);
 });
 
-test('tune book lists curated tunes and the user book', async ({ page, consoleCollector: _c }) => {
+test('search narrows and restores both the catalog and personal tunes', async ({ page }) => {
 	await page.goto('/tunes');
 
 	await expect(page.getByRole('heading', { name: 'Tunes', exact: true })).toBeVisible();
@@ -42,18 +42,23 @@ test('tune book lists curated tunes and the user book', async ({ page, consoleCo
 	// Curated catalog.
 	await expect(page.getByRole('link', { name: /Open Mankunku Blues/ })).toBeVisible();
 	await expect(page.getByRole('link', { name: /Open Rhythm Changes/ })).toBeVisible();
-});
 
-test('search filters the catalog', async ({ page, consoleCollector: _c }) => {
-	await page.goto('/tunes');
-
-	await page.getByLabel('Search tunes').fill('rhythm');
+	const search = page.getByLabel('Search tunes');
+	await search.fill('rhythm');
 	await expect(page.getByRole('link', { name: /Open Rhythm Changes/ })).toBeVisible();
 	await expect(page.getByRole('link', { name: /Open Mankunku Blues/ })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /Open Test Session Tune/ })).toHaveCount(0);
+
+	await search.fill('no-such-tune');
+	const empty = page.getByText('No tunes match. Try another search or collection.');
+	await expect(empty).toBeVisible();
+	await search.clear();
+	await expect(empty).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /Open Test Session Tune/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Open Mankunku Blues/ })).toBeVisible();
 });
 
-test('detail page renders a multi-system chart with transposed chord symbols', async ({ page, consoleCollector: _c }) => {
+test('detail page renders a multi-system chart with transposed chord symbols', async ({ page }) => {
 	await page.goto('/tunes/ls-rhythm-changes');
 
 	await expect(page.getByRole('heading', { name: 'Rhythm Changes' })).toBeVisible();
@@ -76,7 +81,7 @@ test('detail page renders a multi-system chart with transposed chord symbols', a
 		.toBeGreaterThan(0);
 });
 
-test('tunes link by title slug, and the minted id keeps resolving', async ({ page, consoleCollector: _c }) => {
+test('tunes link by title slug, and the minted id keeps resolving', async ({ page }) => {
 	// 2026-09-16: `/tunes/sheet-1789579191100-55iq?licks=1` → `/tunes/autumn-leaves?licks=1`.
 	// The slug is an alias derived from the title; the id stays the storage key.
 	await page.goto('/tunes');
@@ -99,7 +104,7 @@ test('tunes link by title slug, and the minted id keeps resolving', async ({ pag
 	await expect(page.getByRole('button', { name: /^play$/i })).toBeEnabled();
 });
 
-test('user sheet detail supports the two-stage delete', async ({ page, consoleCollector: _c }) => {
+test('user sheet detail supports the two-stage delete', async ({ page }) => {
 	await page.goto('/tunes/e2e-user-sheet-1');
 
 	await expect(page.getByRole('heading', { name: 'Test Session Tune' })).toBeVisible();
@@ -120,7 +125,7 @@ test('user sheet detail supports the two-stage delete', async ({ page, consoleCo
 	expect(JSON.parse(stored ?? '[]')).toEqual([]);
 });
 
-test('key selector re-transposes the chart', async ({ page, consoleCollector: _c }) => {
+test('key selector re-transposes the chart', async ({ page }) => {
 	await page.goto('/tunes/e2e-user-sheet-1');
 
 	await openTuneSettings(page);
@@ -133,7 +138,7 @@ test('key selector re-transposes the chart', async ({ page, consoleCollector: _c
 	await expect(page.locator('.abcjs-container svg text').filter({ hasText: 'A-7' }).first()).toBeVisible();
 });
 
-test('a sharp-key chart draws sharp chord roots — G♯ø7 under three sharps, not A♭ø7 (2026-09-17)', async ({ page, consoleCollector: _c }) => {
+test('a sharp-key chart draws sharp chord roots — G♯ø7 under three sharps, not A♭ø7 (2026-09-17)', async ({ page }) => {
 	// Autumn Leaves (concert G) on the seeded tenor reads in A major. The ABC
 	// spells the relative minor's ii-V-i as G#-7b5 · C#7b9 · F#-; the pretty
 	// tspan pass used to re-parse those into the canonical Ab / Db roots and

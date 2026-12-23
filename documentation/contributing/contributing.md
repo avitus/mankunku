@@ -75,6 +75,8 @@ header on the public signed-in HTML response and check in a fresh browser
 document that the application starts and the SDK is blocked. Have users close
 or reload affected pages to remove code already loaded into those documents.
 
+For a project-wide incident review, omit the environment filter entirely. Supplying an empty environment can hide production issues. Inspect the event release, browser, timestamps and related requests. Compare the release with `/api/health` and check for recurrence before changing a filter. The [December investigation](../../docs/maintenance/2026-12-21-sentry.md) explains how a browser navigation can cancel an in-flight route refresh.
+
 For Sentry issue diagnosis, the owner-managed Doppler secret is `SENTRY_TOKEN`
 in project `mankunku`, configuration `dev`. Pass it to diagnostic tools as
 `SENTRY_AUTH_TOKEN` without printing it or writing it into tracked files. A
@@ -258,7 +260,8 @@ CI on `musicality`, deliberately remove the setup workflow's `unless` guard.
 | `e2e-realtime` | every eligible push | The tests that play a take on the real audio clock: on a branch only those a change reaches, in Chromium; on `main` all of them, in Chromium and WebKit |
 | `unit-analysis` / `e2e-analysis` / `e2e-realtime-analysis` | `main` and `dev`, non-blocking, beside the tests | Refresh the test-impact data |
 | `build` | `main`, after `test` | `npm run build` |
-| `db-migrate` | `main`, after `build` | Pending migrations to production's Postgres, through `deploy/app/push-droplet-migrations.sh` |
+| `db-test` | `main` and changes under `supabase/`, `tests/database/`, `deploy/db-readonly/` or `.circleci/` | Fresh database, pgTAP, admin safety, race tests and read-only role checks |
+| `db-migrate` | `main`, after `build` and `db-test` | Pending migrations to production's Postgres, through `deploy/app/push-droplet-migrations.sh` |
 | `deploy` | `main`, after `build` + `db-migrate` + `e2e` + `e2e-realtime` | Atomic release on the server, then verifies the public `/api/health` reports this commit |
 | `omr-test` | any eligible branch, only when `omr/**` or `.circleci/**` changed | `uv sync --frozen`, `ruff check`, hermetic `pytest` |
 | `nginx-deploy` | `main`, only when `nginx/**`, `deploy/nginx/**` or `.circleci/**` changed | Installs and reloads the nginx config (see the root README) |
@@ -278,8 +281,8 @@ npm run test:sandbox -- check
 ```
 
 `npm test` does **not** cover the last three — CI runs `npm run test:deploy`
-inside the same job as vitest, Playwright in its own job, and the OMR suite
-only when `omr/` changed. Coverage tooling (`@vitest/coverage-v8`) is installed
+inside the same job as vitest, Playwright in the ordinary and real-time jobs, and the OMR suite
+when `omr/` or `.circleci/` changed. Coverage tooling (`@vitest/coverage-v8`) is installed
 only to feed CircleCI's test impact analysis; there is no coverage report or
 threshold.
 

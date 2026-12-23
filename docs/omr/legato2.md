@@ -4,7 +4,7 @@ Upstream released its v2.0 inference code, gated transcriber weights and system 
 
 ## Repository status on December 10, 2026
 
-The optional v1 command generates a transcription locally. The deployed PDF importer can accept that transcription as an attachment. Routine imports and CI use no LEGATO model. The v2 backend still raises an explicit integration error. Its next milestone is a reproducible inference run against the chart fixtures. The [dependency inventory](../maintenance/2026-12-10-security.json) tracks the v1 runtime separately.
+The optional v1 command generates a transcription locally. The deployed PDF importer can accept that transcription as an attachment. Routine imports and CI use no LEGATO model. The v2 backend still raises an explicit integration error. Its next milestone is a reproducible inference run against the chart fixtures. The [dependency inventory](../maintenance/2026-12-23-security.json) tracks the v1 runtime separately.
 
 ## Sources and next acceptance checks
 

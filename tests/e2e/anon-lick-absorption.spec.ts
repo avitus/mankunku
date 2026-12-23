@@ -44,8 +44,7 @@ const ANON_LICK = {
 
 test('anonymous licks are not absorbed into the first account that signs in', async ({
 	page,
-	baseURL,
-	consoleCollector: _c
+	baseURL
 }) => {
 	const cloud = createStubCloud();
 
@@ -85,8 +84,7 @@ test('anonymous licks are not absorbed into the first account that signs in', as
  */
 test('control: a lick in the signed-in bucket IS pushed to that account', async ({
 	page,
-	baseURL,
-	consoleCollector: _c
+	baseURL
 }) => {
 	const cloud = createStubCloud();
 
@@ -108,8 +106,7 @@ test('control: a lick in the signed-in bucket IS pushed to that account', async 
 
 test('the anonymous bucket still holds the lick after signing in', async ({
 	page,
-	baseURL,
-	consoleCollector: _c
+	baseURL
 }) => {
 	const cloud = createStubCloud();
 

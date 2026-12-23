@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '$lib/notation/lead-sheet.css';
+	import { melodySpacing, spaceSystems } from '$lib/notation/lead-sheet-dom';
 	import { barBeatProgress } from '$lib/notation/bar-progress';
 	import { settings } from '$lib/state/settings.svelte';
 	import { tick, untrack } from 'svelte';
@@ -24,6 +26,7 @@
 	import {
 		alignStackedEndingsInContainer,
 		applyPrintedEndingBrackets,
+		clearEndingChords,
 		applyPrintedRepeatWings,
 		type AppliedEndingAlignment
 	} from '$lib/notation/ending-align-dom';
@@ -282,6 +285,8 @@
 		wrapper: SVGGElement;
 		bottom: number;
 		chordBaseline: number;
+		chordLeft: number;
+		offsetY: number;
 	}
 
 	// Non-reactive per-render caches consumed by the positioning effect.
@@ -308,6 +313,19 @@
 		}
 		return bases;
 	}
+
+	// Load the local chord faces alongside abcjs. A late font swap can
+	// invalidate all the measured superscripts and ending clearances.
+	let chordFontsReady = $state(false);
+	$effect(() => {
+		if (!keyCenterRails || chordFontsReady) return;
+		let current = true;
+		void Promise.allSettled([
+			document.fonts.load('500 20px Fraunces', 'A7'),
+			document.fonts.load('500 20px Edwin', 'Δ♭♯')
+		]).then(() => { if (current) chordFontsReady = true; });
+		return () => { current = false; };
+	});
 
 	// Fetch the engine unless the shared loader already holds it. The chart
 	// content is a dependency so a failed import (offline, a stale deploy's
@@ -337,6 +355,7 @@
 
 	$effect(() => {
 		if (!abcjs || !containerEl || (!phrase && !tune)) return;
+		if (keyCenterRails && !chordFontsReady) return;
 
 		// Drop any stale follow-scroll translate before replacing the SVG.
 		// Head→changes sheet swaps re-render a (often shorter) chart into the
@@ -366,7 +385,9 @@
 		// does the superscript engraving after render. gchordfont only feeds
 		// abcjs's width estimation; the painted face is the --chord-font CSS.
 		const mastheadFace = '"Fraunces, Georgia, Times New Roman, serif"';
-		const [visualObj] = abcjs.renderAbc(containerEl, abc, {
+		const spacing = tune && keyCenterRails ? melodySpacing() : null;
+		const render = (defer: boolean) => abcjs!.renderAbc(containerEl!, abc, {
+			...(defer && spacing ? { afterParsing: spacing.afterParsing } : {}),
 			responsive: 'resize',
 			// Keep the score named for assistive technology when the page owns its visual masthead.
 			...(tuneOptions?.omitMasthead && tune ? { ariaLabel: `Sheet Music for "${tune.title}"` } : {}),
@@ -423,14 +444,20 @@
 				}
 				onBarClick?.(target.pos);
 			}
-		});
+		})[0];
+		let visualObj = render(!!spacing);
+		const restored = spacing?.restore() ?? true;
+		if (restored) structureChordSymbols(containerEl);
+		if (!restored || (spacing && !spacing.fits())) {
+			visualObj = render(false);
+			structureChordSymbols(containerEl);
+		}
 		const vo = visualObj as unknown as AdapterVisualObj;
 
 		// H is spacer-only now (no visible rests) — no rest-shift needed.
 		// Order: stack chords → drop/nudge → seat rehearsal marks → align
 		// stacked [2] under [1] (no pad bars in the ABC).
 		if (tune) orientMelodyTies(containerEl);
-		structureChordSymbols(containerEl);
 		dropChordSymbols(containerEl);
 		nudgeChordSymbols(containerEl);
 		if (tune) positionRowNumbers(containerEl);
@@ -444,11 +471,15 @@
 			.map(section => section.endingAtLeftMargin === true);
 		const endingAlignments = alignStackedEndingsInContainer(containerEl, leftMargin);
 		if (tune) {
+			if (keyCenterRails) clearEndingChords(containerEl, tune.sections);
 			applyPrintedEndingBrackets(containerEl, tune.sections);
 			applyPrintedRepeatWings(containerEl, tune.sections);
 			drawDirectionLines(containerEl, tune);
 		}
 		drawGlissandi(vo, noteAnchors);
+		if (keyCenterRails && tuneOptions?.omitMasthead && variant !== 'print' && !compactStaff) {
+			spaceSystems(containerEl, staffWidth && staffWidth < 400 ? 24 : 20);
+		}
 		applySelectionHighlight(vo, noteAnchors, selectedIndex, selectedEndIndex);
 		if (compactStaff) {
 			// Chord positioning can leave blank space in abcjs's original canvas.
@@ -579,8 +610,8 @@
 				absBar: bases[z.sectionIdx] + z.bar,
 				systemIdx: z.systemIdx
 			})),
-			systemBands.map((b) => b.top * scale),
-			systemBands.map((b) => b.bottom * scale)
+			systemBands.map((b) => (b.top + b.offsetY) * scale),
+			systemBands.map((b) => (b.bottom + b.offsetY) * scale)
 		);
 		followOffsetPx = computeFollowOffset({
 			systems,
@@ -768,8 +799,19 @@
 		// always receives the full stroke, even if another system has three lanes.
 		for (const [band, row] of highlights) {
 			const wash = settings.leadSheetHighlight === 'staff-wash';
-			const height = wash ? band.staffBottom - band.staffTop + 6 : 20;
-			const top = wash ? band.staffTop - 3 : band.chordBaseline - 15;
+			const height = wash ? band.staffBottom - band.staffTop + 6 : 24.5;
+			const top = wash ? band.staffTop - 3 : band.chordBaseline + 5 - height;
+			// Only the first event has no preceding barline. A centered
+			// opening chord can project to its left. Leave later starts,
+			// right edges, staff washes and all timing geometry alone.
+			if (!wash) {
+				const first = lastBarZones.find(zone => systemBands[zone.systemIdx] === band);
+				for (const span of row) {
+					if (first && Math.abs(span.x0 - first.x0) < 0.01) {
+						span.x0 = Math.min(span.x0, Math.max(0, band.chordLeft - 3));
+					}
+				}
+			}
 			const edges = [...new Set(row.flatMap(span => [span.x0, span.x1]))].sort((a, b) => a - b);
 			row.sort((a, b) => a.lane - b.lane);
 			for (let i = 1; i < edges.length; i++) {
@@ -808,7 +850,7 @@
 			overlayBox = null;
 			return;
 		}
-		overlayBox = overlayBoxPct(zone, lastViewBox, band.top);
+		overlayBox = overlayBoxPct(zone, lastViewBox, band.top + band.offsetY);
 		tick().then(() => {
 			if (chordEdit === pos) {
 				chordInputEl?.focus();
@@ -909,9 +951,16 @@
 			const staffBox = staffEl.getBBox();
 			const wrapBox = wrapper.getBBox();
 			const chord = wrapper.querySelector<SVGTextElement>('text.abcjs-chord');
+			// A stacked ending moves the chord's parent spacer as well as
+			// the text. Measure the final left edge in wrapper coordinates.
+			const frame = wrapper.getScreenCTM();
+			const chordLeft = chord && frame?.a
+				? (chord.getBoundingClientRect().left - frame.e) / frame.a : Infinity;
 			const chordBaseline = chord ? Number(chord.getAttribute('y')) + (chord.transform.baseVal.consolidate()?.matrix.f ?? 0)
 				: staffBox.y - staffBox.height / 2;
-			systemBands.push({ wrapper, chordBaseline, bottom: Math.max(wrapBox.y + wrapBox.height, staffBox.y + staffBox.height),
+			systemBands.push({ wrapper, chordBaseline, chordLeft,
+				offsetY: wrapper.transform.baseVal.consolidate()?.matrix.f ?? 0,
+				bottom: Math.max(wrapBox.y + wrapBox.height, staffBox.y + staffBox.height),
 				...bandGeometry(wrapBox.y, staffBox.y, staffBox.height) });
 		}
 		// Wrapper↔system alignment is load-bearing (follow-scroll + range markers
@@ -948,7 +997,7 @@
 				if (!band) return [];
 				return [{ bar: bases[zone.sectionIdx] + zone.bar,
 				x: zone.x0 / vb.width * 100, width: (zone.x1 - zone.x0) / vb.width * 100,
-				y: band.staffTop / vb.height * 100,
+				y: (band.staffTop + band.offsetY) / vb.height * 100,
 				height: (band.staffBottom - band.staffTop) / vb.height * 100 }];
 			});
 			const svgBox = svg.getBoundingClientRect();
@@ -962,7 +1011,7 @@
 				if (element) placedParts.add(element);
 				const part = element?.getBoundingClientRect();
 				return [{ ...mark, x: part ? (part.left - svgBox.left) / svgBox.width * 100 : zone.x0 / vb.width * 100,
-					y: part ? (part.top - svgBox.top) / svgBox.height * 100 : Math.max(0, band.top - 20) / vb.height * 100 }];
+					y: part ? (part.top - svgBox.top) / svgBox.height * 100 : Math.max(0, band.top + band.offsetY - 20) / vb.height * 100 }];
 			});
 		}
 
@@ -1412,7 +1461,7 @@
 							? { x: clefBox.x, y: clefBox.y, width: clefBox.width, height: clefBox.height }
 							: null,
 						staffBox.y,
-						staffBox.width,
+						part.classList.contains('abcjs-m0'),
 						spacing,
 						barNumberBoxes
 					);
@@ -1460,7 +1509,18 @@
 							)
 					)
 					.map((leaf) => leaf.getBBox());
-				const dxs = chordHorizontalNudges(boxes, obstacles, spacing);
+				// The melody may place the center of a wide chord less than
+				// half a symbol from a barline. Seat its root inside that bar
+				// without moving the attack or crowding the following chord.
+				const bars = keyCenterRails
+					? [...wrapper.querySelectorAll<SVGGElement>('g.abcjs-bar.abcjs-v0')].map(bar => bar.getBBox())
+					: [];
+				const seats = boxes.map(box => {
+					const bar = bars.find(b => b.x >= box.x - 1 && b.x < box.x + box.width / 2);
+					return bar ? { ...box, x: bar.x + bar.width + 1 } : box;
+				});
+				const dxs = chordHorizontalNudges(seats, obstacles, spacing)
+					.map((dx, i) => dx + seats[i].x - boxes[i].x);
 				chordEls.forEach((el, i) => {
 					if (Math.abs(dxs[i]) < 0.01) return;
 					const prev = el.getAttribute('transform') ?? '';
@@ -1623,7 +1683,7 @@
 
 <div
 	style:--notation-beat-progress={playheadStyle === 'beat-line' ? beatProgress : undefined}
-	class="notation-container {frameless ? 'frameless' : 'rounded-lg p-4'}"
+	class={['notation-container', frameless ? 'frameless' : 'rounded-lg p-4', { 'lead-sheet': keyCenterRails }]}
 	class:chart-practice={variant === 'practice'}
 	class:editable={!!onSelect}
 	class:editing-labels={!!sectionEditor}
@@ -1726,8 +1786,8 @@
 		background: transparent;
 	}
 	/* Staff lines: lighter than noteheads so the music reads first. */
-	.chart-practice :global(svg .abcjs-staff path),
-	.chart-practice :global(svg .abcjs-staff line) {
+	.chart-practice:not(.lead-sheet) :global(svg .abcjs-staff path),
+	.chart-practice:not(.lead-sheet) :global(svg .abcjs-staff line) {
 		stroke: color-mix(in srgb, var(--color-text) 42%, transparent) !important;
 		fill: none !important;
 	}
@@ -1807,13 +1867,13 @@
 		color: #1a1a1a;
 		border-color: color-mix(in srgb, #1a1a1a 12%, transparent);
 	}
-	.chart-print :global(svg .abcjs-staff path),
-	.chart-print :global(svg .abcjs-staff line) {
+	.chart-print:not(.lead-sheet) :global(svg .abcjs-staff path),
+	.chart-print:not(.lead-sheet) :global(svg .abcjs-staff line) {
 		stroke: color-mix(in srgb, var(--color-text) 45%, transparent) !important;
 		fill: none !important;
 	}
-	:global(:root.light) .chart-print :global(svg .abcjs-staff path),
-	:global(:root.light) .chart-print :global(svg .abcjs-staff line) {
+	:global(:root.light) .chart-print:not(.lead-sheet) :global(svg .abcjs-staff path),
+	:global(:root.light) .chart-print:not(.lead-sheet) :global(svg .abcjs-staff line) {
 		stroke: color-mix(in srgb, #1a1a1a 45%, transparent) !important;
 	}
 	.chart-print :global(svg .abcjs-bar path),

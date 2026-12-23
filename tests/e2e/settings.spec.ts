@@ -24,10 +24,7 @@ test.describe('settings persistence', () => {
 		await expect(help.getByRole('button', { name: 'Reset practice history' })).toBeVisible();
 	});
 
-	test('theme toggle persists across reload', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('theme toggle persists across reload', async ({ page }) => {
 		await page.goto('/settings');
 
 		const themeGroup = page.getByRole('radiogroup', { name: 'Theme' });
@@ -48,10 +45,7 @@ test.describe('settings persistence', () => {
 		await expect(page.locator('html')).not.toHaveClass(/light/);
 	});
 
-	test('instrument change persists across reload', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('instrument change persists across reload', async ({ page }) => {
 		await page.goto('/settings');
 
 		// `exact: true` disambiguates from "Backing instrument" radiogroup.
@@ -73,10 +67,7 @@ test.describe('settings persistence', () => {
 		await expect(altoRadio).toHaveAttribute('aria-checked', 'true');
 	});
 
-	test('Concert Pitch asks which C instrument before changing anything', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('Concert Pitch asks which C instrument before changing anything', async ({ page }) => {
 		await page.goto('/settings');
 
 		const instrumentGroup = page.getByRole('radiogroup', { name: 'Instrument', exact: true });

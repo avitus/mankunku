@@ -31,10 +31,7 @@ test.describe('tune practice setup', () => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('detail page links into practice setup with detected insertion points', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('detail page links into practice setup with detected insertion points', async ({ page }) => {
 		await seedTunes(page, [SAINTS_USER_TUNE]);
 		await page.goto('/tunes/e2e-when-the-saints');
 		await page.getByRole('switch', { name: 'Lick Practice' }).click();
@@ -85,10 +82,7 @@ test.describe('tune practice setup', () => {
 		await expect(choruses).toHaveValue('2');
 	});
 
-	test('mankunku blues previews its ii-V, turnarounds, and blues bars', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('mankunku blues previews its ii-V, turnarounds, and blues bars', async ({ page }) => {
 		await page.goto('/tunes/ls-mankunku-blues?licks=1');
 
 		// With the default head-first setting, only the SOLO pass of the
@@ -108,10 +102,7 @@ test.describe('tune practice setup', () => {
 		await expect(summary).toContainText('10 insertion points');
 	});
 
-	test('mode selector and the head toggle', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('mode selector and the head toggle', async ({ page }) => {
 		await seedTunes(page, [SAINTS_USER_TUNE]);
 		await page.goto('/tunes/e2e-when-the-saints?licks=1');
 
@@ -126,10 +117,7 @@ test.describe('tune practice setup', () => {
 		await expect(page.getByLabel('Chart cues').locator('option')).toHaveText(['Lick names', 'Progressions', 'No cues']);
 	});
 
-	test('head switch is disabled on a chords-only chart', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('head switch is disabled on a chords-only chart', async ({ page }) => {
 		// A user sheet with harmony but no pitched notes: the head cannot play,
 		// so the switch reads OFF and unavailable (config.playHead still defaults
 		// true — the plan resolves playHead && hasMelody) and the Start caption
@@ -261,11 +249,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await page.screenshot({ path: test.info().outputPath('chorus-report-mobile.png'), fullPage: true });
 	});
 
-	test('chart stays visible through first insertion (Mankunku Blues, head on)', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('chart stays visible through first insertion (Mankunku Blues, head on)', async ({ page, browserName }) => {
 		// Same Tone.start() hang as ear-training on headless Linux Firefox CI.
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
@@ -306,11 +290,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		});
 	});
 
-	test('a session runs with the backing switched off', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('a session runs with the backing switched off', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

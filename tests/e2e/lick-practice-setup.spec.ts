@@ -14,10 +14,7 @@ test.describe('lick-practice setup', () => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('shows tag-some-licks guidance when no licks are tagged', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('shows tag-some-licks guidance when no licks are tagged', async ({ page }) => {
 		await page.goto('/lick-practice');
 		// Keep the entry action discoverable, with guidance explaining why it is disabled.
 		await expect(page.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeDisabled();

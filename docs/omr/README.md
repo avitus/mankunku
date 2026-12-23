@@ -1,11 +1,10 @@
 # OMR subsystem (`omr/`)
 
-The December 10 dependency audit found 13 advisories in Transformers 4.54.1,
-which only the optional LEGATO install uses. The default environment, including
-its development tools, scanned clean. A replacement model runtime must meet the
-Lady Bird transcription thresholds before its pin changes. See the
-[advisory inventory](../maintenance/2026-12-10-security.json) and the
-[model compatibility results](../maintenance/2026-11-08-audit.md#packages-and-security).
+The [December 23 scan](../maintenance/2026-12-23-security.json) reports one
+Pillow advisory in the default environment and 14 additional Transformers
+advisories in the optional LEGATO runtime. The [compatibility check](../maintenance/2026-12-23-audit.md#dependencies)
+explains why the model stack remains pinned. See [the earlier accuracy results](../maintenance/2026-11-08-audit.md#packages-and-security)
+for the transcription threshold.
 
 Exported PDFs now use a direct SMuFL/vector reader in the browser before optical recognition. A `.omr.json` is optional; it is most relevant to scans and unsupported notation. See [PDF recognition and accuracy](pdf-import-accuracy.md) for the architecture, nine-chart evaluation command, measured results, and remaining scan limitations.
 
@@ -85,11 +84,13 @@ representation — a wrong note is traceable back to pixels.
 
 ```sh
 cd omr
-uv sync                 # hermetic core: parsing, validation, benchmark math
-uv sync --extra legato  # + torch/transformers for real LEGATO v1 inference
+uv sync --frozen        # core parsing, validation and benchmark math
+uv sync --frozen --extra legato  # optional LEGATO v1 inference only
 ```
 
 Python 3.12 (pinned in `.python-version`), uv-managed (`uv.lock`).
+
+Use the default environment for parsing and the ordinary test suite. For real inference, isolate the model environment, use the pinned checkpoint and approved encoder, and keep the runtime out of the web server. Run from a populated model cache with network access disabled where possible. Replacing the model stack requires a passing Lady Bird comparison.
 
 For a Linux CPU-only model sandbox, start with `uv sync`, then use
 `uv pip install --torch-backend cpu -e '.[legato]'` to select PyTorch's CPU

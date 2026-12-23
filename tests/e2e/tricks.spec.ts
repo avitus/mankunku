@@ -37,10 +37,7 @@ test.describe('tricks', () => {
 		await seedOnboardedAnonymous(signedInPage);
 	});
 
-	test('catalog lists both devices with their day-one unlock counts and opens a detail page', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('catalog lists both devices with their day-one unlock counts and opens a detail page', async ({ signedInPage }) => {
 		await signedInPage.goto('/tricks');
 		await expect(signedInPage.getByRole('heading', { name: 'Tricks', exact: true })).toBeVisible();
 
@@ -55,10 +52,7 @@ test.describe('tricks', () => {
 		await expect(signedInPage.getByRole('heading', { name: 'Enclosures', exact: true })).toBeVisible();
 	});
 
-	test('enclosures: each chain opens on its first rung; passes unlock only that chain', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('enclosures: each chain opens on its first rung; passes unlock only that chain', async ({ signedInPage }) => {
 		// Three total passes on the MAJOR chain's first rung — the unlock
 		// threshold for its second rung. The minor and dominant chains must not
 		// move.
@@ -105,10 +99,7 @@ test.describe('tricks', () => {
 		);
 	});
 
-	test('triad pairs: a strict linear chain with exactly one rung up next', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('triad pairs: a strict linear chain with exactly one rung up next', async ({ signedInPage }) => {
 		await signedInPage.goto('/tricks/triad-pairs');
 		await expect(signedInPage.getByRole('heading', { name: 'Triad Pairs', exact: true })).toBeVisible();
 
@@ -227,11 +218,7 @@ test.describe('tricks', () => {
 		expect(JSON.parse(stored ?? '[]')).toEqual([ENCLOSURE_E1('major')]);
 	});
 
-	test('Practice this enclosure hands off to setup and starts a trick drill', async ({
-		signedInPage,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('Practice this enclosure hands off to setup and starts a trick drill', async ({ signedInPage, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { getDecodedDrumBuffersForBounce } from '$lib/audio/backing-track';
+import { getBounceBuffers } from '$lib/audio/backing-track';
+import { ROOM_IR_URL } from '$lib/audio/backing-mix';
 import { DRUM_BUFFERS, type DrumBufferName } from '$lib/audio/sample-maps';
-
-const audio = vi.hoisted(() => ({ context: null as unknown as AudioContext }));
-vi.mock('$lib/audio/audio-context', () => ({ initAudio: async () => audio.context }));
 
 /** Real channel storage with the AudioBuffer operations used by the loader. */
 function buffer(sampleRate: number, length: number, numberOfChannels = 2): AudioBuffer {
@@ -17,7 +15,7 @@ function buffer(sampleRate: number, length: number, numberOfChannels = 2): Audio
 	} as AudioBuffer;
 }
 
-function fixture(sampleRate: number, pedalLength = Math.round(sampleRate * 0.12)) {
+function fixture(sampleRate: number, pedalLength = Math.round(sampleRate * 0.12), room?: AudioBuffer) {
 	const names = Object.keys(DRUM_BUFFERS) as DrumBufferName[];
 	const decoded = Object.fromEntries(names.map((name) => [name, buffer(sampleRate,
 		name === 'hihat_pedal' ? pedalLength : Math.round(sampleRate * 0.12))])) as Record<DrumBufferName, AudioBuffer>;
@@ -28,14 +26,20 @@ function fixture(sampleRate: number, pedalLength = Math.round(sampleRate * 0.12)
 		}
 	}
 	const createBuffer = vi.fn((channels: number, length: number, rate: number) => buffer(rate, length, channels));
-	audio.context = {
-		sampleRate, createBuffer,
-		decodeAudioData: async (bytes: ArrayBuffer) => decoded[names[new Uint8Array(bytes)[0]]]
-	} as unknown as AudioContext;
+	const offline = vi.fn(class {
+		createBuffer = createBuffer;
+		async decodeAudioData(bytes: ArrayBuffer) {
+			const index = new Uint8Array(bytes)[0];
+			return index === names.length ? room : decoded[names[index]];
+		}
+	});
+	vi.stubGlobal('OfflineAudioContext', offline);
+	const urls = [...names.map(name => DRUM_BUFFERS[name]), ROOM_IR_URL];
 	vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
-		ok: true, arrayBuffer: async () => new Uint8Array([names.findIndex((name) => DRUM_BUFFERS[name] === url)]).buffer
+		ok: url !== ROOM_IR_URL || !!room,
+		arrayBuffer: async () => new Uint8Array([urls.indexOf(url)]).buffer
 	})));
-	return { decoded, createBuffer };
+	return { decoded, createBuffer, offline };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -46,11 +50,22 @@ describe('shared drum decoder attack alignment', () => {
 		expect(createHash('sha256').update(sample).digest('hex')).toBe('dc1ec7224ec191837aef3d9d301ef7d86bc9d468be598387ea03913b416f76da');
 	});
 
+	it('decodes the room response and kit together at the export rate', async () => {
+		const room = buffer(44100, 512);
+		const { offline, decoded } = fixture(44100, undefined, room);
+		const result = await getBounceBuffers(44100);
+		expect(result.roomIr).toBe(room);
+		expect(result.drumBuffers.hihat_pedal?.length).toBeLessThan(decoded.hihat_pedal.length);
+		expect(offline).toHaveBeenCalledExactlyOnceWith(2, 1, 44100);
+	});
+
 	it.each([44100, 48000])('removes only the pedal sample pre-attack content at %i Hz', async (sampleRate) => {
-		const { decoded, createBuffer } = fixture(sampleRate);
+		const { decoded, createBuffer, offline } = fixture(sampleRate);
 		const source = decoded.hihat_pedal;
 		const originalChannels = Array.from({ length: source.numberOfChannels }, (_, channel) => source.getChannelData(channel).slice());
-		const result = await getDecodedDrumBuffersForBounce();
+		const { drumBuffers: result, roomIr } = await getBounceBuffers(sampleRate);
+		expect(offline).toHaveBeenCalledExactlyOnceWith(2, 1, sampleRate);
+		expect(roomIr).toBeNull();
 		const trimmed = result.hihat_pedal!;
 		const removedFrames = Math.round(sampleRate * 0.04);
 		expect(trimmed.length).toBe(source.length - removedFrames);
@@ -69,7 +84,7 @@ describe('shared drum decoder attack alignment', () => {
 
 	it.each([1, 100, 1920])('keeps an unexpectedly short pedal buffer of %i frames intact', async (length) => {
 		const { decoded, createBuffer } = fixture(48000, length);
-		const result = await getDecodedDrumBuffersForBounce();
+		const { drumBuffers: result } = await getBounceBuffers(48000);
 		expect(result.hihat_pedal).toBe(decoded.hihat_pedal);
 		expect(createBuffer).not.toHaveBeenCalled();
 	});

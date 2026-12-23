@@ -40,7 +40,7 @@ import type { DrumBufferName } from './sample-maps';
 export const BOUNCE_PPQ = 192;
 
 /** Offline render rate. The room IR must be decoded AT this rate
- *  (`getDecodedRoomIrForBounce(BOUNCE_SAMPLE_RATE)`): ConvolverNode.buffer
+ *  (`getBounceBuffers(BOUNCE_SAMPLE_RATE)`): ConvolverNode.buffer
  *  throws NotSupportedError on a rate mismatch, unlike source-node
  *  buffers, which resample freely. */
 export const BOUNCE_SAMPLE_RATE = 44100;
@@ -169,14 +169,14 @@ export interface RenderOpts {
 	volume: number;
 	mix: BackingMixLevels;
 	durationSeconds: number;
-	/** Decoded room IR (from `getDecodedRoomIrForBounce`). Absent → dry,
+	/** Decoded room IR (from `getBounceBuffers`). Absent → dry,
 	 *  exactly like the live graph when the IR fails to load. */
 	roomIr?: AudioBuffer | null;
 }
 
 /**
  * Render `params` to a WAV blob. `drumBuffers` come from
- * `getDecodedDrumBuffersForBounce()` in backing-track.ts (same decode path
+ * `getBounceBuffers(BOUNCE_SAMPLE_RATE)` in backing-track.ts (same decode path
  * as the live kit, so codec quirks behave identically).
  */
 export async function bounceBacking(

@@ -41,11 +41,7 @@ const CLOUD_LICK: Row = {
 	updated_at: new Date().toISOString()
 };
 
-test('stub-cloud: a cloud-only user lick is pulled down and rendered on /licks', async ({
-	page,
-	baseURL,
-	consoleCollector: _consoleCollector
-}) => {
+test('stub-cloud: a cloud-only user lick is pulled down and rendered on /licks', async ({ page, baseURL }) => {
 	const cloud = createStubCloud();
 	cloud.seedRow('user_licks', CLOUD_LICK);
 

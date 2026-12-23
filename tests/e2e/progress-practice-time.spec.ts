@@ -46,8 +46,7 @@ function summary(date: string, practiceMinutes: number, sessionCount = 2) {
 }
 
 test('the period panel reports practice time and its change', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	await freezeDate(page, NOW);
 
@@ -77,8 +76,7 @@ test('the period panel reports practice time and its change', async ({
 });
 
 test('the summary card totals every day on record, not the period', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	await freezeDate(page, NOW);
 
@@ -102,7 +100,7 @@ test('the summary card totals every day on record, not the period', async ({
 	await expect(page.locator('[data-metric="Practice Time"]')).toContainText('1h 35m');
 });
 
-test('a calendar day carries the time practised', async ({ page, consoleCollector: _c }) => {
+test('a calendar day carries the time practised', async ({ page }) => {
 	await freezeDate(page, NOW);
 
 	await seedStorage(page, {
@@ -121,7 +119,7 @@ test('a calendar day carries the time practised', async ({ page, consoleCollecto
 });
 
 
-test('unknown historical durations stay excluded without practice-time caveats', async ({ page, consoleCollector: _c }) => {
+test('unknown historical durations stay excluded without practice-time caveats', async ({ page }) => {
 	await freezeDate(page, NOW);
 	await seedStorage(page, {
 		settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED,
@@ -138,7 +136,7 @@ test('unknown historical durations stay excluded without practice-time caveats',
 	await expect(page.getByLabel('2026-07-15: 120 ear-training, 0 lick-practice')).toBeAttached();
 });
 
-test('an entirely unknown practice history is not displayed as zero hours', async ({ page, consoleCollector: _c }) => {
+test('an entirely unknown practice history is not displayed as zero hours', async ({ page }) => {
 	await freezeDate(page, NOW);
 	await seedStorage(page, {
 		settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED,

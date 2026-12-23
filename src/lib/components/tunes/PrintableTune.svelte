@@ -21,10 +21,14 @@
 			for (const system of svg.querySelectorAll<SVGGElement>('.abcjs-staff-wrapper')) {
 				const bounds = system.getBBox();
 				const line = document.createElementNS(svg.namespaceURI, 'svg');
-				line.setAttribute('viewBox', `0 ${bounds.y - 5} ${svg.viewBox.baseVal.width} ${bounds.height + 10}`);
+				line.setAttribute('viewBox', `0 ${bounds.y - 8} ${svg.viewBox.baseVal.width} ${bounds.height + 16}`);
 				line.setAttribute('role', 'img');
 				line.setAttribute('aria-label', `${tune.title}, system ${lines.childElementCount + 1}`);
 				line.append(system.cloneNode(true));
+				// Keep alternate endings on the same printed page when possible.
+				if (system.querySelector('.abcjs-ending text')?.textContent?.trim() === '1') {
+					line.setAttribute('class', 'first-ending');
+				}
 				lines.append(line);
 			}
 			ready = lines.childElementCount > 0;
@@ -39,7 +43,7 @@
 
 <div class="print-preview">
 	<div class="actions"><button onclick={onclose}>Back to tune</button><button disabled={!ready} onclick={() => window.print()}>Print</button></div>
-	<article class="paper notation-container chart-print">
+	<article class="paper notation-container chart-print lead-sheet">
 		<header><small>{instrument.name}</small><h1>{tune.title}</h1><p>{tune.style ?? ''} <span>{tune.composer ?? ''}</span></p></header>
 		<div class="systems" bind:this={rows}></div>
 	</article>
@@ -54,20 +58,24 @@
 	.actions { display:flex; justify-content:space-between; padding:0 0 12px; }
 	button { border:1px solid var(--color-practice-divider); border-radius:4px; padding:5px 15px; }
 	.paper { background:white; color:#202124; padding:clamp(14px,4vw,36px); }
-	header { break-after:avoid; }
-	h1 { font:600 clamp(24px,4vw,38px) var(--font-display); line-height:1.2; }
-	header p { display:flex; justify-content:space-between; font-style:italic; }
-	.systems :global(svg) { display:block; width:100%; height:auto; break-inside:avoid; margin:5px 0; overflow:visible; }
+	header {
+		display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 15px;
+		break-after:avoid; border-bottom:1px solid #9da4ab; padding-bottom:5px; margin-bottom:8px;
+	}
+	small { margin-left:auto; font-size:13px; }
+	h1 { order:-1; font:600 27px var(--font-display); line-height:1.2; }
+	header p { font-size:13px; font-style:italic; }
+	.systems :global(svg) { display:block; width:100%; height:auto; break-inside:avoid; margin:0; overflow:visible; }
 	.systems :global(.abcjs-chord) { font-family:var(--chord-font); }
-	.systems :global(.abcjs-staff path) { opacity:.65; }
+	.systems :global(.first-ending) { break-after:avoid; }
 	.systems :global(.key-center-ink rect) { fill:currentColor; opacity:.34; }
 	.systems :global([data-treatment="staff-wash"] rect) { opacity:.23; }
 	.engraving { position:absolute; width:760px; max-width:100%; visibility:hidden; pointer-events:none; height:0; overflow:hidden; }
 	@media print {
-		:global(body:has(.print-preview)), :global(.grain-overlay:has(.print-preview)) { background:white !important; color:black; }
+		:global(html:has(.print-preview)), :global(body:has(.print-preview)), :global(.grain-overlay:has(.print-preview)) { background:white !important; color:black; }
 		:global(.grain-overlay:has(.print-preview)::before), :global(.grain-overlay:has(.print-preview) > :not(main)),
 		:global(main:has(.print-preview) > :not(.print-preview)), .actions,.engraving { display:none !important; }
 		:global(main:has(.print-preview)), .paper { max-width:none; padding:0; margin:0; }
-		.paper { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+		.paper { max-width:176mm; margin:auto; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 	}
 </style>

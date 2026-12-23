@@ -8,7 +8,7 @@ A tune in Mankunku is a chart you can read, hear, transpose to any key, and then
 
 Open **Tunes** to see a compact songbook with **Recent** at the top: the last two distinct tunes you opened or played. Recent tunes appear once, above the remaining tunes in alphabetical order. This history belongs to your account on this browser; it starts as you visit tunes and does not sync between devices. Removed tunes drop out of the display.
 
-Search beside the title matches title, composer, style, or tag across the selected collection, including recent tunes. While searching, all matches appear together. Rows show the title, composer, and community attribution; key, time signature, and length are omitted from the catalog. The chart still has its key and transposition controls.
+Search beside the title matches title, composer, style or tag in the selected collection, including recent tunes. While searching, all matches appear together. If a chart is missing, clear the search and select **All tunes**. For example, search for **Rhythm** to find *Rhythm Changes*, then clear the search to see *Mankunku Blues* and your own charts again. Open a chart to see its key, meter and transposition controls.
 
 The **Browse** panel on the right holds the collection filters, Compact/Cards view, and 20/40/All page-size choice:
 
@@ -71,7 +71,7 @@ Manual melody entry is **4/4 only**. Imported charts in other meters keep their 
 
 ## Sharing and adopting
 
-**Browse Community** (you'll need to be signed in) opens a compact library beside a changes preview. Select a tune to see its opening eight bars, contributor, style, form, and whether it includes a melody. The written-key selector transposes the preview for your instrument; **View full chart** opens the complete engraved sheet.
+Open **Browse Community** from [Tunes](/tunes). If the page asks you to sign in, select **Sign in**, complete the form and reopen [Community Tunes](/tunes/community). The list sits beside a preview of the changes. Select a tune to see its opening eight bars, contributor, style, form, and whether it includes a melody. The written-key selector transposes the preview for your instrument; **View full chart** opens the complete engraved sheet.
 
 Search by title, composer, style or tag, sort by popularity or newest first, and open **Filters** to narrow by contributor, favorites, or book membership. All filters apply across the collection before pagination. Tap the heart to favorite a tune. **+ Add to my book** adopts it with the original author's attribution so you can read, transpose and practice it. **In my book** opens the tune; the separate **Return to community** action removes your copy. Your own charts remain under My Tunes.
 

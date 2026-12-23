@@ -88,11 +88,7 @@ async function readLocalProgress(page: Page): Promise<{ sessions: Array<{ id: st
 
 // ── Scenario 1: Session union across devices ─────────────────────────────────
 
-test('convergence: sessions union across devices (nothing lost, both pushed back)', async ({
-	page,
-	baseURL,
-	consoleCollector: _consoleCollector
-}) => {
+test('convergence: sessions union across devices (nothing lost, both pushed back)', async ({ page, baseURL }) => {
 	const cloud = createStubCloud();
 	// Device A already synced: an aggregate progress row + one session.
 	cloud.seedRow('user_progress', progressRow());
@@ -180,12 +176,7 @@ function guardConsole(page: Page): { errors: string[] } {
 	return { errors };
 }
 
-test('convergence: a delete tombstone propagates up and never resurrects', async ({
-	page,
-	baseURL,
-	browser,
-	consoleCollector: _consoleCollector
-}) => {
+test('convergence: a delete tombstone propagates up and never resurrects', async ({ page, baseURL, browser }) => {
 	const cloud = createStubCloud();
 	// A live cloud lick authored by the user (client_mtime 100, not deleted).
 	cloud.seedRow('user_licks', liveLickRow());

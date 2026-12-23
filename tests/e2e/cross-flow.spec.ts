@@ -19,10 +19,7 @@ test.describe('cross-flow — signed-in journey', () => {
 		await seedOnboardedAnonymous(signedInPage);
 	});
 
-	test('home → licks → settings → progress all render authed', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('home → licks → settings → progress all render authed', async ({ signedInPage }) => {
 		await signedInPage.goto('/');
 		// Anonymous "Sign in" link should not exist at any point.
 		await expect(signedInPage.getByRole('link', { name: /^sign in$/i })).toHaveCount(0);

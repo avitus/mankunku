@@ -236,7 +236,7 @@ The longer answer is in [The Daily Key](./architecture/tonality-system.md).
 
 ## Your licks
 
-The **Licks** page is your practice book. It shows the licks *you* are working with — the ones you’ve written in the editor, recorded, or stolen from the community. The hundreds of curated ear-training licks the app uses to feed Side A live behind the scenes; the Licks page is for your stuff. (An empty book says so, with a button to add your first lick.)
+The **Licks** page is your practice book. It shows the licks *you* are working with — the ones you’ve written in the editor, recorded, or added from the community. The hundreds of curated ear-training licks the app uses to feed Side A live behind the scenes; the Licks page is for your stuff. (An empty book says so, with a button to add your first lick.)
 
 The Studio Library opens in **Compact** view with **20** licks per page. Choose **Cards** for a roomier layout. Page-size choices (**20**, **40**, or **All**) appear only when more than 20 licks match; page navigation appears only when those results span multiple pages. Search and filters apply to the whole collection before paging; the sidebar can show just the practice set, needs-setup licks, or other licks.
 
@@ -267,9 +267,18 @@ The cards are compact on purpose — the point is to scan a book, not read one c
 
 ### Search and filter
 
-The search box appears once your book has six licks and filters across all three groups by name or tag. It stays visible while a query is active so you can always clear it. A **progression filter** narrows to licks carrying a given progression tag — the fast way to answer "what have I got for turnarounds?" The category and difficulty browse filters that used to live on this page have been retired; they belonged to the old "browse the whole catalog" page, and now that your book is the focus, search plus progression is enough.
+Once your book has six licks, type a name or tag into **Find a lick**. The search applies to every page. Choose a progression to see just the licks tagged for it. If the list looks empty, clear the search, reset the progression filter and choose **All phrases**. Your licks stay in the book as you change filters.
 
-Two buttons sit at the top right. **+ Add a lick** opens a chooser with the two ways in — **Record** a line from your horn or write one in the **Editor** (see [Adding your own licks](#adding-your-own-licks)). **Browse Community** opens the licks other players have shared: search by name, narrow by category, author or a maximum difficulty, sort by *Popular* or *Newest*, play any of them — each is shown and played in your own instrument's range, in the octave furthest from its extremes, whatever horn its author plays — and **Steal** one to adopt it into your book (or *Favorite* it to come back later). An adopted lick lands under *Other licks* with the author's name on it, ready to tag; **Return** (on its card here, or on the community page) hands it back. Community browsing needs you to be signed in.
+Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your-own-licks).
+
+### Learn a community lick
+
+1. Open [Community Licks](/licks/community). If you see **Sign in**, sign in and open **Browse Community** from [Licks](/licks).
+2. Search for a phrase or choose a progression or style. Sort by **Popular** or **Newest**. Open **Filters** to narrow the list by author or maximum difficulty. **Reset filters** clears the search and restrictions.
+3. Select a line to read its score. Choose **Listen** to hear it in your instrument’s range. The heart marks a favorite. **+ Add to My Licks** puts the line in your book with the player’s name.
+4. In **My Licks**, find the line under **Other licks** and choose **+ Practice**. Check **Needs setup** if it has no progression yet.
+
+To remove the community line from your book, select **✓ In My Licks** on the community page. To keep it in the book and take it out of rotation, use **Remove** in your practice set. The separate [Lick Browser](/lickbrowser) uses **Steal** for editable excerpts from recorded solos.
 
 ### Lick detail
 

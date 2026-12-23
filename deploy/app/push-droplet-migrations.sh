@@ -26,4 +26,30 @@ for _ in {1..50}; do
   sleep 0.1
 done
 ssh "${opt[@]}" -S "$dir/ssh" -O check "$peer" >/dev/null
-PGSSLMODE=disable supabase db push --db-url 'postgresql://mankunku_migrator@127.0.0.1:15432/mankunku?sslmode=disable' --yes "$@"
+db_url='postgresql://mankunku_migrator@127.0.0.1:15432/mankunku?sslmode=disable'
+export PGSSLMODE=disable
+supabase db push --db-url "$db_url" --yes "$@"
+for arg in "$@"; do
+  case "$arg" in --dry-run|--dry-run=true|--help|-h) exit 0 ;; esac
+done
+
+# Self-hosted PostgREST has no DDL event trigger. Refresh even on a retry
+# with zero pending migrations, since an earlier push may have committed.
+supabase db query --db-url "$db_url" "NOTIFY pgrst, 'reload schema';"
+
+# Daily sync needs this clock before it can read or write any summaries.
+# An anonymous request must reach the function's permission check (42501).
+# A stale cache returns PGRST202, and an upstream 401 alone proves nothing.
+for attempt in {1..10}; do
+  if status=$(curl -sS --max-time 5 -o "$dir/probe" -w '%{http_code}' \
+      https://api.mankunkujazz.com/rest/v1/rpc/daily_upload_started_at) &&
+      [[ "$status" == 401 ]] &&
+      grep -Eq '"code"[[:space:]]*:[[:space:]]*"42501"' "$dir/probe" &&
+      grep -q 'daily_upload_started_at' "$dir/probe"; then
+    echo 'PostgREST recognizes the protected daily sync clock.'
+    exit 0
+  fi
+  if (( attempt < 10 )); then sleep 1; fi
+done
+echo "PostgREST daily_upload_started_at check failed (HTTP $status, expected 401 with 42501)." >&2
+exit 1

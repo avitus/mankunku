@@ -28,11 +28,7 @@ import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 const TARGET_TEMPO = 50;
 
 test.describe('lick-practice focus drill at the target', () => {
-	test('a sheet triple at the target previews and plays a chord-only memory turn even after a miss', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('a sheet triple at the target previews and plays a chord-only memory turn even after a miss', async ({ page, browserName }) => {
 		// Same Tone.start() hang as ear-training on headless Linux Firefox CI.
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
