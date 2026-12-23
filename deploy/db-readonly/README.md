@@ -172,9 +172,12 @@ replace an existing identity just to clear a mismatch.
   change does not disconnect existing sessions.
 - **Removal.** Run `setup.sh remove` before deleting the local key and alias.
   The server removes the authorized key, checks the saved storage identity and
-  verifies ACL removal before deleting the account. If the mount has moved
-  or ACL cleanup fails, restore the original mount or fix the ACL problem
-  and retry while the original account and settings still exist.
+  verifies ACL removal. It then drops the database role, removes the wrapper
+  and records verified cleanup in the settings before deleting the account.
+  If interrupted, rerun `setup.sh remove`. A missing account with surviving
+  settings is accepted only after verified cleanup. If the mount has moved,
+  the account disappeared unexpectedly or ACL cleanup failed, preserve the
+  settings and restore the original mount and UID before retrying.
 
 ### Claude Code in auto mode
 

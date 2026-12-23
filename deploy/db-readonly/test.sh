@@ -523,7 +523,10 @@ stub usermod <<EOF
 echo "usermod \$*" >> "$LOG/changes"
 EOF
 stub userdel <<EOF
-echo "userdel \$*" >> "$LOG/changes"; rm -f "$WORK/user-exists"
+echo "userdel \$*" >> "$LOG/changes"
+if [ "\${USERDEL_INTERRUPT:-}" = before ]; then exit 42; fi
+rm -f "$WORK/user-exists"
+if [ "\${USERDEL_INTERRUPT:-}" = after ]; then exit 42; fi
 EOF
 stub chown <<EOF
 echo "chown \$*" >> "$LOG/chown"
@@ -858,6 +861,41 @@ check 'user kept' has_line "$LOG/changes" 'userdel --remove mankunku-ro'
 check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
 check 'settings kept' absent "$ROOT/etc/mankunku-readonly.conf"
 check 'role kept' bash -c "grep -qF 'DROP ROLE mankunku_readonly' '$LOG'/psql-stdin.*"
+ok
+
+start 'install remove: retry after account deletion finishes verified cleanup'
+installer apply "$PUB" >/dev/null
+status=0
+USERDEL_INTERRUPT=after PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'did not reach interruption' same "$status" 42
+check 'account still present' absent "$WORK/user-exists"
+check 'ACL still present' test ! -s "$WORK/opened"
+check 'role still present at interruption' bash -c "grep -qF 'DROP ROLE mankunku_readonly' '$LOG'/psql-stdin.*"
+check 'missing checkpoint' has_line "$conf" 'ACL_CLEANUP_VERIFIED=1'
+rm -f "$LOG"/psql-stdin.*
+status=0
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'retry failed' same "$status" 0
+check 'role cleanup not retried' bash -c "grep -qF 'DROP ROLE mankunku_readonly' '$LOG'/psql-stdin.*"
+check 'account deletion repeated' same "$(grep -c '^userdel ' "$LOG/changes")" 1
+check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
+check 'settings kept' absent "$conf"
+ok
+
+start 'install remove: a fresh apply invalidates any old checkpoint before granting access'
+installer apply "$PUB" >/dev/null
+status=0
+USERDEL_INTERRUPT=before PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'did not reach interruption' same "$status" 42
+check 'missing checkpoint' has_line "$conf" 'ACL_CLEANUP_VERIFIED=1'
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" apply </dev/null >/dev/null
+check 'stale checkpoint' no_line "$conf" 'ACL_CLEANUP_VERIFIED=1'
+check 'no new grants' test -s "$WORK/opened"
+rm -f "$WORK/user-exists"
+status=0
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'unexpected account loss treated as cleanup' test "$status" -ne 0
+check 'lost cleanup record' test -s "$conf"
 ok
 
 # ==== setup.sh key ===============================================================

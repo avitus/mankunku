@@ -380,14 +380,13 @@ check() {
 # --- remove ---------------------------------------------------------------------
 
 remove() {
-	local dir acl
+	local dir acl remove_account=false
 	rm -f -- "$root$ro_home/.ssh/authorized_keys"
-	# A missing or recreated account must not discard the cleanup record.
-	if [[ -f $root$conf ]]; then verify_storage; fi
 	if id "$ro_user" >/dev/null 2>&1; then
 		# Keep both the UID and the recorded path until every grant is
 		# gone. If a step fails, remove can be retried safely.
 		[[ -f $root$conf ]] || die 'restore the original settings before removing the account'
+		verify_storage
 		dir=$storage_root/recordings
 		while [[ $dir != / && -n $dir ]]; do
 			acl=$(getfacl -cp -- "$dir")
@@ -401,9 +400,12 @@ remove() {
 			dir=$(dirname "$dir")
 		done
 		verify_storage
-		userdel --remove "$ro_user"
+		remove_account=true
+	elif [[ -f $root$conf ]] && ! grep -qxF 'ACL_CLEANUP_VERIFIED=1' "$root$conf"; then
+		die 'account missing before verified ACL cleanup: restore the original account and UID'
 	fi
-	rm -f -- "$root$wrapper" "$root$conf"
+	# Retire the login before releasing the UID. The database step is
+	# idempotent, including a retry after userdel but before settings removal.
 	admin_psql <<SQL
 DO \$\$
 BEGIN
@@ -414,6 +416,17 @@ BEGIN
 END
 \$\$;
 SQL
+	rm -f -- "$root$wrapper"
+	if [[ $remove_account == true ]]; then
+		verify_storage
+		# Only a verified cleanup can explain an absent account on retry.
+		# Apply replaces the whole file before granting any new ACLs.
+		if ! grep -qxF 'ACL_CLEANUP_VERIFIED=1' "$root$conf"; then
+			printf '\nACL_CLEANUP_VERIFIED=1\n' >>"$root$conf"
+		fi
+		userdel --remove "$ro_user"
+	fi
+	rm -f -- "$root$conf"
 	say 'removed'
 }
 
