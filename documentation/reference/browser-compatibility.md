@@ -133,7 +133,7 @@ The Playwright suite targets Chromium, Firefox and WebKit (`playwright.config.ts
 - **Firefox** — rejects the `'microphone'` permission name at the Playwright API level, so it uses prefs instead: `media.navigator.permission.disabled`, `media.navigator.streams.fake`, and autoplay unblocked.
 - **WebKit** — ignores fake-media flags entirely; audio specs rely on the in-page `getUserMedia`/`MediaRecorder` mock in `tests/e2e/fixtures/audio.ts`. That mock is installed on `MediaDevices.prototype`, not on the `navigator.mediaDevices` instance, because WebKit can drop instance properties on that object and fall through to the real `getUserMedia` (`NotAllowedError`).
 
-For engine-specific exceptions and the nine opt-in native audio and import diagnostics, see the [December browser inventory](https://github.com/avitus/mankunku/blob/dev/docs/maintenance/2026-12-10-browser-exclusions.md).
+For engine-specific exceptions and the 13 opt-in audio and import diagnostics, see the [December browser inventory](https://github.com/avitus/mankunku/blob/dev/docs/maintenance/2026-12-23-browser-exclusions.md).
 
 ## HTTPS Requirement
 

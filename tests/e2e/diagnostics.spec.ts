@@ -62,10 +62,7 @@ test.describe('diagnostics', () => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('loads on the empty state with its controls', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('loads on the empty state with its controls', async ({ page }) => {
 		await page.goto('/diagnostics');
 		await expect(page.getByRole('heading', { name: 'Diagnostics' })).toBeVisible();
 		await expect(page).toHaveTitle('Diagnostics — Mankunku');

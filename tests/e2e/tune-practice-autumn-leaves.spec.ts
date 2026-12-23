@@ -30,11 +30,7 @@ import {
  * Serial: both tests own Tone/AudioContext; parallel starts flake.
  */
 test.describe.serial('tune practice session follow-scroll', () => {
-	test('chart stays visible through first insertion (Autumn Leaves)', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('chart stays visible through first insertion (Autumn Leaves)', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

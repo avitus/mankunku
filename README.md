@@ -187,7 +187,7 @@ npm run test:sandbox -- check    # TypeScript + svelte-check
 # cd omr && circleci testsuite run "omr tests" --local --run-tests=all --analyze-tests=none
 ```
 
-Use CircleCI Smarter Testing inside the sandbox when selecting test atoms; see the [Testing Guide](documentation/contributing/testing-guide.md). The [maintenance audit](docs/maintenance/2026-11-08-audit.md) records inactive coverage and dependency limitations.
+For a short browser check, run `npm run test:e2e -- nav.spec.ts community-anon.spec.ts route-data-retry.spec.ts`. This exercises navigation, signed-out access and a failed session refresh in all three browser engines. Add `--list` to inspect discovery without running cases.
 
 Each browser sandbox builds and previews its own checkout on internal port 4173. Separate container networks prevent parallel runs from sharing another checkout's server; no host port override is needed.
 
@@ -271,6 +271,4 @@ Built with [SvelteKit](https://svelte.dev), [Tone.js](https://tonejs.github.io),
 
 ## Maintenance status
 
-The [December maintenance audit](docs/maintenance/2026-12-10-audit.md) records test exclusions, dependency advisories, Sentry findings, milestone status and branch cleanup. All automated validation belongs in Linux sandboxes, including Node and
-Python tests. The [testing guide](documentation/contributing/testing-guide.md)
-and [browser runner guide](tests/e2e/README.md) describe the supported commands.
+The [December 23 audit](docs/maintenance/2026-12-23-audit.md) covers dependency advisories, Sentry, test gaps and branch recovery. The [browser inventory](docs/maintenance/2026-12-23-browser-exclusions.md) lists conditional skips and opt-in diagnostics. The [browser runner guide](tests/e2e/README.md) explains how to reproduce those checks in Linux. The optional LEGATO model runtime has separate compatibility and security constraints. See the audit before installing it.

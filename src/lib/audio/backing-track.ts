@@ -284,7 +284,7 @@ const DRUM_SAMPLE_START_SECONDS: Partial<Record<DrumBufferName, number>> = {
 };
 
 /** Remove declared recorded pre-attack sound while preserving the remaining channel samples. */
-function alignDrumSampleAttack(audioCtx: AudioContext, name: DrumBufferName, buffer: AudioBuffer): AudioBuffer {
+function alignDrumSampleAttack(audioCtx: BaseAudioContext, name: DrumBufferName, buffer: AudioBuffer): AudioBuffer {
 	const trimSeconds = DRUM_SAMPLE_START_SECONDS[name];
 	if (!trimSeconds) return buffer;
 	const frames = Math.round(trimSeconds * buffer.sampleRate);
@@ -311,7 +311,7 @@ function alignDrumSampleAttack(audioCtx: AudioContext, name: DrumBufferName, buf
  * forever rather than starting the session without drums.
  */
 async function decodeDrumBuffers(
-	audioCtx: AudioContext
+	audioCtx: BaseAudioContext
 ): Promise<Record<DrumBufferName, AudioBuffer>> {
 	const names = Object.keys(DRUM_BUFFERS) as DrumBufferName[];
 	const entries = await Promise.all(
@@ -354,36 +354,23 @@ async function decodeDrumBuffers(
 }
 
 /**
- * Decode the drum kit for an offline bounce (listening lab). Independent of
- * the live sampler: buffers are fetched fresh (HTTP-cached) and handed to an
- * OfflineAudioContext-bound Sampler by the caller. AudioBuffers are
- * context-independent, so decoding against the live context is fine.
+ * A WAV export needs no live output device. Decode the kit and room at
+ * the render rate. A convolver rejects an IR decoded at a different rate.
  */
-export async function getDecodedDrumBuffersForBounce(): Promise<
-	Partial<Record<DrumBufferName, AudioBuffer>>
-> {
-	const audioCtx = await initAudio();
-	return decodeDrumBuffers(audioCtx);
+export async function getBounceBuffers(sampleRate: number) {
+	const context = new OfflineAudioContext(2, 1, sampleRate);
+	const [drumBuffers, roomIr] = await Promise.all([
+		decodeDrumBuffers(context),
+		decodeBounceRoom(context)
+	]);
+	return { drumBuffers, roomIr };
 }
 
-/**
- * Decoded room IR for an offline bounce, at the bounce's sample rate, or
- * null when it can't be loaded — the bounce then renders dry, matching
- * what the live graph would do without an IR.
- *
- * Decoded on a throwaway OfflineAudioContext pinned to `sampleRate`, NOT
- * the live context (and deliberately not sharing `ensureRoomIr`'s cache):
- * `decodeAudioData` resamples to its own context's rate, and
- * `ConvolverNode.buffer` THROWS on a rate mismatch — a live context at
- * 48 kHz (most modern output devices) would kill a 44.1 kHz render
- * outright. Source-node buffers resample freely, which is why the drum
- * buffers can keep decoding on the live context.
- */
-export async function getDecodedRoomIrForBounce(sampleRate: number): Promise<AudioBuffer | null> {
+/** Render dry if the room response is unavailable, as in the live graph. */
+async function decodeBounceRoom(decodeCtx: OfflineAudioContext): Promise<AudioBuffer | null> {
 	try {
 		const response = await fetch(ROOM_IR_URL);
 		if (!response.ok) return null;
-		const decodeCtx = new OfflineAudioContext(2, 1, sampleRate);
 		return await decodeCtx.decodeAudioData(await response.arrayBuffer());
 	} catch {
 		return null;

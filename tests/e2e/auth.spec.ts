@@ -24,10 +24,7 @@ test.describe('auth — anonymous', () => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('renders the sign-in form and toggles to sign-up', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('renders the sign-in form and toggles to sign-up', async ({ page }) => {
 		await page.goto('/auth');
 		await expect(page.locator('main')).toBeVisible();
 		// The credential fields are labelled, and the submit reads Sign In.
@@ -85,10 +82,7 @@ test.describe('auth — anonymous', () => {
 		consumeValidationLog(consoleCollector, '/auth?/resend');
 	});
 
-	test('a link confirmed in another browser says the email is confirmed', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('a link confirmed in another browser says the email is confirmed', async ({ page }) => {
 		await page.goto('/auth?notice=email_confirmed');
 		await expect(page.locator('main').getByRole('status')).toHaveText('Your email is confirmed. Sign in to continue.');
 		await expect(page.locator('main').getByRole('alert')).toHaveCount(0);

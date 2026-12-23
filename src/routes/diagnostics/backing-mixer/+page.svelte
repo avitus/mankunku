@@ -16,8 +16,7 @@
 		setBackingTrackVolume,
 		getBackingMix,
 		setBackingMix,
-		getDecodedDrumBuffersForBounce,
-		getDecodedRoomIrForBounce,
+		getBounceBuffers,
 		getActiveSchedule,
 		createRollingBackingPlayback
 	} from '$lib/audio/backing-track';
@@ -485,9 +484,7 @@
 		bouncing = true;
 		bounceError = null;
 		try {
-			await initAudio();
-			const drumBuffers = await getDecodedDrumBuffersForBounce();
-			const roomIr = await getDecodedRoomIrForBounce(BOUNCE_SAMPLE_RATE);
+			const { drumBuffers, roomIr } = await getBounceBuffers(BOUNCE_SAMPLE_RATE);
 			const result = rollingTake ? {
 				blob: await renderEventsToWav(generatedTake(rollingTake), drumBuffers, { tempo, instrument, style, volume, mix,
 					durationSeconds: rollingTake.definition.totalBars * 240 / tempo + 2.5, roomIr }), filename: `${phrase.id}-${tempo}-${rollingTake.definition.loopCount}loops.wav`
@@ -520,9 +517,7 @@
 		refRenderBusy = true;
 		refRenderError = null;
 		try {
-			await initAudio();
-			const drumBuffers = await getDecodedDrumBuffersForBounce();
-			const roomIr = await getDecodedRoomIrForBounce(BOUNCE_SAMPLE_RATE);
+			const { drumBuffers, roomIr } = await getBounceBuffers(BOUNCE_SAMPLE_RATE);
 			const json: unknown = JSON.parse(await file.text());
 			const { blob, label } = await renderGoldenJsonToWav(json, drumBuffers, {
 				instrument, style,

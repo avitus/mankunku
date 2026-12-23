@@ -97,11 +97,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.getByText('Saved Freestyle takes (1)')).toHaveCount(0);
 	});
 
-	test('freestyle with the backing off does not claim the band was listening', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('freestyle with the backing off does not claim the band was listening', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'
@@ -134,11 +130,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(summary).not.toContainText(/band/i);
 	});
 
-	test('no lick prompts through the head; a minor lick gets its own band on the i chord (Autumn Leaves)', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('no lick prompts through the head; a minor lick gets its own band on the i chord (Autumn Leaves)', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

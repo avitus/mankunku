@@ -21,11 +21,7 @@ test.describe('lick-practice session flow', () => {
 	 * installed on `MediaDevices.prototype` (like the mock itself) so WebKit's
 	 * collectable `navigator.mediaDevices` wrapper cannot drop it.
 	 */
-	test('shows a microphone error instead of the key stack when the mic is refused', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('shows a microphone error instead of the key stack when the mic is refused', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'
@@ -147,11 +143,7 @@ test.describe('lick-practice session flow', () => {
 	 * reveals the one key, so a session that only fetched on engrave still
 	 * fetches — and fails on the ORDER, not on a missing request.
 	 */
-	test('fetches the notation engine and builds the key stack during session setup, before the samples load', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('fetches the notation engine and builds the key stack during session setup, before the samples load', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

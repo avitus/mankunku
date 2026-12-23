@@ -16,6 +16,7 @@ function fixture(exitCode: number, { copyFailure = false, junit = false, missing
 	mkdirSync(path.join(root, 'bin'));
 	cpSync('scripts/test-sandbox.mjs', path.join(root, 'scripts/test-sandbox.mjs'));
 	writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ packages: {
+		'node_modules/playwright': { version: '1.62.1' },
 		'node_modules/@playwright/test': { version: '1.62.1' },
 		'node_modules/playwright-core': { version: '1.62.1' }
 	} }));

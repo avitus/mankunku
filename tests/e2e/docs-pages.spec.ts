@@ -53,10 +53,7 @@ test.describe('docs pages', () => {
 			});
 			continue;
 		}
-		test(`/docs/${doc.slug} renders "${doc.title}"`, async ({
-			page,
-			consoleCollector: _consoleCollector
-		}) => {
+		test(`/docs/${doc.slug} renders "${doc.title}"`, async ({ page }) => {
 			await page.goto(`/docs/${doc.slug}`);
 
 			// Matched by accessible name: the renderer prefixes every heading

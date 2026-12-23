@@ -42,8 +42,7 @@ test.describe('home panel button alignment', () => {
 	});
 
 	test('aligns for a fresh user with no history on either side', async ({
-		signedInPage,
-		consoleCollector: _c
+		signedInPage
 	}) => {
 		await signedInPage.goto('/');
 		const [a, b] = await buttonTops(signedInPage);
@@ -51,8 +50,7 @@ test.describe('home panel button alignment', () => {
 	});
 
 	test('aligns when licks are tagged but never practiced', async ({
-		signedInPage,
-		consoleCollector: _c
+		signedInPage
 	}) => {
 		// Side B gains a stat line ("Not practiced yet") but no "Best BPM" line,
 		// while Side A still shows its two no-history lines — the asymmetry that

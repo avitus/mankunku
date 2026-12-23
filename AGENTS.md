@@ -363,22 +363,11 @@ Track rhythm-section responses to the soloist under Musicality. Rotate new liste
   Native Safari and real microphone/device checks require an explicitly
   arranged manual session; Linux WebKit does not establish native Safari parity.
 
-## Current maintenance evidence
+## Maintenance and regression checks
 
-The [December 10 audit](docs/maintenance/2026-12-10-audit.md) records Sentry issue dispositions, test exclusions, branch recovery SHAs and dependency limits. The [December 21 note](docs/maintenance/2026-12-21-sentry.md) closes the groups that audit left open and corrects its reading of MANKUNKU-10. Browser smoke tests should exercise the actual interaction. Assert the result list after changing a filter and the spotlight after stepping a tour. For the optional OMR runtime, validate a candidate against the gated Lady Bird benchmark before changing the Transformers pin.
-
-## Maintenance audit (2026-11-08)
-
-See `docs/maintenance/2026-11-08-audit.md` for skipped coverage, package limitations, branch cleanup and validation evidence. `*.diagnostic.ts` browser recording tools run only with `npm run test:sandbox -- diagnostics <name> --project=<engine>` (without `--project` every engine runs); their outputs are recovered artifacts. They are not test-suite passes. Retain migration/backfill paths needed by returning devices and `static/sw.js`'s unregistering worker.
-
-
-## Maintenance audit follow-through (2026-11-13)
-
-See `docs/maintenance/2026-11-13-audit.md` for the current maintenance evidence.
-Do not equate expected failures with paused tests, or local native-sample coverage
-with hosted CI coverage. Keep deterministic browser rendering/cancellation checks
-in CI; reserve real-CDN calibration for explicitly documented sandbox runs.
-Published documentation links must resolve through `DOC_TREE`; link repository-only
-guides to GitHub. Retain returning-device migrations until evidence establishes
-that their input states cannot recur. Sentry source-map upload permission does not
-imply event-read access; a 403 leaves production diagnosis unresolved.
+- Read the [December 23 audit](docs/maintenance/2026-12-23-audit.md) and [browser exclusions](docs/maintenance/2026-12-23-browser-exclusions.md) before interpreting a skip count. The console guard is automatic. Name its fixture only when inspecting its output. An expected failure runs and fails the suite if it starts passing.
+- Verify rendered behavior. For search, show an initial match, a miss and the restored list. Scope signed-out prompts to the main landmark so the global Sign in link cannot satisfy them. For a WAV, verify a new download, its duration and signal across the expected music.
+- Check Sentry across environments by omitting the environment parameter. An empty string selects a different set. Compare event releases with the public health revision before changing filters. See the [navigation investigation](docs/maintenance/2026-12-21-sentry.md).
+- Keep Playwright, its core and all three browser images aligned. Test changes to the optional LEGATO runtime against Lady Bird. Keep native sample calibration in explicit sandbox diagnostics.
+- Preserve schema history, returning-device migrations and the unregistering service worker. Before pruning branches record full tips, exclude active worktrees and verify ancestry against freshly fetched main and dev.
+- Check published guides through DOC_TREE and the browser. Link repository-only guides on GitHub. Historical evidence remains in [November 8](docs/maintenance/2026-11-08-audit.md), [November 13](docs/maintenance/2026-11-13-audit.md) and [December 10](docs/maintenance/2026-12-10-audit.md).

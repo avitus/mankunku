@@ -107,11 +107,7 @@ test.describe('lick-practice session flow', () => {
 	 * after the first one closed. The inline score flash replaces the old
 	 * per-round card as the only feedback surface.
 	 */
-	test('deep practice joins cycles continuously with inline score feedback', async ({
-		page,
-		browserName,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('deep practice joins cycles continuously with inline score feedback', async ({ page, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'

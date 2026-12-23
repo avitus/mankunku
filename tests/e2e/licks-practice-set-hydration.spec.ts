@@ -20,8 +20,7 @@ import { SAMPLE_USER_LICKS } from './fixtures/storage';
  */
 
 test('signed-out library with a practice set hydrates without an effect loop', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	await seedOnboardedAnonymous(page);
 	await seedUserLicks(page, SAMPLE_USER_LICKS);

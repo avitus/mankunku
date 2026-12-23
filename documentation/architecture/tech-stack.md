@@ -4,8 +4,8 @@
 
 | Technology | Version | Role |
 |---|---|---|
-| [SvelteKit](https://kit.svelte.dev) | ^3.5 | App framework (routing, SSR, adapters) |
-| [Svelte 5](https://svelte.dev) | ^5.60 | UI framework (runes mode for reactivity) |
+| [SvelteKit](https://kit.svelte.dev) | ^3.7 | App framework (routing, SSR, adapters) |
+| [Svelte 5](https://svelte.dev) | ^5.63 | UI framework (runes mode for reactivity) |
 | [Vite](https://vitejs.dev) | ^8.4 | Build tool and dev server |
 | [TypeScript](https://typescriptlang.org) | ^6.0 | Type safety (strict mode) |
 | [Tailwind CSS](https://tailwindcss.com) | ^4.3 | Utility-first styling via `@tailwindcss/vite` |
@@ -29,19 +29,19 @@
 | Tool | Version | Role |
 |---|---|---|
 | [Vitest](https://vitest.dev) | ^5.1 | Unit testing (node environment) |
-| [Playwright](https://playwright.dev) | ^1.65 | End-to-end browser testing |
+| [Playwright](https://playwright.dev) | ^1.66 | End-to-end browser testing |
 | [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | ^6.2 | IndexedDB polyfill for the node test environment (`vitest.setup.ts`) |
 
 ## Platform & services
 
 | Library | Version | Role |
 |---|---|---|
-| [@supabase/supabase-js](https://supabase.com/docs/reference/javascript) + [@supabase/ssr](https://supabase.com/docs/guides/auth/server-side) | ^2.120 / ^0.12 | Auth + Postgres cloud sync; browser and per-request server clients (`src/lib/supabase/`) |
-| [@sentry/sveltekit](https://docs.sentry.io/platforms/javascript/guides/sveltekit/) | ^11.25 | Error monitoring, client replay tunnelled through `/api/monitoring`; source maps uploaded at build when a token is present. Traces are sampled at `TRACES_SAMPLE_RATE` (`$lib/util/sentry-sampling`, 0.1) on both sides — tracing every request spent the organisation's shared span quota by 2026-10-24. The tunnel hands Sentry's 429, `X-Sentry-Rate-Limits` and `Retry-After` back to the SDK so it backs off a limited category instead of retrying into it |
-| [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) | ^1.19 | The docs assistant (`/api/chat`) and lead-sheet PDF transcription (`/api/tune-parse`) |
+| [@supabase/supabase-js](https://supabase.com/docs/reference/javascript) + [@supabase/ssr](https://supabase.com/docs/guides/auth/server-side) | ^2.121 / ^0.12 | Auth + Postgres cloud sync; browser and per-request server clients (`src/lib/supabase/`) |
+| [@sentry/sveltekit](https://docs.sentry.io/platforms/javascript/guides/sveltekit/) | ^11.29 | Error monitoring, client replay tunnelled through `/api/monitoring`; source maps uploaded at build when a token is present. Traces are sampled at `TRACES_SAMPLE_RATE` (`$lib/util/sentry-sampling`, 0.1) on both sides — tracing every request spent the organisation's shared span quota by 2026-10-24. The tunnel hands Sentry's 429, `X-Sentry-Rate-Limits` and `Retry-After` back to the SDK so it backs off a limited category instead of retrying into it |
+| [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) | ^1.25 | The docs assistant (`/api/chat`) and lead-sheet PDF transcription (`/api/tune-parse`) |
 | [pdfjs-dist](https://mozilla.github.io/pdf.js/) | ^6.5 | Client-side PDF geometry + text-layer extraction for the PDF importer |
 | [driver.js](https://driverjs.com) | ^1.14 | Guided tours (`src/lib/tour/`) |
-| [marked](https://marked.js.org) + [sanitize-html](https://github.com/apostrophecms/sanitize-html) | ^18.4 / ^2.18 | In-app docs rendering (`src/lib/docs/`) |
+| [marked](https://marked.js.org) + [sanitize-html](https://github.com/apostrophecms/sanitize-html) | ^18.4 / ^2.19 | In-app docs rendering (`src/lib/docs/`) |
 
 **Node.** `.nvmrc` pins **26.15.0** (the CI, test-sandbox and production runtime; the server's Node is upgraded by hand, see Deployment); `package.json` `engines` allows `>=22.17.0`. The `omr/` subsystem is a separate uv-managed **Python 3.12** project (its own `pyproject.toml` / `uv.lock` / `.venv`) that nothing in the app calls yet — see the OMR section of [AGENTS.md](../../AGENTS.md) and `docs/omr/README.md`.
 
@@ -129,19 +129,11 @@ Mankunku is a **local-first installable web app** with optional cloud sync:
 ## Deployment
 
 CI (CircleCI) is a dynamic setup pipeline: `.circleci/config.yml` path-filters into
-`.circleci/continue-config.yml`. The job graph is `test` → `build` → `db-migrate`,
-with `deploy` requiring `build`, `db-migrate`, `e2e` **and** `e2e-realtime`; each e2e job
-waits only on its `list-*-tests` job, so it runs in parallel with `test` rather than after it.
-`build`, `db-migrate` and `deploy` are branch-filtered to `main`, and the non-blocking
-analysis jobs to `main` and `dev` — `test`, `e2e` and `e2e-realtime` run on every
-push to every branch (`test` also runs `npm run test:deploy`, the release-script
-suite). Both run through CircleCI Smarter Testing (`.circleci/test-suites.yml`):
-the `list-*-tests` jobs pick the test files (only those a change reaches, on
-branches) and size the next job by dynamic parallelism, files are split
-dynamically, and failed files re-run automatically; the analysis jobs
-refresh the impact data on `main` and `dev`, beside the tests. `e2e-realtime` holds the tests that play a
-take on the real audio clock: a branch runs only those a change reaches, in Chromium, and `main` runs all of
-them in Chromium and WebKit. Two path-filtered workflows sit beside it: `nginx-deploy`
+`.circleci/continue-config.yml`. The unit, browser and real-time jobs each start after their own file selection job. The first unit node also runs the release and read-only access shell suites. CircleCI splits the real-time suite by recorded duration. The ordinary browser and unit jobs take files from a shared queue for each suite. Impact data refreshes alongside the tests on `main` and `dev`.
+
+The real-time job plays selected takes in Chromium on branches. Full runs and `main` play the entire suite in Chromium and WebKit. On `main`, the build follows unit tests. Migration waits for the build and the fresh database checks. Deployment also waits for both browser suites. See the [job table](../contributing/contributing.md) for branch selection.
+
+Two path-filtered workflows run alongside these jobs. `nginx-deploy`
 fires only on `main` and only when a change lands under `nginx/`, `deploy/nginx/` or
 `.circleci/` (deliberately *not* `deploy/app/`), and `omr` runs the hermetic Python suite
 (`omr-test`: `uv sync --frozen`, ruff, pytest — no model downloads) when `omr/` or

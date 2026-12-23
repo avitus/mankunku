@@ -45,7 +45,7 @@ const NOW = new Date('2026-07-19T12:00:00Z');
 
 test.use({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
 
-test('trend chart renders mastery only', async ({ page, consoleCollector: _c }) => {
+test('trend chart renders mastery only', async ({ page }) => {
 	await freezeDate(page, NOW);
 
 	const summaries = [
@@ -133,7 +133,7 @@ for (const { name, summaries, opensOn, first, last } of [
 		last: 'Jul 2026'
 	}
 ]) {
-	test(`trend chart: ${name}`, async ({ page, consoleCollector: _c }) => {
+	test(`trend chart: ${name}`, async ({ page }) => {
 		await freezeDate(page, NOW);
 		await seedStorage(page, {
 			settings: SETTINGS_ONBOARDED,
@@ -167,8 +167,7 @@ function proficiency(level: number, attempts: number) {
 }
 
 test('scale proficiency rows expand a level-over-time chart below the row', async ({
-	page,
-	consoleCollector: _c
+	page
 }) => {
 	await freezeDate(page, NOW);
 

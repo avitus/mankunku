@@ -29,9 +29,11 @@ describe('SvelteKit route-data fetch', () => {
 		expect(fetch.mock.calls).toEqual([[url, undefined], [url, undefined]]);
 	});
 
-	it('propagates a persistent connection error after the second attempt', async () => {
+	it('exhausts the retry on a persistent failure while staying on the page', async () => {
 		const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
-		await expect(withRouteDataRetry(fetch, origin)(dataUrl)).rejects.toBe(failure);
+		const stayed = vi.fn(async () => false);
+		await expect(withRouteDataRetry(fetch, origin, stayed)(dataUrl)).rejects.toBe(failure);
+		expect(stayed).toHaveBeenCalledTimes(2);
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
 
@@ -43,7 +45,9 @@ describe('SvelteKit route-data fetch', () => {
 		[dataUrl, { signal: AbortSignal.abort() }]
 	] as const)('preserves failures outside retryable reads (%s)', async (input, init) => {
 		const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
-		await expect(withRouteDataRetry(fetch, origin)(input, init)).rejects.toBe(failure);
+		const stayed = vi.fn(async () => false);
+		await expect(withRouteDataRetry(fetch, origin, stayed)(input, init)).rejects.toBe(failure);
+		expect(stayed).not.toHaveBeenCalled();
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -61,7 +65,7 @@ describe('SvelteKit route-data fetch', () => {
 			read.then(settled, settled);
 			await vi.waitFor(() => expect(stayed).toHaveBeenCalledTimes(1));
 			// The document is leaving: Kit is told nothing and nothing is re-read.
-			await new Promise(resolve => setTimeout(resolve, 20));
+			await Promise.resolve();
 			expect(settled).not.toHaveBeenCalled();
 			expect(fetch).toHaveBeenCalledTimes(1);
 			release(true);
@@ -83,13 +87,6 @@ describe('SvelteKit route-data fetch', () => {
 			expect(fetch).toHaveBeenCalledTimes(4);
 		});
 
-		it('still gives up after one retry on a document that is staying', async () => {
-			const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
-			const stayed = leaving(false, false);
-			await expect(withRouteDataRetry(fetch, origin, stayed)(dataUrl)).rejects.toBe(failure);
-			expect(fetch).toHaveBeenCalledTimes(2);
-		});
-
 		it('a caller that aborts a held read is answered at once, with its reason', async () => {
 			// CodeRabbit on PR #333: the hold is up to ten seconds, and an aborted
 			// fetch must reject when it is aborted.
@@ -100,17 +97,14 @@ describe('SvelteKit route-data fetch', () => {
 			const stayed = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; }));
 			const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
 			const read = withRouteDataRetry(fetch, origin, stayed)(dataUrl, { signal });
-			const settled = vi.fn();
-			read.then(settled, settled);
 			await vi.waitFor(() => expect(stayed).toHaveBeenCalledTimes(1));
 			const reason = new DOMException('The caller moved on.', 'AbortError');
 			controller.abort(reason);
 			await expect(read).rejects.toBe(reason);
 			// Nothing is read again for a caller that has gone, now or when the hold ends.
 			release(true);
-			await new Promise(resolve => setTimeout(resolve, 10));
+			await vi.waitFor(() => expect(removed).toHaveBeenCalled());
 			expect(fetch).toHaveBeenCalledTimes(1);
-			expect(settled).toHaveBeenCalledTimes(1);
 			expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
 		});
 
@@ -127,14 +121,17 @@ describe('SvelteKit route-data fetch', () => {
 			expect(removed).toHaveBeenCalledWith('abort', listener);
 		});
 
-		it('is not asked about a read it would not retry', async () => {
-			const fetch = vi.fn<typeof window.fetch>().mockRejectedValue(failure);
-			const stayed = leaving(true);
-			await expect(withRouteDataRetry(fetch, origin, stayed)(origin + '/lick-practice/__data.json'))
-				.rejects.toBe(failure);
-			await expect(withRouteDataRetry(fetch, origin, stayed)(dataUrl, { signal: AbortSignal.abort() }))
-				.rejects.toBe(failure);
-			expect(stayed).not.toHaveBeenCalled();
+		it('does not start another fetch when the caller aborts as the wait ends', async () => {
+			const controller = new AbortController();
+			const fetch = vi.fn<typeof window.fetch>().mockRejectedValueOnce(failure).mockResolvedValue(new Response());
+			const stayed = () => {
+				const done = Promise.resolve(true);
+				done.then(() => queueMicrotask(() => controller.abort()));
+				return done;
+			};
+			const read = withRouteDataRetry(fetch, origin, stayed)(dataUrl, { signal: controller.signal });
+			await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+			expect(fetch).toHaveBeenCalledTimes(1);
 		});
 	});
 

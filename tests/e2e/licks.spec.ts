@@ -17,26 +17,13 @@ test.describe('licks', () => {
 		]);
 	});
 
-	test('header links route to the community browse and the add chooser', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('the library opens Community and the add chooser', async ({ page }) => {
 		await page.goto('/licks');
-		await expect(page.getByRole('link', { name: /browse community/i })).toHaveAttribute(
-			'href',
-			'/licks/community'
-		);
-		await expect(page.getByRole('link', { name: /\+ add a lick/i })).toHaveAttribute(
-			'href',
-			'/licks/add'
-		);
-	});
-
-	test('the add chooser offers Record and Editor', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
-		await page.goto('/licks/add');
+		await page.getByRole('link', { name: /browse community/i }).click();
+		await expect(page).toHaveURL('/licks/community');
+		await page.goBack();
+		await page.getByRole('link', { name: /\+ add a lick/i }).click();
+		await expect(page).toHaveURL('/licks/add');
 		await expect(page.getByRole('link', { name: /record/i })).toHaveAttribute(
 			'href',
 			'/licks/record'
@@ -47,10 +34,7 @@ test.describe('licks', () => {
 		);
 	});
 
-	test('search filters lick cards', async ({
-		page,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('search filters lick cards', async ({ page }) => {
 		await page.goto('/licks');
 		await expect(page.getByRole('heading', { name: /your licks/i })).toBeVisible();
 
@@ -71,6 +55,10 @@ test.describe('licks', () => {
 		// A miss empties it and says so, rather than leaving stale cards up.
 		await search.fill('zzz-no-such-lick');
 		await expect(cards).toHaveCount(0);
-		await expect(page.getByText('No licks match your search.')).toBeVisible();
+		const empty = page.getByText('No licks match your search.');
+		await expect(empty).toBeVisible();
+		await search.clear();
+		await expect(cards).toHaveCount(6);
+		await expect(empty).toHaveCount(0);
 	});
 });

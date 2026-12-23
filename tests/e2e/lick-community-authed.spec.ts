@@ -16,10 +16,7 @@ test.describe('community — authed browse', () => {
 		await seedOnboardedAnonymous(signedInPage);
 	});
 
-	test('renders the search + filter UI when authed', async ({
-		signedInPage,
-		consoleCollector: _consoleCollector
-	}) => {
+	test('renders the search + filter UI when authed', async ({ signedInPage }) => {
 		await signedInPage.goto('/licks/community');
 
 		await expect(signedInPage.getByRole('searchbox', { name: 'Search licks' })).toBeVisible();

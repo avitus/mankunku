@@ -60,7 +60,10 @@ export function withRouteDataRetry(
 				if (!(error instanceof TypeError) || init?.signal?.aborted || navigator.onLine === false) {
 					throw error;
 				}
-				if (await held()) return read(retry);
+				const waited = await held();
+				// An abort can race the resolution of the hold before this continuation runs.
+				init?.signal?.throwIfAborted();
+				if (waited) return read(retry);
 				if (!retry) throw error;
 				return read(false);
 			}

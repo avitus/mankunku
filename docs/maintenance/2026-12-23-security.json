@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-23",
+  "npm": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 120,
+      "dev": 69,
+      "optional": 79,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 249
+    }
+  },
+  "python": {
+    "command": "uv audit --frozen --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --output-format json",
+    "environments": {
+      "omr": {
+        "audited_packages": 58,
+        "vulnerabilities": 15,
+        "adverse_statuses": 0
+      },
+      "omr --no-extra legato": {
+        "audited_packages": 13,
+        "vulnerabilities": 1,
+        "adverse_statuses": 0
+      },
+      "research/audio-scoring": {
+        "audited_packages": 39,
+        "vulnerabilities": 1,
+        "adverse_statuses": 0
+      }
+    },
+    "findings": [
+      {
+        "dependency": {
+          "name": "pillow",
+          "version": "13.0.0"
+        },
+        "id": "GHSA-rr9w-vmjp-9cg9",
+        "aliases": [
+          "CVE-2026-137940"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-p9cj-vqc4-6qf6",
+        "aliases": [
+          "CVE-2026-145808"
+        ],
+        "fix_versions": [
+          "5.25.0"
+        ]
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-211",
+        "aliases": [
+          "CVE-2025-14920"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-212",
+        "aliases": [
+          "CVE-2025-14921"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-213",
+        "aliases": [
+          "CVE-2025-14924"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-214",
+        "aliases": [
+          "CVE-2025-14926"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-215",
+        "aliases": [
+          "CVE-2025-14927"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-216",
+        "aliases": [
+          "CVE-2025-14928"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-217",
+        "aliases": [
+          "CVE-2025-14929"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "PYSEC-2025-218",
+        "aliases": [
+          "CVE-2025-14930"
+        ],
+        "fix_versions": []
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-69w3-r845-3855",
+        "aliases": [
+          "CVE-2026-1839",
+          "PYSEC-2026-2288"
+        ],
+        "fix_versions": [
+          "5.0.0rc3"
+        ]
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-29pf-2h5f-8g72",
+        "aliases": [
+          "CVE-2026-4372",
+          "PYSEC-2026-2289"
+        ],
+        "fix_versions": [
+          "5.3.0"
+        ]
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-fgcw-684q-jj6r",
+        "aliases": [
+          "CVE-2026-5241",
+          "PYSEC-2026-2290"
+        ],
+        "fix_versions": [
+          "5.5.0"
+        ]
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-xrqw-3rrv-vx5w",
+        "aliases": [
+          "CVE-2026-9856",
+          "PYSEC-2026-3929"
+        ],
+        "fix_versions": [
+          "5.10.0"
+        ]
+      },
+      {
+        "dependency": {
+          "name": "transformers",
+          "version": "4.54.1"
+        },
+        "id": "GHSA-x9r9-c232-4q39",
+        "aliases": [
+          "CVE-2026-80047",
+          "PYSEC-2026-4174"
+        ],
+        "fix_versions": []
+      }
+    ]
+  }
+}
