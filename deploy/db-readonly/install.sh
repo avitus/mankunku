@@ -167,7 +167,7 @@ SQL
 	say "settings:  $conf $([[ -e $root$conf ]] && echo 'exists; apply rewrites it' || echo 'does not exist; apply writes it')"
 	say "sshd:      $(sshd -T 2>/dev/null | grep -iE '^(allowusers|allowgroups|denyusers|denygroups|pubkeyauthentication|authorizedkeysfile) ' | tr '\n' ';')"
 	local tool
-	for tool in psql node setfacl getfacl flock runuser useradd; do
+	for tool in psql node stat setfacl getfacl flock runuser useradd; do
 		command -v "$tool" >/dev/null 2>&1 || say "BLOCKER: $tool is not installed"
 	done
 	supports_bind || say 'BLOCKER: the wrapper requires psql 16 or newer'
@@ -203,14 +203,30 @@ read_public_key() {
 	printf '%s' "$key"
 }
 
-# The stored path is written before any ACL is granted. Refuse to lose
-# track of an earlier installation if the storage mount changes.
+# ACLs belong to inodes and numeric UIDs. A replacement volume or a new
+# account with the same name must not stand in for the original grants.
+storage_identity() {
+	local uid dirs dir
+	uid=$(id -u "$ro_user") || return 1
+	dirs=$(storage_path | while IFS= read -r dir; do
+		stat -Lc '%d:%i' -- "$dir" || exit 1
+	done | paste -sd, -) || return 1
+	[[ $uid =~ ^[0-9]+$ && -n $dirs ]] || return 1
+	printf '%s/%s\n' "$uid" "$dirs"
+}
+
 verify_storage() {
-	local previous
+	local previous saved current=${1:-}
 	[[ -n $storage_root ]] || die 'the storage directory was not found'
 	if [[ -f $root$conf ]]; then
 		previous=$(sed -n 's/^STORAGE_ROOT=//p' "$root$conf")
 		[[ $previous == "$storage_root" ]] || die 'restore the original storage mount before changing access'
+		saved=$(sed -n 's/^STORAGE_IDENTITY=//p' "$root$conf")
+		if [[ -z $current ]]; then
+			current=$(storage_identity) || die 'could not identify the storage directories or read-only account'
+		fi
+		[[ -n $saved ]] || die "legacy settings: verify original UID and storage before recording STORAGE_IDENTITY=$current"
+		[[ $saved == "$current" ]] || die 'restore the original storage directories and UID before changing access'
 	fi
 }
 
@@ -228,7 +244,7 @@ grant_search() {
 }
 
 apply() {
-	local public_key password verifier dir
+	local public_key password verifier dir identity
 	public_key=$(read_public_key)
 	verify_storage
 	supports_bind || die 'the wrapper requires psql 16 or newer'
@@ -263,6 +279,10 @@ apply() {
 	chmod 0600 "$root$ro_home/.pgpass.new"
 	mv "$root$ro_home/.pgpass.new" "$root$ro_home/.pgpass"
 
+	# Preserve the original identity on reapply. Write the cleanup record
+	# before granting access, even if a later check fails.
+	identity=$(storage_identity) || die 'could not identify the storage directories or read-only account'
+	verify_storage "$identity"
 	install -d -m 0755 "$root$(dirname "$conf")"
 	cat >"$root$conf.new" <<EOF
 PG_HOST=127.0.0.1
@@ -270,6 +290,7 @@ PG_PORT=$pg_port
 PG_DATABASE=$db
 PG_PASSFILE=$ro_home/.pgpass
 STORAGE_ROOT=$storage_root
+STORAGE_IDENTITY=$identity
 EOF
 	chmod 0644 "$root$conf.new"
 	mv "$root$conf.new" "$root$conf"
@@ -279,12 +300,14 @@ EOF
 	while IFS= read -r dir; do
 		if ! runuser -u "$ro_user" -- test -x "$dir" </dev/null 2>/dev/null; then
 			say "storage: search permission for $ro_user on $dir"
+			verify_storage
 			grant_search "$dir"
 		fi
 	done < <(storage_path)
 	runuser -u "$ro_user" -- test -x "$storage_root/recordings" || die 'cannot search the recordings directory'
 
 	check
+	verify_storage
 	# The key can start the wrapper and nothing else: no shell, no forwarding,
 	# no terminal, whatever the client asks for.
 	printf 'restrict,command="%s" %s\n' "$wrapper" "$public_key" >"$root$ro_home/.ssh/authorized_keys.new"
@@ -319,7 +342,9 @@ check_recording() {
 		say "check: recording reads back whole ($bytes bytes)"
 		return
 	done
-	die 'check failed: no stable recording after three attempts'
+	# Object churn is not evidence of a permissions failure. As with an
+	# empty bucket, report exactly which part couldn't be verified.
+	say 'check: no stable recording after three attempts, recording bytes unverified'
 }
 
 # The installed path, end to end, as the user sshd will run it as.
@@ -357,10 +382,12 @@ check() {
 remove() {
 	local dir acl
 	rm -f -- "$root$ro_home/.ssh/authorized_keys"
+	# A missing or recreated account must not discard the cleanup record.
+	if [[ -f $root$conf ]]; then verify_storage; fi
 	if id "$ro_user" >/dev/null 2>&1; then
 		# Keep both the UID and the recorded path until every grant is
 		# gone. If a step fails, remove can be retried safely.
-		verify_storage
+		[[ -f $root$conf ]] || die 'restore the original settings before removing the account'
 		dir=$storage_root/recordings
 		while [[ $dir != / && -n $dir ]]; do
 			acl=$(getfacl -cp -- "$dir")
@@ -373,6 +400,7 @@ remove() {
 			fi
 			dir=$(dirname "$dir")
 		done
+		verify_storage
 		userdel --remove "$ro_user"
 	fi
 	rm -f -- "$root$wrapper" "$root$conf"

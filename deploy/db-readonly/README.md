@@ -134,14 +134,31 @@ Once the inputs and storage path are validated, the installer withdraws the
 existing key. It tests the database identity, write denials, storage traversal
 and the oldest matching recording (when present) before publishing the single
 replacement key. If the object changes during the read, the installer repeats
-the check up to three attempts in total. A stable size mismatch, a read error
-on an unchanged object or three consecutive changes stop the installation.
+the check up to three attempts in total. A stable size mismatch or a read
+error on an unchanged object stops installation. If all three reads race
+with changes, the installer reports that recording bytes are unverified.
+As with an empty bucket, rotation can finish once traversal, storage
+metadata and database checks pass. Check a known recording through the
+new login before relying on audio retrieval.
 The client then checks a fresh SSH connection without using the agent.
 If that final client check fails, the server change may already be active.
 Check the alias and server state before retrying. A failed server check
 after withdrawal leaves access disabled until a successful apply.
 
 ### Rotation and removal
+
+Run `setup.sh plan` first. Keep the account, mounts and directories in place
+throughout the operation. The server records the reader's numeric UID and
+each directory's device and inode from the top of the storage path through
+the recordings bucket. A replacement at the same path fails this check.
+
+For legacy settings without `STORAGE_IDENTITY`, the plan shows a blocker
+and the current candidate value. The server owner must verify the original
+UID and tree against the installation and storage history before adding
+that single line to `/etc/mankunku-readonly.conf` and repeating the plan.
+If the original tree cannot be identified, keep the account reserved and
+audit any retained volumes for that UID's ACLs before releasing it. Never
+replace an existing identity just to clear a mismatch.
 
 - **Database password only.** `setup.sh apply` changes the database password
   and reuses the configured SSH key. It does **not** retire that key.
@@ -154,7 +171,7 @@ after withdrawal leaves access disabled until a successful apply.
   server replaces the entire authorized key list for this account. A key
   change does not disconnect existing sessions.
 - **Removal.** Run `setup.sh remove` before deleting the local key and alias.
-  The server removes the authorized key, checks the saved storage path and
+  The server removes the authorized key, checks the saved storage identity and
   verifies ACL removal before deleting the account. If the mount has moved
   or ACL cleanup fails, restore the original mount or fix the ACL problem
   and retry while the original account and settings still exist.

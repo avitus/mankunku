@@ -92,8 +92,8 @@ function packetEvidence(samples: Float32Array, start: number, end: number, cente
 			difference(i, i - back, cycle) <= allowed;
 		if (!resumed && !skippedBlock) continue;
 		// The split can lag both a real attack and the lost packet. Look
-		// back the full packet window, excluding the packet itself.
-		const stopped = (from: number, to: number) => {
+		// back to the start of this tone, excluding the packet itself.
+		const stopped = (from: number, to: number): boolean => {
 			for (let j = from; j + cycle <= to; j += half) {
 				if (rms(j, j + cycle) < CUT_LEVEL * Math.min(before, after)) return true;
 			}
@@ -113,10 +113,13 @@ const PACKET_BEFORE = 0.105;
 const PACKET_AFTER = 0.08;
 
 /** Inspect packet continuity near the onset, as far as the recording reaches. */
-function packetEvidenceNear(signal: RecorderSignal, onset: number, hz: number): PacketEvidence {
+function packetEvidenceNear(signal: RecorderSignal, previousOnset: number, onset: number, hz: number): PacketEvidence {
 	const { samples, sampleRate, anchorOffset } = signal;
 	const center = Math.round((onset + anchorOffset) * sampleRate);
-	const start = Math.max(2, center - Math.round(PACKET_BEFORE * sampleRate));
+	// On a short note the lookback can reach silence or a packet that
+	// preceded the note itself. Neither explains this split.
+	const previous = Math.round((previousOnset + anchorOffset) * sampleRate);
+	const start = Math.max(2, previous, center - Math.round(PACKET_BEFORE * sampleRate));
 	const end = Math.min(samples.length, center + Math.round(PACKET_AFTER * sampleRate));
 	return start < end ? packetEvidence(samples, start, end, center, sampleRate, hz) : null;
 }
@@ -234,7 +237,7 @@ export function recorderBoundaries(input: DetectedNote[], readings: PitchReading
 		// no window a reading for a tenth of a second (2026-12-22), and the
 		// hole they leave is the boundary being judged.
 		const packet = signal && onPitch &&
-			packetEvidenceNear(signal, note.onsetTime, midiToFrequency(note.midi + note.cents / 100));
+			packetEvidenceNear(signal, prev.onsetTime, note.onsetTime, midiToFrequency(note.midi + note.cents / 100));
 		if (packet === 'separate stop') {
 			// Override even a short candidate marked optional above.
 			skipCosts[i] = Infinity;

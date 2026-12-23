@@ -508,6 +508,11 @@ stub() { # <name>: the body is on stdin
 	chmod +x "$BIN/$1"
 }
 stub id <<EOF
+if [ "\$1" = -u ] && [ "\$2" = mankunku-ro ]; then
+	[ -e "$WORK/user-exists" ] || exit 1
+	echo "\${READER_UID:-1234}"
+	exit 0
+fi
 if [ "\$1" = -u ]; then echo "\${ID_STUB_UID:-0}"; exit 0; fi
 [ -e "$WORK/user-exists" ]
 EOF
@@ -575,6 +580,11 @@ case "\$*" in
 	*current_user*) echo 'mankunku_readonly read_only=on' ;;
 	*'create table'*) echo 'ERROR:  cannot execute CREATE TABLE in a read-only transaction' >&2; exit 3 ;;
 	*storage.objects*)
+		if [ "\${CHURN:-}" = always ]; then
+			echo x >>"$LOG/versions"
+			echo "$USER_ID $TAKE 9 v\$(wc -l <"$LOG/versions" | tr -d ' ')"
+			exit 0
+		fi
 		if [ -e "$LOG/read" ]; then
 			case "\${CHURN:-}" in
 				delete) exit 0 ;;
@@ -682,7 +692,8 @@ ok
 
 next 'install apply: role.sql is what the database is given, and the settings name what was found'
 check 'role.sql was not sent' bash -c "cmp -s '$HERE/role.sql' \"\$(grep -lF 'CREATE ROLE mankunku_readonly' '$LOG'/psql-stdin.* | head -1)\""
-check 'settings' same "$(cat "$ROOT/etc/mankunku-readonly.conf")" "PG_HOST=127.0.0.1
+check 'identity not saved' grep -Eq '^STORAGE_IDENTITY=1234/[0-9]+:[0-9]+(,[0-9]+:[0-9]+)+$' "$ROOT/etc/mankunku-readonly.conf"
+check 'settings' same "$(grep -v '^STORAGE_IDENTITY=' "$ROOT/etc/mankunku-readonly.conf")" "PG_HOST=127.0.0.1
 PG_PORT=55432
 PG_DATABASE=mankunku
 PG_PASSFILE=/var/lib/mankunku-ro/.pgpass
@@ -704,7 +715,7 @@ for entry in 'group::rwx' 'user:1001:--x' 'group:1002:r-x'; do
 	ok
 done
 
-for change in delete replace short; do
+for change in delete replace always short; do
 	start "install apply: recording check during $change"
 	status=0
 	out=$(CHURN=$change installer apply "$PUB" 2>&1) || status=$?
@@ -715,6 +726,11 @@ for change in delete replace short; do
 		check 'a moving object blocked rotation' same "$status" 0
 		check 'did not retry' contains "$out" 'recording changed'
 		if [[ $change == replace ]]; then check 'replacement not checked' contains "$out" 'reads back whole (10 bytes)'; fi
+		if [[ $change == always ]]; then
+			check 'missing disclosure' contains "$out" 'no stable recording'
+			check 'falsely confirmed a whole take' test "${out#*reads back whole}" = "$out"
+			check 'replacement key missing' test -s "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+		fi
 	fi
 	ok
 done
@@ -783,6 +799,43 @@ status=0
 ID_STUB_UID=501 installer plan >/dev/null 2>&1 || status=$?
 check 'it ran' test "$status" -ne 0
 check 'docker was reached' absent "$LOG/docker"
+ok
+
+start 'install: replacement storage at the same path cannot be adopted or mistaken for a clean removal'
+installer apply "$PUB" >/dev/null
+conf=$ROOT/etc/mankunku-readonly.conf
+cp "$conf" "$WORK/identity"
+mv "$MOUNT" "$WORK/original"
+mkdir -p "$MOUNT/store/tenant/recordings"
+rm -f "$LOG/changes"
+for mode in apply remove; do
+	status=0
+	PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" "$mode" </dev/null >"$LOG/result" 2>&1 || status=$?
+	check "$mode accepted a different tree" test "$status" -ne 0
+	check 'lost cleanup record' cmp -s "$conf" "$WORK/identity"
+	check 'mutated user or permissions' absent "$LOG/changes"
+done
+mv "$MOUNT" "$WORK/replacement"
+mv "$WORK/original" "$MOUNT"
+status=0
+READER_UID=2345 PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'changed user accepted' test "$status" -ne 0
+check 'lost cleanup record after UID change' cmp -s "$conf" "$WORK/identity"
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null
+check 'ACLs left after restoring original mount' test ! -s "$WORK/opened"
+ok
+
+start 'install: legacy storage settings need verification before changing access'
+installer apply "$PUB" >/dev/null
+cp "$conf" "$WORK/identity"
+grep -v '^STORAGE_IDENTITY=' "$WORK/identity" >"$conf"
+out=$(PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" plan </dev/null)
+check 'legacy plan did not block' contains "$out" 'BLOCKER: install.sh: legacy settings'
+check 'wrong identity proposed' contains "$out" "$(grep '^STORAGE_IDENTITY=' "$WORK/identity")"
+status=0
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" apply </dev/null >/dev/null 2>&1 || status=$?
+check 'adopted unknown mount' test "$status" -ne 0
+check 'legacy key withdrawn' test -s "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
 ok
 
 start 'install remove: the user, the files and the role go'
