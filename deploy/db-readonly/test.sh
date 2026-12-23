@@ -517,7 +517,18 @@ if [ "\$1" = -u ]; then echo "\${ID_STUB_UID:-0}"; exit 0; fi
 [ -e "$WORK/user-exists" ]
 EOF
 stub useradd <<EOF
-echo "useradd \$*" >> "$LOG/changes"; touch "$WORK/user-exists"
+echo "useradd \$*" >> "$LOG/changes"
+while [ "\$#" -gt 0 ]; do
+	if [ "\$1" = --comment ]; then echo "\$2" > "$WORK/comment"; break; fi
+	shift
+done
+if [ "\${USERADD_INTERRUPT:-}" = before ]; then exit 43; fi
+touch "$WORK/user-exists"
+if [ "\${USERADD_INTERRUPT:-}" = after ]; then exit 43; fi
+EOF
+stub getent <<EOF
+[ "\$1 \$2" = 'passwd mankunku-ro' ] && [ -e "$WORK/user-exists" ] || exit 2
+echo "mankunku-ro:x:1234:1234:\$(cat "$WORK/comment"):/var/lib/mankunku-ro:/bin/sh"
 EOF
 stub usermod <<EOF
 echo "usermod \$*" >> "$LOG/changes"
@@ -526,6 +537,8 @@ stub userdel <<EOF
 echo "userdel \$*" >> "$LOG/changes"
 if [ "\${USERDEL_INTERRUPT:-}" = before ]; then exit 42; fi
 rm -f "$WORK/user-exists"
+if [ "\${USERDEL_INTERRUPT:-}" = orphan ]; then exit 42; fi
+rm -rf "$ROOT/var/lib/mankunku-ro"
 if [ "\${USERDEL_INTERRUPT:-}" = after ]; then exit 42; fi
 EOF
 stub chown <<EOF
@@ -897,6 +910,46 @@ PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/nu
 check 'unexpected account loss treated as cleanup' test "$status" -ne 0
 check 'lost cleanup record' test -s "$conf"
 ok
+
+start 'install remove: an orphaned home blocks success and keeps the cleanup record'
+installer apply "$PUB" >/dev/null
+status=0
+USERDEL_INTERRUPT=orphan PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'did not reach interruption' same "$status" 42
+check 'expected a leftover password file' test -f "$ROOT/var/lib/mankunku-ro/.pgpass"
+status=0
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+check 'reported successful removal' test "$status" -ne 0
+check 'lost checkpoint' has_line "$conf" 'ACL_CLEANUP_VERIFIED=1'
+mv "$ROOT/var/lib/mankunku-ro" "$WORK/orphan"
+PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null
+check 'cleanup could not finish' absent "$conf"
+ok
+
+for phase in before after; do
+	start "install remove: first install interrupted $phase user creation"
+	status=0
+	USERADD_INTERRUPT=$phase installer apply "$PUB" >/dev/null 2>&1 || status=$?
+	check 'did not reach interruption' same "$status" 43
+	check 'missing installation record' test -s "$conf"
+	check 'storage granted before settings' absent "$WORK/opened"
+	if [[ $phase == after ]]; then
+		mv "$WORK/comment" "$WORK/original-comment"
+		echo unrelated >"$WORK/comment"
+		status=0
+		PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+		check 'unrelated account accepted' test "$status" -ne 0
+		check 'unrelated account deleted' test -e "$WORK/user-exists"
+		mv "$WORK/original-comment" "$WORK/comment"
+	fi
+	status=0
+	PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove </dev/null >/dev/null 2>&1 || status=$?
+	check 'rollback failed' same "$status" 0
+	check 'account kept' absent "$WORK/user-exists"
+	check 'settings kept' absent "$conf"
+	check 'role kept' bash -c "grep -qF 'DROP ROLE mankunku_readonly' '$LOG'/psql-stdin.*"
+	ok
+done
 
 # ==== setup.sh key ===============================================================
 # With the real ssh, because the question is what ssh itself resolves.

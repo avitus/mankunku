@@ -167,7 +167,7 @@ SQL
 	say "settings:  $conf $([[ -e $root$conf ]] && echo 'exists; apply rewrites it' || echo 'does not exist; apply writes it')"
 	say "sshd:      $(sshd -T 2>/dev/null | grep -iE '^(allowusers|allowgroups|denyusers|denygroups|pubkeyauthentication|authorizedkeysfile) ' | tr '\n' ';')"
 	local tool
-	for tool in psql node stat setfacl getfacl flock runuser useradd; do
+	for tool in psql node stat setfacl getfacl flock runuser useradd getent; do
 		command -v "$tool" >/dev/null 2>&1 || say "BLOCKER: $tool is not installed"
 	done
 	supports_bind || say 'BLOCKER: the wrapper requires psql 16 or newer'
@@ -215,10 +215,21 @@ storage_identity() {
 	printf '%s/%s\n' "$uid" "$dirs"
 }
 
+# The first installation has no UID yet. Bind its temporary record to the
+# account created by this run, even if useradd never returns to the script.
+verify_new_account() {
+	local record
+	record=$(getent passwd "$ro_user") || die 'cannot identify the new account'
+	[[ $record == "$ro_user:"*":$1:$ro_home:/bin/sh" ]] || die 'account does not match the interrupted installation'
+}
+
 verify_storage() {
 	local previous saved current=${1:-}
 	[[ -n $storage_root ]] || die 'the storage directory was not found'
 	if [[ -f $root$conf ]]; then
+		if grep -q '^INSTALLING_ACCOUNT=' "$root$conf"; then
+			die 'interrupted first installation: run setup.sh remove before retrying'
+		fi
 		previous=$(sed -n 's/^STORAGE_ROOT=//p' "$root$conf")
 		[[ $previous == "$storage_root" ]] || die 'restore the original storage mount before changing access'
 		saved=$(sed -n 's/^STORAGE_IDENTITY=//p' "$root$conf")
@@ -227,6 +238,8 @@ verify_storage() {
 		fi
 		[[ -n $saved ]] || die "legacy settings: verify original UID and storage before recording STORAGE_IDENTITY=$current"
 		[[ $saved == "$current" ]] || die 'restore the original storage directories and UID before changing access'
+	elif id "$ro_user" >/dev/null 2>&1 || [[ -e $root$ro_home || -L $root$ro_home ]]; then
+		die 'account or home already exists without settings: verify ownership before installing'
 	fi
 }
 
@@ -244,12 +257,12 @@ grant_search() {
 }
 
 apply() {
-	local public_key password verifier dir identity
+	local public_key password verifier dir identity installing=
 	public_key=$(read_public_key)
 	verify_storage
 	supports_bind || die 'the wrapper requires psql 16 or newer'
 	# A failed reapply must not leave the old key on the new credentials.
-	rm -f -- "$root$ro_home/.ssh/authorized_keys"
+	if [[ -f $root$conf ]]; then rm -f -- "$root$ro_home/.ssh/authorized_keys"; fi
 
 	say "role: $ro_role in $db"
 	admin_psql -f - <"$here/role.sql"
@@ -261,8 +274,13 @@ apply() {
 	admin_psql -c "ALTER ROLE $ro_role PASSWORD '$verifier'"
 
 	say "user: $ro_user"
-	if ! id "$ro_user" >/dev/null 2>&1; then
-		useradd --system --user-group --home-dir "$ro_home" --create-home --shell /bin/sh "$ro_user"
+	if [[ ! -f $root$conf ]]; then
+		installing="mankunku-$(cat /proc/sys/kernel/random/uuid)"
+		install -d -m 0755 "$root$(dirname "$conf")"
+		printf 'INSTALLING_ACCOUNT=%s\n' "$installing" >"$root$conf.new"
+		mv "$root$conf.new" "$root$conf"
+		useradd --system --user-group --home-dir "$ro_home" --no-create-home --comment "$installing" --shell /bin/sh "$ro_user"
+		verify_new_account "$installing"
 		# No password can ever match, and the account is not "locked", which
 		# some sshd configurations refuse even for a key.
 		usermod --password '*' "$ro_user"
@@ -282,8 +300,11 @@ apply() {
 	# Preserve the original identity on reapply. Write the cleanup record
 	# before granting access, even if a later check fails.
 	identity=$(storage_identity) || die 'could not identify the storage directories or read-only account'
-	verify_storage "$identity"
-	install -d -m 0755 "$root$(dirname "$conf")"
+	if [[ -n $installing ]]; then
+		verify_new_account "$installing"
+	else
+		verify_storage "$identity"
+	fi
 	cat >"$root$conf.new" <<EOF
 PG_HOST=127.0.0.1
 PG_PORT=$pg_port
@@ -380,12 +401,23 @@ check() {
 # --- remove ---------------------------------------------------------------------
 
 remove() {
-	local dir acl remove_account=false
-	rm -f -- "$root$ro_home/.ssh/authorized_keys"
-	if id "$ro_user" >/dev/null 2>&1; then
+	local dir acl remove_account=false installing=
+	if [[ -f $root$conf ]]; then
+		installing=$(sed -n 's/^INSTALLING_ACCOUNT=//p' "$root$conf")
+	fi
+	if [[ -n $installing ]]; then
+		# No key or ACL can have been published under this record.
+		[[ $installing =~ ^mankunku-[a-f0-9-]{36}$ && $(cat "$root$conf") == "INSTALLING_ACCOUNT=$installing" ]] ||
+			die 'invalid installation record'
+		if id "$ro_user" >/dev/null 2>&1; then
+			verify_new_account "$installing"
+			remove_account=true
+		fi
+	elif id "$ro_user" >/dev/null 2>&1; then
 		# Keep both the UID and the recorded path until every grant is
 		# gone. If a step fails, remove can be retried safely.
 		[[ -f $root$conf ]] || die 'restore the original settings before removing the account'
+		rm -f -- "$root$ro_home/.ssh/authorized_keys"
 		verify_storage
 		dir=$storage_root/recordings
 		while [[ $dir != / && -n $dir ]]; do
@@ -418,15 +450,20 @@ END
 SQL
 	rm -f -- "$root$wrapper"
 	if [[ $remove_account == true ]]; then
-		verify_storage
-		# Only a verified cleanup can explain an absent account on retry.
-		# Apply replaces the whole file before granting any new ACLs.
-		if ! grep -qxF 'ACL_CLEANUP_VERIFIED=1' "$root$conf"; then
-			printf '\nACL_CLEANUP_VERIFIED=1\n' >>"$root$conf"
+		if [[ -n $installing ]]; then
+			verify_new_account "$installing"
+		else
+			verify_storage
+			# Apply replaces the whole file before granting any new ACLs.
+			if ! grep -qxF 'ACL_CLEANUP_VERIFIED=1' "$root$conf"; then
+				printf '\nACL_CLEANUP_VERIFIED=1\n' >>"$root$conf"
+			fi
 		fi
 		userdel --remove "$ro_user"
 	fi
-	rm -f -- "$root$conf"
+	[[ ! -e $root$ro_home && ! -L $root$ro_home ]] ||
+		die "account home remains at $ro_home: inspect and clear it before retrying removal"
+	rm -f -- "$root$conf" "$root$conf.new"
 	say 'removed'
 }
 

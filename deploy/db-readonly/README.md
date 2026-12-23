@@ -130,6 +130,13 @@ locks. It makes no persistent role or grant changes.
   preserves existing effective permissions and refuses to open a directory
   if adding search would also grant it to another account.
 
+On first installation, setup records a unique account tag in the settings
+before creating the Unix account. It replaces that temporary record with
+the UID and storage identity before granting storage access. If installation
+stops before that replacement, run `setup.sh remove` to roll back. Removal
+checks the tag and home of any account it finds. It refuses to adopt an
+unrelated account or assume that missing settings mean no ACLs exist.
+
 Once the inputs and storage path are validated, the installer withdraws the
 existing key. It tests the database identity, write denials, storage traversal
 and the oldest matching recording (when present) before publishing the single
@@ -175,7 +182,11 @@ replace an existing identity just to clear a mismatch.
   verifies ACL removal. It then drops the database role, removes the wrapper
   and records verified cleanup in the settings before deleting the account.
   If interrupted, rerun `setup.sh remove`. A missing account with surviving
-  settings is accepted only after verified cleanup. If the mount has moved,
+  settings is accepted only after verified cleanup or during rollback of
+  an incomplete first installation. If the home directory remains after
+  account deletion, removal keeps the settings and stops. Inspect the
+  directory, including any leftover `.pgpass`, and clear it only after
+  confirming ownership, then rerun removal. If the mount has moved,
   the account disappeared unexpectedly or ACL cleanup failed, preserve the
   settings and restore the original mount and UID before retrying.
 
