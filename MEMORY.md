@@ -964,7 +964,7 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - **Not built, recorded in AGENTS.md.** A build from before this release hides listening feedback saved for a 3/4 take and drops it on its next save. Export before a rollback; reload a tab left open across the deploy.
 - **Ledger links.** `revision: 'musicality'` in `manifest.ts` means the 0.48.0 baseline. A file added after it needs a revision that holds it. All 294 links were checked against git on 2026-12-22; `spec.test.ts` pins the seven that were wrong.
 - **Local preview.** `MUSICALITY_PREVIEW_TUNE` is gated on the request's host name, which is the `Host` header unless `ORIGIN` is set. It is a guard against a mistake, not access control. The preview container binds all interfaces and is published on the host's loopback.
-- **Open fault, not from this release.** `recorder-editor-pitch.spec.ts`: record-a-lick saves a steady held C3 as two notes in 4 of 30 sandbox runs, on main and on dev alike (Chromium, two workers, no retries). CI's retries usually hide it; one node failed all three.
+- **Open fault, not from this release.** `recorder-editor-pitch.spec.ts`: record-a-lick saves a steady held C3 as two notes in 4 of 30 sandbox runs, on main and on dev alike (Chromium, two workers, no retries). CI's retries usually hide it; one node failed all three. Fixed the same day: the section "Record-a-lick: a held low note the stream skipped ahead in".
 - **Waltz spec.** `atWaltzBar` in `tests/e2e/musicality-waltz.spec.ts` reads the position row and presses "Mark moment" inside the page, in the task that shows the bar.
 
 ## The jazz-waltz guide is a published page (2026-12-22)
@@ -973,3 +973,13 @@ All suites run through `circleci testsuite run` (`.circleci/test-suites.yml`); A
 - A published page links to SOURCE files by GitHub URL. A relative `../../src/…` link renders as `/docs/src/…` and fails `doc-links.test.ts`.
 - To see whether a document is ready to publish: add it to the tree and run `tests/unit/docs`. The rendered-link check covers published pages only.
 - `tests/e2e/docs-desk.spec.ts` holds the number of guides in the index (18). Every page added to the tree moves it.
+
+## Record-a-lick: a held low note the stream skipped ahead in (FIXED 2026-12-22)
+
+- **Symptom.** `recorder-editor-pitch.spec.ts` saved a steady concert C3 as two or three notes in about one sandbox run in seven; retries hid it on CI.
+- **Cause.** Lost audio in the test's microphone stream, always one shape: skip ahead 128 or 512 samples, one 128-sample block, as many zeros, then back on the stream's own timeline. On a low note no analysis window that holds the loss reads (true period at 0.80, the pick needs 0.9 of the highest peak), so the segmenter cuts the note at a hole of about 0.1 s.
+- **Fix, all in `recorder-boundaries.ts`.** `hasMissingPacket` on a cycle over 256 samples: the block before the zeros runs on into the tone after them AND a whole cycle of that tone continues the tone from before the cut. `hasMissingPacketNear` is asked before the windows are required to read without a gap, and scans to the recording's end.
+- **How to capture what the recorder analysed.** An init script that wraps `Worker.postMessage` and copies `data.samples`, `anchorOffset`, `tempo`, `lockBands`; write them from the spec with `info.outputPath`. Node then reproduces the browser's notes exactly. The unit sandbox forwards no environment variables: configure a survey harness through a file.
+- **A fixture of an attackless tone must keep the capture's 0.25 s lead.** Zeros in front of it make an attack, the merge pass then rejoins the pieces, and the test passes on the broken code.
+- **After a fix passes on the takes, sweep what they do not hold**: the other sample rate, a loss near the end of the recording, other low pitches. Two of the three faults here showed only there.
+- **Left.** Scan reach 105 ms against a worst case of 106.7. The splice test takes a one-block skip in a pure tone for a splice at a few cut positions. Ear Training's rescore has no such rule. Details in AGENTS.md, "A held low note the stream skipped ahead in".
