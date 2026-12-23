@@ -122,10 +122,16 @@ Production's data is in the Postgres behind `api.mankunkujazz.com`. Reading it i
 
 ```sh
 ssh mankunku-ro query "select id, to_timestamp(timestamp / 1000) as at, phrase_name, overall from session_results where source is null or source = 'ear-training' order by timestamp desc limit 5"
-ssh mankunku-ro recording <userId>/<sessionId>.webm > take.webm     # sessionId is session_results.id
 npm run -s db:prod:query -- "<sql>"                                 # the same through scripts/prod-db.sh
-npm run -s db:prod:recording -- <userId>/<sessionId>.webm           # saved under test-results/prod-recordings/
+npm run -s db:prod:recording -- USER_ID/SESSION_ID.webm
 ```
+
+For private audio, replace `USER_ID` with the account UUID and `SESSION_ID` with
+`session_results.id`. The recording client saves an owner-only file under
+`test-results/prod-recordings/USER_ID/` and prints its path only after a
+successful transfer. Remove the local copy when finished. For direct SSH,
+follow the private-file precautions in [the deployment guide](deploy/db-readonly/README.md#using-it).
+An unattended SSH permission does not extend to npm commands.
 
 `mankunku-ro` is an ssh alias on the owner's machine for a login that can start one program on the server, `mankunku-prod-read`. That program connects as `mankunku_readonly`, a role with `SELECT` and nothing else, in read-only transactions, so a write sent this way is refused by the database. It reads every table and view in `public` (row-level security bypassed), `storage.objects`, the recordings bucket's files, `supabase_migrations.schema_migrations`, and from `auth.users` only `id`, `email`, `created_at` and `last_sign_in_at`. Output is CSV with a header (`--table`, `--tuples` for other shapes); send one SQL statement per request with a 60-second timeout. `deploy/db-readonly/README.md` has the design, the one-time setup, key and password replacement, and the two Claude Code settings that keep auto mode from refusing the command. **Use this path and no other for production data**: not the root login, not `mankunku_migrator`'s password file, not a `--linked` Supabase command. Anything that would change production still needs the owner's explicit yes.
 
