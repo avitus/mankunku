@@ -214,6 +214,19 @@ verify_storage() {
 	fi
 }
 
+# The mask limits the owning group and every named entry. Recomputing it
+# from their union could restore permissions the administrator took away.
+grant_search() {
+	local dir=$1 acl mask
+	acl=$(getfacl -cpEn -- "$dir")
+	mask=$(awk -F: '$1=="group" && $2=="" {g=$3} $1=="mask" {m=$3} END {print m ? m : g}' <<<"$acl")
+	[[ $mask =~ ^[r-][w-][x-]$ ]] || die "cannot determine ACL mask on $dir"
+	if [[ $mask != *x ]] && grep -Eq '^(group:[^:]*|user:[^:]+):..x$' <<<"$acl"; then
+		die "granting search would unmask another ACL entry on $dir"
+	fi
+	setfacl -n -m "u:$ro_user:--x,m::${mask%?}x" "$dir"
+}
+
 apply() {
 	local public_key password verifier dir
 	public_key=$(read_public_key)
@@ -266,9 +279,10 @@ EOF
 	while IFS= read -r dir; do
 		if ! runuser -u "$ro_user" -- test -x "$dir" </dev/null 2>/dev/null; then
 			say "storage: search permission for $ro_user on $dir"
-			setfacl -m "u:$ro_user:--x" "$dir"
+			grant_search "$dir"
 		fi
 	done < <(storage_path)
+	runuser -u "$ro_user" -- test -x "$storage_root/recordings" || die 'cannot search the recordings directory'
 
 	check
 	# The key can start the wrapper and nothing else: no shell, no forwarding,
@@ -280,10 +294,38 @@ EOF
 	say 'applied'
 }
 
+# A recording can be replaced or deleted between lookup and read. Compare
+# the same object ID, name, size and version on both sides of the transfer.
+# Prefer older recordings so ongoing uploads do not move the probe.
+check_recording() {
+	local snapshot current id name size version bytes attempt
+	local fields="select id || ' ' || name || ' ' || coalesce(metadata->>'size', '-') || ' ' || coalesce(version, '')
+		from storage.objects where bucket_id = 'recordings'"
+	for attempt in 1 2 3; do
+		snapshot=$("$@" query --tuples "$fields and name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[A-Za-z0-9_-]+[.]webm$' order by created_at, id limit 1")
+		if [[ -z $snapshot ]]; then
+			say 'check: no matching recording is stored, so none was read'
+			return
+		fi
+		read -r id name size version <<<"$snapshot"
+		[[ $id =~ ^[a-f0-9-]{36}$ ]] || die 'unexpected recording ID'
+		bytes=$("$@" recording "$name" | wc -c | tr -d ' ') || bytes=unreadable
+		current=$("$@" query --tuples "$fields and id = '$id'")
+		if [[ $current != "$snapshot" ]]; then
+			say "check: recording changed during attempt $attempt"
+			continue
+		fi
+		[[ $size =~ ^[0-9]+$ && $bytes == "$size" ]] || die "check failed: recording returned $bytes bytes, expected $size"
+		say "check: recording reads back whole ($bytes bytes)"
+		return
+	done
+	die 'check failed: no stable recording after three attempts'
+}
+
 # The installed path, end to end, as the user sshd will run it as.
 check() {
 	local as_user=(runuser -u "$ro_user" -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$ro_home" "$wrapper")
-	local out newest fn
+	local out fn
 	out=$("${as_user[@]}" query --tuples "select current_user || ' read_only=' || current_setting('transaction_read_only')")
 	[[ $out == "$ro_role read_only=on" ]] || die "check failed: the wrapper connected as '$out'"
 	say "check: connects as $out"
@@ -303,14 +345,7 @@ check() {
 	[[ $out == *'permission denied'* ]] || die "check failed: unexpected refusal: $out"
 	say 'check: with read-only transactions switched off, the role itself is refused (permission denied)'
 
-	newest=$("${as_user[@]}" query --tuples "select name || ' ' || coalesce(metadata->>'size', '') from storage.objects where bucket_id = 'recordings' order by created_at desc limit 1")
-	if [[ -n $newest ]]; then
-		out=$("${as_user[@]}" recording "${newest%% *}" | wc -c | tr -d ' ')
-		[[ $out == "${newest##* }" ]] || die "check failed: the newest recording came back as $out bytes, the database says ${newest##* }"
-		say "check: the newest recording reads back whole ($out bytes)"
-	else
-		say 'check: no recording is stored yet, so none was read'
-	fi
+	check_recording "${as_user[@]}"
 
 	fn=$(definer_functions "$ro_role" | paste -sd ' ' -)
 	say "check: definer functions the role may call: ${fn:-none}"
@@ -330,7 +365,7 @@ remove() {
 		while [[ $dir != / && -n $dir ]]; do
 			acl=$(getfacl -cp -- "$dir")
 			if grep -q "^user:$ro_user:" <<<"$acl"; then
-				setfacl -x "u:$ro_user" "$dir"
+				setfacl -n -x "u:$ro_user" "$dir"
 				acl=$(getfacl -cp -- "$dir")
 				if grep -q "^user:$ro_user:" <<<"$acl"; then
 					die "search permission remains on $dir"

@@ -97,11 +97,18 @@ do_query() {
 	# Only when asked: a request with no SQL must fail at once, not wait on
 	# a stdin that nothing will ever close.
 	if [[ $(rtrim "$sql") == - ]]; then
-		sql=$(head -c "$((MAX_SQL_BYTES + 1))")
+		# C locale makes -n count bytes. Only EOF is a valid terminator:
+		# read succeeds on either a NUL or the first excess byte. Unlike
+		# command substitution it preserves every trailing newline.
+		if IFS= read -r -d '' -n "$((MAX_SQL_BYTES + 1))" sql; then
+			((${#sql} > MAX_SQL_BYTES)) || refuse 'SQL cannot contain a NUL byte'
+		elif (( $? != 1 )); then
+			refuse 'could not read SQL'
+		fi
 	fi
+	((${#sql} <= MAX_SQL_BYTES)) || refuse "the SQL is longer than $MAX_SQL_BYTES bytes"
 	[[ $sql =~ [^[:space:]] ]] || refuse 'no SQL given' 64
 	[[ $sql != --* || $sql == *$'\n'* ]] || refuse 'unknown format or comment without SQL' 64
-	((${#sql} <= MAX_SQL_BYTES)) || refuse "the SQL is longer than $MAX_SQL_BYTES bytes"
 	# psql -c runs a string that starts with a backslash as a psql command.
 	[[ $(ltrim "$sql") != \\* ]] || refuse 'psql backslash commands are not accepted, only SQL'
 	shopt -s nocasematch

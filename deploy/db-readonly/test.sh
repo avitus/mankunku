@@ -223,6 +223,11 @@ refused 'query: advisory lock' 'query select pg_catalog.pg_advisory_lock(1)'
 refused 'query: non-blocking transaction lock' 'query select PG_TRY_ADVISORY_XACT_LOCK(1)'
 refused 'query: shared advisory lock' 'query select pg_advisory_xact_lock_shared(1)'
 refused 'query: longer than the limit' "query select '$(head -c 100001 /dev/zero | tr '\0' a)'"
+refused 'query: the oversized prefix ends in newlines' 'query -' "select 1$(head -c 99993 /dev/zero | tr '\0' '\n'; printf '+ 2')"
+start 'query: reject a NUL instead of joining text across it'
+if printf 'select 1\0+2' | wrapper 'query -' >/dev/null 2>&1; then fail 'NUL accepted'; fi
+check 'psql was started' absent "$LOG/psql.calls"
+ok
 refused 'no command (an interactive login)' ''
 refused 'a shell command' 'sh -c id'
 refused 'psql itself' 'psql -U postgres'
@@ -331,6 +336,15 @@ if [ -n "\${SSH_STUB_WRAPPER:-}" ]; then
 		SSH_ORIGINAL_COMMAND="\$*" bash "$WRAPPER"
 fi
 cat > "$LOG/ssh.stdin"
+if [ -n "\${SSH_STUB_HOLD:-}" ]; then
+	printf 'first'
+	touch "$LOG/started"
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		if [ -e "$LOG/resume" ]; then exit 0; fi
+		sleep 0.1
+	done
+	exit 1
+fi
 if [ -f "$WORK/ssh.out" ]; then cat "$WORK/ssh.out"; fi
 exit "\${SSH_STUB_EXIT:-0}"
 EOF
@@ -420,12 +434,35 @@ status=0
 SSH_STUB_EXIT=65 client recording "$TAKE" "$WORK/failed/take.webm" >/dev/null 2>&1 || status=$?
 check 'it reported success' test "$status" -ne 0
 check 'a file was left' absent "$WORK/failed/take.webm"
-check 'a partial file was left' absent "$WORK/failed/take.webm.partial"
+check 'a partial file was left' same "$(find "$WORK/failed" -type f)" ''
+ok
+
+start 'client recording: a competing failed fetch cannot discard an in-flight transfer'
+dest=$WORK/shared/take.webm
+SSH_STUB_HOLD=1 client recording "$TAKE" "$dest" >/dev/null &
+first=$!
+for _ in {1..20}; do
+	[[ ! -e $LOG/started ]] || break
+	sleep 0.05
+done
+check 'the first fetch never started' test -e "$LOG/started"
+check 'the partial file was published' absent "$dest"
+if SSH_STUB_EXIT=65 client recording "$TAKE" "$dest" >/dev/null 2>&1; then fail 'second fetch succeeded'; fi
+touch "$LOG/resume"
+wait "$first" || fail 'first fetch lost its staging file'
+check 'first transfer changed' same "$(cat "$dest")" first
 ok
 
 start 'client recording: the default place is one git ignores'
-(cd "$WORK" && printf 'x' >"$WORK/ssh.out" && client recording "$TAKE" >"$LOG/path")
-check 'default path' same "$(cat "$LOG/path")" 'test-results/prod-recordings/take_2026-12-21.webm'
+(cd "$WORK" && umask 000 && printf 'x' >"$WORK/ssh.out" && client recording "$TAKE" >"$LOG/path")
+check 'default path' same "$(cat "$LOG/path")" "test-results/prod-recordings/$TAKE"
+copy="$WORK/$(cat "$LOG/path")"
+check 'public copy' same "$(ls -l "$copy" | cut -c1-10)" '-rw-------'
+check 'public directory' same "$(ls -ld "$(dirname "$copy")" | cut -c1-10)" 'drwx------'
+other="1${TAKE:1}"
+(cd "$WORK" && printf 'y' >"$WORK/ssh.out" && client recording "$other" >"$LOG/other")
+check 'same filename replaced a different account' same "$(cat "$copy")" x
+check 'second file missing' same "$(cat "$WORK/$(cat "$LOG/other")")" y
 # The sandbox copies .gitignore but deliberately leaves .git behind.
 git init -q "$WORK/checkout"
 cp "$REPO/.gitignore" "$WORK/checkout/"
@@ -434,6 +471,12 @@ rm -f "$WORK/ssh.out"
 ok
 
 start 'end to end: client, forced command, psql'
+if { printf 'select 1'; head -c 99993 /dev/zero | tr '\0' '\n'; } | SSH_STUB_WRAPPER=1 client query - >/dev/null 2>&1; then
+	fail 'the client shortened an oversized request'
+fi
+check 'psql was started' absent "$LOG/psql.calls"
+{ printf 'select 1'; head -c 99992 /dev/zero | tr '\0' '\n'; } | SSH_STUB_WRAPPER=1 client query - >/dev/null
+check 'the exact limit changed' same "$(wc -c <"$LOG/psql.sql" | tr -d ' ')" 100000
 psql_answers 'n
 5
 '
@@ -482,6 +525,7 @@ echo "chown \$*" >> "$LOG/chown"
 EOF
 stub setfacl <<EOF
 echo "setfacl \$*" >> "$LOG/changes"
+[ "\$1" != -n ] || shift
 if [ "\$1" = -x ]; then
 	[ -z "\${ACL_FAIL:-}" ] || exit 1
 	if [ -z "\${ACL_LINGER:-}" ]; then
@@ -495,6 +539,11 @@ echo "\$last" >> "$WORK/opened"
 EOF
 stub getfacl <<EOF
 for last in "\$@"; do :; done
+if [ "\$last" = "$MOUNT" ]; then
+	printf '%s\n' "\${OUTER_ACL:-group::r--}"
+else
+	printf 'group::rwx\nmask::r-x\n'
+fi
 if grep -Fxq "\$last" "$WORK/opened" 2>/dev/null; then echo 'user:mankunku-ro:--x'; fi
 EOF
 stub sshd <<EOF
@@ -525,8 +574,22 @@ fi
 case "\$*" in
 	*current_user*) echo 'mankunku_readonly read_only=on' ;;
 	*'create table'*) echo 'ERROR:  cannot execute CREATE TABLE in a read-only transaction' >&2; exit 3 ;;
-	*storage.objects*) echo '$TAKE 9' ;;
-	*recording*) printf '123456789' ;;
+	*storage.objects*)
+		if [ -e "$LOG/read" ]; then
+			case "\${CHURN:-}" in
+				delete) exit 0 ;;
+				replace) echo '$USER_ID $TAKE 10 v2'; exit 0 ;;
+			esac
+		fi
+		echo '$USER_ID $TAKE 9 v1' ;;
+	*recording*)
+		touch "$LOG/read"
+		case "\${CHURN:-}" in
+			delete) exit 65 ;;
+			replace) printf '1234567890' ;;
+			short) printf '123' ;;
+			*) printf '123456789' ;;
+		esac ;;
 esac
 EOF
 # docker: the two containers, and psql inside the database one.
@@ -624,12 +687,37 @@ PG_PORT=55432
 PG_DATABASE=mankunku
 PG_PASSFILE=/var/lib/mankunku-ro/.pgpass
 STORAGE_ROOT=$MOUNT/store/tenant"
-check 'the closed directory was not opened for the user alone' has_line "$LOG/changes" "setfacl -m u:mankunku-ro:--x $MOUNT"
-check 'the inner directory was not opened' has_line "$LOG/changes" "setfacl -m u:mankunku-ro:--x $MOUNT/store"
+check 'no ACL: group rights lost' has_line "$LOG/changes" "setfacl -n -m u:mankunku-ro:--x,m::r-x $MOUNT"
+check 'masked write was restored' has_line "$LOG/changes" "setfacl -n -m u:mankunku-ro:--x,m::r-x $MOUNT/store"
 check 'another directory was opened' same "$(grep -c '^setfacl' "$LOG/changes")" 2
 check 'the checks did not run' contains "$out" 'the role itself is refused (permission denied)'
 check 'the recording was not read back' contains "$out" 'reads back whole (9 bytes)'
 ok
+
+for entry in 'group::rwx' 'user:1001:--x' 'group:1002:r-x'; do
+	start "install apply: refuses to unmask $entry"
+	status=0
+	OUTER_ACL="$entry"$'\nmask::r--' installer apply "$PUB" >/dev/null 2>&1 || status=$?
+	check 'it reported success' test "$status" -ne 0
+	check 'ACL changed' no_line "$LOG/changes" 'setfacl'
+	check 'key published' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+	ok
+done
+
+for change in delete replace short; do
+	start "install apply: recording check during $change"
+	status=0
+	out=$(CHURN=$change installer apply "$PUB" 2>&1) || status=$?
+	if [[ $change == short ]]; then
+		check 'stable short read accepted' test "$status" -ne 0
+		check 'key published' absent "$ROOT/var/lib/mankunku-ro/.ssh/authorized_keys"
+	else
+		check 'a moving object blocked rotation' same "$status" 0
+		check 'did not retry' contains "$out" 'recording changed'
+		if [[ $change == replace ]]; then check 'replacement not checked' contains "$out" 'reads back whole (10 bytes)'; fi
+	fi
+	ok
+done
 
 start 'install apply: stops when the role could write with read-only off'
 cp "$BIN/docker" "$WORK/docker.good"
@@ -711,8 +799,8 @@ done
 PATH="$BIN:$PATH" MRO_ROOT="$ROOT" bash "$WORK/stage/install.sh" remove >/dev/null </dev/null
 check 'ACL ledger missing' test -f "$WORK/opened"
 check 'ACL kept' test ! -s "$WORK/opened"
-check 'outer ACL untouched' has_line "$LOG/changes" "setfacl -x u:mankunku-ro $MOUNT"
-check 'inner ACL untouched' has_line "$LOG/changes" "setfacl -x u:mankunku-ro $MOUNT/store"
+check 'outer ACL untouched' has_line "$LOG/changes" "setfacl -n -x u:mankunku-ro $MOUNT"
+check 'inner ACL untouched' has_line "$LOG/changes" "setfacl -n -x u:mankunku-ro $MOUNT/store"
 check 'user kept' has_line "$LOG/changes" 'userdel --remove mankunku-ro'
 check 'wrapper kept' absent "$ROOT/usr/local/bin/mankunku-prod-read"
 check 'settings kept' absent "$ROOT/etc/mankunku-readonly.conf"

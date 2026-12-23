@@ -12,7 +12,8 @@ ssh mankunku-ro query "select id, to_timestamp(timestamp / 1000) as at, phrase_n
   from session_results where source is null or source = 'ear-training'
   order by timestamp desc limit 5"
 
-ssh mankunku-ro recording <userId>/<sessionId>.webm > take.webm
+# Use a new private file for a direct SSH download.
+(umask 077 && set -C && ssh mankunku-ro recording USER_ID/SESSION_ID.webm > take.webm)
 ```
 
 The same through the repository, which is what the npm scripts run:
@@ -21,13 +22,19 @@ The same through the repository, which is what the npm scripts run:
 npm run -s db:prod:query -- "select count(*) from session_results"
 npm run -s db:prod:query -- --table "select ..."        # aligned columns; --tuples for bare values; CSV is the default
 npm run -s db:prod:query -- - < report.sql               # a lone - reads the SQL from stdin
-npm run -s db:prod:recording -- <userId>/<sessionId>.webm   # saved under test-results/prod-recordings/, which git ignores
+npm run -s db:prod:recording -- USER_ID/SESSION_ID.webm
 ```
 
 `mankunku-ro` is an ssh alias on the developer's machine (see Setup). The two
 forms do the same thing; the first needs no checkout. A recording's path is
 `<userId>/<sessionId>.webm` in the `recordings` bucket, and `sessionId` is
-`session_results.id`.
+`session_results.id`. Replace `USER_ID` and `SESSION_ID` with those values.
+The npm client keeps the same path under the git-ignored
+`test-results/prod-recordings/`. It uses owner-only directories and a
+private temporary file per download, then renames it on success. A second
+download of the same take replaces the local copy. Keep the checkout
+private and remove local copies when finished. Direct SSH redirection can
+leave a partial file if the transfer fails.
 
 Limits: one SQL statement of at most 100 kB, 60 seconds a statement, four
 connections at a time. Query results land in the terminal or transcript of
@@ -119,12 +126,16 @@ locks. It makes no persistent role or grant changes.
   restricted to `/usr/local/bin/mankunku-prod-read`;
 - that wrapper, `/etc/mankunku-readonly.conf`, and the role's password in the
   user's `~/.pgpass`;
-- search permission for that user, by ACL, on the storage directory that is
-  otherwise closed to other accounts.
+- search permission for that user on closed storage directories. The installer
+  preserves existing effective permissions and refuses to open a directory
+  if adding search would also grant it to another account.
 
 Once the inputs and storage path are validated, the installer withdraws the
-existing key. It tests the database identity, write denials and the newest
-recording (when present) before publishing the single replacement key.
+existing key. It tests the database identity, write denials, storage traversal
+and the oldest matching recording (when present) before publishing the single
+replacement key. If the object changes during the read, the installer repeats
+the check up to three attempts in total. A stable size mismatch, a read error
+on an unchanged object or three consecutive changes stop the installation.
 The client then checks a fresh SSH connection without using the agent.
 If that final client check fails, the server change may already be active.
 Check the alias and server state before retrying. A failed server check

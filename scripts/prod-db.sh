@@ -53,31 +53,42 @@ query() {
 	# not wait on a stdin that nothing will ever close.
 	(($# > 0)) || die 'give the SQL as an argument, or - to read it from stdin'
 	if [[ $* == - ]]; then
-		sql=$(cat)
-	else
-		sql=$*
+		# Let the wrapper enforce the byte limit on the original stream.
+		remote query "$format" -
+		return
 	fi
+	sql=$*
 	[[ $sql =~ [^[:space:]] ]] || die 'no SQL given'
 	printf '%s' "$sql" | remote query "$format" -
 }
 
-recording() {
-	local name=${1:-} out=${2:-} partial
+recording() (
+	local name=${1:-} out=${2:-} partial dir
+	umask 077
 	name=${name#recordings/}
 	[[ $name =~ $recording_pattern ]] || die 'expected <userId>/<sessionId>.webm'
 	if [[ -z $out ]]; then
 		# Recordings are someone's playing: the default is a directory git ignores.
-		out=test-results/prod-recordings/${name##*/}
+		out=test-results/prod-recordings/$name
+		for dir in test-results test-results/prod-recordings "${out%/*}"; do
+			[[ ! -L $dir ]] || die "refusing linked directory $dir"
+			mkdir -p "$dir"
+			[[ -O $dir ]] || die "not the owner of $dir"
+			if [[ $dir != test-results ]]; then chmod 700 "$dir"; fi
+		done
 	fi
-	mkdir -p "$(dirname "$out")"
-	partial=$out.partial
+	[[ ! -d $out ]] || die "expected a file, got directory $out"
+	dir=$(dirname -- "$out")
+	mkdir -p -- "$dir"
+	partial=$(mktemp "$dir/.recording.XXXXXXXX")
+	trap 'rm -f -- "$partial"' EXIT
 	if ! remote recording "$name" </dev/null >"$partial"; then
-		rm -f -- "$partial"
 		die "could not fetch $name" 1
 	fi
 	mv -- "$partial" "$out"
+	trap - EXIT
 	printf '%s\n' "$out"
-}
+)
 
 case ${1:-} in
 	query)

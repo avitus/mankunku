@@ -93,6 +93,14 @@ it('identifies a short zero-filled microphone packet only when the waveform resu
 	const before = { ...signal, samples: signal.samples.slice() };
 	before.samples.fill(0, Math.round(0.43 * sampleRate), Math.round(0.46 * sampleRate));
 	expect(recorderBoundaries(earlier, frames, 120, before).skipCosts[1]).toBe(Infinity);
+	// The first window can place the split after both the attack and the lost packet.
+	const delayed = [note(62, 0, 0.55), note(62, 0.55, 0.25)];
+	expect(recorderBoundaries(delayed, [], 120, signal).reasons[1]).toBe('sample discontinuity');
+	expect(recorderBoundaries(delayed, [], 120, before).skipCosts[1]).toBe(Infinity);
+	expect(recorderBoundaries(delayed, frames, 120, before).skipCosts[1]).toBe(Infinity);
+	// Also cover a split stamped between the stop and the packet.
+	const between = [note(62, 0, 0.49), note(62, 0.49, 0.25)];
+	expect(recorderBoundaries(between, frames, 120, before).skipCosts[1]).toBe(Infinity);
 	// An attack starting from silence instead of continuing the waveform.
 	for (let i = 0; i < 220; i++) signal.samples[cut + gap + i] *= i / 220;
 	expect(recorderBoundaries(notes, frames, 120, signal).skipCosts[1]).toBe(Infinity);

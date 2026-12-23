@@ -91,15 +91,15 @@ function packetEvidence(samples: Float32Array, start: number, end: number, cente
 			difference(i + cycle - RENDER_BLOCK, left - RENDER_BLOCK, RENDER_BLOCK) <= allowed &&
 			difference(i, i - back, cycle) <= allowed;
 		if (!resumed && !skippedBlock) continue;
-		// A packet explains a delayed split only while the tone carries
-		// through to it. Check whole cycles on the boundary's side, never
-		// counting the packet itself as a tongue stop. Include the cycle
-		// leading into an attack that precedes the packet.
-		const from = center < left ? Math.max(0, center - cycle) : i;
-		const to = center < left ? left : Math.min(center, samples.length);
-		for (let j = from; j + cycle <= to; j += half) {
-			if (rms(j, j + cycle) < CUT_LEVEL * Math.min(before, after)) return 'separate stop';
-		}
+		// The split can lag both a real attack and the lost packet. Look
+		// back the full packet window, excluding the packet itself.
+		const stopped = (from: number, to: number) => {
+			for (let j = from; j + cycle <= to; j += half) {
+				if (rms(j, j + cycle) < CUT_LEVEL * Math.min(before, after)) return true;
+			}
+			return false;
+		};
+		if (stopped(start, left) || stopped(i, Math.min(center, samples.length))) return 'separate stop';
 		return 'missing packet';
 	}
 	return null;
