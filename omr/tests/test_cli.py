@@ -232,7 +232,8 @@ def test_builtin_backend_receives_options_and_exits_3_without_the_runtime(
     err = capsys.readouterr().err
     assert "backend=legato_v1 · model=guangyangmusic/legato@" in err
     assert "device=cpu" in err
-    assert "uv sync --extra legato" in err
+    assert "UV_PROJECT_ENVIRONMENT=.legato/.venv uv sync --frozen --extra legato" in err
+    assert ".legato/.venv/bin/python" in err
 
 
 def test_backend_rejecting_options_exits_2(png_score: Path, capsys) -> None:
