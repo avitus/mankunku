@@ -76,6 +76,7 @@ describe('Sandbox lifecycle', () => {
 		expect(create).not.toContain('--publish');
 		expect(create.at(-1)).toBe('Two words | $(never-execute)');
 		expect(calls.slice(-5).map((args) => args[0])).toEqual(['stop', 'cp', 'cp', 'rm', 'image']);
+		expect(calls.at(-5)?.slice(0, 3)).toEqual(['stop', '-t', '5']);
 		const snapshot = calls.find((args) => args[0] === 'build')!.at(-1)!;
 		expect(existsSync(snapshot)).toBe(false);
 	});

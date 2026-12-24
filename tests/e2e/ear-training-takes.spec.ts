@@ -1,10 +1,16 @@
+import type { Page, Worker } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 
-test.describe('ear-training: saved take', () => {
-	test('is rescored in a worker with the band playing and saved with its capture timing', async ({ page, browserName }) => {
+type SavedTiming = { capture: unknown; score: unknown; scale: string };
+type RecordingRow = {
+	metadata: { source?: string; scoreSource?: string; scaleType?: string; captureTiming?: unknown; scoreTiming?: unknown } | null;
+};
+
+test.describe('ear-training: saved take', (): void => {
+	test('is rescored in a worker with the band playing and saved with its capture timing', async ({ page, browserName }: { page: Page; browserName: string }): Promise<void> => {
 		requireRealtimeAudio(page);
 		test.setTimeout(60_000);
 
@@ -15,32 +21,34 @@ test.describe('ear-training: saved take', () => {
 		await installAudioMock(page, { fixturePath: '2026-09-18-blues-curl-up.wav', pulsedMicrophone: true });
 		await stubCdnInstrumentSamples(page);
 		const workerUrls: string[] = [];
-		page.on('worker', worker => workerUrls.push(worker.url()));
+		page.on('worker', (worker: Worker): void => { workerUrls.push(worker.url()); });
 		await page.goto('/ear-training', { waitUntil: 'networkidle' });
 		await page.locator('[data-tour="play-button"]').click();
 
 		/** The capture timing and the time-to-score record of the first saved ear-training take, or null while there is none. */
-		const readTiming = () =>
-			page.evaluate(async () => {
-				const db = await new Promise<IDBDatabase>((resolve, reject) => {
+		const readTiming = (): Promise<SavedTiming | null> =>
+			page.evaluate(async (): Promise<SavedTiming | null> => {
+				const db = await new Promise<IDBDatabase>((
+					resolve: (db: IDBDatabase) => void, reject: (error: DOMException | null) => void
+				): void => {
 					const req = indexedDB.open('mankunku-audio:anon');
-					req.onupgradeneeded = () => {
+					req.onupgradeneeded = (): void => {
 						if (!req.result.objectStoreNames.contains('recordings')) {
 							req.result.createObjectStore('recordings', { keyPath: 'sessionId' });
 						}
 					};
-					req.onsuccess = () => resolve(req.result);
-					req.onerror = () => reject(req.error);
+					req.onsuccess = (): void => resolve(req.result);
+					req.onerror = (): void => reject(req.error);
 				});
 				try {
-					const rows = await new Promise<
-						Array<{ metadata: { source?: string; scoreSource?: string; scaleType?: string; captureTiming?: unknown; scoreTiming?: unknown } | null }>
-					>((resolve, reject) => {
+					const rows = await new Promise<RecordingRow[]>((
+						resolve: (rows: RecordingRow[]) => void, reject: (error: DOMException | null) => void
+					): void => {
 						const req = db.transaction('recordings', 'readonly').objectStore('recordings').getAll();
-						req.onsuccess = () => resolve(req.result);
-						req.onerror = () => reject(req.error);
+						req.onsuccess = (): void => resolve(req.result);
+						req.onerror = (): void => reject(req.error);
 					});
-					const take = rows.find((r) => r.metadata?.source === 'ear-training' && r.metadata.scoreSource === 'replay');
+					const take = rows.find((r: RecordingRow): boolean => r.metadata?.source === 'ear-training' && r.metadata.scoreSource === 'replay');
 					return take
 						? { capture: take.metadata?.captureTiming ?? 'missing', score: take.metadata?.scoreTiming ?? 'missing', scale: take.metadata?.scaleType ?? 'missing' }
 						: null;
@@ -151,7 +159,7 @@ test.describe('ear-training: saved take', () => {
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-	test(`ear-training: a scale level up briefly celebrates in place (motion: ${reducedMotion})`, async ({ page }) => {
+	test(`ear-training: a scale level up briefly celebrates in place (motion: ${reducedMotion})`, async ({ page }: { page: Page }): Promise<void> => {
 		requireRealtimeAudio(page);
 		test.setTimeout(60_000);
 		await page.emulateMedia({ reducedMotion });
@@ -182,8 +190,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 			await expect(sparks).toHaveCount(0);
 		} else {
 			await expect(sparks).toBeVisible();
-			await expect.poll(() => sparks.evaluate((canvas: HTMLCanvasElement) =>
-				canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0)
+			await expect.poll((): Promise<boolean> => sparks.evaluate((canvas: HTMLCanvasElement): boolean =>
+				canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((value: number): boolean => value > 0)
 			)).toBe(true);
 		}
 		await expect(button).toHaveAccessibleName('Pause practice');

@@ -73,7 +73,7 @@ npm run test:watch     # Vitest watch mode
 npm run test:e2e       # Playwright E2E tests in a Linux sandbox (never host browsers)
 npm run test:sandbox -- unit tests/unit/music/scales.test.ts   # One file
 cd omr && uv run pytest                          # OMR subsystem tests (Python, hermetic)
-cd omr && uv run pytest -m omr_integration       # OMR real-model tests (downloads 429MB, needs HF auth)
+cd omr && .legato/.venv/bin/python -m pytest -m omr_integration       # OMR real-model tests (downloads 429MB, needs HF auth)
 ```
 
 **Browser automation must stay off the user's desktop.** Use `npm run test:e2e`

@@ -89,6 +89,7 @@ def test_no_system_segmentation() -> None:
 def test_auth_hint_is_actionable() -> None:
     assert "huggingface.co/guangyangmusic/legato" in _AUTH_HINT
     assert "HF_TOKEN" in _AUTH_HINT
+    assert ".legato/.venv/bin/hf auth login" in _AUTH_HINT
 
 
 def test_meta_encoder_hint_is_actionable() -> None:
@@ -109,8 +110,10 @@ def test_missing_torch_gives_actionable_error(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "torch", None)
     backend = LegatoV1Backend()
 
-    with pytest.raises(BackendUnavailableError, match="uv sync --extra legato"):
+    with pytest.raises(BackendUnavailableError) as exc:
         backend._load()
+    assert "UV_PROJECT_ENVIRONMENT=.legato/.venv uv sync --frozen --extra legato" in str(exc.value)
+    assert "docs/omr/README.md" in str(exc.value)
 
 
 # ---------------------------------------------------------------------------

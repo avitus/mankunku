@@ -424,13 +424,19 @@ function clearChordsFromEndingLabel(layer: SVGGElement): void {
 }
 
 
+// abcjs draws a new, unlabelled group when an ending crosses a system break.
+// Only the numbered groups consume sections in either layout pass.
+function numberedEndingGroups(container: ParentNode): SVGGElement[] {
+	return [...container.querySelectorAll<SVGGElement>('g.abcjs-ending')].filter((group: SVGGElement): boolean =>
+		/^[12]$/.test((group.querySelector('text')?.textContent ?? '').trim()));
+}
+
 /** Preserve a measured manuscript volta after any stacked-ending transforms.
  * The lower end of the opening hook stays on the native engraving's baseline. */
 export function applyPrintedEndingBrackets(container: ParentNode, sections: TuneSection[]): void {
 	const numbered = sections.filter(section => section.ending);
 	if (!numbered.some(section => section.printedEndingBracket)) return;
-	const groups = [...container.querySelectorAll<SVGGElement>('g.abcjs-ending')].filter(group =>
-		/^[12]$/.test((group.querySelector('text')?.textContent ?? '').trim()));
+	const groups = numberedEndingGroups(container);
 	if (groups.length !== numbered.length) return;
 	for (const [i, group] of groups.entries()) {
 		const bracket = numbered[i].printedEndingBracket;
@@ -512,7 +518,8 @@ export function applyPrintedRepeatWings(container: ParentNode, sections: TuneSec
  * The label has its own vertical lane when the horizontal room is exhausted. */
 export function clearEndingChords(container: ParentNode, sections: TuneSection[]): void {
 	const numbered = sections.filter(s => s.ending);
-	const endings = [...container.querySelectorAll<SVGGElement>('g.abcjs-ending')];
+	const endings = numberedEndingGroups(container);
+	if (endings.length !== numbered.length) return;
 	for (const [i, ending] of endings.entries()) {
 		if (numbered[i]?.printedEndingBracket) continue;
 		const path = ending.querySelector<SVGGraphicsElement>('path, line');

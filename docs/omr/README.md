@@ -85,21 +85,50 @@ representation — a wrong note is traceable back to pixels.
 ```sh
 cd omr
 uv sync --frozen        # core parsing, validation and benchmark math
-uv sync --frozen --extra legato  # optional LEGATO v1 inference only
 ```
 
 Python 3.12 (pinned in `.python-version`), uv-managed (`uv.lock`).
 
 Use the default environment for parsing and the ordinary test suite. For real inference, isolate the model environment, use the pinned checkpoint and approved encoder, and keep the runtime out of the web server. Run from a populated model cache with network access disabled where possible. Replacing the model stack requires a passing Lady Bird comparison.
 
-For a Linux CPU-only model sandbox, start with `uv sync`, then use
-`uv pip install --torch-backend cpu -e '.[legato]'` to select PyTorch's CPU
-wheel instead of downloading the CUDA dependency stack. Run that environment
-with `uv run --no-sync ...` so project synchronization does not replace the
-selected wheel. The optional acceptance command there is
-`uv run --no-sync pytest -m omr_integration`. The model checkpoint and encoder
-cache still require the access grants below. This CPU wheel variant was used
-for the maintenance acceptance; the ordinary lockfile retains CUDA support.
+For optional LEGATO v1 inference, run the core sync above in each checkout
+first. It also removes any model extras previously installed in `omr/.venv`.
+From that checkout’s `omr/` directory in a Linux sandbox, choose **one** setup
+below. Both create a separate `.legato/.venv` inside this checkout. The editable
+install points at this checkout’s source, so repeat setup in every worktree
+and recreate the environment if you move the checkout.
+
+For the locked model dependencies with CUDA support, run
+
+```sh
+UV_PROJECT_ENVIRONMENT=.legato/.venv uv sync --frozen --extra legato
+```
+
+For a CPU-only sandbox, install the core and test dependencies first, then
+select the CPU wheel in that same model environment.
+
+```sh
+UV_PROJECT_ENVIRONMENT=.legato/.venv uv sync --frozen
+uv pip install --python .legato/.venv/bin/python --torch-backend cpu -e '.[legato]'
+```
+
+After either setup, verify the import from `omr/` before running inference,
+benchmarks or integration tests. If this check fails, stop and recreate the
+model environment in the intended checkout.
+
+```sh
+.legato/.venv/bin/python -c '
+from pathlib import Path
+import omr
+source = Path(omr.__file__).resolve()
+print(source)
+if source.parent != Path("src/omr").resolve():
+    raise SystemExit("Wrong OMR checkout")
+'
+```
+
+The commands below call the model interpreter directly to preserve the
+selected wheel. Both variants require the access grants below.
 
 ### Model access (one-time, for `--extra legato`)
 
@@ -117,7 +146,7 @@ checklist — all steps required before the first run works:
    minutes-to-hours. Note: Meta does not license Llama 3.2 vision models in
    some regions (notably the EU).
 4. Create a read token at https://huggingface.co/settings/tokens and run
-   `omr/.venv/bin/hf auth login --token hf_...` (or `export HF_TOKEN=hf_...`).
+   `.legato/.venv/bin/hf auth login` (or `export HF_TOKEN=hf_...`).
 
 Weights download once into the standard HF cache (`~/.cache/huggingface`,
 `HF_HOME` respected) — the LEGATO decoder (~429MB) plus the encoder shards
@@ -145,13 +174,13 @@ repo. A missing grant fails loudly with the exact URL to visit
 ## CLI
 
 ```sh
-cd omr
-uv run python -m omr transcribe "../Leadsheets/PDF/Lady Bird.pdf"
-uv run python -m omr transcribe chart.pdf --output out.json --raw
-uv run python -m omr transcribe chart.pdf --debug          # artifact dir
-uv run python -m omr transcribe chart.pdf --backend legato2  # exits 3: not integrated
-uv run python -m omr transcribe chart.pdf --device cpu --beams 1 --pages 1
-uv run python -m omr benchmark --backend legato_v1
+cd omr  # from the repository root
+.legato/.venv/bin/python -m omr transcribe "../Leadsheets/PDF/Lady Bird.pdf"
+.legato/.venv/bin/python -m omr transcribe chart.pdf --output out.json --raw
+.legato/.venv/bin/python -m omr transcribe chart.pdf --debug          # artifact dir
+.legato/.venv/bin/python -m omr transcribe chart.pdf --backend legato2  # exits 3: not integrated
+.legato/.venv/bin/python -m omr transcribe chart.pdf --device cpu --beams 1 --pages 1
+.legato/.venv/bin/python -m omr benchmark --backend legato_v1
 ```
 
 Use `--pages 1,3` to transcribe selected pages in document order. Page numbers start
@@ -217,7 +246,7 @@ The PDF import page (`/tunes/import/pdf`) accepts an optional `.omr.json`
 alongside the PDF:
 
 ```sh
-cd omr && uv run python -m omr transcribe "../Leadsheets/PDF/Lady Bird.pdf"
+cd omr && .legato/.venv/bin/python -m omr transcribe "../Leadsheets/PDF/Lady Bird.pdf"
 # → lady-bird.omr.json — attach it via "OMR transcription (optional)" on the
 #   import page, then pick the PDF as usual
 ```
@@ -276,7 +305,7 @@ backend (LEGATO 2, anything else) = same fixtures, same metrics, one
 ## Debugging a bad transcription
 
 ```sh
-uv run python -m omr transcribe chart.pdf --debug
+.legato/.venv/bin/python -m omr transcribe chart.pdf --debug
 ```
 
 writes `omr/debug_runs/<stem>-<timestamp>/`:
@@ -302,7 +331,7 @@ model integration; successful default tests do not establish model accuracy.
 
 ```sh
 uv run pytest                       # hermetic: no network, no model, fast
-uv run pytest -m omr_integration    # opt-in: real inference — needs the `legato` extra
+.legato/.venv/bin/python -m pytest -m omr_integration    # opt-in: real inference — needs the `legato` extra
                                     # and HF access to BOTH gated repos (see Model access)
 ```
 

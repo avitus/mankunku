@@ -1,7 +1,8 @@
 """Real-model benchmark smoke: one chart end-to-end with LegatoV1Backend.
 
-Opt-in via `uv run pytest -m omr_integration` in the isolated model environment.
-Requires the legato extra, both gated model grants, and HF_TOKEN / hf auth login.
+From omr/, follow docs/omr/README.md to prepare and verify the model environment.
+Opt in with `.legato/.venv/bin/python -m pytest -m omr_integration`.
+Requires the legato extra, both gated model grants, and HF_TOKEN or a saved login.
 The same transcription verifies backend metadata, artifacts and accuracy.
 """
 
@@ -21,9 +22,11 @@ def test_benchmark_runs_and_reports(tmp_path: Path) -> None:
     try:
         from huggingface_hub import get_token
     except ImportError:
-        pytest.skip("legato extra not installed")
+        pytest.skip("LEGATO runtime missing. Follow docs/omr/README.md in this checkout.")
     if get_token() is None:
-        pytest.skip("HF auth required (accept terms + HF_TOKEN / `hf auth login`)")
+        pytest.skip(
+            "Obtain both model grants and set HF_TOKEN or run .legato/.venv/bin/hf auth login"
+        )
 
     from omr.backends.legato_v1 import LegatoV1Backend
     from omr.benchmark.runner import run_benchmark

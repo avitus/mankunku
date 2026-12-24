@@ -28,7 +28,7 @@ function fixture(sampleRate: number, pedalLength = Math.round(sampleRate * 0.12)
 	const createBuffer = vi.fn((channels: number, length: number, rate: number) => buffer(rate, length, channels));
 	const offline = vi.fn(class {
 		createBuffer = createBuffer;
-		async decodeAudioData(bytes: ArrayBuffer) {
+		async decodeAudioData(bytes: ArrayBuffer): Promise<AudioBuffer | undefined> {
 			const index = new Uint8Array(bytes)[0];
 			return index === names.length ? room : decoded[names[index]];
 		}

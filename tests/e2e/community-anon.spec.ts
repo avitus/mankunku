@@ -1,8 +1,9 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
 for (const book of ['licks', 'tunes']) {
-	test(`Community ${book} sends a signed-out visitor to the sign-in form`, async ({ page }) => {
+	test(`Community ${book} sends a signed-out visitor to the sign-in form`, async ({ page }: { page: Page }): Promise<void> => {
 		await seedOnboardedAnonymous(page);
 		await page.goto(`/${book}/community`);
 		const main = page.getByRole('main');

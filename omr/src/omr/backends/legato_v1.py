@@ -39,7 +39,7 @@ _AUTH_HINT = (
     "downloading guangyangmusic/legato requires a Hugging Face account: "
     "log in at huggingface.co, accept the conditions at "
     "https://huggingface.co/guangyangmusic/legato, then set the HF_TOKEN "
-    "environment variable (or run `hf auth login`)"
+    "environment variable (or run `.legato/.venv/bin/hf auth login` from omr/)"
 )
 
 # The 429MB checkpoint stores only the trained decoder + projection. The
@@ -130,8 +130,10 @@ class LegatoV1Backend:
             import torch  # noqa: F401
         except (ImportError, TypeError) as e:
             raise BackendUnavailableError(
-                "LEGATO v1 needs the model runtime: run `uv sync --extra legato` "
-                "in omr/ first"
+                "LEGATO v1 needs the model runtime. From this checkout's omr/ directory, "
+                "run `UV_PROJECT_ENVIRONMENT=.legato/.venv uv sync --frozen --extra legato` "
+                "for the locked CUDA setup or follow docs/omr/README.md for CPU-only setup. "
+                "Retry with `.legato/.venv/bin/python` after verifying the import path."
             ) from e
 
         from huggingface_hub import snapshot_download
