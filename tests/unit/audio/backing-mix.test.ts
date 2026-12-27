@@ -182,7 +182,9 @@ describe('spatial + bus policy tables', () => {
 		// Low end stays nearly dry — reverb below the low mids is mud.
 		expect(ROOM_SENDS.bass).toBeLessThan(ROOM_SENDS.comp);
 		expect(ROOM_SENDS.kick).toBeLessThan(ROOM_SENDS.snare);
-		expect(ROOM_RETURN_GAIN).toBeLessThan(0.2);
+		// The return compensates the normalized IR. The rendered wet/dry
+		// balance is checked against the shipped impulse in audio-mixer.spec.ts.
+		expect(ROOM_RETURN_GAIN * DEFAULT_BACKING_MIX.room).toBe(3);
 		// Gentle glue, not limiting.
 		expect(BACKING_BUS_COMPRESSOR.ratio).toBeLessThanOrEqual(3);
 		expect(BACKING_BUS_COMPRESSOR.knee).toBeGreaterThan(0);

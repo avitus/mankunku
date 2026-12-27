@@ -14,3 +14,4 @@ export * from '../../../src/lib/audio/backing-output';
 export * from '../../../src/lib/audio/audio-context';
 export * from '../../../src/lib/audio/media-playback';
 export { audioBufferToWav16 } from 'smplr';
+export { createBackingBus } from '../../../src/lib/audio/backing-bus';

@@ -178,8 +178,13 @@ export const ROOM_SENDS: Record<'bass' | 'comp' | DrumFamily, number> = {
 	cymbals: 0.12
 };
 
-/** Room return into the backing bus: ≈ −18 dB, scaled by `mix.room`. */
-export const ROOM_RETURN_GAIN = 0.126;
+/**
+ * Calibrated for the normalized short room. The sends already attenuate
+ * each source, and the convolver adds further loss. At unity on the Room
+ * fader this keeps the return well behind the dry band (see audio-mixer
+ * reference measurements). Live playback and WAV export share this trim.
+ */
+export const ROOM_RETURN_GAIN = 3;
 
 /** Path to the small-room impulse response (Opus, same fetch+decode path
  *  as the drum samples). Load is best-effort: no IR → dry backing. */

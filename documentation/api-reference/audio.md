@@ -1487,7 +1487,9 @@ Apply a voice trim to a generated drum velocity, clamped to `[0, 1]`.
 
 ### Spatial + bus policy (`DrumFamily`, `BACKING_PANS`, `ROOM_SENDS`, `ROOM_RETURN_GAIN`, `ROOM_IR_URL`, `BACKING_BUS_COMPRESSOR`)
 
-One place for every number the live graph (backing-track.ts) and the offline bounce (backing-bounce.ts) must agree on, so a lab WAV keeps sounding like the app: the kit's three panner families and their stereo positions (bass/kick centered — low frequencies pull the image; comp −0.2, snare −0.1, cymbals +0.25), per-source room-send levels (low end nearly dry), the −18 dB room return, the IR path, and the backing-bus glue-compressor parameters.
+Live playback and WAV export use the same backing bus. Bass and kick stay centered. Keys pan slightly left, snare sits just left of center, and ride and other cymbals sit to the right. The small-room sends are 15% for snare, 12% for keys, ride and other cymbals, 4% for bass and 2% for kick.
+
+The normalized impulse response and the sends both attenuate the signal. The return trim is 3 (+9.54 dB) before the Room fader. A fader reading of 0 dB uses that reference balance. Mute removes the ambience without muting the dry instruments. Musicality meters the return after the fader and before the backing compressor, so changing Backing volume leaves the Room reading alone. Melody and count-off bypass the room.
 
 ---
 
@@ -1557,7 +1559,7 @@ The CDN libraries (bass, piano, organ) load through smplr's `CacheStorage` (vers
 
 **The backing bus:** calibrated bass, comp and drum voices feed `backingGain` at fixed drive 0.6, then the gentle glue compressor (`BACKING_BUS_COMPRESSOR`), then the shared Backing output gain, then `getProgramGain()`. The output gain is `4 × Backing / 0.6`; changing Backing does not change compressor drive. Melody bypasses this compressor.
 
-Comp is panned (`BACKING_PANS.comp`); drum voices share three family panners and a `drumBus` at `BACKING_BASE_TRIMS.drums × mix.drums`. The small-room convolver takes post-pan sends per `ROOM_SENDS` and returns at `ROOM_RETURN_GAIN × mix.room` before the compressor. Drum sends include the kit trim and fader so they track the dry kit. The return node exists before the optional IR arrives; a missing IR leaves the mix dry. The decoded IR is cached across teardown.
+Comp is panned (`BACKING_PANS.comp`); drum voices share four family panners and a `drumBus` at `BACKING_BASE_TRIMS.drums × mix.drums`. The small-room convolver takes post-pan sends per `ROOM_SENDS` and returns at `ROOM_RETURN_GAIN × mix.room` before the compressor. Drum sends include the kit trim and fader so they track the dry kit. The return node exists before the optional IR arrives; a missing IR leaves the mix dry. The decoded IR is cached across teardown.
 
 ### `getBackingMix()` / `setBackingMix(partial)`
 
