@@ -178,6 +178,9 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 	for (const approach of analysis.borrowedMajorApproaches) {
 		add(approach.key, 'major', approach.segmentIndices, 'Borrowed iiø–V resolves directly to the major tonic.');
 	}
+	for (const passage of analysis.backdoorDominants) {
+		add(passage.key, 'major', passage.segmentIndices, 'Backdoor dominant (♭VII7) resolves up a whole step to the major tonic.');
+	}
 	// Bridge the dominant and any held target before the incoming collection starts.
 	for (const transition of analysis.majorKeyTransitions) {
 		add(transition.to, 'major', transition.leadInIndices,

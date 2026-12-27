@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { tuneKeyCenters } from '$lib/tunes/key-centers';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import { PITCH_CLASSES } from '$lib/types/music';
+import { transposePitchClass } from '$lib/music/transposition';
 import { flattenTune } from '$lib/tunes/flatten';
 import { transposeTune } from '$lib/tunes/book-loader';
 import { analyzeHarmony } from '$lib/tunes/harmonic-analysis';
@@ -17,6 +18,67 @@ function chart(symbols: string[]) {
 const analyze = (tune: typeof allThings) => analyzeHarmony(flattenTune(tune), tune, { cyclic: false });
 const opening = ['Dm7', 'G7', 'Cmaj7', 'Fmaj7'];
 const closing = ['Dm7', 'G7', 'Cmaj7'];
+
+describe('backdoor dominant', () => {
+	it.each(PITCH_CLASSES)('keeps the local tonic in %s without extending major lick eligibility', key => {
+		const tune = { ...transposeTune(chart(['Cmaj7', 'Bb7', 'Cmaj7', 'Am7']), key), key: transposePitchClass(key, 5) };
+		const analysis = analyze(tune);
+		expect(analysis.backdoorDominants).toEqual([{ key, segmentIndices: [0, 1, 2], dominantIndices: [1] }]);
+		for (const regions of [analysis.compatibleMajorRegions, analysis.majorRegions]) {
+			expect(regions.filter(r => r.key === key).map(r => r.segmentIndices)).toEqual([[2, 3]]);
+		}
+		expect(analysis.reservedSegmentIndices).toEqual([]);
+		expect(tuneKeyCenters(tune, INSTRUMENTS.concert).markers.map(m => m.timeRange))
+			.toEqual([{ start: 0, end: 4 }]);
+	});
+	it('preserves a blues reservation when the dominant is also the tune’s own I7', () => {
+		const tune = { ...chart(['Cmaj7', 'Bb7', 'Cmaj7']), key: 'Bb' as const };
+		const analysis = analyze(tune);
+		expect(analysis.backdoorDominants).toMatchObject([{ key: 'C', dominantIndices: [1] }]);
+		expect(analysis.reservedSegmentIndices).toEqual([1]);
+		expect(analysis.progressions.some(p => p.type === 'blues' && p.localKey === 'Bb')).toBe(true);
+	});
+	it('keeps the V/IV arrival and switches back at the half-bar backdoor on tenor', () => {
+		const changes: [string, number, number][] = [
+			['Dbmaj7', 0, 2], ['B7', 2, 2], ['Dbmaj7', 4, 1], ['Db7', 5, 1],
+			['F#maj7', 6, 1], ['B7#11', 7, 1], ['Dbmaj7', 8, 2]
+		];
+		const harmony = changes.map(([symbol, start, duration]) =>
+			harmonicSegmentFromSymbol(symbol, [start, 2], [duration, 2])!);
+		const tune = sheet({ key: 'Db', sections: [section({ bars: 5, harmony })] });
+		for (const solo of [false, true]) {
+			const display = tuneKeyCenters(tune, INSTRUMENTS['tenor-sax'], { solo });
+			expect(display.markers.map(m => [m.keyCenter!.label, m.timeRange])).toEqual([
+				['Eb major', { start: 0, end: 2.5 }], ['Ab major', { start: 2.5, end: 3.5 }],
+				['Eb major', { start: 3.5, end: 5 }]
+			]);
+		}
+	});
+	it('follows split dominant and tonic runs in time order without requiring an opening I', () => {
+		const tune = chart(['Bb7', 'Bb9', 'C6', 'Cmaj7']);
+		tune.sections[0].harmony.reverse();
+		expect(analyze(tune).backdoorDominants).toEqual([
+			{ key: 'C', segmentIndices: [3, 2, 1, 0], dominantIndices: [3, 2] }
+		]);
+	});
+	it('requires a direct resolution within the section, including in a cyclic analysis', () => {
+		const tune = chart(['Bb7', 'Cmaj7']);
+		tune.sections[0].harmony[0].duration = [3, 4];
+		expect(analyze(tune).backdoorDominants).toEqual([]);
+		tune.sections = [...chart(['Bb7']).sections, ...chart(['Cmaj7']).sections];
+		expect(analyze(tune).backdoorDominants).toEqual([]);
+		const ending = chart(['Cmaj7', 'Bb7']);
+		expect(analyzeHarmony(flattenTune(ending), ending).backdoorDominants).toEqual([]);
+	});
+	it('rejects false dominants, unresolved changes, blues and minor arrivals', () => {
+		for (const chord of ['Bbmaj7', 'Bbm7', 'Bb7sus4', 'Bb/Ab', 'Bb7alt', 'B7']) {
+			expect(analyze(chart([chord, 'Cmaj7'])).backdoorDominants, chord).toEqual([]);
+		}
+		for (const target of ['C7', 'Cm7', 'Csus4', 'Ebmaj7']) {
+			expect(analyze(chart(['C7', 'Bb7', target])).backdoorDominants, target).toEqual([]);
+		}
+	});
+});
 
 describe('phrase continuity', () => {
 	it('joins chorus bars 14–20 of All the Things, up to the next modulation', () => {

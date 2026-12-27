@@ -1,5 +1,5 @@
 import { openTuneSettings } from './fixtures/tune-setup';
-import { threeLaneSheet } from '../helpers/tune-fixtures';
+import { section, seg, sheet, threeLaneSheet } from '../helpers/tune-fixtures';
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedTunes, seedStorage } from './fixtures/storage';
@@ -103,6 +103,22 @@ test('chord-only chart keeps G major through the secondary dominant and returnin
 	await page.getByRole('switch', { name: 'Lick Practice' }).click();
 	// Setup uses the engraved staff even when the tune has no melody.
 	await expect(page.locator('svg [data-key-center="G major"]').nth(1)).toBeVisible();
+});
+
+test('tenor keeps the backdoor in Eb and returns from Ab on beat three', async ({ page }) => {
+	await seedTunes(page, [sheet({ id: 'backdoor', key: 'Db', sections: [section({ bars: 5, harmony: [
+		seg('Db', 'maj7', [0, 1], [1, 1]), seg('B', '7', [1, 1], [1, 1]),
+		seg('Db', 'maj7', [2, 1], [1, 2]), seg('Db', '7', [5, 2], [1, 2]),
+		seg('F#', 'maj7', [3, 1], [1, 2]), seg('B', '7', [7, 2], [1, 2]),
+		seg('Db', 'maj7', [4, 1], [1, 1])
+	] })] })]);
+	await page.goto('/tunes/backdoor');
+	const chart = page.getByTestId('tune-chord-chart');
+	await expect(chart.locator('[data-bar="1"] [data-key-center="Eb major"]')).toBeVisible();
+	const split = chart.locator('[data-bar="3"] [data-key-center]');
+	await expect.poll(() => split.evaluateAll(rails => rails.map(rail => [
+		rail.getAttribute('data-key-center'), (rail as HTMLElement).style.left, (rail as HTMLElement).style.width
+	]))).toEqual([['Ab major', '0%', '50%'], ['Eb major', '50%', '50%']]);
 });
 
 test('freestyle keeps key centers without adding insertion windows', async ({ page }) => {

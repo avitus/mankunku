@@ -8,6 +8,8 @@ export interface ChordEvidence {
 	pitchClasses: PitchClass[];
 	/** A major-quality tonic candidate, not a dominant or suspended chord. */
 	majorTonic: boolean;
+	/** The chord itself supplies the dominant seventh core, before adding a slash bass. */
+	dominantSeventh: boolean;
 }
 
 const TRIADS: Record<ChordBaseQuality, readonly number[]> = {
@@ -78,6 +80,7 @@ export function chordEvidence(segment: HarmonicSegment): ChordEvidence | null {
 	return {
 		root: segment.chord.root,
 		pitchClasses: PITCH_CLASSES.filter((pitch) => pitches.has(pitch)),
-		majorTonic
+		majorTonic,
+		dominantSeventh: intervals.includes(4) && intervals.includes(7) && intervals.includes(10)
 	};
 }
