@@ -56,6 +56,13 @@ describe('grade display mappings', () => {
 });
 
 describe('getGradeCaption', () => {
+	it('keeps only attributed quotes in every rotation', () => {
+		for (const grade of GRADE_KEYS) {
+			expect(GRADE_CAPTIONS[grade].length).toBeGreaterThan(0);
+			for (const quote of GRADE_CAPTIONS[grade]) expect(quote).toMatch(/^“.+” — \S/);
+		}
+	});
+
 	it('draws from the pool of the grade asked for, across its whole range', () => {
 		const random = vi.spyOn(Math, 'random');
 		try {

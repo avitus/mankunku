@@ -13,8 +13,8 @@ import type { TuningSample } from '$lib/scoring/tuning';
 export const STEADY_TAKES = 3;
 /** Within this many cents a note is in tune. */
 export const IN_TUNE_CENTS = 5;
-/** A note this far from the player's centre is worth naming. */
-const STANDOUT_CENTS = 10;
+/** Upper edge of the silver fader band, in whole cents. */
+export const SLIGHTLY_OFF_CENTS = 10;
 
 export interface NoteTuning {
 	/** Concert MIDI the note was played at. */
@@ -77,54 +77,13 @@ export function summarizeTuning(samples: readonly TuningSample[]): TuningSummary
 	return { notes, centre };
 }
 
-/** What the player turns to move their whole tuning, by instrument id. */
-const OVERALL_FIX: Record<string, string> = {
-	'soprano-sax': 'a mouthpiece adjustment',
-	'alto-sax': 'a mouthpiece adjustment',
-	'tenor-sax': 'a mouthpiece adjustment',
-	trumpet: 'a tuning-slide adjustment',
-	trombone: 'a tuning-slide adjustment',
-	flute: 'a headjoint adjustment',
-	guitar: 'retuning the strings',
-	bass: 'retuning the strings',
-	violin: 'retuning the strings',
-	// Fixed-pitch instruments: an overall offset is the instrument, not the player.
-	piano: "the piano's tuning",
-	vibraphone: "the vibraphone's tuning"
-};
-
-/**
- * One to two lines of plain advice under the faders: the overall offset
- * first (one adjustment fixes every note), then the note that stands out
- * against it (a note problem). `name` gives a concert MIDI's written name.
- */
-export function tuningSummaryLines(
-	summary: TuningSummary,
-	instrumentId: string,
-	name: (midi: number) => string
-): string[] {
-	const { centre } = summary;
+/** Describe only the measured centre. The faders already show each note's offset. */
+export function tuningSummaryMessage(centre: number | null): string {
 	if (centre === null) {
-		return summary.notes.some(n => n.steady)
-			? ['A few more phrases will fill in the picture.']
-			: [`Each note needs ${STEADY_TAKES} clean takes before it shows a tendency.`];
+		return 'Your tuning centre needs three different notes with at least three clean readings each.';
 	}
-	const lines: string[] = [];
-	const cents = Math.round(Math.abs(centre));
-	// The faders colour ±IN_TUNE_CENTS as in tune; the words agree.
-	if (Math.abs(centre) > IN_TUNE_CENTS) {
-		const fix = OVERALL_FIX[instrumentId] ?? 'an overall tuning adjustment';
-		lines.push(`You're ${cents}¢ ${centre > 0 ? 'sharp' : 'flat'} overall. That's ${fix}, not a note problem.`);
-	} else {
-		lines.push(`Centred within ${Math.max(1, cents)}¢ of A = 440.`);
-	}
-	const steady = summary.notes.filter(n => n.steady);
-	const worst = steady.reduce((a, b) => (Math.abs(b.median - centre) > Math.abs(a.median - centre) ? b : a));
-	const off = worst.median - centre;
-	if (Math.abs(off) >= STANDOUT_CENTS) {
-		lines.push(`Against that, ${name(worst.midi)} sits ${Math.round(Math.abs(off))}¢ ${off > 0 ? 'high' : 'low'}.`);
-	} else if (Math.abs(off) <= IN_TUNE_CENTS) {
-		lines.push(`Every note sits within ${IN_TUNE_CENTS}¢ of the rest.`);
-	}
-	return lines;
+	const distance = Math.round(Math.abs(centre));
+	if (distance <= IN_TUNE_CENTS) return 'Your centre is in tune.';
+	const direction = centre > 0 ? 'sharp' : 'flat';
+	return distance <= SLIGHTLY_OFF_CENTS ? `You are slightly ${direction}.` : `You are ${direction}.`;
 }

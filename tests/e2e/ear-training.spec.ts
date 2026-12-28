@@ -246,3 +246,59 @@ test('ear-training: console fits phone and tablet in both themes', async ({ page
 		}
 	}
 });
+
+test('Ear Training aligns key, scale and clock baselines and leaves room for the transport', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await installAudioMock(page);
+	await stubCdnInstrumentSamples(page);
+	await page.goto('/ear-training', { waitUntil: 'networkidle' });
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
+	const panel = page.getByRole('region', { name: 'Call & response', exact: true });
+	await panel.getByRole('button', { name: 'Start practice' }).click();
+	await expect(page.getByRole('timer')).toBeVisible();
+	await expect(panel.locator('.studio-panel-number')).toHaveCount(0);
+	for (const width of [320, 390, 601, 768, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		const baselines = await page.locator('.tonality').evaluate(strip => {
+			// An empty inline block sits on the text baseline, including when the scale wraps.
+			function baseline(selector: string) {
+				const marker = document.createElement('span');
+				marker.style.cssText = 'display:inline-block;vertical-align:baseline;width:0;height:0';
+				strip.querySelector(selector)!.prepend(marker);
+				const y = marker.getBoundingClientRect().top;
+				marker.remove();
+				return y;
+			}
+			const labels = [baseline('.today-key .studio-label'), baseline('.scale .studio-label')];
+			const values = [baseline('.today-key strong'), baseline('.scale h2')];
+			const time = baseline('.session-time .studio-label');
+			const clock = baseline('[role="timer"]');
+			if (innerWidth > 600) {
+				labels.push(time);
+				values.push(clock);
+			}
+			return {
+				labels: Math.max(...labels) - Math.min(...labels),
+				values: Math.max(...values) - Math.min(...values),
+				clockAligned: innerWidth > 600 || (time > values[0] && Math.abs(clock - time) <= 1)
+			};
+		});
+		expect(baselines.labels, String(width)).toBeLessThanOrEqual(1);
+		expect(baselines.values, String(width)).toBeLessThanOrEqual(1);
+		expect(baselines.clockAligned, String(width)).toBe(true);
+		const geometry = await panel.evaluate(element => {
+			const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+			const title = box('h2');
+			const status = box('.status-strip');
+			return {
+				titleClear: title.right <= status.left || title.bottom <= status.top,
+				space: box('.transport-row').top - status.bottom,
+				fits: element.scrollWidth <= element.clientWidth && document.documentElement.scrollWidth <= innerWidth
+			};
+		});
+		expect(geometry.titleClear, String(width)).toBe(true);
+		expect(geometry.space, String(width)).toBeGreaterThanOrEqual(24);
+		expect(geometry.fits, String(width)).toBe(true);
+		await page.screenshot({ path: test.info().outputPath(`ear-clock-${width}.png`) });
+	}
+});

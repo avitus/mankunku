@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanTuningSamples, type TuningSample } from '$lib/scoring/tuning';
-import { STEADY_TAKES, summarizeTuning, tuningSummaryLines } from '$lib/scoring/tuning-summary';
+import { STEADY_TAKES, summarizeTuning, tuningSummaryMessage } from '$lib/scoring/tuning-summary';
 import type { DetectedNote } from '$lib/types/audio';
 import type { NoteResult } from '$lib/types/scoring';
 
@@ -17,10 +17,6 @@ function note(pitch: number, cents: number, overrides: Partial<DetectedNote> = {
 function takes(midi: number, cents: number[], count = cents.length): TuningSample[] {
 	return Array.from({ length: count }, (_, i) => ({ midi, cents: cents[i % cents.length] }));
 }
-
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-/** Written names for the tests: plain sharps, octave included. */
-const name = (midi: number) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 describe('clean tuning samples', () => {
 	it('keeps the octave each note was played in', () => {
@@ -84,51 +80,26 @@ describe('session tuning summary', () => {
 	});
 });
 
-describe('tuning summary lines', () => {
-	/** Steady notes at the given offsets: C4, D4, E4, F4, G4. */
-	const session = (...cents: number[]) =>
-		summarizeTuning(cents.flatMap((c, i) => takes([60, 62, 64, 65, 67][i], [c], 3)));
+describe('paused tuning message', () => {
+	it.each([1, 3, 10])('explains what is missing after %i readings of one note', count => {
+		const { centre } = summarizeTuning(takes(60, [12], count));
+		expect(tuningSummaryMessage(centre)).toBe(
+			'Your tuning centre needs three different notes with at least three clean readings each.'
+		);
+	});
 
 	it.each([
-		['tenor-sax', "You're 10¢ sharp overall. That's a mouthpiece adjustment, not a note problem."],
-		['trumpet', "You're 10¢ sharp overall. That's a tuning-slide adjustment, not a note problem."],
-		['trombone', "You're 10¢ sharp overall. That's a tuning-slide adjustment, not a note problem."],
-		['guitar', "You're 10¢ sharp overall. That's retuning the strings, not a note problem."],
-		['piano', "You're 10¢ sharp overall. That's the piano's tuning, not a note problem."],
-		['voice', "You're 10¢ sharp overall. That's an overall tuning adjustment, not a note problem."],
-		['concert', "You're 10¢ sharp overall. That's an overall tuning adjustment, not a note problem."]
-	])('names an overall offset as the %s player would fix it', (instrumentId, line) => {
-		expect(tuningSummaryLines(session(8, 10, 12), instrumentId, name)[0]).toBe(line);
+		[-10.5, 'You are flat.'], [-10, 'You are slightly flat.'], [-5.5, 'You are slightly flat.'],
+		[-5.4, 'Your centre is in tune.'], [0, 'Your centre is in tune.'], [5, 'Your centre is in tune.'],
+		[5.5, 'You are slightly sharp.'], [10, 'You are slightly sharp.'], [11, 'You are sharp.']
+	] as const)('matches the rounded fader band at %s cents', (offset, message) => {
+		expect(tuningSummaryMessage(offset)).toBe(message);
 	});
 
-	it('says flat for a flat centre', () => {
-		expect(tuningSummaryLines(session(-8, -10, -12), 'alto-sax', name)[0]).toMatch(/^You're 10¢ flat overall/);
-	});
-
-	it('names the note furthest from the centre', () => {
-		expect(tuningSummaryLines(session(8, 10, 12, -11), 'tenor-sax', name)).toEqual([
-			"You're 9¢ sharp overall. That's a mouthpiece adjustment, not a note problem.",
-			'Against that, F4 sits 20¢ low.'
+	it('describes the centre without claiming that every pitch is in tune', () => {
+		const { centre } = summarizeTuning([
+			...takes(60, [-20], 3), ...takes(62, [1], 3), ...takes(64, [22], 3)
 		]);
-	});
-
-	it('reports a centred, even scale', () => {
-		expect(tuningSummaryLines(session(1, -2, 3, 0), 'tenor-sax', name)).toEqual([
-			'Centred within 1¢ of A = 440.',
-			'Every note sits within 5¢ of the rest.'
-		]);
-	});
-
-	it('keeps a 5¢ centre in tune, the same zone the faders colour', () => {
-		expect(tuningSummaryLines(session(4, 5, 6), 'tenor-sax', name)[0]).toBe('Centred within 5¢ of A = 440.');
-	});
-
-	it('asks for more phrases while too few notes are steady', () => {
-		expect(tuningSummaryLines(summarizeTuning(takes(60, [12], 3)), 'tenor-sax', name)).toEqual([
-			'A few more phrases will fill in the picture.'
-		]);
-		expect(tuningSummaryLines(summarizeTuning(takes(60, [12], 1)), 'tenor-sax', name)).toEqual([
-			`Each note needs ${STEADY_TAKES} clean takes before it shows a tendency.`
-		]);
+		expect(tuningSummaryMessage(centre)).toBe('Your centre is in tune.');
 	});
 });

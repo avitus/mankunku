@@ -458,7 +458,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Daily Practice · Session | `460526012434894848` | `485874102788300800` |
 | Licks · Studio Library | `460234239577821184` | `460236188301803520` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
-| Ear Training · Studio Console | `459411700509200384` | `485873766660976640` |
+| Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
 | Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
 | Progress · Studio Desk | `460507092273475584` | `460509079647965184` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
@@ -603,6 +603,16 @@ and Play. Ear Training has no visible medal badge: its existing five accuracy
 colours are applied to the actual overall, pitch and rhythm percentages; the grade
 remains available to screen readers. The quote region is fixed in height, scrolls
 for long existing captions, and is empty during a live run.
+
+Ear Training uses two shared grid rows for **Today's key**, **Scale** and
+**Session time**. The labels align on one baseline and the values share a
+second baseline and type size. A wrapping scale keeps its first line aligned
+with the key. On phones the timer moves below both. Call & response reserves
+space between the status strip and transport, including while the instrument
+loads. Only the strip says **Loading**. Keep the level-up fireworks and honour
+reduced motion. The paused tuning message describes the measured centre using
+the same rounded bands as the faders. Only the personal reference needs an
+offset caption.
 
 `EarTrainingConsole` is a presentation component: the route retains the audio,
 recording, rescore, automatic progression and persistence lifecycle. `TuningFaders`

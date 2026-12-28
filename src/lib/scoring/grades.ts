@@ -42,14 +42,9 @@ export const GRADE_LABELS: Record<Grade, string> = {
 // GRADE_COLORS (grade → CSS color) lives in the UI layer at
 // `$lib/ui/score-colors` — the scoring layer stays free of UI/CSS concerns.
 
-/**
- * Liner-note captions shown below the grade label after each attempt — a mix
- * of Blue Note sleeve-style one-liners and classic quotes from the giants of
- * the genre. A random one is picked per attempt via {@link getGradeCaption}.
- */
+/** Attributed quotes for the pause area and progress detail, grouped by grade. */
 export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 	perfect: [
-		'Right in the pocket.',
 		'“Master your instrument, master the music, and then forget all that and just play.” — Charlie Parker',
 		'“What we play is life.” — Louis Armstrong',
 		'“There are two kinds of music — good music, and the other kind.” — Duke Ellington',
@@ -61,7 +56,6 @@ export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 		'“When you’re creating your own stuff, even the sky ain’t the limit.” — Miles Davis'
 	],
 	great: [
-		'Cookin’.',
 		'“It don’t mean a thing if it ain’t got that swing.” — Duke Ellington',
 		'“If you play a tune and a person don’t tap their feet, don’t play the tune.” — Count Basie',
 		'“Never play a thing the same way twice.” — Louis Armstrong',
@@ -74,7 +68,6 @@ export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 		'“I want to be considered a jazz poet blowing a long blues in an afternoon jam session on Sunday. I take 242 choruses; my ideas vary and sometimes roll from chorus to chorus or from halfway through a chorus to halfway into the next.” — Jack Kerouac, Mexico City Blues (242 Choruses), 1955'
 	],
 	good: [
-		'Swinging along.',
 		'“Sometimes you have to play a long time to be able to play like yourself.” — Miles Davis',
 		'“There is never any end. There are always new sounds to imagine.” — John Coltrane',
 		'“A problem is a chance for you to do your best.” — Duke Ellington',
@@ -86,7 +79,6 @@ export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 		'“If you don’t live it, it won’t come out of your horn.” — Charlie Parker'
 	],
 	fair: [
-		'A little off the changes.',
 		'“If you hit a wrong note, it’s the next note that makes it good or bad.” — Miles Davis',
 		'“Do not fear mistakes. There are none.” — Miles Davis',
 		'“In hindsight, the so-called mistakes have often forged new directions.” — Herbie Hancock',
@@ -94,11 +86,9 @@ export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 		'“What you don’t play can be more important than what you do.” — Thelonious Monk',
 		'“Anyone can make the simple complicated. Creativity is making the complicated simple.” — Charles Mingus',
 		'“You can play a shoestring if you’re sincere.” — John Coltrane',
-		'“I merely took the energy it takes to pout and wrote some blues.” — Duke Ellington',
-		'Find the thread. Pull.'
+		'“I merely took the energy it takes to pout and wrote some blues.” — Duke Ellington'
 	],
 	'try-again': [
-		'Take it again from the top.',
 		'“Just don’t give up trying to do what you really want to do.” — Ella Fitzgerald',
 		'“Musicians don’t retire; they stop when there’s no more music in them.” — Louis Armstrong',
 		'“It isn’t where you come from; it’s where you’re going that counts.” — Ella Fitzgerald',
@@ -106,8 +96,7 @@ export const GRADE_CAPTIONS: Record<Grade, readonly string[]> = {
 		'“One of the things I like about jazz is, I don’t know what’s going to happen next.” — Dave Brubeck',
 		'“I’m always thinking about creating. My future starts when I wake up.” — Miles Davis',
 		'“The memory of things gone is important to a jazz musician.” — Louis Armstrong',
-		'“I’ll play it first and tell you what it is later.” — Miles Davis',
-		'Rest. Count off. Here we go.'
+		'“I’ll play it first and tell you what it is later.” — Miles Davis'
 	]
 };
 

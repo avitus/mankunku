@@ -33,7 +33,6 @@
 	import { silenceLimitSeconds, startListeningTimer } from '$lib/audio/listening-timer';
 	import { quarterBeatsPerBar } from '$lib/tunes/meter';
 	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
-	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
 	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
@@ -91,9 +90,6 @@
 		selectEarTrainingLicks(allLicksRaw, scaleProfLevel, activeTonality.scaleType)
 	);
 	const scaleId = $derived(SCALE_TYPE_TO_SCALE_ID[activeTonality.scaleType]);
-	const scaleNoteCount = $derived(
-		getScale(scaleId)?.intervals.length ?? 7
-	);
 	let runShuffle = $state.raw<RunShuffle | null>(null);
 	let openerId: string | null = null;
 	let lastPlayedId: string | null = null;
@@ -1118,7 +1114,6 @@
 <EarTrainingConsole
 	{writtenKey}
 	scaleName={SCALE_TYPE_NAMES[activeTonality.scaleType]}
-	{scaleNoteCount}
 	elapsedMs={practiceElapsedMs}
 	{practising}
 	phase={session.isLoadingInstrument ? 'loading' : audioLoadFailed || session.engineState === 'error' ? 'error' : awaitingInput || session.isRecording ? 'play' : session.engineState === 'playing' ? 'listen' : practising ? 'next' : persistentScore ? 'paused' : 'ready'}
@@ -1142,7 +1137,6 @@
 				transpositionSemitones={instrument.transpositionSemitones}
 				displayKey={writtenKey}
 				{scaleId}
-				instrumentId={settings.instrumentId}
 				context="{instrument.name} · {writtenKey} {SCALE_TYPE_NAMES[activeTonality.scaleType]}"
 			/>
 		{/if}

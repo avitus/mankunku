@@ -16,7 +16,6 @@ function renderTenor(samples: TuningSample[], displayKey = 'D', studio = false) 
 			transpositionSemitones: 14,
 			displayKey,
 			scaleId: 'major.ionian',
-			instrumentId: 'tenor-sax',
 			context: 'Tenor sax · D Major',
 			studio
 		}
@@ -33,7 +32,10 @@ describe('tuning faders', () => {
 		expect(channelNotes(studio)).toEqual(channelNotes(renderTenor(samples)));
 		expect(studio).toContain('aria-label="D5: 22 cents sharp, Blue-green, 4 takes"');
 		expect(studio).toContain('aria-label="E5: 11 cents flat, Bronze, 3 takes"');
-		expect(studio).toContain('A = 440');
+		expect(studio.match(/A = 440 Hz/g)).toHaveLength(1);
+		expect(studio).not.toContain('Measured against');
+		expect(studio).not.toContain('studio-panel-number');
+		expect(studio).toContain('Your tuning centre needs three different notes');
 		expect(studio).toContain('Your centre');
 	});
 
@@ -89,8 +91,9 @@ describe('tuning faders', () => {
 		expect(body).not.toContain('measured from your centre');
 	});
 
-	it('ends with the advice lines', () => {
+	it('summarises the offset without repeating measurements or guessing a cause', () => {
 		const body = renderTenor([...takes(60, 10, 3), ...takes(62, 12, 3), ...takes(64, 8, 3)]);
-		expect(body).toContain("You're 10¢ sharp overall. That's a mouthpiece adjustment, not a note problem.");
+		expect(body).toContain('You are slightly sharp.');
+		expect(body).not.toContain('mouthpiece');
 	});
 });

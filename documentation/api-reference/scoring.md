@@ -247,7 +247,7 @@ Display labels: `'Perfect'`, `'Great'`, `'Good'`, `'Fair'`, `'Try Again'`.
 
 ### `GRADE_CAPTIONS: Record<Grade, readonly string[]>` / `getGradeCaption(grade): string`
 
-Liner-note captions shown under the grade label after an attempt — Blue Note sleeve-style one-liners and quotes from the giants, one pool per grade. `getGradeCaption` picks one at random from the grade's pool.
+Each grade has a pool of attributed jazz quotes. `getGradeCaption` selects one at random. Ear Training refreshes the selection on the first scored attempt and every ten attempts thereafter, and only displays it during a pause.
 
 Grade-to-color mapping lives in the UI layer, not here — `scoring/grades.ts` stays free of UI/CSS concerns.
 
