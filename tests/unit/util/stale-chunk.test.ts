@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { beforePracticeReload, registerPracticePage, trackPracticeSave } from '$lib/ui/practice-reload';
 import {
 	isStaleChunkErrorMessage,
 	isRecoverableNavErrorMessage,
@@ -6,6 +7,7 @@ import {
 	shouldDropStaleChunkReport,
 	navRecoveryAction,
 	resolveNavRecovery,
+	setPendingNavTarget,
 	shouldAttemptNavRecovery,
 	clearNavRecoveryLatch,
 	shouldHardReloadOnNavigation,
@@ -222,6 +224,85 @@ describe('navRecoveryAction (dispatch order: beforeSend then handler)', () => {
 describe('resolveNavRecovery (probe-gated recovery)', () => {
 	const TARGET = 'https://mankunkujazz.com/progress';
 	const CURRENT = 'https://mankunkujazz.com/settings';
+
+	it('waits for the score and its local recording before replacing the document', async (): Promise<void> => {
+		const store = makeStore();
+		const score = Promise.withResolvers<void>();
+		const save = Promise.withResolvers<void>();
+		const entered = Promise.withResolvers<void>();
+		const unregister = registerPracticePage(() => {
+			entered.resolve();
+			return score.promise;
+		});
+		try {
+			const recover = resolveNavRecovery(URL_A, store, TARGET, CURRENT, async () => true, beforePracticeReload);
+			await entered.promise;
+			trackPracticeSave(save.promise);
+			score.resolve();
+			const waiting = Symbol();
+			expect(await Promise.race([recover, new Promise(resolve => setTimeout(() => resolve(waiting), 0))])).toBe(waiting);
+			save.resolve();
+			expect(await recover).toEqual({ kind: 'navigate', href: TARGET });
+		} finally {
+			score.resolve();
+			save.resolve();
+			unregister();
+		}
+	});
+
+	it('abandons recovery when the destination changes while saving', async (): Promise<void> => {
+		const store = makeStore();
+		setPendingNavTarget(TARGET);
+		try {
+			const action = await resolveNavRecovery(URL_A, store, TARGET, CURRENT, async () => true, async () => {
+				setPendingNavTarget(CURRENT);
+			});
+			expect(action).toEqual({ kind: 'none' });
+			expect(store.data[STALE_CHUNK_RELOAD_KEY]).toBeUndefined();
+		} finally {
+			setPendingNavTarget(null);
+		}
+	});
+
+	it('waits for another pass closed during the preceding save', async (): Promise<void> => {
+		const save = Promise.withResolvers<void>();
+		const next = Promise.withResolvers<void>();
+		const checked = Promise.withResolvers<void>();
+		let pending: Promise<void> | undefined;
+		const unregister = registerPracticePage(() => {
+			if (pending) checked.resolve();
+			return pending;
+		});
+		try {
+			trackPracticeSave(save.promise);
+			const reload = beforePracticeReload();
+			await Promise.resolve();
+			pending = next.promise;
+			save.resolve();
+			await checked.promise;
+			next.resolve();
+			await reload;
+		} finally {
+			save.resolve();
+			next.resolve();
+			unregister();
+		}
+	});
+
+	it('bounds the wait if the recorder never finishes', async (): Promise<void> => {
+		vi.useFakeTimers();
+		const save = Promise.withResolvers<void>();
+		try {
+			trackPracticeSave(save.promise);
+			const reload = beforePracticeReload();
+			await vi.advanceTimersByTimeAsync(4000);
+			await reload;
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			save.resolve();
+			vi.useRealTimers();
+		}
+	});
 
 	it('returns the recovery action and keeps the latch when the server is reachable', async () => {
 		const store = makeStore();

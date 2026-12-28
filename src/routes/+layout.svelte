@@ -3,7 +3,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page, updated } from '$app/state';
-	import { pendingScoreHandoff } from '$lib/ui/score-handoff';
+	import { beforePracticeReload } from '$lib/ui/practice-reload';
 	import { isOnboardingRoute } from '$lib/state/onboarding-routes';
 	import { setMixerLevels } from '$lib/audio/mixer';
 	import { settings, applyTheme } from '$lib/state/settings.svelte';
@@ -16,6 +16,7 @@
 	import {
 		shouldHardReloadOnNavigation,
 		setPendingNavTarget,
+		navigationRevision,
 		clearNavRecoveryLatch
 	} from '$lib/util/stale-chunk';
 	import { accountLabel } from '$lib/ui/user-name';
@@ -99,9 +100,7 @@
 	// full-page load; without it the SvelteKit nav keeps running and races the
 	// document load (SvelteKit's own native_navigation() stalls the router the
 	// same way).
-	let navigationId = 0;
 	beforeNavigate((nav) => {
-		const request = ++navigationId;
 		// Record the in-flight target so handleNavErrorRecovery (hooks.client.ts)
 		// can distinguish a failed NAVIGATION (recover toward this URL) from a
 		// failed hover/touch PRELOAD (do nothing).
@@ -109,13 +108,12 @@
 		if (shouldHardReloadOnNavigation(nav, updated.current) && nav.to) {
 			nav.cancel();
 			const target = nav.to.url.href;
+			const request = navigationRevision();
 			// A second navigation supersedes this target during the wait.
 			const reload = (): void => {
-				if (request === navigationId) location.href = target;
+				if (request === navigationRevision()) location.href = target;
 			};
-			const handoff = pendingScoreHandoff();
-			if (handoff) void handoff.then(reload, reload);
-			else reload();
+			void beforePracticeReload().then(reload, reload);
 		}
 	});
 

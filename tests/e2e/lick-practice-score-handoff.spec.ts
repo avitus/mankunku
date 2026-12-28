@@ -8,7 +8,7 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 for (const action of ['Pause', 'End Session', 'leave', 'deploy'] as const) {
 	test(`Daily retains the closed pass on ${action} while its verdict is pending`, async ({ page }: { page: Page }): Promise<void> => {
 		requireRealtimeAudio(page);
-		await holdBoundary(page, action === 'deploy' ? 'leave' : action);
+		await holdBoundary(page, action);
 		await seedUserLicks(page);
 		await seedStorage(page, {
 			'user-lick-tags': { 'e2e-user-lick-bebop': ['practice', 'prog:ii-V-I-major'] },
@@ -36,6 +36,26 @@ for (const action of ['Pause', 'End Session', 'leave', 'deploy'] as const) {
 		if (action === 'deploy') {
 			expect(reloaded).toBe(true);
 			await page.waitForLoadState('domcontentloaded');
+			// Read the new document's store immediately. The previous page
+			// cannot finish a delayed recording write after the reload.
+			const saved = await page.evaluate(() => new Promise<boolean>((resolve, reject) => {
+				const open = indexedDB.open('mankunku-audio:anon');
+				open.onerror = (): void => reject(open.error);
+				open.onsuccess = (): void => {
+					const db = open.result;
+					try {
+						const read = db.transaction('recordings').objectStore('recordings').getAll();
+						read.onerror = (): void => reject(read.error);
+						read.onsuccess = (): void => resolve(read.result.length === 1 &&
+							read.result[0].metadata?.source === 'lick-practice' && read.result[0].bytes?.byteLength > 0);
+					} catch (error) {
+						reject(error);
+					} finally {
+						db.close();
+					}
+				};
+			}));
+			expect(saved).toBe(true);
 		}
 		expect(await page.evaluate(() => sessionStorage.protectedScore)).toBe('true');
 		expect(await page.evaluate(() => sessionStorage.duringWait)).toBe('1');

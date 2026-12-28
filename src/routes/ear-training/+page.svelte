@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
+	import { trackPracticeSave } from '$lib/ui/practice-reload';
 	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
@@ -1060,6 +1061,7 @@
 					if (sessionId) updateSessionScore(sessionId, score, supabase);
 				}
 			});
+			trackPracticeSave(finished);
 			finishing.add(finished);
 			void finished.finally(() => finishing.delete(finished));
 		} else if (session.lastScore) {

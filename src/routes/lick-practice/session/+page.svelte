@@ -7,6 +7,7 @@
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { goto } from '$app/navigation';
+	import { trackPracticeSave } from '$lib/ui/practice-reload';
 	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
@@ -1619,7 +1620,7 @@
 						liveReadings: rebased
 					})
 				: undefined;
-			void recording
+			const saved = recording
 				.then(async audio => {
 					if (!audio || audio.blob.size === 0) return;
 					const { blob, scoringBlob } = audio;
@@ -1647,6 +1648,7 @@
 					if (userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
 				})
 				.catch((err) => console.warn('lick-practice recording save failed', err));
+			trackPracticeSave(saved);
 		}
 
 		// A rehearsal pass leaves the key where it is: the next window is the

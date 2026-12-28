@@ -153,13 +153,18 @@ export async function resolveNavRecovery(
 	store: KeyValueStore,
 	targetHref: string | null | undefined,
 	currentHref: string,
-	probe: (href: string) => Promise<boolean>
+	probe: (href: string) => Promise<boolean>,
+	beforeReload?: () => Promise<void>
 ): Promise<NavRecovery> {
 	const action = navRecoveryAction(msg, store, targetHref);
 	if (action.kind === 'none') return action;
 	const dest = action.kind === 'navigate' ? action.href : currentHref;
-	if (!(await probe(dest))) {
-		clearNavRecoveryLatch(store);
+	const revision = navigationRevision();
+	const reachable = await probe(dest);
+	if (reachable && revision === navigationRevision()) await beforeReload?.();
+	if (!reachable || revision !== navigationRevision()) {
+		// An abandoned probe must not clear another recovery's latch.
+		if (store.getItem(STALE_CHUNK_RELOAD_KEY) === staleChunkKey(msg)) clearNavRecoveryLatch(store);
 		return { kind: 'none' };
 	}
 	return action;
@@ -218,9 +223,16 @@ export function shouldAttemptNavRecovery(
 // `shouldAttemptNavRecovery` can tell them apart.
 
 let pendingNavHref: string | null = null;
+let navigationId = 0;
+
+/** Distinguish repeated requests for the same destination during a wait. */
+export function navigationRevision(): number {
+	return navigationId;
+}
 
 /** Root layout `beforeNavigate`: record the in-flight target (null to clear). */
 export function setPendingNavTarget(href: string | null): void {
+	navigationId++;
 	pendingNavHref = href;
 }
 

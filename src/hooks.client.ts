@@ -15,6 +15,7 @@ import { SENTRY_COMMON_OPTIONS } from '$lib/util/sentry-options';
 import { SENTRY_DSN } from '$lib/util/sentry-dsn';
 import { withRouteDataRetry } from '$lib/util/route-data-fetch';
 import { createLeaveWatch, watchForLeaving, type NavigationSource } from '$lib/util/document-leaving';
+import { beforePracticeReload } from '$lib/ui/practice-reload';
 import { serverReachable } from '$lib/util/server-reachable';
 import { documentSettled } from '$lib/util/document-settled';
 import { readAuthVerdict } from '$lib/persistence/auth-verdict';
@@ -222,7 +223,8 @@ const handleNavErrorRecovery: HandleClientError = async ({ error, event }) => {
     sessionStorage,
     gate.targetHref,
     location.href,
-    serverReachable
+    serverReachable,
+    beforePracticeReload
   );
   if (action.kind === 'navigate') {
     location.href = action.href;

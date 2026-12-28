@@ -4,17 +4,36 @@ import { installAudioMock, stubCdnInstrumentSamples } from './audio';
 import { seedOnboardedAnonymous } from './storage';
 
 /** Hold a boundary longer than Tone's lookahead, inside the monitor deadline. */
-export async function holdBoundary(page: Page, mode: 'settings' | 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
+export async function holdBoundary(page: Page, mode: 'deploy' | 'settings' | 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
 	test.setTimeout(65000);
 	if (mode !== 'settings') await seedOnboardedAnonymous(page);
-	await installAudioMock(page, { pulsedMicrophone: true });
+	await installAudioMock(page, {
+		pulsedMicrophone: true,
+		fixturePath: mode === 'deploy' ? '2026-07-08-four-to-five.wav' : undefined
+	});
 	await stubCdnInstrumentSamples(page);
 	await page.addInitScript((scenario: string): void => {
 		let installed = false;
+		let sample = 123456;
 		const send = Worker.prototype.postMessage;
 		Worker.prototype.postMessage = function(message: unknown, options?: StructuredSerializeOptions | Transferable[]): void {
 			const block = message as { mic?: unknown; output?: unknown } | null;
-			if (!installed && block?.mic instanceof Float32Array && block.output instanceof Float32Array) {
+			// Supply a known unity-rate loopback to the monitor only. The
+			// unrelated pulsed oscillator used for pitch can match a shifted
+			// backing harmonic by chance. Keep the real worker and its queue.
+			const mic = block?.mic;
+			const output = block?.output;
+			const rateBlock = mic instanceof Float32Array && output instanceof Float32Array;
+			if (rateBlock) {
+				// Use the non-repeating reference from capture-rate.test.ts.
+				// A repeated click alone can match several rates and delays.
+				for (let i = 0; i < output.length; i++) {
+					sample = (Math.imul(sample, 1664525) + 1013904223) | 0;
+					output[i] = sample * 1e-10;
+				}
+				mic.set(output);
+			}
+			if (!installed && rateBlock) {
 				installed = true;
 				const deliver = this.onmessage!.bind(this);
 				this.onmessage = event => {
@@ -36,13 +55,33 @@ export async function holdBoundary(page: Page, mode: 'settings' | 'leave' | 'pas
 						const buttons = Array.from(document.querySelectorAll('button'));
 						buttons.find(button => button.textContent?.trim() === scenario)!.click();
 					}
-					if (scenario === 'leave') document.querySelector<HTMLAnchorElement>('a[href="/progress"]')!.click();
-					setTimeout(() => {
+					if (scenario === 'leave' || scenario === 'deploy') document.querySelector<HTMLAnchorElement>('a[href="/progress"]')!.click();
+					const acknowledge = (): void => {
 						sessionStorage.duringWait = sessionStorage.recorderStarts ?? '0';
 						if (scenario === 'settings') sessionStorage.scaleAtVerdict = document.querySelector('.scale h2')?.textContent?.trim();
 						this.onmessage = deliver;
 						queued.forEach(row => deliver(row));
-					}, 450);
+					};
+					if (scenario !== 'settings') {
+						setTimeout(acknowledge, 450);
+						return;
+					}
+					// Release the stub directly at close. Observe the actual render,
+					// leaving headroom inside the monitor's 750 ms deadline.
+					const scale = document.querySelector('.scale h2')!;
+					const observer = new MutationObserver(() => {
+						if (scale.textContent?.trim() !== 'Major') return;
+						observer.disconnect();
+						clearTimeout(deadline);
+						acknowledge();
+					});
+					observer.observe(scale, { childList: true, characterData: true, subtree: true });
+					const deadline = setTimeout(() => {
+						observer.disconnect();
+						sessionStorage.scaleAtVerdict = 'Cloud settings did not render in time';
+						sessionStorage.duringWait = 'timeout';
+					}, 650);
+					void (window as typeof window & { releaseCloudSettings(): Promise<void> }).releaseCloudSettings();
 				};
 			}
 			Reflect.apply(send, this, [message, options]);
