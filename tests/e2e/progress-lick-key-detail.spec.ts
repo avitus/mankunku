@@ -105,10 +105,11 @@ test('lick-practice key chips refresh the score and both note columns', async ({
 		const extras = detail.getByRole('region', { name: 'Extra detections' });
 		if (first) await expect(extras).toHaveCount(0);
 		else {
-			await expect(extras).toContainText('1 counted · 1 ignored');
+			await expect(extras.getByText('Counted (1)')).toBeVisible();
+			await expect(extras.getByText('Ignored (1)')).toBeVisible();
 			await expect(extras.getByText('1.12s')).toBeVisible();
 			await expect(extras.getByText('2.25s')).toBeHidden();
-			await extras.getByText('Ignored detections (1)').click();
+			await extras.getByText('Ignored (1)').click();
 			await expect(extras.getByText('2.25s')).toBeVisible();
 		}
 		await expect(detail.locator('span.font-mono').filter({ hasText: /^[A-G][#b]?\d$/ }))

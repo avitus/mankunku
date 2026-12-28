@@ -198,7 +198,7 @@ test.describe('lick-practice session flow', () => {
 		await expect(reveal).toBeVisible();
 
 		// Endless by design: still running, no report, no round card.
-		await expect(page.getByRole('heading', { name: /session report/i })).not.toBeVisible();
+		await expect(page.getByRole('heading', { name: /session notes/i })).not.toBeVisible();
 		await expect(page.getByText(/keep going/i)).not.toBeVisible();
 		await expect(page.getByRole('button', { name: /end session/i })).toBeVisible();
 	});

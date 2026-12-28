@@ -245,6 +245,12 @@ test.describe('tricks', () => {
 		await expect(signedInPage.getByText(/Single chromatic approach — major/).first()).toBeVisible({
 			timeout: 20_000
 		});
+		await signedInPage.getByRole('button', { name: 'End Session', exact: true }).click();
+		await expect(signedInPage.getByRole('heading', { name: 'Session notes', exact: true })).toBeVisible();
+		await expect(signedInPage.getByText('Session notes', { exact: true })).toHaveCount(1);
+		await expect(signedInPage.getByText('No attempts recorded this session.')).toBeVisible();
+		await expect(signedInPage.getByText(/Start a new session to record|Session Report/)).toHaveCount(0);
+		await expect(signedInPage.getByRole('button', { name: 'New Session' })).toBeEnabled();
 	});
 
 	for (const [bed, label] of [

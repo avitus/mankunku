@@ -59,7 +59,7 @@ test.describe('lick-practice focus drill at the target', () => {
 		await startBtn.click();
 
 		// The silent Daily take earns the report's focus drill on C.
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 150_000 });
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 150_000 });
 		await page.getByRole('button', { name: /start deep practice/i }).click();
 		await expect(page.getByTestId('focus-ramp')).toContainText(
 			`${TARGET_TEMPO} → ${TARGET_TEMPO} BPM`,
@@ -132,6 +132,6 @@ test.describe('lick-practice focus drill at the target', () => {
 		await page.screenshot({ path: test.info().outputPath('recommended-deep-flush-frame.png') });
 
 		await page.getByRole('button', { name: /end session/i }).click();
-		await expect(page.getByText('Session Report', { exact: true })).toBeVisible();
+		await expect(page.getByText('Session notes', { exact: true })).toBeVisible();
 	});
 });

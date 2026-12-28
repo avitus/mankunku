@@ -84,7 +84,7 @@ test('Daily pauses on the second key, preserves the rehearsal pass and finishes 
 	expect(await page.evaluate(() => (window as unknown as { __resumedPasses: string[] }).__resumedPasses))
 		.toEqual(['2', '3']);
 	await expect(clock).not.toHaveText(frozen);
-	await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 20_000 });
 	expect(await sessions(page)).toEqual([{ id: log[0].id, attempts: 2 }]);
 	expect(await tracks(page)).toEqual(['ended', 'ended']);
 });
@@ -116,7 +116,19 @@ test('Deep retries an interrupted take after mic refusal and can end while pause
 	await expect(resume).toBeVisible();
 	await page.screenshot({ path: test.info().outputPath('deep-paused.png'), fullPage: true });
 	await page.getByRole('button', { name: 'End Session' }).click();
-	await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible();
+	const summary = page.locator('.deep-summary');
+	await expect(page.getByText('Deep Practice', { exact: true })).toHaveCount(1);
+	await expect(summary).toContainText('Saved tempo for Daily Practice ·');
+	await expect(summary).not.toContainText(/Deep Practice|ramps from there/);
+	const map = page.getByRole('region', { name: 'Scores by lick and key' });
+	await expect(map.getByRole('button', { name: /this session.*rolling score/ })).toHaveCount(1);
+	for (const width of [375, 320]) {
+		await page.setViewportSize({ width, height: 812 });
+		await expect.poll(() => map.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await page.screenshot({ path: test.info().outputPath(`deep-notes-${width}.png`), fullPage: true });
+	}
 	expect(await sessions(page)).toEqual([{ id: expect.any(String), attempts: 1 }]);
 	expect(await tracks(page)).toEqual(['ended', 'ended']);
 });

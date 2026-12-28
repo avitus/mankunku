@@ -2023,9 +2023,7 @@
 		<div class="rounded-lg bg-[var(--color-bg-secondary)] p-4 space-y-3">
 			<div class="flex items-center justify-between">
 				<div>
-					<div class="smallcaps text-[var(--color-brass)]">
-						{lickPractice.plan[0]?.kind === 'trick' ? 'Trick Drill' : 'Deep Practice'}
-					</div>
+					{#if isTrick}<div class="smallcaps text-[var(--color-brass)]">Trick Drill</div>{/if}
 					<div class="text-base font-medium">
 						{#if isTrick}
 							{sl.lickName}
@@ -2067,11 +2065,8 @@
 				<p class="text-xs text-[var(--color-text-secondary)]">
 					{#if sessionReport.ramp}
 						{rampSummaryText(sessionReport.ramp, sl.tempo)}
-					{:else}
-						Deep practice starts just under your saved tempo and ramps from there.
 					{/if}
-					{sl.lickName} stays saved at <span class="tabular-nums">{savedTempo}</span> BPM
-					for daily practice.
+					<span class="block">Saved tempo for Daily Practice · <span class="tabular-nums">{savedTempo}</span> BPM</span>
 				</p>
 			{/if}
 			{#if sessionReport.keysMasteredByRound && sessionReport.licks.length > 0}
@@ -2110,11 +2105,15 @@
 		{:else}
 		<!-- Session report -->
 		<div class="text-center">
-			<div class="smallcaps text-[var(--color-brass)]">Session notes</div>
-			<h1 class="font-display text-3xl font-bold text-[var(--color-accent)]">Session Report</h1>
+			<h1 class="font-display text-3xl font-bold text-[var(--color-accent)]">Session notes</h1>
 			<div class="jazz-rule mx-auto mt-2 max-w-[160px]"></div>
 		</div>
 
+		{#if sessionReport.totalAttempts === 0}
+			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center text-[var(--color-text-secondary)]">
+				No attempts recorded this session.
+			</div>
+		{:else}
 		<!-- Summary stats -->
 		<div class="grid grid-cols-3 gap-3">
 			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-4 text-center">
@@ -2222,17 +2221,7 @@
 			</div>
 		{/each}
 
-		{#if sessionReport.licks.length === 0}
-			<div
-				class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center text-[var(--color-text-secondary)]"
-			>
-				No attempts recorded this session.
-				{#if isDailyPractice()}<p class="mt-2 text-sm">Start a new session to record your first take.</p>{/if}
-			</div>
-		{/if}
-
-		<!-- One recommendation, grounded in recent practice and startable in a
-		     tap. Null only when the session recorded nothing at all. -->
+		<!-- Trick drills can trigger the rest advice but never a lick recommendation. -->
 		{@const nextStep = getNextStep(sessionReport, lickPracticeSessionLogId, completedRecommendationContext)}
 		{#if nextStep}
 			<NextStepCard step={nextStep} onstart={handleStartNextStep} />
@@ -2270,6 +2259,8 @@
 					{/each}
 				</div>
 			</details>
+		{/if}
+
 		{/if}
 
 		<div class="flex gap-3">

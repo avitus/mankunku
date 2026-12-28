@@ -406,7 +406,8 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 	const diagnostics = page.getByRole('region', { name: 'Saved timing diagnostics' });
 	await expect(page.getByText(/Active at start · Off at end/)).toBeVisible();
 	const extras = diagnostics.getByRole('region', { name: 'Extra detections' });
-	await expect(extras).toContainText('1 counted · 0 ignored');
+	await expect(extras.getByText('Counted (1)')).toBeVisible();
+	await expect(extras.locator('summary')).toHaveCount(0);
 	// The tenor's written pitch throughout, a major ninth over the stored notes.
 	await expect(extras.getByText('B4')).toBeVisible();
 	await expect(diagnostics.getByText('D5', { exact: true })).toHaveCount(8);

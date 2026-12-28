@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import SessionKeyMap from '$lib/components/lick-practice/SessionKeyMap.svelte';
+import LickBreatherCard from '$lib/components/lick-practice/LickBreatherCard.svelte';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import { PITCH_CLASSES, type PitchClass } from '$lib/types/music';
 import type { LickReport, SessionReport, LickPracticeProgress } from '$lib/types/lick-practice';
@@ -15,6 +16,14 @@ function html(licks: LickReport[], progress: LickPracticeProgress = {}, steps: N
 	const report: SessionReport = { licks, totalAttempts: licks.reduce((n, l) => n + l.keys.length, 0), totalPassed: 0, overallAverage: .8, elapsedMinutes: 12 };
 	return render(SessionKeyMap, { props: { report, progress, plan: [], instrument: INSTRUMENTS['tenor-sax'], steps, onstart() {}, ondone() {}, onreset() {} } }).body;
 }
+
+it.each([.3, .96])('keeps the end-of-set encouragement beside a score of %s', scorePct => {
+	const { body } = render(LickBreatherCard, { props: {
+		lickName: 'Last line', scorePct, next: { kind: 'done' }
+	} });
+	expect(body).toContain(`${Math.round(scorePct * 100)}%`);
+	expect(body).toContain('the set — nice work!');
+});
 
 describe('session key map rendering', () => {
 	it.each([
@@ -42,19 +51,38 @@ describe('session key map rendering', () => {
 			action: { kind: 'deep', lickId, focusKey: 'C', label: 'Start deep practice' }
 		}));
 		const markup = html([lick('first', ['C'])], {}, steps);
-		expect(markup).toContain('Go deeper');
-		expect(markup).toContain('Start here');
-		expect(markup).toContain('Another direction');
+		expect(markup).toContain('Suggested drills');
+		expect(markup.match(/Recommended/g)).toHaveLength(1);
+		expect(markup).not.toMatch(/Start here|Another direction|Choose your next focus|Start on this key/);
+		expect(markup).toContain('80% typical');
+		expect(markup).toContain('Below 90% in 2 of 2 recent sessions.');
 		expect(markup).toContain('aria-label="Start deep practice: D on first"');
 		expect(markup).toContain('aria-label="Start deep practice: D on second"');
 	});
 
-	it.each(['rest', 'done'] as const)('keeps the %s closing message visible without drill cards', kind => {
-		const markup = html([lick('line', ['C'])], {}, [{ kind, headline: 'Finish for today', reason: 'Come back tomorrow', action: null }]);
-		expect(markup).toContain('Finish for today');
-		expect(markup).toContain('Come back tomorrow');
-		expect(markup).not.toContain('Go deeper');
+	it('preserves rest advice without showing drill cards', () => {
+		const markup = html([lick('line', ['C'])], {}, [{
+			kind: 'rest', headline: 'Call it for today.', reason: 'Another round now just rehearses the mistakes.', action: null
+		}]);
+		expect(markup).toContain('Call it for today.');
+		expect(markup).toContain('Another round now just rehearses the mistakes.');
+		expect(markup).not.toContain('Suggested drills');
 		expect(markup).not.toContain('Start deep practice:');
+	});
+
+	it('keeps scores and exits without a closing assessment when there is no target', () => {
+		const markup = html([lick('line', ['C'])]);
+		expect(markup).toContain('Session notes');
+		expect(markup).toContain('80% this session');
+		expect(markup).toContain('New Session');
+		expect(markup).not.toMatch(/Suggested drills|class="closing|Session Report/);
+	});
+
+	it('keeps an empty session free of score help and duplicate instructions', () => {
+		const markup = html([]);
+		expect(markup).toContain('No attempts recorded this session.');
+		expect(markup).toContain('New Session');
+		expect(markup).not.toMatch(/Start a new session|Suggested drills|<details|class="closing/);
 	});
 
 	it('keeps all twelve keys in the table and reads historical scores by concert key', () => {

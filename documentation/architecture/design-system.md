@@ -195,11 +195,18 @@ colors. The report's bar follows this session's tier; its history marker is
 neutral. Exact percentages remain visible and grade labels are available.
 
 The approved MagicPath Key Map is component `471114028945670144`, revision
-`488168018661232640`. Studio Standard 1.12 is component `460231915702722560`,
+`488172450480267264`. Studio Standard 1.12 is component `460231915702722560`,
 revision `485881477247152128`. Keep all 12 keys readable with horizontal
 scrolling on small screens and a sticky lick-name column. Canvas sample
 scores are examples only; the application retains real session results,
 written-key transposition, historical scores and Deep Practice actions.
+
+Use **Session notes** for lick and trick sessions. Show the mode once. Group
+eligible targets under **Suggested drills**, label the first **Recommended**
+and keep the score history with each action. Omit that section when there are
+no targets. The low-score rest advice remains separate. In both the session
+and Progress views, group extra detections by scoring status with one count per
+group. Keep ignored pitches and timestamps available on expansion.
 
 ### Tune chorus report
 
@@ -455,13 +462,13 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Admin · Recent session review | `477252100817035264` | `488163387738558464` |
 | Home · Studio Desk | `460227723458142208` | `488163008313442304` |
 | Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
-| Daily Practice · Session | `460526012434894848` | `485874102788300800` |
+| Daily Practice · Session | `460526012434894848` | `488172053208371200` |
 | Licks · Studio Library | `460234239577821184` | `460236188301803520` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
 | Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
 | Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
 | Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
-| Progress · Studio Desk | `460507092273475584` | `460509079647965184` |
+| Progress · Studio Desk | `460507092273475584` | `488170763254374400` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
@@ -688,7 +695,7 @@ chart fill that frame without a Daily-only sizing rule. Verify both entry paths,
 chord and notation rows, and desktop/tablet/phone widths.
 
 Daily Practice (`/lick-practice/session`) uses MagicPath component `460526012434894848`,
-revision `485874102788300800`. Studio Standard `460231915702722560`, revision
+revision `488172053208371200`. Studio Standard `460231915702722560`, revision
 `485881477247152128`. The canvas sample data and preview controls are not shipped.
 
 Daily pairs terracotta Listen with brass Play;
