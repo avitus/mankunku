@@ -10,7 +10,8 @@ import { SCALE_UNLOCK_ORDER } from '$lib/tonality/tonality';
 import { PITCH_CLASSES, type Phrase } from '$lib/types/music';
 
 const arpeggio = getBaseLickFromId('cmb-sp-1357-arp_rp-4-dotted')!;
-const scheduled = (phrase: Phrase) => phraseToEvents(phrase, 100, 0.64, 192, {}, () => 0.5);
+/** Use a fixed humanization input so two playback schedules can be compared. */
+const scheduled = (phrase: Phrase): ReturnType<typeof phraseToEvents> => phraseToEvents(phrase, 100, 0.64, 192, {}, () => 0.5);
 
 describe('generated ear-training prompt names', () => {
 	it('reproduces the Mixolydian target of the Dec 28 tenor take, changing only its name', () => {

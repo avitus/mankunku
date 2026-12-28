@@ -46,12 +46,12 @@ export async function stabilizeMicrophone(
 	onWaiting?.();
 	return new Promise<number>((resolve, reject) => {
 		/** Release the poll even if Stop wins while the clock is frozen. */
-		function cleanup() {
+		function cleanup(): void {
 			clearInterval(timer);
 			signal?.removeEventListener('abort', abort);
 		}
 		/** Propagate Stop to the stream owner for track cleanup. */
-		function abort() {
+		function abort(): void {
 			cleanup();
 			reject(signal?.reason);
 		}

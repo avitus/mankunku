@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { installAudioMock } from './fixtures/audio';
-import { createStubCloud, installStubCloud } from './fixtures/stub-cloud';
+import { broadcastTokenRefresh, createStubCloud, installStubCloud } from './fixtures/stub-cloud';
 
 /**
  * Onboarding's instrument step: the transposing horns are one tap, and
@@ -39,7 +39,8 @@ test.describe('onboarding instrument step', () => {
 const activity = '/lick-practice?from=setup';
 const scoringOff = 'Scoring is off until you allow microphone access.';
 
-async function chooseHorn(page: Page) {
+/** Move from the initial instrument choice to the microphone step. */
+async function chooseHorn(page: Page): Promise<Locator> {
 	const overlay = page.getByTestId('onboarding-overlay');
 	await expect(overlay.getByRole('heading', { name: 'Choose your instrument' })).toBeVisible();
 	await expect(overlay).toContainText('This sets your written pitch and playing range.');
@@ -48,7 +49,8 @@ async function chooseHorn(page: Page) {
 	return overlay;
 }
 
-function trackState(page: Page) {
+/** Read the first permission probe even after the overlay closes. */
+function trackState(page: Page): Promise<MediaStreamTrackState | undefined> {
 	return page.evaluate(() =>
 		(window as unknown as { __mockMicTracks: MediaStreamTrack[] }).__mockMicTracks[0]?.readyState);
 }
@@ -95,8 +97,11 @@ test('Denied access explains browser settings and offers Home', async ({ page })
 	await expect(page).toHaveURL('/');
 });
 
-async function openSavedProgress(page: Page, baseURL: string) {
-	const user = { id: 'aaaaaaaa-0000-4000-8000-000000000abc', email: 'setup@e2e.dev' };
+const returningUser = { id: 'aaaaaaaa-0000-4000-8000-000000000abc', email: 'setup@e2e.dev' };
+
+/** Seed a returning player whose cloud history triggers the restore step. */
+async function openSavedProgress(page: Page, baseURL: string): Promise<Locator> {
+	const user = returningUser;
 	const cloud = createStubCloud();
 	cloud.seedRow('user_progress', {
 		user_id: user.id, adaptive_state: { difficultyLevel: 1 }, category_progress: {}, key_progress: {},
@@ -133,4 +138,35 @@ test('Returning players can start fresh and skip the microphone', async ({ page,
 	await overlay.getByRole('button', { name: 'Continue' }).click();
 	await expect(overlay).toHaveCount(0);
 	await expect(page).toHaveURL(activity);
+});
+
+test('A fresh Allow after Skip ignores the previous permission result', async ({ page, baseURL }: { page: Page; baseURL: string | undefined }): Promise<void> => {
+	await installAudioMock(page, { trackMicrophoneStreams: true });
+	const overlay = await openSavedProgress(page, baseURL!);
+	await page.evaluate(() => {
+		const grant = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+		let visit = 0;
+		MediaDevices.prototype.getUserMedia = async (): Promise<MediaStream> => {
+			const current = ++visit;
+			sessionStorage.request = String(current);
+			await new Promise<void>(resolve => window.addEventListener('answer-' + current, () => resolve(), { once: true }));
+			if (current === 1) throw new DOMException('Denied', 'NotAllowedError');
+			return grant({ audio: true });
+		};
+	});
+	for (const visit of [1, 2]) {
+		await overlay.getByRole('button', { name: 'Start Fresh Instead' }).click();
+		await chooseHorn(page);
+		await overlay.getByRole('button', { name: 'Allow Microphone' }).click();
+		await expect.poll(() => page.evaluate(() => Number(sessionStorage.request))).toBe(visit);
+		if (visit === 1) {
+			await overlay.getByRole('button', { name: 'Skip for now' }).click();
+			await broadcastTokenRefresh(page, returningUser);
+		}
+	}
+	await page.evaluate(() => window.dispatchEvent(new Event('answer-1')));
+	await expect(overlay.getByRole('button', { name: /Requesting/ })).toBeDisabled();
+	await page.evaluate(() => window.dispatchEvent(new Event('answer-2')));
+	await expect(overlay).toHaveCount(0);
+	await expect.poll(() => trackState(page)).toBe('ended');
 });

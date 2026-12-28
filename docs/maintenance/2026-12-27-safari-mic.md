@@ -10,6 +10,14 @@ Ear Training and Lick Practice finish loading samples before opening the input. 
 
 The worker compares 200 ms blocks with up to 1.65 seconds of output delay. It tests 95%, 100% and 105% duration, looking for a strong phase-correlation peak and a second independent peak that follows the predicted delay slope. A speed fault needs at least 18 ms of delay movement and agreement within 1.5 ms. Releasing a take on the first confirmed fault prevents a later recovery from hiding it. Missing evidence leaves scoring unchanged. Short events, events at the very end, other rates, very long delays and weak speaker returns can escape. No pitch correction is applied.
 
+## Closing a take
+
+At the end of each answer or pass, practice sends a numbered message through the worklet and then the worker. Both queues preserve order. The page freezes the recording and detector readings at the boundary and keeps the fault handler active until the message returns. A confirmed fault discards that pass before either score or progress can be saved. Lick Practice also holds the next window and cycle transition until the result arrives. Ear Training keeps the previous miss count only for the same lick.
+
+The marker covers complete blocks submitted for analysis. A partial block, a block dropped under load or an unavailable monitor supplies no evidence. If the monitor fails during this wait or takes longer than 750 ms, the interrupted take is discarded. Closing the monitor releases the wait. A fresh microphone setup starts a new monitor.
+
+The standalone test lets Stop finish while the browser still shows a permission prompt. If permission is granted later, the abandoned request releases every track.
+
 ## Physical evidence from the first three Safari 27.2 runs
 
 The December 27 Mac test used the same input and output devices as the interrupted answer. All three runs returned **Inconclusive**. Each had a single confirmed normal match out of 161 blocks. No candidate delay survived past 0.7 seconds of reference audio. Direct recording was off. The WebKit log independently establishes that **all three reached high-buffer conversion**. The detector missed that event in every run. These tests cannot establish that a particular note was shifted or that the app would have caught it.
@@ -59,5 +67,5 @@ A simulation with competing reflections and a similar level drop gave 56 normal 
 ## Regression coverage
 
 - `npm run test:sandbox -- unit tests/unit/audio/capture-rate.test.ts tests/unit/audio/capture-weak.test.ts tests/unit/audio/mic-stabilization.test.ts` exercises signal matching and replays the Mac clock trace without devices.
-- `npm run test:e2e -- capture-rate.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
+- `npm run test:e2e -- capture-rate.spec.ts capture-rate-boundary.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
 - The reported microphone take matched the accelerated rate at five window offsets using the backing portion of the matching mix. A development check against 69 unrelated recordings at five offsets and delayed copies at normal speed produced no alerts. These are calibration observations, not an estimate of sensitivity or false alarm rate. No private recordings are included.

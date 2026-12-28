@@ -11,7 +11,7 @@ function stimulus(length: number): Float32Array {
 }
 
 /** Render a room return that can change rate halfway through a held note. */
-function measure(scales: number[], rate = 44100, delay = 0.95, unrelated = false): RateReading[] {
+function measure(scales: number[], rate: number = 44100, delay: number = 0.95, unrelated: boolean = false): RateReading[] {
 	const tracker = new CaptureRate(rate);
 	const n = tracker.frames;
 	const source = stimulus(n * scales.length);

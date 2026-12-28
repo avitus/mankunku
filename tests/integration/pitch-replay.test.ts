@@ -6997,7 +6997,8 @@ describe('pitch replay regression: Maj7 Arpeggio — late entry, then three subs
 	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
 	const phrase: Phrase = json.phrase;
 	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
-	function checkPairing(detected: DetectedNote[]) {
+	/** Check every expected slot and return the chosen result for the replay assertions. */
+	function checkPairing(detected: DetectedNote[]): ReturnType<typeof runScorePipeline>['chosen'] {
 		const score = runScorePipeline({
 			detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
 		}).chosen;

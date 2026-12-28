@@ -32,10 +32,11 @@ describe('Stealing a Weimar excerpt',()=>{
  });
  it('Separates the old title suffix and source tag without touching player edits',()=>{
   const tags=['practice','user-entered',excerptReference(excerpt),'turnaround'];
+  const original=[...tags];
   const copy={name:'Artist — Tune · WJD 1-40',tags};
   expect(lickPresentation(copy)).toEqual({title:score.name,reference:'1-40',tags:['turnaround']});
   expect(lickPresentation({...copy,name:'My edit'}).title).toBe('My edit');
   expect(lickPresentation({...copy,tags:[]}).title).toBe(copy.name);
-  expect(tags).toContain(excerptReference(excerpt));
+  expect(tags).toEqual(original);
  });
 });

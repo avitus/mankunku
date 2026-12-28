@@ -1,9 +1,9 @@
 import { it, expect } from 'vitest';
-import { CaptureRate } from '$lib/audio/capture-rate';
+import { CaptureRate, type RateReading } from '$lib/audio/capture-rate';
 
 /** The same noise sequence as the Mac test. Mix in independent room noise
  * without changing levels after the first second. */
-function room(scale: number, noise: number, seconds = 8) {
+function room(scale: number, noise: number, seconds: number = 8): RateReading[] {
 	const hz = 44100;
 	const tracker = new CaptureRate(hz);
 	const n = tracker.frames;
@@ -52,13 +52,13 @@ it('leaves a buried signal inconclusive', () => {
 
 /** Simulate competing room paths and the measured level step from Test E.
  * Only the timing and approximate dB change came from the Mac report. */
-function reflectedRoom(dropout: boolean) {
+function reflectedRoom(dropout: boolean): RateReading[] {
 	const rate = 44100;
 	const meter = new CaptureRate(rate);
 	const n = meter.frames;
 	let seed = 1481;
 	/** Keep the signal and background reproducible across both runs. */
-	function random() {
+	function random(): number {
 		seed = Math.imul(seed, 1664525) + 1013904223 | 0;
 		return seed * 2e-11;
 	}

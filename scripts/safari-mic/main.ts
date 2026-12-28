@@ -21,7 +21,7 @@ const seconds = 32;
 
 /** Leave the actual input node uncreated while Core Audio changes routes.
  * Sleeping after creating the node would still let its input queue fill. */
-async function waitForRoute(signal: AbortSignal) {
+async function waitForRoute(signal: AbortSignal): Promise<void> {
 	status.textContent = 'Mic open · waiting six seconds to connect…';
 	detail.textContent = 'The test sound will start after this silent interval.';
 	await new Promise<void>(resolve => {
@@ -35,7 +35,7 @@ async function waitForRoute(signal: AbortSignal) {
 }
 
 /** Non-repeating, deterministic broadband reference, gently faded at each end. */
-function fillNoise(output: Float32Array) {
+function fillNoise(output: Float32Array): void {
 	let seed = 1481;
 	for (let i = 0; i < output.length; i++) {
 		seed = Math.imul(seed, 1664525) + 1013904223 | 0;
@@ -44,7 +44,7 @@ function fillNoise(output: Float32Array) {
 }
 
 /** Require useful coverage even at startup. Never pass silent input or a missing worker. */
-function verdict(readings: Observation[]) {
+function verdict(readings: Observation[]): string {
 	const matched = readings.filter(r => r.scale !== null);
 	const changes = matched.filter(r => r.scale !== 1);
 	if (changes.length) {
@@ -62,7 +62,10 @@ function verdict(readings: Observation[]) {
 }
 
 /** Report the timing of useful evidence, including missed startup and late dropouts. */
-function coverage(rows: Observation[]) {
+function coverage(rows: Observation[]): {
+	matches: number; blocks: number; grouped: number;
+	first: number | undefined; last: number | undefined; longestGap: number;
+} {
 	const matches = rows.filter(r => r.scale !== null);
 	const edges = [0, ...matches.map(r => r.end), seconds];
 	return {
@@ -74,14 +77,14 @@ function coverage(rows: Observation[]) {
 }
 
 /** Measure both sides of the tap before the worker takes ownership of the buffers. */
-function rms(samples: Float32Array) {
+function rms(samples: Float32Array): number {
 	let energy = 0;
 	for (const sample of samples) energy += sample * sample;
 	return Math.sqrt(energy / samples.length);
 }
 
 /** Retain only summary data. Even a startup timeout needs an exportable clock trace. */
-function saveRun(result: object, label: string) {
+function saveRun(result: object, label: string): void {
 	results.push(result);
 	const item = document.createElement('li');
 	item.textContent = mode.selectedOptions[0].text[0] + ' · ' + label;
@@ -90,7 +93,7 @@ function saveRun(result: object, label: string) {
 }
 
 /** Compare two independent captures. Pad for recorder startup skew. */
-function compareSignals(input: Float32Array, reference: Float32Array, rate: number) {
+function compareSignals(input: Float32Array, reference: Float32Array, rate: number): Observation[] {
 	const detector = new CaptureRate(rate);
 	const n = detector.frames;
 	const output = new Float32Array(Math.max(reference.length, input.length + 2 * n));
@@ -103,8 +106,21 @@ function compareSignals(input: Float32Array, reference: Float32Array, rate: numb
 	return rows;
 }
 
+/** Permission prompts cannot be dismissed by the page. Release late grants after Stop. */
+function requestInput(signal: AbortSignal): Promise<MediaStream> {
+	signal.throwIfAborted();
+	return new Promise((resolve, reject) => {
+		const abort = (): void => reject(signal.reason);
+		signal.addEventListener('abort', abort, { once: true });
+		navigator.mediaDevices.getUserMedia(microphoneConstraints()).then(stream => {
+			if (signal.aborted) stream.getTracks().forEach(track => track.stop());
+			else resolve(stream);
+		}, reject).finally(() => signal.removeEventListener('abort', abort));
+	});
+}
+
 /** A fresh graph per run, with no site settings, storage, credentials or audio uploads. */
-async function measure() {
+async function measure(): Promise<void> {
 	const ctx = new AudioContext();
 	const life = new AbortController();
 	const { signal } = life;
@@ -114,9 +130,9 @@ async function measure() {
 	const marks: { event: string; wall: number; audio: number }[] = [];
 	const wall = performance.now();
 	/** Keep both clocks so a delayed callback alone cannot look like mic drift. */
-	const mark = (event: string) => marks.push({ event, wall: (performance.now() - wall) / 1000, audio: ctx.currentTime });
+	const mark = (event: string): number => marks.push({ event, wall: (performance.now() - wall) / 1000, audio: ctx.currentTime });
 	/** Stop the monitor and outstanding sample requests together. */
-	const cancel = () => life.abort();
+	const cancel = (): void => life.abort();
 	let stream: MediaStream | undefined;
 	let recorder: MediaRecorder | undefined;
 	let timer: number | undefined;
@@ -134,7 +150,7 @@ async function measure() {
 		await prepareRateMonitor(ctx, signal);
 		const list: string[] = await (await fetch('/samples.json', { signal })).json();
 		/** Use the same local decoding workload for all startup orders. */
-		const load = async () => {
+		const load = async (): Promise<void> => {
 			mark('decode start');
 			await Promise.all(list.map(async url => {
 				const response = await fetch(url, { signal });
@@ -151,7 +167,7 @@ async function measure() {
 		if (preload) await load();
 		signal.throwIfAborted();
 		mark('request mic');
-		stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
+		stream = await requestInput(signal);
 		signal.throwIfAborted();
 		mark('mic ready');
 		// A single maximum cannot distinguish a pause during route setup
@@ -291,7 +307,7 @@ save.onclick = () => {
 };
 
 /** A repeatable positive control even when the Mac never develops a backlog. */
-function selfTest() {
+function selfTest(): boolean {
 	const rate = 44100;
 	const source = new Float32Array(4 * rate);
 	fillNoise(source);

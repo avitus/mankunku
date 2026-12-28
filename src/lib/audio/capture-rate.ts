@@ -180,7 +180,7 @@ class RateSearch {
 	}
 
 	/** Compare all rates against one reference FFT. Only [first, last) contains valid delays. */
-	private compare(samples: Float32Array, candidates: Peak[], offset: number, first: number, last: number) {
+	private compare(samples: Float32Array, candidates: Peak[], offset: number, first: number, last: number): void {
 		this.fft.realTransform(this.reference, samples);
 		for (let i = 0; i < candidates.length; i++) {
 			this.match(this.spectra[i], candidates[i], offset, first, last);

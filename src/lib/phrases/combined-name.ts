@@ -33,7 +33,8 @@ export interface Combination {
 
 /** A generic contour can survive a mode change, e.g. a run with a raised fourth. */
 function keepsContour(id: string, notes: number[], root: number, pcs: number[]): boolean {
-	const run = (line: number[], direction: number) => line.every((p, i) => i === 0 || (
+	/** Check neighbouring scale degrees as well as pitch direction. */
+	const run = (line: number[], direction: number): boolean => line.every((p, i) => i === 0 || (
 		Math.sign(p - line[i - 1]) === direction &&
 		pcs.indexOf(p % 12) - pcs.indexOf(line[i - 1] % 12) === direction
 	));
@@ -63,7 +64,8 @@ export function combinationName(
 	const passes = pitches.length / size;
 	const root = PITCH_CLASSES.indexOf(key);
 	const shift = pitches[0] - reference[0];
-	const matches = (notes: number[]) =>
+	/** Compare intervals after one transposition of the entire pattern. */
+	const matches = (notes: number[]): boolean =>
 		(shift - root) % 12 === 0 && notes.every((p, i) => p - reference[i] === shift);
 	const first = pitches.slice(0, size);
 	const repeated = pitches.every((p, i) => p === first[i % size]);
@@ -76,9 +78,11 @@ export function combinationName(
 
 	const scale = getScale(scaleId);
 	const pcs = scale ? realizeScale(key, scale.intervals) : [];
+	/** Prefer the adapted scale’s own names for its degrees. */
 	const degree = (pitch: number): string =>
 		scale?.degrees[pcs.indexOf(pitch % 12)] ?? scaleDegreeOf(PITCH_CLASSES[pitch % 12], key).label;
-	const describe = (cell: number[]) => seventhName(cell, root) ?? cell.map(degree).join('-');
+	/** Use a chord name when the cell spells a seventh chord. */
+	const describe = (cell: number[]): string => seventhName(cell, root) ?? cell.map(degree).join('-');
 
 	let melody = matches(first) || keepsContour(shape.id, first, root, pcs) ? shape.name : describe(first);
 	if (passes > 1 && repeated) {

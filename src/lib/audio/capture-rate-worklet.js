@@ -6,7 +6,11 @@ class CaptureRateTap extends AudioWorkletProcessor {
 		this.used = 0;
 		this.mic = new Float32Array(frames);
 		this.output = new Float32Array(frames);
-		this.port.onmessage = () => { this.closed = true; };
+		// Echo each score boundary behind all blocks already posted on this port.
+		this.port.onmessage = ({ data }) => {
+			if (data === 'stop') this.closed = true;
+			else this.port.postMessage(data);
+		};
 	}
 	/** Take both signals from the same render quantum. */
 	process(inputs, outputs) {

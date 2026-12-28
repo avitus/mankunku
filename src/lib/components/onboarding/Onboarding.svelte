@@ -55,6 +55,7 @@
 			// onboarding data-loss bug).
 			const result = await loadProgressFromCloud(supabase);
 			if (result.status === 'ok' && result.data.sessions.length > 0) {
+				cancelMicRequest();
 				hasCloudData = true;
 				step = 'restore';
 			}
@@ -96,25 +97,32 @@
 		step = 'mic';
 	}
 
-	// A late browser response must not dismiss the confirmation after Skip.
-	let ignoreMicResult = false;
-	onDestroy(() => { ignoreMicResult = true; });
+	let micRequest = 0;
+	/** Invalidate both grants and denials if Skip or a cloud restore wins. */
+	function cancelMicRequest(): void {
+		micRequest++;
+		micStatus = 'idle';
+	}
+	onDestroy(cancelMicRequest);
 
-	async function requestMic() {
+	/** Only the current visit to the microphone step can complete setup. */
+	async function requestMic(): Promise<void> {
+		const request = ++micRequest;
 		micStatus = 'requesting';
 		try {
 			await requestMicPermission();
 		} catch {
-			if (ignoreMicResult) return;
+			if (request !== micRequest) return;
 			micStatus = 'denied';
 			step = 'ready';
 			return;
 		}
-		if (!ignoreMicResult) finish();
+		if (request === micRequest) finish();
 	}
 
-	function skipMic() {
-		ignoreMicResult = true;
+	/** Leave the permission prompt to the browser while setup continues. */
+	function skipMic(): void {
+		cancelMicRequest();
 		step = 'ready';
 	}
 

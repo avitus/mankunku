@@ -18,7 +18,7 @@ export function monitorCaptureRate(
 	// The standalone, opt-in Mac test compares the same samples with a
 	// direct track recording. Practice never retains these blocks.
 	observeBlock?: (samples: Float32Array, end: number, output: Float32Array) => void
-): void {
+): () => Promise<boolean> {
 	signal.throwIfAborted();
 	const stride = Math.ceil(context.sampleRate / 16000);
 	const node = new AudioWorkletNode(context, 'capture-rate', {
@@ -30,8 +30,11 @@ export function monitorCaptureRate(
 	});
 	let worker: Worker | undefined;
 	let pending = 0;
+	let sequence = 0;
+	const boundaries = new Map<number, (complete: boolean) => void>();
 	/** Release only this tap, including after partial setup or worker failure. */
-	function close() {
+	function close(): void {
+		for (const settle of boundaries.values()) settle(false);
 		signal.removeEventListener('abort', close);
 		try { mic.disconnect(node); } catch { /* already disconnected */ }
 		try { master.disconnect(node); } catch { /* already disconnected */ }
@@ -44,12 +47,21 @@ export function monitorCaptureRate(
 	try {
 		worker = new Worker(new URL('./capture-rate-worker.ts', import.meta.url), { type: 'module' });
 		worker.onerror = node.onprocessorerror = close;
-		worker.onmessage = ({ data }: MessageEvent<Observation>) => {
+		worker.onmessage = ({ data }: MessageEvent<Observation | number>) => {
+			if (!worker) return;
+			if (typeof data === 'number') {
+				boundaries.get(data)?.(true);
+				return;
+			}
 			pending--;
 			if (!signal.aborted) report(data);
 		};
 		node.port.onmessage = ({ data }) => {
 			if (!worker) return;
+			if (typeof data === 'number') {
+				worker.postMessage(data);
+				return;
+			}
 			observeBlock?.(data.mic, data.end, data.output);
 			// Don't accumulate microphone data behind a stalled worker. The
 			// audio clock in each message lets it discard discontinuous history.
@@ -65,4 +77,20 @@ export function monitorCaptureRate(
 		close();
 		throw error;
 	}
+
+	// Send a marker through both FIFO queues. A worker-only marker could
+	// overtake a completed block still on its way from the audio thread.
+	// If the tap stalls, discard this take and retire the broken monitor.
+	// Future takes retain the usual optional-monitor fallback.
+	return (): Promise<boolean> => new Promise(resolve => {
+		if (!worker) return resolve(true);
+		const id = ++sequence;
+		const timeout = setTimeout(close, 750);
+		boundaries.set(id, complete => {
+			clearTimeout(timeout);
+			boundaries.delete(id);
+			resolve(complete);
+		});
+		node.port.postMessage(id);
+	});
 }

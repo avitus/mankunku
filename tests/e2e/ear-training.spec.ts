@@ -247,7 +247,7 @@ test('ear-training: console fits phone and tablet in both themes', async ({ page
 	}
 });
 
-test('Ear Training aligns key, scale and clock baselines and leaves room for the transport', async ({ page }) => {
+test('Ear Training aligns key, scale and clock baselines and leaves room for the transport', async ({ page }: { page: Page }): Promise<void> => {
 	await seedOnboardedAnonymous(page);
 	await installAudioMock(page);
 	await stubCdnInstrumentSamples(page);
@@ -261,7 +261,8 @@ test('Ear Training aligns key, scale and clock baselines and leaves room for the
 		await page.setViewportSize({ width, height: 900 });
 		const baselines = await page.locator('.tonality').evaluate(strip => {
 			// An empty inline block sits on the text baseline, including when the scale wraps.
-			function baseline(selector: string) {
+			/** Measure the baseline with a zero-height marker. */
+			function baseline(selector: string): number {
 				const marker = document.createElement('span');
 				marker.style.cssText = 'display:inline-block;vertical-align:baseline;width:0;height:0';
 				strip.querySelector(selector)!.prepend(marker);
@@ -287,7 +288,7 @@ test('Ear Training aligns key, scale and clock baselines and leaves room for the
 		expect(baselines.values, String(width)).toBeLessThanOrEqual(1);
 		expect(baselines.clockAligned, String(width)).toBe(true);
 		const geometry = await panel.evaluate(element => {
-			const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+			const box = (selector: string): DOMRect => element.querySelector(selector)!.getBoundingClientRect();
 			const title = box('h2');
 			const status = box('.status-strip');
 			return {
@@ -299,6 +300,6 @@ test('Ear Training aligns key, scale and clock baselines and leaves room for the
 		expect(geometry.titleClear, String(width)).toBe(true);
 		expect(geometry.space, String(width)).toBeGreaterThanOrEqual(24);
 		expect(geometry.fits, String(width)).toBe(true);
-		await page.screenshot({ path: test.info().outputPath(`ear-clock-${width}.png`) });
+		if (process.env.STUDIO_SCREENSHOTS) await page.screenshot({ path: test.info().outputPath(`ear-clock-${width}.png`) });
 	}
 });

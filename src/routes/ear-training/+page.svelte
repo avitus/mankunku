@@ -23,7 +23,7 @@
 	import { buildCaptureTiming, snapshotArmTiming, type ArmTiming } from '$lib/audio/capture-timing';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { session } from '$lib/state/session.svelte';
-	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, type RunShuffle } from '$lib/state/ear-training-flow';
+	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, retryFailures, type RunShuffle } from '$lib/state/ear-training-flow';
 	import { nsKey } from '$lib/persistence/namespace';
 	import { progress, recordAttempt, updateSessionScore, getUnlockContext } from '$lib/state/progress.svelte';
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
@@ -100,7 +100,8 @@
 
 	let phraseIndex = $state(0);
 	let micCapture: MicCapture | null = null;
-	let retryRate = $state(false);
+	let retryRate = $state<string | null>(null);
+	let rateMessage = $state('');
 	let pitchDetector: PitchDetectorHandle | null = null;
 	/** The instrument `pitchDetector` was made for: a take is scored, rescored and saved as this one. */
 	let detectorInstrumentId = getInstrumentId();
@@ -562,7 +563,7 @@
 		session.lastScore = null;
 		awaitingInput = false;
 		disposeArmedRecorder();
-		if (!retryRate) failCount = 0;
+		failCount = retryFailures(retryRate, session.phrase?.id, failCount);
 
 		try {
 			// Decode samples before opening the input. A backlog during cold
@@ -586,7 +587,9 @@
 			setMasterVolume(settings.masterVolume);
 
 			if (!retryRate) startLickOrder();
-			retryRate = false;
+			// The pool can change during a failed restart or while setup awaits permission.
+			failCount = retryFailures(retryRate, session.phrase?.id, failCount);
+			retryRate = null;
 			if (!session.phrase) {
 				session.engineState = 'ready';
 				return;
@@ -619,18 +622,25 @@
 	}
 
 	/** Drop the entire call and response before either scoring path can credit it. */
-	function watchTakeSpeed() {
+	function watchTakeSpeed(): void {
 		if (!micCapture) return;
 		const start = micCapture.context.currentTime;
+		const phraseId = session.phrase?.id;
 		micCapture.onRateFault = end => {
 			if (end <= start || destroyed) return;
-			retryRate = true;
-			session.lastScore = persistentScore = null;
-			awaitingInput = false;
-			stopRecording();
-			disposeArmedRecorder();
-			void handleStop();
+			discardForRate(phraseId, 'Microphone speed changed.');
 		};
+	}
+
+	/** Keep retry credit only for the interrupted phrase, even if setup later fails. */
+	function discardForRate(phraseId: string | undefined, message: string): void {
+		retryRate = phraseId ?? null;
+		rateMessage = message;
+		session.lastScore = persistentScore = null;
+		awaitingInput = false;
+		stopRecording();
+		disposeArmedRecorder();
+		void handleStop();
 	}
 
 	/** Cancel pending setup and stop playback while keeping a prepared microphone available. */
@@ -651,7 +661,7 @@
 		}
 		if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
 		looping = false;
-		if (!retryRate) failCount = 0;
+		failCount = retryFailures(retryRate, session.phrase?.id, failCount);
 		await playback.stopPlayback();
 		if (!currentRun(generation)) return;
 		stopRecording();
@@ -806,16 +816,17 @@
 	}
 
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
-	function finishRecording() {
+	async function finishRecording(): Promise<void> {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
-		if (micCapture) micCapture.onRateFault = undefined;
+		const generation = playGeneration;
+		const drained = micCapture?.drainRate?.();
 		// The take has ended: every later step is timed from here.
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
 		timer.set({ liveFrames: liveFrames.frames, liveSeconds: liveFrames.seconds });
 		timer.set({ browserDecode: browserDecode?.kind ?? null });
-		const rawReadings = pitchDetector.getReadings();
-		const rawWeakReadings = pitchDetector.getWeakReadings();
+		const rawReadings = pitchDetector.getReadings().slice();
+		const rawWeakReadings = pitchDetector.getWeakReadings().slice();
 		stopRecording();
 
 		const rawWorkletOnsets = onsetDetector?.getOnsets() ?? [];
@@ -861,6 +872,19 @@
 			metronomeDenominator: phrase.timeSignature[1],
 			instrument: INSTRUMENTS[instrumentId]
 		};
+
+		// Keep the fault handler armed until the worklet and worker have both
+		// crossed this take's boundary. Never credit a stopped or superseded take.
+		if (handle && parts) {
+			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
+		}
+		const complete = drained ? await drained : true;
+		if (!currentRun(generation) || !complete) {
+			openTake?.drop();
+			if (currentRun(generation)) discardForRate(phrase.id, 'Microphone speed check interrupted.');
+			return;
+		}
+		if (micCapture) micCapture.onRateFault = undefined;
 
 		// The live pass: the detector's own frames, read over the full capture
 		// and not the notional phrase length (the recording runs past the
@@ -927,7 +951,6 @@
 			// a 12-key lick-practice progression — to an ear-training
 			// recording where backing track was off.
 			const latestBackingLog = schedule ? getBackingTrackLog(1)[0] ?? null : null;
-			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
 			// What the worker scores with: plain copies, since nothing reactive
 			// can cross to it.
 			const workerContext: TakeScoringContext = {
@@ -1121,7 +1144,7 @@
 	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
-	message={micStartup || (audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate ? 'Microphone speed changed. No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : '')}
+	message={micStartup || (audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate === session.phrase.id ? rateMessage + ' No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : '')}
 	{levelSignal}
 	{tuningAlert}
 >

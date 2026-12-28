@@ -22,6 +22,8 @@ export interface MicCapture {
 	/** Active only while a call or answer could affect the next grade. */
 	onRateFault?: (end: number) => void;
 	rateMonitor?: AbortController;
+	/** Wait for results from all complete blocks before committing a score. */
+	drainRate?: () => Promise<boolean>;
 }
 
 /**
@@ -84,7 +86,7 @@ export async function openMicrophone(signal?: AbortSignal, checkRate = false, on
 			try {
 				const master = getMasterGain() as GainNode & { _nativeAudioNode?: GainNode };
 				capture.rateMonitor = new AbortController();
-				monitorCaptureRate(native, rawMicrophoneInput(native, source), master._nativeAudioNode ?? master,
+				capture.drainRate = monitorCaptureRate(native, rawMicrophoneInput(native, source), master._nativeAudioNode ?? master,
 					({ scale, end }) => {
 						if (scale && scale !== 1) capture.onRateFault?.(end);
 					}, capture.rateMonitor.signal);

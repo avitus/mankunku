@@ -51,7 +51,7 @@ describe('Mac Safari microphone startup', () => {
 	const context = {
 		state: 'running' as const,
 		/** Tick with the simulated wall clock but report seconds like Web Audio. */
-		get currentTime() { return performance.now() / 1000; }
+		get currentTime(): number { return performance.now() / 1000; }
 	};
 
 	it('waits only on a new Mac Safari input', async () => {

@@ -184,7 +184,8 @@ export function combine(
  */
 const REPEAT_STEPS = [0, 1, -1];
 
-function buildCatalog() {
+/** Build the playable phrases and their naming references together. */
+function buildCatalog(): { phrases: Phrase[]; patterns: Map<string, Combination> } {
 	const patterns = new Map<string, Combination>();
 	const phrases: Phrase[] = [];
 
@@ -224,6 +225,7 @@ export function generateAllCombinations(): Phrase[] {
 const { phrases: COMBINED_LICKS, patterns } = buildCatalog();
 export { COMBINED_LICKS };
 
+/** Name the pitches the player hears without changing the saved recipe. */
 export function nameAdaptedCombination(phrase: Phrase, baseId: string, scaleId: string): Phrase {
 	const pattern = patterns.get(baseId);
 	if (!pattern || phrase.notes.length !== pattern.reference.length || phrase.notes.some(n => n.pitch === null)) {

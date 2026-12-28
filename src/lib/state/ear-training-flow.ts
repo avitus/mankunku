@@ -30,6 +30,11 @@ export function orderEarTrainingLicks<T extends { id: string }>(
 	return order;
 }
 
+/** A failed setup may leave the old interruption pending while the pool changes. */
+export function retryFailures(interruptedId: string | null, boundId: string | undefined, failures: number): number {
+	return interruptedId === boundId ? failures : 0;
+}
+
 /** What the loop should do after an attempt is scored. */
 export interface NextDecision {
 	action: 'advance' | 'retry' | 'stop';

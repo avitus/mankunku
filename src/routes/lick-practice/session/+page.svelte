@@ -175,7 +175,16 @@
 	let micSetupAbort: AbortController | undefined;
 	let micWaiting = $state(false);
 	let micStartupError = $state('');
-	let retryRate = $state(false);
+	let retryRate = $state('');
+	let pendingScore: Promise<void> | null = null;
+
+	/** A close and the following open can share a tick. Keep the old pass
+	 * current until its observations arrive, including on a joined cycle. */
+	function afterScore(generation: number, action: () => void): void {
+		if (!setupIsCurrent(generation)) return;
+		if (pendingScore) void pendingScore.then(() => afterScore(generation, action));
+		else action();
+	}
 	// The audio modules failed to import at mount; same banner slot, the
 	// session never starts.
 	let loadError = $state(false);
@@ -625,7 +634,7 @@
 		micError = false;
 		micStartupError = '';
 		loadError = false;
-		retryRate = false;
+		retryRate = '';
 
 		// A failed sample fetch or detector setup releases the mic and shows
 		// the setup banner. A paused session can retry with the same rows.
@@ -772,8 +781,8 @@
 					if (micCapture) {
 						const start = micCapture.context.currentTime;
 						micCapture.onRateFault = end => {
-							if (end <= start || !setupIsCurrent(generation)) return;
-							retryRate = true;
+							if (end <= start || inScoreHold || !setupIsCurrent(generation)) return;
+							retryRate = 'Microphone speed changed.';
 							pauseSession();
 						};
 					}
@@ -956,28 +965,32 @@
 				openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, boundaryTime, windows.opens[w]);
 			} else {
 				const openId = transport.scheduleOnce((time: number) => {
-					if (!setupIsCurrent(generation)) return;
-					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
+					afterScore(generation, () => {
+						openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
+					});
 				}, `${windows.opens[w]}i`);
 				scheduledEventIds.push(openId);
 			}
 
 			const closeId = transport.scheduleOnce((time: number) => {
-				if (!setupIsCurrent(generation)) return;
-				closeAndScoreWindow(time);
-				// Single-lick: the cycle boundary runs HERE — synchronously
-				// after the last window scores, from the scheduled callback
-				// rather than inside closeAndScoreWindow's guarded body, so a
-				// scoring early-return can never leave the session hanging
-				// with no next cycle scheduled.
-				if (isLastWindow && lickPractice.mode === 'single-lick') {
-					handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
-				}
+				afterScore(generation, () => {
+					pendingScore = closeAndScoreWindow(generation).then(() => {
+						if (!setupIsCurrent(generation)) return;
+						pendingScore = null;
+						if (isLastWindow && lickPractice.mode === 'single-lick') {
+							handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
+						}
+					}).catch(error => {
+						if (!setupIsCurrent(generation)) return;
+						console.warn('[lick-practice] window failed:', error);
+						pauseSession();
+					});
+				});
 			}, `${windows.closes[w]}i`);
 			scheduledEventIds.push(closeId);
 		}
 
-		// Single-lick mode joins cycles via the synchronous boundary above —
+		// Single-lick mode joins cycles via the score boundary above —
 		// no rest, no delayed transition event.
 		if (lickPractice.mode === 'single-lick') return;
 
@@ -994,8 +1007,7 @@
 			(INTER_LICK_REST_BARS - SCORE_HOLD_BARS) * nextBarTicks;
 
 		const restId = transport.scheduleOnce(() => {
-			if (!setupIsCurrent(generation)) return;
-			handleLickComplete(nextLickStartTick, nextBarTicks);
+			afterScore(generation, () => { void handleLickComplete(nextLickStartTick, nextBarTicks); });
 		}, `${lickEndTick + SCORE_HOLD_BARS * ticksPerBar}i`);
 		scheduledEventIds.push(restId);
 	}
@@ -1007,7 +1019,7 @@
 	 * either transitions to the next lick or completes the session. The
 	 * pre-computed nextLickStartTick ensures the audio lands on the correct
 	 * bar boundary however late the callback fires. Single-lick sessions
-	 * never schedule this — their cycles join synchronously in
+	 * never schedule this — their cycles join after the score in
 	 * handleSingleLickCycleBoundary.
 	 */
 	async function handleLickComplete(
@@ -1360,9 +1372,10 @@
 	 * and advance the key index. The scheduler will fire the next
 	 * openRecordingWindow at the appropriate tick.
 	 */
-	function closeAndScoreWindow(_transportTime: number) {
+	async function closeAndScoreWindow(generation: number): Promise<void> {
 		if (!currentWindow || !pitchDetector) return;
 
+		const drained = micCapture?.drainRate?.();
 		const window = currentWindow;
 		const speakerReduction = { atOpen: window.reductionAtOpen, atClose: roomStatus.active };
 		currentWindow = null;
@@ -1388,6 +1401,18 @@
 			.map((r) => ({ ...r, time: r.time - windowOffset }));
 
 		const workletOnsets = onsetDetector?.getOnsets() ?? [];
+		// Freeze audio and readings at the transport callback. stopParts is
+		// idempotent, so releaseAudio can still discard the uncommitted take.
+		if (drained) {
+			recorderHandle?.stopParts();
+			const complete = await drained;
+			if (!setupIsCurrent(generation)) return;
+			if (!complete) {
+				retryRate = 'Microphone speed check interrupted.';
+				pauseSession();
+				return;
+			}
+		}
 		// Segment over the full capture window, not the notional phrase length:
 		// the user starts late by their reaction latency, so the final note can
 		// land after the phrase end and a phrase-length bound truncates it.
@@ -1642,7 +1667,7 @@
 			// handleLickComplete (a bar later) advances currentLickIndex and
 			// clears keyResults. The cross-fade swaps the frozen chart for the
 			// breather card. Single-lick mode has no hold at all — its cycle
-			// boundary runs synchronously right after this function returns
+			// boundary runs right after this function returns
 			// (see scheduleLickWindows) and the score flash above is the only
 			// feedback.
 			breatherInfo = buildBreatherInfo();
@@ -1746,11 +1771,8 @@
 		// archived the lick — run the archival now so tempo adjustments,
 		// key unlocks, and round bookkeeping aren't lost. Idempotent: the
 		// transition clears keyResults, so a repeat call can't match the
-		// full-lick length again. The single-lick arm is defensively dead
-		// since the boundary went synchronous (advanceSingleLickRound runs in
-		// the same JS task that records the last key's score, so keyResults
-		// can never sit at full length between tasks) — kept because it costs
-		// nothing and guards any future re-sequencing of that boundary.
+		// full-lick length again. Single-lick cycles normally advance as soon
+		// as the score commits, before the next user interaction.
 		const heldItem = getCurrentPlanItem();
 		if (heldItem && lickPractice.keyResults.length >= heldItem.keys.length) {
 			if (lickPractice.mode === 'single-lick') {
@@ -1777,6 +1799,7 @@
 	/** Cancel audio setup, playback and the unfinished take without scoring it. */
 	function releaseAudio(): void {
 		setupGeneration++;
+		pendingScore = null;
 		micSetupAbort?.abort();
 		micSetupAbort = undefined;
 		micWaiting = false;
@@ -2319,7 +2342,7 @@
 		     breather card fades in over the same reserved space, so nothing
 		     below jumps. -->
 		{#if retryRate}
-			<p role="status">Microphone speed changed. No score saved for this take. Resume to retry.</p>
+			<p role="status">{retryRate} No score saved for this take. Resume to retry.</p>
 		{/if}
 		{#if micStartupError}
 			<p role="alert">{micStartupError}</p>
