@@ -17,7 +17,8 @@ export function monitorCaptureRate(
 	signal: AbortSignal,
 	// The standalone, opt-in Mac test compares the same samples with a
 	// direct track recording. Practice never retains these blocks.
-	observeBlock?: (samples: Float32Array, end: number, output: Float32Array) => void
+	observeBlock?: (samples: Float32Array, end: number, output: Float32Array) => void,
+	onFailure?: () => void
 ): () => Promise<boolean> {
 	signal.throwIfAborted();
 	const stride = Math.ceil(context.sampleRate / 16000);
@@ -44,9 +45,16 @@ export function monitorCaptureRate(
 		worker?.terminate();
 		worker = undefined;
 	}
+	/** Notify the active take even when it has not requested its marker yet.
+	 * Ordinary teardown and failure to install the optional tap are separate. */
+	function fail(): void {
+		if (!worker) return;
+		close();
+		onFailure?.();
+	}
 	try {
 		worker = new Worker(new URL('./capture-rate-worker.ts', import.meta.url), { type: 'module' });
-		worker.onerror = node.onprocessorerror = close;
+		worker.onerror = worker.onmessageerror = node.onprocessorerror = node.port.onmessageerror = fail;
 		worker.onmessage = ({ data }: MessageEvent<Observation | number>) => {
 			if (!worker) return;
 			if (typeof data === 'number') {
@@ -83,9 +91,9 @@ export function monitorCaptureRate(
 	// If the tap stalls, discard this take and retire the broken monitor.
 	// Future takes retain the usual optional-monitor fallback.
 	return (): Promise<boolean> => new Promise(resolve => {
-		if (!worker) return resolve(true);
+		if (!worker) return resolve(false);
 		const id = ++sequence;
-		const timeout = setTimeout(close, 750);
+		const timeout = setTimeout(fail, 750);
 		boundaries.set(id, complete => {
 			clearTimeout(timeout);
 			boundaries.delete(id);

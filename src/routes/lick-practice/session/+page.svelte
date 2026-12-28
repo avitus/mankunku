@@ -154,13 +154,9 @@
 	let timerInterval: ReturnType<typeof setInterval> | null = null;
 	let unsubscribeBeatClock: (() => void) | null = null;
 	// Per-window mic+playback recorder. Lifecycle: created when a recording
-	// window opens, stopped/saved when it closes, disposed either at save time
-	// or during session teardown if a window is still open.
+	// window opens. A closed window owns its recording through stop and
+	// disposal. Teardown discards any window still open.
 	let recorderHandle: RecorderHandle | null = null;
-	// Recorders that have been handed off for async stop+save but haven't
-	// settled yet. stopAll() iterates this to ensure every recorder is
-	// disposed even if the user ends the session mid-save.
-	const pendingRecorders = new Set<RecorderHandle>();
 
 	let isRecording = $state(false);
 	let isSessionRunning = $state(false);
@@ -178,8 +174,7 @@
 	let retryRate = $state('');
 	let pendingScore: Promise<void> | null = null;
 
-	/** A close and the following open can share a tick. Keep the old pass
-	 * current until its observations arrive, including on a joined cycle. */
+	/** Serialize progress and cycle changes. Capture stays on the audio clock. */
 	function afterScore(generation: number, action: () => void): void {
 		if (!setupIsCurrent(generation)) return;
 		if (pendingScore) void pendingScore.then(() => afterScore(generation, action));
@@ -781,8 +776,8 @@
 					if (micCapture) {
 						const start = micCapture.context.currentTime;
 						micCapture.onRateFault = end => {
-							if (end <= start || inScoreHold || !setupIsCurrent(generation)) return;
-							retryRate = 'Microphone speed changed.';
+							if ((end !== null && end <= start) || inScoreHold || !setupIsCurrent(generation)) return;
+							retryRate = end === null ? 'Microphone speed check interrupted.' : 'Microphone speed changed.';
 							pauseSession();
 						};
 					}
@@ -965,27 +960,28 @@
 				openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, boundaryTime, windows.opens[w]);
 			} else {
 				const openId = transport.scheduleOnce((time: number) => {
-					afterScore(generation, () => {
-						openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
-					});
+					if (!setupIsCurrent(generation)) return;
+					// Capture the first sample on time even if the previous pass
+					// is still awaiting its verdict. A fault releases both.
+					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
 				}, `${windows.opens[w]}i`);
 				scheduledEventIds.push(openId);
 			}
 
 			const closeId = transport.scheduleOnce((time: number) => {
-				afterScore(generation, () => {
-					pendingScore = closeAndScoreWindow(generation).then(() => {
-						if (!setupIsCurrent(generation)) return;
-						pendingScore = null;
-						if (isLastWindow && lickPractice.mode === 'single-lick') {
-							handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
-						}
-					}).catch(error => {
-						if (!setupIsCurrent(generation)) return;
-						console.warn('[lick-practice] window failed:', error);
-						pauseSession();
-					});
+				if (!setupIsCurrent(generation)) return;
+				const score: Promise<void> = closeAndScoreWindow(generation, pendingScore).then(() => {
+					if (!setupIsCurrent(generation)) return;
+					if (pendingScore === score) pendingScore = null;
+					if (isLastWindow && lickPractice.mode === 'single-lick') {
+						handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
+					}
+				}).catch(error => {
+					if (!setupIsCurrent(generation)) return;
+					console.warn('[lick-practice] window failed:', error);
+					pauseSession();
 				});
+				pendingScore = score;
 			}, `${windows.closes[w]}i`);
 			scheduledEventIds.push(closeId);
 		}
@@ -1372,7 +1368,7 @@
 	 * and advance the key index. The scheduler will fire the next
 	 * openRecordingWindow at the appropriate tick.
 	 */
-	async function closeAndScoreWindow(generation: number): Promise<void> {
+	async function closeAndScoreWindow(generation: number, previous: Promise<void> | null): Promise<void> {
 		if (!currentWindow || !pitchDetector) return;
 
 		const drained = micCapture?.drainRate?.();
@@ -1401,10 +1397,19 @@
 			.map((r) => ({ ...r, time: r.time - windowOffset }));
 
 		const workletOnsets = onsetDetector?.getOnsets() ?? [];
-		// Freeze audio and readings at the transport callback. stopParts is
-		// idempotent, so releaseAudio can still discard the uncommitted take.
+		// Detach this recorder before yielding. The next transport callback
+		// can immediately arm its own recorder and reset the onset detector.
+		const handle = recorderHandle;
+		recorderHandle = null;
+		// Keep the actual stop result. The recorder clears its internal
+		// promises on settlement, which can precede the worker response.
+		const recording = handle?.stop().catch(error => {
+			console.warn('Lick-practice recording unavailable:', error);
+			return null;
+		}).finally(() => handle.dispose());
+		if (previous) await previous;
+		if (!setupIsCurrent(generation)) return;
 		if (drained) {
-			recorderHandle?.stopParts();
 			const complete = await drained;
 			if (!setupIsCurrent(generation)) return;
 			if (!complete) {
@@ -1583,10 +1588,7 @@
 		// whole super-phrase (12 keys concatenated), not this single key, so
 		// attaching it would be misleading. Keep mic-only context for now;
 		// a future enhancement could slice the super-phrase log to this key.
-		if (recorderHandle) {
-			const handle = recorderHandle;
-			recorderHandle = null;
-			pendingRecorders.add(handle);
+		if (handle && recording) {
 			const windowForSave = window;
 			const scoreForSave = score;
 			const detectedForSave = detectedNotes;
@@ -1613,10 +1615,10 @@
 						liveReadings: rebased
 					})
 				: undefined;
-			void handle
-				.stop()
-				.then(async ({ blob, scoringBlob }) => {
-					if (blob.size === 0) return;
+			void recording
+				.then(async audio => {
+					if (!audio || audio.blob.size === 0) return;
+					const { blob, scoringBlob } = audio;
 					await saveLickPracticeRecording({
 						sessionId: windowForSave.sessionId,
 						blob,
@@ -1640,11 +1642,7 @@
 					});
 					if (userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
 				})
-				.catch((err) => console.warn('lick-practice recording save failed', err))
-				.finally(() => {
-					pendingRecorders.delete(handle);
-					handle.dispose();
-				});
+				.catch((err) => console.warn('lick-practice recording save failed', err));
 		}
 
 		// A rehearsal pass leaves the key where it is: the next window is the
@@ -1787,13 +1785,6 @@
 		nextCycleKey = null;
 		projectedRows = [];
 		releaseAudio();
-		// Completed takes keep saving across a pause.
-		for (const handle of pendingRecorders) {
-			void handle.stop().catch(() => undefined).finally(() => {
-				pendingRecorders.delete(handle);
-				handle.dispose();
-			});
-		}
 	}
 
 	/** Cancel audio setup, playback and the unfinished take without scoring it. */

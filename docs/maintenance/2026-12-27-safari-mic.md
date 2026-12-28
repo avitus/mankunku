@@ -12,9 +12,9 @@ The worker compares 200 ms blocks with up to 1.65 seconds of output delay. It te
 
 ## Closing a take
 
-At the end of each answer or pass, practice sends a numbered message through the worklet and then the worker. Both queues preserve order. The page freezes the recording and detector readings at the boundary and keeps the fault handler active until the message returns. A confirmed fault discards that pass before either score or progress can be saved. Lick Practice also holds the next window and cycle transition until the result arrives. Ear Training keeps the previous miss count only for the same lick.
+At the end of each answer or pass, practice sends a numbered message through the worklet and then the worker. Both queues preserve order. The page freezes the recording and detector readings at the boundary and keeps the fault handler active until the message returns. A confirmed fault discards that pass before either score or progress can be saved. Lick Practice captures the next scheduled pass on its original downbeat. Each closed window keeps its own readings and recording while progress and cycle changes wait for the result. A fault discards the provisional next window too, so Resume starts with the affected pass. Ear Training keeps the previous miss count only for the same lick. Pause and in-app navigation wait for a closed answer to reach the background save queue. A full browser unload can still interrupt a pending save.
 
-The marker covers complete blocks submitted for analysis. A partial block, a block dropped under load or an unavailable monitor supplies no evidence. If the monitor fails during this wait or takes longer than 750 ms, the interrupted take is discarded. Closing the monitor releases the wait. A fresh microphone setup starts a new monitor.
+The marker covers complete blocks submitted for analysis. A partial block, a block dropped under load or an unavailable monitor supplies no evidence. If an active monitor fails before or during this wait, it immediately interrupts the take. A wait longer than 750 ms has the same effect. Closing the monitor releases the wait. A fresh microphone setup starts a new monitor.
 
 The standalone test lets Stop finish while the browser still shows a permission prompt. If permission is granted later, the abandoned request releases every track.
 
@@ -67,5 +67,5 @@ A simulation with competing reflections and a similar level drop gave 56 normal 
 ## Regression coverage
 
 - `npm run test:sandbox -- unit tests/unit/audio/capture-rate.test.ts tests/unit/audio/capture-weak.test.ts tests/unit/audio/mic-stabilization.test.ts` exercises signal matching and replays the Mac clock trace without devices.
-- `npm run test:e2e -- capture-rate.spec.ts capture-rate-boundary.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
+- `npm run test:e2e -- capture-rate.spec.ts capture-rate-boundary.spec.ts capture-rate-handoff.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
 - The reported microphone take matched the accelerated rate at five window offsets using the backing portion of the matching mix. A development check against 69 unrelated recordings at five offsets and delayed copies at normal speed produced no alerts. These are calibration observations, not an estimate of sensitivity or false alarm rate. No private recordings are included.

@@ -15,6 +15,8 @@ function monitor(): {
 	fromWorker: (data: unknown) => void;
 	reports: Observation[];
 	abort: () => void;
+	fail: () => void;
+	failure: () => void;
 } {
 	const sent: unknown[] = [];
 	const forwarded: unknown[] = [];
@@ -25,7 +27,9 @@ function monitor(): {
 		close: vi.fn(), postMessage: (data: unknown): number => sent.push(data),
 		onmessage: vi.fn()
 	};
+	const failure = vi.fn();
 	const worker = {
+		onerror: vi.fn(),
 		terminate: vi.fn(), postMessage: (data: unknown): number => forwarded.push(data),
 		onmessage: vi.fn()
 	};
@@ -37,12 +41,12 @@ function monitor(): {
 	vi.stubGlobal('Worker', class {
 		constructor() { return worker; }
 	});
-	const drain = monitorCaptureRate({ sampleRate: 48000 } as AudioContext, audio, audio, row => reports.push(row), life.signal);
+	const drain = monitorCaptureRate({ sampleRate: 48000 } as AudioContext, audio, audio, row => reports.push(row), life.signal, undefined, failure);
 	return {
 		drain, sent, forwarded, reports,
 		fromTap: data => port.onmessage({ data }),
 		fromWorker: data => worker.onmessage({ data }),
-		abort: () => life.abort()
+		abort: () => life.abort(), fail: () => worker.onerror(), failure
 	};
 }
 
@@ -77,6 +81,15 @@ it('discards an unfinished check on teardown and ignores a late worker message',
 	expect(graph.reports).toEqual([]);
 });
 
+it('reports monitor loss before the active take requests a boundary', async () => {
+	const graph = monitor();
+	graph.fail();
+	expect(graph.failure).toHaveBeenCalledOnce();
+	expect(await graph.drain()).toBe(false);
+	graph.abort();
+	expect(graph.failure).toHaveBeenCalledOnce();
+});
+
 it('bounds a stalled check and retires the unavailable monitor', async () => {
 	vi.useFakeTimers();
 	const graph = monitor();
@@ -84,5 +97,6 @@ it('bounds a stalled check and retires the unavailable monitor', async () => {
 	await vi.advanceTimersByTimeAsync(750);
 	expect(await complete).toBe(false);
 	expect(graph.sent).toEqual([1, 'stop']);
-	expect(await graph.drain()).toBe(true);
+	expect(graph.failure).toHaveBeenCalledOnce();
+	expect(await graph.drain()).toBe(false);
 });

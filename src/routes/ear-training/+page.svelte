@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
@@ -116,6 +117,10 @@
 	let armedTake: OpenTake | null = null;
 	/** Takes that have ended and are still being scored and saved (take-finish.ts). */
 	const finishing = new Set<Promise<void>>();
+	// Client-side navigation must let the bounded check hand the ended
+	// take to finishing before teardown closes its monitor and reader.
+	let closingTake: Promise<void> | undefined;
+	onNavigate(() => closingTake);
 	/**
 	 * How the worker reads a take played on `instrumentId`: at several frame
 	 * phases, so a tongued repeat is one the majority of them found and not
@@ -627,8 +632,8 @@
 		const start = micCapture.context.currentTime;
 		const phraseId = session.phrase?.id;
 		micCapture.onRateFault = end => {
-			if (end <= start || destroyed) return;
-			discardForRate(phraseId, 'Microphone speed changed.');
+			if (destroyed || (end !== null && end <= start)) return;
+			discardForRate(phraseId, end === null ? 'Microphone speed check interrupted.' : 'Microphone speed changed.');
 		};
 	}
 
@@ -640,12 +645,14 @@
 		awaitingInput = false;
 		stopRecording();
 		disposeArmedRecorder();
-		void handleStop();
+		void handleStop(true);
 	}
 
 	/** Cancel pending setup and stop playback while keeping a prepared microphone available. */
-	async function handleStop() {
-		if (!playback) return;
+	async function handleStop(discard: boolean = false): Promise<void> {
+		const request = playGeneration;
+		if (!discard && closingTake) await closingTake;
+		if (!playback || !currentRun(request)) return;
 		const generation = ++playGeneration;
 		micSetupAbort?.abort();
 		starting = false;
@@ -815,8 +822,14 @@
 		listeningTimer = null;
 	}
 
+	/** Register the handoff synchronously so Pause and navigation see it. */
+	function finishRecording(): void {
+		if (closingTake) return;
+		closingTake = commitRecording().finally(() => { closingTake = undefined; });
+	}
+
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
-	async function finishRecording(): Promise<void> {
+	async function commitRecording(): Promise<void> {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
 		const generation = playGeneration;
 		const drained = micCapture?.drainRate?.();

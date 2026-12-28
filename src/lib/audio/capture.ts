@@ -19,8 +19,8 @@ export interface MicCapture {
 	source: MediaStreamAudioSourceNode;
 	analyser: AnalyserNode;
 	context: AudioContext;
-	/** Active only while a call or answer could affect the next grade. */
-	onRateFault?: (end: number) => void;
+	/** The end time of a confirmed fault, or null if the active checker failed. */
+	onRateFault?: (end: number | null) => void;
 	rateMonitor?: AbortController;
 	/** Wait for results from all complete blocks before committing a score. */
 	drainRate?: () => Promise<boolean>;
@@ -89,7 +89,12 @@ export async function openMicrophone(signal?: AbortSignal, checkRate = false, on
 				capture.drainRate = monitorCaptureRate(native, rawMicrophoneInput(native, source), master._nativeAudioNode ?? master,
 					({ scale, end }) => {
 						if (scale && scale !== 1) capture.onRateFault?.(end);
-					}, capture.rateMonitor.signal);
+					}, capture.rateMonitor.signal, undefined, () => {
+						// Future takes can run without the optional monitor. The
+						// current one lost evidence and must be retried.
+						capture.drainRate = undefined;
+						capture.onRateFault?.(null);
+					});
 			} catch (error) {
 				console.warn('Microphone speed check unavailable', error);
 			}

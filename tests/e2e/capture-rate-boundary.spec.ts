@@ -16,8 +16,9 @@ async function delayLastObservation(page: Page): Promise<void> {
 	await page.addInitScript(() => {
 		const send = Worker.prototype.postMessage;
 		let installed = false;
-		Worker.prototype.postMessage = function(message, options): void {
-			if (!installed && message?.mic instanceof Float32Array && message?.output instanceof Float32Array) {
+		Worker.prototype.postMessage = function(message: unknown, options?: StructuredSerializeOptions | Transferable[]): void {
+			const block = message as { mic?: unknown; output?: unknown } | null;
+			if (!installed && block?.mic instanceof Float32Array && block.output instanceof Float32Array) {
 				installed = true;
 				const deliver = this.onmessage!.bind(this);
 				let held: MessageEvent | undefined;
