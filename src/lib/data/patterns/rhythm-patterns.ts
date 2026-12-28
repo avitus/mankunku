@@ -96,7 +96,7 @@ export const RHYTHM_PATTERNS: RhythmPattern[] = [
 	},
 	{
 		id: 'rp-4-dotted',
-		name: 'Dotted Quarter + Eighths',
+		name: 'Dotted Quarter, Eighth, Two Quarters',
 		noteCount: 4,
 		slots: [
 			{ offset: [0, 1], duration: [3, 8] },
@@ -124,7 +124,7 @@ export const RHYTHM_PATTERNS: RhythmPattern[] = [
 	},
 	{
 		id: 'rp-4-half-eighths',
-		name: 'Half Then Eighths',
+		name: 'Half, Two Eighths, Quarter',
 		noteCount: 4,
 		slots: [
 			{ offset: [0, 1], duration: [1, 2] },
@@ -170,7 +170,7 @@ export const RHYTHM_PATTERNS: RhythmPattern[] = [
 	},
 	{
 		id: 'rp-5-88-q-88',
-		name: 'Eighths-Quarter-Eighths',
+		name: 'Two Eighths, Quarter, Eighth, Dotted Quarter',
 		noteCount: 5,
 		slots: [
 			{ offset: [0, 1], duration: [1, 8] },
@@ -187,7 +187,7 @@ export const RHYTHM_PATTERNS: RhythmPattern[] = [
 	// ── 6-note patterns ─────────────────────────────────────────────
 	{
 		id: 'rp-6-eighths',
-		name: 'Six Eighths + Hold',
+		name: 'Five Eighths + Dotted Quarter',
 		noteCount: 6,
 		slots: [
 			{ offset: [0, 1], duration: [1, 8] },
@@ -275,7 +275,7 @@ export const RHYTHM_PATTERNS: RhythmPattern[] = [
 	// through it and the added passing tone puts chord tones on every downbeat.
 	{
 		id: 'rp-8-eighths',
-		name: 'Eight Straight Eighths',
+		name: 'Eight Eighths',
 		noteCount: 8,
 		slots: [
 			{ offset: [0, 1], duration: [1, 8] },

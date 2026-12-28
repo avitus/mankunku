@@ -109,7 +109,7 @@ export const SCALE_PATTERNS: ScalePattern[] = [
 	// Blues minor pool: 1(0) b3(1) 4(2) b5(3) 5(4) b7(5)
 	{
 		id: 'sp-blues-turn',
-		name: 'Blues Blue-Note Turn',
+		name: 'Blues 1-4-b5-5',
 		degrees: [0, 2, 3, 4],
 		category: 'blues',
 		tags: ['blues', 'turnaround'],
@@ -117,7 +117,7 @@ export const SCALE_PATTERNS: ScalePattern[] = [
 	},
 	{
 		id: 'sp-blues-bend',
-		name: 'Blues Bend Down',
+		name: 'Blues 5-b5-4-1',
 		degrees: [4, 3, 2, 0],
 		category: 'blues',
 		tags: ['blues', 'descending'],
@@ -325,7 +325,7 @@ export const SCALE_PATTERNS: ScalePattern[] = [
 	},
 	{
 		id: 'sp-short-maj-encl-1',
-		name: 'Short Maj Enclose 1',
+		name: 'Short Maj 3-2-1-7-1',
 		degrees: [2, 1, 0, -1, 0],
 		category: 'short-ii-V-I-major',
 		tags: ['enclosure', 'resolve'],

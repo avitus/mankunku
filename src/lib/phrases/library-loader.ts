@@ -16,6 +16,7 @@ import { getStolenLicksLocal } from '$lib/persistence/community';
 import { getScale } from '$lib/music/scales';
 import { realizeScale } from '$lib/music/keys';
 import { lickMode } from '$lib/music/mode';
+import { nameAdaptedCombination } from './combiner';
 
 /** Pre-built index for fast querying */
 const byId = new Map<string, Phrase>();
@@ -328,12 +329,12 @@ export function transposeLickForTonality(
 		} else {
 			// Single-chord modal licks: transpose to modal root, snap to scale
 			const transposed = transposeLick(lick, key, rangeLow, rangeHigh, transposition);
-			result = snapLickToScale(transposed, key, scaleId, rangeHigh);
+			result = snapNotesToScale(transposed, key, scaleId, rangeHigh);
 		}
 	} else {
 		// Non-major scales: transpose to key, then snap to scale
 		const transposed = transposeLick(lick, key, rangeLow, rangeHigh, transposition);
-		result = snapLickToScale(transposed, key, scaleId, rangeHigh);
+		result = snapNotesToScale(transposed, key, scaleId, rangeHigh);
 	}
 
 	// Final safety clamp: shift notes down as many octaves as needed
@@ -352,7 +353,13 @@ export function transposeLickForTonality(
 		};
 	}
 
-	return result;
+	return withPromptName(result, scaleId);
+}
+
+function withPromptName(phrase: Phrase, scaleId: string): Phrase {
+	return phrase.source === 'combined'
+		? nameAdaptedCombination(phrase, baseLickId(phrase.id), scaleId)
+		: phrase;
 }
 
 /**
@@ -422,6 +429,10 @@ function sameDegreeMapper(
  * scales (blues, pentatonic, bebop, ...), snaps to the nearest scale tone.
  */
 export function snapLickToScale(lick: Phrase, key: PitchClass, scaleId: string, rangeHigh?: number): Phrase {
+	return withPromptName(snapNotesToScale(lick, key, scaleId, rangeHigh), scaleId);
+}
+
+function snapNotesToScale(lick: Phrase, key: PitchClass, scaleId: string, rangeHigh?: number): Phrase {
 	const scaleDef = getScale(scaleId);
 	if (!scaleDef) return lick;
 
