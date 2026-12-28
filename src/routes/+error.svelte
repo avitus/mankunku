@@ -10,6 +10,8 @@
 	 * shell + manifest from the server — the same recovery hooks.client.ts
 	 * performs automatically on the first failure.
 	 */
+	const detail = $derived(page.error?.message?.trim());
+
 	function retry() {
 		location.reload();
 	}
@@ -27,7 +29,9 @@
 		{#if page.status === 404}
 			There's nothing at <span class="break-all font-mono">{page.url.pathname}</span>.
 		{:else}
-			{page.error?.message ?? 'An unexpected error occurred.'}
+			{#if detail && !/^(?:an unexpected error occurred|something went wrong|internal (?:server )?error)\.?$/i.test(detail)}
+				{detail}
+			{/if}
 			If this keeps happening, reloading usually picks up the latest version of the app.
 		{/if}
 	</p>

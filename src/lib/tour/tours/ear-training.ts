@@ -27,9 +27,9 @@ export const earTrainingTour: DriveStep[] = [
 	{
 		element: '[data-tour="status-text"]',
 		popover: {
-			title: 'What you should do right now',
+			title: "Listen and play",
 			description:
-				'Tells you the current state of the loop: "Listen" in red while the phrase plays, "Your turn" in brass when it’s your move, "Listening" while you play. Red means listen, brass means play — everywhere in the app.',
+				"Listen to the whole phrase. When you see Play, repeat it on your instrument.",
 			side: 'top',
 			align: 'center'
 		}
@@ -37,9 +37,9 @@ export const earTrainingTour: DriveStep[] = [
 	{
 		element: '[data-tour="score-display"]',
 		popover: {
-			title: 'Reading the score',
+			title: "Reading the score",
 			description:
-				"Pitch accuracy weighted 60%, rhythm 40%. 70% or better counts as a pass. The colour gives you the grade at a glance; the percentage tells you the gap. Pitch and rhythm break out separately so you know where to focus.",
+				"Pitch counts for 60% of your score and rhythm for 40%. You pass at 70%.",
 			side: 'top',
 			align: 'start'
 		}

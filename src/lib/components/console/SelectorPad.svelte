@@ -15,6 +15,8 @@
 		columns?: number;
 		/** Disable the bank without unmounting or losing its selection. */
 		disabled?: boolean;
+		/** Let users inspect locked choices without changing the selection. */
+		showRequirements?: boolean;
 		onChange: (v: T) => void;
 	}
 
@@ -25,6 +27,7 @@
 		size = 'md',
 		columns,
 		disabled = false,
+		showRequirements = false,
 		onChange
 	}: Props = $props();
 
@@ -36,6 +39,13 @@
 
 	let buttons: HTMLButtonElement[] = $state([]);
 
+	let inspecting = $state<T>();
+	const requirement = $derived(
+		showRequirements && !disabled
+			? options.find((option) => option.value === inspecting && option.disabled)?.title
+			: undefined
+	);
+
 	const tabStop = $derived.by(() => {
 		const selected = options.findIndex(
 			(option) => option.value === value && !option.disabled
@@ -45,29 +55,29 @@
 			: options.findIndex((option) => !option.disabled);
 	});
 
-	/** Radio-bank navigation selects and focuses the next enabled option. */
+	/** Arrow keys can focus a locked choice to explain it, but never select it. */
 	function onKeyDown(e: KeyboardEvent, index: number): void {
 		if (disabled) return;
-		const enabled = options
+		const focusable = options
 			.map((option, i) => ({ option, i }))
-			.filter(({ option }) => !option.disabled);
-		if (!enabled.length) return;
-		const current = enabled.findIndex(({ i }) => i === index);
+			.filter(({ option }) => !option.disabled || (showRequirements && option.title));
+		if (!focusable.length) return;
+		const current = focusable.findIndex(({ i }) => i === index);
 		let next: number;
 		switch (e.key) {
 			case 'ArrowRight':
 			case 'ArrowDown':
-				next = (current + 1) % enabled.length;
+				next = (current + 1) % focusable.length;
 				break;
 			case 'ArrowLeft':
 			case 'ArrowUp':
-				next = (current - 1 + enabled.length) % enabled.length;
+				next = (current - 1 + focusable.length) % focusable.length;
 				break;
 			case 'Home':
 				next = 0;
 				break;
 			case 'End':
-				next = enabled.length - 1;
+				next = focusable.length - 1;
 				break;
 			case ' ':
 			case 'Enter':
@@ -77,9 +87,9 @@
 				return;
 		}
 		e.preventDefault();
-		const target = enabled[next];
+		const target = focusable[next];
 		if (!target) return;
-		onChange(target.option.value);
+		if (!target.option.disabled) onChange(target.option.value);
 		buttons[target.i]?.focus();
 	}
 </script>
@@ -94,15 +104,23 @@
 >
 	{#each options as opt, i (opt.value)}
 		{@const active = opt.value === value}
+		{@const inspectable = showRequirements && opt.disabled && !!opt.title}
 		<button
 			bind:this={buttons[i]}
 			type="button"
 			role="radio"
 			aria-checked={active}
-			disabled={disabled || opt.disabled}
+			disabled={disabled || (opt.disabled && !inspectable)}
+			aria-disabled={inspectable || undefined}
 			title={opt.title ?? opt.label}
 			tabindex={!disabled && i === tabStop ? 0 : -1}
-			onclick={() => !disabled && !opt.disabled && onChange(opt.value)}
+			onfocus={() => { if (inspectable) inspecting = opt.value; }}
+			onblur={() => { inspecting = undefined; }}
+			onclick={(event) => {
+				if (disabled) return;
+				if (inspectable) event.currentTarget.focus();
+				else if (!opt.disabled) onChange(opt.value);
+			}}
 			onkeydown={(e) => onKeyDown(e, i)}
 			class="pad-btn relative flex flex-col items-center justify-center rounded-[3px] text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brass-soft)]"
 			class:pad-btn-sm={size === 'sm'}
@@ -117,6 +135,10 @@
 		</button>
 	{/each}
 </div>
+
+{#if requirement}
+	<p class="studio-caption" role="status">{requirement}</p>
+{/if}
 
 <style>
 	.pad-frame {

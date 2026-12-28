@@ -1,10 +1,8 @@
 # Playing Over Tunes
 
-Side A trains your ear. Side B drills a line into your fingers in all 12 keys. **Tune practice** is the third thing — the one that actually connects them: the rhythm section plays a real song form, and at every spot in that form where your vocabulary fits, the app hands you the space.
+Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose **Suggest**, **Points** or **Freestyle**.
 
-In **Suggest** and **Points** it scores what you play there. **Freestyle** drops the windows entirely — no scoring, just a solo the app listens to for licks it recognises.
-
-Open any tune from your book and turn on **Lick Practice**.
+Suggest and Points score your playing where a lick fits the changes. Freestyle listens for licks it recognizes throughout your solo without scoring it.
 
 ## What the app is doing
 

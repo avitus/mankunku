@@ -1,8 +1,8 @@
 # Welcome to Mankunku
 
-Mankunku is a jazz ear-training app built for one purpose: to make you faster at hearing a phrase and playing it back. You put on your headphones, pick up your horn, and the app drills you the way a teacher would — except it never gets tired, never moves on too fast, and stays out of your way once it knows your level.
+Mankunku plays a phrase, listens as you play it back and scores pitch and rhythm.
 
-The name is a tribute to [Winston "Mankunku" Ngozi](https://en.wikipedia.org/wiki/Winston_Mankunku_Ngozi), the South African tenor player whose 1968 record *Yakhal' Inkomo* still sounds like a way out. The app is built around the same instinct that drives that record: the only way through is by ear.
+The name honors [Winston "Mankunku" Ngozi](https://en.wikipedia.org/wiki/Winston_Mankunku_Ngozi), the South African tenor saxophonist who recorded *Yakhal’ Inkomo* in 1968.
 
 ## What's inside
 
@@ -14,9 +14,13 @@ The app has two core practice modes, set up like the two sides of an LP.
 
 Alongside them is a third drill: **Tricks.** Not lines but *devices* — enclosures and triad pairs, the formulas that generate lines. The app plays you an example, but it isn't asking for the example back; it's asking for the device, laid out however you choose, and it scores whether what you played obeys the formula. Each device is a ladder of variants that unlock as you earn them — eight triad-pair families, and eight enclosure rungs per chord type (major, minor, dominant). See [Practicing Tricks](./tricks.md).
 
-Then there's the room where all of it meets: **Tune Practice.** Open a full song form from your book and the app plays the rhythm section through it, finds the ii-Vs and turnarounds and vamps inside the changes, and hands you those spots to fill with the licks you've been drilling. Score them, chain them together for bonus points, or just take a solo and let the app tell you which of your lines it recognised. See [Playing Over Tunes](./tune-practice.md).
+## Tune practice
 
-Around those are the supporting rooms: a **Licks** page holding your personal book of lines; a **[Tunes](./tunes.md)** page for full song forms — hand-charted, imported from iReal Pro / Band-in-a-Box / MuseScore / a PDF, or adopted from the community; a **progress** view with your streak, a calendar heatmap of practice days, and trend graphs over time; a **scales** reference; tools for **adding licks** of your own — either by writing them note by note in the editor, or by recording a phrase from your horn and letting the app transcribe it; and these **docs**, with an assistant you can ask questions of.
+Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose Suggest, Points or Freestyle. In Suggest and Points, Mankunku highlights places in the changes where you can play a lick from your book. See [Playing Over Tunes](./tune-practice.md).
+
+## Library and tools
+
+Open [My Licks](/licks) to edit a line or add it to your practice set. Use [Scales](/scales) to look up the notes of a scale, [Progress](/progress) to review scores and [Settings](/settings) to change your instrument or tempo.
 
 To learn a recorded line, choose a progression in the [Lick Browser](/lickbrowser). You can slow down a solo excerpt and save it to your own book. See [Find a line from a recorded solo](./user-guide.md#find-a-line-from-a-recorded-solo).
 

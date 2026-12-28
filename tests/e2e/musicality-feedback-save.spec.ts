@@ -14,7 +14,7 @@ test('explains why feedback cannot be saved before a take', async ({ page }) => 
  await page.getByText('Listening notes & take export', { exact: false }).click();
  await expect(page.getByTestId('listening-save-feedback')).toBeDisabled();
  await expect(page.getByTestId('listening-feedback-help')).toHaveText('Play a take to attach your notes to its release and settings.');
- await expect(page.locator('.notes-body')).toContainText('Save notes while listening or after stopping');
+ await expect(page.locator('.notes-body')).toContainText('Notes stay on this browser. Export a take to share it.');
 });
 
 test('saves while the music keeps playing and recovers from a storage failure without losing notes', async ({ page }) => {
@@ -38,7 +38,7 @@ test('saves while the music keeps playing and recovers from a storage failure wi
  await expect(save).toBeEnabled();
  await page.getByLabel('Listening note', { exact: true }).fill('The energy change is too subtle.');
  await save.click();
- await expect(page.getByRole('status').filter({ hasText: 'Feedback saved' })).toContainText('Playback continues');
+ await expect(page.getByRole('status').filter({ hasText: 'Partial take saved.' })).toContainText('Playback continues');
  const position = Number(await page.getByTestId('listening-position').getAttribute('data-bar-index'));
  await expect.poll(async () => Number(await page.getByTestId('listening-position').getAttribute('data-bar-index'))).toBeGreaterThan(position);
  await page.getByRole('button', { name: /Saved feedback/ }).click();
@@ -49,7 +49,7 @@ test('saves while the music keeps playing and recovers from a storage failure wi
  await page.evaluate(() => window.dispatchEvent(new Event('test-feedback-storage-fail')));
  await save.click();
  await expect(page.getByRole('alert').filter({ hasText: 'Your browser could not store' })).toBeVisible();
- await expect(page.getByRole('status').filter({ hasText: 'Feedback saved' })).toHaveCount(0);
+ await expect(page.getByRole('status').filter({ hasText: /Partial take saved|Feedback saved/ })).toHaveCount(0);
  await expect(page.getByLabel('Listening note', { exact: true })).toHaveValue('Keep this note if storage fails.');
  const downloadPromise = page.waitForEvent('download');
  await page.getByTestId('listening-export').click();

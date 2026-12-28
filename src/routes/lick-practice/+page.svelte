@@ -134,7 +134,7 @@
 />
 
 <StudioPage title="Lick Practice">
-	{#snippet actions()}<TourTrigger tourId="lick-practice" steps={lickPracticeTour} /><HelpLink
+	{#snippet actions()}<TourTrigger tourId="lick-practice" label="Practice tour" steps={lickPracticeTour} /><HelpLink
 			href="/docs/user-guide#side-b-lick-practice"
 			label="Lick practice docs"
 		/>{/snippet}

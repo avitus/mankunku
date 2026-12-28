@@ -10,18 +10,40 @@ test.describe('settings persistence', () => {
 		await page.goto('/settings');
 		const sections = page.locator('.settings-main-bank > section');
 		await expect(sections.locator('.studio-panel-heading h2')).toHaveText([
-			'Your instrument', 'Rhythm & band', 'Key center highlighting', 'Ear Training', 'Help & data'
+			'Your instrument', 'Rhythm & band', 'Key center highlighting in tunes', 'Ear Training', 'Help & data'
 		]);
 		await expect(page.getByRole('complementary', { name: 'Your setup' })).toHaveCount(0);
 		const help = page.getByRole('region', { name: 'Help & data' });
 		await expect(help.getByRole('link', { name: 'User guide' })).toHaveAttribute('href', '/docs');
 		await help.getByText('Guided tours', { exact: true }).click();
+		const welcome = help.locator('.utility-detail').filter({ hasText: 'Welcome to Mankunku' });
+		await expect(welcome.getByRole('button', { name: 'Start tour' })).toBeVisible();
 		await expect(help.getByRole('button', { name: 'Reset tour history' })).toBeVisible();
 		await help.getByText('Practice history', { exact: true }).click();
 		await help.getByRole('button', { name: 'Reset practice history' }).click();
 		await expect(help.getByText(/deletes local practice recordings except saved Freestyle takes/)).toBeVisible();
 		await help.getByRole('button', { name: 'Cancel' }).click();
 		await expect(help.getByRole('button', { name: 'Reset practice history' })).toBeVisible();
+	});
+
+	test('locked choices explain their requirements without selecting them', async ({ page }) => {
+		await page.goto('/settings');
+		for (const name of ['Key center', 'Scale type']) {
+			const bank = page.getByRole('radiogroup', { name, exact: true });
+			const locked = bank.locator('[aria-disabled="true"]').first();
+			await expect(bank.locator('[tabindex="0"]')).toHaveCount(1);
+			await locked.press('ArrowLeft');
+			await page.keyboard.press('ArrowRight');
+			await expect(locked).toBeFocused();
+			const status = bank.locator('+ [role="status"]');
+			await expect(status).toHaveText((await locked.getAttribute('title'))!);
+			await locked.press('Enter');
+			await expect(locked).toHaveAttribute('aria-checked', 'false');
+			await locked.blur();
+			await expect(status).toHaveCount(0);
+			await locked.dispatchEvent('click');
+			await expect(status).toBeVisible();
+		}
 	});
 
 	test('theme toggle persists across reload', async ({ page }) => {

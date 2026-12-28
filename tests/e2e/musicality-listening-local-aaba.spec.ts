@@ -13,7 +13,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	await recordBars(page);
 	requireRealtimeAudio(page);
 	await page.getByTestId('listening-play').click();
-	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 	await page.locator('details.take-notes > summary').click();
 	await page.getByLabel('Listening note', { exact: true }).fill('Bossa top line');
 	const mark = page.getByRole('button', { name: 'Mark this bar', exact: true });
@@ -41,7 +41,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	expect(before.review).toBeUndefined();
 	expect(before.playback.barIndex).toBeGreaterThanOrEqual(23);
 	const starts = await sourceStarts(page);
-	const slider = page.getByRole('slider', { name: 'Review decisions', exact: true });
+	const slider = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 	await expect(slider).toBeVisible({ timeout: 1_500 });
 	const maximum = Math.min(before.playback.barIndex!, before.playback.provenance!.committedBars - 1, 51);
 	await expect(slider).toHaveAttribute('max', String(maximum));
@@ -49,7 +49,7 @@ test('reviews a marked Bossa passage after stopping without changing the take or
 	await expect(slider).toBeFocused();
 	await expect(slider).toHaveValue('19');
 	await expect(slider).toHaveAttribute('aria-valuetext', /Bar 20.*Solo 1/);
-	await expect(page.getByText('Reviewing bar 20 · Scheduled evidence', { exact: true })).toBeVisible();
+	await expect(page.getByText('Pinned · Bar 20', { exact: true })).toBeVisible();
 	for (const line of markedLines) await expect(page.getByTestId('musician-piano')).toContainText(line);
 	await expect(page.getByRole('button', { name: 'Mark this bar', exact: true })).toBeDisabled();
 	const marked = await exportTake(page);
@@ -148,7 +148,7 @@ test('listens to an existing local AABA tune book chart with captured bridge evi
 	expect(stopped.marks).toEqual([{ barIndex: 16, elapsedBeats: expect.any(Number), note: 'First bridge' }]);
 	const starts = await sourceStarts(page);
 	await page.getByRole('button', { name: 'Bar 17 · First bridge', exact: true }).click();
-	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveValue('16');
+	await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveValue('16');
 	await expect(page.getByTestId('listening-position')).toContainText('Head in · B');
 	const reviewed = await exportTake(page);
 	const { review, ...unchanged } = reviewed;
@@ -207,7 +207,7 @@ test('completes all 128 bars of a local tune book AABA on the real audio clock',
 		await assertDecisionClock(page);
 	}
 	await expect(page.getByTestId('listening-status')).toHaveText('Letting the last chord ring', { timeout: 36_000 });
-	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 	await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 5000 });
 	const complete = await exportTake(page);
 	assertCommittedPrefix(opening.playback, complete.playback);
@@ -219,7 +219,7 @@ test('completes all 128 bars of a local tune book AABA on the real audio clock',
 	expect(complete.completion).toBe('complete');
 	expect(complete.session.bars).toHaveLength(128);
 	const starts = await sourceStarts(page);
-	const slider = page.getByRole('slider', { name: 'Review decisions', exact: true });
+	const slider = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 	await expect(slider).toHaveAttribute('max', '127');
 	await slider.fill('112');
 	await expect(page.getByTestId('listening-position')).toContainText('Head out · B');

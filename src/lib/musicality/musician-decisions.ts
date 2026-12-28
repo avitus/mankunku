@@ -13,6 +13,8 @@ export interface MusicianDecisionCard {
 	action: string;
 	detail: string;
 	eventCount: number;
+	/** One-based position when scheduled events match the eight-bar phrase. */
+	phrasePosition?: number;
 	/** Inspectable score evidence, separate from the short musical description. */
 	evidence: string[];
 }
@@ -151,21 +153,14 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	const walking = style === 'swing' || style === 'straight';
 	const bassCard: MusicianDecisionCard = {
 		instrument: 'bass', title: 'Bass', role: role('bass'), eventCount: bass.length,
-		action: bass.length ? (walking ? 'Carry the bass line' : 'Hold the bass pulse') : 'No new bass attack',
-		detail: walking ? 'The line connects the harmony through the bar.'
-			: style === 'bossa-nova' ? 'The bossa bass pattern anchors the groove.' : 'A spacious bass pulse supports the ballad.',
+		action: bass.length ? '' : 'No new bass attack',
+		detail: '',
 		evidence: [countText(bass.length, 'note attack'), ...sharedEvidence('bass')]
 	};
 	if (!bass.length) bassCard.detail = 'Earlier bass notes may still sustain through this bar.';
 	const bassFeel = development?.bassFeel?.find((entry) => entry.barIndex === barIndex);
 	if (bassFeel) {
 		bassCard.evidence.push(`Planned bass feel: ${bassFeel.feel} · ${plain(bassFeel.reason)}`);
-		if (bass.length && walking) {
-			bassCard.action = bassFeel.feel === 'two' ? 'Support in two' : 'Walk through the changes';
-			bassCard.detail = bassFeel.feel === 'two'
-				? 'A two-feel supports the melody; harmonic changes can add attacks.'
-				: 'Walking quarter notes carry the harmony forward.';
-		}
 	}
 	if (bass.length) bassCard.evidence.push(`Notes: ${bass.map((e) => noteName(e.midi)).join(' · ')}`);
 	const delayedRoot = development?.bassDelayedRoots?.find(entry => entry.barIndex === barIndex);
@@ -211,8 +206,8 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	const keyboardTextures: string[] = [];
 	const pianoCard: MusicianDecisionCard = {
 		instrument: 'piano', title: 'Piano', role: role('piano'), eventCount: new Set(piano.map(e=>e.time)).size,
-		action: piano.length ? 'Support the harmony' : 'No new chord attack',
-		detail: piano.length ? 'Comping supports the changes in this bar.' : 'Earlier chords may still sustain through this bar.',
+		action: piano.length ? '' : 'No new chord attack',
+		detail: piano.length ? '' : 'Earlier chords may still sustain through this bar.',
 		evidence: [countText(new Set(piano.map(e=>e.time)).size, 'chord attack'), ...sharedEvidence('piano')]
 	};
 	const plannedArrival = walking && plan?.performanceEnergy ? plan.piano.arrival : undefined;
@@ -416,14 +411,12 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	if (motif) {
 		if (piano.some((event) => Math.floor(event.absBeat / beatsPerBar) === barIndex) && motif.motifId) {
 			pianoCard.action = ({ statement: 'Introduce a comping idea', repeat: 'Repeat the comping idea', displace: 'Shift the comping idea',
-				answer: 'Answer the comping idea', shorten: 'Shorten the comping idea', space: 'Leave space', fallback: 'Support the harmony' })[motif.transform];
+				answer: 'Answer the comping idea', shorten: 'Shorten the comping idea', space: 'Leave space', fallback: '' })[motif.transform];
 			pianoCard.detail = motif.transform === 'answer' && motif.answerFigureId
 				? `A ${plain(motif.answerFigureId)} answers the ${plain(motif.sourceFigureId ?? motif.motifId)} idea.`
 				: `The phrase uses ${plain(motif.sourceFigureId ?? motif.motifId)}.`;
 			pianoCard.evidence.push(`Motif: ${motif.motifId}`, `Development: ${plain(motif.transform)}`);
 			if (motif.transform === 'answer' && motif.answerFigureId) pianoCard.evidence.push(`Answering cell: ${plain(motif.answerFigureId)}`);
-		} else if (motif.reason === 'native_pattern') {
-			pianoCard.detail = style === 'bossa-nova' ? 'The native bossa comping pattern keeps its rhythmic character.' : 'The native ballad voicing pattern keeps its spacious pacing.';
 		}
 		if (!motif.motifId && motif.sourceFigureId && piano.length && motif.hits.length) pianoCard.evidence.push(`Comping cell: ${plain(motif.sourceFigureId)}`);
 		if (motif.reason) pianoCard.evidence.push(`Comping decision: ${plain(motif.reason)}`);
@@ -481,10 +474,8 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
 	const drumPhrase = development?.drumPhrases.find((d) => d.barIndex === barIndex);
 	const drumCard: MusicianDecisionCard = {
 		instrument: 'drums', title: 'Drums', role: role('drums'), eventCount: drums.length,
-		action: drums.length ? 'Keep the groove' : 'No new drum hit',
-		detail: style === 'bossa-nova' ? 'The bossa timekeeping pattern retains its native pulse.'
-			: style === 'ballad' ? 'The ballad keeps a spacious cymbal pulse.'
-			: style === 'straight' ? 'The kit keeps the straight-eighth pulse.' : 'The kit carries the swing pulse.',
+		action: drums.length ? '' : 'No new drum hit',
+		detail: '',
 		evidence: [countText(drums.length, 'kit hit'), ...sharedEvidence('drums')]
 	};
 	if (drumPhrase) {
@@ -642,7 +633,7 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
     JSON.stringify(trace?.decision.upperStructure)===JSON.stringify(c)) {
     const articulation=pianoCard.action==='Short chord → held answer' ? ' Short chord → held answer: a detached first chord leads into the longer colored chord.' : '';
     pianoCard.action='Upper-triad color';
-    pianoCard.detail='A bright major triad sits above the dominant shell: ninth, sharp eleventh and thirteenth. The existing rhythm and held support remain.'+articulation;
+    pianoCard.detail='A bright major triad sits above the dominant shell: ninth, sharp eleventh and thirteenth.'+articulation;
     pianoCard.evidence.push('Sounded voicing: 3 / 7 shell + 9 / ♯11 / 13');
    }
   }
@@ -664,7 +655,7 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   if(walking && c?.kind==='arpeggio' && bass.length===4 && bass.every((e,i)=>e.absBeat===barIndex*4+i) &&
    bass.slice(0,3).every((e,i)=>e.midi===[c.rootMidi,c.rootMidi+c.third,c.rootMidi+7][i] && JSON.stringify(e.ensembleColor)===JSON.stringify(c)) && bass[3].midi===c.originalNotes[3]) {
    bassCard.action='Outline the chord';
-   bassCard.detail='The walking line climbs through root, third and fifth before returning to its final approach. Four pulses keep the groove moving.';
+   bassCard.detail='The walking line climbs through root, third and fifth before returning to its final approach.';
    bassCard.evidence.push(`Chord outline: ${bass.slice(0,3).map(e=>noteName(e.midi)).join(' → ')}`);
   }
   for(const event of piano) {
@@ -674,7 +665,7 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
     JSON.stringify(event.notes)===JSON.stringify([c.toMidi,c.originalNotes[0],...c.originalNotes.slice(2)]) && JSON.stringify(trace?.decision.spreadVoicing)===JSON.stringify(c)) {
     const articulation=pianoCard.action==='Short chord → held answer'?' Short chord → held answer: a detached first chord leads into this longer, wider chord.':'';
     pianoCard.action='Open drop-3 voicing';
-    pianoCard.detail='One inner voice drops an octave, opening the chord beneath the same melody note. The rhythm and held harmonic support remain.'+articulation;
+    pianoCard.detail='One inner voice drops an octave, opening the chord beneath the same melody note.'+articulation;
     pianoCard.evidence.push(`Wider chord: ${noteName(c.fromMidi)} → ${noteName(c.toMidi)} · top voice unchanged`);
    }
   }
@@ -708,7 +699,7 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
    if(c) {
     const articulation=pianoCard.action==='Short chord → held answer'?' Short chord → held answer: the existing detached-to-held articulation continues.':'';
     pianoCard.action='Fourth-stack color';
-    pianoCard.detail='Three upper voices stack in fourths above the defining third and seventh. The chord keeps its harmonic support and native rhythm.'+articulation;
+    pianoCard.detail='Three upper voices stack in fourths above the defining third and seventh.'+articulation;
     pianoCard.evidence.push(`Fourth stack: ${event.notes.slice(-3).map(noteName).join(' → ')}`);
    }
   }
@@ -757,23 +748,18 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
  const sentence = development?.musicalSentences?.find(s => s.barIndex === barIndex);
  if (sentence && sentence.endBarExclusive - sentence.startBar === 8 && sentence.startBar <= barIndex && barIndex < sentence.endBarExclusive) {
   const position = barIndex - sentence.startBar + 1;
-  const context = `Eight-bar sentence · ${position}/8`;
   if (sentence.bass && walking && JSON.stringify(bass.map(({time,midi})=>({time,midi}))) === JSON.stringify(sentence.bass.attacks)) {
-   bassCard.detail += ` A longer ${({ arch: 'arching', 'fall-return': 'falling and returning', 'rise-settle': 'rising then settling' })[sentence.shape]} line aims near ${noteName(Math.round(sentence.bass.registerTargetMidi))} in this bar; chord arrivals still lead.`;
-   bassCard.evidence.push(context);
+   bassCard.phrasePosition = position;
   }
   if (sentence.keyboard && piano.length && JSON.stringify(piano.map(({time,notes})=>({time,notes}))) === JSON.stringify(sentence.keyboard.attacks) &&
    development?.pianoMotifs.some(t => t.barIndex === barIndex && t.motifId === sentence.keyboard!.motifId && t.sourceFigureId === sentence.keyboard!.sourceFigureId)) {
-   pianoCard.detail += ` The same rhythmic idea develops through an eight-bar sentence, with current-harmony voicings and regular support.`;
-   pianoCard.evidence.push(context);
+   pianoCard.phrasePosition = position;
   }
   if (sentence.keyboardLine?.length && sentence.keyboardLine.every(line => piano.some(e => e.time === line.time && JSON.stringify(e.notes) === JSON.stringify(line.notes)) && development?.pianoVoicings?.some(v => v.time === line.time && JSON.stringify(v.notes) === JSON.stringify(line.notes) && v.decision.keyboardLine?.status === 'connected' && v.decision.keyboardLine.contour !== 'settle' && v.decision.keyboardLine.targetMidi === line.targetMidi))) {
-   pianoCard.detail += ' This connected top note follows the longer sentence direction within the native groove.';
-   pianoCard.evidence.push(context);
+   pianoCard.phrasePosition = position;
   }
   if (sentence.drums && drumPhrase?.phraseLength === 8 && JSON.stringify(drums.map(({time,drum,velocity})=>({time,drum,velocity}))) === JSON.stringify(sentence.drums.attacks)) {
-   drumCard.detail += position === 8 ? ' This is the end of the longer drum sentence.' : ' The ride phrase continues through the middle of the longer sentence.';
-   drumCard.evidence.push(context);
+   drumCard.phrasePosition = position;
   }
  }
 
@@ -792,15 +778,15 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
  }
  const held=context.orchestration==='coordinated' && piano.find(e=>e.barLineSustain?.version===1 && e.barLineSustain.releaseTick>(barIndex+1)*beatsPerBar*ppq && e.duration>e.barLineSustain.originalDuration);
  if(held){
-  pianoCard.action='Carry harmony across the bar line';
-  pianoCard.detail='This existing chord sustains briefly into the same written harmony in the next bar. Its release is already committed; the next decision cannot extend it again.';
+  pianoCard.action='';
+  pianoCard.detail='The chord rings across the bar line.';
   pianoCard.evidence.push(`Release: next bar, beat ${((held.barLineSustain!.releaseTick/ppq)%beatsPerBar+1).toFixed(2)}`);
  }
  const carried=context.orchestration==='coordinated' && generated.compEvents.find(e=>e.barLineSustain?.version===1 && parseInt(e.time,10)>=firstTick-beatsPerBar*ppq && parseInt(e.time,10)<firstTick && e.barLineSustain.releaseTick>firstTick);
  if(carried && development?.pianoMotifs.some(t=>t.barIndex===barIndex&&t.carriedReleaseTick===carried.barLineSustain!.releaseTick) && piano.length && piano.every(e=>parseInt(e.time,10)>=carried.barLineSustain!.releaseTick)){
-  pianoCard.action='Breathe over the held harmony';
-  pianoCard.detail='The preceding chord covers the bar line, then the keyboard re-enters on its native rhythm. The band leaves commentary space around that supported breath.';
-  if(!drums.some(e=>e.role==='commentary')){drumCard.detail+=' Leave commentary space for the keyboard breath while keeping the pulse.';drumCard.evidence.push('Keyboard breath · timekeeping continues');}
+  const firstAttack = Math.min(...piano.map(event => parseInt(event.time, 10)));
+  pianoCard.action = '';
+  pianoCard.detail = `The keyboard returns on beat ${Number((1 + (firstAttack - firstTick) / ppq).toFixed(2))}.`;
  }
 	if (keyboardTextures.length) pianoCard.detail += ` ${piano.some(e=>e.phraseColor?.kind==='upper-structure'||e.ensembleColor?.kind==='drop3'||e.phraseDialogue?.kind==='fourth-stack')?'Other attacks: ':''}${[...new Set(keyboardTextures)].join(', then ')}.`;
 	if (bass.some(event => event.balladThird)) {
@@ -999,9 +985,10 @@ export function describeMusicianDecisions(generated: GeneratedBacking, context: 
   if (taps >= 2) {
    drumCard.action = mark === 'top' ? 'Short fill into the top of the form' : mark === 'turn' ? 'Short fill into a new section' : 'Short fill into the repeat';
    drumCard.detail = `${['Two', 'Three', 'Four'][taps - 2]} soft taps before the bar line say that ${
-    mark === 'top' ? 'the form starts again' : mark === 'turn' ? 'a different section starts' : 'the section comes round again'} on the downbeat. The time keeps going underneath.`;
+    mark === 'top' ? 'the form starts again' : mark === 'turn' ? 'a different section starts' : 'the section comes round again'} on the downbeat.`;
    drumCard.evidence.push('S24 · D67');
   }
  }
+	for (const card of [bassCard, pianoCard, drumCard]) card.detail = card.detail.trim();
 	return [bassCard, pianoCard, drumCard];
 }

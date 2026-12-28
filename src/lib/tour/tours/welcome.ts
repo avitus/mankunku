@@ -15,18 +15,18 @@ import { navTourElement } from '$lib/tour/nav-target';
 export const welcomeTour: DriveStep[] = [
 	{
 		popover: {
-			title: 'Welcome to Mankunku',
+			title: "Welcome to Mankunku",
 			description:
-				"A jazz ear-training practice tool. The app plays a phrase, you play it back on your instrument, and pitch + rhythm get scored in real time. Let's walk through the key spots.",
+				"Mankunku plays a phrase, listens as you play it back and scores pitch and rhythm.",
 			align: 'center'
 		}
 	},
 	{
 		element: '[data-tour="side-a"]',
 		popover: {
-			title: 'Side A — Ear Training',
+			title: "Side A — Ear Training",
 			description:
-				"This is the call-and-response side. Mankunku plays a lick, you play it back. It works in one key + scale at a time — the daily key — and the difficulty adapts to your recent accuracy.",
+				"Practice in one key and scale at a time. The difficulty adapts to your recent scores.",
 			side: 'right',
 			align: 'start'
 		}
@@ -36,7 +36,7 @@ export const welcomeTour: DriveStep[] = [
 		popover: {
 			title: "Today's key",
 			description:
-				"The key + scale you're working in. It holds for a few days at first, then changes daily once you've unlocked more, and new keys and scales join as you improve. Practicing all 12 keys is the canonical jazz drill — Coltrane practiced standards in every key before recording.",
+				"Your key and scale stay the same for a few days at first. Once you unlock more, they change daily.",
 			side: 'bottom',
 			align: 'start'
 		}
@@ -54,9 +54,9 @@ export const welcomeTour: DriveStep[] = [
 	{
 		element: navTourElement('licks'),
 		popover: {
-			title: 'My Licks',
+			title: "My Licks",
 			description:
-				"Your lick book — everything you've recorded, written in the editor, or stolen from the community. Tag a lick here to send it to Lick Practice.",
+				"Your book includes licks you’ve recorded, written in the editor or added from Community Licks. Choose Add to practice set to practice a lick.",
 			side: 'bottom',
 			align: 'center'
 		}
@@ -64,9 +64,9 @@ export const welcomeTour: DriveStep[] = [
 	{
 		element: navTourElement('tunes'),
 		popover: {
-			title: 'Your Tunes',
+			title: "Your Tunes",
 			description:
-				"Whole song forms — charted by hand, imported from iReal Pro, Band-in-a-Box, MuseScore or a PDF, or adopted from the community. Open one and turn on Lick Practice: the band plays the form, and the app finds the ii-Vs and turnarounds in the changes and hands you those spots to fill with licks from your book. It's where Side A and Side B pay off.",
+				"Open a chart and turn on Lick Practice. Mankunku finds places in the changes where you can play a lick from your book.",
 			side: 'bottom',
 			align: 'center'
 		}
@@ -84,9 +84,9 @@ export const welcomeTour: DriveStep[] = [
 	{
 		element: navTourElement('ear-training'),
 		popover: {
-			title: "Let's go.",
+			title: "Start Ear Training",
 			description:
-				"Tap Ear Training when you're ready. The app will load your instrument samples, play a phrase, then listen for your response. You can take this tour again from Settings → Tours & Help.",
+				"Choose Ear Training to hear your first phrase. Replay tours in Settings → Help & data → Guided tours.",
 			side: 'bottom',
 			align: 'center'
 		}

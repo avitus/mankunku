@@ -565,8 +565,7 @@
 		{#if showWelcomeBanner}
 			<TourBanner
 				tourId="welcome"
-				title="Take a quick tour?"
-				description="A 60-second walkthrough of the app — Side A, Side B, and how to start practicing."
+				title="See how Ear Training and Lick Practice work in about a minute."
 				steps={welcomeTour}
 				ctaLabel="Start tour"
 			/>

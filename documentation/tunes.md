@@ -82,4 +82,4 @@ There is **no publish button**, and this is worth knowing before you chart anyth
 
 - **Reading** — pull up a chart in your key and read the head down.
 - **Hearing** — hit Play for the melody; for the rhythm section walking the form, start a practice session (Freestyle is the band with nothing scored).
-- **Applying vocabulary** — this is the real payoff. [Playing Over Tunes](./tune-practice.md) finds the ii-Vs, turnarounds, and vamps inside the tune you're looking at, and asks you to put the licks you've been drilling on Side B into an actual song. That's the bridge between the practice room and the bandstand.
+- **Playing over the changes** — Open a chart, turn on **Lick Practice** and choose [Suggest, Points or Freestyle](./tune-practice.md).

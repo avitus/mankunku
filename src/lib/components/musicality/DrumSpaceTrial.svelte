@@ -98,7 +98,7 @@
 		</div>
 	{:else if revealed}
 		<p data-testid="drum-space-reveal">{#if timing}<strong>Pass {responsive} answered in the first breath.</strong> The other pass played the same snare figure four beats later.
-			{:else}<strong>Pass {responsive} listened.</strong>
+			{:else}<strong>Pass {responsive} used sax cues.</strong>
 			{#each decisions as d}The listener heard {d.attacks[0]} and {d.attacks[1]} attacks in bars {d.sourceBars[0]+1} and {d.sourceBars[1]+1}. The drummer left out {d.strokes.length} {d.strokes.length === 1 ? 'stroke' : 'strokes'} in bar {d.responseBar+1}. Optional snare strokes in that bar: A {snareCount('A', d.responseBar)}, B {snareCount('B', d.responseBar)}. {/each}
 			{#if !decisions.length}The drummer kept the original part on this take. {/if}{/if}
 			Your choice was {vote}. {stored ? 'Saved in listening feedback.' : 'Browser storage was unavailable. Your verdict is visible for this visit.'}</p>

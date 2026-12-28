@@ -15,7 +15,7 @@ test('the sax sampler swings the written eighths and sustains the tie between th
 		await page.route('**/samples/tenor-sax/*.ogg', route => route.fulfill({ contentType: 'audio/wav', body: wav }));
 	}
 	await page.goto('/musicality?view=studio');
-	await page.getByRole('button', { name: /Load 0.44 synthetic sax solo/ }).click();
+	await page.getByRole('button', { name: /Synthetic sax solo · Follow the written line/ }).click();
 	const sheet = page.getByTestId('listening-score');
 	await expect(sheet.locator('text[data-marker-id="listening-cue-17"]')).toHaveText('Hold A');
 	await expect(sheet.locator('.abcjs-notehead').first()).toBeVisible();

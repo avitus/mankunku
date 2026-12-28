@@ -13,7 +13,7 @@ test.describe('docs reading desk', () => {
 	test('searches the guide index, shows an empty state, and follows the selected guide', async ({ page }) => {
 		await page.goto('/docs');
 		await expect(page.getByRole('heading', { name: /^documentation$/i })).toBeVisible();
-		const search = page.getByRole('searchbox', { name: 'Find a guide' });
+		const search = page.getByRole('searchbox', { name: 'Search guide titles and descriptions' });
 		const index = page.getByRole('navigation', { name: 'Documentation', exact: true });
 		await search.fill('scoring');
 		await expect(index.getByRole('link')).toHaveCount(1);
@@ -68,10 +68,10 @@ test.describe('docs reading desk', () => {
 	test('assistant is keyboard contained, receives page context, and retains its conversation', async ({ page }) => {
 		await page.goto('/docs/architecture/scoring-algorithm');
 		await page.getByRole('button', { name: 'Ask AI' }).click();
-		const dialog = page.getByRole('dialog', { name: 'AI assistant' });
+		const dialog = page.getByRole('dialog', { name: 'Ask AI' });
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByRole('button', { name: 'Close assistant' })).toBeFocused();
-		await page.getByRole('textbox', { name: 'Ask the assistant' }).fill('How should I start?');
+		await page.getByRole('textbox', { name: 'Your question' }).fill('How should I start?');
 		const request = page.waitForRequest(req => req.url().endsWith('/api/chat') && req.method() === 'POST');
 		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
 		expect((await request).postDataJSON()).toMatchObject({ pageSlug: 'architecture/scoring-algorithm', message: 'How should I start?' });
@@ -91,7 +91,10 @@ test.describe('docs reading desk', () => {
 		await page.goto('/docs');
 		await page.getByRole('button', { name: 'Ask AI' }).click();
 		await expect(page.getByRole('dialog')).toContainText('You can still browse all of the guides.');
-		await expect(page.getByRole('textbox', { name: 'Ask the assistant' })).toBeDisabled();
+		const dialog = page.getByRole('dialog', { name: 'Ask AI' });
+		await expect(dialog.locator('.suggestion-btn')).toHaveCount(0);
+		await dialog.getByRole('link', { name: 'All guides' }).click();
+		await expect(dialog).not.toBeVisible();
 	});
 
 	test('assistant renders untrusted markdown safely and keeps guide links usable', async ({ page }) => {
@@ -110,8 +113,8 @@ test.describe('docs reading desk', () => {
 		));
 		await page.goto('/docs');
 		await page.getByRole('button', { name: 'Ask AI' }).click();
-		const dialog = page.getByRole('dialog', { name: 'AI assistant' });
-		await dialog.getByRole('textbox', { name: 'Ask the assistant' }).fill('Show the welcome guide');
+		const dialog = page.getByRole('dialog', { name: 'Ask AI' });
+		await dialog.getByRole('textbox', { name: 'Your question' }).fill('Show the welcome guide');
 		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
 		await expect(dialog).toContainText('Here is a safe answer.');
 		await expect(dialog.locator('script, [onclick], [onerror], a[href^="javascript:"]')).toHaveCount(0);

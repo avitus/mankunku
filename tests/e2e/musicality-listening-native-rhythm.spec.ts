@@ -34,7 +34,7 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 		expect(playback.params!.style).toBe(style);
 		expect(playback.durationBeats).toBe(208);
 		const generated = playback.generated!;
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await expect(review).toHaveAttribute('max', '51');
 		await review.press('Home');
 		const revisited = await exportTake(page);

@@ -1,6 +1,6 @@
 # How Scoring Works
 
-After every phrase you play back, the app gives you a percentage and a grade. This page explains what the score actually measures, what gets rewarded, what gets forgiven, and where the boundaries of "Great" and "Try Again" sit.
+Pitch counts for 60% of your score and rhythm for 40%. You pass at 70%.
 
 ## The headline numbers
 

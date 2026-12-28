@@ -2,18 +2,16 @@
 
 Mankunku is a call-and-response app. The app plays you a phrase; you play it back; it scores your accuracy and either moves you on or hands you a retry. Around that loop are two main practice modes (Side A and Side B), a **Tricks** room for practicing melodic devices rather than fixed lines, a surface where you apply all of it over a real tune, your books of licks and tunes, and a progress dashboard.
 
-This page walks through the practice flow as it actually feels in the room — what to listen for, what to do with your horn in your hands, what each setting changes.
-
 ## The dashboard
 
-When you open the app signed in, you land on the home page. It uses the Studio Desk layout, with two practice cards and a progress summary. (Signed out, the same URL shows a descriptive landing page about the app instead — sign in and the dashboard below takes its place.) From here you can:
+When you sign in, Home shows Ear Training, Lick Practice and a progress summary. Signed-out visitors see the public introduction.
 
 - Jump straight into **Side A** (Ear Training) or **Side B** (Lick Practice).
 - See your **streak** — consecutive days you've practiced. Skip a day and it resets to 1; the longest streak you've ever held is preserved separately.
 - See **today's key** — the key + scale rotating today. You can override this on the Settings page.
 - See your **Tonal Mastery** (0–100, with its band name from Beginner to Virtuoso) and the key and score of your last take on the Side A card; the Side B card counts the licks you've **tagged** ("3 licks ready") with your best tempo and when you last drilled, or tells you to go tag one.
 
-If today is your first day, you won't have a streak or a mastery number yet. Hit Side A and start. Until you've taken it, a *Take a quick tour?* banner offers a one-minute walk round the app.
+On your first visit, choose **Start tour** for a one-minute introduction to Ear Training and Lick Practice, or **Skip** to practice immediately.
 
 Under the two cards is a library row — **Licks**, **Tricks**, **Tunes**, **Scales** — with links to **Settings** and **Docs** below. **Progress** is in the summary rail. Everything is also in the top nav: **Home**, **Ear Training**, **Lick Practice**, **Licks**, **Tricks**, **Tunes**, **Progress**, **Docs**, **Settings**, with **Sign In** (or your account menu, with Sign Out) at the end.
 
@@ -49,8 +47,8 @@ Ear Training has no in-page settings panel — everything it uses comes from the
 
 | Setting | What it does |
 |---|---|
-| **Key Center** and **Scale Type** | Override today's automatic pick with any *unlocked* key + scale combination. Locked ones are visible but disabled, with a tooltip naming the proficiency they require. A **Reset to daily** link appears once you've overridden, and a counter underneath shows how many keys and scales you've unlocked so far. |
-| **Tempo** | 60–200 BPM, in steps of 5 (100 out of the box). The tempo Ear Training plays at, and where a tune starts until you pick a tempo for it (each tune then remembers its own). Lick Practice doesn't use it — every lick carries its own tempo. Most players start in the 80–110 range. |
+| **Key Center** and **Scale Type** | Override today's automatic pick with any *unlocked* key + scale combination. Focus or tap a locked choice to see its requirements. A **Reset to daily** link appears once you've overridden, and a counter underneath shows how many keys and scales you've unlocked so far. |
+| **Default tempo** | 60–200 BPM, in steps of 5 (100 out of the box). The tempo Ear Training plays at, and where a tune starts until you pick a tempo for it (each tune then remembers its own). Lick Practice doesn't use it — every lick carries its own tempo. Most players start in the 80–110 range. |
 | **Swing** | 50% (straight eighths) to 80% (heavy), in 1% steps. 67% is the usual triplet swing; the app ships at 62%, a moderate jazz swing. At exactly 50% the band stops following the knob and swings by tempo instead — slower tunes lope harder, fast ones straighten out. |
 | **Metronome** | On/off, plus a level knob when it's on. The knob sets where the click sits in the mix — halfway by default — and the whole range is trimmed so the click sits under the music rather than beside it. |
 | **Backing** | On/off, the comping voice (Piano or Organ), and a level knob. These control the rhythm section in Ear Training as well as Lick Practice and Tune Practice. Ear Training keeps the band continuous between successive phrases when backing is enabled. |
@@ -267,8 +265,6 @@ The page is organised into three groups, in this order:
 
 ### Reading a lick card
 
-The cards are compact on purpose — the point is to scan a book, not read one card. Each shows:
-
 - The lick's **name**, and *by whom* if you adopted it from the community.
 - A **category pill tinted in its progression's colour**. Every progression has an identity hue, and it follows the lick everywhere: the pill here, the dots beside it, the session header while you're drilling it, and the bands on a tune chart when it turns up as a suggestion. A ii-V looks like a ii-V wherever you meet it.
 - **Colour dots** for any additional progressions the lick is tagged for.
@@ -322,7 +318,7 @@ Two pages cover this properly:
 - **[Your Tunes](./tunes.md)** — the book, the five ways to add a tune, the editor, and sharing.
 - **[Playing Over Tunes](./tune-practice.md)** — the scored session: modes, strictness, the head rule, and what the report tells you.
 
-Tune-practice takes deliberately don't count toward your streak, your level, or your Side B unlocks. That's the applying-it room; the drilling rooms are Side A, Side B and Tricks.
+Tune practice does not affect your streak, level or Lick Practice key unlocks.
 
 ## Progress
 
@@ -346,7 +342,7 @@ Tricks and Side B sessions count toward your streak and the calendar, but the Pr
 
 ## Settings
 
-The global Settings page controls things that aren't specific to a single session.
+Open **Settings** to see **The control room**. Changing **Highest** updates the written range beside your instrument.
 
 | Setting | What it does |
 |---|---|
@@ -355,14 +351,14 @@ The global Settings page controls things that aren't specific to a single sessio
 | **Master** | Listening level for music, clicks, count-ins and recorded playback. It does not change the balance saved in a recording. |
 | **Melody** | The played example or tune head relative to the band. Saved on this device; changing it does not alter an existing recording. |
 | **Theme** | Dark (default) or light. |
-| **Key Center** / **Scale Type** | Override the daily tonality, or leave it alone. Locked keys and scales are visible but disabled with their unlock requirement in a tooltip; a **Reset to daily** link appears once you've overridden. |
-| **Tempo** | 60–200 BPM. Ear Training's tempo. Tune practice's Tempo knob and the tune desk start here only for a tune you haven't set a tempo for — each tune remembers its own. It's also the tempo the play buttons on your lick pages use. |
+| **Key Center** / **Scale Type** | Override the daily tonality, or leave it alone. Focus or tap a locked key or scale to see what unlocks it. A **Reset to daily** link appears once you've overridden. |
+| **Default tempo** | 60–200 BPM. Ear Training's tempo. Tune practice's Tempo knob and the tune desk start here only for a tune you haven't set a tempo for — each tune remembers its own. It's also the tempo the play buttons on your lick pages use. |
 | **Swing** | 50% (straight) to 80% (heavy), in 1% steps; 62% out of the box. 67% is the usual triplet swing. Applies to the **Swing** backing style — you and the band both play it. Bossa Nova, Ballad and Straight set their own feel and ignore this. |
 | **Metronome** + **Click** | The metronome switch controls the ongoing click. Click sets the level of both clicks and count-ins, including the drummer’s count-off, and remains available with the metronome off. |
 | **Backing** + **Instrument** + **Backing Vol** | The rhythm section on or off, piano or organ for the comping voice, and how loud it sits under you. These live in **Rhythm & band** and apply to Ear Training, Lick Practice and Tune Practice. Switching backing off disables its voice and volume controls without moving them or discarding their settings. |
 | **Speaker bleed reduction** | In **Rhythm & band**, turn on speaker bleed reduction, set Master to a comfortable level and select **Calibrate**. Allow microphone access and stay quiet during the six-second hiss. **Stop** ends the check early. Ear Training and Lick Practice use the original microphone until Listen verifies the saved calibration. Recalibrate if you move the microphone or speakers. |
 | **Microphone level** | Select **Check level**, play a few of your loudest notes, then select **Stop**. If the red lamp stays on, step back or lower your input level and check again. Starting either sound check ends the other. |
-| **Key center highlighting** | Choose **Chord stroke** or **Staff wash** for the lead sheet and **Top strip** or **Full bar** for live solos. Each choice is saved independently. |
+| **Key center highlighting in tunes** | Choose **Chord stroke** or **Staff wash** for the lead sheet and **Top strip** or **Full bar** for live solos. Each choice is saved independently. |
 | **Account** | Shown when you're signed in: who you're signed in as, a **Display Name** (shown on the licks and tunes you share; leave it blank to stay anonymous), a **Password** change (*Change* emails you a reset link), and **Delete Account**, which removes your cloud account and its data after a confirmation. |
 | **Help & data** | Open the **User guide**, start or replay **Guided tours**, or reset your tour history. |
 | **Practice history** | Under **Help & data**, select **Reset practice history** to see what will be removed before confirming. Saved Freestyle takes stay on the device. |
@@ -426,5 +422,5 @@ Editor-written licks are editable after the fact. Open the lick from your book a
 - **All 12 keys.** Your book lets you transpose any lick to any key — work through the cycle of fifths, even on Side A.
 - **Watch your tuning.** The score carries a small in-tune bonus, and a note more than a quarter-tone off is scored as the wrong note. Fix the room temperature, fix the embouchure, fix your reed; the score will rise on its own.
 - **Put the vocabulary in a tune.** A lick you can play in 12 keys and can't find on a real form isn't finished. Chart or import a standard and run [Tune Practice](./tune-practice.md) over it — the app will show you exactly where your lines fit.
-- **Drill the devices, not just the lines.** A lick is one solution; a [trick](./tricks.md) is the machine that generates a hundred of them. Ten minutes of enclosures or triad pairs will show up in your playing faster than a new lick will.
-- **Take the tour.** Most main pages have a guided walk-through — the home page, Ear Training, Lick Practice, Licks, Tunes, the tune editor, and tune practice. Each offers itself until you've taken it (a *Take a quick tour?* banner on the home page, a link such as *Need help? Take the tour* or *How your book works* on the others; tune practice's *How this works* link is always there), and Settings → *Tours, help & data* replays any of them whenever you want.
+- To practice varying a pattern, choose Enclosures or Triad Pairs in [Tricks](./tricks.md).
+- **Guided tours.** Choose **Practice tour** on Ear Training or Lick Practice. Open **Settings → Help & data → Guided tours** to start a tour you skipped or replay one you finished.

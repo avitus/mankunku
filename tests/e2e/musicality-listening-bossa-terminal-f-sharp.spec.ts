@@ -28,7 +28,7 @@ for (const key of ['F#'] as ('C' | 'F#')[]) {
 		expect(beforeEnding.playback.durationBeats).toBe(208);
 		expect(beforeEnding.playback.params!.ending).toBe('hold-release');
 		await expect(page.getByTestId('listening-status')).toHaveText('Letting the last chord ring', { timeout: 10_000 });
-		await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 		await expect(page.getByTestId('listening-status')).toContainText(/complete/i, { timeout: 10_000 });
 		const finished = await exportTake(page);
 		expect(finished.completion).toBe('complete');
@@ -68,7 +68,7 @@ for (const key of ['F#'] as ('C' | 'F#')[]) {
 			expect.objectContaining({ status: 'accepted', barIndex: 51, bass: bass[0], piano: piano[0], drums })
 		]);
 		const starts = await sourceStarts(page);
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await review.press('Home');
 		await expect(page.getByTestId('musician-piano')).not.toContainText('Scheduled ending: shared final chord, then space');
 		await review.press('End');

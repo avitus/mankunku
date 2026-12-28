@@ -1,8 +1,6 @@
 # The Daily Key
 
-Open Mankunku on Tuesday and you might find yourself working in F Mixolydian. On Wednesday, A Dorian. On Thursday, Eb Major Pentatonic. Once you've unlocked enough tonalities the key rotates once per day (early on it holds steady for a few days at a time), and it's the same key on every device you use — it comes from the date and from what you've unlocked.
-
-This page explains why the key rotates, how new keys and scales unlock as you improve, and how to override the daily pick when you need to.
+Ear Training picks a key and scale from those you’ve unlocked. To choose your own, open **Settings → Ear Training**.
 
 ## What "tonality" means here
 
@@ -17,8 +15,6 @@ Side A's practice session focuses on a single tonality at a time: every lick get
 ## Why the key changes daily
 
 The short version: every jazz player you admire could play their vocabulary in any key. Coltrane famously drilled patterns in all 12 keys before recording *Giant Steps*. Practicing only in C — or only in the keys your instrument's home position favors — means your fingers have memorized a *shape*, not a *line*. The shape works in C; it doesn't transfer.
-
-The daily rotation is a forcing function. You don't get to pick the key today. You get the key the app picks, which means over a week or two you cycle through the keys you'd otherwise avoid. Bb? Comfortable. Db? Less comfortable, but the only way to get comfortable with Db is to play in Db.
 
 The same logic applies to the scale type. If you only ever practice in major and Dorian, your ear never internalizes Lydian color or Mixolydian color or Lydian Dominant. The rotation ensures you spend regular time in scales you don't naturally reach for.
 
@@ -35,7 +31,7 @@ Two properties follow:
 
 ## Progressive unlocking
 
-You don't start with all 12 keys × all the scale types unlocked. That would be too much surface area. The app starts you with a small set and unlocks more as your proficiency rises.
+More keys and scales unlock as your proficiency rises.
 
 **Keys unlock in circle-of-fifths order.** This is the same order used by every classical training program and most jazz pedagogy:
 

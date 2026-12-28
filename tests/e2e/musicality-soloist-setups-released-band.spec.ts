@@ -18,7 +18,7 @@ test('the Rhythm Changes guide plays the same tune with the released band, which
 	test.setTimeout(360_000);
 	await openGuide(page);
 	await page.getByRole('button', { name: 'Hear the released band' }).click();
-	await expect(page.getByTestId('follow-band')).toHaveText('This is the released band. It hears nothing.');
+	await expect(page.getByTestId('follow-band')).toHaveText('The released band follows the chart without responding to the sax.');
 	await expect(page.getByTestId('listening-stop')).toBeVisible({ timeout: 60_000 });
 	await expect(page.getByRole('button', { name: /Replay/ })).toBeVisible({ timeout: 260_000 });
 	const released = await exportTake(page);

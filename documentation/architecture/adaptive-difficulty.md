@@ -1,12 +1,10 @@
 # Levels & Difficulty
 
-Mankunku tracks difficulty on a 1–100 scale — but not as one global number. Your level is tracked **per scale type and per key**: a proficiency in Blues, a proficiency in Dorian, a proficiency in the key of Eb, and so on. Those proficiencies are what decide which licks the app feeds you and which keys and scales unlock next.
-
-This page explains how a proficiency climbs, what it gates, and what each tier of the difficulty curve actually adds musically.
+Your last 25 attempts in each scale type and key determine how its level changes. Each level runs from 1 to 100.
 
 ## How a proficiency adjusts
 
-The app keeps a rolling window of your last 25 attempts in each scale type (and separately in each key). After each ear-training attempt:
+After each Ear Training attempt, Mankunku updates the scale and key separately.
 
 - **If your average accuracy across those 25 attempts is ≥ 85%**, that proficiency ticks up by 1.
 - **If your average accuracy is < 50%**, it ticks down by 1.

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import DocContents from '$lib/components/docs/DocContents.svelte';
-	import { ALL_PAGES, getSectionFor } from '$lib/docs/structure';
+	import { ALL_PAGES } from '$lib/docs/structure';
 	import { afterNavigate } from '$app/navigation';
 	import type { PageData } from './$types';
 
@@ -9,7 +9,6 @@
 	const index = $derived(ALL_PAGES.findIndex(doc => doc.slug === data.slug));
 	const previous = $derived(ALL_PAGES[index - 1]);
 	const next = $derived(ALL_PAGES[index + 1]);
-	const section = $derived(getSectionFor(data.slug));
 
 	afterNavigate(({ to }) => {
 		if (to?.url.hash) {
@@ -29,13 +28,12 @@
 </nav>
 <div class="docs-reading-grid">
 	<article class="docs-article">
-		<div class="docs-article-meta"><span class="docs-kicker">{section?.title}</span><span>Guide {String(index + 1).padStart(2, '0')} / {ALL_PAGES.length}</span></div>
 		<DocContents headings={data.rendered.headings} mobile />
 		<!-- Rendered and sanitized on the server with the existing markdown pipeline. -->
 		<div class="prose-docs">{@html data.rendered.html}</div>
 		<nav class="docs-pagination" aria-label="More guides">
 			{#if previous}<a href={previous.href ?? `/docs/${previous.slug}`}><small>← Previous guide</small><strong>{previous.title}</strong></a>{:else}<span></span>{/if}
-			{#if next}<a href={next.href ?? `/docs/${next.slug}`}><small>Next guide →</small><strong>{next.title}</strong></a>{:else}<a href="/docs"><small>Back to the guidebook</small><strong>All guides ↗</strong></a>{/if}
+			{#if next}<a href={next.href ?? `/docs/${next.slug}`}><small>Next guide →</small><strong>{next.title}</strong></a>{:else}<a href="/docs"><strong>All guides</strong></a>{/if}
 		</nav>
 	</article>
 	<DocContents headings={data.rendered.headings} />

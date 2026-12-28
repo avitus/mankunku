@@ -88,9 +88,7 @@
 		></audio>
 	{/key}
 	<h2>Bar {barIndex + 1} · {chords[barIndex % chords.length]}</h2>
-	{#if version === 'neutral'}
-		<p>The band played this version with solo cues withheld.</p>
-	{:else}
+	{#if version !== 'neutral'}
 		<p><strong>Sax observation · {observation.status}</strong> {reasons[observation.reason]} The listener counted {observation.attacks} attacks in this bar.{#if observation.register !== null} Its register centered on concert {midiToNoteName(Math.round(observation.register))}.{/if}</p>
 	{/if}
 	{#if source}

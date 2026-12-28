@@ -1,6 +1,6 @@
 # How the App Listens
 
-The microphone is the most important piece of gear in this app. Everything Mankunku does — the scoring, the per-note timing, the level adjustments — flows from a single question, asked sixty times a second: *what note are you playing right now?* This page is about how the app answers that question, why it sometimes gets confused, and what you can do to give it the cleanest signal.
+Mankunku estimates pitch by measuring how often the waveform from your microphone repeats.
 
 ## What the microphone hears
 

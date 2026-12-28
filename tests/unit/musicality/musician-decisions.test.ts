@@ -178,7 +178,7 @@ describe('musician decisions from the actual score', () => {
 		const cards = describeMusicianDecisions(generated, { ...context, orchestration: 'original' });
 		expect(cards.map((c) => c.eventCount)).toEqual([1, 0, 0]);
 		expect(cards.every((c) => c.role === 'Accompaniment')).toBe(true);
-		expect(cards[0].action).toBe('Carry the bass line');
+		expect(cards[0].action).toBe('');
 		expect(cards[1].action).toBe('No new chord attack');
 		expect(cards[1].detail).toContain('sustain');
 		expect(cards.flatMap((c) => c.evidence).join(' ')).not.toMatch(/soloist|listening|microphone/i);
@@ -193,7 +193,7 @@ describe('musician decisions from the actual score', () => {
 				const inBar=events.filter((e) => parseInt(e.time) >= barIndex * 768 && parseInt(e.time) < (barIndex + 1) * 768);
 				expect(cards[i].eventCount).toBe(i===1 ? new Set(inBar.map(e=>e.time)).size : inBar.length);
 			}
-			if (style === 'bossa-nova') expect(cards[2].detail).toContain('bossa');
+			expect(cards[2].detail).not.toMatch(/retains its native pulse|keeps a spacious cymbal pulse|carries the swing pulse|keeps the straight-eighth pulse/);
 		}
 	});
 	it('shows actual piano voicings and does not call an un-emitted turnaround a walking gesture', () => {
@@ -216,7 +216,7 @@ describe('musician decisions from the actual score', () => {
 		expect(drum.action).toBe('Answer the piano'); expect(drum.evidence).toContain('Piano rhythm from bar 4');
 		expect(drum.detail).not.toContain('microphone');
 		generated.drumEvents[0].absBeat = 15.99;
-		expect(describeMusicianDecisions(generated, { ...context, barIndex: 4 })[2].action).toBe('Keep the groove');
+		expect(describeMusicianDecisions(generated, { ...context, barIndex: 4 })[2].action).toBe('');
 		generated.drumEvents = [];
 		expect(describeMusicianDecisions(generated, { ...context, barIndex: 4 })[2].action).toBe('No new drum hit');
 	});
@@ -263,7 +263,7 @@ describe('causal rolling drum-to-piano space evidence', () => {
 		const generated = score();
 		generated.compEvents.push({ time: '1536i', absBeat: 8, notes: [60, 64, 67], duration: .5, velocity: 60 });
 		const piano = card(generated);
-		expect(piano.action).toBe('Support the harmony');
+		expect(piano.action).toBe('');
 		expect(piano.evidence).toContain('Planned space after the drum statement: no new chord attack');
 		expect(piano.evidence.join(' ')).not.toContain('Scheduled result:');
 	});
@@ -333,7 +333,7 @@ describe('structural texture evidence', () => {
 				drumPhrases: [{ barIndex: 0, commentary: { source: 'none', hits: [] }, ride: { mode: 'standard', voice: 'ride-bell' } }] }
 		} as unknown as GeneratedBacking;
 		let cards = describeMusicianDecisions(generated, context);
-		expect(cards[0].action).toBe('Support in two');
+		expect(cards[0].action).toBe('');
 		expect(cards[0].evidence).toContain('Planned bass feel: two · head support');
 		expect(cards[2].detail).toContain('ride bell');
 		generated.bassEvents = []; generated.drumEvents = [];
@@ -395,9 +395,8 @@ describe('planned and emitted rootless texture evidence', () => {
 		const generated = score();
 		if (style === 'bossa-nova' || style === 'ballad') generated.ensembleDevelopment.pianoMotifs.push({ barIndex: 0, reason: 'native_pattern', motifId: null });
 		const card = piano(generated, { ...context, style });
-		if (style === 'bossa-nova') expect(card.detail).toContain('native bossa');
-		if (style === 'ballad') expect(card.detail).toContain('native ballad');
-		expect(card.action).toBe('Support the harmony');
+		expect(card.detail).not.toMatch(/native bossa|native ballad/);
+		expect(card.action).toBe('');
 		expect(card.evidence).toContain('Planned rootless texture: three-note support · leave room for the melody');
 		expect(card.evidence).toContain('Chord 1 texture: three-note rootless support · 3 notes');
 	});
@@ -456,9 +455,8 @@ describe('planned and emitted rootless texture evidence', () => {
 		const generated = denseScore();
 		if (style === 'bossa-nova' || style === 'ballad') generated.ensembleDevelopment.pianoMotifs.push({ barIndex: 0, reason: 'native_pattern', motifId: null });
 		const card = piano(generated, { ...context, style });
-		expect(card.action).toBe('Support the harmony');
-		if (style === 'bossa-nova') expect(card.detail).toContain('native bossa');
-		if (style === 'ballad') expect(card.detail).toContain('native ballad');
+		expect(card.action).toBe('');
+		expect(card.detail).not.toMatch(/native bossa|native ballad/);
 		expect(card.evidence).toContain('Planned rootless texture: two-note support · leave room for dense solo activity');
 		expect(card.evidence).toContain('Chord 1 texture: two-note support under dense solo activity · 2 notes');
 	});
@@ -545,7 +543,7 @@ describe('piano shared-arrival evidence', () => {
 	const card = (generated: ReturnType<typeof score>, options = {}) => describeMusicianDecisions(generated as unknown as GeneratedBacking, { ...context, barIndex: 1, ...options })[1];
 	it.each(['swing', 'straight'] as const)('shows an actual single %s catch with the scheduled bass and drum arrival', style => {
 		const piano = card(score(), { style });
-		expect(piano.action).toBe('Support the harmony');
+		expect(piano.action).toBe('');
 		expect(piano.evidence).toContain('Planned piano arrival: join the band on the downbeat');
 		expect(piano.evidence).toContain('Chord 1 arrival: shared catch with bass and drums');
 		expect(piano.evidence).toContain('Chord 1: D4 · E4 · B4');
@@ -617,7 +615,7 @@ describe('emitted bass scalar-continuation evidence', () => {
 	it.each(['up', 'down'] as const)('explains an actual %sward quarter-note continuation without changing the main card', direction => {
 		const generated = score(direction);
 		const bass = card(generated);
-		expect(bass.action).toBe('Carry the bass line');
+		expect(bass.action).toBe('');
 		expect(bass.evidence).toContain(`Quarter-note line continues ${direction}ward through the chord change`);
 		expect(card(generated, { barIndex: 0 }).evidence.join(' ')).not.toContain('continues');
 	});
@@ -675,8 +673,8 @@ describe('accepted native Ballad late-pad replies', () => {
   value.ensembleDevelopment.drumPhrases[0].hits[0].drum = voice;
   const result = cards(value);
   expect(result[1].evidence).toContain(explanation);
-  expect(result[1].eventCount).toBe(1); expect(result[1].action).toBe('Support the harmony');
-  expect(result[2].action).toBe('Keep the groove');
+  expect(result[1].eventCount).toBe(1); expect(result[1].action).toBe('');
+  expect(result[2].action).toBe('');
   expect(result.flatMap(card => card.evidence).join(' ')).not.toMatch(/removed|heard|microphone|Leave commentary space for the piano answer/);
  });
  it.each(['missing-source', 'source-time', 'source-level', 'early-source', 'setup-source', 'source-future', 'same-bar', 'piano-derived', 'timekeeper',
@@ -750,8 +748,8 @@ describe('accepted piano answer and drummer space', () => {
 	const cards = (generated: ReturnType<typeof score>, options = {}) => describeMusicianDecisions(generated as unknown as GeneratedBacking, { ...context, barIndex: 1, ...options });
 	it.each(['swing', 'straight'] as const)('describes the accepted %s answer and actual commentary space only in details', style => {
 		const result = cards(score(), { style });
-		expect(result[1].action).toBe('Support the harmony');
-		expect(result[2].action).toBe('Keep the groove');
+		expect(result[1].action).toBe('');
+		expect(result[2].action).toBe('');
 		expect(result[1].evidence).toContain('Answer the drum phrase from bar 1 with one chord');
 		expect(result[2].evidence).toContain('Leave commentary space for the piano answer');
 		expect(result[1].evidence).toContain('Chord 1: D4 · F4 · A4');
@@ -804,7 +802,7 @@ describe('piano top-note objective evidence', () => {
 	const card = (generated: ReturnType<typeof score>, options = {}) => describeMusicianDecisions(generated as unknown as GeneratedBacking, { ...context, barIndex: 1, ...options })[1];
 	it.each(['swing', 'straight', 'bossa-nova'] as const)('shows a %s target miss honestly alongside actual notes and retained priorities', style => {
 		const piano = card(score(), { style });
-		expect(piano.action).toBe('Support the harmony');
+		expect(piano.action).toBe('');
 		expect(piano.evidence).toContain('Chord 1 top-note target: B♭3; actual top: E♭4');
 		expect(piano.evidence).toContain('Guide-tone movement: 2 semitones total');
 		expect(piano.evidence).toContain('Common tones held: C4');
@@ -816,7 +814,7 @@ describe('piano top-note objective evidence', () => {
 			motifId: null, sourceFigureId: null, transform: 'fallback', displacementBeats: 0, hits: [{ b: 0, d: .8 }], reason: 'native_pattern' }] });
 		const piano = card(generated, { style: 'bossa-nova' });
 		expect(piano.evidence).toContain('Chord 1 top-note target: B♭3; actual top: E♭4');
-		expect(piano.detail).toBe('The native bossa comping pattern keeps its rhythmic character.');
+		expect(piano.detail).toBe('');
 		expect(piano.evidence.join(' ')).not.toMatch(/shared catch|Answer the drum phrase|drum phrase returns/);
 		expect(card(generated, { style: 'bossa-nova', orchestration: 'original' }).evidence.join(' ')).not.toContain('top-note target');
 		for (const orchestration of ['original', 'coordinated'] as const) {

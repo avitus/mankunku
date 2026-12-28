@@ -1,7 +1,5 @@
 # Glossary
 
-Jazz terminology, pitch terminology, and a few app-specific terms — defined in plain language. Flip to this when something in the app reads as gibberish.
-
 ## Jazz vocabulary
 
 **Anacrusis** (also called *pickup*) — One or more notes that lead into the first downbeat of a phrase. *I've Got Rhythm* opens with an anacrusis: three pickup notes before the downbeat. In the app a tune's pickup is engraved as a short first bar — the bar numbers start counting after it — and the tune editor's **Pickup** control adds one. The enclosure trick's drill figure opens with one too: its approach notes sit in a pickup bar ahead of the first landing.

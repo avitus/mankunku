@@ -57,9 +57,9 @@ export const tunesTour: DriveStep[] = [
 	},
 	{
 		popover: {
-			title: 'Then put your licks in it',
+			title: "Then put your licks in it",
 			description:
-				'Turn on Lick Practice to find places to play licks from your book.',
+				"Turn on Lick Practice to find places to play licks from your book. Replay tours in Settings → Help & data → Guided tours.",
 			align: 'center'
 		}
 	}

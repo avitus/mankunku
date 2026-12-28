@@ -176,6 +176,7 @@
 					<ImportResultList {sheets} {warnings} onreview={review} onadd={add} searchable={kind === 'ireal'} />
 					{#if kind === 'musescore' && sheets[0]}
 						<div class="ti-score-heading"><span>Score preview · {getInstrument().name}</span><button class="ti-text-button" aria-pressed={showKeyCenters} onclick={() => showKeyCenters = saveTuneDisplay('key-centers', !showKeyCenters)}>Show key centers</button></div>
+						<p class="studio-caption">Check the selected staff and source pitch before adding the tune.</p>
 						<!-- Keyboard focus lets players pan a dense score without a pointer. -->
 						{#if showKeyCenters && keyCenters}<KeyCenterLegend display={keyCenters} />{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -188,13 +189,8 @@
 						<div class="ti-file-row"><span class="ti-source-icon"><TuneSourceIcon name={kind} size={26} /></span><div><strong>{file.name}</strong><p>{Math.max(1, Math.round(file.size / 1024))} KB · Selected file</p></div><button class="ti-icon-button" aria-label="Remove selected file" onclick={reset}><TuneSourceIcon name="close" /></button></div>
 						<div class="ti-selected-body"><button class="ti-text-button" onclick={() => fileInput?.click()}>Choose a different file</button></div>
 					{:else}
-						<div class="ti-dropzone" class:ti-song-file={kind === 'biab'} class:dragging role="region" aria-label={'Drop a ' + (kind === 'biab' ? 'song file' : 'MuseScore score')} ondragover={(e) => { e.preventDefault(); if (mounted) dragging = true; }} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dragging = false; }} ondrop={dropFile}>
-							{#if kind === 'musescore'}
-								<div class="ti-document" aria-hidden="true"><span>A score worth keeping.</span><TuneSourceIcon name="musescore" size={45} /><b>SCORE</b></div>
-								<h2>{IMPORT_METHODS.musescore.title}</h2><p>{IMPORT_METHODS.musescore.detail}</p>
-							{:else}
-								<h2>{IMPORT_METHODS.biab.title}</h2>
-							{/if}
+						<div class="ti-dropzone" class:dragging role="region" aria-label={'Drop a ' + (kind === 'biab' ? 'song file' : 'MuseScore score')} ondragover={(e) => { e.preventDefault(); if (mounted) dragging = true; }} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dragging = false; }} ondrop={dropFile}>
+							<h2>{config.title}</h2>
 							<button class="ti-button ti-brass" disabled={!mounted} onclick={() => fileInput?.click()}><TuneSourceIcon name="upload" size={15} />Choose {kind === 'biab' ? 'a file' : 'a score'}</button><small>{config.formats}</small>
 						</div>
 					{/if}
@@ -204,13 +200,12 @@
 				{#if kind !== 'ireal'}<input bind:this={fileInput} type="file" class="ti-file-input" tabindex="-1" accept={config.accept} aria-label={config.name + ' file'} disabled={!mounted || busy} onchange={pickFile} />{/if}
 			</section>
 			{#if notice}<p class="ti-notice" role="status">{notice}</p>{/if}
-			{#if kind === 'musescore'}<section class="ti-guide" aria-label="What happens next">{#each IMPORT_METHODS.musescore.guide as [title, description], i}<div><span class="studio-label">0{i + 1}</span><h3>{title}</h3><p>{description}</p></div>{/each}</section>{/if}
 		</div><aside class="ti-sidebar" aria-label="Import settings">
 			<section class="ti-panel ti-setup"><p class="studio-label">Setup</p><fieldset disabled={busy || !mounted}><legend class="sr-only">Source pitch</legend><SourceTranspositionSelect value={source} onchange={changeSource} /><p class="ti-source-note">{config.note}</p></fieldset>
-				{#if kind === 'musescore'}<div class="ti-part-context"><span>Your instrument</span><strong>{getInstrument().name}</strong><p>The matching part is preferred when the score is read. Review the extracted staff in the editor.</p>{#if ready && declaredTransposition !== 0}<p class="ti-auto"><TuneSourceIcon name="check" size={14} />File-declared transposition applied</p>{/if}</div>{/if}
+				{#if kind === 'musescore'}<div class="ti-part-context"><span>Your instrument</span><strong>{getInstrument().name}</strong><p>The matching part is preferred when the score is read.</p></div>{/if}
 				{#if kind === 'biab'}<details class="ti-format-help" open><summary>Which format should I use?</summary><div><strong>MusicXML <span>Recommended</span></strong><p>The most faithful chord read from a BIAB export.</p><strong>SGU / MGU</strong><p>Best-effort chord import. Check any import notes before adding.</p></div></details>{/if}
 			</section>
-			<section class="ti-scope"><h2>What’s imported</h2><ul>{#each config.imports as item}<li><TuneSourceIcon name="check" size={14} />{item}</li>{/each}</ul><p>{config.missing}</p></section>
+			<section class="ti-scope"><h2>What’s imported</h2><ul>{#each config.imports as item}<li><TuneSourceIcon name="check" size={14} />{item}</li>{/each}</ul>{#if config.missing}<p>{config.missing}</p>{/if}</section>
 		</aside></div>
 	</StudioPage>
 </div>

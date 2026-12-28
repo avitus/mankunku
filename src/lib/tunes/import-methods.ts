@@ -16,11 +16,9 @@ export const IMPORT_METHODS = {
 	},
 	musescore: {
 		name: 'MuseScore',
-		accept: '.mscz,.mscx', formats: 'MSCZ · MSCX', title: 'Bring the whole idea.',
-		detail: 'Drop a MuseScore score here. We’ll bring its music into your book.', primary: 'Read score',
-		imports: ['Melody & rhythm', 'Chord changes', 'Sections & form'], missing: 'Review the extracted part before adding it to your book.',
-		note: 'Transposing parts convert automatically. A score that claims concert pitch defaults to your instrument — pick Concert if it really is a concert chart.',
-		guide: [['Bring your score.', 'Open an MSCZ or MSCX file directly.'], ['Check your part.', 'Confirm the extracted staff and source pitch.'], ['Keep the music.', 'Review melody, harmony, and form together.']]
+		accept: '.mscz,.mscx', formats: 'MSCZ · MSCX', title: 'Drop a MuseScore score here.', primary: 'Read score',
+		imports: ['Melody & rhythm', 'Chord changes', 'Sections & form'], missing: '',
+		note: 'Transposing parts convert automatically. A score that claims concert pitch defaults to your instrument — pick Concert if it really is a concert chart.'
 	}
 } as const;
 export type TuneImportKind = keyof typeof IMPORT_METHODS;

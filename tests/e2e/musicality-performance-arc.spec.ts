@@ -52,7 +52,7 @@ for (const example of cases.slice(0, 2)) {
 			await assertArcFollowsSoundingBar(page, example.bars, ['Solo 1', 'Solo 2', 'Head out'][index]);
 		}
 		await expect(page.getByTestId('listening-status')).toHaveText('Letting the last chord ring', { timeout: 36_000 });
-		await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 		await expect(page.getByTestId('listening-status')).toHaveText('Take complete', { timeout: 6000 });
 		await expect(page.getByTestId('listening-arc')).toHaveAttribute('data-bar-index', String(example.bars - 1));
 		await expect(page.getByTestId('listening-arc-position')).toHaveText(`Bar ${example.bars} of ${example.bars}`);
@@ -106,7 +106,7 @@ for (const example of cases.slice(0, 2)) {
 		const heard = await audioCounts(page);
 		expect(heard.starts).toBeGreaterThan(100);
 		expect(heard.microphoneCalls).toBe(0);
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await expect(review).toHaveAttribute('max', String(example.bars - 1));
 		await review.press('Home');
 		await expect(page.getByTestId('listening-arc')).toHaveAttribute('data-bar-index', '0');

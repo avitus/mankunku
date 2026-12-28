@@ -86,10 +86,10 @@
 	 */
 	const ANSWER_LEAD_SECONDS = 0.85;
 
-	const GAIN_SLIDERS: Array<{ key: keyof BackingMixLevels; label: string; hint: string }> = [
-		{ key: 'bass', label: 'Bass', hint: 'Upright bass level' },
-		{ key: 'comp', label: 'Piano / Organ', hint: 'Comping instrument level' },
-		{ key: 'drums', label: 'Drum kit', hint: 'Whole kit level' },
+	const GAIN_SLIDERS: Array<{ key: keyof BackingMixLevels; label: string; hint?: string }> = [
+		{ key: 'bass', label: 'Upright bass' },
+		{ key: 'comp', label: 'Piano / Organ' },
+		{ key: 'drums', label: 'Full drum kit' },
 		{ key: 'room', label: 'Room', hint: 'Ambience return — 0 is fully dry' }
 	];
 	const VOICE_SLIDERS: Array<{ key: keyof BackingMixLevels; label: string; hint: string }> = [
@@ -445,6 +445,7 @@
 	}
 
 	async function copyMix(): Promise<void> {
+		copied = false;
 		try {
 			await navigator.clipboard.writeText(JSON.stringify(mix, null, 2));
 			copied = true;
@@ -575,9 +576,7 @@
 		<div>
 			<h1 class="text-2xl font-bold">Backing lab</h1>
 			<p class="text-sm text-[var(--color-text-secondary)]">
-				Loop a preset, balance the band, bounce the engine to WAV, and run blind A/B
-				listening passes. Mix levels apply live, persist on this device, and shape every
-				practice session's backing.
+				Mix changes apply immediately and are saved on this device for all practice sessions.
 			</p>
 			<a href="/musicality" class="mt-2 inline-block text-sm text-[var(--color-brass)] underline underline-offset-4">Musicality specification & progress</a>
 		</div>
@@ -671,7 +670,7 @@
 				Rolling swing uses completed microphone evidence for upcoming bars. Already committed notes stay fixed.
 				{#if takeAnswers}The piano also answers the end of a phrase it hears in time, which is not in the released band.{/if}
 			{:else if replayingObservations}
-				Recorded microphone observations drive this coordinated replay. It generates a new comparison from the captured evidence.
+				Replaying the accompaniment using the activity and rests detected in your last take.
 			{:else if listening}
 				The band plays its fixed plan while the microphone measures completed bars. Replay becomes available after the take.
 			{:else}
@@ -732,7 +731,7 @@
 			Use headphones and a quiet room. Capture one pass to measure activity and rests from your microphone;
 			only feature summaries stay in this page, with no audio recording or upload. Uncertain input is marked unknown.
 			Choose a fixed take for replay, or let the band adapt during one pass or across several loops.
-			Across loops, the band keeps its musical memory and listens continuously until the selected final loop ends.
+			The microphone stays active across loops until you stop or the last loop ends.
 		</p>
 		<div class="flex flex-wrap gap-3">
 			<button data-testid="lab-listen" onclick={() => listenToPass()}
@@ -885,7 +884,7 @@
 		{#each GAIN_SLIDERS as { key, label, hint } (key)}
 			<label class="block text-sm">
 				<span class="flex justify-between mb-1">
-					<span class="font-medium">{label} <span class="text-[var(--color-text-secondary)]">— {hint}</span></span>
+					<span class="font-medium">{label}{#if hint} <span class="text-[var(--color-text-secondary)]">— {hint}</span>{/if}</span>
 					<span class="tabular-nums">{gainLabel(mix[key])}</span>
 				</span>
 				<input
@@ -935,7 +934,7 @@
 			onclick={copyMix}
 			class="rounded-full bg-[var(--color-bg-secondary)] px-4 py-1.5 text-sm hover:bg-[var(--color-bg-tertiary)] transition-colors"
 		>
-			{copied ? 'Copied ✓' : 'Copy values'}
+			{copied ? 'Copied' : 'Copy values'}
 		</button>
 		<button
 			onclick={resetMix}
@@ -943,8 +942,5 @@
 		>
 			Reset to defaults
 		</button>
-		<span class="text-xs text-[var(--color-text-secondary)]">
-			Found a balance you like? Copy the values and share them so they become the app defaults.
-		</span>
 	</section>
 </div>

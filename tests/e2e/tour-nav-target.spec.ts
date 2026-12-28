@@ -5,7 +5,7 @@ const navSteps = [
 	{ key: 'licks', title: 'My Licks' },
 	{ key: 'tunes', title: 'Your Tunes' },
 	{ key: 'progress', title: 'Progress' },
-	{ key: 'ear-training', title: "Let's go." }
+	{ key: 'ear-training', title: 'Start Ear Training' }
 ];
 
 for (const layout of ['desktop', 'mobile menu open', 'mobile menu closed'] as const) {
@@ -81,6 +81,6 @@ test('the songbook tour explains community attribution, returns and Lick Practic
 	await expect(copy).toContainText('with their name on it');
 	await expect(copy).toContainText('Return to community removes your copy.');
 	for (let i = 0; i < 3; i++) await next.click();
-	await expect(copy).toHaveText('Turn on Lick Practice to find places to play licks from your book.');
+	await expect(copy).toHaveText('Turn on Lick Practice to find places to play licks from your book. Replay tours in Settings → Help & data → Guided tours.');
 	await next.click();
 });

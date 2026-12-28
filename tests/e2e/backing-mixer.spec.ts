@@ -24,6 +24,10 @@ test('mixer sliders persist to the engine mix and survive reload', async ({ page
 		await expect(page.getByTestId(`mix-${key}`)).toBeVisible();
 	}
 
+	await expect(page.getByTestId('mix-bass')).toHaveAccessibleName(/^Upright bass /);
+	await expect(page.getByTestId('mix-comp')).toHaveAccessibleName(/^Piano \/ Organ /);
+	await expect(page.getByTestId('mix-drums')).toHaveAccessibleName(/^Full drum kit /);
+
 	// Move bass down. Polling the fill→storage round-trip also absorbs the
 	// hydration race: a fill dispatched before Svelte attaches oninput does
 	// nothing, and the next retry lands once the page is interactive.

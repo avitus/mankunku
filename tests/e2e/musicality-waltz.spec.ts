@@ -82,7 +82,7 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  await page.getByTestId('listening-play').click();
  const position = page.getByTestId('waltz-position');
  // The page takes the mark itself while bar 5 sounds.
- const bar5 = await atWaltzBar(page, 4, 35000, page.getByRole('button',{name:'Mark moment'}));
+ const bar5 = await atWaltzBar(page, 4, 35000, page.getByRole('button',{name:'Mark this bar'}));
  expect(bar5.position).toContain('Solo 1 · Bar 5 of 12');
  await page.getByLabel('Note for marked moment 1').fill('First solo downbeat');
  await expect(page.locator('[data-playback-status="completed"]')).toBeVisible({timeout:30000});
@@ -91,7 +91,7 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  await expect(page.getByTestId('listening-score')).toHaveAttribute('data-notation-bar','0');
  await expect(position).toContainText('Solo 1 · Bar 5');
  await page.getByTestId('listening-save-feedback').click();
- await expect(page.getByText(/Feedback saved on this browser/)).toBeVisible();
+ await expect(page.getByText(/Feedback saved/)).toBeVisible();
  const take = await exportTake(page);
  expect(take.playback.provenance).toMatchObject({engine:'fixed',totalBars:12,committedThroughTick:36*take.playback.ppq});
  expect(take.decisions).toEqual([]);

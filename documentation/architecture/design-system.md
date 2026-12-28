@@ -461,24 +461,34 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 |---|---|---|
 | Mankunku · Design System | `460231915702722560` | `488194237167448064` |
 | First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
-| Admin · Recent session review | `477252100817035264` | `488163387738558464` |
-| Home · Studio Desk | `460227723458142208` | `488163008313442304` |
-| Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
+| Admin · Recent session review | `477252100817035264` | `488378977170370560` |
+| Home · Studio Desk | `460227723458142208` | `488379123933261824` |
+| Settings · Studio Desk | `459540987434397696` | `488378717706522624` |
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
-| Licks · Studio Library | `460234239577821184` | `488193232455479296` |
+| Licks · Studio Library | `460234239577821184` | `488379260722089984` |
 | Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
-| Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
-| Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
+| Ear Training · Studio Console | `459411700509200384` | `488379252497063936` |
+| Lick Practice · Session setup | `488168009563774976` | `488379134465155072` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
-| Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
+| Sign in · Studio Desk | `459519014817902592` | `488378724790710272` |
 | Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
 | Record a lick | `459518013591404544` | `488358993568337920` |
 | Lick detail | `461192586053427200` | `488352359211220992` |
 | Community Licks | `461167035594973184` | `488352344510177280` |
 | Lick browser | `488352382242131968` | `488353048155013120` |
 | Lick Editor · Studio Desk | `459517965835059200` | `488358985112625152` |
-| Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
+| Landing · Studio Desk | `460241787924140032` | `488379369929187328` |
+| MuseScore Import · Studio Desk | `461303177715806208` | `488379363348328448` |
+| Mankunku · Password Reset | `468793220650897408` | `488378732038459392` |
+| Mankunku · Docs | `459518917551996928` | `488383638623371264` |
+| Mankunku · Getting Started | `459518965987827712` | `488383645250359296` |
+| Musicality · Listening desk | `466643117894959104` | `488378959218741248` |
+| Diagnostics | `488379901217476608` | `488379901217476609` |
+| Backing lab | `488379894032646144` | `488379894032646145` |
+| Admin · Operations Desk | `461211093453402112` | `488378968995663872` |
+| Page error | `488379911833264128` | `488379911833264129` |
+| Musicality · Soloist guides | `488382620212797440` | `488382620212797441` |
 
 Studio Standard 1.14 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
@@ -529,6 +539,16 @@ multiples of five occupy three times as much drag distance as other tempos.
 Every whole BPM from 40 to 240 is reachable. Hold Shift while dragging for
 evenly spaced fine adjustments, or use the arrow keys for one BPM at a time.
 Settings keeps its 60–200 BPM range in five-BPM steps.
+
+The Settings link opens **The control room**. Use a single title and keep
+instructions beside the controls they explain. Show the written range with
+the same pitch spelling and upper limit as the Highest dial. In Ear Training,
+focus or tap a locked key or scale to inspect the requirements. Keep the current
+selection until the player chooses an available option.
+
+Use **Practice tour** for Ear Training and Lick Practice. Keep Docs separate.
+In **Settings → Help & data → Guided tours**, offer **Replay** after completion
+and **Start tour** for an unseen or dismissed tour.
 
 Settings groups the tempo and swing controls above the Metronome and Backing band rows. Level
 and power controls align across both rows. Speaker bleed reduction and its explicit
@@ -672,10 +692,30 @@ use musical glyphs visually while each formula retains its original accessible
 label. It shares the ear-training domain and the existing dark/light tokens.
 
 
+### Supporting views
+
+On MuseScore import, place the drop instruction, file picker and supported
+extensions together. Keep the transposition result with the imported tunes
+and the staff and source pitch reminder beside the score preview.
+
+On Musicality, keep a single listening cue above the score. Put comparisons
+and bar lists under **Guide details**. Group each example by tune and listening
+task. Show the phrase aim and eight-bar position once above the parts. Use
+captions for audible events and show scheduled notes in each disclosure.
+Version and revision belong in the detailed studio. The compact canvas uses
+the ride example in its embedded release. The soloist frame covers the newer
+guide, drum trial and comparison states.
+
+Diagnostics states the retention limit and the capture duration beside the
+speaker controls. In Backing lab, use instrument names on the faders and
+confirm a clipboard write only after it succeeds. Keep the error page at the
+requested URL. Show a specific reason when available, followed by recovery
+actions. A missing page has its own message.
+
 ### Sign in
 
 `/auth` uses one compact neutral Studio Desk panel, inset credential fields and a
-password visibility toggle. Sign-in and registration share the same form, with
+password visibility toggle. Use one heading per state and persistent field labels. Announce “Password updated” once after a successful reset. Sign-in and registration share the same form, with
 inline confirmation and error states and the existing resend action. The route
 keeps SvelteKit form actions, progressive enhancement, autocomplete, registration
 validation and non-enumerating confirmation copy. Both themes use shared tokens;
@@ -1160,7 +1200,7 @@ confirmations, pending actions, unavailable/partial data notices and current
 server actions intact. Never substitute sample values for live account data.
 The MagicPath reference uses explicitly fictional accounts and system data:
 Admin · Operations Desk, component `461211093453402112`, revision
-`488163015414390784`. The rail stacks below the user list at 900px.
+`488378968995663872`. The rail stacks below the user list at 900px.
 User rows use compact vertical spacing and inline label/value pairs, wrapping
 on narrow screens while retaining every account fact and inspection control.
 The Show dropdown includes **Active Users (past two weeks)**, using the newest
@@ -1189,11 +1229,11 @@ Review keeps live notation, playback and direct saving; “Review in editor”
 hands an unsaved take of up to four bars to the existing editor, preserving
 concert pitch and recording provenance. Longer takes retain direct saving.
 
-### Documentation · Liner Notes
+### Documentation
 
 `/docs` and every published guide use the shared Studio Desk slate surfaces,
 Fraunces headings, brass accents and compact divided rows. The index has one
-paired “Start here” panel and a topic directory. A searchable guidebook stays
+paired “Start here” panel and a topic directory. A searchable list of guide titles and descriptions stays
 visible on desktop; on phones “Browse guides” reveals it and closes after
 navigation. The same shell covers every guide in `DOC_TREE`.
 
@@ -1206,14 +1246,12 @@ and existing sanitized Markdown renderer; unlisted slugs remain 404s.
 “Ask AI” opens a native modal drawer with contained keyboard focus, Escape
 dismissal and focus returned to the trigger. Keep conversations mounted across
 docs navigation and send the current guide slug to the existing streaming API.
-Unavailable service guidance must leave the guidebook fully usable. Both native
+Label the field “Your question”. When the assistant is unavailable, show the service status and a link to **All guides** in place of examples. Both native
 themes share the same hierarchy and controls.
 
-MagicPath references: index `459518917551996928`, revision
-`461350580233842688`; shared reader `459518965987827712`, revision
-`461350588391759872`. Both previews contain all thirteen guides. The native
-implementation uses `DocsSidebar`, `DocContents` and `docs-desk.css` with the
-existing `ChatInterface`; simulated prototype assistance is not shipped.
+The two Docs previews demonstrate the index and article layouts. The app
+uses `DOC_TREE` for the complete guide list. Each article ends with guide
+navigation. The last guide links to **All guides**.
 
 
 ### Tricks and device detail · Studio Desk

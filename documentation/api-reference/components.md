@@ -691,7 +691,7 @@ First-run prompt. Offers the tour, or a Skip that records an explicit dismissal.
 
 ### `TourTrigger.svelte`
 
-Inline "Need help? Take the tour" link.
+Inline tour button. Its default label is “Start tour”.
 
 | Prop | Type | Description |
 |---|---|---|

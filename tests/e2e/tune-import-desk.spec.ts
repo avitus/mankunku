@@ -28,7 +28,7 @@ for (const width of [1280, 820, 390]) {
 				await expect(page.getByLabel('Chart written for')).toBeEnabled();
 				await expect(page.locator('.ti-panel-heading, .ti-footer, .ti-setup h2')).toHaveCount(0);
 				await expect(page.locator('.ti-scope h2')).toHaveText('What’s imported');
-				await expect(page.locator('.ti-guide, .ti-document')).toHaveCount(route === 'import/musescore' ? 2 : 0);
+				await expect(page.locator('.ti-guide, .ti-document')).toHaveCount(0);
 				if (route === 'import/ireal') {
 					await expect(page.locator('#link-help')).toHaveText('In iReal Pro, choose Share → Copy, then paste the full link here.');
 				}
@@ -41,6 +41,7 @@ for (const width of [1280, 820, 390]) {
 test('MuseScore waits for Read score, preserves a manual source choice and engraves the real score', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/tunes/import/musescore');
+	await expect(page.getByRole('heading', { name: 'Drop a MuseScore score here.' })).toBeVisible();
 	const fileInput = page.getByLabel('MuseScore file');
 	await expect(fileInput).toBeEnabled();
 	await page.getByLabel('Chart written for').selectOption('Eb');
@@ -52,6 +53,7 @@ test('MuseScore waits for Read score, preserves a manual source choice and engra
 	await page.getByRole('button', { name: 'Read score', exact: true }).click();
 	await expect(page.getByLabel('Chart written for')).toHaveValue('Eb');
 	await expect(page.locator('.ti-result-heading h2')).toHaveText('1 tune · fly-me-to-the-moon.mscz');
+	await expect(page.getByText('Check the selected staff and source pitch before adding the tune.')).toBeVisible();
 	const preview = page.getByRole('region', { name: 'Imported score preview' });
 	await expect(preview.locator('.abcjs-note').first()).toBeVisible();
 	// Color alone names a key center on every sheet; no key letters are engraved (2026-12-12).

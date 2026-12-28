@@ -30,13 +30,13 @@ export const DOC_TREE: DocSection[] = [
 			{
 				slug: 'getting-started',
 				title: 'Welcome',
-				blurb: 'What Mankunku is, what it does for your ears, and how to start.'
+				blurb: 'Choose your instrument, set up your microphone and try your first phrase.'
 			},
 			{
 				slug: 'user-guide',
 				title: 'How to Practice',
 				blurb:
-					'Every room in the app — ear training, lick practice, your books, progress, settings — what you hear, what you play, and what each control does.'
+					'Choose a practice mode, review scores and adjust settings.'
 			}
 		]
 	},

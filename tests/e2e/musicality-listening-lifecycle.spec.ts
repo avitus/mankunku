@@ -28,7 +28,7 @@ test('listens through a complete real tune and follows each chorus on the audio 
 		expect(later.playback.provenance!.committedBars).toBeGreaterThan(boundary);
 	}
 	await expect(page.getByTestId('listening-status')).toHaveText('Letting the last chord ring', { timeout: 20_000 });
-	await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 	await expect(page.getByTestId('listening-status')).toContainText(/complete/i, { timeout: 20_000 });
 	const finished = await exportTake(page);
 	expect(finished.completion).toBe('complete');
@@ -66,7 +66,7 @@ test('listens through a complete real tune and follows each chorus on the audio 
 	expect(await sourceStarts(page)).toBeGreaterThan(100);
 	const lastAudio = await page.evaluate(() => (window as unknown as { __listeningAudio: { lastScheduledTime: number } }).__listeningAudio.lastScheduledTime);
 	expect(lastAudio - finished.playback.startAudioTime!).toBeGreaterThanOrEqual(51);
-	const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+	const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 	await expect(review).toHaveAttribute('max', '51');
 	const finishedStarts = await sourceStarts(page);
 	await review.press('Home');
@@ -97,14 +97,14 @@ test('cancels instrument loading without starting a late take, then allows repla
 		requireRealtimeAudio(page);
 		await page.getByTestId('listening-play').click();
 		await expect.poll(() => held).toBe(true);
-		await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 		await page.getByTestId('listening-stop').click();
 		release();
 		await page.unroute('https://smpldsnds.github.io/**', holdSamples);
 		await page.waitForTimeout(1_200);
 		await expect(page.getByTestId('listening-status')).toContainText(/stopped/i);
 		expect(await soundingBar(page)).toBe(-1);
-		await expect(page.getByRole('slider', { name: 'Review decisions', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true })).toHaveCount(0);
 		await playToBar(page);
 		await assertDecisionClock(page);
 		await page.getByTestId('listening-stop').click();
@@ -209,7 +209,7 @@ test('a missed scheduling deadline stops the take without reporting completion o
 	expect(failed.completion).toBe('partial');
 	expect(failed.playback.provenance?.engine).toBe('causal-rolling');
 	expect(failed.playback.provenance!.committedBars).toBeLessThan(52);
-	const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+	const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 	await expect(review).toHaveAttribute('max', String(Math.min(failed.playback.barIndex!, failed.playback.provenance!.committedBars - 1)));
 	await review.press('Home');
 	const revisited = await exportTake(page);

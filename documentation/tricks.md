@@ -1,10 +1,8 @@
 # Practicing Tricks
 
-[Side A](./user-guide.md#side-a-ear-training) trains your ear. [Side B](./user-guide.md#side-b-lick-practice) drills a *line* into your fingers. **Tricks** drill a *device* — a small melodic formula you can apply to any chord, in any key, forever.
+In Tricks, you can vary the example. For an enclosure, approach the target chord tone using the selected pattern.
 
-The difference matters. A lick is one answer someone already wrote down. An enclosure is the machine that writes a thousand of them. Nobody in the tradition learned to enclose a chord tone by memorising twelve enclosures; they learned the shape and then made it up on the spot. So Tricks scores you on **fluency, not reproduction**: the app plays you an example, but it is not asking you to play that example back. It's asking you to play *the device*, however you choose to lay it out. Get the formula right and you score, even if your notes don't match the demo.
-
-Find it under **Tricks** in the top nav — a page with one card per device. (It isn't in the small link row on the home page — the nav is the way in.)
+Open Tricks from the main menu or the Library section on Home when signed in.
 
 ## The two devices
 
