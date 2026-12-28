@@ -15,10 +15,11 @@
  * The first pass pairs on the raw clock only to READ that delay, off the
  * pitch-matched pairs — the notes the player demonstrably got right are the
  * anchors; the median over every pair is pulled towards the shifted pairing
- * it came from and would keep it. The second pass pairs with the delay
- * removed. With no pitch anchors, keep the raw-clock pairing. The scorer
- * then subtracts its own median offset over the final
- * pairs for the rhythm score, as before.
+ * it came from and would keep it. A lone late entrance can instead be
+ * checked against a complete rhythm (see below). The second pass pairs
+ * with the delay removed. With no pitch anchors, keep the raw-clock
+ * pairing. The scorer subtracts the median offset over the final pairs
+ * for the rhythm score.
  */
 
 import type { Note } from '$lib/types/music';
@@ -27,6 +28,7 @@ import type { AlignmentPair } from '$lib/types/scoring';
 import { midiToPitchClass } from '$lib/music/intervals';
 import { applySwingToBeats } from '$lib/music/swing';
 import { pitchMatches } from './pitch-scoring';
+import { EXTRA_MIN_CLARITY, EXTRA_MIN_DURATION } from './extras';
 import { median } from '$lib/util/median';
 
 /**
@@ -175,7 +177,43 @@ function alignAt(
 }
 
 /**
- * The constant delay a pairing shows: the median (detected − expected) onset
+ * A single matching opening pitch cannot distinguish a late entrance from
+ * a late take. Look for at least three subsequent attacks agreeing on an
+ * earlier clock. Require one credible note per slot, each within half the
+ * distance to its nearest neighbour on the swung grid. Use the extras
+ * gate's minimums for clock evidence only. Every fragment still enters DTW.
+ *
+ * 2026-12-28, tenor: the D's 425 ms moved F# and A a slot back, skipping
+ * the deliberate E. D E F# A give offsets 425, 216, 250, 167 ms (median
+ * 233). The E lasted 183 ms and the transition to F# just 67 ms. Across
+ * 70 WAVs at five frame phases, only this take had the opening pair as
+ * the sole pitch match in a phrase of at least four notes.
+ */
+function lateEntryDelay(
+	exp: PitchedNote[],
+	detected: DetectedNote[],
+	tempo: number,
+	swing: number
+): number | null {
+	if (exp.length < 4) return null;
+	const notes = detected.filter(n =>
+		!n.ghost && n.duration >= EXTRA_MIN_DURATION && n.clarity >= EXTRA_MIN_CLARITY
+	);
+	if (notes.length !== exp.length || notes[0] !== detected[0]) return null;
+	const slots = exp.map(note => noteOnsetSeconds(note, tempo, swing));
+	const offsets = notes.map((note, i) => note.onsetTime - slots[i]);
+	if (offsets.slice(1).some(offset => offset >= offsets[0])) return null;
+	const delay = median(offsets);
+	for (let i = 0; i < slots.length; i++) {
+		const before = i === 0 ? Infinity : slots[i] - slots[i - 1];
+		const after = i === slots.length - 1 ? Infinity : slots[i + 1] - slots[i];
+		if (Math.abs(offsets[i] - delay) >= Math.min(before, after) / 2) return null;
+	}
+	return delay;
+}
+
+/**
+ * The usual delay a pairing shows: the median (detected − expected) onset
  * offset over its PITCH-MATCHED pairs. Those are the anchors — notes the
  * player demonstrably played — so a first pass that paired three notes one
  * slot early still reads the clock from the notes it got right. Without a
@@ -195,6 +233,10 @@ function constantDelay(
 		pitchMatches(exp[p.expectedIndex!].pitch, detected[p.detectedIndex!], octaveInsensitive)
 	);
 	if (anchors.length === 0) return null;
+	if (anchors.length === 1 && anchors[0].expectedIndex === 0 && anchors[0].detectedIndex === 0) {
+		const delay = lateEntryDelay(exp, detected, tempo, swing);
+		if (delay !== null) return delay;
+	}
 	return median(
 		anchors.map(
 			(p) => detected[p.detectedIndex!].onsetTime - noteOnsetSeconds(exp[p.expectedIndex!], tempo, swing)

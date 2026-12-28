@@ -280,6 +280,8 @@ There's a small delay between you blowing a note and the app registering it: the
 
 What you *do* get docked for is timing variation between notes: rushing one note and dragging another. That's because the latency correction subtracts the median; what's left is your actual jitter relative to your own internal clock.
 
+The scorer also checks whether you came in late and caught up. If the opening pitch is the only match and the attacks fit the written rhythm, it can use the whole phrase to estimate the delay. [How Scoring Works](./scoring-algorithm.md) explains how each pitch and onset earns credit.
+
 ## Tuning
 
 There's no live tuner in the practice rooms — deliberately; the score is the feedback. But tuning is still measured: every note the detector hears carries a **cents** offset — how flat or sharp you were relative to the nearest note (±5 cents is "in tune"; ±20 starts to sound off; ±50 is the edge between two notes) — and the scorer pays a small bonus for landing near zero. Each note's reading is the median over the note, so vibrato and a bend that resolves are read as the note they resolve to. The note-by-note comparison under an ear-training session on the Progress page, and the diagnostics page, show what was heard.

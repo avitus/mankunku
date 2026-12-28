@@ -39,6 +39,7 @@ What this means for you, in plain terms:
 
 - **You can be a little late.** A beat or so off and the alignment still finds the match.
 - **You can be a little early.** Same.
+- **You can catch up after a late start.** If only the opening pitch matches on the first pass, the scorer checks whether the remaining attacks line up with the rhythm. You can still earn rhythm credit for playing a different melody in time.
 - **You can play in a different octave** where the app allows it: Side B's continuous mode (which assumes you might move a lick to keep it on the horn) and tune practice at every strictness level (nothing is demonstrated there, so there is no register to match). Side A and Side B's Call & Response are strict about the octave — both play the phrase first, so the register is a heard target. Tricks never care about the octave.
 - **Missed notes don't ruin everything else.** If you skip note 3, the app still tries to match notes 4, 5, and 6 against their counterparts. It just docks you for the missed one.
 - **Extra notes don't ruin everything else.** If you add an extra grace note, the alignment treats it as an extra and grades the rest against the original.

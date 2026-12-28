@@ -288,6 +288,8 @@ Between segmentation and those drops it reads the fine pitch track the readings 
 
 Since 2026-12-21 Ear Training (its live pass and the worker's replay) and /diagnostics call `segmentPerformance` through `readTake` (`take-score.ts`), which frames the capture and finds its bleed evidence first. Lick Practice, Tune Practice and the recorder call it directly.
 
+The scorer uses the `onsetTime`, `duration`, `clarity` and `ghost` fields of `detected` to check for a late entrance. Short fragments can be excluded from that delay estimate while remaining available for [note alignment](./scoring.md#alignmentts).
+
 ## capture-window.ts
 
 Pure trims for pre-armed captures. Both flows arm the detectors *before* the user's entrance — a capture triggered by its own first note can never hold that note's attack, because the trigger (a confident pitch reading) needs most of an analyser window (~93 ms) of the note first — and then discard the lead-in afterwards. Two counterparts, one per entrance style:

@@ -12,7 +12,7 @@ Dynamic Time Warping (DTW) alignment of detected notes to expected notes.
 
 ### `alignNotes(expected, detected, tempo, swing?, octaveInsensitive?): AlignmentPair[]`
 
-Find the minimum-cost alignment between two note sequences.
+Find the minimum-cost alignment between two note sequences. When the opening note is the only pitch match on the first pass, a complete pattern of attacks can supply the delay for the second pass. See [the delay pass](../reference/algorithm-details.md#the-delay-pass) for the conditions.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
