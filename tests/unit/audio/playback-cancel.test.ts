@@ -53,6 +53,7 @@ const mocks = vi.hoisted(() => {
 		allocate,
 		transport,
 		start: vi.fn(async () => {}),
+		trigger: vi.fn(),
 		/** Called when the metronome helper is entered, before its hold. */
 		metronomeEntered: vi.fn(),
 		/** Per-call hold in front of the real `scheduleMetronome`. */
@@ -91,9 +92,11 @@ vi.mock('tone', () => {
 		disconnect() {
 			return this;
 		}
-		triggerAttackRelease() {}
+		dispose() {}
+		triggerAttackRelease = mocks.trigger;
 	}
 	return {
+		now: () => 1,
 		start: mocks.start,
 		getTransport: () => mocks.transport,
 		Part: class extends Scheduled {
@@ -238,18 +241,21 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 		vi.clearAllMocks();
 	});
 
-	it('a stop during the backing kit load releases the melody and metronome it had scheduled', async () => {
+	it.each([false, true])('a stop during backing setup releases the melody and any click (explicit count: %s)', async (explicit) => {
 		const { playPhrase, stopPlayback, getIsPlaying } = await import('$lib/audio/playback');
 		const kit = deferred();
 		mocks.backingHold = () => kit.promise;
 
-		const pending = playPhrase(phrase, options, true, { loopBacking: false });
+		const pending = playPhrase(phrase, options, true, {
+			loopBacking: false,
+			countIn: explicit ? { bars: 2, drums: false } : undefined
+		});
 		await vi.waitFor(() => expect(mocks.backingEntered).toHaveBeenCalledOnce());
-		// The melody Part and the count-in Sequence are already on the transport.
-		expect(mocks.allocations.map((a) => [a.kind, a.started])).toEqual([
-			['part', true],
-			['sequence', true]
-		]);
+		// An explicit count has a Sequence. The opening practice bar waits
+		// until launch and starts no sources during the kit load.
+		expect(mocks.allocations.map((a) => [a.kind, a.started])).toEqual(
+			explicit ? [['part', true], ['sequence', true]] : [['part', true]]
+		);
 
 		await stopPlayback();
 		kit.resolve();
@@ -261,7 +267,8 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 		// this, so what it pins is that playPhrase hands the backing helper a
 		// predicate that has gone false — the real kit path is
 		// backing-track-supersede.test.ts's.
-		expect(mocks.allocations).toHaveLength(2);
+		expect(mocks.allocations).toHaveLength(explicit ? 2 : 1);
+		expect(mocks.trigger).not.toHaveBeenCalled();
 		expect(mocks.transport.start).not.toHaveBeenCalled();
 		expect(mocks.transport.scheduleOnce).not.toHaveBeenCalled();
 		expect(getIsPlaying()).toBe(false);
@@ -272,7 +279,7 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 		const synths = deferred();
 		mocks.metronomeHold = () => synths.promise;
 
-		const pending = playPhrase(phrase, options, true, { loopBacking: false });
+		const pending = playPhrase(phrase, { ...options, backingTrackEnabled: false }, true);
 		await vi.waitFor(() => expect(mocks.metronomeEntered).toHaveBeenCalledOnce());
 
 		// onDestroy's shape: the stop is fired, not awaited — its bump is
@@ -294,7 +301,7 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 		const synths = deferred();
 		mocks.metronomeHold = () => synths.promise;
 
-		const pending = playPhrase(phrase, options, true, { loopBacking: false });
+		const pending = playPhrase(phrase, options, true, { loopBacking: false, countIn: { bars: 1, drums: false } });
 		await vi.waitFor(() => expect(mocks.metronomeEntered).toHaveBeenCalledOnce());
 
 		await stopPlayback();
@@ -324,9 +331,9 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 			return synths.promise;
 		};
 
-		const old = playPhrase(phrase, options, true, { loopBacking: false });
+		const old = playPhrase(phrase, { ...options, backingTrackEnabled: false }, true);
 		await vi.waitFor(() => expect(mocks.metronomeEntered).toHaveBeenCalledOnce());
-		const newer = playPhrase(phrase, options, true, { loopBacking: false });
+		const newer = playPhrase(phrase, { ...options, backingTrackEnabled: false }, true);
 		await vi.waitFor(() => expect(mocks.transport.start).toHaveBeenCalledOnce());
 		const sequences = () => mocks.allocations.filter((a) => a.kind === 'sequence');
 		expect(sequences()).toHaveLength(1);
@@ -341,6 +348,9 @@ describe('playPhrase cancellation inside the helpers it awaits', () => {
 		expect(newerSequence.disposed).toBe(false);
 		expect(sequences()).toEqual([newerSequence]);
 		expect(getIsPlaying()).toBe(true);
+		// Only the newer count sounded. The kick, ride and paired hi-hats
+		// were all queued together before any transport callback ran.
+		expect(mocks.trigger.mock.calls.map(args => args.at(-2))).toEqual([1.1, 1.6, 1.6, 2.1, 2.6, 2.6]);
 
 		await stopPlayback();
 		await newer;
