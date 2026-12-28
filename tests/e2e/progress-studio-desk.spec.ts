@@ -49,7 +49,7 @@ test('overview survives keyboard view changes and cancelling reset preserves his
 	const total = page.getByTestId('practice-time-total');
 	await expect(total).toHaveText(/2h\s+Practice Time/);
 	const position = await total.boundingBox();
-	await page.getByRole('tab', { name: 'Progress', exact: true }).focus();
+	await page.getByRole('tab', { name: 'Overview', exact: true }).focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByRole('tab', { name: 'Sessions', exact: true })).toBeFocused();
 	await expect(page.getByRole('tabpanel', { name: 'Sessions', exact: true })).toBeVisible();
@@ -60,11 +60,20 @@ test('overview survives keyboard view changes and cancelling reset preserves his
 	const moved = await total.boundingBox();
 	expect(Math.abs(moved!.y - position!.y)).toBeLessThanOrEqual(1);
 	expect(Math.abs(moved!.x - position!.x)).toBeLessThanOrEqual(9);
+	const recent = page.getByRole('region', { name: 'Recent Sessions', exact: true });
+	await expect(recent).toBeVisible();
+	await expect(recent.getByRole('heading')).toHaveCount(0);
+	await expect(recent.locator('.studio-panel-number')).toHaveCount(0);
+	await expect(recent.getByText('No ear training sessions yet.', { exact: true })).toBeVisible();
+	await expect(recent.getByRole('link')).toHaveCount(1);
+	await expect(recent.getByRole('link', { name: 'Open Ear Training' })).toHaveAttribute('href', '/ear-training');
 	await page.getByRole('tab', { name: 'Ear Training', exact: true }).focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByRole('tab', { name: 'Lick Practice', exact: true })).toBeFocused();
-	await expect(page.getByRole('link', { name: 'Start Lick Practice' })).toBeVisible();
-	await page.getByRole('tab', { name: 'Progress', exact: true }).click();
+	await expect(recent.getByText('No lick-practice sessions yet.', { exact: true })).toBeVisible();
+	await expect(recent.getByRole('link')).toHaveCount(1);
+	await expect(recent.getByRole('link', { name: 'Set up Lick Practice' })).toHaveAttribute('href', '/lick-practice');
+	await page.getByRole('tab', { name: 'Overview', exact: true }).click();
 	await page.getByRole('button', { name: 'Reset Progress', exact: true }).click();
 	await expect(page.getByText('This will erase practice progress')).toBeVisible();
 	await expect(page.getByText(/deletes local practice recordings except saved Freestyle takes/)).toBeVisible();
@@ -96,7 +105,7 @@ test('a failed reset keeps the workout visible and explains the failure', async 
 		await expect(workout).toBeVisible();
 	}
 	await openWorkouts();
-	await page.getByRole('tab', { name: 'Progress', exact: true }).click();
+	await page.getByRole('tab', { name: 'Overview', exact: true }).click();
 	await page.evaluate(() => {
 		const write = Storage.prototype.setItem;
 		Storage.prototype.setItem = function (key, value) {
@@ -149,6 +158,10 @@ for (const theme of ['dark', 'light']) {
 			progress: { sessions: [], scaleProficiency: { major: proficiency, dorian: proficiency }, keyProgress: { C: { attempts: 12, averageScore: .85 }, G: { attempts: 4, averageScore: .7 } } }
 		});
 		await page.goto('/progress');
+		const heading = page.getByRole('heading', { name: 'Progress', exact: true, level: 1 });
+		await expect(page.getByText('Liner notes', { exact: true })).toBeVisible();
+		await expect(heading.locator('.studio-period[aria-hidden="true"] svg')).toBeVisible();
+		await expect(heading).toHaveCSS('color', theme === 'dark' ? 'rgb(245, 241, 232)' : 'rgb(23, 35, 52)');
 		for (const width of [1440, 900, 390]) {
 			await page.setViewportSize({ width, height: 1000 });
 			await expect(page.getByRole('heading', { name: 'This Period', exact: true })).toBeVisible();
@@ -177,6 +190,18 @@ test('empty Progress shows honest empty states and an Ear Training entry point',
 	await page.goto('/progress');
 	await expect(page.getByTestId('practice-time-total')).toHaveText(/0h\s+Practice Time/);
 	await expect(page.getByText('No data for this period.')).toBeVisible();
+	const period = page.getByRole('region', { name: 'This Period', exact: true });
+	await expect(period.getByText('No sessions this week or last.')).toBeVisible();
+	await period.getByRole('button', { name: 'Month', exact: true }).click();
+	await expect(period.getByText('No sessions this month or last.')).toBeVisible();
+	for (const [id, text] of [
+		['practice-calendar', 'Each square is one day. The top half shows Lick Practice and the bottom half shows Ear Training. Stronger colour means more sessions.'],
+		['key-scale-unlocks', 'Keys and scales unlock as your proficiency grows — each new one needs a set level in its prerequisite. Ear training draws its material from what you have unlocked.']
+	]) {
+		const hint = page.locator(`#${id} .tooltip-wrapper`);
+		await hint.hover();
+		await expect(hint.getByRole('tooltip').locator('.tooltip-text')).toHaveText(text);
+	}
 	await expect(page.getByRole('link', { name: 'Start Ear Training', exact: true })).toHaveAttribute('href', '/ear-training');
 	await expect(page.getByRole('button', { name: /proficiency trend/ })).toHaveCount(0);
 });

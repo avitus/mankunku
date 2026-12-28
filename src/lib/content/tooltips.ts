@@ -81,13 +81,13 @@ export const tooltips = {
 
 	progress: {
 		calendar: {
-			text: 'Each square is a day. Brightness reflects practice volume — darker means more sessions.'
+			text: 'Each square is one day. The top half shows Lick Practice and the bottom half shows Ear Training. Stronger colour means more sessions.'
 		},
 		trend: {
 			text: 'Tonal Mastery over time — your average proficiency across all 12 scales and all 12 keys. It climbs slowly by design: ground you have never covered counts as zero.'
 		},
 		unlocks: {
-			text: 'Keys and scales unlock as your proficiency grows — each new one needs a set level in its prerequisite. Ear training draws its material from what you have unlocked, so this is the difficulty frontier.',
+			text: 'Keys and scales unlock as your proficiency grows — each new one needs a set level in its prerequisite. Ear training draws its material from what you have unlocked.',
 			learnMore: '/docs/architecture/adaptive-difficulty'
 		},
 		scaleProficiency: {

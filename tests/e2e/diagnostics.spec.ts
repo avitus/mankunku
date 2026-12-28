@@ -354,7 +354,7 @@ test('shows musical rhythm feedback in progress and keeps saved timing in diagno
 		await page.screenshot({ path: testInfo.outputPath(`rhythm-feedback-${width}.png`), fullPage: true });
 	}
 
-	for (const [name, cue] of [['Rushing test line', 'Rushing. Leave more space between the notes.'], ['Dragging test line', 'Dragging. Keep the line moving.'], ['Legacy test line', null]] as const) {
+	for (const [name, cue] of [['Rushing test line', 'Rushing. Leave more space between the notes.'], ['Dragging test line', 'Dragging.'], ['Legacy test line', null]] as const) {
 		await page.getByRole('button', { name: new RegExp(name) }).click();
 		const feedback = page.getByTestId('musical-timing-feedback');
 		if (cue) await expect(feedback).toHaveText(cue);

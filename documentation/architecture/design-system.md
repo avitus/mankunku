@@ -468,7 +468,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
 | Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
 | Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
-| Progress · Studio Desk | `460507092273475584` | `488170763254374400` |
+| Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
@@ -638,17 +638,21 @@ presentation does not break validation or require duplicate route-level anchors.
 
 ### Progress overview
 
-Progress uses the approved Studio Desk hierarchy: persistent all-time readouts,
-a slim mastery meter, Tonal Mastery beside This Period, a full-width calendar,
-then Scale Proficiency beside Keys & Scales and By Key. The trend/comparison panels stack below 1100px and the lower panels below 850px; the year calendar scrolls horizontally at small widths so its
-daily cells remain legible. Both themes use the shared Studio Desk palette.
+Progress keeps “Liner notes” above the title and shares the Studio Desk title
+colour and musical full stop (`StudioPeriod`) in both themes. Overview shows
+Tonal Mastery beside This Period, then a full-width calendar above Scale
+Proficiency, Keys & Scales and By Key. The top panels stack below 1100px and
+the lower panels below 850px. On narrow screens the calendar scrolls
+horizontally to keep daily cells legible. Both tabs retain the all-time
+readouts and the Beginner–Virtuoso meter.
 
 The route retains live history, mastery and unlock calculations, written-pitch
 labels, expandable scale trends, session recordings and per-key note details.
-Practice time still excludes unknown historical durations. Empty panels show
-actual empty states, never the prototype's example data. Progress/Sessions tabs
-and their session subtabs retain keyboard navigation. Reset remains behind its
-existing confirmation. `TrendChart` and `PeriodCompare` opt into console styling
+Practice time excludes unknown historical durations. The Overview and Sessions
+tabs and the session subtabs support keyboard navigation. The Recent Sessions region
+keeps its accessible name without repeating the heading. Reopening a saved key
+shows the recorded grade, percentage and note breakdown without a random caption.
+Reset requires confirmation. `TrendChart` and `PeriodCompare` opt into console styling
 through their `studio` prop without changing their calculations or other callers.
 
 

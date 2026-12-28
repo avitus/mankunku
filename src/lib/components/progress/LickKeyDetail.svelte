@@ -2,7 +2,7 @@
 	import type { Score } from '$lib/types/scoring';
 	import type { HarmonicSegment, Mode } from '$lib/types/music';
 	import type { InstrumentConfig } from '$lib/types/instruments';
-	import { GRADE_LABELS, getGradeCaption } from '$lib/scoring/grades';
+	import { GRADE_LABELS } from '$lib/scoring/grades';
 	import { GRADE_COLORS } from '$lib/ui/score-colors';
 	import NoteComparison from '$lib/components/practice/NoteComparison.svelte';
 
@@ -26,14 +26,6 @@
 	let tempo: number | undefined = $state(undefined);
 
 	const pct = (n: number): number => Math.round(n * 100);
-
-	const caption = $derived.by((): string => {
-		if (!score) return '';
-		void score.overall;
-		void score.pitchAccuracy;
-		void score.rhythmAccuracy;
-		return getGradeCaption(score.grade);
-	});
 
 	// Re-fetch whenever sessionId changes — the parent reuses this instance
 	// when the user clicks a different chip in the same lick card (the {#if}
@@ -81,9 +73,6 @@
 				style="color: {GRADE_COLORS[score.grade]}; letter-spacing: -0.02em;"
 			>
 				{GRADE_LABELS[score.grade]}
-			</div>
-			<div class="mt-1 text-xs italic text-[var(--color-text-secondary)]">
-				{caption}
 			</div>
 			<div class="mt-1 font-display text-2xl font-bold tabular-nums">
 				{pct(score.overall)}%

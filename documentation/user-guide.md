@@ -324,14 +324,13 @@ Tune-practice takes deliberately don't count toward your streak, your level, or 
 
 ## Progress
 
-The Progress page is the back cover. It tells you what's been happening over time, in two tabs.
+Use **Overview** to track trends and **Sessions** to review individual takes.
 
-**Progress**, top to bottom:
+Both tabs show **Day Streak**, **Practice Time**, **Tonal Mastery** and **Recent Sessions** above the Beginner–Virtuoso meter.
 
-- **Day Streak**, **Tonal Mastery** (with how many of the 12 scales and 12 keys you've started), and **Recent Sessions** as headline numbers, over a Beginner-to-Virtuoso bar showing where your mastery sits.
-- **This Period** — the current week or month (there's a toggle) against the one before it: sessions, practice days, average score, pitch and rhythm, each with its change, so you can see whether you're actually putting more in.
-- **Trends** — your Tonal Mastery (average proficiency across all 12 scales and 12 keys, with unattempted ones counting as zero; 0–100), plotted over a window from one week to all time.
-- **Practice Calendar** — every day you practiced, lit by session count. Skipped days are dim.
+- **Tonal Mastery** charts your average proficiency across all 12 scales and 12 keys. Unattempted scales and keys count as zero.
+- **This Period** compares this week or month with the previous one. It shows sessions, practice days, practice time, average score, pitch and rhythm.
+- **Practice Calendar** shows one square per day. The top half shows Lick Practice and the bottom half shows Ear Training. Stronger colour means more sessions.
 - **Scale Proficiency** — a level bar per scale type you've practiced, with its attempt count; tap a scale and its level-over-time chart expands in place beneath it.
 - **Keys & Scales** — how many of the 12 keys and 12 scale types you've unlocked, and exactly what the next unlock requires (*Next: G — C ≥ 10 (now 4)*).
 - **By Key** — your average ear-training score and attempt count in each key, so you can see which keys still need work.
@@ -339,7 +338,7 @@ The Progress page is the back cover. It tells you what's been happening over tim
 
 **Sessions** has two sub-tabs. *Ear Training* lists your recent takes with grade, phrase, key, score and date; expand one for the pitch and rhythm split, notes hit, tempo, and the note-by-note comparison — what was written, what you played, each note's pitch and rhythm score, spelled the way the chart spelled it (a written-C blues lists Eb, Gb and Bb, not D#, F# and A#) — and play the saved recording back, or the lick itself. *Lick Practice* lists your Side B and trick sessions with their average, progression, mode, keys passed and length; expand one for every lick's key chips, and tap a chip to see that key's note-by-note detail when its recording was kept.
 
-Numeric timing offsets are available on the [Diagnostics page](/diagnostics).
+If a history is empty, choose **Open Ear Training** or **Set up Lick Practice** to start. When you reopen a saved key, you see the recorded grade, percentage and note breakdown. Numeric timing offsets are available on the [Diagnostics page](/diagnostics).
 
 Tricks and Side B sessions count toward your streak and the calendar, but the Progress page has no per-trick view — that lives on each trick's own page.
 

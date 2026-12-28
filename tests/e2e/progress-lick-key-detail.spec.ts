@@ -99,7 +99,12 @@ test('lick-practice key chips refresh the score and both note columns', async ({
 	for (const key of ['D 96%', 'G 60%', 'D 96%', 'G 60%']) {
 		await card.getByRole('button', { name: key, exact: true }).click();
 		const first = key === 'D 96%';
-		await expect(detail.getByText(first ? 'Perfect' : 'Fair', { exact: true })).toBeVisible();
+		const grade = detail.getByText(first ? 'Perfect' : 'Fair', { exact: true });
+		await expect(grade).toBeVisible();
+		// Reopening a key shows only its saved result, with no generated caption.
+		await expect(grade.locator('..').locator(':scope > div')).toHaveText(
+			first ? ['Perfect', '96%', '1/1 notes hit'] : ['Fair', '60%', '0/1 notes hit']
+		);
 		await expect(detail.getByText(first ? '96%' : '60%', { exact: true })).toHaveCount(5);
 		await expect(detail.getByText(first ? '1/1 notes hit' : '0/1 notes hit')).toBeVisible();
 		const extras = detail.getByRole('region', { name: 'Extra detections' });
