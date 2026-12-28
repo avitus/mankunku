@@ -1,6 +1,6 @@
 # How the App Listens
 
-The microphone is the most important piece of gear in this app. Everything Mankunku does — the scoring, the per-note timing, the level adjustments — flows from a single question, asked sixty times a second: *what note are you playing right now?* This page is about how the app answers that question, why it sometimes gets confused, and what you can do to give it the cleanest signal.
+Mankunku estimates pitch by measuring how often the waveform from your microphone repeats.
 
 ## What the microphone hears
 
@@ -58,6 +58,8 @@ Saved playback includes your instrument, metronome and backing track. Scoring us
 Rhythm comes from the timing of your note attacks against the phrase's tempo and swing. The microphone capture shares the app's audio clock, so it does not need recorded clicks to know where the beats fall. Ear training still removes the reaction-time lead-in; lick practice still starts each window on its scheduled bar line.
 
 New recordings keep a microphone WAV locally alongside the listening mix, under the same recording limit. Diagnostics replay and scoring-error exports use that WAV. Cloud playback keeps the mixed recording; the microphone WAV and diagnostic metadata remain local. Older recordings retain their original mixed-audio diagnostic replay. If microphone capture fails, ear training keeps its live microphone score and does not rescore the listening mix. Ear-training recording metadata marks whether its score came from live detection or a completed replay; the replay marker is committed with the authoritative notes and score. Leaving ear training releases its microphone stream, including a permission request that completes after navigation. Pending worklet preparation cannot publish a detector or start playback after teardown. End Session in lick practice likewise cancels the entire pending setup, even while the report remains on the same route. Tune practice also invalidates pending setup on teardown or a change of tune, releasing late microphone results before they can start playback.
+
+When a take ends, the app captures its settings before waiting for the microphone speed check. Ear Training saves the scale so Diagnostics can spell notes even after the session leaves your history. Lick Practice checks the playable range against the instrument used for the targets and saves the instrument the pitch detector used. A settings sync during the check cannot change those choices.
 
 ### Reading the take while you play (2026-12-21)
 

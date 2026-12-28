@@ -135,40 +135,32 @@
 </script>
 
 <div class="chat-root">
-	<header class="chat-header">
-		<div>
-			<div class="smallcaps text-[var(--color-brass)]">Ask AI</div>
-			<div class="font-display text-base font-semibold">Mankunku Assistant</div>
-		</div>
-		{#if messages.length > 0}
+	{#if messages.length > 0}
+		<header class="chat-header">
 			<button type="button" onclick={clear} class="chat-clear" aria-label="Clear conversation">
 				Clear
 			</button>
-		{/if}
-	</header>
+		</header>
+	{/if}
 
 	<div bind:this={scrollEl} class="chat-scroll">
 		{#if messages.length === 0}
 			<div class="chat-empty">
-				<p class="text-sm text-[var(--color-text-secondary)]">
-					Ask me anything about how to use Mankunku — practice flow, scoring, lick library, settings.
-				</p>
-				<div class="mt-3 flex flex-col gap-1.5">
-					{#each SUGGESTIONS as suggestion}
-						<button
-							type="button"
-							onclick={() => sendMessage(suggestion)}
-							disabled={!configured}
-							class="suggestion-btn"
-						>
-							{suggestion}
-						</button>
-					{/each}
-				</div>
-				{#if configChecked && !configured}
-					<p class="mt-3 text-xs italic text-[var(--color-text-secondary)]">
-						{configError}
-					</p>
+				{#if configured}
+					<div class="mt-3 flex flex-col gap-1.5">
+						{#each SUGGESTIONS as suggestion}
+							<button
+								type="button"
+								onclick={() => sendMessage(suggestion)}
+								class="suggestion-btn"
+							>
+								{suggestion}
+							</button>
+						{/each}
+					</div>
+				{:else if configChecked}
+					<p role="status" class="text-sm text-[var(--color-text-secondary)]">{configError}</p>
+					<a class="mt-3 inline-block underline" href="/docs" onclick={(event) => event.currentTarget.closest('dialog')?.close()}>All guides</a>
 				{/if}
 			</div>
 		{/if}
@@ -190,13 +182,13 @@
 		{/each}
 	</div>
 
+	<label class="mx-4 text-sm" for="docs-question">Your question</label>
 	<div class="chat-input-wrap">
 		<textarea
 			bind:value={input}
 			onkeydown={handleKeydown}
 			disabled={isStreaming || !configured}
-			aria-label="Ask the assistant"
-			placeholder={configured ? 'Ask the assistant…' : 'Assistant unavailable'}
+			id="docs-question"
 			rows="1"
 			class="chat-input"
 		></textarea>

@@ -41,7 +41,7 @@ test('fresh browser loads soprano and swing despite an edit while cloud settings
 		const account = page.getByRole('region', { name: 'Account', exact: true });
 		await expect(account).toContainText(USER.email);
 		const header = page.locator('.studio-page-heading');
-		await expect(header.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+		await expect(header.getByRole('heading', { name: 'The control room', exact: true })).toBeVisible();
 		await expect(header.locator('.studio-period[aria-hidden="true"] svg')).toBeVisible();
 		await expect(header.locator('.studio-heading-plate, .studio-label, .studio-description, .studio-header-actions')).toHaveCount(0);
 		await expect(page.locator('.studio-panel-number')).toHaveCount(0);

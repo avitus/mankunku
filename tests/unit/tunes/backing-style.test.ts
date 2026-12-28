@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { tuneBackingStyle, cleanTuneBackingStyles } from '$lib/tunes/backing-style';
+import { resolveTuneBackingStyle, tuneBackingStyle, cleanTuneBackingStyles } from '$lib/tunes/backing-style';
 import type { Tune } from '$lib/types/tune';
 
 const tune: Tune = { id: 'song', title: 'Song', key: 'C', timeSignature: [4, 4], tags: [], sections: [], source: 'user' };
 
 describe('a tune’s backing style', () => {
+	it('distinguishes an explicit swing choice from the same inferred or default feel', () => {
+		const marked = { ...tune, style: 'Medium Swing' };
+		expect(resolveTuneBackingStyle(tune)).toEqual({ style: 'swing', source: 'Default' });
+		expect(resolveTuneBackingStyle({ style: 'Fast' }).source).toBe('Default');
+		expect(resolveTuneBackingStyle(marked)).toEqual({ style: 'swing', source: 'From chart marking' });
+		expect(resolveTuneBackingStyle({ ...marked, backingStyle: 'swing' }).source).toBe('Saved');
+		expect(resolveTuneBackingStyle(marked, { song: 'swing' }).source).toBe('Saved');
+	});
 	it.each([
 		['Medium Swing', 'swing'], ['Bossa Nova', 'bossa-nova'], ['Slow ballad', 'ballad'],
 		['Straight eighths', 'straight'], ['Rock', 'straight'], ['Unknown marking', 'swing']

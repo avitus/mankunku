@@ -48,7 +48,7 @@ for (const witness of [
 		await page.getByTestId('listening-stop').click();
 		const stopped = await exportTake(page);
 		const starts = await sourceStarts(page);
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await review.fill(String(witness.sourceBar));
 		await expect(page.getByTestId('musician-piano')).not.toContainText(label);
 		await review.fill(String(witness.replyBar));

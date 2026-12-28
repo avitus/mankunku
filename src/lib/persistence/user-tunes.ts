@@ -12,7 +12,7 @@
  */
 
 import type { DifficultyMetadata, PitchClass } from '$lib/types/music';
-import { isBackingStyle, tuneBackingStyle } from '$lib/tunes/backing-style';
+import { isBackingStyle } from '$lib/tunes/backing-style';
 import type { Tune, TuneSection } from '$lib/types/tune';
 import { save, load } from './storage';
 import { getScopeGeneration, getLastUserId } from './user-scope';
@@ -158,7 +158,7 @@ function tuneToRow(
 		key: sheet.key as string,
 		time_signature: sheet.timeSignature as number[],
 		style: sheet.style ?? null,
-		backing_style: tuneBackingStyle(sheet),
+		backing_style: isBackingStyle(sheet.backingStyle) ? sheet.backingStyle : null,
 		tags: sheet.tags,
 		sections: sheet.sections as unknown as Json,
 		difficulty: (sheet.difficulty as unknown as Json) ?? null,
@@ -365,9 +365,10 @@ export function saveUserTune(sheet: Tune): Tune {
 	const toSave: Tune = {
 		...sheet,
 		id: sheet.id || generateId(),
-		source: sheet.source || 'user',
-		backingStyle: tuneBackingStyle(sheet)
+		source: sheet.source || 'user'
 	};
+	// Saving a chart must not turn an inferred feel into an explicit choice.
+	if (!isBackingStyle(toSave.backingStyle)) delete toSave.backingStyle;
 	const existingIdx = sheets.findIndex((s) => s.id === toSave.id);
 	if (existingIdx === -1) {
 		sheets.push(toSave);

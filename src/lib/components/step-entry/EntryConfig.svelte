@@ -39,9 +39,9 @@
 
 <div class="entry-config flex items-center justify-between gap-4">
 	<div class="entry-key-fields flex items-center gap-2">
-		<span class="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Key</span>
+		<label for="lick-written-key" class="text-xs font-medium">Written key</label>
 		<select
-			aria-label="Key"
+			id="lick-written-key"
 			value={stepEntry.phraseKey}
 			onchange={handleKeyChange}
 			class="rounded bg-[var(--color-bg-tertiary)] px-2 py-1.5 text-sm

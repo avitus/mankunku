@@ -720,7 +720,7 @@ export const tunePractice = $state<{
 ### Freestyle
 
 - `buildFreestyleBook(ppq): FreestyleBook` — Index only licks the user actually knows (practice set + anything with practice progress + their own/adopted licks), via `buildBookIndex` (`matching/book-index.ts`). Never the whole curated catalog. Recognition searches it with the matcher's default `pitchWeight` (0.6).
-- `recordFreestyleMatch(match): void` — Append the match and raise the applause card.
+- `recordFreestyleMatch(match): void` — Append the match and update the Freestyle status line.
 
 ---
 

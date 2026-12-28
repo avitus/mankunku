@@ -94,7 +94,7 @@ for (const mode of ['coordinated']) test(`mutes the three instrument buses and R
  await page.getByText('Listening notes & take export', { exact: false }).click();
  await page.getByLabel('Listening note', { exact: true }).fill(`${keyboard} isolated, then half volume.`);
  await page.getByTestId('listening-save-feedback').click();
- await expect(page.getByRole('status').filter({ hasText: 'Feedback saved' })).toBeVisible();
+ await expect(page.getByRole('status').filter({ hasText: 'Partial take saved.' })).toBeVisible();
  const download = page.waitForEvent('download'); await page.getByTestId('listening-export').click();
  const record = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
  expect(record.playback.params.instrument).toBe(keyboard.toLowerCase());

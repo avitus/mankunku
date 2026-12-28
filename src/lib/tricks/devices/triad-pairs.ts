@@ -76,10 +76,10 @@ export interface TriadPairFamily {
 	value: TriadPairValue;
 	/** Short human label, shared by the setup selector and the mastery ladder */
 	label: string;
-	/** Sentence fragment for "Alternate <description>, …" variant blurbs */
-	description: string;
-	/** The sound this family targets (the table's "primary application") */
-	application: string;
+	/** Pair symbols use the same C reference as the selector, independent of preview key. */
+	symbols: string;
+	/** Playing direction for the example over the drill chord. */
+	preview: string;
 	/** Lower-rooted triad — the cell leads with it */
 	low: TriadSpec;
 	high: TriadSpec;
@@ -96,6 +96,10 @@ export interface TriadPairFamily {
 	qualities: ChordQuality[];
 }
 
+function pairName(name: string, symbols: string): Pick<TriadPairFamily, 'label' | 'symbols'> {
+	return { label: `${name} (${symbols})`, symbols };
+}
+
 /**
  * The mastery ladder's stage order — mastery.ts builds the triad-pairs
  * ladder directly from this array, so order here IS the unlock order.
@@ -104,9 +108,8 @@ export interface TriadPairFamily {
 export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	{
 		value: 'major-whole',
-		label: 'Major pair a whole step apart (C·D)',
-		description: 'two major triads a whole step apart, off the root (C and D over C)',
-		application: 'the bright major/Lydian sound, also at home on dominant and Dorian chords',
+		...pairName('Major pair a whole step apart', 'C·D'),
+		preview: 'Start with the lower triad and alternate the two over a major chord.',
 		low: { offset: 0, quality: 'major' },
 		high: { offset: 2, quality: 'major' },
 		bed: 'major-vamp',
@@ -115,9 +118,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'major-minor',
-		label: 'Major + minor a whole step apart (C·D-)',
-		description: 'a major and a minor triad a whole step apart (C and D- over C)',
-		application: 'the pure diatonic major sound',
+		...pairName('Major + minor a whole step apart', 'C·D-'),
+		preview: 'Start on the root and alternate the major and minor triads over a major chord.',
 		low: { offset: 0, quality: 'major' },
 		high: { offset: 2, quality: 'minor' },
 		bed: 'major-vamp',
@@ -125,9 +127,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'minor-whole',
-		label: 'Minor pair a whole step apart (D-·E-)',
-		description: 'two minor triads a whole step apart, off the 2nd (D- and E- over C)',
-		application: 'the Dorian-minor / dominant-13 sound',
+		...pairName('Minor pair a whole step apart', 'D-·E-'),
+		preview: 'Start on the second degree and alternate the two minor triads over a major chord.',
 		low: { offset: 2, quality: 'minor' },
 		high: { offset: 4, quality: 'minor' },
 		bed: 'major-vamp',
@@ -136,9 +137,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'major-tritone',
-		label: 'Major pair a tritone apart (C·G♭)',
-		description: 'two major triads a tritone apart (C and G♭ over C7)',
-		application: 'the diminished-dominant sound',
+		...pairName('Major pair a tritone apart', 'C·G♭'),
+		preview: 'Start on the root and alternate the triads over a dominant seventh chord.',
 		low: { offset: 0, quality: 'major' },
 		high: { offset: 6, quality: 'major' },
 		bed: 'dominant-vamp',
@@ -147,9 +147,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'minor-b9',
-		label: 'Minor pair from the ♭9 (D♭-·E♭-)',
-		description: 'two minor triads a whole step apart, beginning on the ♭9 (D♭- and E♭- over C7)',
-		application: 'the altered-dominant sound',
+		...pairName('Minor pair from the ♭9', 'D♭-·E♭-'),
+		preview: 'Start on the flat ninth and alternate the triads over a dominant seventh chord.',
 		low: { offset: 1, quality: 'minor' },
 		high: { offset: 3, quality: 'minor' },
 		bed: 'dominant-vamp',
@@ -157,9 +156,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'major-sharp11',
-		label: 'Major pair from the ♯11 (G♭·A♭)',
-		description: 'two major triads a whole step apart, beginning on the ♯11 (G♭ and A♭ over C7)',
-		application: 'an alternative altered-dominant colour',
+		...pairName('Major pair from the ♯11', 'G♭·A♭'),
+		preview: 'Start on the sharp eleventh and alternate the triads over a dominant seventh chord.',
 		low: { offset: 6, quality: 'major' },
 		high: { offset: 8, quality: 'major' },
 		bed: 'dominant-vamp',
@@ -167,9 +165,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'aug-major',
-		label: 'Augmented + major (E♭+·F)',
-		description: 'an augmented and a major triad (E♭+ and F over C-)',
-		application: 'the tonic melodic-minor sound',
+		...pairName('Augmented + major', 'E♭+·F'),
+		preview: 'Start on the minor third and alternate the augmented and major triads over a minor chord.',
 		low: { offset: 3, quality: 'augmented' },
 		high: { offset: 5, quality: 'major' },
 		bed: 'minor-vamp',
@@ -178,9 +175,8 @@ export const TRIAD_PAIR_FAMILIES: readonly TriadPairFamily[] = [
 	},
 	{
 		value: 'aug-whole',
-		label: 'Augmented pair a whole step apart (C+·D+)',
-		description: 'two augmented triads a whole step apart (C+ and D+ over C7)',
-		application: 'the whole-tone dominant sound',
+		...pairName('Augmented pair a whole step apart', 'C+·D+'),
+		preview: 'Start on the root and alternate the augmented triads over a dominant seventh chord.',
 		low: { offset: 0, quality: 'augmented' },
 		high: { offset: 2, quality: 'augmented' },
 		bed: 'dominant-vamp',

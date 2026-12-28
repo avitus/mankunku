@@ -84,6 +84,15 @@ function seedCommunitySheet(cloud: StubCloud): void {
 	cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 }
 
+test('signed-out visitors get a single action inside the collection', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await page.goto('/tunes/community');
+	const collection = page.getByRole('main').getByRole('region', { name: 'Community tune collection' });
+	await expect(collection.getByText('Sign in to browse community tunes.', { exact: true })).toBeVisible();
+	await expect(collection.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth');
+	await expect(collection.getByRole('heading')).toHaveCount(0);
+});
+
 test.describe('tune community — authed browse', () => {
 	test.beforeEach(async ({ signedInPage }) => {
 		await seedOnboardedAnonymous(signedInPage);
@@ -101,6 +110,10 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage.getByRole('combobox', { name: 'Sort community tunes' })).toHaveValue('popular');
 		await expect(signedInPage.getByText('Sign in to browse community tunes.')).toHaveCount(0);
 
+		await expect(signedInPage.getByRole('region', { name: 'Community tune collection' })).toBeVisible();
+		await expect(signedInPage.locator('.ct-preview-top h3')).toHaveText('Community Test Tune');
+		await expect(signedInPage.locator('.ct-preview-footer')).toHaveText('Add to my book');
+		await expect(signedInPage.locator('.ct-results-line')).not.toContainText('Choose a tune');
 		// One card, counted in the header, opening the sheet.
 		await expect(signedInPage.getByText('1–1 of 1 shared tunes', { exact: true })).toBeVisible();
 		const card = signedInPage.getByRole('button', { name: 'Preview Community Test Tune' });
@@ -138,7 +151,7 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage).toHaveURL(/\/tunes\/e2e-community-tune-1$/);
 
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
-		await expect(signedInPage.getByText('shared by Test Author')).toBeVisible();
+		await expect(signedInPage.locator('.sd-title p')).toHaveText('E2E Composer');
 		await expect(signedInPage.getByText(/Tune not found/)).toHaveCount(0);
 		await expect(signedInPage.locator('.abcjs-container svg').first()).toBeVisible();
 
@@ -148,14 +161,15 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 	});
 
-	test('a cold deep link to a shared tune opens it', async ({
+	test('a cold deep link to a shared tune without a composer omits the byline', async ({
 		signedInPage,
 		cloud
 	}) => {
-		seedCommunitySheet(cloud);
+		cloud.seedRow('tunes', { ...COMMUNITY_TUNE_ROW, composer: null });
+		cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 		await signedInPage.goto('/tunes/e2e-community-tune-1');
-
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
+		await expect(signedInPage.locator('.sd-title p')).toHaveCount(0);
 		await expect(signedInPage.getByRole('button', { name: 'Add to my book' })).toBeVisible();
 		await expect(signedInPage.getByText(/Tune not found/)).toHaveCount(0);
 	});
@@ -166,10 +180,10 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage.getByText('Tune not found: sheet-0-nope')).toBeVisible();
 	});
 
-	test('an empty corpus shows the first-to-share prompt', async ({ signedInPage }) => {
+	test('an empty collection offers a direct link to add a tune', async ({ signedInPage }) => {
 		await signedInPage.goto('/tunes/community');
 
-		await expect(signedInPage.getByText('No shared tunes yet.')).toBeVisible();
+		await expect(signedInPage.getByText('No tunes from other players are available.')).toBeVisible();
 		await expect(signedInPage.getByText('0 shared tunes', { exact: true })).toBeVisible();
 		await expect(signedInPage.locator('main').getByRole('link', { name: /add a tune/i })).toHaveAttribute(
 			'href',
@@ -209,7 +223,7 @@ test.describe('tune community — add from the detail page', () => {
 			});
 		});
 		await page.goto('/tunes/e2e-community-tune-1');
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 		await page.getByRole('button', { name: 'Add to my book' }).click();
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
@@ -228,7 +242,7 @@ test.describe('tune community — add from the detail page', () => {
 		await installStubCloud(page.context(), cloud, ADOPTER, baseURL as string);
 		await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 		await page.goto('/tunes/e2e-community-tune-1');
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 
 		let failedFetches = 0;
 		await page.route('**/rest/v1/tunes?*', async (route) => {
@@ -247,7 +261,7 @@ test.describe('tune community — add from the detail page', () => {
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
 		await openTuneSettings(page);
 		await expect(page.getByRole('button', { name: 'Return to community' })).toBeVisible();
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 		expect(failedFetches).toBeGreaterThan(0);
 		expect(cloud.rows('tune_adoptions')).toEqual([
 			expect.objectContaining({ user_id: ADOPTER.id, tune_id: COMMUNITY_TUNE_ROW.id })
@@ -359,7 +373,7 @@ test.describe('community studio desk', () => {
 		await page.getByRole('combobox', { name: 'Filter collection' }).selectOption('favorites');
 		await expect(page.locator('.ct-tune-row')).toHaveCount(1);
 		await page.getByRole('button', { name: 'Unfavorite Autumn Study', exact: true }).click();
-		await expect(page.getByRole('heading', { name: 'No tunes match just yet.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'No tunes match your filters.' })).toBeVisible();
 		await page.locator('.ct-state').getByRole('button', { name: 'Clear filters' }).click();
 		await expect(page.locator('.ct-tune-row')).toHaveCount(6);
 	});
@@ -374,11 +388,13 @@ test.describe('community studio desk', () => {
 			await route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Test unavailable' }) });
 		}, { times: 1 });
 		await page.getByRole('combobox', { name: 'Sort community tunes' }).selectOption('newest');
-		await expect(page.getByRole('heading', { name: 'The collection couldn’t load.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Couldn’t load community tunes.' })).toBeVisible();
+		await expect(page.locator('#community-collection').getByRole('alert')).toHaveCount(1);
+		await expect(page.locator('.ct-results-line')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Try again' }).click();
 		await expect(page.locator('.ct-tune-row')).toHaveCount(6);
 		await page.getByRole('searchbox', { name: 'Search community tunes' }).fill('zz-unmatched');
-		await expect(page.getByRole('heading', { name: 'No tunes match just yet.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'No tunes match your filters.' })).toBeVisible();
 	});
 
 	test('reconciles a filtered page when an in-flight favorite is rejected', async ({ page, baseURL }) => {
@@ -394,13 +410,15 @@ test.describe('community studio desk', () => {
 		await page.getByRole('combobox', { name: 'Filter collection' }).selectOption('favorites');
 		await expect(page.locator('.ct-tune-row')).toHaveCount(1);
 		release();
-		await expect(page.getByRole('heading', { name: 'No tunes match just yet.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'No tunes match your filters.' })).toBeVisible();
 	});
 
 	test('fits a compact mobile screen and the light theme', async ({ page, baseURL }, testInfo) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await desk(page, baseURL!);
 		await expect(page.locator('.ct-bar')).toHaveCount(8);
+		await expect(page.locator('.ct-results-line')).toBeVisible();
+		await expect(page.locator('.ct-results-line')).toContainText('shared tunes');
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await page.getByRole('button', { name: 'Preview Community Tune 2', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Community Tune 2', exact: true })).toBeVisible();

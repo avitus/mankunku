@@ -16,7 +16,7 @@
 	let {
 		tourId,
 		steps,
-		label = 'Need help? Take the tour',
+		label = 'Start tour',
 		hideIfSeen = true,
 		class: klass = ''
 	}: Props = $props();

@@ -74,9 +74,9 @@ test.describe('lick-practice setup', () => {
 		await page.getByRole('radio', { name: 'Triad Pairs', exact: true }).click();
 		const locked = page.getByRole('radio', { name: 'Major + minor a whole step apart (C·D-) Locked' });
 		await expect(locked).toBeDisabled();
-		await expect(locked).toHaveAttribute('title', 'Locked. Pass Major pair a whole step apart (C·D) 3 times.');
+		await expect(locked).toHaveAttribute('title', 'Locked. Complete 3 passes of Major pair a whole step apart (C·D) to unlock this pair.');
 		await page.getByText('Locked pairs', { exact: true }).click();
-		await expect(page.getByText('Pass Major pair a whole step apart (C·D) 3 times.')).toBeVisible();
+		await expect(page.getByText('Complete 3 passes of Major pair a whole step apart (C·D) to unlock this pair.')).toBeVisible();
 		await expect(page.getByText('Tempo increases are saved for this variant.')).toBeVisible();
 		await expect(page.getByRole('slider', { name: 'Tempo bump per cleared rotation' })).toBeVisible();
 	});

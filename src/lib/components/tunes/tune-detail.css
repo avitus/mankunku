@@ -58,9 +58,6 @@
 .tune-detail .td-key-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px; font-size:11px; }
 .tune-detail .td-key-row select { min-width:130px; padding:10px 12px; border:1px solid var(--studio-border); border-radius:4px; background:var(--studio-well); }
 .tune-detail .td-written-for { margin-top:7px; font-size:10px; color:var(--studio-muted); }
-.tune-detail .td-chart-facts { display:flex; gap:18px; margin:18px 0 0; }
-.tune-detail .td-chart-facts dt { font-size:9px; color:var(--studio-muted); margin-bottom:4px; }
-.tune-detail .td-chart-facts dd { font-size:11px; }
 .tune-detail .td-chart-details { padding:18px 4px 0; font-size:10px; color:var(--studio-muted); }
 .tune-detail .td-chart-details summary { cursor:pointer; }
 .tune-detail .td-library-actions { padding:15px 4px 0; }

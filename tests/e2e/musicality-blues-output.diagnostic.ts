@@ -101,7 +101,7 @@ test('compare the sounding ' + guide + ' passage at the master output', async ({
 	await expect(reveal).toContainText(timing ? 'answered in the first breath' : 'left out 2 strokes in bar 5');
 	await expect(reveal).toContainText('Saved in listening feedback.');
 	for (const { pass, pcm, rate, hits } of takes) {
-		const primary = (await reveal.innerText()).includes('Pass ' + pass + (timing ? ' answered' : ' listened.'));
+		const primary = (await reveal.innerText()).includes('Pass ' + pass + (timing ? ' answered' : ' used sax cues.'));
 		const expected = timing ? (primary ? [4.81, 5.5] : [6.81, 7.5]) : (primary ? [] : [9, 9.81]);
 		expect(hits).toHaveLength(expected.length);
 		expected.forEach((seconds, i) => expect(Math.abs(hits[i] - seconds)).toBeLessThan(.05));

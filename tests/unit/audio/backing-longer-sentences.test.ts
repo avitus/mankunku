@@ -129,11 +129,11 @@ it('backs the sentence display with accepted notes and refuses mismatched bass e
  expect(witnesses.length).toBeGreaterThan(0);
  for (const b of witnesses) {
   const cards=describeMusicianDecisions({...b,bassEvents:[...b.bassEvents],compEvents:[...b.compEvents],drumEvents:[...b.drumEvents]},{barIndex:b.fromBar,ppq:192,beatsPerBar:4,style:'swing',orchestration:'coordinated'});
-  if(b.checkpoint.bass.feel==='four')expect(cards[0].evidence.join()).toContain('Eight-bar sentence');
+  if(b.checkpoint.bass.feel==='four')expect(cards[0].phrasePosition).toBe(b.fromBar - b.ensembleDevelopment.musicalSentences![0].startBar + 1);
   expect(cards[0].detail).not.toMatch(/undefined|NaN/);
-  if(b.fromBar===21)expect(cards[0].detail).toContain('G2');
+  expect(cards[0].detail).not.toContain('line aims near');
   const bad=JSON.parse(JSON.stringify(b));bad.bassEvents[0].midi++;
-  expect(describeMusicianDecisions(bad,{barIndex:b.fromBar,ppq:192,beatsPerBar:4,style:'swing',orchestration:'coordinated'})[0].evidence.join()).not.toContain('Eight-bar sentence');
+  expect(describeMusicianDecisions(bad,{barIndex:b.fromBar,ppq:192,beatsPerBar:4,style:'swing',orchestration:'coordinated'})[0].phrasePosition).toBeUndefined();
  }
 });
 

@@ -157,32 +157,41 @@
 			</ol>
 		{/snippet}
 		<div class="ti-layout"><div class="ti-workspace">
-			<section class="ti-panel" aria-label={config.name + ' import'} aria-busy={busy}>
-				<header class="ti-panel-heading"><span class="studio-label">01 / {ready ? 'Your imported tunes' : config.input}</span><span class="ti-badge">{kind === 'ireal' ? 'Share link' : kind === 'biab' ? 'Song / MusicXML' : 'MuseScore'}</span></header>
+			<section class="ti-panel" aria-label={config.name + ' import'}>
 				{#if busy}
-					<div class="ti-reading" role="status"><span class="studio-label">Reading your music</span><h2>{kind === 'ireal' ? 'Opening the playlist.' : kind === 'biab' ? 'Finding the changes.' : 'Reading the score.'}</h2><p>{kind === 'musescore' ? 'Looking for the matching part and checking its written pitch.' : 'Gathering the changes and the shape of each tune.'}</p><button class="ti-button ti-quiet" onclick={cancel}>Cancel</button></div>
+					<div class="ti-reading">
+						<div role="status"><h2>{kind === 'ireal' ? 'Reading the iReal Pro link…' : kind === 'biab' ? 'Reading chord changes…' : 'Checking the score’s parts and written pitch…'}</h2></div>
+						<button class="ti-button ti-quiet" onclick={cancel}>Cancel</button>
+					</div>
 				{:else if ready}
-					<div class="ti-result-heading"><div><h2>{sheets.length ? 'Ready for a closer look.' : 'Nothing to add yet.'}</h2><p>{sheets.length} {sheets.length === 1 ? 'tune' : 'tunes'}{file ? ' · ' + file.name : ''}</p></div><button class="ti-text-button" onclick={reset}>Start over</button></div>
-					{#if !sheets.length}<p class="ti-empty" role="status">{kind === 'ireal' ? 'No tunes found in that link.' : 'Nothing importable found in that file.'}</p>{/if}
+					<div class="ti-result-heading">
+						{#if sheets.length}
+							<h2>{sheets.length} {sheets.length === 1 ? 'tune' : 'tunes'}{file ? ' · ' + file.name : ''}</h2>
+						{:else}
+							<div role="status"><h2>{kind === 'ireal' ? 'No tunes found in that link.' : 'Nothing importable found in that file.'}</h2></div>
+						{/if}
+						<button class="ti-text-button" onclick={reset}>Start over</button>
+					</div>
 					{#if kind === 'musescore' && declaredTransposition !== 0 && sheets.length}<p class="ti-extraction"><TuneSourceIcon name="check" size={16} />Transposing part converted to concert pitch.</p>{/if}
 					<ImportResultList {sheets} {warnings} onreview={review} onadd={add} searchable={kind === 'ireal'} />
 					{#if kind === 'musescore' && sheets[0]}
 						<div class="ti-score-heading"><span>Score preview · {getInstrument().name}</span><button class="ti-text-button" aria-pressed={showKeyCenters} onclick={() => showKeyCenters = saveTuneDisplay('key-centers', !showKeyCenters)}>Show key centers</button></div>
+						<p class="studio-caption">Check the selected staff and source pitch before adding the tune.</p>
 						<!-- Keyboard focus lets players pan a dense score without a pointer. -->
 						{#if showKeyCenters && keyCenters}<KeyCenterLegend display={keyCenters} />{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<div class="ti-score-well" role="region" aria-label="Imported score preview" tabindex="0"><div><NotationDisplay keyCenterRails keyCenterLaneCount={keyCenters?.laneCount ?? 0} tune={sheets[0]} instrument={getInstrument()} tuneOptions={{ omitMasthead: true }} rangeMarkers={showKeyCenters ? keyCenters?.markers ?? [] : []} frameless /></div></div>
 					{/if}
-					{#if sheets.length}<p class="ti-results-foot">Review a tune in the editor, or add it directly to your book.</p>{/if}
 				{:else}
 					{#if kind === 'ireal'}
-						<div class="ti-link-entry"><span class="ti-source-icon"><TuneSourceIcon name="ireal" size={28} /></span><h2>{config.title}</h2><p>{config.detail}</p><label class="sr-only" for="ireal-link">iReal Pro share link</label><textarea id="ireal-link" bind:value={input} disabled={!mounted} spellcheck="false" placeholder="irealb://…" aria-describedby="link-help"></textarea><div id="link-help" class="ti-field-hint"><span>Song links and playlist links are welcome.</span>{#if input}<button class="ti-text-button" onclick={reset}>Clear</button>{/if}</div></div>
+						<div class="ti-link-entry"><label class="ti-link-label" for="ireal-link">{IMPORT_METHODS.ireal.title}</label><textarea id="ireal-link" bind:value={input} disabled={!mounted} spellcheck="false" placeholder="irealb://…" aria-describedby="link-help"></textarea><div id="link-help" class="ti-field-hint"><span>{IMPORT_METHODS.ireal.detail}</span>{#if input}<button class="ti-text-button" onclick={reset}>Clear</button>{/if}</div></div>
 					{:else if file}
 						<div class="ti-file-row"><span class="ti-source-icon"><TuneSourceIcon name={kind} size={26} /></span><div><strong>{file.name}</strong><p>{Math.max(1, Math.round(file.size / 1024))} KB · Selected file</p></div><button class="ti-icon-button" aria-label="Remove selected file" onclick={reset}><TuneSourceIcon name="close" /></button></div>
-						<div class="ti-selected-body"><TuneSourceIcon name={kind} size={42} /><h2>Your music is ready to read.</h2><p>{kind === 'biab' ? 'We’ll gather the chord changes and song form.' : 'We’ll extract the preferred staff, melody, and changes.'}</p><button class="ti-text-button" onclick={() => fileInput?.click()}>Choose a different file</button></div>
+						<div class="ti-selected-body"><button class="ti-text-button" onclick={() => fileInput?.click()}>Choose a different file</button></div>
 					{:else}
 						<div class="ti-dropzone" class:dragging role="region" aria-label={'Drop a ' + (kind === 'biab' ? 'song file' : 'MuseScore score')} ondragover={(e) => { e.preventDefault(); if (mounted) dragging = true; }} ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dragging = false; }} ondrop={dropFile}>
-							<div class="ti-document" aria-hidden="true"><span>{kind === 'biab' ? 'The shape of a tune.' : 'A score worth keeping.'}</span><TuneSourceIcon name={kind} size={45} /><b>{kind === 'biab' ? 'SONG' : 'SCORE'}</b></div><h2>{config.title}</h2><p>{config.detail}</p><button class="ti-button ti-brass" disabled={!mounted} onclick={() => fileInput?.click()}><TuneSourceIcon name="upload" size={15} />Choose {kind === 'biab' ? 'a file' : 'a score'}</button><small>{config.formats}</small>
+							<h2>{config.title}</h2>
+							<button class="ti-button ti-brass" disabled={!mounted} onclick={() => fileInput?.click()}><TuneSourceIcon name="upload" size={15} />Choose {kind === 'biab' ? 'a file' : 'a score'}</button><small>{config.formats}</small>
 						</div>
 					{/if}
 					{#if error}<p class="ti-error" role="alert">{error}</p>{/if}
@@ -191,14 +200,12 @@
 				{#if kind !== 'ireal'}<input bind:this={fileInput} type="file" class="ti-file-input" tabindex="-1" accept={config.accept} aria-label={config.name + ' file'} disabled={!mounted || busy} onchange={pickFile} />{/if}
 			</section>
 			{#if notice}<p class="ti-notice" role="status">{notice}</p>{/if}
-			<section class="ti-guide" aria-label="What happens next">{#each config.guide as [title, description], i}<div><span class="studio-label">0{i + 1}</span><h3>{title}</h3><p>{description}</p></div>{/each}</section>
 		</div><aside class="ti-sidebar" aria-label="Import settings">
-			<section class="ti-panel ti-setup"><p class="studio-label">Setup</p><h2>{kind === 'musescore' ? 'The written score.' : 'The musical context.'}</h2><p>Match the music you’re bringing in.</p><fieldset disabled={busy || !mounted}><legend class="sr-only">Source pitch</legend><SourceTranspositionSelect value={source} onchange={changeSource} /><p class="ti-source-note">{config.note}</p></fieldset>
-				{#if kind === 'musescore'}<div class="ti-part-context"><span>Your instrument</span><strong>{getInstrument().name}</strong><p>The matching part is preferred when the score is read. Review the extracted staff in the editor.</p>{#if ready && declaredTransposition !== 0}<p class="ti-auto"><TuneSourceIcon name="check" size={14} />File-declared transposition applied</p>{/if}</div>{/if}
-				{#if kind === 'biab'}<details class="ti-format-help" open><summary>Which format should I use?</summary><div><strong>MusicXML <span>Recommended</span></strong><p>The most faithful chord read from a BIAB export.</p><strong>SGU / MGU</strong><p>Best-effort chord import. Check any import notes before adding.</p></div></details>{:else if kind === 'ireal'}<details class="ti-format-help"><summary>Where do I find the link?</summary><p>Open a song or playlist in iReal Pro. Choose Share, then Copy. Paste the complete link into the field.</p></details>{/if}
+			<section class="ti-panel ti-setup"><p class="studio-label">Setup</p><fieldset disabled={busy || !mounted}><legend class="sr-only">Source pitch</legend><SourceTranspositionSelect value={source} onchange={changeSource} /><p class="ti-source-note">{config.note}</p></fieldset>
+				{#if kind === 'musescore'}<div class="ti-part-context"><span>Your instrument</span><strong>{getInstrument().name}</strong><p>The matching part is preferred when the score is read.</p></div>{/if}
+				{#if kind === 'biab'}<details class="ti-format-help" open><summary>Which format should I use?</summary><div><strong>MusicXML <span>Recommended</span></strong><p>The most faithful chord read from a BIAB export.</p><strong>SGU / MGU</strong><p>Best-effort chord import. Check any import notes before adding.</p></div></details>{/if}
 			</section>
-			<section class="ti-scope"><p class="studio-label">What comes across</p><h2>{kind === 'musescore' ? 'The music on the page.' : 'The bones of your tune.'}</h2><ul>{#each config.imports as item}<li><TuneSourceIcon name="check" size={14} />{item}</li>{/each}</ul><p>{config.missing}</p></section>
+			<section class="ti-scope"><h2>What’s imported</h2><ul>{#each config.imports as item}<li><TuneSourceIcon name="check" size={14} />{item}</li>{/each}</ul>{#if config.missing}<p>{config.missing}</p>{/if}</section>
 		</aside></div>
-		<footer class="ti-footer"><span>MANKUNKU <b>/</b> Your repertoire, in your hands.</span><span>From your music to your practice.</span></footer>
 	</StudioPage>
 </div>

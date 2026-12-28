@@ -35,6 +35,6 @@ export async function openGuide(page: Page): Promise<void> {
 	await stubCdnInstrumentSamples(page);
 	await page.setViewportSize({ width: 1280, height: 850 });
 	await page.goto('/musicality');
-	await page.getByRole('button', { name: 'Load latest guide' }).click();
+	await page.getByRole('button', { name: 'Piano replies to the sax' }).click();
 	await expect(page.getByTestId('listening-tune')).toHaveValue('scenario-fly-listening-band');
 }

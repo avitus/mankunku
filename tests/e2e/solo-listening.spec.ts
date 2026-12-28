@@ -74,7 +74,9 @@ test('microphone is explicit; a finite take exports causal replay evidence and p
 	expect(await micState(page)).toEqual({ calls: 1, stopped: 1 });
 	await expect(page.getByTestId('lab-replay-observations')).toBeEnabled();
 	await page.getByTestId('lab-replay-observations').click();
-	await expect(page.getByTestId('lab-ensemble-scope')).toContainText('Recorded microphone observations');
+	await expect(page.getByTestId('lab-ensemble-scope')).toHaveText(
+		'Replaying the accompaniment using the activity and rests detected in your last take.'
+	);
 	const pending = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export events JSON' }).click();
 	const file = await pending;

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
-import { createStubCloud, installStubCloud, type Row } from './fixtures/stub-cloud';
+import { expectCloudWritesSettled } from './fixtures/auth';
+import { createStubCloud, installStubCloud, watchCloudTraffic, type Row } from './fixtures/stub-cloud';
 
 const user = { id: 'aaaaaaaa-0000-4000-8000-000000000abc', email: 'desk@e2e.dev' };
 const author = { id: 'bbbbbbbb-0000-4000-8000-000000000abc', display_name: 'Maya Thompson', avatar_url: null };
@@ -98,6 +99,46 @@ test('desk selection shows the complete phrase and keeps controls aligned', asyn
 	await expect(list.locator('.progression').first()).toHaveCSS('color', 'rgb(207, 156, 61)');
 });
 
+test('Short and long cadences stay distinct in the list, preview and detail', async ({ page, baseURL }) => {
+	const cadences: Row[] = [
+		{ ...row('community-short', 'Brief cadence', 2), category: 'short-ii-V-I-major' },
+		{ ...row('community-long', 'Extended cadence', 4), category: 'ii-V-I-major' }
+	];
+	await setup(page, baseURL!, 'dark', {rows: cadences});
+	for (const [i, prefix] of ['Short', 'Long'].entries()) {
+		const item = page.getByRole('button', {name: new RegExp(String(cadences[i].name))});
+		const label = prefix + ' ii-V-I (Maj)';
+		await expect(item.locator('.progression')).toHaveText(label);
+		await item.click();
+		await expect(page.locator('.listening-desk .progression')).toHaveText(label);
+	}
+	await page.getByRole('link', { name: 'View lick details' }).click();
+	await expect(page.locator('.ld-identity .progression')).toHaveText('Long ii-V-I (Maj)');
+});
+
+test('Only a saved community copy has a removal action on its detail page', async ({ page, baseURL }) => {
+	const traffic = watchCloudTraffic(page);
+	const cloud = await setup(page, baseURL!);
+	const detail = page.getByRole('link', { name: 'View lick details' });
+	await detail.click();
+	await expect(page.getByRole('heading', { name: String(long.name), exact: true })).toBeVisible();
+	await expect(page.locator('.ld-manage')).toHaveCount(0);
+	await traffic.quiet();
+	await expectCloudWritesSettled(page, user);
+	await page.goto('/licks/community');
+	await page.getByRole('button', { name: /^A little outside, then home by/ }).click();
+	await page.getByRole('button', { name: 'Add to My Licks', exact: true }).click();
+	const remove = page.getByRole('button', { name: 'Remove from My Licks', exact: true });
+	await expect(remove).toBeEnabled();
+	await detail.click();
+	await expect(page.getByRole('heading', { name: String(long.name), exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete lick' })).toHaveCount(0);
+	await remove.click();
+	await expect(page).toHaveURL(/\/licks$/);
+	expect(cloud.rows('lick_adoptions')).toHaveLength(0);
+	expect(cloud.rows('user_licks').some(row => row.id === long.id)).toBe(true);
+});
+
 test('favorite and book actions survive selection and update the real library cache', async ({ page, baseURL }) => {
 	const cloud = await setup(page, baseURL!);
 	const favorite = page.getByRole('button', { name: `Favorite ${long.name}`, exact: true });
@@ -105,8 +146,8 @@ test('favorite and book actions survive selection and update the real library ca
 	await expect(favorite).toBeEnabled();
 	await expect(favorite).toHaveAttribute('aria-pressed', 'true');
 	expect(cloud.rows('lick_favorites')).toHaveLength(1);
-	await page.getByRole('button', { name: `Add ${long.name} to My Licks`, exact: true }).click();
-	const remove = page.getByRole('button', { name: `Remove ${long.name} from My Licks`, exact: true });
+	await page.getByRole('button', { name: 'Add to My Licks', exact: true }).click();
+	const remove = page.getByRole('button', { name: 'Remove from My Licks', exact: true });
 	await expect(remove).toBeEnabled();
 	expect(cloud.rows('lick_adoptions')).toHaveLength(1);
 	await page.getByRole('link', { name: 'My Licks', exact: false }).last().click();
@@ -115,7 +156,7 @@ test('favorite and book actions survive selection and update the real library ca
 	await page.getByRole('button', { name: /^A little outside, then home by/ }).click();
 	await expect(remove).toBeVisible();
 	await remove.click();
-	await expect(page.getByRole('button', { name: `Add ${long.name} to My Licks`, exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Add to My Licks', exact: true })).toBeEnabled();
 	expect(cloud.rows('lick_adoptions')).toHaveLength(0);
 });
 
@@ -123,10 +164,10 @@ test('search, sort, and advanced filters remain connected to the corpus query', 
 	await setup(page, baseURL!);
 	const requests: URL[] = [];
 	page.on('request', request => { if (request.url().includes('/rest/v1/user_licks?')) requests.push(new URL(request.url())); });
-	await page.getByRole('searchbox', { name: 'Search licks' }).fill('missing-phrase');
+	await page.getByRole('searchbox', { name: 'Search by name or tag' }).fill('missing-phrase');
 	await expect(page.getByText('No licks match your search or filters.')).toBeVisible();
 	await page.getByRole('button', { name: 'Reset filters' }).click();
-	await expect(page.getByRole('searchbox', { name: 'Search licks' })).toHaveValue('');
+	await expect(page.getByRole('searchbox', { name: 'Search by name or tag' })).toHaveValue('');
 	await page.getByRole('combobox', { name: 'Sort licks' }).selectOption('newest');
 	await expect.poll(() => requests.some(url => url.searchParams.get('order') === 'created_at.desc')).toBe(true);
 	await page.getByRole('button', { name: 'Filters', exact: true }).click();
@@ -145,10 +186,13 @@ for (const theme of ['dark', 'light']) {
 		await expect(score.locator('.abcjs-staff-wrapper')).toHaveCount(1);
 		await expect(score.locator('.abcjs-beam-elem')).toHaveCount(8);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-		expect((await page.locator('.dense-row').first().boundingBox())!.height).toBe(76);
+		const row = page.locator('.dense-row').first();
+		await expect(row).toHaveCSS('height', '76px');
+		// Firefox can report 75.999969px after subtracting fractional screen coordinates.
+		expect((await row.boundingBox())!.height).toBeCloseTo(76, 3);
 		await page.getByRole('button', { name: /^The blue hour by/ }).click();
 		await expect(score.locator('.abcjs-note')).toHaveCount(16);
-		await expect(page.getByRole('button', { name: /^Add The blue hour/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Add to My Licks' })).toBeVisible();
 	});
 }
 

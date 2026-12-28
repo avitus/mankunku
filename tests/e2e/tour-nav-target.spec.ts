@@ -5,7 +5,7 @@ const navSteps = [
 	{ key: 'licks', title: 'My Licks' },
 	{ key: 'tunes', title: 'Your Tunes' },
 	{ key: 'progress', title: 'Progress' },
-	{ key: 'ear-training', title: "Let's go." }
+	{ key: 'ear-training', title: 'Start Ear Training' }
 ];
 
 for (const layout of ['desktop', 'mobile menu open', 'mobile menu closed'] as const) {
@@ -66,4 +66,21 @@ test('Escape ends a tour that points into the open mobile menu, and the menu sta
 	// With no tour on screen the key is the menu's again.
 	await page.keyboard.press('Escape');
 	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the songbook tour explains community attribution, returns and Lick Practice', async ({ page }) => {
+	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': { completed: [], dismissed: ['welcome'] } });
+	await page.goto('/tunes');
+	await page.getByRole('button', { name: /How your songbook works/ }).click();
+	const next = page.locator('.driver-popover-next-btn');
+	const copy = page.locator('.driver-popover-description');
+	await expect(copy).toHaveText('A tune can include melody, chords and repeats.');
+	await next.click();
+	await next.click();
+	await expect(page.locator('.driver-popover-title')).toHaveText('Add a community tune');
+	await expect(copy).toContainText('with their name on it');
+	await expect(copy).toContainText('Return to community removes your copy.');
+	for (let i = 0; i < 3; i++) await next.click();
+	await expect(copy).toHaveText('Turn on Lick Practice to find places to play licks from your book. Replay tours in Settings → Help & data → Guided tours.');
+	await next.click();
 });

@@ -132,7 +132,7 @@
 	{/if}
 	<footer class="tr-footer">
 		<p>{#if completed}{landed} of {completed} insertion {completed === 1 ? 'point' : 'points'} landed{:else if total}No completed spots.{:else}No matching licks in this take.{/if}{#if recovered}&nbsp;· {recovered} recovered{/if}{#if slipped}&nbsp;· {slipped} slipped{/if}{#if points && completed}&nbsp;· {points.total} points · best streak {points.streak}{/if}</p>
-		{#if queued.length}<button class="tr-action" onclick={() => onretry(queued)}>Practice {queued.length} selected {queued.length === 1 ? 'spot' : 'spots'}</button>{:else if needsWork.length}<button class="tr-action" onclick={() => onretry(needsWork.map(s => s.id))}>Practice {needsWork.length} needs-work {needsWork.length === 1 ? 'spot' : 'spots'}</button>{/if}
+		{#if queued.length}<button class="tr-action" onclick={() => onretry(queued)}>Practice {queued.length} selected {queued.length === 1 ? 'spot' : 'spots'}</button>{/if}
 	</footer>
 	<div class="tr-exit"><button onclick={() => onretry([])}>Practice again</button><button onclick={onexit}>Back to tune</button></div>
 </div>

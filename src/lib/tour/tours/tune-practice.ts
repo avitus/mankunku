@@ -15,7 +15,7 @@ export const tunePracticeTour: DriveStep[] = [
 		popover: {
 			title: 'Playing over tunes',
 			description:
-				"Side A trains your ear. Side B drills a line into your fingers in all 12 keys. This is where they pay off: the rhythm section plays a real form, and at every spot your vocabulary fits, you get the space — and a score.",
+				'Practice licks over a tune’s chord changes.',
 			align: 'center'
 		}
 	},
@@ -29,9 +29,9 @@ export const tunePracticeTour: DriveStep[] = [
 	},
 	{
 		popover: {
-			title: 'It suggests licks you can actually play',
+			title: 'Automatic licks',
 			description:
-				"Suggestions are licks that fit that progression, ranked by what YOU have unlocked and drilled in that key. In Suggest mode it only names licks you already have in that key, at the session tempo or faster, so it won't ask for a line in a key you haven't earned. Licks with no progression tag can't be suggested — the setup screen links you off to fix that.",
+				'The app suggests licks you’ve practiced in this key at the selected tempo or faster.',
 			align: 'center'
 		}
 	},
@@ -47,7 +47,7 @@ export const tunePracticeTour: DriveStep[] = [
 		popover: {
 			title: 'Three modes',
 			description:
-				"Turn on Lick Practice and choose a mode above the chart. Automatic licks (Suggest) names the lick for you at every insertion point — start here. Play for points lets you pick, scores you out of 100, and DOUBLES a window when it and the one before it both clear 90%. Freestyle drops the windows entirely: just solo, and the app applauds the licks from your book it recognises.",
+				'Automatic licks suggests a lick at each spot. Play for points lets you choose a lick and scores each spot out of 100. Consecutive scores of 90% or higher double the points for the later spot. In Freestyle, Mankunku recognizes licks from your book without scoring your solo.',
 			align: 'center'
 		}
 	},
@@ -55,15 +55,15 @@ export const tunePracticeTour: DriveStep[] = [
 		popover: {
 			title: 'Chart cues',
 			description:
-				"Under “What should the chart tell you?”, Lick names is the default. Progressions names only the progression, so the vocabulary is yours — any lick of yours that fits counts. No cues hides the labels. It changes what you're told, never how the app listens (any octave, at every level) or the grading scale, so a score means the same thing everywhere.",
+				'Lick names shows the suggested lick. Progressions shows the progression and accepts any fitting lick. No cues hides the labels. The app listens in any octave and uses the same scoring scale for all three options.',
 			align: 'center'
 		}
 	},
 	{
 		popover: {
-			title: 'Nothing here counts against you',
+			title: 'Your practice report',
 			description:
-				"Tune takes don't touch your streak, your level, or your Side B key unlocks — this is the applying-it room, not a drilling room. Use the report to spot which insertion points you keep fumbling, then go drill those licks on Side B and come back.",
+				'Tune practice leaves your streak, level and unlocked keys unchanged. Use the report to choose spots to retry.',
 			align: 'center'
 		}
 	}

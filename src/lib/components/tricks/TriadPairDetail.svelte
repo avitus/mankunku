@@ -69,16 +69,16 @@
 		{#snippet actions()}<a class="trick-back" href="/tricks">← All tricks</a>{/snippet}
 		<div class="trick-layout">
 			<div class="trick-main">
-				<StudioPanel id="triad-shape" title="Find the shape" description="Choose a pair family, then hear how the two triads connect." domain="lick-practice">
+				<StudioPanel id="triad-shape" title="Pair family" domain="lick-practice">
 					<TrickPairSelector value={selected.params.pair} unlockedValues={unlocked.map(v => v.params.pair)} onchange={selectPair} />
-					<p class="trick-formula">{family ? `Alternate ${family.description}, leading with the lower triad — ${family.application}.` : trick.description}</p>
+					<p class="trick-formula">{family?.preview ?? trick.description}</p>
 					<div class="studio-well trick-score">
-						<div class="trick-toolbar"><span class="studio-label">The example</span><div>
+						<div class="trick-toolbar">
 							<label class="trick-key">Preview key <select value={writtenKey} onchange={event => { selectedWrittenKey = event.currentTarget.value as PitchClass; }}>
 								{#each PITCH_CLASSES as key}<option value={key}>{key}</option>{/each}
 							</select></label>
 							<button type="button" class="studio-action" disabled={!example} onclick={() => { if (example) void audition.play(example, context.tempo); }}>{audition.state.playing ? 'Stop' : '▷ Hear'}</button>
-						</div></div>
+						</div>
 						{#if example}<NotationDisplay phrase={example} instrument={getInstrument()} frameless />{:else}<p class="trick-hint">No example available in this key.</p>{/if}
 						<p class="trick-hint">Written pitch for your instrument. The preview key does not change your drill.</p>
 					</div>
@@ -92,12 +92,11 @@
 				</StudioPanel>
 			</div>
 			<aside class="trick-summary" aria-label="Your practice">
-				<StudioPanel id="triad-practice" title="Your practice" description="Next session" domain="lick-practice">
+				<StudioPanel id="triad-practice" title="Your practice" domain="lick-practice">
 					<p class="trick-status" data-ready={ready}>{ready ? 'Ready to practice' : 'Locked'}</p>
-					<p class="trick-selection">{selected.label}</p>
+					<p class="trick-selection">{family?.symbols ?? selected.label}</p>
 					<div class="trick-passes"><span>Total passes</span><strong>{totalVariantPasses(unlockContext.progress, selected.key)}</strong></div>
-					<p class="trick-hint">Choose your band, tempo and practice mode in Lick Practice.</p>
-					<button type="button" class="studio-action" disabled={!ready} onclick={practice}>Practice this variant →</button>
+					<button type="button" class="studio-action" disabled={!ready} onclick={practice}>Set up in Lick Practice</button>
 					<button type="button" class="trick-suggestion" aria-pressed={isVariantSelected(selected.key)} onclick={toggleSuggestion}>{isVariantSelected(selected.key) ? '★' : '☆'} Suggest in tunes</button>
 				</StudioPanel>
 			</aside>

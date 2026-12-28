@@ -45,7 +45,8 @@ for(const style of ['swing','straight','bossa-nova','ballad'] as const)for(const
       result.ensembleDevelopment.drumPhrases[0]?.sectionMark ? [['snare', 3], ['snare', 3.5]] : []
      );
      const cards=describeMusicianDecisions({...result,bassEvents:[...result.bassEvents],drumEvents:[...result.drumEvents],compEvents:[...precedingComp,...result.compEvents]},{barIndex:bar,ppq:score.ppq,beatsPerBar:4,style,orchestration:'coordinated'});
-     expect(cards[1].action).toBe('Breathe over the held harmony');
+     const attack = Math.min(...result.compEvents.map(event => parseInt(event.time,10)));
+     expect(cards[1].detail).toContain(`The keyboard returns on beat ${Number((1 + attack/score.ppq - bar*4).toFixed(2))}.`);
     }
     precedingComp=[...result.compEvents];
     previous=result.checkpoint;

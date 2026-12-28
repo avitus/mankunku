@@ -25,7 +25,8 @@ for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.17 full Blues dev
  const observed=await page.evaluate((keyboard)=>new Promise<{sentences:string[];peaks:number[]}>(resolve=>{
   const sentences=new Set<string>(),peaks=[-60,-60,-60,-60];
   const timer=setInterval(()=>{
-   for(const instrument of ['bass','piano','drums'])if(document.querySelector(`[data-testid="musician-${instrument}"]`)?.textContent?.includes('Eight-bar sentence'))sentences.add(instrument);
+   const phrase = document.querySelector('[data-testid="phrase-context"]')?.textContent?.match(/Bar ([1-8]) of 8/);
+   if(phrase) sentences.add(phrase[1]);
    for(const [i,label] of ['Bass',keyboard==='organ'?'Organ':'Piano','Drums','Backing'].entries()) {
     const db=Number(document.querySelector(`[role="meter"][aria-label="${label} audio signal"]`)?.getAttribute('aria-valuenow')??-60);
     if(Number.isFinite(db))peaks[i]=Math.max(peaks[i],db);
@@ -39,7 +40,7 @@ for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.17 full Blues dev
  await test.info().attach('longer-sentences-performed-take',{path,contentType:'application/json'});
  await test.info().attach('longer-sentences-live-evidence',{body:JSON.stringify(observed,null,2),contentType:'application/json'});
  await expect(page.getByTestId('listening-status')).toHaveText('Take complete');
- expect(observed.sentences.sort()).toEqual(['bass','drums','piano']);
+ expect(observed.sentences.sort()).toEqual(['1','2','3','4','5','6','7','8']);
  for(const peak of observed.peaks)expect(peak).toBeGreaterThan(-46);
  expect(take.playback.musicalityRelease.version).toBe(CURRENT_MUSICALITY_RELEASE.version);
  expect(take.playback.params.performanceEnergySeed).toBe(3);
@@ -70,12 +71,15 @@ for(const keyboard of ['piano'] as ('piano'|'organ')[])test(`0.17 full Blues dev
   for(let bar=start+1;bar<start+8;bar++)expect(generated.compEvents.some(e=>Math.floor(e.absBeat/4)===bar)).toBe(true);
  }
  await page.getByTestId('listening-review').fill('20');
+ await expect(page.getByTestId('phrase-context')).toContainText(/Bar [1-8] of 8/);
  for(const musician of ['bass','piano','drums']) {
-  await expect(page.getByTestId(`musician-${musician}`)).toContainText('Eight-bar sentence');
   await expect(page.getByTestId(`musician-${musician}`)).not.toContainText('undefined');
  }
  await page.getByTestId('listening-review').fill('21');
- await expect(page.getByTestId('musician-bass')).toContainText('G2');
+ const notes = generated.bassEvents.filter(event => Math.floor(event.absBeat / 4) === 21)
+   .map(({midi}) => ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][midi % 12] + (Math.floor(midi / 12) - 1));
+ expect(notes.length).toBeGreaterThan(0);
+ await expect(page.getByTestId('musician-bass')).toContainText('Notes: ' + notes.join(' · '));
  await expect(page.getByTestId('musician-piano')).toContainText('Voice the new chord around held tones');
  await page.screenshot({path:test.info().outputPath('longer-sentences-desktop.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});

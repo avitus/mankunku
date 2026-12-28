@@ -51,8 +51,8 @@ The fourth surface, reached from **Lick Practice** on any tune in your book. It 
 
 - The app reads a tune's changes and **detects the progressions it knows** inside them — short and long ii-V-Is, turnarounds, iii-VI-ii-V-I, vamps, blues. Each match becomes an **insertion point**: a window in the form, in a specific local key.
 - The rhythm section plays the form. The head plays **once** (jazz form rule), then the staff clears and the chorus is yours.
-- At each insertion point the app suggests licks that fit that progression in that key — ranked by what you've actually unlocked and drilled; in Suggest mode it only names licks you already have in that key, so it never asks for a key you haven't earned. Trick variants you've starred join the same list over vamps and ii-V-Is, ranked behind the licks tagged for the spot.
-- Three modes: **Suggest** (the lick is named for you), **Points** (you pick, and consecutive clean insertions score double), and **Freestyle** (no windows — just solo, and the app applauds the licks it recognises).
+- At each insertion point the app suggests licks that fit that progression in that key — ranked by what you've actually unlocked and drilled; with **Automatic licks** it only names licks you already have in that key, so it never asks for a key you haven't earned. Trick variants you've starred join the same list over vamps and ii-V-Is, ranked behind the licks tagged for the spot.
+- Choose **Automatic licks** for suggested lines or **Play for points** to pick a lick and earn a connection bonus. In **Freestyle**, the app shows the licks it recognises without scoring your solo.
 
 Tune Practice is **context-first**. It answers the question none of the drilling modes can: *can you find this line when a real form goes by at tempo?*
 
@@ -71,8 +71,6 @@ Its takes are deliberately **not written into progress**: no streak, no adaptive
 
 ## How a phrase travels through the app
 
-Whichever mode you're in, a single attempt follows the same path under the hood. You don't need to think about any of this while you play — but it helps to know what the app is doing on your behalf:
-
 1. The app picks (or generates) a phrase. On Side A, it's drawn from the catalog, your own licks included, and transposed into today's key. On Side B, it's the current tagged lick transposed into the current key. On Tricks, it's a fresh realization of the device's formula.
 2. The phrase plays through speakers or headphones — over the click alone on Side A, over a count-in and the rhythm section everywhere else.
 3. After the phrase ends, the beat keeps going and the app is listening through your microphone. On Side A the mic opens before you play, so your first note's attack is always caught and the lead-in before it is discarded; in the continuous modes your window opens on a bar line.
@@ -90,5 +88,3 @@ The modes exist because four very different kinds of practice all happen on a ho
 - **Internalizing a memorized line** so it's available in any key under any tempo. The "vocabulary" half of jazz practice. This is Side B's job.
 - **Owning a device** — a shape you can apply to a chord you've never played over, without recalling a specific line. This is Tricks' job.
 - **Retrieving the right thing at the right moment** while a form goes by. The part that only ever happened on a bandstand. This is Tune Practice's job.
-
-Trying to do them in one mode means picking which one to half-do. Splitting them lets the app commit fully to each — the listen-and-play loop on Side A doesn't need a backing track or a key cycle; the 12-key drill on Side B doesn't need to surprise you with new content; Tricks can score you for *not* copying the demo, which would be a bug anywhere else; and the tune session doesn't need a grade book, because the drilling modes already have one.

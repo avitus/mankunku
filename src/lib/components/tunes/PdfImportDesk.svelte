@@ -74,16 +74,19 @@
 		<div class="pi-layout">
 			<div class="pi-workspace">
 				<section class="pi-panel pi-upload" aria-label="PDF upload">
-					<header class="pi-panel-heading"><p class="studio-label">01 / Your chart</p><span class="pi-badge">PDF</span></header>
 					{#if !file}
 						<!-- File dropping supplements the native keyboard-accessible picker. -->
 						<div class="pi-dropzone" class:dragging role="region" aria-label="Drop a PDF chart"
 							ondragover={(event) => { event.preventDefault(); if (!unavailable) dragging = true; }}
 							ondragleave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dragging = false; }}
 							ondrop={dropFile}>
-							<div class="pi-document" aria-hidden="true"><span>A tune worth keeping.</span>{@render fileIcon(54)}<i>{@render uploadIcon()}</i></div>
+							<svg class="pi-pdf-icon" width="64" height="76" viewBox="0 0 64 76" fill="none" aria-hidden="true">
+								<path d="M12 2h26l16 16v50a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Z" fill="#fff" fill-opacity=".06" stroke="currentColor" stroke-width="2"/>
+								<path d="M38 2v12a4 4 0 0 0 4 4h12M17 25h15M17 33h24M17 41h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+								<rect x="16" y="47" width="47" height="21" rx="4" fill="#b83237"/>
+								<path fill="#fff" fill-rule="evenodd" d="M24 52h5a4 4 0 1 1 0 8h-2v3h-3zm3 2.5v3h2a1.5 1.5 0 1 0 0-3zm9-2.5h4a5.5 5.5 0 0 1 0 11h-4zm3 2.5v6h1a3 3 0 0 0 0-6zm9-2.5h8v2.5h-5v2h4.5V59H51v4h-3z"/>
+							</svg>
 							<h2>Drop your lead sheet here.</h2>
-							<p>A tune from your shelf. A chart from a friend.</p>
 							<button class="pi-button pi-brass" disabled={unavailable} onclick={() => pdfInput.click()}>{@render uploadIcon()} Choose a PDF</button>
 							<small>PDF · Up to 10 MB</small>
 						</div>
@@ -93,30 +96,23 @@
 						</div>
 						{#if busy}
 							<div class="pi-progress">{@render progress()}</div>
-						{:else}
-							<div class="pi-selected-preview">{@render fileIcon(46)}<h2>Ready when you are.</h2><p>Check the chart settings, then prepare your draft.</p><small>Your original PDF stays available during review.</small></div>
 						{/if}
 					{/if}
 					<input bind:this={pdfInput} class="pi-file-input" tabindex="-1" type="file" accept=".pdf,application/pdf" aria-label="Tune PDF" disabled={unavailable} onchange={pickFile} />
 					{#if configured === null}<p class="pi-notice" role="status">Checking the PDF reader…</p>{/if}
 					{#if error}<p class="pi-error" role="alert">{error}</p>{/if}
-					<footer class="pi-upload-footer"><span><i></i>Nothing is added to your book until you review it.</span><button class="pi-button pi-brass" disabled={!file || unavailable || omrLoading} onclick={onprepare}>{busy ? 'Preparing…' : 'Prepare draft'}<span aria-hidden="true">→</span></button></footer>
-				</section>
-				<section class="pi-how" aria-label="What happens next">
-					<div><span>01</span><h3>Bring your chart.</h3><p>Choose the PDF and match its printed pitch and time signature.</p></div>
-					<div><span>02</span><h3>Make it yours.</h3><p>Compare the draft with the original. Listen, check, and correct.</p></div>
-					<div><span>03</span><h3>Take it to practice.</h3><p>Save it to your book when you’re happy with the music.</p></div>
+					<footer class="pi-upload-footer"><span><i></i>Nothing is added to your book until you review it.<br />The editor flags uncertain bars for review.</span><button class="pi-button pi-brass" disabled={!file || unavailable || omrLoading} onclick={onprepare}>{busy ? 'Preparing…' : 'Prepare draft'}<span aria-hidden="true">→</span></button></footer>
 				</section>
 			</div>
 			<aside class="pi-inspector" aria-label="Chart settings">
 				<section class="pi-panel pi-setup">
-					<p class="studio-label">Setup</p><h2>The printed page.</h2><p>Match the chart you’re bringing in.</p>
+					<p class="studio-label">Setup</p>
 					<fieldset disabled={busy}>
 						<legend class="sr-only">Printed chart settings</legend>
 						<SourceTranspositionSelect value={source} onchange={onsource} hint={sourceHint} />
 						<TimeSignatureSelect value={meter} onchange={onmeter} />
 					</fieldset>
-					<p class="pi-setup-hint">Use what’s on the page.<br />You can change the playing key later.</p>
+					<p class="pi-setup-hint">Match the pitch and time signature printed on the chart. You can change the playing key later.</p>
 					<details class="pi-advanced">
 						<summary>Have a transcription?<span aria-hidden="true">⌄</span></summary>
 						<p>Optionally attach an existing OMR transcription before preparing the draft.</p>
@@ -127,10 +123,8 @@
 						<small>Used only where it aligns with the chart. Chords and unclear notes still need review.</small>
 					</details>
 				</section>
-				<section class="pi-guidance"><p class="studio-label">Before the first note</p><h3>A draft. Then your call.</h3><p>We read the melody and changes.<br />You make the final musical decisions.</p><ul>{#each ['Your original stays close.', 'Unclear measures are called out.', 'You choose when to save.'] as item}<li><EditorIcon name="check" size={14} />{item}</li>{/each}</ul></section>
 			</aside>
 			{#if configured === false}<p class="pi-notice pi-offline">The scan reader is unavailable. Exported PDFs with embedded notation can still be read directly. You can also attach a transcription or <a href="/tunes/editor">enter the chart manually</a>. Any unread lines are left for review.</p>{/if}
 		</div>
-		<footer class="pi-footer"><span>MANKUNKU <i>/</i> YOUR REPERTOIRE, IN YOUR HANDS.</span><span>FROM PAPER TO YOUR PRACTICE.</span></footer>
 	</StudioPage>
 </div>

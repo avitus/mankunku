@@ -11,7 +11,7 @@
 	onMount(() => { version++; });
 </script>
 
-<StudioPanel id="device-{trick.id}" title={trick.name} description={isTriad ? 'Alternate two shapes' : 'Aim for a chord tone'} domain="lick-practice">
+<StudioPanel id="device-{trick.id}" title={trick.name} domain="lick-practice">
 	<div class="device-motif" aria-hidden="true">
 		<svg viewBox="0 0 350 95">
 			<path d={isTriad ? 'M45 65 L85 45 L125 25 M205 55 L245 35 L285 15' : 'M70 25 L145 65 L225 45 L290 45'} />
@@ -20,8 +20,8 @@
 			{/each}
 		</svg>
 	</div>
-	<p class="device-description">{isTriad ? 'Move between two triads to build angular lines, from diatonic neighbours to altered colours.' : 'Surround a chord tone with neighbouring notes, then land with purpose.'}</p>
-	<p class="device-caption">{isTriad ? '8 pair families · One connected mastery path' : 'Major, minor & dominant · A mastery path for each'}</p>
+	<p class="device-description">{isTriad ? 'Move between two triads to build angular lines, from diatonic neighbours to altered colours.' : 'Approach a chord tone from above and below.'}</p>
+	<p class="device-caption">{isTriad ? '8 pair families' : 'Major, minor & dominant · A mastery path for each'}</p>
 	<footer><span>{unlockedVariants} of {totalVariants} variants unlocked</span><a class="studio-action" href="/tricks/{trick.id}">Explore {isTriad ? 'triad pairs' : 'enclosures'} →</a></footer>
 </StudioPanel>
 
@@ -31,7 +31,7 @@
 	path { fill: none; stroke: var(--studio-muted); stroke-width: 1; }
 	circle { fill: var(--studio-muted); }
 	circle.accent { fill: var(--studio-accent-text); }
-	.device-description { font-size: 16px; line-height: 1.7; max-width: 460px; }
+	.device-description { flex: 1; font-size: 16px; line-height: 1.7; max-width: 460px; }
 	.device-caption { font-size: 12px; color: var(--studio-muted); margin-top: 16px; line-height: 1.7; }
 	footer { border-top: 1px solid var(--studio-border); margin-top: 26px; padding-top: 20px; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
 	footer span { font-size: 12px; color: var(--studio-muted); }

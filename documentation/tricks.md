@@ -1,10 +1,8 @@
 # Practicing Tricks
 
-[Side A](./user-guide.md#side-a-ear-training) trains your ear. [Side B](./user-guide.md#side-b-lick-practice) drills a *line* into your fingers. **Tricks** drill a *device* — a small melodic formula you can apply to any chord, in any key, forever.
+In Tricks, you can vary the example. For an enclosure, approach the target chord tone using the selected pattern.
 
-The difference matters. A lick is one answer someone already wrote down. An enclosure is the machine that writes a thousand of them. Nobody in the tradition learned to enclose a chord tone by memorising twelve enclosures; they learned the shape and then made it up on the spot. So Tricks scores you on **fluency, not reproduction**: the app plays you an example, but it is not asking you to play that example back. It's asking you to play *the device*, however you choose to lay it out. Get the formula right and you score, even if your notes don't match the demo.
-
-Find it under **Tricks** in the top nav — a page with one card per device. (It isn't in the small link row on the home page — the nav is the way in.)
+Open Tricks from the main menu or the Library section on Home when signed in.
 
 ## The two devices
 
@@ -59,9 +57,9 @@ Open Enclosures from the Tricks page and the **Mastery path** connects its varia
 
 The enclosure page uses the same **Phrase canvas** as Lick Practice. The larger circle is the target note, with its chord role underneath — including ♭3, ♭5, and ♭7 where appropriate. Smaller circles show the approaches on a faint musical staff. Tap the target to choose its chord tone, an approach to choose the complete pattern, or **1 / 2 / 3** to change the number of approaches. Tap **1** or **&** on the beat ruler to move the arrival; the gold line stays centered on beat 1. **Hear** auditions the selected shape with a pulse.
 
-The canvas and the connected mastery graph share one selection. Locked steps and other combinations are available to explore, but a single-chord drill starts only from an unlocked mastery variant. **Practice this enclosure** carries the selected family and shape into Lick Practice setup; **☆ Suggest in tunes** keeps its existing opt-in behavior. **Your progress** shows the selected family's variant history once it has any.
+The canvas and the connected mastery graph share one selection. Locked steps and other combinations are available to explore, but a single-chord drill starts only from an unlocked mastery variant. **Set up in Lick Practice** carries the selected family and shape into setup. Turn on **Suggest in tunes** to include this variant in tune suggestions. **Your progress** shows the selected family's variant history once it has any.
 
-Triad pairs retain their variant pills, notated formula, preview-key controls, and linear mastery path. Their preview key changes only the example. Enclosures preview in your written C; both devices start new drills in **your written C**, whatever instrument you play, and unlock more keys from there.
+Choose a **Pair family** to see how to play it over the chord. **Your practice** shows the pair symbols. Open **Locked pairs** to see which family to pass three times. **Preview key** changes only the example. Both devices start new drills in **your written C** and unlock more keys from there.
 
 Neither practice button starts recording immediately. On the setup page, press **Start Trick Drill** when ready. You can also enter there directly by choosing **Tricks** as the Session Type and then **Enclosures** or **Triad Pairs**.
 
@@ -129,10 +127,10 @@ Where they show up:
 - Only over **vamps and ii-V-Is** (major and minor, short and long). Never over a turnaround, a iii-VI-ii-V-I, or blues.
 - They're ranked **below** licks tagged for that progression at the same level of mastery, so a ii-V-I lick you know in that key is named ahead of a trick you know there.
 - **A device needs a chord to sit on.** The app looks for a full bar of a chord whose quality suits the variant — the triad-pair family, or the enclosure's chord type — and re-roots the figure on *that* chord: an altered pair lands on the V of a long ii-V-I rather than on the tonic, and a dominant-type enclosure finds the dominant bar. If no bar in the progression matches, the variant is quietly skipped.
-- In **Suggest** mode two extra filters apply: a variant you don't yet have in that key — never drilled there, and not reached on its key ladder — is dropped, and so is anything whose practiced tempo is below the tune's tempo. **Points** mode doesn't filter — the pick card shows the five best-ranked candidates, tricks included.
+- In **Automatic licks** two extra filters apply: a variant you don't yet have in that key — never drilled there, and not reached on its key ladder — is dropped, and so is anything whose practiced tempo is below the tune's tempo. **Play for points** skips these filters — the pick card shows the five best-ranked candidates, tricks included.
 - Enclosures play a compact two-bar version of their figure here, sized to fit the window, rather than the five-bar drill figure.
 
-On the chart it reads as a band labelled with the device and the variant. It's scored on fluency, the same as a drill, and it counts toward your Points total and connection streak — but it writes **nothing** back to the trick: no passes, no key unlocks, no tempo. Tune practice is where you find out whether the device is available to you; the drill is where you earn it.
+On the chart it reads as a band labelled with the device and the variant. It's scored on fluency, the same as a drill, and it counts toward your points total and connection streak — but it writes **nothing** back to the trick: no passes, no key unlocks, no tempo. Tune practice is where you find out whether the device is available to you; the drill is where you earn it.
 
 ## How to actually use this
 

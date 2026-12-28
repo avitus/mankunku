@@ -84,8 +84,7 @@
 	<div class="auth-stack">
 		<section class="studio-panel auth-panel" aria-labelledby="auth-title">
 			<header class="auth-heading">
-				<p class="studio-label">Your account</p>
-				<h1 id="auth-title">{isSignUp ? 'Create an account' : 'Welcome back'}<span aria-hidden="true">.</span></h1>
+				<h1 id="auth-title">{isSignUp ? 'Create an account' : 'Sign in'}</h1>
 				<p>{isSignUp ? 'Keep your practice and progress in sync.' : 'Sign in to sync your progress.'}</p>
 			</header>
 
@@ -137,7 +136,7 @@
 					<div class="auth-password">
 						<input id="password" name="password" type={showPassword ? 'text' : 'password'} required
 							autocomplete={isSignUp ? 'new-password' : 'current-password'}
-							placeholder="Enter your password" minlength={isSignUp ? 6 : undefined}
+							minlength={isSignUp ? 6 : undefined}
 							aria-describedby={isSignUp ? 'password-hint' : undefined} disabled={loading} />
 						<button type="button" onclick={() => { showPassword = !showPassword; }}
 							aria-label={showPassword ? 'Hide password' : 'Show password'}
@@ -165,6 +164,5 @@
 			</p>
 		</section>
 		<a class="auth-back" href="/">← Back to Mankunku</a>
-		<p class="auth-signature">Yakhal’ Inkomo <span>·</span> Cry of the Bull</p>
 	</div>
 </div>

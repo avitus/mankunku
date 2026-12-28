@@ -490,7 +490,7 @@
 						{#if selectedTrick && config.trickParameters && !isEnclosure}
 							{@const params = config.trickParameters}
 							{#if selectedTrick.id === 'triad-pairs'}
-								<TrickPairSelector showRequirements value={params.pair ?? ''} unlockedValues={[...allowedTrickValues('pair')]} onchange={value => handleTrickParamChange('pair', value)} />
+								<TrickPairSelector value={params.pair ?? ''} unlockedValues={[...allowedTrickValues('pair')]} onchange={value => handleTrickParamChange('pair', value)} />
 							{:else}
 								<div class="flex flex-wrap items-end justify-center gap-x-8 gap-y-3">
 									{#each selectedTrick.parameters as def (def.name)}

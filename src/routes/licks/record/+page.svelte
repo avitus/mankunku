@@ -82,10 +82,15 @@
 	const counting = $derived(active && beatIndex >= 0 && !playing);
 	const beat = $derived(beatIndex < 0 ? -1 : beatIndex % 4);
 	const countBar = $derived(Math.floor(Math.max(0, beatIndex) / 4) + 1);
-	const playBar = $derived(Math.floor((beatIndex - RECORD_COUNT_IN_BEATS) / 4) + 1);
-	const heading = $derived.by(() => recordState === 'review' ? 'Make it your own.' : recordState === 'processing' ? 'Finding your notes.' : playing ? 'Play now.' : counting ? countBar === 1 ? 'Find the pulse.' : 'Get ready to play.' : active ? 'A moment to settle in.' : 'Count in first. Then play.');
-	const cueLabel = $derived.by(() => recordState === 'review' ? 'Review your take' : recordState === 'processing' ? 'Transcribing' : playing ? 'Recording' : counting ? `Count-in · bar ${countBar} of ${countInBars}` : active ? 'Getting ready' : 'Ready when you are');
-	const cueDescription = $derived.by(() => recordState === 'review' ? 'Listen back and check the notes before saving.' : recordState === 'processing' ? 'Turning your playing into notation.' : playing ? 'Your phrase starts here. Keep going until you’re done.' : counting ? countBar === 1 ? 'One more count-in bar before your entrance.' : 'Start on the next 1, when you see “Play now”.' : active ? 'The count-in will begin on beat 1.' : 'Two bars of clicks. Start on the next 1.');
+	const playBar = $derived(Math.min(8, Math.floor((beatIndex - RECORD_COUNT_IN_BEATS) / 4) + 1));
+	const heading = $derived.by(() => {
+		if (recordState === 'review') return 'Review your take';
+		if (recordState === 'processing') return 'Transcribing…';
+		if (playing) return 'Play now';
+		if (counting) return 'Count-in · ' + countBar + ' of ' + countInBars;
+		if (active) return 'Preparing to record…';
+		return 'After two bars of clicks, play on beat 1.';
+	});
 
 	// Review
 	let originalAudio = $state('');
@@ -568,43 +573,38 @@
 
 <div class="record-lick" class:focused-playback={counting || playing}>
 	<a href="/licks/add" class="rl-back">← Add licks</a>
-	<StudioPage title="Record a lick">
+	<StudioPage eyebrow="Studio Session" title="Record a lick">
 		{#snippet actions()}<span class="rl-experimental">Experimental</span>{/snippet}
 		<div class="rl-layout">
 			<section bind:this={recordingDesk} class="rl-console" class:rl-count-in={counting} class:rl-starting={active && !counting && !playing} class:rl-play={playing} class:rl-ready={recordState === 'idle'} aria-label="Recording desk">
-				<div class="rl-console-top"><span class="studio-label">01 / Recording desk</span><span class="rl-meter">4/4 <i></i> {tempo} BPM</span></div>
+				<div class="rl-console-top"><span class="rl-meter">4/4 <i></i> {tempo} BPM</span></div>
 				<div class="rl-cue" role="status" aria-live="polite" aria-atomic="true">
-					<span class="rl-state"><i></i>{cueLabel}</span>
-					<h2>{heading}</h2><p>{cueDescription}</p>
+					{#if playing}<span class="rl-state"><i></i>Recording</span>{/if}
+					<h2>{heading}</h2>
+					{#if playing}<p>Bar {playBar} of 8</p>
+					{:else if counting && countBar === countInBars}<p>Play on the next downbeat</p>
+					{:else if recordState === 'idle'}<p>Recording stops after 8 bars or 2 seconds of silence.</p>{/if}
 				</div>
 				{#if recordState === 'review' && reviewPhrase}
 					<div class="rl-review-head"><label for="lick-name">Lick name</label></div>
-					<input id="lick-name" class="rl-name" bind:this={nameInput} bind:value={lickName} placeholder={LICK_NAME_TEMPLATE} aria-describedby="lick-name-help" disabled={savedConfirmation} />
-					<p id="lick-name-help" class="rl-review-note">Use Artist - Song Name, adding a number if needed. Example: Art Pepper - Stardust 2. Or enter your own name.</p>
+					<input id="lick-name" class="rl-name" bind:this={nameInput} bind:value={lickName} placeholder={LICK_NAME_TEMPLATE} disabled={savedConfirmation} />
 					{#if suggestions.pickedFromSuggestion}<p class="rl-review-note">Suggestion — not verified</p>{/if}
 					<SuggestionCard onpick={(name) => lickName = name} disabled={savedConfirmation} />
 					{#if originalAudio}<div class="rl-original"><span id="original-recording-label">Your recording</span>
 						<audio use:mixAudio aria-labelledby="original-recording-label" bind:this={originalPlayer} src={originalAudio} controls preload="metadata" onplay={() => playbackModule?.stopPlayback()}></audio>
 					</div>{/if}
 					<div class="rl-score"><NotationDisplay phrase={performedPhrase!} {instrument} frameless /></div>
-					<p class="rl-review-note">A first draft of your playing. Check the rhythm and pitches.</p>
+					<p class="rl-review-note">{originalAudio ? 'Check the rhythm and pitches against your recording.' : 'Check the rhythm and pitches.'}</p>
 					<div class="rl-playback"><button class="rl-button rl-quiet" onclick={handlePlayBack} disabled={savedConfirmation}>Play back</button><button class="rl-button rl-quiet" onclick={handleSave} disabled={savedConfirmation}>{savedConfirmation ? 'Saved!' : 'Save to Book'}</button></div>
 					<PrivacyDisclosure />
-					{#if reviewPhrase.difficulty.lengthBars > 4}<p class="rl-review-note">The editor supports up to four bars. You can save this complete take to your book.</p>{/if}
-					<div class="rl-review-actions"><button class="rl-button rl-quiet" onclick={handleReRecord}>Record again</button><button class="rl-button rl-brass" onclick={handleEdit} disabled={savedConfirmation || reviewPhrase.difficulty.lengthBars > 4}>Review in editor <span aria-hidden="true">→</span></button></div>
-				{:else if recordState === 'processing'}
-					<p class="rl-processing">Preparing your take…</p>
-				{:else}
-					<div class="rl-beat-heading"><span>{playing ? 'Stay with the pulse' : 'Your count-in'}</span><span>{playing ? `Playing · bar ${playBar}` : counting ? `Bar ${countBar} / ${countInBars}` : `${countInBars} bars · ${RECORD_COUNT_IN_BEATS} beats`}</span></div>
+					{#if reviewPhrase.difficulty.lengthBars > 4}<p class="rl-review-note">The editor supports up to 4 bars. You can save the full take.</p>{/if}
+					<div class="rl-review-actions"><button class="rl-button rl-quiet" onclick={handleReRecord}>Record again</button>{#if reviewPhrase.difficulty.lengthBars <= 4}<button class="rl-button rl-brass" onclick={handleEdit} disabled={savedConfirmation}>Review in editor <span aria-hidden="true">→</span></button>{/if}</div>
+				{:else if recordState !== 'processing'}
 					<div class="rl-beats" role="img" aria-label={beat >= 0 ? `${playing ? 'Playing' : 'Count-in'}, bar ${playing ? playBar : countBar}, beat ${beat + 1}` : 'Four beats in each count-in bar'}>
 						{#each [0, 1, 2, 3] as i}<div class="rl-beat" class:current={beat === i} class:passed={beat > i}><span>{i + 1}</span><i></i></div>{/each}
 					</div>
-					<div class="rl-entrance" aria-label="Count-in followed by playing">
-						{#each [1, 2] as bar}<div class="rl-bar-stage" class:current={counting && countBar === bar} class:done={playing || counting && countBar > bar}><span><b>{playing || counting && countBar > bar ? '✓' : bar}</b><strong>{bar === 1 ? 'Find the pulse' : 'Get ready'}</strong></span><div><i style:width={(playing || counting && countBar > bar ? 100 : counting && countBar === bar ? (beat + 1) * 25 : 0) + '%'}></i></div></div>{/each}
-						<div class="rl-go-stage" class:current={playing}><span aria-hidden="true">→</span><span>{playing ? 'On tape' : 'Then'}<strong>{playing ? 'Your phrase' : 'play on 1'}</strong></span></div>
-					</div>
 					<div class="rl-transport">
-						<div class="rl-transport-note"><p>{playing ? 'Recording your phrase' : active ? 'Listen to the clicks' : 'Headphones recommended'}<span>{playing ? 'Stop, or pause for 2 seconds.' : active ? 'Your entrance is coming.' : 'Keep the click out of your take.'}</span></p>{#if playing && pitchName}<span class="rl-pitch">{pitchName}</span>{/if}</div>
+						<div class="rl-transport-note">{#if !active}<p>Headphones recommended<span>Keep the click out of your take.</span></p>{/if}{#if playing && pitchName}<span class="rl-pitch">{pitchName}</span>{/if}</div>
 						{#if playing}<button class="rl-button rl-brass" onclick={stopRecording}>■ Stop recording</button>
 						{:else if active}<button class="rl-button rl-quiet" onclick={cancelCountIn}>Cancel count-in</button>
 						{:else}<button class="rl-button rl-brass" onclick={startRecording} disabled={!audioReady || setupPending}>{audioLoadFailed ? 'Audio unavailable' : !audioReady || setupPending ? 'Preparing audio…' : 'Start count-in'} <span aria-hidden="true">→</span></button>{/if}
@@ -614,7 +614,7 @@
 			</section>
 			<aside class="rl-side" class:is-running={active} aria-label={recordState === 'review' ? 'Take details' : 'Recording setup'}>
 				<section class="rl-setup">
-					<span class="studio-label">{recordState === 'review' ? 'Your take' : 'Session setup'}</span><h2>{recordState === 'review' ? 'The idea is here.' : 'Set your pace.'}</h2><p>{recordState === 'review' ? 'Fine-tune it in the editor.' : 'A tempo you can settle into.'}</p>
+					{#if recordState !== 'review'}<span class="studio-label">Session setup</span>{/if}
 					{#if recordState === 'review'}<div class="rl-fixed-row"><span>Recorded at</span><strong>{tempo} BPM</strong></div>
 					{:else}<span class="rl-field-label">Tempo</span><div class="rl-tempo"><button disabled={recordState !== 'idle' || tempo <= 40} aria-label="Decrease tempo" onclick={() => tempo = Math.max(40, tempo - 5)}>−</button>
 						<TempoDial editable value={tempo} disabled={recordState !== 'idle'} onchange={bpm => tempo = bpm} />
@@ -643,7 +643,6 @@
 					{/if}
 					<div class="rl-fixed-row"><span>Time</span><strong>4/4</strong></div><div class="rl-instrument"><span class="rl-field-label">Your instrument</span><strong>{instrument.name}</strong><p>Notation in your written pitch.</p></div>
 				</section>
-				<div class="rl-side-note"><span class="studio-label">{recordState === 'review' ? 'Before you keep it' : 'Your entrance'}</span><h3>{recordState === 'review' ? 'Check what you hear.' : 'Wait for “Play now”.'}</h3><p>{recordState === 'review' ? 'Review the rhythm and pitches in the editor, then save the phrase to your book.' : 'The count-in stays orange. On the next downbeat, the cue turns gold and your take begins.'}</p>{#if recordState !== 'review'}<span class="rl-legend"><i></i> Count in <b>→</b><i></i> Play</span>{/if}</div>
 			</aside>
 		</div>
 	</StudioPage>

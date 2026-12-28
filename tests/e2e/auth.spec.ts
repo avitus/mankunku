@@ -319,7 +319,7 @@ test.describe('password reset (authed)', () => {
 		await password.fill('new-secret-1');
 		await confirm.fill('new-secret-1');
 		await submit.click();
-		await expect(signedInPage.getByTestId('reset-password-success')).toBeVisible();
+		await expect(signedInPage.getByTestId('reset-password-success')).toHaveText('Password updated');
 		await expect(signedInPage.getByRole('heading', { name: 'Password Updated' })).toBeVisible();
 		await expect(password).toHaveCount(0);
 		consumeValidationLog(consoleCollector, '/auth/reset-password?/update');
@@ -342,7 +342,7 @@ for (const theme of ['dark', 'light']) {
 	test(`${theme} sign-in panel fits phones and desktops, including long notices`, async ({ page }, testInfo) => {
 		await seedStorage(page, { settings: { ...SETTINGS_ONBOARDED, theme }, 'tour-state': TOUR_DISMISSED });
 		await page.goto('/auth?error=link_expired');
-		const panel = page.getByRole('region', { name: 'Welcome back' });
+		const panel = page.getByRole('region', { name: 'Sign in', exact: true });
 		for (const width of [1440, 900, 390, 320]) {
 			await page.setViewportSize({ width, height: 900 });
 			await expect(panel).toBeVisible();

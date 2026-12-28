@@ -45,7 +45,7 @@ test('the Blues guide plays a whole tune in which the band comes down and lifts 
 	expect(heard.heard.some(window => window.early && window.barIndex === 24)).toBe(true);
 
 	await page.getByRole('button', { name: 'Hear the released band' }).click();
-	await expect(page.getByTestId('follow-band')).toHaveText('This is the released band. It hears nothing.');
+	await expect(page.getByTestId('follow-band')).toHaveText('The released band follows the chart without responding to the sax.');
 	await expect(page.getByTestId('listening-stop')).toBeVisible({ timeout: 60_000 });
 	await expect(page.getByRole('button', { name: /Replay/ })).toBeVisible({ timeout: 150_000 });
 	const released = await exportTake(page);

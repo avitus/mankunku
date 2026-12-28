@@ -8,6 +8,13 @@ Curated licks are stored as TypeScript arrays in `src/lib/data/licks/`. All lick
 
 Curated licks feed **ear training** — not the Licks page, which lists only the user's own and adopted-community licks, and not lick practice, which drills those.
 
+## Lick data
+
+- **Notes** pair MIDI pitches with fractions such as `[1, 8]` for an eighth note and `[1, 12]` for a triplet eighth. Fractions avoid rounding errors in the duration.
+- **Harmony** lists chord segments with a root, quality and scale.
+- **Difficulty** includes the level and separate pitch and rhythm complexity ratings.
+- **Category, tags, name and key** identify and organize the lick.
+
 ## Step 1: Choose a File
 
 Existing files (652 licks):

@@ -82,7 +82,7 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  await page.getByTestId('listening-play').click();
  const position = page.getByTestId('waltz-position');
  // The page takes the mark itself while bar 5 sounds.
- const bar5 = await atWaltzBar(page, 4, 35000, page.getByRole('button',{name:'Mark moment'}));
+ const bar5 = await atWaltzBar(page, 4, 35000, page.getByRole('button',{name:'Mark this bar'}));
  expect(bar5.position).toContain('Solo 1 · Bar 5 of 12');
  await page.getByLabel('Note for marked moment 1').fill('First solo downbeat');
  await expect(page.locator('[data-playback-status="completed"]')).toBeVisible({timeout:30000});
@@ -91,7 +91,7 @@ test('compact desk follows the full fixed take and restores the bar 5 note after
  await expect(page.getByTestId('listening-score')).toHaveAttribute('data-notation-bar','0');
  await expect(position).toContainText('Solo 1 · Bar 5');
  await page.getByTestId('listening-save-feedback').click();
- await expect(page.getByText(/Feedback saved on this browser/)).toBeVisible();
+ await expect(page.getByText(/Feedback saved/)).toBeVisible();
  const take = await exportTake(page);
  expect(take.playback.provenance).toMatchObject({engine:'fixed',totalBars:12,committedThroughTick:36*take.playback.ppq});
  expect(take.decisions).toEqual([]);
@@ -171,7 +171,7 @@ test('rolling waltz keeps the sax fader on the two heads and the solo open', asy
 
 test('S48 distinguishes phrased and basic waltz takes without changing the clock or other tunes', async ({page})=>{
  requireRealtimeAudio(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const picker=page.getByTestId('listening-tune');
  const release=page.getByTestId('musicality-release');
  await picker.selectOption(shortHead.id);
@@ -212,7 +212,7 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  await page.getByTestId('waltz-phrasing').check();
  const version=page.getByTestId('waltz-version');
  await version.selectOption('dialogue');
- await expect(page.getByTestId('musicality-release')).toContainText('0.50.0 preview');
+ await expect(version.locator('option:checked')).toContainText('0.50.0 · Keys and drums');
  await page.getByTestId('listening-play').click();
  await expect(version).toBeDisabled();
  expect((await atWaltzBar(page, 5, 30000)).cue).toContain('Snare replies');
@@ -224,14 +224,14 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  expect(solo.compEvents.filter(e=>e.absBeat>=15 && e.absBeat<18)).toHaveLength(1);
  await page.getByTestId('listening-save-feedback').click();
  await version.selectOption('phrased');
- await expect(page.getByTestId('musicality-release')).toContainText('0.49.0 preview');
+ await expect(version.locator('option:checked')).toContainText('0.49.0 · Phrasing');
  await expect(page.getByTestId('listening-tempo')).toHaveValue('144');
  await page.getByRole('button',{name:/Saved feedback/}).click();
  await expect(page.getByTestId('listening-feedback-archive')).toContainText('0.50.0');
 });
 
 test('S48 marks the walk into the next pass and switches back to the same 0.50 chart', async ({page})=>{
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-tune').selectOption(shortHead.id);
  await page.getByTestId('listening-choruses').selectOption('1');
  await page.getByTestId('waltz-phrasing').check();

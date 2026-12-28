@@ -13,5 +13,5 @@
 
 {#if sections.length}
 	{#if mobile}<div class="docs-mobile-contents"><details><summary>On this page</summary>{@render links()}</details></div>
-	{:else}<aside class="docs-contents"><span class="docs-kicker">On this page</span>{@render links()}<div class="docs-reading-note"><span class="docs-kicker">Take it to the instrument</span><p>A little reading.<br />Then a little playing.</p><a href="/">Back to the studio <span aria-hidden="true">↗</span></a></div></aside>{/if}
+	{:else}<aside class="docs-contents"><span class="docs-kicker">On this page</span>{@render links()}<div class="docs-reading-note"><a href="/">Home <span aria-hidden="true">↗</span></a></div></aside>{/if}
 {/if}

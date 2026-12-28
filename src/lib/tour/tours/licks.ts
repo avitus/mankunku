@@ -26,17 +26,17 @@ export const licksTour: DriveStep[] = [
 	},
 	{
 		popover: {
-			title: 'Practice set',
+			title: "Practice set",
 			description:
-				'Choose Add to practice set on a lick. To take it out, open More actions and choose Remove from practice set. Each card shows the current practice tempo.',
+				"On a lick’s card or detail page, choose Add to practice set. To take it out, open More actions and choose Remove from practice set. Each card shows the current practice tempo.",
 			align: 'center'
 		}
 	},
 	{
 		popover: {
-			title: 'Needs setup & community',
+			title: "Needs setup & community",
 			description:
-				"A lick tagged for practice but not yet assigned to a progression shows under “Needs setup” — open it to fix that. Steal more lines from the community page — Browse Community above — and they'll appear here too.",
+				"Open a lick under Needs setup to assign a progression. Open Browse Community, then choose Add to My Licks.",
 			align: 'center'
 		}
 	}

@@ -1038,11 +1038,8 @@
 		{#if tunePractice.config.mode === 'freestyle'}
 			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-4">
 				{#if tunePractice.freestyleMatches.length === 0}
-					<!-- The consolation only lands if there WAS a band. -->
 					<p class="text-sm text-[var(--color-text-secondary)]">
-						No known licks recognized this take{tunePractice.config.backingTrackEnabled
-							? ' — the band was listening, though.'
-							: '.'}
+						No known licks recognized this take.
 					</p>
 				{:else}
 					<p class="text-sm text-[var(--color-text-secondary)]">

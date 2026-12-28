@@ -32,7 +32,7 @@ for (const splitBar of [false, true]) {
 		await installAudioMock(page);
 		await stubCdnInstrumentSamples(page);
 		await page.goto(`/licks/${id}`);
-		await page.getByRole('button', { name: 'Practice', exact: true }).click();
+		await page.getByRole('button', { name: 'Practice this lick', exact: true }).click();
 		// A neighbouring sheet supplies the unequal bar geometry that used to
 		// override every chord-only row in the stack.
 		await expect(page.getByTestId('lead-sheet-row').locator('.abcjs-notehead').first()).toBeVisible();

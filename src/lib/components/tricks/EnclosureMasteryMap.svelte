@@ -122,7 +122,6 @@
 	<div class="destination">{#each variants.slice(7) as variant, index (variant.key)}{@render node(variant, index + 7)}{/each}</div>
 	{#if mergeLabel}<span class="merge-label" style:left={`${mergeLabel.x}px`} style:top={`${mergeLabel.y}px`}>Both · 3 passes each</span>{/if}
 </div>
-<p class="legend">3 passes unlock the next connected step</p>
 
 <style>
 	.mastery-map { position: relative; padding: 0 8px; }
@@ -149,7 +148,7 @@
 	.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--color-bg-tertiary); }
 	.dots i.complete { background: var(--color-success); }
 	.merge-label { position: absolute; transform: translate(-50%, -50%); font-size: 11px; color: var(--color-text-secondary); padding: 3px 7px; background: var(--studio-panel, var(--color-bg)); white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
-	.legend { color: var(--color-text-secondary); font-size: 12px; margin-top: 18px; }
+
 	@media (max-width: 640px) {
 		.foundation { grid-template-columns: 1fr; margin: 0 24px 36px; gap: 24px; }
 		.foundation :global(.mastery-node) { min-height: 100px; }

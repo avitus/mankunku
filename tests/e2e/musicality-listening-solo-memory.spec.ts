@@ -36,7 +36,7 @@ for (const style of ['swing', 'straight']) {
 		await page.getByTestId('listening-stop').click();
 		const stopped = await exportTake(page);
 		const starts = await sourceStarts(page);
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await review.fill('24');
 		await expect(piano).toContainText('Development: statement');
 		await review.fill('26');

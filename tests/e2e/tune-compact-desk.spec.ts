@@ -147,3 +147,31 @@ for (const width of [1440, 768, 390]) {
 		}
 	});
 }
+
+test('Browse has one visible label and a recent-only book omits the rest of the list', async ({ page }) => {
+	await seedStorage(page, { 'recent-tunes': ['e2e-user-sheet-1'] });
+	await page.setViewportSize({ width: 900, height: 900 });
+	await page.goto('/tunes');
+	await page.getByRole('button', { name: 'Browse', exact: true }).click();
+	const browse = page.getByRole('complementary', { name: 'Browse and manage tunes' });
+	await expect(browse).toBeVisible();
+	await expect(browse.getByRole('heading', { name: 'Browse' })).toHaveCount(0);
+	await browse.getByRole('button', { name: /Your book/ }).click();
+	await expect(recent(page)).toContainText('Last opened or played');
+	await expect(recent(page).getByRole('link')).toHaveCount(1);
+	await expect(page.locator('#tune-collection-heading')).toHaveCount(0);
+	const search = page.getByRole('searchbox', { name: 'Search tunes' });
+	await search.fill('Test Session');
+	await expect(page.getByRole('region', { name: 'Search results' }).getByRole('link')).toHaveCount(1);
+	await search.fill('unmatched tune');
+	await expect(page.getByText(/No tunes match/)).toBeVisible();
+	await search.clear();
+	await expect(recent(page).getByRole('link')).toHaveCount(1);
+	await page.setViewportSize({ width: 901, height: 900 });
+	await expect(browse.getByRole('heading', { name: 'Browse' })).toBeVisible();
+	const title = await page.locator('.tune-heading').boundingBox();
+	const list = await recent(page).boundingBox();
+	expect(list!.y - title!.y - title!.height).toBeCloseTo(24, 0);
+	await browse.getByRole('button', { name: /All tunes/ }).click();
+	await expect(page.getByRole('heading', { name: 'More tunes' })).toBeVisible();
+});

@@ -24,8 +24,8 @@ for (const keyboard of ['piano'] as ('piano'|'organ')[]) test(`0.18 full Rhythm 
   const data={carry:0,breath:0,peaks:[-60,-60,-60,-60]};
   const timer=setInterval(()=>{
    const card=document.querySelector('[data-testid="musician-piano"]')?.textContent??'';
-   if(card.includes('Carry harmony across the bar line'))data.carry++;
-   if(card.includes('Breathe over the held harmony'))data.breath++;
+   if(card.includes('The chord rings across the bar line.'))data.carry++;
+   if(card.includes('The keyboard returns on beat'))data.breath++;
    for(const [i,label] of ['Bass',keyboard==='organ'?'Organ':'Piano','Drums','Backing'].entries()){
     const db=Number(document.querySelector(`[role="meter"][aria-label="${label} audio signal"]`)?.getAttribute('aria-valuenow')??-60);
     if(Number.isFinite(db))data.peaks[i]=Math.max(data.peaks[i],db);

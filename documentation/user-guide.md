@@ -2,18 +2,16 @@
 
 Mankunku is a call-and-response app. The app plays you a phrase; you play it back; it scores your accuracy and either moves you on or hands you a retry. Around that loop are two main practice modes (Side A and Side B), a **Tricks** room for practicing melodic devices rather than fixed lines, a surface where you apply all of it over a real tune, your books of licks and tunes, and a progress dashboard.
 
-This page walks through the practice flow as it actually feels in the room — what to listen for, what to do with your horn in your hands, what each setting changes.
-
 ## The dashboard
 
-When you open the app signed in, you land on the home page. It uses the Studio Desk layout, with two practice cards and a progress summary. (Signed out, the same URL shows a descriptive landing page about the app instead — sign in and the dashboard below takes its place.) From here you can:
+When you sign in, Home shows Ear Training, Lick Practice and a progress summary. Signed-out visitors see the public introduction.
 
 - Jump straight into **Side A** (Ear Training) or **Side B** (Lick Practice).
 - See your **streak** — consecutive days you've practiced. Skip a day and it resets to 1; the longest streak you've ever held is preserved separately.
 - See **today's key** — the key + scale rotating today. You can override this on the Settings page.
 - See your **Tonal Mastery** (0–100, with its band name from Beginner to Virtuoso) and the key and score of your last take on the Side A card; the Side B card counts the licks you've **tagged** ("3 licks ready") with your best tempo and when you last drilled, or tells you to go tag one.
 
-If today is your first day, you won't have a streak or a mastery number yet. Hit Side A and start. Until you've taken it, a *Take a quick tour?* banner offers a one-minute walk round the app.
+On your first visit, choose **Start tour** for a one-minute introduction to Ear Training and Lick Practice, or **Skip** to practice immediately.
 
 Under the two cards is a library row — **Licks**, **Tricks**, **Tunes**, **Scales** — with links to **Settings** and **Docs** below. **Progress** is in the summary rail. Everything is also in the top nav: **Home**, **Ear Training**, **Lick Practice**, **Licks**, **Tricks**, **Tunes**, **Progress**, **Docs**, **Settings**, with **Sign In** (or your account menu, with Sign Out) at the end.
 
@@ -49,8 +47,8 @@ Ear Training has no in-page settings panel — everything it uses comes from the
 
 | Setting | What it does |
 |---|---|
-| **Key Center** and **Scale Type** | Override today's automatic pick with any *unlocked* key + scale combination. Locked ones are visible but disabled, with a tooltip naming the proficiency they require. A **Reset to daily** link appears once you've overridden, and a counter underneath shows how many keys and scales you've unlocked so far. |
-| **Tempo** | 60–200 BPM, in steps of 5 (100 out of the box). The tempo Ear Training plays at, and where a tune starts until you pick a tempo for it (each tune then remembers its own). Lick Practice doesn't use it — every lick carries its own tempo. Most players start in the 80–110 range. |
+| **Key Center** and **Scale Type** | Override today's automatic pick with any *unlocked* key + scale combination. Focus or tap a locked choice to see its requirements. A **Reset to daily** link appears once you've overridden, and a counter underneath shows how many keys and scales you've unlocked so far. |
+| **Default tempo** | 60–200 BPM, in steps of 5 (100 out of the box). The tempo Ear Training plays at, and where a tune starts until you pick a tempo for it (each tune then remembers its own). Lick Practice doesn't use it — every lick carries its own tempo. Most players start in the 80–110 range. |
 | **Swing** | 50% (straight eighths) to 80% (heavy), in 1% steps. 67% is the usual triplet swing; the app ships at 62%, a moderate jazz swing. At exactly 50% the band stops following the knob and swings by tempo instead — slower tunes lope harder, fast ones straighten out. |
 | **Metronome** | On/off, plus a level knob when it's on. The knob sets where the click sits in the mix — halfway by default — and the whole range is trimmed so the click sits under the music rather than beside it. |
 | **Backing** | On/off, the comping voice (Piano or Organ), and a level knob. These control the rhythm section in Ear Training as well as Lick Practice and Tune Practice. Ear Training keeps the band continuous between successive phrases when backing is enabled. |
@@ -91,7 +89,7 @@ This is the 12-key drill. It picks a lick from your **tagged** collection and ru
 
 ### Setting it up
 
-Before your first session, go to **Licks** and tap **Add to practice set** on a few licks you want to drill (or *+ Add to Practice* on a lick's own page). Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
+Before your first session, go to **Licks** and tap **Add to practice set** on a few licks you want to drill or on a lick’s detail page. Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
 
 When you open Side B, the setup console has two panels — **Choose your session** on top, **Set the band** below — and a Start button. The Session Type picker has four choices, and the controls under it change with the type:
 
@@ -107,7 +105,7 @@ The knobs and switches:
 - **Subs** (Focused only, and only on progressions with a dominant chord to substitute on) — lets minor-chord licks join the session over the dominant bars, played a half step up: a minor line over the V's ♭9, the altered colour. Same session, harder harmony.
 - In **Deep Practice**, search your practice set for a lick. If the set is empty, use **Choose a lick** to open the library. The rotation lists the unlocked keys.
 - **Tempo Bump** sets the increase after each cleared rotation in Deep Practice and Tricks. Choose 0.5–5% (default 1%). Increases round up to a whole BPM. Tricks saves them for the selected variant or progression. For the one-key drill rules, open **How one-key practice works** in **Session notes**.
-- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Open **Locked pairs** to see which pair to pass and how many times. See [Practicing Tricks](./tricks.md).
+- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Open **Locked pairs** to see the preceding family and required passes. On either device page, choose **Set up in Lick Practice** to carry the selection into setup. See [Practicing Tricks](./tricks.md).
 - **Backing style** — Swing, Bossa Nova, Ballad, or Straight. See [The band](#the-band) below for what each one actually plays.
 - **Mode** — *Continuous* plays the lick once as a demo in the first key, then you play it through the lick's unlocked keys back-to-back over a non-stop backing track. *Call & Response* skips the upfront demo and instead, in every key, the app plays the lick first and you echo it on the next cycle. Both modes score every key you play.
 
@@ -186,7 +184,7 @@ In a Daily or Focused session, once you've cycled through every currently-unlock
 
 ### Single-Lick Deep Practice
 
-Sometimes you don't want the rotation across your tagged book — you just want to *own* one specific line. Open a lick from your book and hit the **Practice** button on its detail page (or pick it under **Deep Practice** on the setup screen), and Side B drills that one lick.
+Sometimes you don't want the rotation across your tagged book — you just want to *own* one specific line. Open a lick from your book and choose **Practice this lick** on its detail page (or pick it under **Deep Practice** on the setup screen), and Side B drills that one lick.
 
 **It does not stop.** This is the big difference from a standard session. There are no rest bars, no round-complete card, nothing to dismiss. The keys run back to back, and between one cycle and the next the band plays a **one-bar ii-V turnaround** into the key you're about to play. The music never breaks; you just keep going until you hit End.
 
@@ -253,9 +251,9 @@ Choose **Compact** or **Cards**. The library starts in Compact with 20 licks per
 
 ### Find a line from a recorded solo
 
-Open the [Lick Browser](/lickbrowser) and choose the progression you want to practice. The browser searches the Weimar Jazz Database across keys. To narrow the results, choose an **Artist** and select **Find licks**. On first opening, **Loading collection…** stays visible while the browser prepares the excerpts and their notation. Each result names the performer, tune, source bar and tempo. The chart follows your instrument and range settings.
+Open the [Lick Browser](/lickbrowser) and choose the progression you want to practice. The browser searches the Weimar Jazz Database across keys. Changing **Artist** or **Progression** updates the results immediately. On first opening, **Loading collection…** stays visible while the browser prepares the excerpts and their notation. Each result names the performer, tune, source bar, beat, tempo and WJD reference. The chart follows your instrument and range settings.
 
-Listen at the original speed, 75% or 50%. Playback keeps the soloist’s measured timing, so you can hear how a phrase sits against the beat while reading the fitted notation. Select **Steal** to add an editable, attributed copy to your book. If your account’s licks could not load, select **Try again** before saving. A successful copy opens through **View lick** and stays in your book after reload.
+Listen at the original speed, 75% or 50%. Playback keeps the soloist’s measured timing, so you can hear how a phrase sits against the beat while reading the fitted notation. Select **Add to My Licks** to save an attributed copy. If your account’s licks could not load, select **Try again** before saving. Saved excerpts show **In My Licks**. Choose **View lick** to open your copy.
 
 ### Three sections
 
@@ -266,8 +264,6 @@ The page is organised into three groups, in this order:
 - **Other licks** — everything else of yours that you haven't tagged for practice. Choose **Add to practice set** on the card to include it.
 
 ### Reading a lick card
-
-The cards are compact on purpose — the point is to scan a book, not read one card. Each shows:
 
 - The lick's **name**, and *by whom* if you adopted it from the community.
 - A **category pill tinted in its progression's colour**. Every progression has an identity hue, and it follows the lick everywhere: the pill here, the dots beside it, the session header while you're drilling it, and the bands on a tune chart when it turns up as a suggestion. A ii-V looks like a ii-V wherever you meet it.
@@ -286,10 +282,10 @@ Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your
 
 1. Open [Community Licks](/licks/community). If you see **Sign in**, sign in and open **Browse Community** from [Licks](/licks).
 2. Search for a phrase or choose a progression or style. Sort by **Popular** or **Newest**. Open **Filters** to narrow the list by author or maximum difficulty. **Reset filters** clears the search and restrictions.
-3. Select a line to read its score. Choose **Listen** to hear it in your instrument’s range. The heart marks a favorite. **+ Add to My Licks** puts the line in your book with the player’s name.
+3. Select a line to read its score. Choose **Listen** to hear it in your instrument’s range. The heart marks a favorite. **Add to My Licks** puts the line in your book with the player’s name.
 4. In **My Licks**, find the line under **Other licks** and choose **Add to practice set**. Check **Needs setup** if it has no progression yet.
 
-To remove the community line from your book, select **✓ In My Licks** on the community page. To keep it in the book and take it out of rotation, use **Remove** in your practice set. The separate [Lick Browser](/lickbrowser) uses **Steal** for editable excerpts from recorded solos.
+Select **Remove from My Licks** on the community page, on the saved lick’s detail page or in its library menu. The author’s original stays available. To keep the line in your library and take it out of rotation, choose **Remove from practice set**.
 
 ### Lick detail
 
@@ -300,27 +296,29 @@ Tap a lick to see:
 - **Category** (on licks you own, tap it to change it — the progression tags re-seed to match), the difficulty band and level (*Moderate (34)*), bar count, and tags.
 - A **progress chart** once you've drilled it — your tempo on this line over time, banded by [phase of expertise](#phases-of-expertise), with a small key marking every session that unlocked a new key. The x-axis is scaled by real elapsed time, so a three-month gap reads as a gap rather than as one step.
 - A **Listen** button so you can hear it without dropping into a session. It plays the line from its first bar — no silent lead-in through the ii and V when the lick sits late in its progression.
-- A **practice star** — *☆ Add to Practice* tags the lick for Side B; it reads *★ Practice Set* once it's in (tap again to take it out).
-- A **Practice** button to drop straight into single-lick Deep Practice.
-- **Practice over** pills — the progression tags telling Side B which backing tracks this lick is eligible for. Tap to add or remove. Pills the lick can't play over are greyed out, and hovering one gives the reason — the chord changes don't match, it's too long for the progression, it's the wrong chord for the lick's role, or the wrong mode for its key (a 3-bar ii-V-i doesn't fit the half-bar *Short ii-V-I* template; a cadence lick doesn't fit a vamp; a lick you've marked Minor doesn't go over the major vamp). Setting a category seeds only the progressions the lick's own chord changes fit, and a stale tag that no longer fits is marked ⚠ so you can remove it — Side B never serves a lick over changes that don't resemble its own. The minor ii-V-I templates play **iiø7 → V7(♭9) → i-7** (Eø7 | A7♭9 | D-7 in D minor).
+- **Add to practice set** puts the lick in rotation. Choose **Remove from practice set** to take it out.
+- **Practice this lick** starts single-lick Deep Practice.
+- **Practice over** pills — the progression tags telling Side B which backing tracks this lick is eligible for. Tap to add or remove. Each unavailable progression shows why it doesn’t fit. You can still remove a previously selected progression that no longer fits. The minor ii-V-I templates play **iiø7 → V7(♭9) → i-7** (Eø7 | A7♭9 | D-7 in D minor).
 - An **Edit** button (step-entered, owned licks only) to reopen the lick in the staff editor.
 - A **↺ Reset Progress** action once you've actually drilled the lick — wipes scores and unlock count back to a fresh start, after a *Confirm Reset*. See [Side B above](#when-a-lick-keeps-beating-you).
 - A **Delete** button for licks you authored. If the delete is blocked (a community copy of someone else's, for example), the page now tells you *why* inline instead of just hiding the button.
 
 ## Your tunes
 
-The **Tunes** page is the other half of your library: whole song forms rather than one- and two-bar lines. Charts you wrote by hand, charts you imported (iReal Pro links, Band-in-a-Box songs, MuseScore scores, or a PDF the app reads for you), and charts you adopted from the community all shelve under *Your book*; the ones that ship with the app shelve under *Curated*.
+A tune can include melody, chords and repeats. **Your book** contains the tunes you write, import or add from the community. **Curated** contains the tunes supplied with the app. A community tune keeps the contributor’s name. **Return to community** removes your copy.
+
+**Recent** shows the last two tunes you opened or played in the selected collection. **More tunes** appears only when there are other tunes to list. On a phone or tablet, open **Browse** to change collections or start **How your songbook works**.
 
 The same **Compact/Cards** and **20/40/All** controls keep larger tune books manageable. Search the whole collection by title, composer, style or tag, or filter to your book or curated tunes. Keys remain in your instrument’s written pitch.
 
-Open a tune and you can read it in any written key, hear its melody, and — the part that matters — **practice licks over it**, with the rhythm section playing the form. The app reads the changes, finds the ii-Vs and turnarounds and vamps hiding in them, and hands you those spots to fill with licks from your book.
+Open a tune to see its chart in your written key or hear the melody. Turn on **Lick Practice** to find places to play licks from your book.
 
 Two pages cover this properly:
 
 - **[Your Tunes](./tunes.md)** — the book, the five ways to add a tune, the editor, and sharing.
 - **[Playing Over Tunes](./tune-practice.md)** — the scored session: modes, strictness, the head rule, and what the report tells you.
 
-Tune-practice takes deliberately don't count toward your streak, your level, or your Side B unlocks. That's the applying-it room; the drilling rooms are Side A, Side B and Tricks.
+Tune practice does not affect your streak, level or Lick Practice key unlocks.
 
 ## Progress
 
@@ -344,7 +342,7 @@ Tricks and Side B sessions count toward your streak and the calendar, but the Pr
 
 ## Settings
 
-The global Settings page controls things that aren't specific to a single session.
+Open **Settings** to see **The control room**. Changing **Highest** updates the written range beside your instrument.
 
 | Setting | What it does |
 |---|---|
@@ -353,14 +351,14 @@ The global Settings page controls things that aren't specific to a single sessio
 | **Master** | Listening level for music, clicks, count-ins and recorded playback. It does not change the balance saved in a recording. |
 | **Melody** | The played example or tune head relative to the band. Saved on this device; changing it does not alter an existing recording. |
 | **Theme** | Dark (default) or light. |
-| **Key Center** / **Scale Type** | Override the daily tonality, or leave it alone. Locked keys and scales are visible but disabled with their unlock requirement in a tooltip; a **Reset to daily** link appears once you've overridden. |
-| **Tempo** | 60–200 BPM. Ear Training's tempo. Tune practice's Tempo knob and the tune desk start here only for a tune you haven't set a tempo for — each tune remembers its own. It's also the tempo the play buttons on your lick pages use. |
+| **Key Center** / **Scale Type** | Override the daily tonality, or leave it alone. Focus or tap a locked key or scale to see what unlocks it. A **Reset to daily** link appears once you've overridden. |
+| **Default tempo** | 60–200 BPM. Ear Training's tempo. Tune practice's Tempo knob and the tune desk start here only for a tune you haven't set a tempo for — each tune remembers its own. It's also the tempo the play buttons on your lick pages use. |
 | **Swing** | 50% (straight) to 80% (heavy), in 1% steps; 62% out of the box. 67% is the usual triplet swing. Applies to the **Swing** backing style — you and the band both play it. Bossa Nova, Ballad and Straight set their own feel and ignore this. |
 | **Metronome** + **Click** | The metronome switch controls the ongoing click. Click sets the level of both clicks and count-ins, including the drummer’s count-off, and remains available with the metronome off. |
 | **Backing** + **Instrument** + **Backing Vol** | The rhythm section on or off, piano or organ for the comping voice, and how loud it sits under you. These live in **Rhythm & band** and apply to Ear Training, Lick Practice and Tune Practice. Switching backing off disables its voice and volume controls without moving them or discarding their settings. |
 | **Speaker bleed reduction** | In **Rhythm & band**, turn on speaker bleed reduction, set Master to a comfortable level and select **Calibrate**. Allow microphone access and stay quiet during the six-second hiss. **Stop** ends the check early. Ear Training and Lick Practice use the original microphone until Listen verifies the saved calibration. Recalibrate if you move the microphone or speakers. |
 | **Microphone level** | Select **Check level**, play a few of your loudest notes, then select **Stop**. If the red lamp stays on, step back or lower your input level and check again. Starting either sound check ends the other. |
-| **Key center highlighting** | Choose **Chord stroke** or **Staff wash** for the lead sheet and **Top strip** or **Full bar** for live solos. Each choice is saved independently. |
+| **Key center highlighting in tunes** | Choose **Chord stroke** or **Staff wash** for the lead sheet and **Top strip** or **Full bar** for live solos. Each choice is saved independently. |
 | **Account** | Shown when you're signed in: who you're signed in as, a **Display Name** (shown on the licks and tunes you share; leave it blank to stay anonymous), a **Password** change (*Change* emails you a reset link), and **Delete Account**, which removes your cloud account and its data after a confirmation. |
 | **Help & data** | Open the **User guide**, start or replay **Guided tours**, or reset your tour history. |
 | **Practice history** | Under **Help & data**, select **Reset practice history** to see what will be removed before confirming. Saved Freestyle takes stay on the device. |
@@ -393,8 +391,13 @@ The **Scales** page (from the dashboard's link row, or `/scales`) is a reading r
 
 Two ways in.
 
-- **The editor** (`/licks/editor`) — note by note, like writing on staff paper. Pick a duration, pick a pitch (sharp, flat, or natural), and the cursor moves on. It all works from the keyboard too: `1`–`5` whole to sixteenth, `T` triplet, `.` dotted, `A`–`G` a note, `0` a rest, `[` / `]` flat / sharp, `=` / `-` octave up / down, `+` a tied note. Fumbled a note four beats back? Click its notehead — or step to it with ←/→ — to select it, then fix it in place: nudge the pitch with ↑/↓ (Shift for an octave), flip its spelling with `\`, or press Backspace/Delete, all without retyping the rest. Delete follows MuseScore: a **note becomes a rest** of the same length, so everything after it stays on its beat; deleting a **rest** removes its time and pulls the later notes earlier; the last note you typed simply goes, so Backspace while entering still undoes your last keystroke. **Ctrl/⌘ ⌫** removes any note or rest *with* its time (the panel's *Remove time* button does the same). Rests are selectable the same way; pitch operations on a rest simply do nothing. A lick you re-open loads without its trailing silence, so you can keep typing where it ends. **Editing in place:** once you've clicked or arrowed onto a note, the keys act on *it* — `A`–`G` re-pitches it (the new note takes its length and lands in the nearest octave; the selection then moves to the next note, so a run of letters re-pitches a line and keeps its rhythm), `1`–`5`, `T` and `.` resize it (shorter leaves a rest; longer swallows what follows, as in MuseScore), `0` turns it into a rest, `+` ties it to the next note. Selecting a note also sets the duration picker to its length. `Esc` goes back to writing at the end. Getting around: `Alt`+↑/↓ moves a note by a step of the key (A to B♭ in F major), `Ctrl/⌘`+←/→ jumps to the previous or next bar's first note, `Home`/`End` to the first or last note. **Insert mode** (`I`, shown as an *Insert* badge): with a note selected, `A`–`G` and `0` go *in front* of it and push the rest of the phrase later instead of replacing — the duration keys then choose the new note's length. Press `I` again to leave it. **Ranges:** `Shift`+←/→ or `Shift`+click extends the selection to a passage; Delete turns the whole passage into rests, `Ctrl/⌘ ⌫` removes it with its time, ↑/↓ transpose it, `Ctrl/⌘ C` / `V` copy and paste it (pasting overwrites from the selected note, or appends with nothing selected; what won't fit is left out), and `R` repeats it straight after itself. The clipboard survives opening another lick, so a passage can be pasted from one lick into another. A status line under the staff tells you the bar and beat you're on and how many beats are left. Type the lick's name on the staff itself; as you enter notes the app may offer **Name suggestions** — famous lines yours resembles — which you can click to use, but they're guesses, not verified attributions. The **Setup** row holds the key, the Major | Minor control and the bar count (1–4); the **Details** row holds the category pills, the *Practice* star, and (until you tap *Got it*) a note that saved licks are shared with the community. Play it back, then **Save**. If the lick is already in the library, the editor says so and the button becomes **Steal**: you adopt the existing one rather than making a duplicate.
-- **Record** (`/licks/record`) — play a phrase on your horn, the app transcribes the notes from the recording. Useful for capturing something you just figured out. Set the tempo first (the − / + buttons, 40–240 BPM in steps of 5; 100 to start), then press the red record button: you get a **two-bar count-in** of woodblock tocks with a cue pill counting you down (*Count in*, then *Play in 4…3…2…1*), and the metronome's drum-kit click — kick on the downbeat, ride on the other beats, hi-hat chick on 2 and 4 — takes over exactly where the tocks stop. That change of sound is your entrance, so **come in on that downbeat**; the kit keeps time under you for the whole take (headphones keep it out of the recording). The note you're playing shows big on screen while the tape rolls (*On tape…*). Play the lick, then stop with the button or just go quiet for a couple of seconds. The transcription understands jazz time: swung eighths come out written as straight eighths (the convention on every lead sheet), and a genuine triplet is still recognised beat by beat, so one bar can hold both. On the review screen you get the transcription on a staff with its difficulty and bar count, a **Name** box, **Play Back** (which re-applies your Swing setting — 62% out of the box — so the take sounds the way you played it, not the way it's spelled), **Re-record** if it isn't right, and **Save to Book**.
+- **The editor** (`/licks/editor`) — note by note, like writing on staff paper. Pick a duration, pick a pitch (sharp, flat, or natural), and the cursor moves on. It all works from the keyboard too: `1`–`5` whole to sixteenth, `T` triplet, `.` dotted, `A`–`G` a note, `0` a rest, `[` / `]` flat / sharp, `=` / `-` octave up / down, `+` a tied note. Fumbled a note four beats back? Click its notehead — or step to it with ←/→ — to select it, then fix it in place: nudge the pitch with ↑/↓ (Shift for an octave), flip its spelling with `\`, or press Backspace/Delete, all without retyping the rest. Delete follows MuseScore: a **note becomes a rest** of the same length, so everything after it stays on its beat; deleting a **rest** removes its time and pulls the later notes earlier; the last note you typed simply goes, so Backspace while entering still undoes your last keystroke. **Ctrl/⌘ ⌫** removes any note or rest *with* its time (the panel's *Remove time* button does the same). Rests are selectable the same way; pitch operations on a rest simply do nothing. A lick you re-open loads without its trailing silence, so you can keep typing where it ends. **Editing in place:** once you've clicked or arrowed onto a note, the keys act on *it* — `A`–`G` re-pitches it (the new note takes its length and lands in the nearest octave; the selection then moves to the next note, so a run of letters re-pitches a line and keeps its rhythm), `1`–`5`, `T` and `.` resize it (shorter leaves a rest; longer swallows what follows, as in MuseScore), `0` turns it into a rest, `+` ties it to the next note. Selecting a note also sets the duration picker to its length. `Esc` goes back to writing at the end. Getting around: `Alt`+↑/↓ moves a note by a step of the key (A to B♭ in F major), `Ctrl/⌘`+←/→ jumps to the previous or next bar's first note, `Home`/`End` to the first or last note. **Insert mode** (`I`, shown as an *Insert* badge): with a note selected, `A`–`G` and `0` go *in front* of it and push the rest of the phrase later instead of replacing — the duration keys then choose the new note's length. Press `I` again to leave it. **Ranges:** `Shift`+←/→ or `Shift`+click extends the selection to a passage; Delete turns the whole passage into rests, `Ctrl/⌘ ⌫` removes it with its time, ↑/↓ transpose it, `Ctrl/⌘ C` / `V` copy and paste it (pasting overwrites from the selected note, or appends with nothing selected; what won't fit is left out), and `R` repeats it straight after itself. The clipboard survives opening another lick, so a passage can be pasted from one lick into another. The line under the staff shows the selected note or range and its starting bar and beat. In **Setup**, choose the **Written key**, major or minor mode, and a length of one to four bars. If all four bars are full, select a note or rest and choose **Remove time** to make space.
+
+  Type a **Lick name** above the score. After six pitched notes, **Suggested names** may offer a song title. Check the attribution before using it. You can always enter your own name. In **Details**, choose a category and use **Add to practice set** if you want to practise the lick. Choose **Save lick** to keep it in **My Licks**. If the phrase matches an existing lick, choose **Open existing lick** or **Add to practice set**. Both actions use the existing copy.
+- **Record** (`/licks/record`) — Set the tempo from 40 to 240 BPM and choose **Start count-in**. After two bars of woodblock clicks, play on beat 1 when **Play now** appears. Headphones keep the click out of the recording. Watch the beat, bar and pitch while playing. Choose **Stop recording** when you finish. Recording also stops after eight bars or two seconds of silence.
+  Under **Review your take**, compare the score with your recording when available. Swung eighths appear as straight eighths and triplets remain triplets. Use **Play back** to check the transcription. Enter a **Lick name** and choose **Save to Book**, or choose **Record again**. Takes of up to four bars also offer **Review in editor**.
+
+Licks saved to your account appear in [Community Licks](/licks/community). Other players can find them and add them to their own libraries.
 
 Either way, your lick joins your book alongside your other licks — ones you recorded, wrote, or adopted from the community — and behaves the same way: it can be tagged for Side B, transposed to any key, played back, and scored.
 
@@ -419,5 +422,5 @@ Editor-written licks are editable after the fact. Open the lick from your book a
 - **All 12 keys.** Your book lets you transpose any lick to any key — work through the cycle of fifths, even on Side A.
 - **Watch your tuning.** The score carries a small in-tune bonus, and a note more than a quarter-tone off is scored as the wrong note. Fix the room temperature, fix the embouchure, fix your reed; the score will rise on its own.
 - **Put the vocabulary in a tune.** A lick you can play in 12 keys and can't find on a real form isn't finished. Chart or import a standard and run [Tune Practice](./tune-practice.md) over it — the app will show you exactly where your lines fit.
-- **Drill the devices, not just the lines.** A lick is one solution; a [trick](./tricks.md) is the machine that generates a hundred of them. Ten minutes of enclosures or triad pairs will show up in your playing faster than a new lick will.
-- **Take the tour.** Most main pages have a guided walk-through — the home page, Ear Training, Lick Practice, Licks, Tunes, the tune editor, and tune practice. Each offers itself until you've taken it (a *Take a quick tour?* banner on the home page, a link such as *Need help? Take the tour* or *How your book works* on the others; tune practice's *How this works* link is always there), and Settings → *Tours, help & data* replays any of them whenever you want.
+- To practice varying a pattern, choose Enclosures or Triad Pairs in [Tricks](./tricks.md).
+- **Guided tours.** Choose **Practice tour** on Ear Training or Lick Practice. Open **Settings → Help & data → Guided tours** to start a tour you skipped or replay one you finished.

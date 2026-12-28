@@ -115,14 +115,14 @@
 
 	{#if data.totals}
 		<div class="admin-totals" aria-label="Community overview">
-			<div><span>Total users</span><strong>{data.totals.totalUsers}</strong><small>Registered accounts</small></div>
-			<div><span>Signups this week</span><strong>{data.totals.signupsThisWeek}</strong><small>New to Mankunku</small></div>
+			<div><span>Total users</span><strong>{data.totals.totalUsers}</strong></div>
+			<div><span>Signups this week</span><strong>{data.totals.signupsThisWeek}</strong></div>
 			<div><span>Active this week</span><strong>{data.totals.activeThisWeek}</strong><small>Practiced or visited</small></div>
 		</div>
 	{/if}
 	<div class="admin-layout">
 	<div class="admin-users">
-	<StudioPanel id="admin-users" title="Player progress" description="Recent accuracy, return practice, and session review">
+	<StudioPanel id="admin-users" title="Player progress">
 		<div class="admin-filters">
 			<label class="admin-search">Find a user<input type="search" bind:value={search} placeholder="Email or name" class="mt-1 block w-full min-w-48 rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm" /></label>
 			<label class="admin-activity-filter text-xs">Show<select bind:value={filter} class="mt-1 block rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm"><option value="all">All users</option><option value="active">Active Users (past two weeks)</option><option value="inactive">No activity in 30 days</option><option value="unconfirmed">Unconfirmed</option></select></label>
@@ -259,7 +259,7 @@
 	</div>
 	<aside class="admin-rail" aria-label="Service and activity">
 	<!-- System health -->
-	<StudioPanel id="admin-health" title="System Health" description="Current process snapshot">
+	<StudioPanel id="admin-health" title="System Health">
 		<div class="admin-health">
 			{#if data.health}
 				<div class="admin-health-facts">

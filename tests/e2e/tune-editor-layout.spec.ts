@@ -10,6 +10,10 @@ for (const width of [1280, 375, 320]) {
   await page.goto('/tunes/editor');
   await expect(page.locator('.abcjs-container svg').first()).toBeVisible();
   const entry=page.getByRole('region', {name:'Note entry'});
+  await expect(page.locator('.td-score-top')).toContainText('Select a note to edit it or a bar to enter notes.');
+  await expect(page.getByText(/Section A · Bar 1, Beat 1/)).toHaveCount(1);
+  await expect(entry.getByTestId('entry-hint')).toBeEmpty();
+  await expect(entry.getByRole('heading',{name:'Note entry',exact:true})).toBeAttached();
   if (width <= 800) await entry.getByRole('button', {name:'Open note entry'}).click();
   await expect(entry.getByRole('button',{name:'C',exact:true})).toHaveCount(1);
   for (const name of ['Whole Note','Half Note','Quarter Note','Eighth Note','Sixteenth Note']) await expect(entry.getByRole('button',{name})).toBeVisible();
@@ -32,7 +36,9 @@ test('non-4/4 preserves chord editing and section setup without melody entry', a
  await seedTunes(page,[{id:'e2e-waltz',title:'Test Waltz',key:'C',timeSignature:[3,4],tags:[],sections:[{label:'A',bars:8,notes:[],harmony:[]}],source:'user'}]);
  await page.goto('/tunes/editor?edit=e2e-waltz');
  await expect(page.getByRole('textbox',{name:'Tune title'})).toHaveValue('Test Waltz');
- await expect(page.getByRole('region',{name:'Note entry'})).toContainText('melody entry supports 4/4 only');
+ await expect(page.locator('.td-score-top')).toContainText('Melody entry requires 4/4. You can still edit chords and sections.');
+ await expect(page.getByText(/Select a note to edit it/)).toHaveCount(0);
+ await expect(page.getByTestId('entry-hint')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'C',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Update tune',exact:true})).toBeVisible();
  await page.getByRole('button', {name:'Edit form'}).click();
@@ -96,7 +102,7 @@ test('a dense 32-bar score keeps four bars per line and its entry controls in re
  expect(systems).toEqual(Array(8).fill(4));
  const rail = page.getByTestId('entry-rail');
  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'D 8 bars' }).click();
- await expect(rail).toContainText('Section D · Bar 1, Beat 1');
+ await expect(page.locator('.td-status')).toContainText('Section D · Bar 1, Beat 1');
  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
  for (const name of ['Quarter Note', 'C', 'Delete selected or last note']) {
   const box = await rail.getByRole('button', { name, exact: true }).boundingBox();
@@ -112,8 +118,13 @@ test('a dense 32-bar score keeps four bars per line and its entry controls in re
 test('settings and form dialogs suspend musical keyboard shortcuts', async ({ page }) => {
  await page.goto('/tunes/editor');
  await expect(page.locator('.abcjs-container svg').first()).toBeVisible();
+ await page.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+ await expect(page.getByRole('dialog', {name:'Keyboard shortcuts',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
  for (const opener of ['Tune settings', 'Edit form']) {
   await page.getByRole('button', { name: opener, exact: opener === 'Tune settings' }).click();
+  const title = opener === 'Tune settings' ? opener : 'Form & sections';
+  await expect(page.getByRole('dialog',{name:title,exact:true}).getByRole('heading',{name:title,exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).focus();
   await page.keyboard.press('c');
   await page.keyboard.press('Escape');

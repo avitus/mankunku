@@ -26,9 +26,12 @@ test('shows a real score beside factual band insights with a release and compact
  await expect(page.getByTestId('listening-release-focus')).toContainText('Bossa pickup and answer');
  await expect(page.getByTestId('musicality-engine-revision')).toHaveText(/^[a-f0-9]{8}$/);
  await expect(page.getByTestId('listening-score').locator('svg').first()).toBeVisible();
- await expect(page.getByTestId('musician-piano')).toContainText('Waiting for the first bar');
+ await expect(page.getByTestId('musician-piano')).toHaveText('▥Piano');
+ await expect(page.getByRole('heading', {name:'Listening guides'})).toBeVisible();
+ await expect(page.getByTestId('listening-release-focus').getByTestId('listening-three-over-four')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Mark this bar'})).toHaveCount(1);
  await expect(page.getByText('Three players.',{exact:false})).toHaveCount(0);
- await expect(page.getByText('The shared intention',{exact:true})).toBeVisible();
+ await expect(page.getByText('Rhythm section',{exact:true})).toBeVisible();
  await expect(page.getByTestId('listening-ending').locator('option')).toHaveText(['Keep groove to the end','Hold & release']);
  await expect(page.getByTestId('listening-arc')).toBeVisible();
  await expect(page.getByTestId('listening-arc-description')).toContainText('Nominal planned energy:');
@@ -41,7 +44,7 @@ test('shows a real score beside factual band insights with a release and compact
  const panel=await page.locator('.score-panel').boundingBox();
  expect(Math.abs(intention!.y-panel!.y)).toBeLessThan(2);
  const score=await page.getByTestId('listening-score').boundingBox();
- const insights=await page.getByRole('region',{name:'The shared intention',exact:true}).boundingBox();
+ const insights=await page.getByRole('region',{name:'Rhythm section',exact:true}).boundingBox();
  expect(score!.x+score!.width).toBeLessThan(insights!.x);
  const mixer = page.getByTestId('listening-mixer');
  const narrative = page.locator('.musicians');
@@ -88,12 +91,12 @@ test('pins actual sounding decisions, saves release-labelled feedback and preser
  await page.goBack();
  await page.getByTestId('listening-follow').click();
  await expect.poll(async()=>Number(await page.getByTestId('musician-piano').getAttribute('data-bar-index'))).toBeGreaterThan(Number(pinned));
- await page.getByRole('button',{name:'Mark moment',exact:true}).click();
+ await page.getByRole('button',{name:'Mark this bar',exact:true}).click();
  await page.getByLabel('Note for marked moment 1',{exact:true}).fill('The piano leaves useful space.');
  await page.getByTestId('listening-stop').click();
  await page.getByLabel('Your verdict',{exact:true}).selectOption('promising');
  await page.getByTestId('listening-save-feedback').click();
- await expect(page.getByRole('status').filter({hasText:'Feedback saved'})).toBeVisible();
+ await expect(page.getByRole('status').filter({hasText:'Feedback saved.'})).toBeVisible();
  const downloaded=page.waitForEvent('download');
  await page.getByTestId('listening-export').click();
  const evidence=JSON.parse(await readFile((await(await downloaded).path())!,'utf8'));
@@ -120,7 +123,7 @@ test('keeps the current curated catalog within the unchanged full-tune listening
  await page.goto('/musicality?view=studio');
  const picker = page.getByTestId('listening-tune');
  await expect(picker.locator('optgroup[label="Built-in"] option')).toHaveText(['Mankunku Blues', 'Rhythm Changes']);
- await expect(picker.locator('optgroup[label="Test scenarios"] option')).toHaveText(LISTENING_SCENARIOS.map(entry => entry.tune.title));
+ await expect(picker.locator('optgroup[label="Listening examples"] option')).toHaveText(LISTENING_SCENARIOS.map(entry => entry.tune.title));
  await picker.selectOption('ls-rhythm-changes');
  await expect(page.locator('.transport')).toContainText('128 bars');
  for (const solos of ['3', '4']) {

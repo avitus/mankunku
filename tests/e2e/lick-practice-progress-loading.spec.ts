@@ -66,7 +66,7 @@ for (const entry of ['daily', 'detail'] as const) {
 			release();
 		}
 		const start = page.getByRole('button', {
-			name: entry === 'daily' ? 'Start Daily Practice' : 'Practice', exact: true
+			name: entry === 'daily' ? 'Start Daily Practice' : 'Practice this lick', exact: true
 		});
 		await expect(start).toBeEnabled();
 		await start.click();

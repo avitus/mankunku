@@ -1,3 +1,5 @@
+import { encodeWavMono16 } from '../../../src/lib/audio/wav';
+
 /**
  * Full lick-practice session flow.
  *
@@ -10,17 +12,16 @@
  * reaching it proves the whole round loop (playback → recording → scoring →
  * advance → report) actually ran.
  *
- * The mic is the mocked stream from fixtures/audio.ts. What the pitch
- * detector hears is irrelevant to the flow: the scoring pipeline records a
- * result for every closed window (silence scores 0), so the report
- * deterministically shows one attempted key. Assertions therefore pin
- * structure (attempt counts, BPM readouts, percentage chips), never the
- * score's value.
+ * Daily report and focus drill use a silent stream to score a deliberate
+ * miss. The default mock plays a continuous tone, which can trigger a
+ * microphone speed warning before scoring. The silent WAV still runs
+ * through the real capture, speed check and scoring window.
  *
  * The specs that share it: lick-practice-session (setup and failures),
  * -daily-report, -focus-drill, -deep and -lead-sheet. They were one file
  * until 2026-10-20, whose 11 minutes of JUnit time ran on a single CI node.
  */
+export const SILENT_PRACTICE_MIC = encodeWavMono16(new Float32Array(4410), 44100);
 
 /**
  * Stored per-key progress pinning the session tempo at 180 BPM. These tests

@@ -85,7 +85,11 @@ it('/diagnostics spells a take by the scale saved with it before it asks the ses
 	expect(page).toContain('recordingScaleType(md, progress.sessions.find(');
 	expect(page).not.toMatch(/progress\.sessions\.find\([^)]*\)\)?\?\.scaleType/);
 	const earTraining = readFileSync('src/routes/ear-training/+page.svelte', 'utf8');
-	expect(earTraining).toMatch(/source: 'ear-training',[\s\S]{0,400}scaleType: activeTonality\.scaleType/);
+	// The take keeps its original scale even if the tonality changes during the microphone check.
+	const wait = earTraining.indexOf('await drained');
+	expect(wait).toBeGreaterThan(0);
+	expect(earTraining.slice(0, wait)).toContain('const scaleType = activeTonality.scaleType;');
+	expect(earTraining.slice(wait)).toMatch(/metadata:\s*\{[^}]*source: 'ear-training',[^}]*\bscaleType\s*,/);
 });
 
 it('/diagnostics names no pitch, key or chord except through the written take', () => {

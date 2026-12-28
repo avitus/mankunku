@@ -5,9 +5,9 @@ import { createGuideMonitor } from '../../src/lib/musicality/guide-monitor';
 test('keeps the score and controls near the top until guide notes are requested', async ({ page }) => {
  await seedOnboardedAnonymous(page);
  await page.goto('/musicality');
- await page.getByRole('button', {name:'Load latest guide'}).click();
+ await page.getByRole('button', {name:'Piano replies to the sax'}).click();
  const guide = page.getByRole('region', {name:'Soloist-following guide'});
- const toggle = guide.getByText('Guide notes', {exact:true});
+ const toggle = guide.getByText('Guide details', {exact:true});
  const instructions = guide.getByTestId('keys-answer-live');
  await expect(toggle).toBeVisible();
  await expect(instructions).toBeHidden();
@@ -31,7 +31,7 @@ test('the live mix follows the three solo guides and resets when a different gui
  await page.goto('/musicality');
  const monitor = page.getByRole('group', { name: 'Solo chorus mix' });
  await expect(monitor).toHaveCount(0);
- await page.getByRole('button', { name: 'Load latest guide' }).click();
+ await page.getByRole('button', { name: 'Piano replies to the sax' }).click();
  await expect(page.locator('text[data-marker-id="listening-cue-75"]')).toHaveText('Hear the trio');
  for (const name of ['Band only', 'Sax only', 'Full mix']) {
   await monitor.getByRole('button', { name }).click();
@@ -46,9 +46,9 @@ test('the live mix follows the three solo guides and resets when a different gui
  await expect(page.locator('text[data-marker-id="listening-cue-48"]')).toHaveText('Drum fill');
  await expect(monitor.locator('[aria-pressed="true"]')).toHaveText('Full mix');
  await page.goto('/musicality?view=studio');
- await page.getByRole('button', { name: /Load piano-answer guide/ }).click();
+ await page.getByRole('button', { name: /Fly Me to the Moon · Piano replies to the sax/ }).click();
  await expect(monitor).toBeVisible();
- await page.getByRole('button', { name: /Load section fills guide/ }).click();
+ await page.getByRole('button', { name: /Section fills across four tunes/ }).click();
  await expect(monitor).toHaveCount(0);
 });
 

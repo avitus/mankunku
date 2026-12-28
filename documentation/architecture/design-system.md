@@ -212,12 +212,15 @@ group. Keep ignored pitches and timestamps available on expansion.
 
 `TunePracticeReport.svelte` applies the Studio Desk palette to the existing
 chorus-comparison layout. Its source design is MagicPath component
-`472917335972401152`, revision `485876654464442368`.
+`472917335972401152`, revision `488369961295814656`.
 
 Group two bars per system below 550 px of report width and four otherwise.
 Only completed openings contribute to the denominator. Show No take when
 none completed, distinguish unavailable suggestions from an unplayed spot,
-and disable Needs work when there are no eligible spots.
+and disable Needs work when there are no eligible spots. Needs work only
+filters the report. Selecting a spot opens its comparison. Show the footer
+retry button only while the player has at least one spot in the practice
+queue. **Practice this spot** adds it and **Added to practice** removes it.
 
 Each scored insertion uses `accuracyTierInfo()` on the original 0–1 result,
 before rounding its displayed percentage. Gold, silver and bronze reuse
@@ -457,24 +460,38 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 
 | Page | Component | Approved revision |
 |---|---|---|
-| Mankunku · Design System | `460231915702722560` | `488162167808475136` |
+| Mankunku · Design System | `460231915702722560` | `488194237167448064` |
 | First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
-| Admin · Recent session review | `477252100817035264` | `488163387738558464` |
-| Home · Studio Desk | `460227723458142208` | `488163008313442304` |
-| Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
+| Admin · Recent session review | `477252100817035264` | `488378977170370560` |
+| Home · Studio Desk | `460227723458142208` | `488379123933261824` |
+| Settings · Studio Desk | `459540987434397696` | `488378717706522624` |
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
-| Licks · Studio Library | `460234239577821184` | `488193232455479296` |
-| Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
-| Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
-| Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
+| Licks · Studio Library | `460234239577821184` | `488379260722089984` |
+| Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
+| Ear Training · Studio Console | `459411700509200384` | `488379252497063936` |
+| Lick Practice · Session setup | `488168009563774976` | `488379134465155072` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
-| Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
+| Sign in · Studio Desk | `459519014817902592` | `488378724790710272` |
 | Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
-| Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
-| Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
+| Record a lick | `459518013591404544` | `488358993568337920` |
+| Lick detail | `461192586053427200` | `488352359211220992` |
+| Community Licks | `461167035594973184` | `488352344510177280` |
+| Lick browser | `488352382242131968` | `488353048155013120` |
+| Lick Editor · Studio Desk | `459517965835059200` | `488358985112625152` |
+| Landing · Studio Desk | `460241787924140032` | `488379369929187328` |
+| MuseScore Import · Studio Desk | `461303177715806208` | `488379363348328448` |
+| Mankunku · Password Reset | `468793220650897408` | `488378732038459392` |
+| Mankunku · Docs | `459518917551996928` | `488383638623371264` |
+| Mankunku · Getting Started | `459518965987827712` | `488383645250359296` |
+| Musicality · Listening desk | `466643117894959104` | `488378959218741248` |
+| Diagnostics | `488379901217476608` | `488379901217476609` |
+| Backing lab | `488379894032646144` | `488379894032646145` |
+| Admin · Operations Desk | `461211093453402112` | `488378968995663872` |
+| Page error | `488379911833264128` | `488379911833264129` |
+| Musicality · Soloist guides | `488382620212797440` | `488382620212797441` |
 
-Studio Standard 1.13 defines Fraunces 500 title sizes for pages (36–48 px),
+Studio Standard 1.14 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
 Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
 and Edwin chord symbols. The dark navigation uses warm ivory for the two
@@ -503,7 +520,7 @@ its tonality section uses the ear-training accent.
 
 Home/landing, Sign in, Settings, Ear Training, Progress, Scales, Lick Practice setup,
 the running Lick Practice session (`/lick-practice/session`), Licks, Add Licks (`/licks/add`), the Lick Editor
-(`/licks/editor`), Community Licks (`/licks/community`) and Tunes opt into
+(`/licks/editor`), Community Licks (`/licks/community`), Lick browser (`/lickbrowser`) and Tunes opt into
 the layout's 1440px Studio Desk container. Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) also use the
 shared editor shell. PDF Import (`/tunes/import/pdf`) uses the 1440px Studio Desk
 container and `PdfImportDesk`. Add Tunes and the iReal Pro, Band-in-a-Box and
@@ -523,6 +540,16 @@ multiples of five occupy three times as much drag distance as other tempos.
 Every whole BPM from 40 to 240 is reachable. Hold Shift while dragging for
 evenly spaced fine adjustments, or use the arrow keys for one BPM at a time.
 Settings keeps its 60–200 BPM range in five-BPM steps.
+
+The Settings link opens **The control room**. Use a single title and keep
+instructions beside the controls they explain. Show the written range with
+the same pitch spelling and upper limit as the Highest dial. In Ear Training,
+focus or tap a locked key or scale to inspect the requirements. Keep the current
+selection until the player chooses an available option.
+
+Use **Practice tour** for Ear Training and Lick Practice. Keep Docs separate.
+In **Settings → Help & data → Guided tours**, offer **Replay** after completion
+and **Start tour** for an unseen or dismissed tour.
 
 Settings groups the tempo and swing controls above the Metronome and Backing band rows. Level
 and power controls align across both rows. Speaker bleed reduction and its explicit
@@ -666,10 +693,30 @@ use musical glyphs visually while each formula retains its original accessible
 label. It shares the ear-training domain and the existing dark/light tokens.
 
 
+### Supporting views
+
+On MuseScore import, place the drop instruction, file picker and supported
+extensions together. Keep the transposition result with the imported tunes
+and the staff and source pitch reminder beside the score preview.
+
+On Musicality, keep a single listening cue above the score. Put comparisons
+and bar lists under **Guide details**. Group each example by tune and listening
+task. Show the phrase aim and eight-bar position once above the parts. Use
+captions for audible events and show scheduled notes in each disclosure.
+Version and revision belong in the detailed studio. The compact canvas uses
+the ride example in its embedded release. The soloist frame covers the newer
+guide, drum trial and comparison states.
+
+Diagnostics states the retention limit and the capture duration beside the
+speaker controls. In Backing lab, use instrument names on the faders and
+confirm a clipboard write only after it succeeds. Keep the error page at the
+requested URL. Show a specific reason when available, followed by recovery
+actions. A missing page has its own message.
+
 ### Sign in
 
 `/auth` uses one compact neutral Studio Desk panel, inset credential fields and a
-password visibility toggle. Sign-in and registration share the same form, with
+password visibility toggle. Use one heading per state and persistent field labels. Announce “Password updated” once after a successful reset. Sign-in and registration share the same form, with
 inline confirmation and error states and the existing resend action. The route
 keeps SvelteKit form actions, progressive enhancement, autocomplete, registration
 validation and non-enumerating confirmation copy. Both themes use shared tokens;
@@ -746,10 +793,22 @@ use the shared dark/light tokens. The global navigation remains the app's own.
 The existing step-entry store owns pitches, rests, ties, duration choices,
 key/mode conversion, the 1–4 bar range and written/concert transposition. Entry
 still appends A–G/0; selection targets pitch/spelling changes and deletion.
-Saving, duplicate-to-Steal handling, attribution suggestions, community privacy,
+Saving, opening an existing match, attribution suggestions, community privacy,
 practice membership and edit identity retain the existing persistence paths.
 Prototype example data, draft storage and unsupported tags/progression fields
 are not shipped.
+
+Keep the Draft or Editing badge with the lick name. Show the selected note or
+range once with its starting bar and beat. The full-phrase message can suggest
+adding a bar only below the four-bar limit. Put the keyboard commands in
+**Keyboard shortcuts** and keep the A–G and rest hint beside the pads.
+
+The editor and recorder share **Lick name**, the optional **Suggested names**
+list and the Community Licks disclosure. Before six pitched notes the lookup
+is idle. Report an empty result only after the current search completes.
+Keep failures distinct and allow a custom name in every state. For a new
+lick, announce the save in a visually hidden status and show **Saved** on the
+button. For a duplicate, open the existing lick or add it to the practice set.
 
 Undo/redo snapshots phrase content and setup, excluding selection, playback and
 the saved lick's identity. History is bounded to 50 edits and resets on saves
@@ -784,7 +843,13 @@ and page shell. The global navigation and the editor/recorder behavior are uncha
 
 ### Community Licks listening desk
 
-`/licks/community` shares the My Licks `StudioPage` and `StudioPanel`.
+Community Licks opens with filters or sign-in. Show one loading status and
+distinguish an empty library from a search with no matches. Keep Short and
+Long on progression badges in the list, preview and detail. The selected
+lick pairs its name and author with the favorite control. Use “Add to My
+Licks” and “Remove from My Licks” for community membership.
+
+`/licks/community` uses `StudioPage` with a labelled `.studio-panel` section.
 Its compact index selects one phrase for a stable, dark reading desk rather than
 expanding cards. Each 76px row shows a title, author and subtly tinted harmonic
 category. `CommunityProgression` uses the shared progression palette; community
@@ -804,11 +869,16 @@ current audition; the details link preserves access to the existing lick route.
 ### Community Tunes
 
 `/tunes/community` extends the My Tunes Studio Library shell with a compact,
-paginated index and one stable changes preview. Reuse `StudioPage`, `StudioPanel`,
+paginated index and one stable changes preview. Use `StudioPage`, a labelled section,
 the shared surface tokens and the native `ChordSymbolText` formatter. Complex
 alterations use its stacked chart variant. The preview shows at most eight bars
 in notation order, respects the declared meter and split-bar changes, and uses
 written pitch. Full melody engraving remains in the existing tune detail page.
+
+Open the collection with search and filters or the sign-in action. Keep the
+result count on mobile. On failure, show one alert with Try again. Place
+the favorite control beside the selected title. The book action reflects
+membership. Keep the return link in the footer.
 
 Harmony role tints follow the same restrained tonic, subdominant and dominant
 colors as Tune Detail. Selection uses a brass edge; favorites and book membership
@@ -821,8 +891,29 @@ uses the shared Studio surface tokens.
 Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) share the Lick
 Editor Studio Desk shell, inset score and grouped transport/accompaniment.
 Tune setup sits above the score (MagicPath component `475448551728615424`,
-revision `485875090001629184`). Tune Editor uses component
-`459518430719139840`, revision `485872979637583872`.
+revision `488371002645024768`). Tune Editor uses component
+`459518430719139840`, revision `488375378348490752`.
+
+Tune editor shows a single entry instruction above the score. For unsupported
+meters, replace it with the 4/4 requirement and the available chord and section
+actions. Show section, bar and beat once below the score. Reserve Note entry
+for the controls, active Insert badge, selection help and errors. Use the
+visible title to name each dialog.
+
+Show the title and a known composer on the tune desk. Keep contributor
+credit in the library. In Tune settings, keep the written key and instrument.
+The harmony guide opens directly on the key center explanation. The backing
+style reports Saved for an explicit choice, From chart marking for a recognized
+marking and Default otherwise. Only shared charts need a note about ownership.
+
+In practice setup, use the effective Head setting for the solo entry cue.
+Place the match count or a single explanation below the chart. Offer a slower
+tempo only for licks ready in the current key. Show the rotation note once
+with multi-chorus lick names. Show the inventory only when it contains licks.
+In Freestyle, replace the inventory with one instruction and reserve a single
+line during play for the name and match percentage. Recognition must leave
+the chart in place (MagicPath component `475134443154182144`, revision
+`488369953867698176`).
 
 Ordinary playback and Lick Practice share `TunePlaybackCue`. The sounding
 bar determines the cue. Keep Count-in through a pickup's silent prefix,
@@ -897,7 +988,7 @@ or its MagicPath skill does not update every existing page.
 ### Tune key-center rails
 
 The tune detail reference is MagicPath component `459518519676121088`, revision
-`472893533464973312`. Use the shared harmonic analysis and native Svelte notation;
+`488369885978701824`. Use the shared harmonic analysis and native Svelte notation;
 the prototype's illustrative score and playback data are not production inputs.
 
 - Show key centers as 2.5px muted rails below the staff. Color alone names a
@@ -986,16 +1077,29 @@ selection, difficulty or accuracy colors.
 
 | Pattern | Reference | Status |
 | --- | --- | --- |
-| Community Tunes | Component `459518619592830976` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
+| Community Tunes | `459518619592830976` / `488375385088737280` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
 | Community Listening Desk | Component `461167035594973184` | Native Svelte; compact index, stable full score, no white cards, expansion, key or length labels/filters |
-| Lick Editor | `459517965835059200` / `460811927849934848` | Native Svelte; shared score/input/inspector hierarchy |
-| Tune Detail + Editor | `459518519676121088` / `461185056698941440` | Native Svelte; extends Lick Editor with tune operations |
+| Lick Editor | `459517965835059200` / `488358985112625152` | Native Svelte; shared score/input/inspector hierarchy |
+| Tune Editor | `459518430719139840` / `488375378348490752` | Score with a single position readout and responsive note entry controls |
+| Tune Detail | `459518519676121088` / `488369885978701824` | Native Svelte; extends Lick Editor with tune operations |
 | Add Licks | `459517917629935616` / `460936884772802560` | Native Svelte; Editor first, Record Experimental |
-| Add Tunes | `461306005251313664` / `461313167444815872` | Native Svelte; Editor and MuseScore primary, most reliable import label, three compact alternatives |
-| App imports | iReal `461305194613989376`, BIAB `461305580301221888`, MuseScore `461305586596864000` | Native Svelte; shared import workspace and source inspector, explicit read, compact results |
-| PDF Import | `459518569684811776` / `461190228670046208` | Native Svelte; explicit preparation, chart inspector, real cancellable recognition and editor review |
+| Add Tunes | `461306005251313664` / `488369879456563200` | Editor and MuseScore with aligned actions and visible file types, then three compact alternatives. End after the fifth choice. |
+| iReal Pro | `461303166743515136` / `488375473798254592` | Label the link field and show Share → Copy once. |
+| Band-in-a-Box | `461303172141572096` / `488375481528360960` | Show the drop target, supported files and format help. |
+| MuseScore | `461303177715806208` / `488375488759345152` | Keep the score guide and part details with the shared import controls. |
+| PDF Import | `459518569684811776` / `488375397092823040` | Native Svelte; explicit preparation, chart inspector, real cancellable recognition and editor review |
 
-PDF Import reuses the editing workspace language: file input/source preview,
+Keep the progress steps at the top. Put source pitch directly under Setup.
+Show the filename and replacement control for a staged file. Use one live
+reading status and keep Cancel available. Lead results with the tune count
+and filename when available, or one file or link error with import notes
+and Start over. Keep actions alongside each tune.
+
+The PDF drop target uses a document icon with a PDF mark and a 10 MB limit.
+Keep the save safeguard and uncertain-bar guidance beside Prepare draft.
+Show the comparison reminder once when the original is available for review.
+
+PDF Import uses a file picker and drop target,
 source-pitch and meter setup, optional OMR disclosure, cancellable recognition,
 then source-aware review in the editor. Distinguish empty, selected, loading,
 cancelled, error and review states. Uncertain notes remain visibly uncertain;
@@ -1038,16 +1142,25 @@ prototype-only changes and native migration gaps instead of treating a visual
 reference as proof of implementation or deployment.
 
 
+### Lick browser
+
+The Lick browser filters automatically by progression and artist. Show the
+instrument once beside the filters. Place each WJD reference beside its bar,
+beat and tempo. For a saved excerpt show “In My Licks” and a direct link to
+the copy. Preserve the account sync check before adding another copy.
+
 ### Individual lick detail · Studio Desk
 
 `/licks/[id]` uses MagicPath component `461192586053427200`, revision
-`488191653341970432`. The native Svelte page shares `StudioPage`, `StudioPanel`,
+`488352359211220992`. The native Svelte page shares `StudioPage`, `StudioPanel`,
 `CommunityProgression` and the existing notation renderer. Its score is primary,
 with a written-key selector and Listen transport directly beside it. Practice
 membership and fit-gated progression tags occupy the right inspector; details,
 category editing and descriptive tags live in a disclosure. Personal progress
 and reset sit below the score. Ownership restrictions and delete/reset
-confirmation remain explicit, with cancellation.
+confirmation remain explicit, with cancellation. Only saved community copies
+have a removal action. Give unavailable progression buttons visible reasons
+and accessible descriptions. Keep an incompatible saved tag removable.
 
 The complete phrase uses four measures per system with reserved score space;
 dense music scrolls within the well on phones. The inspector stacks below
@@ -1068,7 +1181,8 @@ name retained in the tooltip and chart's accessible description. Progress
 samples and expertise thresholds are unchanged. Shared trick charts without a
 known lick entry key retain their existing count-based markers.
 
-Lick progress graphs separate the tempo plot from the practice-stage guide.
+Show the first result with the two-result chart threshold. State the twelve-key
+requirement once above the tempo stages. Keep the tempo plot separate from the guide.
 Do not float stage names inside plot regions: New measures key coverage, while
 Learning, Proficient and Expert require all twelve keys and follow tempo. Show
 explicit requirements in a fixed ordered guide beneath the chart, mark the
@@ -1087,7 +1201,7 @@ confirmations, pending actions, unavailable/partial data notices and current
 server actions intact. Never substitute sample values for live account data.
 The MagicPath reference uses explicitly fictional accounts and system data:
 Admin · Operations Desk, component `461211093453402112`, revision
-`488163015414390784`. The rail stacks below the user list at 900px.
+`488378968995663872`. The rail stacks below the user list at 900px.
 User rows use compact vertical spacing and inline label/value pairs, wrapping
 on narrow screens while retaining every account fact and inspection control.
 The Show dropdown includes **Active Users (past two weeks)**, using the newest
@@ -1100,9 +1214,10 @@ name, preserving unknown saved IDs and showing **Not selected** when absent. The
 ### Record a lick
 
 `/licks/record` follows the Studio Desk editor and import family (approved
-MagicPath revision `485876677856075776`). A large four-beat panel shows both
-complete count-in bars: “Find the pulse”, then “Get ready to play”. Orange
-means count-in; brass “Play now” marks the bar-three entrance. Text and active
+MagicPath revision `488358993568337920`). Use “Studio Session” above the title.
+Show the entrance and stopping conditions before the count-in. The four-beat
+panel shows the count-in bar and cues the next downbeat in bar two. Orange
+marks the count-in and brass “Play now” marks the entrance. Text and active
 beat borders carry the meaning independently of color. The cue reads the
 current audio time, without the scheduler's look-ahead, and shares the existing
 eight-beat count-in constant with transcription. Never replace the native
@@ -1115,11 +1230,11 @@ Review keeps live notation, playback and direct saving; “Review in editor”
 hands an unsaved take of up to four bars to the existing editor, preserving
 concert pitch and recording provenance. Longer takes retain direct saving.
 
-### Documentation · Liner Notes
+### Documentation
 
 `/docs` and every published guide use the shared Studio Desk slate surfaces,
 Fraunces headings, brass accents and compact divided rows. The index has one
-paired “Start here” panel and a topic directory. A searchable guidebook stays
+paired “Start here” panel and a topic directory. A searchable list of guide titles and descriptions stays
 visible on desktop; on phones “Browse guides” reveals it and closes after
 navigation. The same shell covers every guide in `DOC_TREE`.
 
@@ -1132,14 +1247,12 @@ and existing sanitized Markdown renderer; unlisted slugs remain 404s.
 “Ask AI” opens a native modal drawer with contained keyboard focus, Escape
 dismissal and focus returned to the trigger. Keep conversations mounted across
 docs navigation and send the current guide slug to the existing streaming API.
-Unavailable service guidance must leave the guidebook fully usable. Both native
+Label the field “Your question”. When the assistant is unavailable, show the service status and a link to **All guides** in place of examples. Both native
 themes share the same hierarchy and controls.
 
-MagicPath references: index `459518917551996928`, revision
-`461350580233842688`; shared reader `459518965987827712`, revision
-`461350588391759872`. Both previews contain all thirteen guides. The native
-implementation uses `DocsSidebar`, `DocContents` and `docs-desk.css` with the
-existing `ChatInterface`; simulated prototype assistance is not shipped.
+The two Docs previews demonstrate the index and article layouts. The app
+uses `DOC_TREE` for the complete guide list. Each article ends with guide
+navigation. The last guide links to **All guides**.
 
 
 ### Tricks and device detail · Studio Desk
@@ -1148,21 +1261,28 @@ existing `ChatInterface`; simulated prototype assistance is not shipped.
 `StudioPanel` shell, inset music well, brass section labels and orange Lick
 Practice controls. The catalog uses two parallel device panels with abstract
 pitch contours, a concise musical purpose and actual unlocked-variant counts.
-Contours are navigation illustrations, never substitutes for engraved notation.
+Keep **Melodic devices** above the catalog title only. Align both sketches,
+captions and actions even when the definitions wrap to different line counts.
 
 Detail pages place the musical workspace first and a compact **Your practice**
 summary alongside it. Below 1100px, the summary moves between the workspace and
 mastery path so the practice action stays close to the selected phrase. The
-summary distinguishes ready, locked-preview and exploration states; a locked or
-uncatalogued enclosure remains explorable without granting practice credit.
+enclosure canvas shows the current status once. The sidebar names the step and
+any prerequisites, or asks the player to choose a step for an exploratory phrase.
+Both detail pages use **Set up in Lick Practice**. Only unlocked variants can
+start a drill from here.
 
 - `TrickPairSelector` is shared with Lick Practice setup: four columns on desktop,
   two on narrow screens, full family labels, disabled locked choices and the
-  existing accessible radio-keyboard behavior.
+  existing accessible radio-keyboard behavior. **Locked pairs** lists the required
+  family and pass count without requiring a pointer. Use the pair symbols in the
+  sidebar. The preview describes how to play the pair over the chord.
 - `EnclosurePhraseCanvas` remains the same live editor in detail and setup. Its
   Studio Desk well and approach-count controls share tokens; note targets, beat
   alignment, progression choices and popup focus behavior retain their existing
-  implementation. The real branching mastery map remains intact.
+  implementation. One visible label names both the popover and its selector.
+  State the three-pass rule above the map and keep the two-branch requirement
+  at the merge.
 - Triad examples use `NotationDisplay` with `frameless` chrome inside the inset
   well. Keep ABC engraving, beaming and written-pitch conversion. The compact
   preview-key select affects only the example. `createTrickAudition` handles Hear,
@@ -1170,10 +1290,13 @@ uncatalogued enclosure remains explorable without granting practice credit.
 - Progress uses the existing `LickProgressChart` and real per-variant history.
   An empty history has a short explanation, never synthetic points or passes.
 
-Canvas references: catalog `459518182248550400`, triad detail
-`459518232861229056`, enclosure detail `461351673714057216`. The native Svelte
-components are the functional source of truth for unlocks, persistence, audio
-and drill handoff.
+| MagicPath design | Component | Revision |
+| --- | --- | --- |
+| Tricks | `459518182248550400` | `488366914465304576` |
+| Triad Pairs | `459518232861229056` | `488366891304357888` |
+| Enclosures | `461351673714057216` | `488366920622555136` |
+
+The native Svelte components own unlocks, persistence, audio and drill handoff.
 
 
 ### Tunes · Compact Desk
@@ -1181,9 +1304,10 @@ and drill handoff.
 `/tunes` uses the refined Compact Desk layout approved on 2026-11-17, translated
 into native Svelte 5 runes and the existing neutral Studio Desk tokens. A single
 48px Fraunces title shares its row with search. The 240px right rail owns collection,
-view, page-size, add/community/import and help controls. Below 900px, Browse reveals
-the rail above the list; it is collapsed by default. No repeated introductory panel
-or top pagination precedes the music. Bottom pagination appears only when needed;
+view, page-size, add/community/import and help controls. At 900px or less, the Browse
+toggle replaces the rail heading and reveals the controls above the list. The
+panel keeps its accessible name. Keep the collection one grid gap beneath the
+search row even when the rail is taller. Bottom pagination appears only when needed, and
 changing pages returns scroll and keyboard focus to the result heading before the
 list changes height.
 
@@ -1191,8 +1315,9 @@ list changes height.
 Composer, contributor attribution and origin badges remain; catalog key, meter,
 length and instrument readouts are removed. Chart and playback settings are unchanged.
 The two latest available tunes in the selected collection occupy Recent, with no
-repetition in the alphabetical paginated remainder. Search includes Recent and shows
-all matches together. History uses canonical tune IDs in the existing per-user local
+repetition in the alphabetical paginated remainder. Label Recent **Last opened or played**.
+Omit **More tunes** when Recent covers the collection. Search includes Recent
+and shows all matches together. History uses canonical tune IDs in the existing per-user local
 storage namespace (`recent-tunes`, bounded to 50 IDs); detail/practice visits and new
 playback starts record activity. Unknown/deleted IDs are skipped. History is local to
 this browser, starts with actual activity, and is not synthesized from creation dates.

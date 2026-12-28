@@ -19,7 +19,7 @@ test.describe('community — authed browse', () => {
 	test('renders the search + filter UI when authed', async ({ signedInPage }) => {
 		await signedInPage.goto('/licks/community');
 
-		await expect(signedInPage.getByRole('searchbox', { name: 'Search licks' })).toBeVisible();
+		await expect(signedInPage.getByRole('searchbox', { name: 'Search by name or tag' })).toBeVisible();
 		await expect(signedInPage.getByRole('combobox', { name: 'Sort licks' })).toHaveValue('popular');
 		await expect(signedInPage.getByRole('combobox', { name: 'Progression or style' })).toBeVisible();
 		await expect(signedInPage.getByRole('link', { name: /sign in/i })).toHaveCount(0);
@@ -27,7 +27,7 @@ test.describe('community — authed browse', () => {
 		// The stubbed empty cloud resolves to the library's empty state — not a
 		// spinner left running, not a blank list.
 		await expect(
-			signedInPage.getByText('The Community library is just getting started.')
+			signedInPage.getByText('No community licks yet.')
 		).toBeVisible();
 	});
 });

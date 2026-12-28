@@ -54,7 +54,7 @@
 	import { page } from '$app/state';
 	import { TOURS } from '$lib/tour/tours';
 	import { runTour } from '$lib/tour/driver-config';
-	import { hasSeen, resetTours } from '$lib/state/tour.svelte';
+	import { tourState, resetTours } from '$lib/state/tour.svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { passwordRecoveryRedirect } from '$lib/supabase/password-recovery';
 
@@ -390,13 +390,9 @@
 <svelte:head><title>Settings — Mankunku</title></svelte:head>
 
 <div class="settings-page">
-	<StudioPage title="Settings">
+	<StudioPage title="The control room">
 		<div class="settings-main-bank">
-			<StudioPanel
-				id="settings-instrument"
-				title="Your instrument"
-				description="Set the range. Make the room yours."
-			>
+			<StudioPanel id="settings-instrument" title="Your instrument">
 				<div class="settings-instrument-bank">
 					<p class="studio-label">Instrument / written pitch</p>
 					<SelectorPad
@@ -422,7 +418,7 @@
 						</div>
 					{/if}
 					<p class="studio-caption">
-						{instrument.name} · {instrument.key} transposition · Concert MIDI {instrument.concertRangeLow}–{instrument.concertRangeHigh}
+						{instrument.name} · {instrument.key} transposition · Written range · {midiToDisplayName(concertToWritten(instrument.concertRangeLow, instrument), false)}–{highestReadout}
 					</p>
 				</div>
 				<div class="settings-general-controls">
@@ -469,11 +465,7 @@
 					</div>
 				</div>
 			</StudioPanel>
-			<StudioPanel
-				id="settings-rhythm"
-				title="Rhythm & band"
-				description="Set the pace. Bring in the accompaniment."
-			>
+			<StudioPanel id="settings-rhythm" title="Rhythm & band">
 				<div class="timing-strip">
 					<div class="timing-control">
 						<div class="hardware">
@@ -490,13 +482,9 @@
 						</div>
 						<div>
 							<div class="control-title">
-								<h3>Starting pace</h3>
-								<TooltipHint
-									text="Starting tempo for new ear-training sessions, in BPM."
-									position="top"
-								/>
+								<h3>Default tempo</h3>
 							</div>
-							<p>Default for ear training, library playback and tune practice.</p>
+							<p>Applies to Ear Training, library playback and tune practice.</p>
 						</div>
 					</div>
 					<div class="timing-control">
@@ -644,11 +632,7 @@
 					<MicLevelCheck busy={calibrating} onStart={() => cancelCalibration()} />
 				</div>
 			</StudioPanel>
-			<StudioPanel
-				id="settings-key-centers"
-				title="Key center highlighting"
-				description="Choose how key centers appear when you play a tune."
-			>
+			<StudioPanel id="settings-key-centers" title="Key center highlighting in tunes">
 				<KeyCenterSettings
 					sheet={settings.leadSheetHighlight}
 					solo={settings.soloHighlight}
@@ -662,12 +646,7 @@
 					}}
 				/>
 			</StudioPanel>
-			<StudioPanel
-				id="settings-tonality"
-				title="Ear Training"
-				description="Your key and scale."
-				domain="ear-training"
-			>
+			<StudioPanel id="settings-tonality" title="Ear Training" domain="ear-training">
 				<div class="settings-tonality-readout studio-well">
 					<div>
 						<strong
@@ -686,6 +665,7 @@
 						<p class="studio-label">Key center</p>
 						<SelectorPad
 							ariaLabel="Key center"
+							showRequirements
 							size="sm"
 							columns={6}
 							value={activeTonality.key}
@@ -704,6 +684,7 @@
 						<p class="studio-label">Scale type</p>
 						<SelectorPad
 							ariaLabel="Scale type"
+							showRequirements
 							size="sm"
 							columns={4}
 							value={activeTonality.scaleType}
@@ -721,7 +702,7 @@
 				</div>
 				<p class="studio-caption">
 					{unlockedKeys.length} / {KEY_UNLOCK_ORDER.length} keys · {unlockedScaleTypes.length}
-					/ {SCALE_UNLOCK_ORDER.length} scales unlocked. More unlock as your ear develops.
+					/ {SCALE_UNLOCK_ORDER.length} scales unlocked.
 				</p>
 			</StudioPanel>
 			<StudioPanel id="settings-help" title="Help &amp; data">
@@ -738,10 +719,9 @@
 								<div class="utility-detail">
 									<div>
 										<strong>{tour.title}</strong>
-										<p>{hasSeen(tour.id) ? 'Completed' : 'Not yet taken'}</p>
 									</div>
 									<button type="button" class="utility-button" onclick={() => startTour(tour)}>
-										{hasSeen(tour.id) ? 'Replay' : 'Start tour'}
+										{tourState.completedTours.has(tour.id) ? 'Replay' : 'Start tour'}
 									</button>
 								</div>
 							{/each}
@@ -810,11 +790,7 @@
 				</div>
 			</StudioPanel>
 			{#if session && user}
-				<StudioPanel
-					id="settings-account"
-					title="Account"
-					description="Cloud sync and account management."
-				>
+				<StudioPanel id="settings-account" title="Account">
 					<div class="settings-account-content">
 						<!-- Email -->
 						<div class="flex items-center justify-between px-4 py-3">

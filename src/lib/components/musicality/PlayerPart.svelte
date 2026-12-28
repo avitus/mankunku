@@ -39,21 +39,17 @@
  });
  const overview = $derived.by(() => {
    if (part === 'bass') return style === 'ballad'
-     ? 'The two-feel gives the bar its shape. A hold, a pickup, or a short trip through the chord can change the notes inside it.'
-     : style === 'bossa-nova' ? 'The repeating bass rhythm anchors the bossa groove. Pitch and pickups can change as the harmony moves.'
+     ? 'A hold, a pickup, or a short trip through the chord can change the notes inside it.'
+     : style === 'bossa-nova' ? 'Pitch and pickups can change as the harmony moves.'
      : 'In two, the main accents fall on one and three. In four, quarter notes carry the line toward the next chord. A transition into the solo can start the walk early.';
-   if (part === 'piano') return 'The phrase plan sets a role and limits how often the piano can enter. Each chord attack has its own timing, voicing, and duration.';
-   return 'Timekeeping carries the beat. Short comments and fills can answer another player or set up an arrival while that beat continues.';
+   if (part === 'piano') return 'The phrase plan sets a role and limits how often the piano can enter.';
+   return 'Short comments and fills can answer another player or set up an arrival while that beat continues.';
  });
- const phraseAim = $derived(plan ? ({
-   support: 'Support the melody', leave_space: 'Leave room in the phrase', build: 'Build the phrase',
-   release: 'Ease back', answer: 'Make room for an answer', mark_form: 'Mark the change of section'
- })[plan.phraseIntent] : '');
  const basis = $derived.by(() => {
    if (!live) return '';
    if (part === 'bass' && walkingStyle && bassFeel) return ({
      head_support:'Two broad pulses leave room for the head.',
-     solo_walk:'Quarter notes carry the solo forward.',
+     solo_walk:'',
      transition_walk:'The walk begins before the solo arrives.',
      ending_release:'The line eases back into two for the ending.'
    })[bassFeel.reason];
@@ -84,14 +80,13 @@
 <article data-testid={'musician-' + part}>
  <header><span class={'dot '+part}></span><h2>{title}</h2><span class="feel">{heading}</span></header>
  {#if live && decision}
-   <h3>{decision.action}</h3>
-   <p>{decision.detail}</p>
+   {#if decision.action}<h3>{decision.action}</h3>{/if}
+   {#if decision.detail}<p>{decision.detail}</p>{/if}
  {:else}<p>{orientation}</p>{/if}
  <details>
    <summary>{live ? location + ' · scheduled events' : 'How the part works'}</summary>
    {#if live}
      {#if basis}<p>{basis}</p>{/if}
-     {#if phraseAim}<p>Phrase aim · {phraseAim}</p>{/if}
      {#if attacks.length}<ul>{#each attacks as e}<li><span>Beat {e.beat}</span><b>{e.sound}</b></li>{/each}</ul>
      {:else}<p>No new attack in this bar.</p>{/if}
    {:else}<p>{overview}</p>{/if}

@@ -48,11 +48,13 @@ test('shows Bossa native chord targets without importing Swing dialogue', async 
 	const firstSolo = opening.playback.params!.phrase.performanceForm!.choruses.find(chorus => chorus.role === 'solo')!;
 	// The first solo bar whose two native chords both carry a phrase target.
 	const shown = await awaitPianoEvidence(page, /Chord 1 top-note target: .*Chord 2 top-note target: /s, firstSolo.startBar, 45_000);
-	expect(shown.text).toContain('The native bossa comping pattern keeps its rhythmic character.');
+	expect(shown.text).toContain('2 chord attacks');
+	expect(shown.text).not.toContain('The native bossa comping pattern');
 	expect(shown.text).not.toContain('Answer the drum phrase');
 	expect(shown.text).not.toContain('Leave a breath while the drum phrase returns');
 	await assertDecisionClock(page, 140);
 	const take = await exportTake(page);
+	expect(take.playback.params!.style).toBe('bossa-nova');
 	causalProvenance(take.playback);
 	assertCommittedPrefix(opening.playback, take.playback);
 	const generated = take.playback.generated!;

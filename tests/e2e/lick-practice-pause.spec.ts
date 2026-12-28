@@ -23,7 +23,7 @@ async function start(page: Page, deep: boolean): Promise<void> {
 	await stubCdnInstrumentSamples(page);
 	if (deep) await page.goto('/licks/e2e-user-lick-bebop');
 	else await page.goto('/lick-practice');
-	await page.getByRole('button', { name: deep ? /^practice$/i : /start daily practice/i }).click();
+	await page.getByRole('button', { name: deep ? /^practice this lick$/i : /start daily practice/i }).click();
 }
 
 /** The lick-practice session log as saved in localStorage: each entry's id and its report's attempt count. */

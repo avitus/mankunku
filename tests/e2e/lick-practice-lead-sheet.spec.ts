@@ -29,7 +29,7 @@ test.describe('lick-practice session flow', () => {
 		await installAudioMock(page);
 		await stubCdnInstrumentSamples(page);
 		await page.goto(practice === 'daily' ? '/lick-practice' : '/licks/e2e-user-lick-bebop');
-		await page.getByRole('button', { name: practice === 'daily' ? /start daily practice/i : /^practice$/i }).click();
+		await page.getByRole('button', { name: practice === 'daily' ? /start daily practice/i : /^practice this lick$/i }).click();
 		const sheet = page.locator('.row[data-key="Bb"]').getByTestId('lead-sheet-row');
 		await expect(sheet).toBeVisible({ timeout: 20_000 });
 		await expect(sheet.locator('.abcjs-notehead').first()).toBeVisible();

@@ -16,7 +16,6 @@
 
 <div class="studio-desk docs-studio">
 	<div class="docs-masthead">
-		<a href="/docs" class="docs-wordmark">MANKUNKU <span>/ LINER NOTES</span></a>
 		<div>
 			<button type="button" class="docs-mobile-toggle" aria-expanded={mobileSidebarOpen} aria-controls="docs-sidebar" onclick={() => mobileSidebarOpen = !mobileSidebarOpen}>{mobileSidebarOpen ? 'Close guides' : 'Browse guides'}</button>
 			<button bind:this={assistantTrigger} type="button" class="docs-ask" onclick={() => assistantDialog.showModal()}>Ask AI <span aria-hidden="true">↗</span></button>
@@ -28,10 +27,9 @@
 		</aside>
 		<div class="docs-main">{@render children()}</div>
 	</div>
-	<footer class="docs-footer"><span>MANKUNKU <b>/</b> Listen closely. Play freely.</span><span>The guidebook for your practice.</span></footer>
-	<dialog bind:this={assistantDialog} class="docs-assistant-dialog" aria-label="AI assistant" onclose={() => assistantTrigger.focus()} onclick={(event) => { if (event.target === assistantDialog) assistantDialog.close(); }} onkeydown={(event) => { if (event.key === 'Escape') assistantDialog.close(); }}>
+	<dialog bind:this={assistantDialog} class="docs-assistant-dialog" aria-labelledby="docs-assistant-title" onclose={() => assistantTrigger.focus()} onclick={(event) => { if (event.target === assistantDialog) assistantDialog.close(); }} onkeydown={(event) => { if (event.key === 'Escape') assistantDialog.close(); }}>
 		<div class="docs-assistant-shell">
-			<div class="docs-assistant-top"><span class="docs-kicker">The studio / A little guidance</span><button type="button" aria-label="Close assistant" onclick={() => assistantDialog.close()}>Close <span aria-hidden="true">×</span></button></div>
+			<div class="docs-assistant-top"><h2 id="docs-assistant-title" class="font-display text-xl">Ask AI</h2><button type="button" aria-label="Close assistant" onclick={() => assistantDialog.close()}>Close <span aria-hidden="true">×</span></button></div>
 			<!-- Keep the conversation mounted across opening, closing and doc navigation. -->
 			<ChatInterface pageSlug={currentSlug} />
 		</div>

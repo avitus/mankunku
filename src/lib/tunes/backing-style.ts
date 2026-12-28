@@ -19,17 +19,26 @@ export function cleanTuneBackingStyles(value: unknown): Record<string, BackingSt
 	return Object.fromEntries(Object.entries(value).filter(([, style]) => isBackingStyle(style)));
 }
 
-/** Stable tune choice, independent of the last global practice style. */
-export function tuneBackingStyle(
-	tune: Pick<Tune, 'style' | 'backingStyle'> & { id?: string },
+type StyleInput = Pick<Tune, 'style' | 'backingStyle'> & { id?: string };
+export type TuneStyleSource = 'Saved' | 'From chart marking' | 'Default';
+
+/** Keep provenance alongside the choice, even when a saved style matches the marking. */
+export function resolveTuneBackingStyle(
+	tune: StyleInput,
 	personal: Record<string, BackingStyle> = {}
-): BackingStyle {
+): { style: BackingStyle; source: TuneStyleSource } {
 	const override = tune.id && Object.hasOwn(personal, tune.id) ? personal[tune.id] : undefined;
-	if (isBackingStyle(override)) return override;
-	if (isBackingStyle(tune.backingStyle)) return tune.backingStyle;
+	if (isBackingStyle(override)) return { style: override, source: 'Saved' };
+	if (isBackingStyle(tune.backingStyle)) return { style: tune.backingStyle, source: 'Saved' };
+
 	const marking = tune.style?.toLowerCase() ?? '';
-	if (/\bbossa\b/.test(marking)) return 'bossa-nova';
-	if (/\bballad\b/.test(marking)) return 'ballad';
-	if (/\b(straight|rock|funk|latin)\b/.test(marking)) return 'straight';
-	return 'swing';
+	if (/\bbossa\b/.test(marking)) return { style: 'bossa-nova', source: 'From chart marking' };
+	if (/\bballad\b/.test(marking)) return { style: 'ballad', source: 'From chart marking' };
+	if (/\b(straight|rock|funk|latin)\b/.test(marking)) return { style: 'straight', source: 'From chart marking' };
+	if (/\bswing\b/.test(marking)) return { style: 'swing', source: 'From chart marking' };
+	return { style: 'swing', source: 'Default' };
+}
+
+export function tuneBackingStyle(tune: StyleInput, personal?: Record<string, BackingStyle>): BackingStyle {
+	return resolveTuneBackingStyle(tune, personal).style;
 }

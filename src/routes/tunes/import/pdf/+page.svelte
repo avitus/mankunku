@@ -701,8 +701,7 @@
 				</div>
 
 				<p class="mt-1 text-xs text-[var(--color-text-secondary)]">
-					Dense charts can take a few minutes. Anything unclear is left for you to review
-					alongside the original.
+					Dense charts can take a few minutes.
 				</p>
 
 				{#if (phase === 'context' || phase === 'transcribing') && systemStates.length > 0}

@@ -34,14 +34,20 @@ for (const style of ['bossa-nova', 'ballad', 'straight'] as const) {
 		expect(playback.params!.style).toBe(style);
 		expect(playback.durationBeats).toBe(208);
 		const generated = playback.generated!;
-		const review = page.getByRole('slider', { name: 'Review decisions', exact: true });
+		const review = page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true });
 		await expect(review).toHaveAttribute('max', '51');
 		await review.press('Home');
 		const revisited = await exportTake(page);
 		expect(revisited.playback).toEqual(playback);
 		expect(revisited.review?.barIndex).toBe(0);
-		if (style === 'bossa-nova') await expect(page.getByTestId('musician-drums')).toContainText('bossa');
-		if (style === 'ballad') await expect(page.getByTestId('musician-drums')).toContainText('ballad');
+		await expect(page.getByTestId('listening-style')).toHaveValue(style);
+		// The reviewed card reports the hits scheduled in this bar. Use the
+		// exported ticks so a card still showing the closing bar is detectable.
+		const openingHits = generated.drumEvents.filter(event => Math.floor(parseInt(event.time, 10) / playback.ppq / 4) === 0);
+		expect(openingHits.length).toBeGreaterThan(1);
+		const drums = page.getByTestId('musician-drums');
+		await expect(drums).toHaveAttribute('data-bar-index', '0');
+		await expect(drums.getByText(`${openingHits.length} kit hits`, { exact: true })).toHaveCount(1);
 
 		expect(generated.ensemblePlan).toBeDefined();
 		if (style === 'bossa-nova') {

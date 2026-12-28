@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
+import LickCelebration from '$lib/components/tune-practice/LickCelebration.svelte';
 import TunePracticeReport from '$lib/components/tune-practice/TunePracticeReport.svelte';
 import { INSTRUMENTS } from '$lib/types/instruments';
 import { point, phrase, result } from '../../helpers/tune-practice-report';
@@ -17,6 +18,16 @@ function take(html: string, id: string): string {
 	return html.match(new RegExp(`<button[^>]*data-insertion-id="${id}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? '';
 }
 
+it('reserves the same Freestyle status row with and without a match', () => {
+	const onDismiss = () => {};
+	const empty = render(LickCelebration, { props: { celebration: null, onDismiss } }).body;
+	const match = render(LickCelebration, { props: { celebration: { name: 'Turnaround', score: 0.923 }, onDismiss } }).body;
+	const slot = /<div[^>]*role="status"[^>]*>/;
+	expect(empty.match(slot)?.[0]).toContain('h-8');
+	expect(match.match(slot)?.[0]).toEqual(empty.match(slot)?.[0]);
+	expect(match.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()).toBe('Turnaround · 92% match');
+});
+
 describe('Tune report score treatments', () => {
 	it('keeps an unplayed take distinct from a scored zero and excludes unfinished choruses', () => {
 		const empty = render(TunePracticeReport, { props: { ...base, results: [] } }).body;
@@ -29,6 +40,8 @@ describe('Tune report score treatments', () => {
 		expect(clean).toMatch(/disabled[^>]*>Needs work/);
 		const partial = render(TunePracticeReport, { props: { ...base, results: [result('first', 0)] } }).body;
 		expect(partial).not.toContain('Nothing was scored');
+		expect(partial).toContain('Needs work');
+		expect(partial.match(/<footer.*?<\/footer>/s)?.[0]).not.toContain('<button');
 		expect(partial.replace(/<[^>]+>/g, '')).toContain('0 of 1 insertion point landed');
 		expect(take(partial, 'second')).toContain('No take');
 	});

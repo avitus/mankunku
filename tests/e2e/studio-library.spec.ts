@@ -114,7 +114,7 @@ test('Lick controls align across views and keep practice removal in More actions
 			await more.press('Enter');
 			await expect(remove).toBeVisible();
 			expect(await entry.evaluate(el => el.getBoundingClientRect().height)).toBe(closedHeight);
-			await expect(entry.getByRole('button', { name: 'Return lick' })).toBeVisible();
+			await expect(entry.getByRole('button', { name: 'Remove from My Licks' })).toBeVisible();
 			await remove.focus();
 			await remove.press('Escape');
 			await expect(remove).toBeHidden();

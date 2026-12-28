@@ -1,6 +1,6 @@
 # The Lick Catalog
 
-Mankunku ships with a catalog of about 1,100 jazz phrases, spread across many harmonic categories. This page covers what's in the catalog, where each piece comes from, what the categories mean musically, and how the catalog handles transposition so a lick stays on your horn no matter what key the day is in.
+The catalog contains about 1,100 jazz phrases.
 
 ## What's in the catalog
 
@@ -115,14 +115,3 @@ Either way, your lick:
 - Can be transposed to any key like any curated lick.
 - Counts toward your progress when you practice it.
 - Stays on your local device (in `localStorage`), and syncs to the cloud if you're signed in — which also shares it with other players under *Browse Community*.
-
-## How licks are written under the hood (a peek)
-
-If you're curious: each lick is a structured object with the following pieces:
-
-- **Notes** — a sequence of pitches and rhythms. Pitches are MIDI numbers; rhythms are *fractions* like `[1, 8]` (eighth note) or `[1, 12]` (triplet eighth). Using fractions instead of decimals avoids the floating-point errors that show up when you try to express a triplet as `0.0833...`.
-- **Harmony** — a sequence of chord segments, each with a chord (root + quality like `min7`, `7`, `maj7`) and a scale (like `major.dorian`).
-- **Difficulty** — a level number, plus separate pitch-complexity and rhythm-complexity ratings.
-- **Category, tags, name, key** — the metadata that helps the app organize and surface the lick.
-
-You don't need to know any of this to use the app. It only matters if you're contributing licks at the source-code level (which is a developer task, not a user task).

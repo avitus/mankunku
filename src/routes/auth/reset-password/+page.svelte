@@ -38,20 +38,17 @@
 	<div class="auth-stack">
 		<section class="studio-panel auth-panel" aria-labelledby="reset-title">
 			<header class="auth-heading">
-				<p class="studio-label">Account recovery</p>
-				<h1 id="reset-title">
-					{form?.success ? 'Password updated' : data.status === 'ready' ? 'Choose a new password' : 'Reset your password'}<span aria-hidden="true">.</span>
-				</h1>
+				<div role="status" data-testid={form?.success ? 'reset-password-success' : undefined}>
+					<h1 id="reset-title">
+						{form?.success ? 'Password updated' : data.status === 'ready' ? 'Choose a new password' : 'Reset your password'}
+					</h1>
+				</div>
 				{#if data.status === 'ready' && data.email && !form?.success}
 					<p>For {data.email}</p>
 				{/if}
 			</header>
 
-			{#if form?.success}
-				<div class="auth-notice" role="status" data-testid="reset-password-success">
-					Your password has been changed. Use it the next time you sign in.
-				</div>
-			{:else if data.status === 'ready'}
+			{#if !form?.success && data.status === 'ready'}
 				{#if form?.error}
 					<div class="auth-notice auth-error" role="alert">{form.error}</div>
 				{/if}
@@ -75,7 +72,7 @@
 						<div class="auth-password">
 							<input id="password" name="password" type={showPassword ? 'text' : 'password'}
 								required minlength={6} autocomplete="new-password" aria-describedby="password-hint"
-								placeholder="Enter a new password" readonly={saving} />
+								readonly={saving} />
 							<button type="button" aria-label={showPassword ? 'Hide new password' : 'Show new password'}
 								onclick={() => { showPassword = !showPassword; }} disabled={saving}>{showPassword ? 'Hide' : 'Show'}</button>
 						</div>
@@ -85,7 +82,7 @@
 						<label for="confirm">Confirm new password</label>
 						<div class="auth-password">
 							<input id="confirm" name="confirm" type={showConfirm ? 'text' : 'password'}
-								required minlength={6} autocomplete="new-password" placeholder="Re-enter your new password" readonly={saving} />
+								required minlength={6} autocomplete="new-password" readonly={saving} />
 							<button type="button" aria-label={showConfirm ? 'Hide confirmation' : 'Show confirmation'}
 								onclick={() => { showConfirm = !showConfirm; }} disabled={saving}>{showConfirm ? 'Hide' : 'Show'}</button>
 						</div>
@@ -95,7 +92,7 @@
 						<span aria-hidden="true" class:auth-spinner={saving}>{saving ? '' : '→'}</span>
 					</button>
 				</form>
-			{:else}
+			{:else if !form?.success && data.status !== 'ready'}
 				<div class="auth-notice auth-error" role="alert" data-testid="reset-password-problem" data-status={data.status}>
 					{PROBLEMS[data.status]}
 				</div>
@@ -112,6 +109,5 @@
 			{/if}
 		</section>
 		<a class="auth-back" href="/">← Back to Mankunku</a>
-		<p class="auth-signature">Yakhal’ Inkomo <span>·</span> Cry of the Bull</p>
 	</div>
 </div>

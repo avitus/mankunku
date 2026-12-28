@@ -1,7 +1,5 @@
 # Glossary
 
-Jazz terminology, pitch terminology, and a few app-specific terms — defined in plain language. Flip to this when something in the app reads as gibberish.
-
 ## Jazz vocabulary
 
 **Anacrusis** (also called *pickup*) — One or more notes that lead into the first downbeat of a phrase. *I've Got Rhythm* opens with an anacrusis: three pickup notes before the downbeat. In the app a tune's pickup is engraved as a short first bar — the bar numbers start counting after it — and the tune editor's **Pickup** control adds one. The enclosure trick's drill figure opens with one too: its approach notes sit in a pickup bar ahead of the first landing.
@@ -168,9 +166,9 @@ Jazz terminology, pitch terminology, and a few app-specific terms — defined in
 
 **Insertion point** — A window inside a tune's form where a known progression was detected and a lick will fit. Tune Practice schedules one scored window per insertion point and suggests licks that match the progression, transposed to its local key and ranked by how well you know them there. See [Playing Over Tunes](../tune-practice.md).
 
-**Connection bonus** — Points mode's doubling rule: clear the 90% pass bar on two consecutive insertion points and the second one scores twice. Rewards coming out of one lick ready for the next.
+**Connection bonus** — In **Play for points**, score at least 90% on two consecutive insertion points to earn double points on the second.
 
-**Strictness** — How much Tune Practice tells you about each insertion point. Guided names the lick to play, Standard names only the progression, Solo names nothing; at Standard and Solo any of your licks that fits the spot counts, and the best match is your result. It never changes how the app listens (any octave, at every level) or the grading scale.
+**Chart cues** — In Tune Practice, **Lick names** shows the target lick. **Progressions** shows only the changes and **No cues** hides the prompts. With either of the last two options, your best match among the licks that fit counts. It never changes how the app listens (any octave, at every level) or the grading scale.
 
 **Progression colour** — Each of the twelve progression types has an identity hue that follows it everywhere: the category pill on a lick card, the Side B session header, and the bands on a tune chart. Consistent colour means a ii-V is recognisable at a glance wherever it appears.
 

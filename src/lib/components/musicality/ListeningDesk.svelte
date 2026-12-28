@@ -12,7 +12,7 @@
  import type { BackingStyle } from '$lib/types/instruments';
 
  interface Props {
-   releaseLabel: string;
+   phraseLabel: string;
    basicPanel?: import('svelte').Snippet;
    guidePanel?: import('svelte').Snippet;
    trialPanel?: import('svelte').Snippet;
@@ -39,7 +39,7 @@
    monitorMix: BackingMixLevels;
    changeMix: (mix: BackingMixLevels) => void;
  }
- let { releaseLabel, basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
+ let { phraseLabel, basicPanel, guidePanel, trialPanel, shownSession, tuneId, preview, shownBookEntries, changeTune, guideLoaded, loadGuide, play, stop,
    busy, unavailable, snapshot, displayBarIndex, cues, energySeed, decisions, style, location,
    keyboardLabel, sax, monitorMix, changeMix }: Props = $props();
  const instruments = ['bass','piano','drums'] as const;
@@ -47,7 +47,6 @@
 
 <header class="session-heading">
   <div class="tune-title">
-    <span class="eyebrow" data-testid="musicality-release">Musicality {releaseLabel}</span>
     <div class="tune-picker">
       <h1>{shownSession?.tune.title ?? 'Choose a tune'}</h1>
       <span class="choose-tune">Choose tune</span>
@@ -55,14 +54,14 @@
       <select aria-label="Choose a tune" data-testid="listening-tune" value={tuneId} onchange={(event) => changeTune(event.currentTarget.value)} disabled={busy}>
         {#if preview}<optgroup label="Local preview"><option value={preview.id}>{preview.title}</option></optgroup>{/if}
         <optgroup label="Built-in">{#each LISTENING_TUNES as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>
-        <optgroup label="Test scenarios">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>
+        <optgroup label="Listening examples">{#each LISTENING_SCENARIOS as entry}<option value={entry.tune.id}>{entry.tune.title}</option>{/each}</optgroup>
         {#if shownBookEntries.length}<optgroup label="Your tune book">{#each shownBookEntries as tune}<option value={tune.id}>{tune.title}</option>{/each}</optgroup>{/if}
       </select>
     </div>
   </div>
   <div class="actions">
     <button class="guide" data-testid="listening-latest-guide" onclick={loadGuide} disabled={busy || guideLoaded}>
-      {guideLoaded ? '✓ Guide loaded' : 'Load latest guide'}
+      {guideLoaded ? '✓ Guide loaded' : 'Piano replies to the sax'}
     </button>
     {#if !trialPanel}
       {#if busy}
@@ -86,6 +85,7 @@
       {@render basicPanel()}
     {:else}
     {#if shownSession}<ListeningArc seed={snapshot.params?.performanceEnergySeed ?? energySeed} form={shownSession.phrase.performanceForm} orchestration="coordinated" barIndex={displayBarIndex} />{/if}
+    {#if !trialPanel && phraseLabel}<p class="eyebrow" data-testid="phrase-context">{phraseLabel}</p>{/if}
     <section class="players" aria-label="Rhythm section">
       {#each instruments as name}
         {@const decision = decisions.find(d => d.instrument === name)}

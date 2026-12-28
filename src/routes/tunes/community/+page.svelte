@@ -3,7 +3,6 @@
 	import { onDestroy, untrack } from 'svelte';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
-	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import CommunityTunePreview from '$lib/components/tunes/CommunityTunePreview.svelte';
 	import {
 		listCommunityTunes,
@@ -188,14 +187,9 @@
 <div class="community-desk">
 	<StudioPage title="Community Tunes">
 		{#snippet actions()}<a href="/tunes" class="studio-text-action">← My Tunes</a>{/snippet}
-		<StudioPanel
-			id="community-collection"
-			title="The collection"
-			description="Charts shared by other players. A little inspiration for your next session."
-		>
+		<section id="community-collection" class="studio-panel" data-domain="neutral" aria-label="Community tune collection">
 			{#if !session}
 				<div class="ct-state">
-					<h3>A shared repertoire.</h3>
 					<p>Sign in to browse community tunes.</p>
 					<a href="/auth" class="studio-action">Sign in</a>
 				</div>
@@ -254,17 +248,14 @@
 								>Clear filters</button
 							>{/if}
 					</div>{/if}
-				<div class="ct-results-line">
-					<span role="status"
-						>{loading
-							? 'Finding tunes…'
-							: loadError
-								? 'Collection unavailable'
-								: sheets.length
-									? `${(pageNumber - 1) * PAGE_SIZE + 1}–${(pageNumber - 1) * PAGE_SIZE + sheets.length}${hasMore ? '' : ` of ${(pageNumber - 1) * PAGE_SIZE + sheets.length}`} shared tunes`
-									: '0 shared tunes'}</span
-					><span>Choose a tune to explore its changes ↘</span>
-				</div>
+				{#if !loadError}
+					<div class="ct-results-line" role="status">
+						{#if loading}Finding tunes…
+						{:else if sheets.length}
+							{(pageNumber - 1) * PAGE_SIZE + 1}–{(pageNumber - 1) * PAGE_SIZE + sheets.length}{hasMore ? '' : ' of ' + ((pageNumber - 1) * PAGE_SIZE + sheets.length)} shared tunes
+						{:else}0 shared tunes{/if}
+					</div>
+				{/if}
 				{#if loading}
 					<div class="ct-loading" aria-label="Loading community tunes">
 						<div>
@@ -274,21 +265,15 @@
 					</div>
 				{:else if loadError}
 					<div class="ct-state" role="alert">
-						<h3>The collection couldn’t load.</h3>
-						<p>Please try again in a moment.</p>
+						<h3>Couldn’t load community tunes.</h3>
 						<button class="studio-action" onclick={() => refresh++}>Try again</button>
 					</div>
 				{:else if !sheets.length}
 					<div class="ct-state">
-						<h3>{filtersActive ? 'No tunes match just yet.' : 'No shared tunes yet.'}</h3>
-						<p>
-							{filtersActive
-								? 'Try another search or clear your filters.'
-								: 'Be the first — add a tune and share it with the community.'}
-						</p>
+						<h3>{filtersActive ? 'No tunes match your filters.' : 'No tunes from other players are available.'}</h3>
 						{#if filtersActive}<button class="studio-action" onclick={clearFilters}
 								>Clear filters</button
-							>{:else}<a href="/tunes/add" class="studio-action">+ Add a tune</a>{/if}
+							>{:else}<a href="/tunes/add" class="studio-action">Add a tune</a>{/if}
 					</div>
 				{:else}
 					<div class="ct-desk">
@@ -360,9 +345,9 @@
 					</div>
 				{/if}
 			{/if}
-		</StudioPanel>
+		</section>
 		<footer class="ct-page-footer">
-			<span>Your next session starts with a good tune.</span><a
+			<a
 				href="/tunes"
 				class="studio-text-action">Back to your songbook ↗</a
 			>

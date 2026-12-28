@@ -291,9 +291,8 @@
 
 	{#if openNote !== null}
 		<div class="note-editor" role="dialog" aria-modal="false" aria-labelledby={`${instanceId}-note-title`} id={`${instanceId}-note-editor`} bind:this={popover}>
-			<div class="note-editor-heading"><h3 id={`${instanceId}-note-title`}>{isTargetEditor ? 'Choose the destination' : 'Shape the approach'}</h3><button type="button" onclick={() => closeNoteEditor(true)} aria-label="Close note editor">×</button></div>
-			<label for={`${instanceId}-note-choice`}>{isTargetEditor ? 'Place in the chord' : 'Complete approach pattern'}</label>
-			<select id={`${instanceId}-note-choice`} bind:this={noteSelect} value={isTargetEditor ? parameters.targetTone : parameters.shape} onchange={(event) => chooseNote(event.currentTarget.value)}>
+			<div class="note-editor-heading"><h3 id={`${instanceId}-note-title`}>{isTargetEditor ? 'Target chord tone' : 'Approach pattern'}</h3><button type="button" onclick={() => closeNoteEditor(true)} aria-label="Close note editor">×</button></div>
+			<select aria-labelledby={`${instanceId}-note-title`} bind:this={noteSelect} value={isTargetEditor ? parameters.targetTone : parameters.shape} onchange={(event) => chooseNote(event.currentTarget.value)}>
 				{#if isTargetEditor}
 					{#each targetChoices as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
 				{:else}
@@ -351,7 +350,6 @@
 	.note-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 	.note-editor h3 { font-family: Fraunces, Georgia, serif; font-weight: 400; font-size: 20px; margin: 0; }
 	.note-editor-heading button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary); font-size: 24px; }
-	.note-editor label { display: block; margin-bottom: 7px; color: var(--color-text-secondary); font-size: 12px; }
 	@media (max-width: 600px) {
 		.editor-heading { padding: 16px 14px 0; }
 		.config-row { padding: 16px 14px 3px; gap: 12px; flex-wrap: wrap; }

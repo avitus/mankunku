@@ -37,7 +37,7 @@ for (const style of ['swing', 'straight']) {
 		expect(causalProvenance(stopped.playback).dispatches.filter(dispatch =>
 			dispatch.status === 'late' || dispatch.status === 'failed')).toEqual([]);
 		const starts = await sourceStarts(page);
-		await page.getByRole('slider', { name: 'Review decisions', exact: true }).fill('26');
+		await page.getByRole('slider', { name: 'Review scheduled notes without audio', exact: true }).fill('26');
 		const names = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 		const notes = route.slice(0, 4).map(event => `${names[event.midi % 12]}${Math.floor(event.midi / 12) - 1}`);
 		await expect(page.getByTestId('musician-bass')).toContainText(`Notes: ${notes.join(' · ')}`);

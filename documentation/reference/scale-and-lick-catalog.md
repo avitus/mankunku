@@ -1,7 +1,5 @@
 # Scales & Lick Categories
 
-A catalog of every scale Mankunku knows and every category in the lick catalog, with notes on what each is used for in the music. This is reference material — flip to it when you need a quick reminder of what Lydian Dominant works over, or whether a Bird-style line lives in the Bebop or ii-V-I category.
-
 ## Scales
 
 The app's scale catalog holds 33 scales in seven families. Within each family, scales share a parent key (the major modes are all rotations of one major scale; the melodic minor modes are all rotations of one melodic minor scale; and so on).

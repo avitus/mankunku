@@ -45,11 +45,12 @@ for (const entry of ['community', 'direct', 'missing'] as const) {
 		}
 
 		if (entry === 'missing') {
+			await expect(page.locator('.lick-detail a[href="/licks"]')).toHaveText(['Back to My Licks']);
 			await expect(page.getByText(`Lick not found: ${row.id}`)).toBeVisible();
 		} else {
 			await expect(page.getByRole('heading', { name: row.name, exact: true })).toBeVisible();
 			await expect(page.getByRole('button', { name: /Edit lick|Delete lick/ })).toHaveCount(0);
-			await expect(page.getByText(/community copy you don’t own/)).toBeVisible();
+			await expect(page.locator('.ld-manage')).toHaveCount(0);
 		}
 		await expect(page.getByText('Loading lick…', { exact: true })).toHaveCount(0);
 	});

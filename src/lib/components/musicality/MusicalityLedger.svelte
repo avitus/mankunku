@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { CURRENT_MUSICALITY_RELEASE } from '$lib/musicality/release';
 	import { afterNavigate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import MarkdownRenderer from '$lib/components/docs/MarkdownRenderer.svelte';
@@ -12,6 +11,10 @@
 	let instrument = $state<MusicalityInstrument | 'all'>('all');
 	let status = $state<ImplementationStatus | 'all'>('all');
 	let expanded = $state(new Set<string>());
+	let linkedId = $state('');
+	let acceptance: HTMLParagraphElement;
+	let noticeVisible = $state(true);
+	const notice = 'Source inspected · Listening review pending';
 	let fullSpecOpen = $state(false);
 	const filtered = $derived(filterMusicalityRequirements(data.requirements, { search, instrument, status }));
 	const deviceCounts = $derived.by(() => {
@@ -21,6 +24,7 @@
 
 	/** A linked requirement stays reachable even when earlier filters would hide it. */
 	async function revealHash(hash: string): Promise<void> {
+		linkedId = hash.slice(1).toUpperCase();
 		if (hash.toLowerCase() === '#original-spec') {
 			expanded = new Set();
 			fullSpecOpen = true;
@@ -28,7 +32,7 @@
 			document.getElementById('original-spec')?.scrollIntoView({ block: 'start' });
 			return;
 		}
-		const id = hash.slice(1).toUpperCase();
+		const id = linkedId;
 		if (!data.requirements.some((entry) => entry.id === id)) return;
 		search = ''; instrument = 'all'; status = 'all';
 		fullSpecOpen = false;
@@ -36,8 +40,13 @@
 		await tick();
 		document.getElementById(id)?.scrollIntoView({ block: 'start' });
 	}
-	onMount(() => { void revealHash(window.location.hash); });
-	afterNavigate(({ to }) => { if (to?.url.hash) void revealHash(to.url.hash); });
+	onMount(() => {
+		const observer = new IntersectionObserver(([entry]) => { noticeVisible = entry.isIntersecting; });
+		observer.observe(acceptance);
+		void revealHash(window.location.hash);
+		return () => observer.disconnect();
+	});
+	afterNavigate(({ to }) => { void revealHash(to?.url.hash ?? ''); });
 
 	/** Keep native details keyboard behavior while rendering expanded prose only on demand. */
 	function toggleRequirement(id: string, open: boolean): void {
@@ -49,14 +58,14 @@
 </script>
 <svelte:window onhashchange={(event) => void revealHash(new URL(event.newURL).hash)} />
 <div class="ledger-wrap">
-<p class="acceptance">Shared baseline {CURRENT_MUSICALITY_RELEASE.version} · Implementation is separate from musical acceptance. Listening review is still pending. <a href="/docs/architecture/musicality">Architecture & roadmap ↗</a> · <a href="/docs/musicality/soloist-responsiveness">Soloist responsiveness specification</a> · <a href="#original-spec" onclick={() => void revealHash('#original-spec')}>Read the original specification</a></p>
+<p class="acceptance" bind:this={acceptance}>{notice} <a href="/docs/architecture/musicality">Architecture & roadmap ↗</a> · <a href="/docs/musicality/soloist-responsiveness">Soloist responsiveness specification</a> · <a href="#original-spec" onclick={() => void revealHash('#original-spec')}>Read the original specification</a></p>
 	<div class="inventory" aria-label="Device implementation counts">
 		<div class="inventory-total"><strong>202</strong><span>devices · 50 specification sections</span></div>
 		{#each deviceCounts as item (item.key)}<div class="inventory-count"><strong>{item.count}</strong><span>{item.label}</span></div>{/each}
 	</div>
 
 	<section class="ledger" aria-labelledby="ledger-title">
-		<div class="ledger-heading"><div><span class="eyebrow">The implementation ledger</span><h2 id="ledger-title">Find a musical idea.</h2></div><span class="ledger-hint">Open a row for the specification & evidence.</span></div>
+		<div class="ledger-heading"><div><h2 id="ledger-title">The implementation ledger</h2></div><span class="ledger-hint">Open a row for the specification & evidence.</span></div>
 		<div class="filters">
 			<label class="search-field" for="musicality-search">Search the specification<input id="musicality-search" type="search" bind:value={search} placeholder="Charleston, silence, P3…" /></label>
 			<label for="musicality-instrument">Instrument<select id="musicality-instrument" bind:value={instrument}><option value="all">All instruments</option>{#each Object.entries(INSTRUMENT_LABELS) as [value, label] (value)}<option {value}>{label}</option>{/each}</select></label>
@@ -69,7 +78,7 @@
 					<summary><span class="entry-id">{entry.id}</span><span class="entry-title"><strong>{entry.title}</strong><small>{entry.kind === 'section' ? 'Specification section' : `${INSTRUMENT_LABELS[entry.instrument]} · ${entry.sectionTitle}`}</small></span><span class="status-label" data-status={entry.status}>{STATUS_LABELS[entry.status]}</span><span class="disclosure" aria-hidden="true">+</span></summary>
 					{#if expanded.has(entry.id)}
 						<div class="entry-body">
-							<div class="assessment"><div><h3>Current behavior</h3><p>{entry.assessment}</p>{#if entry.remaining}<h3>{entry.status === 'reference' ? 'How to use this' : 'What remains'}</h3><p>{entry.remaining}</p>{/if}<p class="scope"><strong>Scope:</strong> {entry.scope}</p></div><aside aria-label={`${entry.id} evidence`}><h3>Evidence & validation</h3><p class="validation">Source inspected · listening not assessed</p><ul>{#each entry.evidence as evidence, index (`${evidence.kind}-${evidence.path}-${index}`)}<li><span>{evidence.kind === 'test' ? 'Test reference' : evidence.kind === 'listening' ? 'Historical listening' : 'Source'}{evidence.revision ? (/^[a-f0-9]{40}$/.test(evidence.revision) ? ` · commit ${evidence.revision.slice(0, 8)}` : ` · ${evidence.revision} branch`) : ' · baseline'}</span><a href={musicalityEvidenceUrl(evidence)} target="_blank" rel="noopener noreferrer">{evidence.label ?? evidence.path.split('/').at(-1)}{evidence.line ? `:${evidence.line}` : ''}</a></li>{/each}</ul><a class="permalink" href={`#${entry.id}`}>Link to {entry.id} <span aria-hidden="true">↗</span></a></aside></div>
+							<div class="assessment"><div><h3>Current behavior</h3><p>{entry.assessment}</p>{#if entry.remaining}<h3>{entry.status === 'reference' ? 'How to use this' : 'What remains'}</h3><p>{entry.remaining}</p>{/if}<p class="scope"><strong>Scope:</strong> {entry.scope}</p></div><aside aria-label={`${entry.id} evidence`}><h3>Evidence & validation</h3>{#if linkedId === entry.id && !noticeVisible}<p class="validation">{notice}</p>{/if}<ul>{#each entry.evidence as evidence, index (`${evidence.kind}-${evidence.path}-${index}`)}<li><span>{evidence.kind === 'test' ? 'Test reference' : evidence.kind === 'listening' ? 'Historical listening' : 'Source'}{evidence.revision ? (/^[a-f0-9]{40}$/.test(evidence.revision) ? ` · commit ${evidence.revision.slice(0, 8)}` : ` · ${evidence.revision} branch`) : ' · baseline'}</span><a href={musicalityEvidenceUrl(evidence)} target="_blank" rel="noopener noreferrer">{evidence.label ?? evidence.path.split('/').at(-1)}{evidence.line ? `:${evidence.line}` : ''}</a></li>{/each}</ul><a class="permalink" href={`#${entry.id}`}>Link to {entry.id} <span aria-hidden="true">↗</span></a></aside></div>
 							<div class="original-excerpt"><span class="eyebrow">From the original specification</span><MarkdownRenderer markdown={entry.markdown} slug="musicality/spec" /></div>
 						</div>
 					{/if}
@@ -81,8 +90,8 @@
 	</section>
 
 	<details class="full-spec" id="original-spec" bind:open={fullSpecOpen} ontoggle={(event) => { if (event.currentTarget.open) expanded = new Set(); }}>
-		<summary><span><span class="eyebrow">The source document</span><strong>Read the complete original specification</strong></span><span aria-hidden="true">+</span></summary>
-		{#if fullSpecOpen}<div class="full-spec-body"><p class="source-note">Preserved verbatim. Implementation claims live in the ledger above, so the target and the current behavior stay distinct.</p><MarkdownRenderer markdown={data.specification} slug="musicality/spec" /></div>{/if}
+		<summary><strong>Original specification</strong><span aria-hidden="true">+</span></summary>
+		{#if fullSpecOpen}<div class="full-spec-body"><p class="source-note">Preserved verbatim.</p><MarkdownRenderer markdown={data.specification} slug="musicality/spec" /></div>{/if}
 	</details>
 <p class="build-line">Baseline audit {MUSICALITY_AUDIT_DATE} · {MUSICALITY_AUDIT_REVISION.slice(0,8)} · Running build <code data-testid="musicality-build">{data.buildVersion}</code></p>
 </div>

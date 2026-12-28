@@ -1,5 +1,4 @@
 import { latestListeningGuide, listeningGuides } from '../../src/lib/musicality/listening-cues';
-import { CURRENT_MUSICALITY_RELEASE } from '../../src/lib/musicality/release';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
 
@@ -17,7 +16,8 @@ test('finds audited devices and keeps implementation separate from listening acc
 	await expect(page.locator('[data-requirement-id]')).toHaveCount(1);
 	await page.locator('#P3 summary').click();
 	await expect(page.locator('#P3')).toContainText('and-of-2');
-	await expect(page.locator('#P3')).toContainText('Source inspected · listening not assessed');
+	await expect(page.getByText('Source inspected · Listening review pending', {exact:false})).toHaveCount(1);
+	await expect(page.locator('#P3 .validation')).toHaveCount(0);
 	await expect(page.locator('#P3 a', { hasText: 'backing-comp-figures.test.ts' })).toHaveAttribute('href', /\/blob\/[a-f0-9]{40}\/tests\/unit\/audio\//);
 	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await page.getByLabel('Search the specification').fill('no-such-musical-idea');
@@ -66,13 +66,14 @@ test('native same-document hash changes reveal filtered requirements and the com
 	await expect(page.locator('#original-spec')).toContainText('The performance sounds like three musicians listening to each other.');
 	await page.goto('/musicality#P3');
 	await expect(page.locator('#P3')).toHaveAttribute('open', '');
+	await expect(page.locator('#P3 .validation')).toHaveText('Source inspected · Listening review pending');
 	await expect(page.locator('#original-spec')).not.toHaveAttribute('open', '');
 });
 
 test('compact listening opens the latest marked guide and links to the specification', async ({ page }) => {
  await page.goto('/musicality');
- await expect(page.getByTestId('musicality-release')).toContainText(CURRENT_MUSICALITY_RELEASE.version);
- const load = page.getByRole('button', { name: 'Load latest guide' });
+ await expect(page.getByTestId('musicality-release')).toHaveCount(0);
+ const load = page.getByRole('button', { name: 'Piano replies to the sax' });
  await expect(load).toBeVisible();
  await expect(page.getByTestId('listening-style')).toHaveCount(0);
  await expect(page.getByTestId('listening-play')).toBeEnabled();

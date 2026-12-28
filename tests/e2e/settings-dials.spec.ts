@@ -158,6 +158,7 @@ for (const instrument of highestNotes) {
 			if (index > 0) await highest.press('ArrowUp');
 			await expect(highest).toHaveAttribute('aria-valuenow', String(index));
 			await expect(highest).toHaveAttribute('aria-valuetext', note);
+			await expect(page.locator('#settings-instrument')).toContainText(`–${note}`);
 			await expect(highest.locator('svg text')).toHaveText(note);
 			expect(
 				await page.evaluate(
