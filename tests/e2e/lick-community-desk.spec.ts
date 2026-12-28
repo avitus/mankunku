@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
-import { createStubCloud, installStubCloud, type Row } from './fixtures/stub-cloud';
+import { expectCloudWritesSettled } from './fixtures/auth';
+import { createStubCloud, installStubCloud, watchCloudTraffic, type Row } from './fixtures/stub-cloud';
 
 const user = { id: 'aaaaaaaa-0000-4000-8000-000000000abc', email: 'desk@e2e.dev' };
 const author = { id: 'bbbbbbbb-0000-4000-8000-000000000abc', display_name: 'Maya Thompson', avatar_url: null };
@@ -116,11 +117,14 @@ test('Short and long cadences stay distinct in the list, preview and detail', as
 });
 
 test('Only a saved community copy has a removal action on its detail page', async ({ page, baseURL }) => {
+	const traffic = watchCloudTraffic(page);
 	const cloud = await setup(page, baseURL!);
 	const detail = page.getByRole('link', { name: 'View lick details' });
 	await detail.click();
 	await expect(page.getByRole('heading', { name: String(long.name), exact: true })).toBeVisible();
 	await expect(page.locator('.ld-manage')).toHaveCount(0);
+	await traffic.quiet();
+	await expectCloudWritesSettled(page, user);
 	await page.goto('/licks/community');
 	await page.getByRole('button', { name: /^A little outside, then home by/ }).click();
 	await page.getByRole('button', { name: 'Add to My Licks', exact: true }).click();

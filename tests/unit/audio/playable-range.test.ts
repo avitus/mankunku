@@ -260,8 +260,14 @@ describe('every path that scores a take tells the segmenter the instrument', () 
 		expect(page.includes('detectorInstrumentId = instrumentId;')).toBe(true);
 		expect(calls(page)).toHaveLength(1);
 		expect(page.includes('const instrument = $derived(getInstrument());')).toBe(true);
-		expect(calls(page)[0]).toMatch(/\binstrument$/m);
-		expect(page.includes('const instrumentIdForSave = detectorInstrumentId;')).toBe(true);
+		// Both choices must be fixed before the microphone check yields to a settings update.
+		const closing = page.slice(page.indexOf('async function closeAndScoreWindow('));
+		const wait = closing.indexOf('await ');
+		expect(wait).toBeGreaterThan(0);
+		expect(closing.slice(0, wait)).toContain('const scoringInstrument = instrument;');
+		expect(closing.slice(0, wait)).toContain('const instrumentIdForSave = detectorInstrumentId;');
+		expect(calls(page)[0]).toMatch(/\binstrument:\s*scoringInstrument\b/);
+		expect(closing).toMatch(/saveLickPracticeRecording\(\{[^}]*\binstrumentId:\s*instrumentIdForSave\b/);
 	});
 
 	it('record-a-lick transcribes a take under the bands its detector listened with', () => {

@@ -233,7 +233,20 @@ test.describe('record a lick: Studio Desk', () => {
 		await page.getByRole('button', { name: 'Stop recording' }).click();
 		await expect(page.getByText('The editor supports up to 4 bars. You can save the full take.')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Review in editor' })).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Save to Book' })).toBeEnabled();
+		const bars = page.locator('.rl-score g.abcjs-bar');
+		await expect(bars.nth(4)).toBeVisible();
+		const reviewedBars = await bars.count();
+		await page.getByLabel('Lick name').fill('Long recorded take');
+		await page.getByRole('button', { name: 'Save to Book' }).click();
+		await expect(page.getByRole('button', { name: 'Saved!', exact: true })).toBeDisabled();
+		// In 4/4 each whole note spans one bar. Check the notes as well as the cached length.
+		const saved = await page.evaluate(() => {
+			const [take] = JSON.parse(localStorage.getItem('mankunku:user-licks') ?? '[]');
+			const end = Math.max(...take.notes.map(({ offset, duration }: { offset: number[]; duration: number[] }) =>
+				offset[0] / offset[1] + duration[0] / duration[1]));
+			return { name: take.name, bars: take.difficulty.lengthBars, playedBars: Math.ceil(end) };
+		});
+		expect(saved).toEqual({ name: 'Long recorded take', bars: reviewedBars, playedBars: reviewedBars });
 	});
 
 	test('microphone failure is visible and leaves setup usable', async ({ page }) => {

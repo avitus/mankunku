@@ -1,6 +1,6 @@
 # How Scoring Works
 
-Pitch counts for 60% of your score and rhythm for 40%. You pass at 70%.
+Pitch counts for 60% of your score and rhythm for 40%. On Side A, a score of 70% or higher advances you to the next phrase.
 
 ## The headline numbers
 
@@ -19,8 +19,8 @@ Pitch is weighted more heavily than rhythm — 60/40 — because in practice it'
 |---|---|---|
 | **Perfect** | ≥ 95% | Right in the pocket. Move on. |
 | **Great** | ≥ 85% | Cookin'. The phrase is solidly in your ear. |
-| **Good** | ≥ 70% | Swinging along. You passed — the next phrase is queued up. |
-| **Fair** | ≥ 55% | Off the changes here and there. The same phrase comes round again. |
+| **Good** | ≥ 70% | Swinging along. On Side A, the next phrase is queued up. |
+| **Fair** | ≥ 55% | On Side A, you get another try after the first miss. |
 | **Try Again** | < 55% | Take it again from the top. |
 
 On **Side A**, the pass line is **70%** — at that threshold the app moves you on, and below it the same phrase replays once so you can take another swing (miss it twice and the loop moves on regardless). **Side B** is tighter: each key lands in one of three bands — 90% and up, 75–89%, under 75%. A key at 90%+ is what *counts toward* tempo bumps and key unlocks; the middle band holds the line without earning either; a single key under 75% blocks tempo *increases* and unlocks until you bring it back up. A 90% key on its own doesn't unlock anything — the next key needs the session average at 90%+, three clean passes on the newest key, and no key under 75% anywhere. (The colours on the key ring are a finer five-step scale, gold down to a deep shade, and don't mark these lines exactly — see [the three bands](../user-guide.md#the-three-bands).) See [The Practice Modes](./overview.md) and [How to Practice](../user-guide.md). The grades themselves don't gate anything — the per-mode thresholds are what move the practice forward.

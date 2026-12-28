@@ -16,7 +16,7 @@ Alongside them is a third drill: **Tricks.** Not lines but *devices* — enclosu
 
 ## Tune practice
 
-Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose Suggest, Points or Freestyle. In Suggest and Points, Mankunku highlights places in the changes where you can play a lick from your book. See [Playing Over Tunes](./tune-practice.md).
+Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose **Automatic licks**, **Play for points** or **Freestyle**. In the first two modes, Mankunku highlights places in the changes where you can play a lick from your book. See [Playing Over Tunes](./tune-practice.md).
 
 ## Library and tools
 

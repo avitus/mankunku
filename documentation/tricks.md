@@ -127,10 +127,10 @@ Where they show up:
 - Only over **vamps and ii-V-Is** (major and minor, short and long). Never over a turnaround, a iii-VI-ii-V-I, or blues.
 - They're ranked **below** licks tagged for that progression at the same level of mastery, so a ii-V-I lick you know in that key is named ahead of a trick you know there.
 - **A device needs a chord to sit on.** The app looks for a full bar of a chord whose quality suits the variant — the triad-pair family, or the enclosure's chord type — and re-roots the figure on *that* chord: an altered pair lands on the V of a long ii-V-I rather than on the tonic, and a dominant-type enclosure finds the dominant bar. If no bar in the progression matches, the variant is quietly skipped.
-- In **Suggest** mode two extra filters apply: a variant you don't yet have in that key — never drilled there, and not reached on its key ladder — is dropped, and so is anything whose practiced tempo is below the tune's tempo. **Points** mode doesn't filter — the pick card shows the five best-ranked candidates, tricks included.
+- In **Automatic licks** two extra filters apply: a variant you don't yet have in that key — never drilled there, and not reached on its key ladder — is dropped, and so is anything whose practiced tempo is below the tune's tempo. **Play for points** skips these filters — the pick card shows the five best-ranked candidates, tricks included.
 - Enclosures play a compact two-bar version of their figure here, sized to fit the window, rather than the five-bar drill figure.
 
-On the chart it reads as a band labelled with the device and the variant. It's scored on fluency, the same as a drill, and it counts toward your Points total and connection streak — but it writes **nothing** back to the trick: no passes, no key unlocks, no tempo. Tune practice is where you find out whether the device is available to you; the drill is where you earn it.
+On the chart it reads as a band labelled with the device and the variant. It's scored on fluency, the same as a drill, and it counts toward your points total and connection streak — but it writes **nothing** back to the trick: no passes, no key unlocks, no tempo. Tune practice is where you find out whether the device is available to you; the drill is where you earn it.
 
 ## How to actually use this
 

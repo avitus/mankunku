@@ -1,14 +1,14 @@
 # Playing Over Tunes
 
-Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose **Suggest**, **Points** or **Freestyle**.
+Open a chart in [Tunes](./tunes.md), turn on **Lick Practice** and choose **Automatic licks**, **Play for points** or **Freestyle**.
 
-Suggest and Points score your playing where a lick fits the changes. Freestyle listens for licks it recognizes throughout your solo without scoring it.
+The first two modes score your playing where a lick fits the changes. Freestyle listens for licks it recognizes throughout your solo without scoring it.
 
 ## What the app is doing
 
 Before the session starts, Mankunku reads the tune's changes and looks for **progressions it knows** — short ii-Vs (with their I, or without one: a half-bar ii-V that resolves somewhere unexpected is still a ii-V slot, and the lick's resolution falls on whatever comes next), long ii-Vs (major and minor), short and long turnarounds, short and long iii-VI-ii-V-Is, minor/major/dominant vamps, and blues. A blues spot is the tune's own I7 lasting at least a bar, or a vamp between the I7 and the dominant a whole step below it (G7 F7 | G7 F7 on a tenor chart): the tonic's blues scale fits both chords, so the whole vamp is one window for a blues lick. Each one it finds can become an **insertion point**: a window in the form, in a specific local key, where a lick tagged for that progression will land correctly.
 
-So a tune in F that has a ii-V into Bb in bar 5 gives you an insertion point in Bb, and the app looks for licks that fit it: licks tagged for that progression, or whose category belongs to it. It knows which keys you've unlocked and which you've drilled, and ranks with that in mind — licks you've passed in that key first, then ones you're still learning there, then ones that would be new to you; within that, licks tagged for the progression and licks in your practice set come first. In **Suggest** mode it goes further and only names licks you already have in that key — played there, or unlocked there on Side B — at a practised tempo at or above the session's. It won't ask you to sight-transpose something you've never touched. (If nothing qualifies, the band on the chart names the progression instead, so you still know what you're blowing over.)
+So a tune in F that has a ii-V into Bb in bar 5 gives you an insertion point in Bb, and the app looks for licks that fit it: licks tagged for that progression, or whose category belongs to it. It knows which keys you've unlocked and which you've drilled, and ranks with that in mind — licks you've passed in that key first, then ones you're still learning there, then ones that would be new to you; within that, licks tagged for the progression and licks in your practice set come first. With **Automatic licks** it goes further and only names licks you already have in that key — played there, or unlocked there on Side B — at a practised tempo at or above the session's. It won't ask you to sight-transpose something you've never touched. (If nothing qualifies, the band on the chart names the progression instead, so you still know what you're blowing over.)
 
 **Recognize harmony, then choose practice windows.** The analysis can retain overlapping readings: one chord may fit a major scale and also begin a cadence. Cornerstone progressions reserve their windows even when you have no ready lick for them. A competing major exercise stops at the cadence's opening chord, so adding a lick to your book does not change where the cadence starts.
 
@@ -16,7 +16,7 @@ So a tune in F that has a ii-V into Bb in bar 5 gives you an insertion point in 
 
 **Backdoor dominants** can keep the same key color through a borrowed chord. For example, E♭maj7 → D♭7 → E♭maj7 stays in E♭ major because D♭7 resolves up a whole step to the tonic. Follow the D♭7 chord tones there. The continuous highlight alone doesn't qualify an E♭ major lick to play across that chord.
 
-Within the available space, longer useful windows take precedence and shorter compatible chord windows fill gaps. A single-chord lick must fit within the chord's duration. All suggestions come from your own book: written, recorded or adopted licks, plus your practice set and practiced licks. Suggest mode still requires readiness in that key at the chosen tempo. If nothing is ready, the progression or harmonic-region band remains visible without a lick name. Windows and fallback suggestions stay inside the form actually played; they never extend into the returning head.
+Within the available space, longer useful windows take precedence and shorter compatible chord windows fill gaps. A single-chord lick must fit within the chord's duration. All suggestions come from your own book: written, recorded or adopted licks, plus your practice set and practiced licks. **Automatic licks** still requires readiness in that key at the chosen tempo. If nothing is ready, the progression or harmonic-region band remains visible without a lick name. Windows and fallback suggestions stay inside the form actually played; they never extend into the returning head.
 
 For the exact analysis rules and acceptance cases, see [Harmonic Analysis](https://github.com/avitus/mankunku/blob/main/documentation/architecture/harmonic-analysis.md).
 
@@ -46,7 +46,7 @@ With **Lick Practice** on, the chart gains three practice controls.
 |---|---|
 | **Mode** | Choose **Automatic licks** to practise suggested lines, **Play for points** to build a streak, or **Freestyle** to play freely through the changes. |
 | **Chart cues** | Choose **Lick names**, **Progressions**, or **No cues**. Returning from Freestyle restores the selected cue level. |
-| **Target lick** | In Points mode, choose a fitting lick to prioritise in compatible windows, or leave the default selection in place. |
+| **Target lick** | In **Play for points**, choose a fitting lick to prioritise in compatible windows, or leave the default selection in place. |
 
 The chart previews the first visit to each insertion point. Later choruses rotate eligible suggestions. Below the chart, the inventory lists fitting licks, their placements, and their readiness in the chosen key and tempo. If a lick needs a progression, select **Open My Licks** to add one. If a lick is ready in this key at a lower tempo, try slowing down. On phones the chart engraves two bars per line.
 
@@ -66,17 +66,17 @@ Turn both **Head** and **Outro** off and you go straight to the changes, finishi
 
 ## The three modes
 
-### Suggest — cued practice
+### Automatic licks
 
 The top-ranked lick is **named on the chart** at every insertion point, ahead of time. Your job is to have it ready and play it when the band gets there. Across a session the app rotates through your eligible licks for each progression type rather than naming the same favourite every time, so a tune with four ii-Vs drills four different lines.
 
 This is the mode to start in. It turns a tune into a set of prompts.
 
-### Points — pick your lick and connect them
+### Play for points
 
-You choose which lick to play at the next window from a **Pick your lick** card — the five best-ranked candidates for it, each with the key you'll play it in and a badge: *Known* (you've passed it in that key), *Learning* (attempted there, or the key is unlocked but unplayed) or *New*. Points mode doesn't filter by readiness the way Suggest does, so a lick from your book that you haven't played in that key can turn up, badged *New*. Pick before the window opens; if you don't, the top one is scored. Then you earn points for how well you play it: **your score out of 100**, straight. The twist is the **connection bonus** — clear the pass bar (90%) on two windows *back to back* and the second one scores **double**.
+You choose which lick to play at the next window from a **Pick your lick** card — the five best-ranked candidates for it, each with the key you'll play it in and a badge: *Known* (you've passed it in that key), *Learning* (attempted there, or the key is unlocked but unplayed) or *New*. This mode includes licks you haven’t played in that key yet. Look for the *New* badge. Pick before the window opens; if you don't, the top one is scored. Then you earn points for how well you play it: **your score out of 100**, straight. The twist is the **connection bonus** — clear the pass bar (90%) on two windows *back to back* and the second one scores **double**.
 
-That rewards the thing that's actually hard: not playing one good lick, but coming out of one and being ready for the next. The header keeps your running total, with the streak and a 🔥 once two in a row have landed (*240 pts · 3🔥*). The pick card belongs to Points at the Guided level: at Standard and Solo the chart never names a lick, so there is nothing to pick and any of your licks that fits the spot is scored. It also waits for the solo chorus — while the head plays there is nothing to pick yet, so the card for the first window appears when the melody ends, and the top-ranked lick stands if you leave it.
+That rewards the thing that's actually hard: not playing one good lick, but coming out of one and being ready for the next. The header keeps your running total, with the streak and a 🔥 once two in a row have landed (*240 pts · 3🔥*). The pick card appears in **Play for points** with **Lick names** selected. With **Progressions** or **No cues**, the app scores your best match among the licks that fit. It also waits for the solo chorus — while the head plays there is nothing to pick yet, so the card for the first window appears when the melody ends, and the top-ranked lick stands if you leave it.
 
 ### Freestyle — take a solo
 
@@ -103,7 +103,7 @@ On the bleed filter: it's on at every level, which is the forgiving choice if yo
 - Insertion points show as **coloured bands** on the chart, each in its progression's identity colour — the same colour that progression carries on your lick cards and in Side B's session header. A ii-V looks like a ii-V wherever you meet it; a single-chord lick's window looks like its chord (Minor, Major, Dominant; a half-diminished slot keeps its cadence's colour and is labelled *Diminished*). A band clears a bar after its window has passed, so the chart ahead of you stays clean; a later pass through the same bars labels it again.
 - **Nothing prompts for a lick while the head or outro plays.** The melody sheet carries only the playhead — no bands, no lick names, no pick card — through the count-in, opening head and closing head; the solo choruses show the chord-bar grid and lick cues. A session without a head shows them from the count-in.
 - The count-in, head and outro have short cues under the title. During solos, follow the current bar on the chart. With **Lick names** selected, read each name directly beneath its target bars.
-- Points mode shows your score as you play. Press **Stop** to end the take. The report shows the elapsed time.
+- **Play for points** shows your score as you play. Press **Stop** to end the take. The report shows the elapsed time.
 
 ### The band plays the full jam
 
@@ -118,11 +118,11 @@ None of this happens in Lick Practice, because a two-bar vamp has no form to mar
 
 ## The report
 
-**Take complete** in Suggest and Points compares your solo choruses beneath the tune's changes. Each insertion keeps its outcome symbol: **✓ Landed**, **× Unsuccessful**, or **○ Missed opening**. Unreached windows show **No take**; spots without a fitting lick show **No matching lick**.
+**Take complete** in **Automatic licks** and **Play for points** compares your solo choruses beneath the tune's changes. Each insertion keeps its outcome symbol: **✓ Landed**, **× Unsuccessful**, or **○ Missed opening**. Unreached windows show **No take**; spots without a fitting lick show **No matching lick**.
 
 Score colors use the same accuracy scale as Lick Practice: gold at 95% and above, silver at 85–94%, bronze at 70–84%, teal at 55–69%, and deep teal below 55%. Colors follow the original score before the displayed percentage is rounded. Unscored spots stay neutral, and a brass border marks your selection independently of its score.
 
-Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. Use **Practice this spot** to add individual spots. The retry button appears when you select a spot and keeps the full tune backing. Points mode also shows your total and best streak. **Practice again** returns to setup; **Back to tune** takes you out.
+Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. Use **Practice this spot** to add individual spots. The retry button appears when you select a spot and keeps the full tune backing. **Play for points** also shows your total and best streak. **Practice again** returns to setup; **Back to tune** takes you out.
 
 Freestyle has no insertion points to report, so its take instead lists every lick the app recognised, with the bar it landed in and how close the match was.
 
@@ -132,7 +132,7 @@ Tune-practice takes are **not written into your progress history**. They don't m
 
 - **Learn the tune first.** Read the head, hit Play on the tune page to hear the melody a few times, get the form in your ear. Practising licks over changes you can't hear is just typing.
 - **Start with Automatic licks and Lick names.** Let the app tell you what fits where. You'll notice quickly which spots you have vocabulary for and which you don't.
-- **Move to Points when the spots stop surprising you.** The connection bonus is the honest test of whether the vocabulary is really available to you.
+- **Move to Play for points when the spots stop surprising you.** The connection bonus is the honest test of whether the vocabulary is really available to you.
 - **Finish in Freestyle.** Play the tune for real, and see which of your lines actually came out. What the app recognises is what you own.
 - **Let it point you back to Side B.** An insertion point you keep fumbling is a lick that needs more key work — go drill it, then come back.
 

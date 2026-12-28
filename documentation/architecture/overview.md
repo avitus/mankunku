@@ -51,8 +51,8 @@ The fourth surface, reached from **Lick Practice** on any tune in your book. It 
 
 - The app reads a tune's changes and **detects the progressions it knows** inside them — short and long ii-V-Is, turnarounds, iii-VI-ii-V-I, vamps, blues. Each match becomes an **insertion point**: a window in the form, in a specific local key.
 - The rhythm section plays the form. The head plays **once** (jazz form rule), then the staff clears and the chorus is yours.
-- At each insertion point the app suggests licks that fit that progression in that key — ranked by what you've actually unlocked and drilled; in Suggest mode it only names licks you already have in that key, so it never asks for a key you haven't earned. Trick variants you've starred join the same list over vamps and ii-V-Is, ranked behind the licks tagged for the spot.
-- Three modes: **Suggest** (the lick is named for you), **Points** (you pick, and consecutive clean insertions score double), and **Freestyle** (no windows — just solo, and the app applauds the licks it recognises).
+- At each insertion point the app suggests licks that fit that progression in that key — ranked by what you've actually unlocked and drilled; with **Automatic licks** it only names licks you already have in that key, so it never asks for a key you haven't earned. Trick variants you've starred join the same list over vamps and ii-V-Is, ranked behind the licks tagged for the spot.
+- Choose **Automatic licks** for suggested lines or **Play for points** to pick a lick and earn a connection bonus. In **Freestyle**, the app shows the licks it recognises without scoring your solo.
 
 Tune Practice is **context-first**. It answers the question none of the drilling modes can: *can you find this line when a real form goes by at tempo?*
 

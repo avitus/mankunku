@@ -171,7 +171,7 @@ test('rolling waltz keeps the sax fader on the two heads and the solo open', asy
 
 test('S48 distinguishes phrased and basic waltz takes without changing the clock or other tunes', async ({page})=>{
  requireRealtimeAudio(page);
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  const picker=page.getByTestId('listening-tune');
  const release=page.getByTestId('musicality-release');
  await picker.selectOption(shortHead.id);
@@ -212,7 +212,7 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  await page.getByTestId('waltz-phrasing').check();
  const version=page.getByTestId('waltz-version');
  await version.selectOption('dialogue');
- await expect(page.getByTestId('musicality-release')).toContainText('0.50.0 preview');
+ await expect(version.locator('option:checked')).toContainText('0.50.0 · Keys and drums');
  await page.getByTestId('listening-play').click();
  await expect(version).toBeDisabled();
  expect((await atWaltzBar(page, 5, 30000)).cue).toContain('Snare replies');
@@ -224,14 +224,14 @@ test('S48 can replay the same waltz with or without the drum reply and archive t
  expect(solo.compEvents.filter(e=>e.absBeat>=15 && e.absBeat<18)).toHaveLength(1);
  await page.getByTestId('listening-save-feedback').click();
  await version.selectOption('phrased');
- await expect(page.getByTestId('musicality-release')).toContainText('0.49.0 preview');
+ await expect(version.locator('option:checked')).toContainText('0.49.0 · Phrasing');
  await expect(page.getByTestId('listening-tempo')).toHaveValue('144');
  await page.getByRole('button',{name:/Saved feedback/}).click();
  await expect(page.getByTestId('listening-feedback-archive')).toContainText('0.50.0');
 });
 
 test('S48 marks the walk into the next pass and switches back to the same 0.50 chart', async ({page})=>{
- await page.goto('/musicality');
+ await page.goto('/musicality?view=studio');
  await page.getByTestId('listening-tune').selectOption(shortHead.id);
  await page.getByTestId('listening-choruses').selectOption('1');
  await page.getByTestId('waltz-phrasing').check();

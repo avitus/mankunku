@@ -35,6 +35,17 @@ test.describe('docs reading desk', () => {
 		await expect(page.getByRole('heading', { name: /welcome to mankunku/i })).toBeVisible();
 	});
 
+	test('practice guides name the visible tune modes and distinguish the two pass rules', async ({ page }) => {
+		const article = page.locator('.docs-article');
+		for (const slug of ['getting-started', 'tunes', 'tune-practice']) {
+			await page.goto('/docs/' + slug);
+			await expect(article).toContainText('Automatic licks, Play for points or Freestyle');
+		}
+		await page.goto('/docs/architecture/scoring-algorithm');
+		await expect(article).toContainText('On Side A, a score of 70% or higher advances you');
+		await expect(article).toContainText(/Side B.*90% and up, 75–89%, under 75%/s);
+	});
+
 	test('article anchors and sequential guides stay navigable', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 1000 });
 		await page.goto('/docs/getting-started');
