@@ -321,7 +321,7 @@
 				.eq('id', user.id);
 			displayNameStatus = error ? 'error' : 'saved';
 			if (error) console.warn('Failed to save display name:', error);
-			// The home greeting and nav label read the name from the root layout.
+			// The nav label reads the name from the root layout.
 			else void invalidate('app:profile');
 		} catch (err) {
 			console.warn('Unexpected error saving display name:', err);

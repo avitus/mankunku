@@ -3,16 +3,10 @@
 	import { onMount } from 'svelte';
 	import { dailySummaries, localDateStr } from '$lib/state/history.svelte';
 	import { countRecentPracticeDays } from '$lib/util/practice-days';
-	import {
-		progress,
-		getRecentSessions,
-		getTonalMastery,
-		getUnlockContext
-	} from '$lib/state/progress.svelte';
+	import { progress, getTonalMastery, getUnlockContext } from '$lib/state/progress.svelte';
 	import { lickPractice, hydrateLickPracticeProgress } from '$lib/state/lick-practice.svelte';
-	import { getEffectivePracticeLickIds } from '$lib/persistence/lick-practice-store';
+	import { getEffectivePracticeLickIds, getLickLastPracticed } from '$lib/persistence/lick-practice-store';
 	import { getAllLicks } from '$lib/phrases/library-loader';
-	import { masteryDisplay } from '$lib/difficulty/display';
 	import { getInstrument } from '$lib/state/settings.svelte';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { getTodaysTonality, formatTonality } from '$lib/tonality/tonality';
@@ -25,7 +19,6 @@
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import TooltipHint from '$lib/components/ui/TooltipHint.svelte';
 	import { tooltips } from '$lib/content/tooltips';
-	import { greetingName } from '$lib/ui/user-name';
 
 	// Make sure lick-practice progress is loaded — the /lick-practice page
 	// also calls this on its own mount, but the home page needs the data
@@ -39,21 +32,9 @@
 	const user = $derived(page.data?.user ?? null);
 	const isAuthenticated = $derived(!!session);
 
-	// ── Greeting ─────────────────────────────────────────────────────
-	function getGreeting(): string {
-		const h = new Date().getHours();
-		if (h < 12) return 'Morning';
-		if (h < 18) return 'Afternoon';
-		return 'Evening';
-	}
-	const greeting = getGreeting();
-	const firstName = $derived(greetingName(page.data?.displayName, user?.email));
-
-	// ── Ear Training panel data ──────────────────────────────────────
+	// The session log also contains Lick Practice. Legacy entries without a source are ear training.
 	const mastery = $derived(getTonalMastery());
-	const levelDisp = $derived(masteryDisplay(mastery.overall));
-	const recentSessions = $derived(getRecentSessions(1));
-	const lastSession = $derived(recentSessions[0] ?? null);
+	const lastEarSession = $derived(progress.sessions.find((entry) => entry.source !== 'lick-practice'));
 
 	const todaysTonality = $derived.by(() => {
 		try {
@@ -66,7 +47,6 @@
 		todaysTonality ? formatTonality(todaysTonality, getInstrument()) : ''
 	);
 
-	const hasEarTrainingHistory = $derived(progress.sessions.length > 0);
 	let today = $state(localDateStr(new Date()));
 	const practiceDays = $derived(countRecentPracticeDays(dailySummaries, today));
 	// A home tab left open overnight must drop the expired day, including after sleep.
@@ -107,17 +87,16 @@
 	const daysSinceLickPractice = $derived.by(() => {
 		let mostRecent = 0;
 		for (const id of taggedLickIds) {
-			const keyProgress = lickPractice.progress[id];
-			if (!keyProgress) continue;
-			for (const kp of Object.values(keyProgress)) {
-				if (kp.lastPracticedAt > mostRecent) mostRecent = kp.lastPracticedAt;
-			}
+			mostRecent = Math.max(mostRecent, getLickLastPracticed(lickPractice.progress, id));
 		}
 		if (mostRecent === 0) return null;
 		return Math.floor((Date.now() - mostRecent) / 86400000);
 	});
 
-	const hasLickPracticeHistory = $derived(daysSinceLickPractice !== null);
+	// Changing the set shouldn't bring back the first-session instructions.
+	const firstLickSession = $derived(
+		!Object.keys(lickPractice.progress).some((id) => getLickLastPracticed(lickPractice.progress, id) > 0)
+	);
 
 	function daysAgoLabel(days: number): string {
 		if (days === 0) return 'Today';
@@ -140,12 +119,7 @@
 {#if !isAuthenticated}
 	<HomeLanding />
 {:else}
-	<StudioPage
-		eyebrow="Yakhal’ Inkomo · Cry of the Bull"
-		title={`${greeting}${firstName ? ', ' + firstName : ''}`}
-		description="The room is yours. What will you play today?"
-	>
-		<p class="studio-label home-section-label">Pick today's practice</p>
+	<StudioPage title="Practice">
 		<div class="home-workspace">
 			<div class="home-channels">
 				<div data-tour="side-a" class="home-channel" data-domain="ear-training">
@@ -153,7 +127,6 @@
 						id="home-ear"
 						number="A"
 						title="Ear Training"
-						description="Listen & respond"
 						domain="ear-training"
 					>
 						<div class="studio-well home-readout" data-tour="todays-key">
@@ -164,35 +137,16 @@
 									position="bottom"
 								/>
 							</p>
-							<strong>{todaysTonalityLabel || 'Practice'}</strong>
-							<p class="studio-caption">Call & response</p>
+							<strong>{todaysTonalityLabel || 'Key unavailable'}</strong>
 						</div>
-						<p class="home-channel-copy">
-							Call, response, and a little discovery. Match notes by ear, one phrase at a time.
-						</p>
 						<div class="home-channel-stats">
-							{#if hasEarTrainingHistory}
-								<p data-tour="level-display">
-									Tonal Mastery <strong>{Math.round(mastery.overall)}%</strong>
-									· {levelDisp.name}
-									<TooltipHint
-										text={tooltips.home.mastery.text}
-										learnMore={tooltips.home.mastery.learnMore}
-										position="bottom"
-									/>
-								</p>
-								{#if lastSession}<p>
-										Last: {concertKeyToWritten(lastSession.key, getInstrument())} · {pct(
-											lastSession.overall
-										)}%
-									</p>{/if}
-							{:else}<p>No sessions yet</p>{/if}
+							{#if lastEarSession}
+								<p>Last: {concertKeyToWritten(lastEarSession.key, getInstrument())} · {pct(lastEarSession.overall)}%</p>
+							{:else}
+								<p>Listen to a phrase, then play it back by ear.</p>
+							{/if}
 						</div>
-						<a class="studio-action home-start" href="/ear-training"
-							><span aria-hidden="true">▶</span>{hasEarTrainingHistory
-								? 'Continue'
-								: 'Begin first session'}<span aria-hidden="true">↗</span></a
-						>
+						<a class="studio-action home-start" href="/ear-training">Open Ear Training</a>
 					</StudioPanel>
 				</div>
 				<div data-tour="side-b" class="home-channel" data-domain="lick-practice">
@@ -200,67 +154,60 @@
 						id="home-vocabulary"
 						number="B"
 						title="Lick Practice"
-						description="Play over the changes"
 						domain="lick-practice"
 					>
 						<div class="studio-well home-readout">
 							<p class="studio-label">
 								Your practice set <TooltipHint text={tooltips.home.tagged.text} position="bottom" />
 							</p>
-							<strong
-								>{taggedLickCount > 0
+							<strong>
+								{taggedLickCount > 0
 									? `${taggedLickCount} lick${taggedLickCount === 1 ? '' : 's'} ready`
-									: 'No licks tagged yet'}</strong
-							>
-							<p class="studio-caption">Your vocabulary. Your sound.</p>
+									: 'Your practice set is empty.'}
+							</strong>
 						</div>
-						<p class="home-channel-copy">
-							Choose a lick from your book. Then make it yours in all twelve keys.
-						</p>
-						<div class="home-channel-stats">
-							{#if bestLickTempo > 0}<p>
-									Best <strong>{bestLickTempo} BPM</strong>
-								</p>{/if}
-							<p>
-								{hasLickPracticeHistory && daysSinceLickPractice !== null
-									? `Last: ${daysAgoLabel(daysSinceLickPractice)}`
-									: taggedLickCount > 0
-										? 'Not practiced yet'
-										: 'Your set list is waiting.'}
-							</p>
-						</div>
-						<a
-							class="studio-action home-start"
-							href={taggedLickCount > 0 ? '/lick-practice' : '/licks'}
-							><span aria-hidden="true">{taggedLickCount > 0 ? '▶' : '+'}</span>{taggedLickCount > 0
-								? 'Continue'
-								: 'Tag a lick to start'}<span aria-hidden="true">↗</span></a
-						>
+						{#if taggedLickCount > 0}
+							<div class="home-channel-stats">
+								{#if daysSinceLickPractice !== null}
+									{#if bestLickTempo > 0}
+										<p>Best <strong>{bestLickTempo} BPM</strong></p>
+									{/if}
+									<p>Last: {daysAgoLabel(daysSinceLickPractice)}</p>
+								{:else if firstLickSession}
+									<p>Practice licks from your set in the keys you’ve unlocked.</p>
+								{/if}
+							</div>
+							<a class="studio-action home-start" href="/lick-practice">Set up Lick Practice</a>
+						{:else}
+							<a class="studio-action home-start" href="/licks">Choose a lick</a>
+						{/if}
 					</StudioPanel>
 				</div>
 			</div>
-			<aside class="studio-panel home-progress" aria-label="Your practice">
-				<p class="studio-label">Your practice</p>
+			<aside class="studio-panel home-progress" aria-label="Progress">
+				<p class="studio-label">Progress</p>
 				<StudioMeter
 					value={practiceDays}
 					max={366}
 					label="Practice Sessions"
-					description="Days with any practice in the past 365 days. Each day counts once. Scale 0 to 366."
+					description="Each day with ear training or lick practice in the past year counts once. Scale 0 to 366."
 				/>
-				<h2>Every note counts.</h2>
-				<p class="studio-caption">
-					A little practice, every day.
-				</p>
 				<dl>
 					<div>
 						<dt>
-							Practice Sessions <TooltipHint text={tooltips.home.practiceDays.text} position="bottom" />
-							<small class="home-practice-period">Past 365 days</small>
+							Practice Sessions. <TooltipHint text={tooltips.home.practiceDays.text} position="bottom" />
+							<small class="home-practice-period">Past Year</small>
 						</dt>
 						<dd>{practiceDays}</dd>
 					</div>
-					<div>
-						<dt>Tonal mastery</dt>
+					<div data-tour="level-display">
+						<dt>
+							Tonal Mastery <TooltipHint
+								text={tooltips.home.mastery.text}
+								learnMore={tooltips.home.mastery.learnMore}
+								position="bottom"
+							/>
+						</dt>
 						<dd>{Math.round(mastery.overall)}%</dd>
 					</div>
 					<div data-tour="streak-counter">
@@ -273,38 +220,28 @@
 				<a class="studio-text-action" href="/progress">View your progress ↗</a>
 			</aside>
 		</div>
-		<section class="home-library" aria-label="Your library">
-			<div>
-				<p class="studio-label">Keep exploring</p>
-				<h2>Your music,<br />within reach.</h2>
-			</div>
+		<section class="home-library" aria-labelledby="library-heading">
+			<h2 id="library-heading">Library</h2>
 			<div class="home-library-links">
-				{#each [['Licks', 'Build your vocabulary', '/licks'], ['Tricks', 'Explore melodic devices', '/tricks'], ['Tunes', 'Put it into context', '/tunes'], ['Scales', 'Find your way around', '/scales']] as [title, description, href], i}<a
-						{href}
-						><span class="studio-label">0{i + 1}</span>
-						<div><strong>{title}</strong><small>{description}</small></div>
-						<span aria-hidden="true">↗</span></a
-					>{/each}
+				{#each [['Licks', '/licks'], ['Tricks', '/tricks'], ['Tunes', '/tunes'], ['Scales', '/scales']] as [title, href]}
+					<a {href}>
+						<div>
+							<strong>{title}</strong>
+							{#if href === '/tricks'}<small>Enclosures and triad pairs</small>{/if}
+						</div>
+						<span aria-hidden="true">↗</span>
+					</a>
+				{/each}
 			</div>
 		</section>
 		<div class="home-bottom">
-			<p>
-				Make yourself at home.<small
-					>Set your instrument, shape your sound, and take it from there.</small
-				>
-			</p>
-			<a href="/settings" class="studio-text-action">Tune your setup ↗</a><a
-				href="/docs"
-				class="studio-text-action">How it works ↗</a
-			>
+			<a href="/settings" class="studio-text-action">Settings</a>
+			<a href="/docs" class="studio-text-action">Docs</a>
 		</div>
 	</StudioPage>
 {/if}
 
 <style>
-	.home-section-label {
-		margin-bottom: 16px;
-	}
 	.home-workspace {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 260px;
@@ -325,31 +262,32 @@
 		width: 100%;
 	}
 	.home-readout {
-		min-height: 155px;
+		min-height: 124px;
+		margin-bottom: 20px;
 	}
 	.home-readout strong {
 		font: 30px/1.18 var(--font-display);
 		color: var(--studio-accent-text);
 		display: block;
-		margin: 14px 0;
-	}
-	.home-channel-copy {
-		font-size: 12px;
-		line-height: 1.8;
-		color: var(--studio-muted);
-		margin: 20px 0 16px;
+		margin-top: 14px;
 	}
 	.home-channel-stats {
-		font-size: 12px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		font-size: 14px;
 		color: var(--studio-muted);
 		margin-bottom: 20px;
+	}
+	.home-channel-stats:empty {
+		display: none;
 	}
 	.home-channel-stats strong {
 		color: var(--studio-text);
 	}
 	.home-start {
 		margin-top: auto;
-		justify-content: space-between;
+		justify-content: center;
 		min-height: 50px;
 	}
 	.home-progress {
@@ -358,10 +296,6 @@
 	}
 	.home-progress > .studio-label {
 		margin-bottom: 22px;
-	}
-	.home-progress h2 {
-		font: 24px var(--font-display);
-		margin-top: 22px;
 	}
 	.home-progress dl {
 		margin: 18px 0;
@@ -397,13 +331,13 @@
 	}
 	.home-library {
 		display: grid;
-		grid-template-columns: 160px minmax(0, 1fr);
+		align-items: center;
+		grid-template-columns: auto minmax(0, 1fr);
 		gap: 24px;
 		padding: 28px 0;
 	}
 	.home-library h2 {
 		font: 23px/1.2 var(--font-display);
-		margin-top: 10px;
 	}
 	.home-library-links {
 		display: grid;
@@ -425,7 +359,7 @@
 	.home-library-links small {
 		display: block;
 		color: var(--studio-muted);
-		font-size: 10px;
+		font-size: 12px;
 		margin-top: 4px;
 	}
 	.home-library-links a > span:last-child {
@@ -434,21 +368,15 @@
 	.home-bottom {
 		display: flex;
 		align-items: center;
+		justify-content: flex-end;
 		gap: 28px;
 		border-top: 1px solid var(--studio-border);
 		padding: 24px 0;
 	}
-	.home-bottom p {
-		margin-right: auto;
-		font: 20px var(--font-display);
-	}
-	.home-bottom small {
-		font:
-			12px/1.7 system-ui,
-			sans-serif;
-		color: var(--studio-muted);
-		display: block;
-		margin-top: 6px;
+	@media (min-width: 651px) and (max-width: 1199px) {
+		.home-readout {
+			min-height: 144px;
+		}
 	}
 	@media (max-width: 1200px) {
 		.home-workspace {
@@ -460,6 +388,7 @@
 		}
 		.home-library {
 			grid-template-columns: 1fr;
+			gap: 16px;
 		}
 	}
 	@media (max-width: 1000px) {
@@ -477,14 +406,9 @@
 		}
 		.home-progress :global(.studio-meter) {
 			grid-column: 1;
-			grid-row: 2 / 6;
+			grid-row: 2 / 4;
 			align-self: start;
 		}
-		.home-progress h2 {
-			margin-top: 0;
-		}
-		.home-progress h2,
-		.home-progress > .studio-caption,
 		.home-progress dl,
 		.home-progress > a {
 			grid-column: 2;
@@ -509,9 +433,6 @@
 		.home-bottom {
 			flex-wrap: wrap;
 			gap: 16px;
-		}
-		.home-bottom p {
-			width: 100%;
 		}
 	}
 	@media (max-width: 380px) {

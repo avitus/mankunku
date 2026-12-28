@@ -19,13 +19,13 @@ export type TooltipMap = Record<string, TooltipEntry>;
 export const tooltips = {
 	home: {
 		practiceDays: {
-			text: 'Days with any recorded practice on your Progress calendar, including today and the previous 364 days. Each day counts once, however many sessions you play.'
+			text: 'Each day with ear training or lick practice counts once.'
 		},
 		streak: {
 			text: 'Practice on consecutive days to build a streak. Skip a day and it resets to one — your longest streak is preserved in your progress history.'
 		},
 		todaysKey: {
-			text: "Each day rotates to a new key + scale combination. Practicing across all 12 keys is how the canon got built — Coltrane drilled them in every key before recording.",
+			text: "At first, you may keep the same key and scale for two or three days. Once you unlock seven combinations, the app picks one each day.",
 			learnMore: '/docs/architecture/tonality-system'
 		},
 		mastery: {
@@ -33,7 +33,7 @@ export const tooltips = {
 			learnMore: '/docs/architecture/adaptive-difficulty'
 		},
 		tagged: {
-			text: 'Tagged licks are the ones in your practice book — Lick Practice rotates them across all 12 keys. Tag a lick from your Licks page to add it.'
+			text: 'In Your Licks, choose + Practice on a lick. Assign a progression so it can appear in a session.'
 		},
 		bestTempo: {
 			text: 'The fastest tempo at which you’ve passed any tagged lick. Lick Practice steps you up by 1–2 BPM after each strong session.'
