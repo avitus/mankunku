@@ -4,18 +4,20 @@
 
 	interface Props {
 		title: string;
+		eyebrow?: string;
 		/** Identifies the current selection or a constraint on the page. */
 		context?: string;
 		actions?: Snippet;
 		children: Snippet;
 	}
 
-	let { title, context, actions, children }: Props = $props();
+	let { title, eyebrow, context, actions, children }: Props = $props();
 </script>
 
 <div class="studio-desk">
 	<header class="studio-page-heading">
 		<div>
+			{#if eyebrow}<div class="studio-label">{eyebrow}</div>{/if}
 			<h1>{title}<StudioPeriod /></h1>
 			{#if context}<p class="studio-description">{context}</p>{/if}
 		</div>
@@ -32,6 +34,9 @@
 	}
 	h1 {
 		margin: 0;
+	}
+	.studio-label + h1 {
+		margin-top: 8px;
 	}
 	.studio-description {
 		margin-top: 8px;

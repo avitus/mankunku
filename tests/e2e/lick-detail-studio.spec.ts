@@ -65,3 +65,20 @@ test('changing the written key stops the previous audition state',async({page})=
  await expect(page.getByRole('button',{name:'Listen',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Stop',exact:true})).toHaveCount(0);
 });
+
+test('library audition offers a square Stop control while playing', async ({ page }) => {
+ await seedOnboardedAnonymous(page);
+ await seedUserLicks(page, [phrase]);
+ await installAudioMock(page);
+ await stubCdnInstrumentSamples(page);
+ await page.goto('/licks');
+ const entry = page.locator('.library-entry');
+ const play = entry.getByRole('button', { name: 'Play', exact: true });
+ await play.click();
+ const stop = entry.getByRole('button', { name: 'Stop', exact: true });
+ await expect(stop.locator('svg rect')).toHaveCount(1);
+ await expect(stop.locator('svg rect')).toHaveAttribute('width', '14');
+ await expect(stop.locator('svg rect')).toHaveAttribute('height', '14');
+ await stop.click();
+ await expect(play).toBeVisible();
+});

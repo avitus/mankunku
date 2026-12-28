@@ -43,12 +43,12 @@ for (const count of [40, 100]) {
 		expect(seen.size).toBe(count);
 		await expect(paging.getByRole('button', { name: 'Next page' })).toBeDisabled();
 		await page
-			.getByLabel('Search licks')
+			.getByLabel('Search by name or tag')
 			.fill(`Studio Phrase ${String(count - 1).padStart(3, '0')}`);
 		await expect(titles).toHaveCount(1);
 		await expect(paging).toHaveCount(0);
 		await expect(page.getByLabel('Licks per page')).toHaveCount(0);
-		await page.getByLabel('Search licks').fill('');
+		await page.getByLabel('Search by name or tag').fill('');
 		await page.getByLabel('Licks per page').selectOption('40');
 		await expect(titles).toHaveCount(40);
 		await page.getByRole('button', { name: 'Cards', exact: true }).click();
@@ -64,7 +64,7 @@ for (const count of [40, 100]) {
 		await expect(titles).toHaveCount(9);
 		await page
 			.getByRole('group', { name: 'Collection filters' })
-			.getByRole('button', { name: /^All phrases/ })
+			.getByRole('button', { name: /^All licks/ })
 			.click();
 		await page.getByLabel('Licks per page').selectOption({ label: 'All' });
 		await expect(titles).toHaveCount(count);
@@ -88,7 +88,7 @@ test('Lick controls align across views and keep practice removal in More actions
 	const entry = page.locator('.library-entry').filter({ hasText: adopted.name });
 	const more = entry.getByLabel('More actions for Adopted line');
 	const remove = entry.getByRole('button', { name: 'Remove from practice set' });
-	const add = entry.getByRole('button', { name: '+ Practice', exact: true });
+	const add = entry.getByRole('button', { name: 'Add to practice set', exact: true });
 	await expect(entry.getByText('108 BPM')).toBeVisible();
 
 	for (const width of [1200, 768, 390]) {
@@ -122,7 +122,7 @@ test('Lick controls align across views and keep practice removal in More actions
 		}
 	}
 	await more.click();
-	await page.getByRole('heading', { name: 'The collection' }).click();
+	await page.getByRole('heading', { name: 'My Licks', exact: true }).click();
 	await expect(remove).toBeHidden();
 	await more.click();
 	await remove.click();

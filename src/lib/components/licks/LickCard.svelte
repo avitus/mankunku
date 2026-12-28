@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WeimarCredit from '$lib/components/licks/WeimarCredit.svelte';
+	import { lickPresentation } from '$lib/lickbrowser/presentation';
 	import { CATEGORY_LABELS, type Phrase } from '$lib/types/music';
 	import { getProgressionTags, getLickDisplayTempo } from '$lib/persistence/lick-practice-store';
 	import { progressionColor } from '$lib/music/progression-display';
@@ -41,10 +43,8 @@
 	const extraProgs = $derived(progTags.slice(1));
 	/** Current practice tempo shown on the card. */
 	const tempo = $derived(getLickDisplayTempo(progress ?? {}, lick.id));
-	/** Free-text curated tags (excludes the practice/user-entered markers). */
-	const freeTags = $derived(
-		lick.tags.filter((t) => t !== 'practice' && t !== 'user-entered').slice(0, 4)
-	);
+	const display = $derived(lickPresentation(lick));
+	const freeTags = $derived(display.tags.slice(0, 4));
 
 	let disclosure = $state<HTMLDetailsElement>();
 	function runAction(action?: () => void): void {
@@ -55,8 +55,11 @@
 
 {#snippet cardBody()}
 	<h3 class="font-display text-lg font-semibold tracking-tight truncate">
-		{lick.name}
+		{display.title}
 	</h3>
+	{#if display.reference}
+		<p class="mt-0.5 text-xs text-[var(--color-text-secondary)]"><WeimarCredit reference={display.reference} /></p>
+	{/if}
 	{#if authorName}
 		<p class="mt-0.5 text-xs italic text-[var(--color-text-secondary)] truncate">
 			by {authorName}
@@ -103,7 +106,6 @@
 	class:compact
 	class:cards={!compact}
 	class:has-add={!!onadd}
-	class:has-more={!!(onremove || onreturn)}
 >
 	{#if onclick}
 		<button type="button" {onclick} class="info text-left">
@@ -113,7 +115,7 @@
 		<div class="info">{@render cardBody()}</div>
 	{/if}
 	{#if onadd}
-		<button type="button" class="add" onclick={onadd}>+ Practice</button>
+		<button type="button" class="add" onclick={onadd}>Add to practice set</button>
 	{/if}
 	<span class="tempo">{tempo} <span>BPM</span></span>
 	{#if onplay}
@@ -128,8 +130,7 @@
 		>
 			{#if isPlaying}
 				<svg class="h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="currentColor">
-					<rect x="6" y="5" width="4" height="14" rx="1" />
-					<rect x="14" y="5" width="4" height="14" rx="1" />
+					<rect x="5" y="5" width="14" height="14" rx="1" />
 				</svg>
 			{:else}
 				<svg class="h-3.5 w-3.5 ml-0.5 text-white" viewBox="0 0 24 24" fill="currentColor">
@@ -140,7 +141,7 @@
 	{/if}
 	{#if onremove || onreturn}
 		<details class="more" name="lick-library-actions" bind:this={disclosure}>
-			<summary aria-label={`More actions for ${lick.name}`} title="More actions">
+			<summary aria-label={`More actions for ${display.title}`} title="More actions">
 				<svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17" fill="currentColor">
 					<circle cx="4" cy="10" r="1.65" />
 					<circle cx="10" cy="10" r="1.65" />
@@ -255,11 +256,7 @@
 	}
 	.cards .info { align-self: start; }
 	.cards .tempo { justify-self: center; padding: 0; }
-	.cards.has-add:not(.has-more) {
-		grid-template-columns: minmax(0, 1fr) 2rem auto;
-		grid-template-areas: 'info play add' 'info tempo tempo';
-	}
-	.cards.has-add.has-more {
+	.cards.has-add {
 		grid-template-areas: 'info play more' 'info tempo tempo' 'add add add';
 	}
 	@media (max-width: 540px) {
@@ -270,7 +267,7 @@
 			column-gap: 2px;
 		}
 		.compact.has-add {
-			grid-template-areas: 'info tempo play more' 'info add add add';
+			grid-template-areas: 'info tempo play more' 'add add add add';
 		}
 		.compact .tempo { padding-inline-end: 4px; }
 	}

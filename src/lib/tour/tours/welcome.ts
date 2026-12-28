@@ -54,7 +54,7 @@ export const welcomeTour: DriveStep[] = [
 	{
 		element: navTourElement('licks'),
 		popover: {
-			title: 'Your Licks',
+			title: 'My Licks',
 			description:
 				"Your lick book — everything you've recorded, written in the editor, or stolen from the community. Tag a lick here to send it to Lick Practice.",
 			side: 'bottom',

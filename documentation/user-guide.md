@@ -91,7 +91,7 @@ This is the 12-key drill. It picks a lick from your **tagged** collection and ru
 
 ### Setting it up
 
-Before your first session, go to **Licks** and tap **+ Practice** on a few licks you want to drill (or *☆ Add to Practice* on a lick's own page). Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
+Before your first session, go to **Licks** and tap **Add to practice set** on a few licks you want to drill (or *+ Add to Practice* on a lick's own page). Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
 
 When you open Side B, the setup console has two panels — **Choose your session** on top, **Set the band** below — and a Start button. The Session Type picker has four choices, and the controls under it change with the type:
 
@@ -247,9 +247,9 @@ The longer answer is in [The Daily Key](./architecture/tonality-system.md).
 
 ## Your licks
 
-The **Licks** page is your practice book. It shows the licks *you* are working with — the ones you’ve written in the editor, recorded, or added from the community. The hundreds of curated ear-training licks the app uses to feed Side A live behind the scenes; the Licks page is for your stuff. (An empty book says so, with a button to add your first lick.)
+Open **Licks** to see **My Licks**. You can record a lick, write one in the editor or save one from the community or the Lick Browser. An empty library has one **Add your first lick** button.
 
-The Studio Library opens in **Compact** view with **20** licks per page. Choose **Cards** for a roomier layout. Page-size choices (**20**, **40**, or **All**) appear only when more than 20 licks match; page navigation appears only when those results span multiple pages. Search and filters apply to the whole collection before paging; the sidebar can show just the practice set, needs-setup licks, or other licks.
+Choose **Compact** or **Cards**. The library starts in Compact with 20 licks per page. When more than 20 licks match, choose **20**, **40** or **All**. In either view, saved Weimar excerpts show the WJD reference beside the source credit. Open **Phrase details** for the full credit.
 
 ### Find a line from a recorded solo
 
@@ -262,8 +262,8 @@ Listen at the original speed, 75% or 50%. Playback keeps the soloist’s measure
 The page is organised into three groups, in this order:
 
 - **Needs setup** — licks you've tagged for practice that don't yet carry a progression tag. Side B can't schedule them yet. Open the lick and pick which progressions it should drill over (you can pick more than one).
-- **Practice set** — fully-configured practice licks, the one you drilled most recently first. Each card has a **Remove** button to take it out of the set.
-- **Other licks** — everything else of yours that you haven't tagged for practice. Each card has a **+ Practice** button to tag it.
+- **Practice set** shows configured licks, most recently practiced first. Open **More actions** and choose **Remove from practice set** to take a lick out.
+- **Other licks** — everything else of yours that you haven't tagged for practice. Choose **Add to practice set** on the card to include it.
 
 ### Reading a lick card
 
@@ -274,11 +274,11 @@ The cards are compact on purpose — the point is to scan a book, not read one c
 - **Colour dots** for any additional progressions the lick is tagged for.
 - The lick's **current practice tempo** in BPM — where Side B has got you to on this line.
 - Its free-text tags.
-- A play button, top right.
+- A play button that changes to a square **Stop** button during playback.
 
 ### Search and filter
 
-Once your book has six licks, type a name or tag into **Find a lick**. The search applies to every page. Choose a progression to see just the licks tagged for it. If the list looks empty, clear the search, reset the progression filter and choose **All phrases**. Your licks stay in the book as you change filters.
+Once you have six licks, use **Search by name or tag** to search across all pages. Choose a progression to narrow the results. **Filters** shows how many licks are in each group. If nothing matches, **Clear filters** clears the search and progression and returns to **All licks**.
 
 Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your-own-licks).
 
@@ -287,7 +287,7 @@ Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your
 1. Open [Community Licks](/licks/community). If you see **Sign in**, sign in and open **Browse Community** from [Licks](/licks).
 2. Search for a phrase or choose a progression or style. Sort by **Popular** or **Newest**. Open **Filters** to narrow the list by author or maximum difficulty. **Reset filters** clears the search and restrictions.
 3. Select a line to read its score. Choose **Listen** to hear it in your instrument’s range. The heart marks a favorite. **+ Add to My Licks** puts the line in your book with the player’s name.
-4. In **My Licks**, find the line under **Other licks** and choose **+ Practice**. Check **Needs setup** if it has no progression yet.
+4. In **My Licks**, find the line under **Other licks** and choose **Add to practice set**. Check **Needs setup** if it has no progression yet.
 
 To remove the community line from your book, select **✓ In My Licks** on the community page. To keep it in the book and take it out of rotation, use **Remove** in your practice set. The separate [Lick Browser](/lickbrowser) uses **Steal** for editable excerpts from recorded solos.
 

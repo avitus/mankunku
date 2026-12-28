@@ -463,14 +463,14 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Home · Studio Desk | `460227723458142208` | `488163008313442304` |
 | Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
-| Licks · Studio Library | `460234239577821184` | `460236188301803520` |
+| Licks · Studio Library | `460234239577821184` | `488193232455479296` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
 | Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
 | Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
-| Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
+| Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
-| Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
+| Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
 | Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
@@ -658,10 +658,10 @@ through their `studio` prop without changing their calculations or other callers
 
 ### Scale reference
 
-The Scale reference is a compact reference panel with a family index, names and
-inset degree labels. Family links jump to their sections; the index wraps above
-the panel on smaller screens. Content and counts come from `getMvpScales()` and
-`SCALE_CATALOG`, preserving the existing selection and ordering. Flats and sharps
+Scale reference shows the number of scales returned by `getMvpScales()`. Each
+family link shows its own count and jumps to the corresponding rows in
+**Scale formulas**. The links wrap above the table on small screens. Family
+names and formulas follow the order of the displayed scales. Flats and sharps
 use musical glyphs visually while each formula retains its original accessible
 label. It shares the ear-training domain and the existing dark/light tokens.
 
@@ -760,9 +760,22 @@ sample loading and subsequent repeats. Per-note cursor events use that engine's
 audio clock. Dialogs use native modal focus handling and suppress editor shortcuts.
 
 
+### My Licks
+
+“The Language” sits above **My Licks**. The sidebar shows **Filters** and
+the count on **All licks**. A search or progression selection adds a matching
+count. **Clear filters** resets both inputs and returns to All licks. Empty
+sections identify the selected group. An empty library has one add action,
+which doubles as the tour target.
+
+Compact and Cards show the WJD reference with the Weimar credit. The source
+window stays in storage for duplicate detection. The header and notation on
+the detail page use the same title as the card, including for older copies
+whose stored names end in the reference.
+
 ### Add Licks
 
-The entry uses a shared Studio Desk panel with Editor first and Record marked
+“The Studio” sits above **Add licks**. The entry uses a shared Studio Desk panel with Editor first and Record marked
 Experimental. The two linked bays retain `/licks/editor` and `/licks/record`,
 with the existing descriptions and decorative keyboard/microphone illustrations.
 They stack below 600px and use the shared dark/light surfaces, focus treatment
@@ -1028,7 +1041,7 @@ reference as proof of implementation or deployment.
 ### Individual lick detail · Studio Desk
 
 `/licks/[id]` uses MagicPath component `461192586053427200`, revision
-`461202782066741248`. The native Svelte page shares `StudioPage`, `StudioPanel`,
+`488191653341970432`. The native Svelte page shares `StudioPage`, `StudioPanel`,
 `CommunityProgression` and the existing notation renderer. Its score is primary,
 with a written-key selector and Listen transport directly beside it. Practice
 membership and fit-gated progression tags occupy the right inspector; details,

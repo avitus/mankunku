@@ -6,6 +6,7 @@
 </span>
 
 <style>
+	.studio-period { color: var(--color-brass); }
 	svg {
 		display: inline-block;
 		vertical-align: baseline;

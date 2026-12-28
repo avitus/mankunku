@@ -1,6 +1,6 @@
 <script lang="ts">
 	interface Props {
-		total: number;
+		total: number | null;
 		noun: string;
 		view: 'compact' | 'cards';
 		pageSize: number;
@@ -12,7 +12,9 @@
 </script>
 
 <div class="library-view-controls">
-	<span aria-live="polite">{total} matching {noun.toLowerCase()}</span>
+	{#if total !== null}
+		<span aria-live="polite">{total} matching {noun.toLowerCase()}{total === 1 ? '' : 's'}</span>
+	{/if}
 	<div role="group" aria-label="Library view" class="library-view-switch">
 		<button aria-pressed={view === 'compact'} onclick={() => onview('compact')}>Compact</button>
 		<button aria-pressed={view === 'cards'} onclick={() => onview('cards')}>Cards</button>
@@ -20,7 +22,7 @@
 	{#if showPageSize}
 		<label
 			>Show <select
-				aria-label="{noun} per page"
+				aria-label="{noun}s per page"
 				value={pageSize}
 				onchange={(event) => onsize(Number(event.currentTarget.value))}
 			>

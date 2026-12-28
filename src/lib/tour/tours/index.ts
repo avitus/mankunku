@@ -19,7 +19,7 @@ export const TOURS: TourDefinition[] = [
 	{ id: 'welcome', title: 'Welcome to Mankunku', startsAt: '/', steps: welcomeTour },
 	{ id: 'ear-training', title: 'Ear Training', startsAt: '/ear-training', steps: earTrainingTour },
 	{ id: 'lick-practice', title: 'Lick Practice', startsAt: '/lick-practice', steps: lickPracticeTour },
-	{ id: 'licks', title: 'Your Licks', startsAt: '/licks', steps: licksTour },
+	{ id: 'licks', title: 'My Licks', startsAt: '/licks', steps: licksTour },
 	{ id: 'tunes', title: 'Your Tunes', startsAt: '/tunes', steps: tunesTour },
 	{ id: 'tune-editor', title: 'The Tune Editor', startsAt: '/tunes/editor', steps: tuneEditorTour },
 	// The scored session lives at /tunes/<id>?licks=1 — no static path to

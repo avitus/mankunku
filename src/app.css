@@ -1180,23 +1180,6 @@ html {
 	margin-top: 0;
 	justify-content: flex-end;
 }
-.library-total {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-}
-.library-total strong {
-	color: var(--color-brass-soft);
-	font: italic 42px var(--font-display);
-}
-:root.light .library-total strong {
-	color: var(--color-brass);
-}
-.library-total span {
-	font-size: 12px;
-	color: var(--studio-muted);
-	max-width: 80px;
-}
 .library-scope {
 	display: grid;
 	gap: 6px;
@@ -1223,19 +1206,6 @@ html {
 }
 :root.light .library-scope b {
 	color: var(--color-brass);
-}
-.library-next {
-	padding: 0 20px;
-}
-.library-next h2 {
-	font: 25px/1.25 var(--font-display);
-	margin: 12px 0;
-}
-.library-next p:not(.studio-label) {
-	font-size: 12px;
-	color: var(--studio-muted);
-	line-height: 1.8;
-	margin-bottom: 18px;
 }
 .library-help {
 	display: flex;
@@ -1304,8 +1274,5 @@ html {
 	}
 	.library-view-switch {
 		margin-left: 0;
-	}
-	.library-next {
-		padding: 0;
 	}
 }

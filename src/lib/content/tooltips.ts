@@ -33,7 +33,7 @@ export const tooltips = {
 			learnMore: '/docs/architecture/adaptive-difficulty'
 		},
 		tagged: {
-			text: 'In Your Licks, choose + Practice on a lick. Assign a progression so it can appear in a session.'
+			text: 'In My Licks, choose Add to practice set on a lick. Assign a progression so it can appear in a session.'
 		},
 		bestTempo: {
 			text: 'The fastest tempo at which you’ve passed any tagged lick. Lick Practice steps you up by 1–2 BPM after each strong session.'

@@ -22,7 +22,7 @@ test('First visit keeps the two practice choices and links an empty set to the l
 	await ear.locator('.tooltip-wrapper').hover();
 	await expect(ear.getByRole('tooltip')).toContainText('Once you unlock seven combinations');
 	await licks.locator('.tooltip-wrapper').hover();
-	await expect(licks.getByRole('tooltip')).toContainText('In Your Licks, choose + Practice on a lick.');
+	await expect(licks.getByRole('tooltip')).toContainText('In My Licks, choose Add to practice set on a lick.');
 });
 
 test('A new practice set shows its first-session instructions and setup link', async ({ signedInPage: page }) => {

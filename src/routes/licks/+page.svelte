@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { lickPresentation } from '$lib/lickbrowser/presentation';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import LibraryPagination from '$lib/components/console/LibraryPagination.svelte';
@@ -155,9 +156,11 @@
 	const searched = $derived.by(() => {
 		const q = licks.searchQuery.trim().toLowerCase();
 		if (!q) return myLicks;
-		return myLicks.filter(
-			(l) => l.name.toLowerCase().includes(q) || l.tags.some((t) => t.toLowerCase().includes(q))
-		);
+		return myLicks.filter((lick) => {
+			const { title, tags, reference } = lickPresentation(lick);
+			return title.toLowerCase().includes(q) || (reference && ('wjd ' + reference).includes(q))
+				|| tags.some((tag) => tag.toLowerCase().includes(q));
+		});
 	});
 
 	/** Progression options for the filter, in the canonical template order. */
@@ -262,6 +265,13 @@
 	});
 
 	let collectionScope = $state('all');
+	const filtering = $derived(!!licks.searchQuery.trim() || !!licks.progressionFilter);
+
+	function clearFilters(): void {
+		licks.searchQuery = '';
+		licks.progressionFilter = null;
+		collectionScope = 'all';
+	}
 	let libraryView = $state<'compact' | 'cards'>('compact');
 	let pageSize = $state(20);
 	let pageNumber = $state(1);
@@ -301,7 +311,7 @@
 <svelte:document onpointerdown={dismissOutside} onfocusin={dismissOutside} onkeydown={dismissOnEscape} />
 
 <SeoHead
-	title="Your Licks — Mankunku"
+	title="My Licks — Mankunku"
 	description="Your personal jazz lick book: record licks, write them in the step editor, or adopt them from the community, then send them to multi-key practice."
 />
 
@@ -331,18 +341,16 @@
 	</div>
 {/snippet}
 
-<StudioPage title="Your Licks">
+<StudioPage title="My Licks" eyebrow="The Language">
 	{#snippet actions()}
-		<a href="/licks/community" class="studio-text-action">Browse Community ↗</a>
-		<a href="/licks/add" data-tour="add-lick" class="studio-action">+ Add a lick</a>
+		<a href="/licks/community" class="studio-text-action inline-flex items-center">Browse Community ↗</a>
+		{#if myLicks.length}
+			<a href="/licks/add" data-tour="add-lick" class="studio-action">+ Add a lick</a>
+		{/if}
 	{/snippet}
 	<div class="studio-library-layout">
 		<div class="library-collection">
-			<StudioPanel
-				id="lick-collection"
-				title="The collection"
-				description="Recorded, written, or adopted. All part of your book."
-			>
+			<section id="lick-collection" class="studio-panel" aria-label="Licks">
 				{#if myLicks.length === 0 && !loaded}
 					<div class="rounded-lg bg-[var(--color-bg-secondary)] p-10 text-center" aria-busy="true">
 						<p class="font-display text-lg text-[var(--color-text-secondary)]">
@@ -355,16 +363,17 @@
 					</div>
 				{:else if myLicks.length === 0}
 					<div class="rounded-lg bg-[var(--color-bg-secondary)] p-10 text-center">
-						<p class="font-display text-lg">Your book is empty.</p>
+						<p class="font-display text-lg">No licks yet.</p>
 						<p class="mt-2 text-sm text-[var(--color-text-secondary)]">
-							Record a lick or write one in the editor, then tag it for practice to drill it through
-							all 12 keys in Lick Practice.
+							Record a lick, write one in the editor or save one from the community.
+							Add it to your practice set to play it in all 12 keys.
 						</p>
 						<a
+							data-tour="add-lick"
 							href="/licks/add"
 							class="mt-4 inline-block rounded-full bg-[var(--color-accent)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--color-accent-hover)]"
 						>
-							+ Add your first lick
+							Add your first lick
 						</a>
 					</div>
 				{:else}
@@ -372,14 +381,12 @@
 					<div class="library-filter">
 						{#if showSearch}
 							<label
-								><span class="studio-label">Find a phrase</span>
+								><span class="studio-label">Search by name or tag</span>
 								<input
 									type="search"
-									placeholder="Find a lick…"
-									aria-label="Search licks"
 									bind:value={licks.searchQuery}
 									class="w-full rounded-lg bg-[var(--color-bg-secondary)] px-4 py-2 text-sm
-						   placeholder:text-[var(--color-text-secondary)] focus:outline-none
+						   focus:outline-none
 						   focus:ring-1 focus:ring-[var(--color-accent)]"
 								/>
 							</label>
@@ -401,8 +408,8 @@
 						>
 					</div>
 					<LibraryViewControls
-						total={ordered.length}
-						noun="Licks"
+						total={filtering ? ordered.length : null}
+						noun="Lick"
 						view={libraryView}
 						showPageSize={ordered.length > 20}
 						{pageSize}
@@ -422,16 +429,15 @@
 
 					{#if ordered.length === 0}
 						<div class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center">
-							{#if licks.progressionFilter}
-								<p class="italic text-[var(--color-text-secondary)]">
-									No licks are tagged for {PROGRESSION_TEMPLATES[licks.progressionFilter]
-										.name}{licks.searchQuery.trim() ? ' that match your search' : ''}.
-								</p>
-								<p class="mt-2 text-sm text-[var(--color-text-secondary)]">
-									Open a lick and add it to this progression to see it here.
-								</p>
+							{#if filtering}
+								<p>No licks match these filters.</p>
+								<button class="studio-text-action mt-2" onclick={clearFilters}>Clear filters</button>
+							{:else if collectionScope === 'practice'}
+								<p>Your practice set is empty.</p>
+							{:else if collectionScope === 'setup'}
+								<p>No licks need setup.</p>
 							{:else}
-								<p class="italic text-[var(--color-text-secondary)]">No licks match your search.</p>
+								<p>No other licks.</p>
 							{/if}
 						</div>
 					{:else}
@@ -487,15 +493,12 @@
 						/>
 					{/if}
 				{/if}
-			</StudioPanel>
+			</section>
 		</div>
-		<aside class="library-sidebar" aria-label="Your book overview">
-			<StudioPanel id="lick-book-overview" title="Your book">
-				<div class="library-total studio-well">
-					<strong>{myLicks.length}</strong><span>Phrases collected</span>
-				</div>
+		<aside class="library-sidebar" aria-label="Lick filters">
+			<StudioPanel id="lick-book-overview" title="Filters">
 				<div class="library-scope" role="group" aria-label="Collection filters">
-					{#each [{ value: 'all', label: 'All phrases', count: counts.all }, { value: 'practice', label: 'Practice set', count: counts.practice }, { value: 'setup', label: 'Needs setup', count: counts.setup }, { value: 'other', label: 'Other licks', count: counts.other }] as scope}
+					{#each [{ value: 'all', label: 'All licks', count: counts.all }, { value: 'practice', label: 'Practice set', count: counts.practice }, { value: 'setup', label: 'Needs setup', count: counts.setup }, { value: 'other', label: 'Other licks', count: counts.other }] as scope}
 						<button
 							aria-pressed={collectionScope === scope.value}
 							onclick={() => (collectionScope = scope.value)}
@@ -504,16 +507,7 @@
 					{/each}
 				</div>
 			</StudioPanel>
-			<section
-				class="library-next"
-				data-domain="lick-practice"
-				aria-label="Practice your vocabulary"
-			>
-				<p class="studio-label">From book to bandstand</p>
-				<h2>Give your phrases a place to go.</h2>
-				<p>Choose your practice set, then take it through the keys.</p>
-				<a href="/lick-practice" class="studio-action">Lick Practice ↗</a>
-			</section>
+			<a href="/lick-practice" data-domain="lick-practice" class="studio-action self-start">Lick Practice ↗</a>
 			<div class="library-help">
 				<TourTrigger tourId="licks" steps={licksTour} label="How your book works" /><HelpLink
 					href="/docs/user-guide#your-licks"
