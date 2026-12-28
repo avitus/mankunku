@@ -67,9 +67,17 @@ function coverage(rows: Observation[]) {
 	const edges = [0, ...matches.map(r => r.end), seconds];
 	return {
 		matches: matches.length, blocks: rows.length,
+		grouped: matches.filter(r => r.grouped).length,
 		first: matches[0]?.end, last: matches.at(-1)?.end,
 		longestGap: Math.max(...edges.slice(1).map((end, i) => end - edges[i]))
 	};
+}
+
+/** Measure both sides of the tap before the worker takes ownership of the buffers. */
+function rms(samples: Float32Array) {
+	let energy = 0;
+	for (const sample of samples) energy += sample * sample;
+	return Math.sqrt(energy / samples.length);
 }
 
 /** Retain only summary data. Even a startup timeout needs an exportable clock trace. */
@@ -101,7 +109,7 @@ async function measure() {
 	const life = new AbortController();
 	const { signal } = life;
 	const readings: Observation[] = [];
-	const levels: { end: number; rms: number }[] = [];
+	const levels: { end: number; rms: number; outputRms: number }[] = [];
 	const started = new Date().toISOString();
 	const marks: { event: string; wall: number; audio: number }[] = [];
 	const wall = performance.now();
@@ -180,10 +188,8 @@ async function measure() {
 		monitorCaptureRate(ctx, input, output, row => {
 			const end = row.end - start;
 			if (end > 0 && end <= seconds + 0.2) readings.push({ ...row, end });
-		}, signal, (samples, end) => {
-			let energy = 0;
-			for (const sample of samples) energy += sample * sample;
-			levels.push({ end: end - start, rms: Math.sqrt(energy / samples.length) });
+		}, signal, (samples, end, outputSamples) => {
+			levels.push({ end: end - start, rms: rms(samples), outputRms: rms(outputSamples) });
 			if (!webAudio) return;
 			const index = Math.round((end - start) * ctx.sampleRate) - samples.length;
 			if (index >= 0 && index + samples.length <= webAudio.length) webAudio.set(samples, index);
@@ -251,7 +257,8 @@ async function measure() {
 			mic: { sampleRate, echoCancellation, noiseSuppression, autoGainControl }, summary, marks, maxLagMs, readings, direct, relative,
 			startup, waitMs: automatic ? waitMs : undefined, acoustic, coverage: stats, levels }, summary + ' · ' + timing);
 		status.textContent = summary;
-		detail.textContent = timing + ' · Longest gap ' + stats.longestGap.toFixed(1) + ' s';
+		detail.textContent = timing + ' · Longest gap ' + stats.longestGap.toFixed(1) + ' s' +
+			' · ' + stats.grouped + ' matches from repeated weak returns';
 	} catch (error) {
 		status.textContent = signal.aborted ? 'Stopped' : 'Test incomplete';
 		detail.textContent = signal.aborted ? 'No result saved.' : String(error);
@@ -298,26 +305,29 @@ function selfTest() {
 	if (!rows.some(r => r.end <= 2 && r.scale === 0.95) || rows.at(-1)?.scale !== 1) return false;
 
 	// The first few matches can pass even if the return vanishes as the
-	// playback history fills. Check the second half with steady room noise.
+	// playback history fills. Check reflections after a drop in return level.
 	const detector = new CaptureRate(rate);
 	const delay = Math.round(rate * 0.089);
 	let seed = 1957;
 	for (let i = 0; i < input.length; i++) {
 		seed = Math.imul(seed, 1664525) + 1013904223 | 0;
-		input[i] = (seed * 2e-11 * 2.4 + (source[i - delay] ?? 0)) * 0.03;
+		input[i] = (seed * 2e-11 * 2.9 + (source[i - delay] ?? 0) +
+			0.98 * (source[i - delay - 93] ?? 0)) * (i < 2 * rate ? 0.09 : 0.03);
 	}
 	let matches = 0;
+	let grouped = 0;
 	const n = detector.frames;
 	for (let i = 0; i + n <= source.length; i += n) {
 		const reading = detector.push(source.subarray(i, i + n), input.subarray(i, i + n));
 		if (reading.scale && reading.scale !== 1) return false;
 		if (i >= 2 * rate && reading.scale === 1) matches++;
+		if (reading.grouped) grouped++;
 	}
-	return matches >= 8;
+	return matches >= 8 && grouped > 0;
 }
 
 const verified = selfTest();
 document.querySelector('#control')!.textContent = verified
-	? 'Synthetic check passed. The detector caught a fast input returning to normal and tracked a weak speaker signal.'
+	? 'Synthetic check passed. The detector caught a fast input returning to normal and tracked weak reflections.'
 	: 'Synthetic check failed. Results on this browser are unreliable.';
 run.disabled = !verified;

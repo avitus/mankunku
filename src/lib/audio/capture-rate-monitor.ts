@@ -17,7 +17,7 @@ export function monitorCaptureRate(
 	signal: AbortSignal,
 	// The standalone, opt-in Mac test compares the same samples with a
 	// direct track recording. Practice never retains these blocks.
-	observeMic?: (samples: Float32Array, end: number) => void
+	observeBlock?: (samples: Float32Array, end: number, output: Float32Array) => void
 ): void {
 	signal.throwIfAborted();
 	const stride = Math.ceil(context.sampleRate / 16000);
@@ -50,7 +50,7 @@ export function monitorCaptureRate(
 		};
 		node.port.onmessage = ({ data }) => {
 			if (!worker) return;
-			observeMic?.(data.mic, data.end);
+			observeBlock?.(data.mic, data.end, data.output);
 			// Don't accumulate microphone data behind a stalled worker. The
 			// audio clock in each message lets it discard discontinuous history.
 			if (pending >= 3) return;

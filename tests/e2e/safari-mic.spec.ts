@@ -52,6 +52,7 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 	// This standalone HTML page has no Svelte root layout or hydration.
 	await page.mainFrame().goto('/');
 	await expect(page.locator('#control')).toContainText('Synthetic check passed');
+	await expect(page.locator('#control')).toContainText('tracked weak reflections');
 	const direct = await page.evaluate(() => typeof MediaRecorder !== 'undefined');
 	if (direct) await page.locator('#compare').check();
 	else await expect(page.locator('#compare')).toBeDisabled();
@@ -73,9 +74,12 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 	expect(automatic.waitMs).toBeGreaterThanOrEqual(4200);
 	expect(automatic.acoustic).toBe('Normal speed observed');
 	expect(automatic.coverage.matches).toBeGreaterThanOrEqual(96);
+	expect(automatic.coverage.grouped).toBeLessThanOrEqual(automatic.coverage.matches);
 	expect(automatic.clock.length).toBeGreaterThan(100);
 	expect(automatic.levels.some((row: { rms: number }) => row.rms > 0)).toBe(true);
 	expect(silent.coverage.matches).toBe(0);
+	expect(silent.coverage.grouped).toBe(0);
+	expect(silent.levels.some((row: { rms: number; outputRms: number }) => row.rms === 0 && row.outputRms > 0)).toBe(true);
 	expect(silent.acoustic).toContain('silent microphone');
 	await page.locator('select').selectOption('settled');
 	await page.evaluate(() => sessionStorage.removeItem('waitMs'));

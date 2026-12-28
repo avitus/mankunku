@@ -2,12 +2,15 @@ import FFT from 'fft.js';
 
 /** Duration ratios of WebKit's high, regular and low buffer converters. */
 const scales = [0.95, 1, 1.05] as const;
+const minStrength = 11;
 type Scale = typeof scales[number];
 export interface RateReading {
 	/** Null means no independent evidence (for example headphones). */
 	scale: Scale | null;
 	delayMs?: number;
 	strength?: number;
+	/** Normal speed supported by a cluster of weaker speaker returns. */
+	grouped?: true;
 }
 interface Peak {
 	scale: Scale;
@@ -73,6 +76,7 @@ class RateSearch {
 	private readonly bins: Float64Array;
 	private readonly correlation: Float64Array;
 	private peaks: Peak[] = [];
+	private recentNormal: Peak[] = [];
 
 	/** Reuse scratch space across observations and candidate delays. */
 	constructor(private hz: number, private stride: number, private local: boolean) {
@@ -111,22 +115,49 @@ class RateSearch {
 		const [best, second] = candidates.sort((a, b) => b.strength - a.strength);
 		// Peak relative to the local RMS of the correlation. Require it to
 		// stand out both above the background and above the next best rate.
-		if (best.strength < 11 || best.strength < second.strength * 1.08) return { scale: null };
+		if (best.strength < second.strength * 1.08) return { scale: null };
+		const steady = this.local && this.steadyReturn(best);
+		const strong = best.strength >= minStrength;
+		if (!strong && !steady) return { scale: null };
+		const confirmed = strong && this.confirm(best);
+		const reading: RateReading = {
+			scale: confirmed ? best.scale : null,
+			delayMs: Math.round(1000 * best.delay),
+			strength: Math.round(best.strength * 10) / 10
+		};
+		return steady && !confirmed ? { ...reading, scale: 1, grouped: true } : reading;
+	}
+
+	/** Only full-strength peaks enter the delay-slope check for speed faults. */
+	private confirm(best: Peak): boolean {
 		const consistent = this.peaks.filter(p => {
 			// For a duration ratio s, one second of mic spans 1/s seconds of output.
-			const drift = (time - p.time) * (1 - 1 / best.scale);
+			const drift = (best.time - p.time) * (1 - 1 / best.scale);
 			const movement = best.delay - p.delay;
 			return p.scale === best.scale &&
 				(best.scale === 1 || Math.abs(movement) >= 0.018) &&
 				Math.abs(movement - drift) < 0.0015;
 		});
 		this.peaks.push(best);
-		return {
-			// More independent searches mean more chances for a stray match.
-			scale: consistent.length >= (this.local ? 2 : 1) ? best.scale : null,
-			delayMs: Math.round(1000 * best.delay),
-			strength: Math.round(best.strength * 10) / 10
-		};
+		return consistent.length >= (this.local ? 2 : 1);
+	}
+
+	/** Reflections can swap which path wins, even at a constant rate. Require
+	 * three independent normal-rate peaks, each with at least half the usual
+	 * peak power, in a single 3.5 ms delay range. Both changed rates move
+	 * over 9 ms per block. Never add this evidence to the fault history. */
+	private steadyReturn(best: Peak): boolean {
+		if (best.scale !== 1 || best.strength < minStrength / Math.SQRT2) return false;
+		// Five 200 ms observations including the current block, allowing
+		// for rounding to whole input frames at unusual sample rates.
+		this.recentNormal = this.recentNormal.filter(p => best.time - p.time <= 0.81);
+		this.recentNormal.push(best);
+		return this.recentNormal.some(p => {
+			const low = Math.min(p.delay, best.delay);
+			const high = low + 0.0035;
+			return best.delay <= high &&
+				this.recentNormal.filter(q => q.delay >= low && q.delay <= high).length >= 3;
+		});
 	}
 
 	/** Undo each candidate rate once for all reference windows. */
