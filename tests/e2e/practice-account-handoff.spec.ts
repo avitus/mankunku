@@ -13,8 +13,8 @@ for (const daily of [false, true]) {
 		signedInPage: page, baseURL
 	}: { signedInPage: Page; baseURL: string | undefined }): Promise<void> => {
 		requireRealtimeAudio(page);
-		await holdBoundary(page, 'account');
-		await page.exposeFunction('switchTestAccount', async (): Promise<void> => {
+		await holdBoundary(page, 'retire');
+		await page.exposeFunction('retirePractice', async (): Promise<void> => {
 			await broadcastTokenRefresh(page, successor);
 			await page.waitForFunction(id => localStorage.getItem('mankunku:__active') === JSON.stringify(id), successor.id);
 		});

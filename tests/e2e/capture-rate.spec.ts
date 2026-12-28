@@ -71,12 +71,17 @@ test('a speed change in the answer drops both scores and Start retries the same 
 	expect(await page.evaluate(() => Number(sessionStorage.decodesAtOpen))).toBeGreaterThan(10);
 	expect(await page.evaluate(() => sessionStorage.sources)).toBe('1');
 	/** Compare what was actually scheduled on either side of the interruption. */
-	const phrases = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('backing-track-log') ?? '[]').map((row: {phraseId: string}) => row.phraseId));
-	const [first] = await phrases();
+	const phrases = (): Promise<string[]> => page.evaluate((): string[] => JSON.parse(sessionStorage.getItem('backing-track-log') ?? '[]').map((row: {phraseId: string}) => row.phraseId));
+	const beforeRetry = await phrases();
+	const [first] = beforeRetry;
 	expect(first).toBeTruthy();
 	await start.click();
-	await expect.poll(async () => (await phrases()).length).toBeGreaterThan(1);
-	expect((await phrases())[0]).toBe(first);
+	// The log prepends each schedule. Compare the first new entry even
+	// if another phrase has already been scheduled by the time we read it.
+	await expect.poll(async (): Promise<string | undefined> => {
+		const log = await phrases();
+		return log[log.length - beforeRetry.length - 1];
+	}).toBe(first);
 	await expect.poll(attempts, { timeout: 35000 }).toBe(1);
 });
 

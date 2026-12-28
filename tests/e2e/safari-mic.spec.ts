@@ -70,6 +70,24 @@ async function downloadResult(page: Page): Promise<{
 }
 
 test('Mac microphone check identifies a normal room return', async ({ page }: { page: Page }): Promise<void> => {
+	// The final marker has to make the round trip, even after the audio
+	// source's fixed tail has elapsed. Hold only the worker reply.
+	await page.addInitScript((): void => {
+		const send = Worker.prototype.postMessage;
+		Worker.prototype.postMessage = function(message: unknown, options?: StructuredSerializeOptions | Transferable[]): void {
+			if (typeof message === 'number') {
+				const deliver = this.onmessage!.bind(this);
+				this.onmessage = (event: MessageEvent): void => {
+					if (event.data !== message) return deliver(event);
+					setTimeout(() => {
+						sessionStorage.markerDelivered = 'yes';
+						deliver(event);
+					}, 150);
+				};
+			}
+			Reflect.apply(send, this, [message, options]);
+		};
+	});
 	await openDiagnostic(page);
 	const direct = await page.evaluate(() => typeof MediaRecorder !== 'undefined');
 	if (direct) await page.locator('#compare').check();
@@ -80,6 +98,7 @@ test('Mac microphone check identifies a normal room return', async ({ page }: { 
 	await expect(page.locator('li').first()).toContainText('Clock settled after', { timeout: 49000 });
 	await expect(page.locator('li').first()).toContainText(/s · Normal speed observed · \d+\/\d+ matches/);
 	expect(await page.evaluate(() => Number(sessionStorage.waitMs))).toBeGreaterThanOrEqual(4190);
+	expect(await page.evaluate((): string => sessionStorage.markerDelivered)).toBe('yes');
 	const automatic = await downloadResult(page);
 	expect(automatic.mode).toBe('automatic');
 	expect(automatic.waitMs).toBeGreaterThanOrEqual(4200);

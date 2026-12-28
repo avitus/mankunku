@@ -8,7 +8,7 @@ afterEach(() => {
 
 /** Deliver messages manually so the two queues can stall independently. */
 function monitor(): {
-	drain: () => Promise<boolean>;
+	drain: (since?: number) => Promise<boolean>;
 	sent: unknown[];
 	forwarded: unknown[];
 	fromTap: (data: unknown) => void;
@@ -100,4 +100,39 @@ it('bounds a stalled check and retires the unavailable monitor', async () => {
 	expect(graph.sent).toEqual([1, 'stop']);
 	expect(graph.failure).toHaveBeenCalledOnce();
 	expect(await graph.drain()).toBe(false);
+});
+
+it.each([3, 6])('checks every retained block and flags losses among %i blocks', async (count: number): Promise<void> => {
+	const graph = monitor();
+	for (let i = 0; i < count; i++) {
+		graph.fromTap({ mic: new Float32Array(2), output: new Float32Array(2), end: i + 1 });
+	}
+	const first = graph.drain();
+	graph.fromTap(graph.sent[0]);
+	expect(graph.forwarded).toHaveLength(4);
+	for (let i = 0; i < 3; i++) graph.fromWorker({ end: i + 1, scale: 1 });
+	graph.fromWorker(graph.sent[0]);
+	expect(await first).toBe(count === 3);
+	const next = graph.drain();
+	graph.fromTap(graph.sent[1]);
+	graph.fromWorker(graph.sent[1]);
+	expect(await next).toBe(true);
+	graph.abort();
+});
+
+it('keeps drops after a tap marker in the next pass and ignores pre-start drops', async (): Promise<void> => {
+	const graph = monitor();
+	const block = { mic: new Float32Array(2), output: new Float32Array(2), end: 1 };
+	for (let i = 0; i < 4; i++) graph.fromTap(block);
+	const first = graph.drain(1);
+	graph.fromTap(graph.sent[0]);
+	graph.fromTap({ ...block, end: 2 });
+	const next = graph.drain(1);
+	graph.fromTap(graph.sent[1]);
+	for (let i = 0; i < 3; i++) graph.fromWorker({ end: 1, scale: 1 });
+	graph.fromWorker(graph.sent[0]);
+	graph.fromWorker(graph.sent[1]);
+	expect(await first).toBe(true);
+	expect(await next).toBe(false);
+	graph.abort();
 });

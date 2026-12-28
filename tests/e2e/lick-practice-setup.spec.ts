@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedUserLicks, SAMPLE_USER_LICKS } from './fixtures/storage';
 
@@ -10,11 +10,11 @@ import { seedOnboardedAnonymous, seedStorage, seedUserLicks, SAMPLE_USER_LICKS }
  */
 
 test.describe('lick-practice setup', () => {
-	test.beforeEach(async ({ page }) => {
+	test.beforeEach(async ({ page }: { page: Page }): Promise<void> => {
 		await seedOnboardedAnonymous(page);
 	});
 
-	test('shows tag-some-licks guidance when no licks are tagged', async ({ page }) => {
+	test('shows tag-some-licks guidance when no licks are tagged', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/lick-practice');
 		// Keep the entry action discoverable, with guidance explaining why it is disabled.
 		await expect(page.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeDisabled();
@@ -29,7 +29,7 @@ test.describe('lick-practice setup', () => {
 			page.locator('main').getByRole('link', { name: /browse your licks/i })
 		).toBeVisible();
 	});
-	test('An empty drill has one library action in the picker', async ({ page }) => {
+	test('An empty drill has one library action in the picker', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/lick-practice');
 		await page.getByRole('radio', { name: /Deep Practice/ }).click();
 		const main = page.locator('main');
@@ -41,7 +41,7 @@ test.describe('lick-practice setup', () => {
 		await expect(launch.locator('a, p, h2')).toHaveCount(0);
 	});
 
-	test('Deep Practice recognises practice tags on the lick itself', async ({ page }) => {
+	test('Deep Practice recognises practice tags on the lick itself', async ({ page }: { page: Page }): Promise<void> => {
 		await seedUserLicks(page, [{
 			...(SAMPLE_USER_LICKS[0] as Record<string, unknown>),
 			tags: ['practice']
@@ -53,9 +53,9 @@ test.describe('lick-practice setup', () => {
 		await expect(page.getByRole('button', { name: 'Start Drill' })).toBeEnabled();
 	});
 
-	test('Setup help describes the active keys, backing and tempo rule', async ({ page }) => {
+	test('Setup help describes the active keys, backing and tempo rule', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/lick-practice');
-		const help = async (label: string) => {
+		const help = async (label: string): Promise<Locator> => {
 			const control = page.locator('main .console-engrave').filter({ hasText: label });
 			await control.locator('.tooltip-wrapper').hover();
 			return control.getByRole('tooltip').locator('.tooltip-text');
@@ -68,7 +68,7 @@ test.describe('lick-practice setup', () => {
 		await expect(await help('Tempo Bump')).toHaveText('Each time you clear the rotation, the tempo increases by this percentage, rounded up to a whole BPM.');
 	});
 
-	test('Tricks explains locked pairs and shows the shared tempo control', async ({ page }) => {
+	test('Tricks explains locked pairs and shows the shared tempo control', async ({ page }: { page: Page }): Promise<void> => {
 		await page.goto('/lick-practice');
 		await page.getByRole('radio', { name: /Tricks Drill/ }).click();
 		await page.getByRole('radio', { name: 'Triad Pairs', exact: true }).click();
@@ -94,7 +94,7 @@ async function seedPracticeSet(page: Page): Promise<void> {
 	});
 }
 
-test('Duration controls the queued count beside Start and keeps its value across session choices', async ({ page }) => {
+test('Duration controls the queued count beside Start and keeps its value across session choices', async ({ page }: { page: Page }): Promise<void> => {
 	await seedPracticeSet(page);
 	await page.goto('/lick-practice');
 	const launch = page.getByRole('region', { name: 'Start practice' });
@@ -131,22 +131,28 @@ test('Duration controls the queued count beside Start and keeps its value across
 });
 
 for (const width of [1200, 390, 320]) {
-	test(`Practice launch fits ${width}px`, async ({ page }, testInfo) => {
+	test(`Practice launch fits ${width}px`, async ({ page }: { page: Page }, testInfo: TestInfo): Promise<void> => {
 		await seedPracticeSet(page);
 		await page.setViewportSize({ width, height: 1000 });
 		await page.goto('/lick-practice');
 		const launch = page.getByRole('region', { name: 'Start practice' });
-		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await expect.poll((): Promise<boolean> => page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await expect(launch.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeEnabled();
+		type Pad = { row: number; label: number; detail: number };
 		const rows = await page.getByRole('radiogroup', { name: 'Session type' })
-			.getByRole('radio').evaluateAll(pads => pads.map(pad => ({
+			.getByRole('radio').evaluateAll((pads: Element[]): Pad[] => pads.map((pad: Element): Pad => ({
 				row: pad.getBoundingClientRect().top,
 				label: pad.querySelector('.pad-label')!.getBoundingClientRect().top,
 				detail: pad.querySelector('.pad-sublabel')!.getBoundingClientRect().top
 			})));
 		expect(rows).toHaveLength(4);
-		for (const pad of rows) expect(pad).toEqual(rows.find(other => other.row === pad.row));
-		const offset = await launch.locator('.launch-go').evaluate(go => {
+		// Session buttons occupy four columns on desktop and two below 701px.
+		const columns = width > 700 ? 4 : 2;
+		for (let i = 0; i < rows.length; i += columns) {
+			for (const peer of rows.slice(i + 1, i + columns)) expect(peer).toEqual(rows[i]);
+		}
+		if (columns === 2) expect(rows[2].row).toBeGreaterThan(rows[0].row);
+		const offset = await launch.locator('.launch-go').evaluate((go: Element): number => {
 			const button = go.querySelector('button')!.getBoundingClientRect();
 			const area = go.getBoundingClientRect();
 			return Math.abs(button.left + button.width / 2 - area.left - area.width / 2);

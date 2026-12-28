@@ -15,6 +15,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '$lib/supabase/types';
+import { markPracticeReset } from '$lib/persistence/practice-reset';
 import { resetProgress } from '$lib/state/progress.svelte';
 import { settings, saveSettings } from '$lib/state/settings.svelte';
 import { clearLickPracticeSessions } from '$lib/persistence/lick-practice-sessions';
@@ -26,6 +27,12 @@ import { deleteAllRecordingsFromCloud } from '$lib/persistence/sync';
 export async function resetAllPracticeData(supabase?: SupabaseClient<Database>): Promise<void> {
 	// Persist the cloud reset intent before clearing the local source logs.
 	if (supabase) queueLickReportReset();
+	let localFailure: { error: unknown } | undefined;
+	try {
+		markPracticeReset();
+	} catch (error) {
+		localFailure = { error };
+	}
 	// 1. Ear-training progress + history + cloud detail rows + daily summaries.
 	resetProgress(supabase);
 	// 2. The lick session log — the piece the Settings reset used to miss. Clear
@@ -35,7 +42,6 @@ export async function resetAllPracticeData(supabase?: SupabaseClient<Database>):
 	settings.tonalityOverride = null;
 	saveSettings(supabase, ['tonalityOverride']);
 	// 4. Local recordings (IndexedDB) + cloud audio (was orphaned before).
-	let localFailure: { error: unknown } | undefined;
 	try {
 		await clearAllRecordings();
 	} catch (err) {
@@ -49,7 +55,7 @@ export async function resetAllPracticeData(supabase?: SupabaseClient<Database>):
 			console.warn('Failed to delete cloud recordings during reset:', err);
 		}
 	}
-	// The takes are still in this browser. Reject, after the cloud deletion
+	// A local operation failed. Reject after the cloud deletion
 	// has had its turn, so the caller tells the player the reset did not finish.
 	if (localFailure) throw localFailure.error;
 }

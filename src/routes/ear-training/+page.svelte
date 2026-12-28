@@ -102,6 +102,7 @@
 
 	let phraseIndex = $state(0);
 	let micCapture: MicCapture | null = null;
+	let rateCheckStart = 0;
 	let retryRate = $state<string | null>(null);
 	let rateMessage = $state('');
 	let pitchDetector: PitchDetectorHandle | null = null;
@@ -121,9 +122,10 @@
 	// Client-side navigation must let the bounded check hand the ended
 	// take to finishing before teardown closes its monitor and reader.
 	let closingTake: Promise<void> | undefined;
-	let accountChanged = $state(false);
-	const scope = protectScoreHandoff(() => closingTake, () => {
-		accountChanged = true;
+	let retired = $state('');
+	const scope = protectScoreHandoff(() => closingTake, (message: string): void => {
+		if (retired) return;
+		retired = message;
 		teardownPractice();
 		void playback?.stopPlayback();
 	});
@@ -639,7 +641,7 @@
 	/** Drop the entire call and response before either scoring path can credit it. */
 	function watchTakeSpeed(): void {
 		if (!micCapture) return;
-		const start = micCapture.context.currentTime;
+		const start = rateCheckStart = micCapture.context.currentTime;
 		const phraseId = session.phrase?.id;
 		micCapture.onRateFault = end => {
 			if (destroyed || (end !== null && end <= start)) return;
@@ -842,7 +844,7 @@
 	async function commitRecording(): Promise<void> {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
 		const generation = playGeneration;
-		const drained = micCapture?.drainRate?.();
+		const drained = micCapture?.drainRate?.(rateCheckStart);
 		// The take has ended: every later step is timed from here.
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
@@ -907,7 +909,7 @@
 		const complete = drained ? await drained : true;
 		if (scope.aborted || !currentRun(generation) || !complete) {
 			openTake?.drop();
-			if (currentRun(generation)) discardForRate(phrase.id, 'Microphone speed check interrupted.');
+			if (!scope.aborted && currentRun(generation)) discardForRate(phrase.id, 'Microphone speed check interrupted.');
 			return;
 		}
 		if (micCapture) micCapture.onRateFault = undefined;
@@ -1158,8 +1160,8 @@
 	description="Call-and-response jazz ear training. Hear a phrase in the day's key, echo it on your instrument, and get pitch and rhythm scored note by note in real time."
 />
 
-{#if accountChanged}
-	<p role="alert">Your account changed. Reload the page to resume practice.</p>
+{#if retired}
+	<p role="alert">{retired} Reload the page to resume practice.</p>
 {:else}
 <EarTrainingConsole
 	{writtenKey}

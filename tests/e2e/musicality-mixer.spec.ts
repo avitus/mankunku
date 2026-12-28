@@ -72,7 +72,7 @@ for (const mode of ['coordinated']) test(`mutes the three instrument buses and R
  await expect.poll(async () => Number(await page.getByTestId('listening-position').getAttribute('data-bar-index'))).toBeGreaterThanOrEqual(1);
  await expect(page.getByTestId('listening-keyboard')).toBeDisabled();
  const room = page.getByRole('meter', { name: 'Room audio signal' });
- const roomDb = async () => Number(await room.getAttribute('aria-valuenow') ?? NaN);
+ const roomDb = async (): Promise<number> => Number(await room.getAttribute('aria-valuenow') ?? NaN);
  await expect.poll(roomDb).toBeGreaterThan(-60);
  for (const [label, level] of [['Bass', .05], [keyboard, backingKeyboardTrim(keyboard === 'Organ' ? 'organ' : 'piano')], ['Drums', 1.8], ['Room', ROOM_RETURN_GAIN]] as const) {
   // Identify the actual mix bus by its baseline trim before changing it.

@@ -23,14 +23,14 @@ export function backdoorDominants(flat: FlattenedTune, order: number[], evidence
 		const left = flat.harmony[order[right - 1]];
 		const next = flat.harmony[order[right]].startOffset;
 		return compareFractions(addFractions(left.startOffset, left.duration), next) === 0 &&
-			!boundaries.some(b => b > fractionToFloat(left.startOffset) && b <= fractionToFloat(next));
+			!boundaries.some((b: number): boolean => b > fractionToFloat(left.startOffset) && b <= fractionToFloat(next));
 	}
 	for (let i = 1; i < order.length; i++) {
 		const tonic = evidence[order[i]], dominant = evidence[order[i - 1]];
 		if (!tonic?.majorTonic || !dominant?.dominantSeventh ||
 			pitchClassInterval(dominant.root, tonic.root) !== 2 || !connected(i)) continue;
 
-		const isTonic = (chord: ChordEvidence | null) => chord?.majorTonic && chord.root === tonic.root;
+		const isTonic = (chord: ChordEvidence | null): boolean | undefined => chord?.majorTonic && chord.root === tonic.root;
 		let first = i - 1;
 		while (connected(first)) {
 			const previous = evidence[order[first - 1]];

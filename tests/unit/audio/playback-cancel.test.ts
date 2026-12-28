@@ -92,7 +92,7 @@ vi.mock('tone', () => {
 		disconnect() {
 			return this;
 		}
-		dispose() {}
+		dispose(): void {}
 		triggerAttackRelease = mocks.trigger;
 	}
 	return {

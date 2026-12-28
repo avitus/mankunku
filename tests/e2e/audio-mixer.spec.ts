@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { audioReferenceBundle } from './fixtures/audio-reference-bundle';
 
@@ -231,19 +232,20 @@ test('4/4 export sounds the bass and complete piano chord between contiguous MID
  expect(result.error).toBeLessThan(2/32768);
 });
 
-test('Room returns a subtle, measurable snare tail at playback and export rates', async ({ page }) => {
+test('Room returns a subtle, measurable snare tail at playback and export rates', async ({ page }: { page: Page }): Promise<void> => {
  await page.goto('/');
  const source = await audioReferenceBundle();
  const rows = await page.evaluate(async source => {
   const lib = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
-  const fetchAudio = async (url: string) => (await fetch(url)).arrayBuffer();
+  const fetchAudio = async (url: string): Promise<ArrayBuffer> => (await fetch(url)).arrayBuffer();
   const [snare, impulse] = await Promise.all([fetchAudio(lib.DRUM_BUFFERS.snare_med), fetchAudio(lib.ROOM_IR_URL)]);
   const rows = [];
   for (const rate of [44100, 48000]) {
    const decode = new OfflineAudioContext(2, 1, rate);
    const sample = await decode.decodeAudioData(snare.slice(0));
    const ir = await decode.decodeAudioData(impulse.slice(0));
-   const render = async (room: number, attachRoom = true) => {
+   type RoomEnergy = { dry: number; wet: number; tail: number; peak: number };
+   const render = async (room: number, attachRoom: boolean = true): Promise<RoomEnergy> => {
     const ctx = new OfflineAudioContext(2, rate, rate);
     // Observe the same mono sums as the two desk analysers, before compression.
     const taps = ctx.createChannelMerger(2);
@@ -261,7 +263,7 @@ test('Room returns a subtle, measurable snare tail at playback and export rates'
     hit.start(0, 0, .1);
     const pcm = await ctx.startRendering();
     bus.dispose();
-    const energy = (data: Float32Array) => data.reduce((sum, v) => sum + v * v, 0);
+    const energy = (data: Float32Array): number => data.reduce((sum, v) => sum + v * v, 0);
     const wet = pcm.getChannelData(1);
     return { dry: energy(pcm.getChannelData(0)), wet: energy(wet), tail: energy(wet.subarray(rate * .11)),
      peak: wet.reduce((max, v) => Math.max(max, Math.abs(v)), 0) };

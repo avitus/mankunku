@@ -201,7 +201,7 @@ async function measure(): Promise<void> {
 		const input = mode.value === 'dual' ? ctx.createMediaStreamSource(stream) : source;
 		const webAudio = compare.checked ? new Float32Array(ref.length) : undefined;
 		let start = ctx.currentTime;
-		monitorCaptureRate(ctx, input, output, row => {
+		const drain = monitorCaptureRate(ctx, input, output, row => {
 			const end = row.end - start;
 			if (end > 0 && end <= seconds + 0.2) readings.push({ ...row, end });
 		}, signal, (samples, end, outputSamples) => {
@@ -244,6 +244,7 @@ async function measure(): Promise<void> {
 		await Promise.all([done, preload ? Promise.resolve() : load()]);
 		signal.throwIfAborted();
 		mark('end');
+		const settled = drain(start);
 		clearInterval(timer);
 		clearInterval(clockTimer);
 		if (recorder?.state === 'recording') recorder.stop();
@@ -260,9 +261,11 @@ async function measure(): Promise<void> {
 				relative = compareSignals(webAudio, raw, ctx.sampleRate);
 			} catch { direct = relative = []; }
 		}
+		const complete = await settled;
 		signal.throwIfAborted();
 		const stats = coverage(readings);
-		const acoustic = readings.length && levels.length && levels.every(r => !r.rms)
+		const acoustic = !complete ? 'Inconclusive · incomplete microphone check'
+			: readings.length && levels.length && levels.every(r => !r.rms)
 			? 'Inconclusive · silent microphone' : verdict(readings);
 		const summary = (startup ? startup + ' · ' : '') + acoustic +
 			' · ' + stats.matches + '/' + stats.blocks + ' matches' + (direct && relative ?

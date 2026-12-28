@@ -394,7 +394,7 @@ describe('alignNotes with one late pitch match and a full rhythm', () => {
 	// At 120 bpm with 60% swing the slots are 0, 0.8, 1.0 and 1.5 seconds.
 	const played = [60, 62, 64, 67].map((midi, i) =>
 		makeDetected(midi, [0.35, 0.98, 1.21, 1.66][i]));
-	const slots = (notes: DetectedNote[]) => alignNotes(expected, notes, TEMPO, 0.6)
+	const slots = (notes: DetectedNote[]): (number | null)[] => alignNotes(expected, notes, TEMPO, 0.6)
 		.filter(p => p.expectedIndex !== null).map(p => p.detectedIndex);
 
 	it('keeps the three substitutions in time despite the late first attack', () => {

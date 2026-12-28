@@ -1,7 +1,8 @@
+import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 
-test('The landing example explains the same phrase in both practice tabs', async ({ page }) => {
+test('The landing example explains the same phrase in both practice tabs', async ({ page }: { page: Page }): Promise<void> => {
 	await page.goto('/');
 	const landing = page.locator('.landing-desk');
 	await expect(landing.getByRole('navigation')).toHaveCount(0);
@@ -25,7 +26,7 @@ test('The landing example explains the same phrase in both practice tabs', async
 	await expect(page.locator('#two-sides').getByRole('heading', { name: 'Licks and Tricks' })).toBeVisible();
 });
 
-test('The tune example introduces suggestions alone and preserves links and sharing details', async ({ page }) => {
+test('The tune example introduces suggestions alone and preserves links and sharing details', async ({ page }: { page: Page }): Promise<void> => {
 	await page.goto('/');
 	const tunes = page.locator('#tunes');
 	await expect(tunes).toContainText('Mankunku suggests licks from your library that fit the chord changes.');
@@ -42,13 +43,13 @@ test('The tune example introduces suggestions alone and preserves links and shar
 });
 
 for (const theme of ['light', 'dark']) {
-	test(`The ${theme} landing page fits small phones, tablets and desktops`, async ({ page }, info) => {
+	test(`The ${theme} landing page fits small phones, tablets and desktops`, async ({ page }: { page: Page }, info: TestInfo): Promise<void> => {
 		await seedStorage(page, { settings: { ...SETTINGS_ONBOARDED, theme }, 'tour-state': TOUR_DISMISSED });
 		await page.goto('/');
-		await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('light'))).toBe(theme === 'light');
+		await expect.poll((): Promise<boolean> => page.locator('html').evaluate((el: Element): boolean => el.classList.contains('light'))).toBe(theme === 'light');
 		const staff = page.locator('.landing-staff');
 		await expect(staff).toBeVisible();
-		const dimensions = await staff.evaluate(async (el) => {
+		const dimensions = await staff.evaluate(async (el: Element): Promise<number | null> => {
 			const source = getComputedStyle(el).maskImage.match(/^url\(["']?([^"')]+)["']?\)$/)?.[1];
 			if (!source) return null;
 			const img = new Image();
@@ -59,7 +60,7 @@ for (const theme of ['light', 'dark']) {
 		expect(dimensions).toBeGreaterThan(0);
 		for (const width of [1440, 850, 768, 390, 320]) {
 			await page.setViewportSize({ width, height: 900 });
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+			expect(await page.evaluate((): number => document.documentElement.scrollWidth)).toBe(width);
 			if (info.project.name === 'chromium' && [390, 1440].includes(width)) {
 				await page.locator('.landing-hero').screenshot({ path: info.outputPath(`hero-${theme}-${width}.png`) });
 			}

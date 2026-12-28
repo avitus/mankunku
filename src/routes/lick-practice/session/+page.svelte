@@ -173,11 +173,13 @@
 	let micSetupAbort: AbortController | undefined;
 	let micWaiting = $state(false);
 	let micStartupError = $state('');
+	let rateCheckStart = 0;
 	let retryRate = $state('');
 	let pendingScore: Promise<void> | null = null;
-	let accountChanged = $state(false);
-	const scope = protectScoreHandoff(() => pendingScore, () => {
-		accountChanged = true;
+	let retired = $state('');
+	const scope = protectScoreHandoff(() => pendingScore, (message: string): void => {
+		if (retired) return;
+		retired = message;
 		destroyed = true;
 		releaseScreenWakeLock();
 		releaseAudio();
@@ -783,7 +785,7 @@
 					// Pause discards the open recorder and retains the current
 					// key and pass. It also cancels later boundary callbacks.
 					if (micCapture) {
-						const start = micCapture.context.currentTime;
+						const start = rateCheckStart = micCapture.context.currentTime;
 						micCapture.onRateFault = end => {
 							if ((end !== null && end <= start) || inScoreHold || !setupIsCurrent(generation)) return;
 							retryRate = end === null ? 'Microphone speed check interrupted.' : 'Microphone speed changed.';
@@ -1386,7 +1388,7 @@
 		const metronomeForSave = settings.metronomeEnabled;
 		const instrumentIdForSave = detectorInstrumentId;
 		const scoringInstrument = instrument;
-		const drained = micCapture?.drainRate?.();
+		const drained = micCapture?.drainRate?.(rateCheckStart);
 		const window = currentWindow;
 		const speakerReduction = { atOpen: window.reductionAtOpen, atClose: roomStatus.active };
 		currentWindow = null;
@@ -2131,8 +2133,8 @@
 	{/if}
 {/snippet}
 
-{#if accountChanged}
-	<p role="alert">Your account changed. Reload the page to resume practice.</p>
+{#if retired}
+	<p role="alert">{retired} Reload the page to resume practice.</p>
 {:else}
 <div class="studio-desk practice-desk" class:keymap={useKeyMap} class:daily={isDailyPractice()} class:report={!!sessionReport && lickPractice.phase === 'complete'}>
 <div class="studio-panel space-y-4" data-domain="lick-practice">

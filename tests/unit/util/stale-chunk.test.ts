@@ -305,8 +305,10 @@ describe('resolveNavRecovery (probe-gated recovery)', () => {
 			pending = next.promise;
 			save.resolve();
 			await checked.promise;
+			const stillPending = Symbol();
+			expect(await Promise.race([reload, new Promise(resolve => setTimeout(() => resolve(stillPending), 0))])).toBe(stillPending);
 			next.resolve();
-			await reload;
+			await expect(reload).resolves.toBeUndefined();
 		} finally {
 			save.resolve();
 			next.resolve();

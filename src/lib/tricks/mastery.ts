@@ -195,8 +195,8 @@ export function getVariantByKey(variantKey: string): TrickVariantDefinition | un
 
 /** Every prerequisite within a variant is required, across all its clauses. */
 function requiredPasses(variant: TrickVariantDefinition): string {
-	return variant.prerequisites.flatMap(({ variants, passes }) =>
-		variants.map(key => {
+	return variant.prerequisites.flatMap(({ variants, passes }: TrickVariantDefinition['prerequisites'][number]): string[] =>
+		variants.map((key: string): string => {
 			const label = getVariantByKey(key)?.label ?? key;
 			return `${label} ${passes === 1 ? 'once' : `${passes} times`}`;
 		})
@@ -211,7 +211,7 @@ export function variantRequirement(variant: TrickVariantDefinition): string {
 /** A parameter becomes selectable through any variant carrying that value. */
 export function optionRequirement(trickId: string, name: string, value: string): string {
 	const paths = getVariantsForTrick(trickId)
-		.filter(variant => variant.params[name] === value)
+		.filter((variant: TrickVariantDefinition): boolean => variant.params[name] === value)
 		.map(requiredPasses);
 	if (!paths.length || paths.includes('')) return '';
 	return `Pass ${[...new Set(paths)].join(' or pass ')}.`;

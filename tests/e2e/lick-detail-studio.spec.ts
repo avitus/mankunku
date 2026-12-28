@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedUserLicks, SETTINGS_ONBOARDED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
@@ -66,7 +67,7 @@ test('changing the written key stops the previous audition state',async({page})=
  await expect(page.getByRole('button',{name:'Stop',exact:true})).toHaveCount(0);
 });
 
-test('library audition offers a square Stop control while playing', async ({ page }) => {
+test('library audition offers a square Stop control while playing', async ({ page }: { page: Page }): Promise<void> => {
  await seedOnboardedAnonymous(page);
  await seedUserLicks(page, [phrase]);
  await installAudioMock(page);

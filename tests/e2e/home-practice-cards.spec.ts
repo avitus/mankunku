@@ -1,10 +1,11 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import { seedStorage, seedUserLicks, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 
 const onboarded = { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED };
 const tags = { 'e2e-user-lick-bebop': ['practice', 'prog:ii-V-I-major'] };
 
-test('First visit keeps the two practice choices and links an empty set to the library', async ({ signedInPage: page }) => {
+test('First visit keeps the two practice choices and links an empty set to the library', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	await seedStorage(page, onboarded);
 	await page.goto('/');
 	const ear = page.locator('#home-ear');
@@ -25,7 +26,7 @@ test('First visit keeps the two practice choices and links an empty set to the l
 	await expect(licks.getByRole('tooltip')).toContainText('In My Licks, choose Add to practice set on a lick.');
 });
 
-test('A new practice set shows its first-session instructions and setup link', async ({ signedInPage: page }) => {
+test('A new practice set shows its first-session instructions and setup link', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	await seedUserLicks(page);
 	await seedStorage(page, { ...onboarded, 'user-lick-tags': tags });
 	await page.goto('/');
@@ -34,7 +35,7 @@ test('A new practice set shows its first-session instructions and setup link', a
 	await expect(licks.getByRole('link', { name: 'Set up Lick Practice', exact: true })).toHaveAttribute('href', '/lick-practice');
 });
 
-test('Changing the practice set keeps the two activities’ histories separate', async ({ signedInPage: page }) => {
+test('Changing the practice set keeps the two activities’ histories separate', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	await seedUserLicks(page);
 	await seedStorage(page, {
 		...onboarded,
@@ -52,7 +53,7 @@ test('Changing the practice set keeps the two activities’ histories separate',
 	await expect(licks).not.toContainText('110 BPM');
 });
 
-test('Returning players see their own latest result for each activity', async ({ signedInPage: page }) => {
+test('Returning players see their own latest result for each activity', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	await seedUserLicks(page);
 	await seedStorage(page, {
 		...onboarded,

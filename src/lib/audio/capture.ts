@@ -23,7 +23,7 @@ export interface MicCapture {
 	onRateFault?: (end: number | null) => void;
 	rateMonitor?: AbortController;
 	/** Wait for results from all complete blocks before committing a score. */
-	drainRate?: () => Promise<boolean>;
+	drainRate?: (since?: number) => Promise<boolean>;
 }
 
 /**
@@ -54,7 +54,7 @@ export async function requestMicPermission(): Promise<void> {
 }
 
 /** Open an independent microphone graph, owned by its caller. */
-export async function openMicrophone(signal?: AbortSignal, checkRate = false, onWaiting?: () => void): Promise<MicCapture> {
+export async function openMicrophone(signal?: AbortSignal, checkRate: boolean = false, onWaiting?: () => void): Promise<MicCapture> {
 	const audioCtx = await initAudio();
 	signal?.throwIfAborted();
 	let native: AudioContext | undefined;

@@ -19,7 +19,7 @@ export function monitorCaptureRate(
 	// direct track recording. Practice never retains these blocks.
 	observeBlock?: (samples: Float32Array, end: number, output: Float32Array) => void,
 	onFailure?: () => void
-): () => Promise<boolean> {
+): (since?: number) => Promise<boolean> {
 	signal.throwIfAborted();
 	const stride = Math.ceil(context.sampleRate / 16000);
 	const node = new AudioWorkletNode(context, 'capture-rate', {
@@ -32,10 +32,15 @@ export function monitorCaptureRate(
 	let worker: Worker | undefined;
 	let pending = 0;
 	let sequence = 0;
-	const boundaries = new Map<number, (complete: boolean) => void>();
+	let droppedEnd = -Infinity;
+	const boundaries = new Map<number, {
+		since: number;
+		complete: boolean;
+		settle: (complete: boolean) => void;
+	}>();
 	/** Release only this tap, including after partial setup or worker failure. */
 	function close(): void {
-		for (const settle of boundaries.values()) settle(false);
+		for (const boundary of boundaries.values()) boundary.settle(false);
 		signal.removeEventListener('abort', close);
 		try { mic.disconnect(node); } catch { /* already disconnected */ }
 		try { master.disconnect(node); } catch { /* already disconnected */ }
@@ -58,7 +63,8 @@ export function monitorCaptureRate(
 		worker.onmessage = ({ data }: MessageEvent<Observation | number>) => {
 			if (!worker) return;
 			if (typeof data === 'number') {
-				boundaries.get(data)?.(true);
+				const boundary = boundaries.get(data);
+				boundary?.settle(boundary.complete);
 				return;
 			}
 			pending--;
@@ -67,13 +73,22 @@ export function monitorCaptureRate(
 		node.port.onmessage = ({ data }) => {
 			if (!worker) return;
 			if (typeof data === 'number') {
+				// Partition drops at the tap marker, not its later worker
+				// reply. A stalled successor must not spoil the previous pass.
+				const boundary = boundaries.get(data);
+				if (!boundary) return;
+				boundary.complete = droppedEnd <= boundary.since;
+				droppedEnd = -Infinity;
 				worker.postMessage(data);
 				return;
 			}
 			observeBlock?.(data.mic, data.end, data.output);
 			// Don't accumulate microphone data behind a stalled worker. The
 			// audio clock in each message lets it discard discontinuous history.
-			if (pending >= 3) return;
+			if (pending >= 3) {
+				droppedEnd = data.end ?? Infinity;
+				return;
+			}
 			pending++;
 			worker.postMessage(data, [data.mic.buffer, data.output.buffer]);
 		};
@@ -90,14 +105,18 @@ export function monitorCaptureRate(
 	// overtake a completed block still on its way from the audio thread.
 	// If the tap stalls, discard this take and retire the broken monitor.
 	// Future takes retain the usual optional-monitor fallback.
-	return (): Promise<boolean> => new Promise(resolve => {
+	return (since: number = -Infinity): Promise<boolean> => new Promise(resolve => {
 		if (!worker) return resolve(false);
 		const id = ++sequence;
 		const timeout = setTimeout(fail, 750);
-		boundaries.set(id, complete => {
-			clearTimeout(timeout);
-			boundaries.delete(id);
-			resolve(complete);
+		boundaries.set(id, {
+			since,
+			complete: false,
+			settle(complete: boolean): void {
+				clearTimeout(timeout);
+				boundaries.delete(id);
+				resolve(complete);
+			}
 		});
 		node.port.postMessage(id);
 	});

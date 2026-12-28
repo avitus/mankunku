@@ -125,8 +125,8 @@ test('Deep retries an interrupted take after mic refusal and can end while pause
 	await expect(map.getByRole('button', { name: /this session.*rolling score/ })).toHaveCount(1);
 	for (const width of [375, 320]) {
 		await page.setViewportSize({ width, height: 812 });
-		await expect.poll(() => map.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+		await expect.poll((): Promise<boolean> => map.evaluate((el: Element): boolean => el.scrollWidth <= el.clientWidth)).toBe(true);
+		await expect.poll((): Promise<boolean> => page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await page.screenshot({ path: test.info().outputPath(`deep-notes-${width}.png`), fullPage: true });
 	}
 	expect(await sessions(page)).toEqual([{ id: expect.any(String), attempts: 1 }]);
