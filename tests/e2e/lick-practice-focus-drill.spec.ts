@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedUserLicks, seedStorage } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
-import { FAST_TEMPO, SUB_FLOOR_PROGRESS } from './fixtures/lick-practice-seeds';
+import { FAST_TEMPO, SILENT_PRACTICE_MIC, SUB_FLOOR_PROGRESS } from './fixtures/lick-practice-seeds';
 
 /**
  * The Daily report's focus drill for a learning key, and the isolated lapse
@@ -49,7 +49,7 @@ test.describe('lick-practice session flow', () => {
 				}))
 			});
 		}
-		await installAudioMock(page);
+		await installAudioMock(page, { microphoneWav: SILENT_PRACTICE_MIC });
 		await stubCdnInstrumentSamples(page);
 
 		await page.goto('/lick-practice');
@@ -124,7 +124,9 @@ test.describe('lick-practice session flow', () => {
 			'href',
 			'/licks/e2e-user-lick-bebop'
 		);
-		await expect(page.getByRole('region', { name: 'Scores by lick and key' }).getByRole('button', { name: /this session.*rolling score/ })).toHaveCount(1);
+		const result = page.getByRole('region', { name: 'Scores by lick and key' }).getByRole('button', { name: /this session.*rolling score/ });
+		await expect(result).toHaveCount(1);
+		await expect(result).toHaveAccessibleName(/: 0% this session,/);
 
 		// Tempo UI on the report: the per-lick row shows the lick's BPM (with
 		// the session's auto-adjustment delta when one applied).

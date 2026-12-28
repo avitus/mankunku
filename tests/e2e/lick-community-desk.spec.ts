@@ -186,7 +186,10 @@ for (const theme of ['dark', 'light']) {
 		await expect(score.locator('.abcjs-staff-wrapper')).toHaveCount(1);
 		await expect(score.locator('.abcjs-beam-elem')).toHaveCount(8);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-		expect((await page.locator('.dense-row').first().boundingBox())!.height).toBe(76);
+		const row = page.locator('.dense-row').first();
+		await expect(row).toHaveCSS('height', '76px');
+		// Firefox can report 75.999969px after subtracting fractional screen coordinates.
+		expect((await row.boundingBox())!.height).toBeCloseTo(76, 3);
 		await page.getByRole('button', { name: /^The blue hour by/ }).click();
 		await expect(score.locator('.abcjs-note')).toHaveCount(16);
 		await expect(page.getByRole('button', { name: 'Add to My Licks' })).toBeVisible();

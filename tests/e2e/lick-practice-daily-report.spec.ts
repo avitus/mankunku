@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedUserLicks, seedStorage, SAMPLE_USER_LICKS } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
-import { FAST_TEMPO, SEEDED_PROGRESS, LEAD_AHEAD_PROGRESS } from './fixtures/lick-practice-seeds';
+import { FAST_TEMPO, SEEDED_PROGRESS, LEAD_AHEAD_PROGRESS, SILENT_PRACTICE_MIC } from './fixtures/lick-practice-seeds';
 
 /**
  * The Daily session report and what it launches: recommendations that advance
@@ -29,15 +29,14 @@ test.describe('lick-practice session flow', () => {
 				C: { currentTempo: FAST_TEMPO, lastPracticedAt: 1754000000000, passCount: 0 }
 			}]))
 		});
-		await installAudioMock(page);
+		await installAudioMock(page, { microphoneWav: SILENT_PRACTICE_MIC });
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/lick-practice');
 		await page.getByRole('button', { name: /start daily practice/i }).click();
 		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 60_000 });
-		// The report recommends the lick that scored WORST, and the mocked
-		// oscillator's scores move with CPU load (27% vs 17% under the full
-		// suite), so which lick comes first is not fixed. What is: each Deep
-		// follow-up moves the recommendation to a lick not yet drilled.
+		// Both licks scored silence. Either can come first, but each Deep
+		// follow-up must move the recommendation to a lick not yet drilled.
+		await expect(page.getByRole('button', { name: /on Follow-up \d: 0% this session,/ })).toHaveCount(ids.length);
 		const drills = page.getByRole('region', { name: 'Suggested drills' });
 		await expect(drills.getByText('Recommended', { exact: true })).toHaveCount(1);
 		await expect(drills.getByRole('article')).toHaveCount(ids.length);
@@ -81,7 +80,7 @@ test.describe('lick-practice session flow', () => {
 		await seedStorage(page, {
 			'user-lick-tags': { 'e2e-user-lick-bebop': ['practice', 'prog:minor-vamp'] }, ...SEEDED_PROGRESS
 		});
-		await installAudioMock(page);
+		await installAudioMock(page, { microphoneWav: SILENT_PRACTICE_MIC });
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/lick-practice');
 		await page.getByRole('button', { name: /start daily practice/i }).click();
@@ -107,7 +106,7 @@ test.describe('lick-practice session flow', () => {
 			'user-lick-tags': { 'e2e-user-lick-bebop': ['practice', 'prog:ii-V-I-major'] },
 			...LEAD_AHEAD_PROGRESS
 		});
-		await installAudioMock(page);
+		await installAudioMock(page, { microphoneWav: SILENT_PRACTICE_MIC });
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/lick-practice');
 		await page.getByRole('button', { name: /start daily practice/i }).click();
