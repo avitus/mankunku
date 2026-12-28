@@ -269,6 +269,7 @@ describe('initCrossTabSync', () => {
 		expect(scope.aborted).toBe(false);
 		expect(reloadMock).not.toHaveBeenCalled();
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		expect(reloadMock).toHaveBeenCalledTimes(1);
 
@@ -289,6 +290,7 @@ describe('initCrossTabSync', () => {
 		onStorage({ key: 'mankunku:__active', newValue: JSON.stringify('user-A') }); // same uid
 		expect(reloadMock).not.toHaveBeenCalled();
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		onStorage({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
 		expect(reloadMock).toHaveBeenCalledTimes(1);
 	});
@@ -304,6 +306,14 @@ describe('initCrossTabSync', () => {
 		const generation = us.getScopeGeneration();
 		const broadcast = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		const storage = (): void => windowListeners.get('storage')!({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
+		// A → B → A completed while this tab was suspended. Neither
+		// notification for B may retire the current A session.
+		local.setItem('mankunku:__active', JSON.stringify('user-A'));
+		broadcast();
+		storage();
+		expect(scope.aborted).toBe(false);
+		expect(us.getScopeGeneration()).toBe(generation);
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		if (source === 'broadcast') broadcast();
 		else storage();
 		expect(scope.aborted).toBe(true);
@@ -326,6 +336,7 @@ describe('initCrossTabSync', () => {
 		ns.setActiveUid('user-A');
 		us.initCrossTabSync();
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		expect(reloadMock).toHaveBeenCalledTimes(1);

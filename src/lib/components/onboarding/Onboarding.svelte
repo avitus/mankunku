@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		INSTRUMENTS,
 		TRANSPOSING_INSTRUMENT_IDS,
@@ -20,7 +20,7 @@
 	} = $props();
 
 	let step = $state<'restore' | 'instrument' | 'concert-instrument' | 'mic' | 'ready'>('instrument');
-	let micStatus = $state<'idle' | 'requesting' | 'denied'>('idle');
+	let micStatus = $state<'idle' | 'requesting' | 'granted' | 'denied'>('idle');
 	let hasCloudData = $state(false);
 	let checkingCloud = $state(false);
 	let cloudRestored = $state(false);
@@ -34,9 +34,19 @@
 	 * has not already been restored.
 	 */
 	$effect(() => {
-		if (supabase && session && user && !cloudRestored) {
-			checkCloudData();
+		if (!supabase || !session || !user || cloudRestored) {
+			checkingCloud = false;
+			return;
 		}
+		const check = new AbortController();
+		void checkCloudData(check.signal);
+		return () => check.abort();
+	});
+
+	// A grant can arrive while a refreshed session is looking for progress.
+	// A restore offer cancels the grant before the check releases this gate.
+	$effect(() => {
+		if (micStatus === 'granted' && !checkingCloud && step === 'mic') untrack(finish);
 	});
 
 	/**
@@ -45,7 +55,7 @@
 	 * 'restore' step. Errors are silently swallowed to preserve the
 	 * normal onboarding flow.
 	 */
-	async function checkCloudData() {
+	async function checkCloudData(signal: AbortSignal): Promise<void> {
 		if (!supabase) return;
 		checkingCloud = true;
 		try {
@@ -54,7 +64,7 @@
 			// fresh default settings over a real cloud row (that clobber was the
 			// onboarding data-loss bug).
 			const result = await loadProgressFromCloud(supabase);
-			if (result.status === 'ok' && result.data.sessions.length > 0) {
+			if (!signal.aborted && result.status === 'ok' && result.data.sessions.length > 0) {
 				cancelMicRequest();
 				hasCloudData = true;
 				step = 'restore';
@@ -62,7 +72,7 @@
 		} catch {
 			// Silently fail — proceed with normal onboarding
 		} finally {
-			checkingCloud = false;
+			if (!signal.aborted) checkingCloud = false;
 		}
 	}
 
@@ -117,7 +127,7 @@
 			step = 'ready';
 			return;
 		}
-		if (request === micRequest) finish();
+		if (request === micRequest) micStatus = 'granted';
 	}
 
 	/** Leave the permission prompt to the browser while setup continues. */

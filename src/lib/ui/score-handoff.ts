@@ -20,8 +20,8 @@ export function protectScoreHandoff(
 
 	onMount(() => {
 		const onAccountChange = (): void => retire('Your account changed.');
-		const onStorage = (event?: StorageEvent): void => {
-			if (reset(event)) retire('Your practice history was reset.');
+		const onStorage = (): void => {
+			if (reset()) retire('Your practice history was reset.');
 		};
 		if (scope.aborted) return onAccountChange();
 		if (reset()) return onStorage();

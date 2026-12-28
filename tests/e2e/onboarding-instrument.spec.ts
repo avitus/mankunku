@@ -170,3 +170,38 @@ test('A fresh Allow after Skip ignores the previous permission result', async ({
 	await expect(overlay).toHaveCount(0);
 	await expect.poll(() => trackState(page)).toBe('ended');
 });
+
+for (const saved of [true, false]) {
+	test(`A microphone grant waits for a refreshed cloud check with ${saved ? 'saved' : 'no'} progress`, async ({
+		page, baseURL
+	}: { page: Page; baseURL: string | undefined }): Promise<void> => {
+		await installAudioMock(page, { trackMicrophoneStreams: true, delayMicrophonePermission: true });
+		const overlay = await openSavedProgress(page, baseURL!);
+		await overlay.getByRole('button', { name: 'Start Fresh Instead' }).click();
+		await chooseHorn(page);
+		await overlay.getByRole('button', { name: 'Allow Microphone' }).click();
+		await page.waitForFunction(() => (window as unknown as { __mockMicPending: boolean }).__mockMicPending);
+
+		let release!: () => void;
+		const gate = new Promise<void>(resolve => { release = resolve; });
+		await page.route('**/rest/v1/user_progress?*', async route => {
+			if (route.request().method() !== 'GET') return route.fallback();
+			await gate;
+			if (saved) return route.fallback();
+			await route.fulfill({ json: [] });
+		});
+		try {
+			await broadcastTokenRefresh(page, returningUser);
+			const checking = overlay.getByText('Checking for existing data...');
+			await expect(checking).toBeVisible();
+			await page.evaluate(() => (window as unknown as { __releaseMockMic: () => void }).__releaseMockMic());
+			await expect.poll(() => trackState(page)).toBe('ended');
+			await expect(checking).toBeVisible();
+		} finally {
+			release();
+		}
+		if (saved) await expect(overlay.getByRole('heading', { name: 'Restore your practice data?' })).toBeVisible();
+		else await expect(overlay).toHaveCount(0);
+		await page.waitForLoadState('networkidle');
+	});
+}

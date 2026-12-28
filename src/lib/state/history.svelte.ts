@@ -27,6 +27,7 @@ import {
 	type LickPracticeSessionLogEntry
 } from '$lib/persistence/lick-practice-sessions';
 import { getActiveUidOrNull } from '$lib/persistence/namespace';
+import { createDefaultMeta } from '$lib/persistence/practice-reset';
 import { getScopeGeneration } from '$lib/persistence/user-scope';
 import { save, load, remove } from '$lib/persistence/storage';
 import { scoreToGrade } from '$lib/scoring/grades';
@@ -79,16 +80,6 @@ export { localDateStr };
 
 function dateKey(timestamp: number): string {
 	return localDateStr(new Date(timestamp));
-}
-
-function createDefaultMeta(): ProgressMeta {
-	return {
-		version: 2,
-		lastAggregationTimestamp: 0,
-		longestStreak: 0,
-		longestStreakEndDate: '',
-		allTimeSessionCount: 0
-	};
 }
 
 // ── Pure derivation ─────────────────────────────────────────────
@@ -238,7 +229,10 @@ function appendSummary(summary: DailySummary): void {
 
 function saveAll(): void {
 	save(SUMMARIES_KEY, dailySummaries);
-	save(META_KEY, progressMeta);
+	// Practice may have stamped the cache since this tab loaded it. Keep
+	// the current identity, never one from before another tab's reset.
+	const historyId = load<ProgressMeta>(META_KEY)?.historyId;
+	save(META_KEY, { ...progressMeta, historyId });
 }
 
 // ── Public write API ────────────────────────────────────────────

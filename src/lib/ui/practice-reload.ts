@@ -19,14 +19,19 @@ export function trackPracticeSave(save: Promise<void>): void {
 	void save.then(remove, remove);
 }
 
+/** Let Pause and navigation continue even if scoring the closed take failed. */
+export function settlePracticeScore(score: Promise<void>): Promise<void> {
+	return score.catch((error: unknown): void => {
+		console.warn('Could not finish the closed practice score', error);
+	});
+}
+
 /** Wait for local progress, including a successor that closed during the wait. */
 export function pendingScoreHandoff(): Promise<void> | undefined {
 	const owner = active;
 	const score = owner?.();
 	if (!score || !owner) return;
-	return score.catch((error: unknown): void => {
-		console.warn('Could not finish the closed practice score', error);
-	}).then(() => {
+	return settlePracticeScore(score).then(() => {
 		if (active === owner && owner() !== score) return pendingScoreHandoff();
 	});
 }

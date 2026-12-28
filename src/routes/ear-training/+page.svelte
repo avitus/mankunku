@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
-	import { trackPracticeSave } from '$lib/ui/practice-reload';
+	import { settlePracticeScore, trackPracticeSave } from '$lib/ui/practice-reload';
 	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
@@ -837,7 +837,7 @@
 	/** Register the handoff synchronously so Pause and navigation see it. */
 	function finishRecording(): void {
 		if (closingTake) return;
-		closingTake = commitRecording().finally(() => { closingTake = undefined; });
+		closingTake = settlePracticeScore(commitRecording()).finally(() => { closingTake = undefined; });
 	}
 
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */

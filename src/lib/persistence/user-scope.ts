@@ -154,6 +154,15 @@ function broadcastUserChanged(uid: string): void {
  * verifies the account. Never adopt a namespace from a message alone. */
 function handleRemoteSwitch(uid: string): void {
 	if (!uid || uid === getActiveUid()) return;
+	// Either transport can deliver an old A → B after B → A has finished.
+	// The shared pointer is written before notification. A conflicting value
+	// supersedes the message. Without storage, keep the channel fallback.
+	try {
+		const current: unknown = JSON.parse(localStorage.getItem('mankunku:__active') ?? 'null');
+		if (typeof current === 'string' && current && current !== uid) return;
+	} catch {
+		// Storage blocked or malformed.
+	}
 	if (!lifetime.signal.aborted) {
 		_generation++;
 		lifetime.abort();
@@ -376,6 +385,7 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	// tears down the in-memory rune singletons.
 	if (wipingActiveUser) {
 		retireScope();
+		setActiveUid(null);
 		broadcastUserChanged('anon');
 	}
 	let localCleanupComplete = clearNamespace(uid);
@@ -401,6 +411,5 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	} catch {
 		localCleanupComplete = false;
 	}
-	if (wipingActiveUser) setActiveUid(null);
 	return { localCleanupComplete };
 }

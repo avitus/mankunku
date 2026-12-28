@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { beforePracticeReload, registerPracticePage, trackPracticeSave } from '$lib/ui/practice-reload';
+import { beforePracticeReload, registerPracticePage, settlePracticeScore, trackPracticeSave } from '$lib/ui/practice-reload';
 import {
 	isStaleChunkErrorMessage,
 	isRecoverableNavErrorMessage,
@@ -14,6 +14,27 @@ import {
 	STALE_CHUNK_RELOAD_KEY,
 	type KeyValueStore
 } from '$lib/util/stale-chunk';
+
+it('lets Pause finish and clears the closed take after a rejected score', async (): Promise<void> => {
+	const warning = vi.spyOn(console, 'warn').mockImplementation((): void => {});
+	try {
+		const error = new Error('scoring failed');
+		let reject!: (error: Error) => void;
+		const score = new Promise<void>((_, fail) => { reject = fail; });
+		const clear = vi.fn();
+		const pause = vi.fn();
+		const closing = settlePracticeScore(score).finally(clear);
+		const stopped = closing.then(pause);
+		expect(pause).not.toHaveBeenCalled();
+		reject(error);
+		await stopped;
+		expect(warning).toHaveBeenCalledWith('Could not finish the closed practice score', error);
+		expect(clear).toHaveBeenCalledBefore(pause);
+		expect(pause).toHaveBeenCalledOnce();
+	} finally {
+		warning.mockRestore();
+	}
+});
 
 /** In-memory stand-in for sessionStorage. */
 function makeStore(initial: Record<string, string> = {}): KeyValueStore & {

@@ -1,3 +1,4 @@
+import type { ProgressMeta } from '$lib/types/progress';
 import { nsKey } from './namespace';
 
 /** Keep the marker in the same local namespace as the history it retires. */
@@ -13,43 +14,53 @@ export function markPracticeReset(): void {
 	window.localStorage.setItem(resetKey(), JSON.stringify(crypto.randomUUID()));
 }
 
-/** Capture the original key as well as the value. An already-started audio
- * write belongs to that account even if the active account later changes. */
-export function watchPracticeReset(armLegacyReset: boolean = false): (event?: StorageEvent) => boolean {
+/** Metadata shared by the history cache and the first practice on a new device. */
+export function createDefaultMeta(): ProgressMeta {
+	return {
+		version: 2,
+		lastAggregationTimestamp: 0,
+		longestStreak: 0,
+		longestStreakEndDate: '',
+		allTimeSessionCount: 0
+	};
+}
+
+/** The previous release deletes this metadata on reset. Give it an identity
+ * that survives ordinary updates but disappears on deletion, even when the
+ * cache is rebuilt before the storage event arrives. Only practice entry may
+ * initialize it. A delayed audio write must never rearm a cleared history. */
+function historyId(key: string, initialize: boolean): string | undefined {
+	try {
+		if (typeof window === 'undefined') return;
+		const raw = window.localStorage.getItem(key);
+		const meta: ProgressMeta | null = raw === null ? null : JSON.parse(raw);
+		if (meta?.historyId || !initialize) return meta?.historyId;
+		const id = crypto.randomUUID();
+		window.localStorage.setItem(key, JSON.stringify({ ...(meta ?? createDefaultMeta()), historyId: id }));
+		return id;
+	} catch {
+		// Storage may be unavailable. Keep the normal marker check.
+		return;
+	}
+}
+
+/** Capture the original account's keys and generations. Treat storage events
+ * only as wakeups. An old event can arrive after a new session has begun. */
+export function watchPracticeReset(armLegacyReset: boolean = false): () => boolean {
 	const key = resetKey();
 	const meta = 'mankunku:' + nsKey('progress-meta');
-	const read = (name: string): string | null => {
+	const read = (): string | null => {
 		try {
-			return typeof window === 'undefined' ? null : window.localStorage.getItem(name);
+			return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
 		} catch {
 			return null;
 		}
 	};
-	const initial = read(key);
-	// The previous release's clearHistory removes progress-meta. If there is
-	// no history yet, JSON null reads exactly like an absent value in loadHistory
-	// but still gives that reset a key to remove. Never touch the summaries.
-	// Only arm this on practice entry, never from a delayed audio write.
-	let storage: Storage | undefined;
-	let hadMeta = false;
-	try {
-		if (typeof window !== 'undefined') {
-			storage = window.localStorage;
-			hadMeta = storage.getItem(meta) !== null;
-			if (armLegacyReset && !hadMeta) {
-				storage.setItem(meta, 'null');
-				hadMeta = true;
-			}
-		}
-	} catch {
-		// Storage may be unavailable. Keep the normal marker check.
-	}
+	const initial = read();
+	const history = historyId(meta, armLegacyReset);
 	let retired = false;
-	return (event?: StorageEvent): boolean => {
-		// Latch a deletion even if another tab has since rebuilt the cache.
-		retired ||= read(key) !== initial ||
-			(hadMeta && read(meta) === null) ||
-			(event?.key === meta && event.newValue === null && event.storageArea === storage);
+	return (): boolean => {
+		retired ||= read() !== initial || (history !== undefined && historyId(meta, false) !== history);
 		return retired;
 	};
 }

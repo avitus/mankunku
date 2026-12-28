@@ -253,6 +253,18 @@ describe('recomputeAllDailySummaries', () => {
 		expect(may13?.lickPracticeSessions).toBe(5);
 	});
 
+	it('preserves only the current practice history identity across summary rebuilds', (): void => {
+		const key = 'mankunku:progress-meta';
+		seedProgress([makeEarSession()]);
+		historyModule.progressMeta.historyId = 'stale';
+		store.set(key, JSON.stringify({ ...historyModule.progressMeta, historyId: 'current' }));
+		historyModule.recomputeAllDailySummaries();
+		expect(JSON.parse(store.get(key)!).historyId).toBe('current');
+		store.delete(key);
+		historyModule.recomputeAllDailySummaries();
+		expect(JSON.parse(store.get(key)!).historyId).toBeUndefined();
+	});
+
 	it('is idempotent — replaying produces the same state', () => {
 		const ts = new Date('2025-05-13T12:00').getTime();
 		seedProgress([makeEarSession({ timestamp: ts })]);

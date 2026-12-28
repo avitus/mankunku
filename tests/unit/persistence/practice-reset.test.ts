@@ -17,8 +17,9 @@ describe('Practice reset during a mixed release', () => {
 			const practice = watchPracticeReset(true);
 			const audio = watchPracticeReset();
 			const background = watchPracticeReset(true);
-			expect(values.get(cache)).toBe(existing);
-			values.set(cache, '{"allTimeSessionCount":4}');
+			const stamped = JSON.parse(values.get(cache)!);
+			expect(stamped).toMatchObject({ allTimeSessionCount: 3, historyId: expect.any(String) });
+			values.set(cache, JSON.stringify({ ...stamped, allTimeSessionCount: 4 }));
 			expect(practice()).toBe(false);
 			expect(audio()).toBe(false);
 			setActiveUid('next-player');
@@ -27,9 +28,12 @@ describe('Practice reset during a mixed release', () => {
 			expect(practice()).toBe(true);
 			expect(audio()).toBe(true);
 			values.set(cache, existing);
-			const deletion = { key: cache, newValue: null, storageArea: storage } as StorageEvent;
-			expect(background(deletion)).toBe(true);
+			// Rebuild and start new practice before the queued deletion
+			// reaches the background tab. Only the older watcher retires.
+			setActiveUid('player');
+			const next = watchPracticeReset(true);
 			expect(background()).toBe(true);
+			expect(next()).toBe(false);
 			expect(practice()).toBe(true);
 			expect(audio()).toBe(true);
 		} finally {
