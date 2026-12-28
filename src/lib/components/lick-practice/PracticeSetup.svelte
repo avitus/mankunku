@@ -335,7 +335,6 @@
 		<!-- ── SESSION TYPE ────────────────────────────────────────── -->
 		<StudioPanel
 			id="practice-session"
-			number="01"
 			title="Choose your session"
 			domain="lick-practice"
 		>
@@ -603,7 +602,6 @@
 		<!-- ── BACKING & FLOW ──────────────────────────────────────── -->
 		<StudioPanel
 			id="practice-band"
-			number="03"
 			title={isEnclosure ? 'Practice settings' : 'Set the band'}
 			domain="lick-practice"
 		>

@@ -70,7 +70,6 @@
 
 <section data-domain={studio ? 'ear-training' : undefined} data-testid="tuning-faders" class="panel w-full {studio ? 'studio-panel tuning-console' : 'max-w-xl rounded-xl p-4 sm:p-5'}" aria-labelledby="tuning-faders-title">
 	<div class="tuning-header flex flex-wrap items-center gap-x-3 gap-y-2">
-		{#if studio}<span class="studio-panel-number" aria-hidden="true">02</span>{/if}
 		<h2 id="tuning-faders-title" class={studio ? 'tuning-title' : 'smallcaps text-[var(--color-brass)]'}>Your tuning</h2>
 		{#if !studio}<div class="jazz-rule min-w-6 flex-1"></div>{/if}
 		<div class="reference-switch flex rounded-full bg-[var(--color-bg-tertiary)] p-0.5 text-[11px]">
@@ -270,7 +269,7 @@
 		background: #83bdc8;
 		box-shadow: 0 0 5px #83bdc8;
 	}
-	.tuning-console .tuning-header + p { color: var(--studio-muted); margin: 7px 0 22px 38px; }
+	.tuning-console .tuning-header + p { color: var(--studio-muted); margin: 7px 0 22px; }
 	.console-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 45px; align-items: center; }
 	.fader-bank { min-width: 0; }
 	.tuning-console .fader-bank { gap: 12px; }
@@ -323,10 +322,9 @@
 	@media (max-width: 600px) {
 		.console-body { grid-template-columns: minmax(0, 1fr); gap: 23px; }
 		.tuning-console .tuning-header { display: contents; }
-		.tuning-console { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 12px; }
-		.tuning-console .tuning-header + p { grid-area: 2 / 2; margin: 7px 0 18px; }
-		.tuning-console .reference-switch { grid-area: 3 / 1 / 4 / -1; width: 100%; margin: 0 0 20px; }
-		.console-body, .tuning-footer { grid-column: 1 / -1; }
+		.tuning-console { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+		.tuning-console .tuning-header + p { grid-row: 2; margin: 7px 0 18px; }
+		.tuning-console .reference-switch { grid-row: 3; width: 100%; margin: 0 0 20px; }
 		.tuning-console .fader-bank { gap: 6px; }
 		.tuning-console .fader-bank ul { gap: 4px; }
 		.tuning-console .channel { padding: 8px 3px; }

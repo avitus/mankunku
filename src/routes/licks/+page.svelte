@@ -331,11 +331,7 @@
 	</div>
 {/snippet}
 
-<StudioPage
-	eyebrow="The Book / Your collection"
-	title="Your Licks"
-	description="Short phrases. Lasting vocabulary. Make them your own."
->
+<StudioPage title="Your Licks">
 	{#snippet actions()}
 		<a href="/licks/community" class="studio-text-action">Browse Community ↗</a>
 		<a href="/licks/add" data-tour="add-lick" class="studio-action">+ Add a lick</a>
@@ -344,7 +340,6 @@
 		<div class="library-collection">
 			<StudioPanel
 				id="lick-collection"
-				number="01"
 				title="The collection"
 				description="Recorded, written, or adopted. All part of your book."
 			>
@@ -495,7 +490,7 @@
 			</StudioPanel>
 		</div>
 		<aside class="library-sidebar" aria-label="Your book overview">
-			<StudioPanel id="lick-book-overview" number="02" title="Your book">
+			<StudioPanel id="lick-book-overview" title="Your book">
 				<div class="library-total studio-well">
 					<strong>{myLicks.length}</strong><span>Phrases collected</span>
 				</div>

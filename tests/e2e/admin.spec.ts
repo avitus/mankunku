@@ -115,10 +115,12 @@ adminTest.describe('admin — content management', () => {
 	});
 
 	adminTest('reviews the last five sessions of each activity for the selected player', async ({ signedInPage: page }) => {
+		await expect(page.locator('.studio-panel-number, .studio-header-actions')).toHaveCount(0);
 		const row = page.locator('article').filter({ hasText: 'inactive@example.test' });
 		await expect(row.getByText('82%', { exact: true })).toBeVisible();
 		await row.getByRole('link', { name: 'Review recent sessions' }).click();
 		await expect(page.getByRole('heading', { name: 'Recent sessions' })).toBeVisible();
+		await expect(page.locator('.studio-page-heading .studio-description')).toHaveText('inactive@example.test');
 		await expect(page.locator('.review-row')).toHaveCount(5);
 		await expect(page.getByText('90%', { exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Play reference' })).toBeVisible();

@@ -45,6 +45,12 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 	}
 }
 
+/** Permission alone must not wait for a playback clock or start a scoring graph. */
+export async function requestMicPermission(): Promise<void> {
+	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
+	for (const track of stream.getTracks()) track.stop();
+}
+
 /** Open an independent microphone graph, owned by its caller. */
 export async function openMicrophone(signal?: AbortSignal, checkRate = false, onWaiting?: () => void): Promise<MicCapture> {
 	const audioCtx = await initAudio();

@@ -24,7 +24,6 @@
 
 <section class="studio-panel launch-panel" aria-labelledby="practice-launch-title">
 	<header class="launch-heading">
-		<span class="studio-panel-number" aria-hidden="true">02</span>
 		<h2 id="practice-launch-title">{timed ? 'Set your time. Make it count.' : 'Ready when you are.'}</h2>
 	</header>
 	<div class="launch-body">
@@ -85,7 +84,6 @@
 		background: linear-gradient(115deg, color-mix(in srgb, var(--color-brass) 5%, var(--studio-panel)), var(--studio-panel));
 	}
 	.launch-heading { display: flex; gap: 14px; align-items: center; }
-	.launch-heading > span { flex-shrink: 0; }
 	.launch-heading h2 {
 		margin: 0; font-family: var(--font-display); font-size: 25px;
 		line-height: 1.2; font-weight: 600; letter-spacing: -0.5px;

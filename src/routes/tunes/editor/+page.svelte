@@ -487,7 +487,7 @@
 
 <div class="lick-editor tune-desk te-flow studio-desk">
 	<a class="le-back" href="/tunes"><EditorIcon name="back" size={14} />Your tunes</a>
-	<StudioPage eyebrow={isEditing ? 'Shape your arrangement' : 'Chart a tune'} title="Tune editor" description="Write, hear, refine.">
+	<StudioPage title="Tune editor">
 		{#snippet actions()}
 			<button class="le-button le-quiet" onclick={() => shortcutsDialog?.showModal()}><EditorIcon name="keyboard" />Shortcuts</button>
 			<button class="le-button le-quiet" onclick={() => settingsDialog?.showModal()}>Tune settings</button>

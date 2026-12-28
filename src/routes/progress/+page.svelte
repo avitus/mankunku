@@ -487,7 +487,7 @@
 
 	{#if tab === 'sessions'}
 	<div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" class="space-y-4">
-		<StudioPanel id="recent-sessions" number="07" title="Recent Sessions" domain="ear-training">
+		<StudioPanel id="recent-sessions" title="Recent Sessions" domain="ear-training">
 		<!-- Sessions sub-tabs -->
 		<div class="progress-tabs session-tabs" role="tablist" aria-label="Session type">
 			<button
@@ -829,18 +829,18 @@
 
 		<div class="progress-top-grid">
 			<div data-tour="trend-chart" class="panel-with-help">
-				<StudioPanel id="tonal-mastery" number="01" title="Tonal Mastery" domain="ear-training">
+				<StudioPanel id="tonal-mastery" title="Tonal Mastery" domain="ear-training">
 					<div class="panel-help"><TooltipHint text={tooltips.progress.trend.text} position="left" /></div>
 					<TrendChart summaries={dailySummaries} studio />
 				</StudioPanel>
 			</div>
-			<StudioPanel id="this-period" number="02" title="This Period" domain="ear-training">
+			<StudioPanel id="this-period" title="This Period" domain="ear-training">
 				<PeriodCompare studio />
 			</StudioPanel>
 		</div>
 
 		<div data-tour="calendar" class="panel-with-help">
-			<StudioPanel id="practice-calendar" number="03" title="Practice Calendar" domain="ear-training">
+			<StudioPanel id="practice-calendar" title="Practice Calendar" domain="ear-training">
 				<div class="panel-help"><TooltipHint text={tooltips.progress.calendar.text} position="left" /></div>
 				<PracticeCalendar studio />
 			</StudioPanel>
@@ -849,7 +849,7 @@
 
 		<!-- Scale Proficiency breakdown -->
 		{#if scaleProfEntries.length > 0}
-			<StudioPanel id="scale-proficiency" number="04" title="Scale Proficiency" domain="ear-training">
+			<StudioPanel id="scale-proficiency" title="Scale Proficiency" domain="ear-training">
 				<div class="panel-help"><TooltipHint
 						text={tooltips.progress.scaleProficiency.text}
 						learnMore={tooltips.progress.scaleProficiency.learnMore}
@@ -905,7 +905,7 @@
 				</div>
 			</StudioPanel>
 		{:else}
-			<StudioPanel id="scale-proficiency" number="04" title="Scale Proficiency" domain="ear-training">
+			<StudioPanel id="scale-proficiency" title="Scale Proficiency" domain="ear-training">
 				<p class="progress-empty">Practice a scale in Ear Training to start tracking its proficiency.</p>
 				<a class="progress-start" href="/ear-training">Start Ear Training</a>
 			</StudioPanel>
@@ -914,7 +914,7 @@
 		<div class="progress-stack">
 		<div data-tour="unlocks" class="panel-with-help">
 		<!-- Key & scale unlock progress -->
-		<StudioPanel id="key-scale-unlocks" number="05" title="Keys &amp; Scales" domain="ear-training">
+		<StudioPanel id="key-scale-unlocks" title="Keys &amp; Scales" domain="ear-training">
 				<div class="panel-help"><TooltipHint
 					text={tooltips.progress.unlocks.text}
 					learnMore={tooltips.progress.unlocks.learnMore}
@@ -966,7 +966,7 @@
 
 		</div>
 		<!-- Key progress -->
-			<StudioPanel id="by-key" number="06" title="By Key" domain="ear-training">
+			<StudioPanel id="by-key" title="By Key" domain="ear-training">
 				<div class="key-bank">
 					{#each PITCH_CLASSES as pc}
 						{@const kp = progress.keyProgress[pc]}

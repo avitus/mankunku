@@ -227,9 +227,9 @@
 <SeoHead title="Community Licks — Mankunku" description="Browse jazz licks shared by other players and add your favorites to your own book." />
 <svelte:head>{#if !session}<meta name="robots" content="noindex" />{/if}</svelte:head>
 
-<StudioPage eyebrow="The Book / Community" title="Community Licks" description="Fresh phrases from other players. Find something worth making your own.">
+<StudioPage title="Community Licks">
 	{#snippet actions()}<a href="/licks" class="studio-text-action">← My Licks</a>{/snippet}
-	<StudioPanel id="community-collection" number="01" title="The community collection" description="Choose a phrase. Listen closely. Add it to your book.">
+	<StudioPanel id="community-collection" title="The community collection" description="Choose a phrase. Listen closely. Add it to your book.">
 		{#if !session}
 			<div class="empty-state"><p>Sign in to browse community licks.</p><a href="/auth" class="studio-action">Sign in</a></div>
 		{:else}

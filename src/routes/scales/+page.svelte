@@ -48,7 +48,7 @@
 				</nav>
 			</aside>
 
-			<StudioPanel id="scale-formulas" number="01" title="Scale formulas" domain="ear-training">
+			<StudioPanel id="scale-formulas" title="Scale formulas" domain="ear-training">
 				<div class="scale-column-head" aria-hidden="true"><span>Scale</span><span>Degrees</span></div>
 				{#each families as family (family)}
 					<section id="family-{family}" class="scale-family" aria-labelledby="heading-{family}">

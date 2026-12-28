@@ -9,6 +9,7 @@ test('First visit keeps the two practice choices and links an empty set to the l
 	await page.goto('/');
 	const ear = page.locator('#home-ear');
 	const licks = page.locator('#home-vocabulary');
+	await expect(page.locator('.studio-panel-number')).toHaveText(['A', 'B']);
 	await expect(ear).toContainText('Listen to a phrase, then play it back by ear.');
 	await expect(ear.getByRole('link', { name: 'Open Ear Training', exact: true })).toHaveAttribute('href', '/ear-training');
 	await expect(licks).toContainText('Your practice set is empty.');

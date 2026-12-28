@@ -450,8 +450,11 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 
 | Page | Component | Approved revision |
 |---|---|---|
-| Home · Studio Desk | `460227723458142208` | `488151521301762048` |
-| Settings · Studio Desk | `459540987434397696` | `475480658450456576` |
+| Mankunku · Design System | `460231915702722560` | `488162167808475136` |
+| First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
+| Admin · Recent session review | `477252100817035264` | `488163387738558464` |
+| Home · Studio Desk | `460227723458142208` | `488163008313442304` |
+| Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
 | Daily Practice · Session | `460526012434894848` | `485874102788300800` |
 | Licks · Studio Library | `460234239577821184` | `460236188301803520` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
@@ -463,16 +466,22 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
 | Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
-Studio Standard 1.12 defines Fraunces 500 title sizes for pages (36–48 px),
+Studio Standard 1.13 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
 Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
 and Edwin chord symbols. The dark navigation uses warm ivory for the two
 primary practice links and #A3AEBC for secondary links. Mobile links
 retain the desktop destinations and Escape returns focus to the menu button.
 
-React prototype state and handlers are not shipped. `StudioPage` and `StudioPanel`
-provide reusable structure; existing `Knob`, `SelectorPad`, and `RockerSwitch`
-continue to control the real settings store and explicit saves.
+`StudioPage` requires only a title for the header. Its decorative period has
+a tilted notehead and a fine stem, scaled to the type and hidden from assistive
+technology. Use `context` for information such as the selected player on Recent
+sessions. Leave the action area empty when there are no links or controls.
+`StudioPanel` reserves numbers for ordered steps. The two practice choices
+keep A and B. Independent panels such as Settings and Admin have no badges.
+
+The first-use preview simulates saved progress and the browser’s permission
+response. The app uses the real settings store and microphone permission.
 
 Adoption is opt-in with `.studio-desk`. The `--studio-*` palette in `app.css`
 provides slate panels, an inset well, restrained borders, readable text and
@@ -738,7 +747,7 @@ and page shell. The global navigation and the editor/recorder behavior are uncha
 
 ### Community Licks listening desk
 
-`/licks/community` shares the My Licks `StudioPage` and numbered `StudioPanel`.
+`/licks/community` shares the My Licks `StudioPage` and `StudioPanel`.
 Its compact index selects one phrase for a stable, dark reading desk rather than
 expanding cards. Each 76px row shows a title, author and subtly tinted harmonic
 category. `CommunityProgression` uses the shared progression palette; community
@@ -1041,7 +1050,7 @@ confirmations, pending actions, unavailable/partial data notices and current
 server actions intact. Never substitute sample values for live account data.
 The MagicPath reference uses explicitly fictional accounts and system data:
 Admin · Operations Desk, component `461211093453402112`, revision
-`461217195662393344`. The rail stacks below the user list at 900px.
+`488163015414390784`. The rail stacks below the user list at 900px.
 User rows use compact vertical spacing and inline label/value pairs, wrapping
 on narrow screens while retaining every account fact and inspection control.
 The Show dropdown includes **Active Users (past two weeks)**, using the newest
@@ -1098,7 +1107,7 @@ existing `ChatInterface`; simulated prototype assistance is not shipped.
 
 ### Tricks and device detail · Studio Desk
 
-`/tricks`, `/tricks/triad-pairs` and `/tricks/enclosures` share the numbered
+`/tricks`, `/tricks/triad-pairs` and `/tricks/enclosures` share the
 `StudioPanel` shell, inset music well, brass section labels and orange Lick
 Practice controls. The catalog uses two parallel device panels with abstract
 pitch contours, a concise musical purpose and actual unlocked-variant counts.

@@ -8,15 +8,10 @@
 
 <div class="add-lick-entry">
 	<a href="/licks" class="back-link"><span aria-hidden="true">←</span> Your licks</a>
-	<StudioPage
-		eyebrow="The Studio / Your lick library"
-		title="Add licks"
-		description="Write it note by note, or play it in."
-	>
+	<StudioPage title="Add licks">
 		<section class="studio-panel entry-console" aria-label="Choose how to add a lick">
 			<a class="entry-bay" href="/licks/editor" aria-labelledby="editor-title" aria-describedby="editor-description">
 				<div class="entry-channel">
-					<span class="studio-panel-number" aria-hidden="true">01</span>
 					<span>Note by note</span>
 				</div>
 				<div class="entry-illustration">
@@ -44,7 +39,6 @@
 			</a>
 			<a class="entry-bay" href="/licks/record" aria-labelledby="record-title" aria-describedby="record-description record-experimental">
 				<div class="entry-channel">
-					<span class="studio-panel-number" aria-hidden="true">02</span>
 					<span>Play it in</span>
 					<span class="experimental" id="record-experimental">Experimental</span>
 				</div>
@@ -93,8 +87,7 @@
 	}
 	.back-link:hover { color: var(--color-text); }
 	.back-link:focus-visible { outline: 2px solid var(--color-brass); outline-offset: 4px; }
-	.add-lick-entry :global(.studio-page-heading h1 span),
-	.add-lick-entry :global(.studio-page-heading .studio-label) { color: var(--entry-accent); }
+	.add-lick-entry :global(.studio-page-heading h1 span) { color: var(--entry-accent); }
 	.entry-console { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
 	.entry-bay {
 		min-width: 0;

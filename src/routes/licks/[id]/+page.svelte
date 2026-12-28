@@ -397,7 +397,7 @@
 <div class="lick-detail">
 	<a href="/licks" class="ld-back">← My Licks</a>
 	{#if lick && baseLick && sheet}
-		<StudioPage eyebrow="Your vocabulary / Lick detail" title={baseLick.name} description="A phrase for your next chorus.">
+		<StudioPage title={baseLick.name}>
 			{#snippet actions()}
 				<div class="ld-identity">
 					<CommunityProgression phrase={{ ...baseLick, category: currentCategory ?? baseLick.category }} />
@@ -406,7 +406,7 @@
 			{/snippet}
 			<div class="ld-grid">
 				<div class="ld-work">
-					<StudioPanel id="lick-score" number="01" title="On the desk">
+					<StudioPanel id="lick-score" title="On the desk">
 						<div class="ld-score-heading">
 							<span class="studio-label">Written pitch{#if primaryTemplate}<span class="ld-over" data-testid="lick-progression"> · over {primaryTemplate.name}</span>{/if}</span>
 							<label for="lick-written-key">Play in
@@ -453,7 +453,7 @@
 					</section>
 				</div>
 				<aside class="ld-rail" aria-label="Practice and library">
-					<StudioPanel id="lick-practice-options" number="02" title="Practice">
+					<StudioPanel id="lick-practice-options" title="Practice">
 						<button class="studio-action ld-practice" disabled={lickPractice.progressLoading} onclick={practiceThis}>{lickPractice.progressLoading ? 'Loading progress…' : 'Practice'}</button>
 						<button class="ld-membership" aria-pressed={isPracticeTagged} onclick={handleTogglePracticeTag} title={isPracticeTagged ? 'Remove from lick practice' : 'Add to lick practice'}>{isPracticeTagged ? '✓ In Practice Set' : '+ Add to Practice'}</button>
 						<div class="ld-tags">

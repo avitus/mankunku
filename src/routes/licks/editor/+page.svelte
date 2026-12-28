@@ -497,7 +497,7 @@
 
 <div class="lick-editor" class:focused-playback={isPlaying}>
 	<a href="/licks" class="le-back"><EditorIcon name="back" size={14} /> Your licks</a>
-	<StudioPage eyebrow={isEditing ? 'Fix a lick' : 'Write a lick'} title="Lick editor" description="Shape a phrase, one note at a time.">
+	<StudioPage title="Lick editor">
 		{#snippet actions()}
 			<button class="le-button le-quiet" onclick={() => shortcutsDialog?.showModal()}><EditorIcon name="keyboard" /> Shortcuts</button>
 			{#if isEditing}<button class="le-button le-quiet" onclick={handleCancel}>Cancel</button>{/if}

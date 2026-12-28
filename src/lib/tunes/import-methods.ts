@@ -1,7 +1,7 @@
 /** Presentation metadata for the native import workspace. Parsers retain their own contracts. */
 export const IMPORT_METHODS = {
 	ireal: {
-		name: 'iReal Pro', eyebrow: 'From your playlist to your book', description: 'Bring the changes. Make the tune yours.',
+		name: 'iReal Pro',
 		input: 'Your link', accept: '', formats: 'One song or a whole playlist', title: 'Paste a song. Bring a playlist.',
 		detail: 'In iReal Pro, choose Share → Copy, then paste the link below.', primary: 'Read link',
 		imports: ['Chord changes', 'Sections & form'], missing: 'Add the melody later in the editor.',
@@ -9,7 +9,7 @@ export const IMPORT_METHODS = {
 		guide: [['Copy the link.', 'Share a song or playlist from iReal Pro.'], ['Find your tunes.', 'Scan a compact list and choose what to keep.'], ['Make it yours.', 'Review the changes, then add the melody.']]
 	},
 	biab: {
-		name: 'Band-in-a-Box', eyebrow: 'From the arrangement to your book', description: 'Bring your changes into a space built for practice.',
+		name: 'Band-in-a-Box',
 		input: 'Your song file', accept: '.sgu,.mgu,.mg1,.mg2,.mg3,.mg4,.mg5,.mg6,.mg7,.mg8,.mg9,.xml,.musicxml,.txt',
 		formats: 'SGU / MGU · MusicXML · Text', title: 'Bring your song file.', detail: 'Drop a Band-in-a-Box song or a MusicXML export here.', primary: 'Read file',
 		imports: ['Chord changes', 'Sections & form'], missing: 'Melody and backing audio stay out of the import.',
@@ -17,7 +17,7 @@ export const IMPORT_METHODS = {
 		guide: [['Choose your format.', 'MusicXML gives the most faithful chord read.'], ['Check the changes.', 'Import notes stay attached to your results.'], ['Build your chart.', 'Add melody and refine the tune in the editor.']]
 	},
 	musescore: {
-		name: 'MuseScore', eyebrow: 'From your score to your book', description: 'Keep the melody, changes, and shape of your tune.',
+		name: 'MuseScore',
 		input: 'Your score', accept: '.mscz,.mscx', formats: 'MSCZ · MSCX', title: 'Bring the whole idea.',
 		detail: 'Drop a MuseScore score here. We’ll bring its music into your book.', primary: 'Read score',
 		imports: ['Melody & rhythm', 'Chord changes', 'Sections & form'], missing: 'Review the extracted part before adding it to your book.',

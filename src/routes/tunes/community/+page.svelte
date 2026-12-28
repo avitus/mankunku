@@ -186,15 +186,10 @@
 >
 
 <div class="community-desk">
-	<StudioPage
-		eyebrow="The Songbook / The community"
-		title="Community Tunes"
-		description="A shared repertoire. Find your next tune, then make it part of your book."
-	>
+	<StudioPage title="Community Tunes">
 		{#snippet actions()}<a href="/tunes" class="studio-text-action">← My Tunes</a>{/snippet}
 		<StudioPanel
 			id="community-collection"
-			number="01"
 			title="The collection"
 			description="Charts shared by other players. A little inspiration for your next session."
 		>

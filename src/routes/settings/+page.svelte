@@ -390,15 +390,10 @@
 <svelte:head><title>Settings — Mankunku</title></svelte:head>
 
 <div class="settings-page">
-	<StudioPage
-		eyebrow="The control room / Settings"
-		title="Settings"
-		description="Tune the room to the way you play."
-	>
+	<StudioPage title="Settings">
 		<div class="settings-main-bank">
 			<StudioPanel
 				id="settings-instrument"
-				number="01"
 				title="Your instrument"
 				description="Set the range. Make the room yours."
 			>
@@ -476,7 +471,6 @@
 			</StudioPanel>
 			<StudioPanel
 				id="settings-rhythm"
-				number="02"
 				title="Rhythm & band"
 				description="Set the pace. Bring in the accompaniment."
 			>
@@ -652,7 +646,6 @@
 			</StudioPanel>
 			<StudioPanel
 				id="settings-key-centers"
-				number="03"
 				title="Key center highlighting"
 				description="Choose how key centers appear when you play a tune."
 			>
@@ -671,7 +664,6 @@
 			</StudioPanel>
 			<StudioPanel
 				id="settings-tonality"
-				number="04"
 				title="Ear Training"
 				description="Your key and scale."
 				domain="ear-training"
@@ -732,7 +724,7 @@
 					/ {SCALE_UNLOCK_ORDER.length} scales unlocked. More unlock as your ear develops.
 				</p>
 			</StudioPanel>
-			<StudioPanel id="settings-help" number="05" title="Help &amp; data">
+			<StudioPanel id="settings-help" title="Help &amp; data">
 				<div class="utility-list">
 					<a class="utility-row utility-link" href="/docs">
 						<span>User guide</span><span class="utility-arrow" aria-hidden="true">→</span>
@@ -820,7 +812,6 @@
 			{#if session && user}
 				<StudioPanel
 					id="settings-account"
-					number="06"
 					title="Account"
 					description="Cloud sync and account management."
 				>

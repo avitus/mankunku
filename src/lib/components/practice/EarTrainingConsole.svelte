@@ -62,7 +62,7 @@
 				{#if elapsedMs > 0}<span role="timer" aria-label="Time practised this session">{formatDuration(elapsedMs / 1000)}</span>{/if}
 			</div>
 		</div>
-		<StudioPanel id="ear-response" number="01" title="Call & response" domain="ear-training">
+		<StudioPanel id="ear-response" title="Call & response" domain="ear-training">
 			<div class="status-strip">
 				<div class="phase" data-phase={phase} data-tour="status-text" role="status" aria-atomic="true"><i aria-hidden="true"></i>{phaseLabel}</div>
 				<span class="slot mic"><MicMeter /></span>

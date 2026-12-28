@@ -59,6 +59,16 @@ beforeEach(async () => {
 
 // ─── Tests ────────────────────────────────────────────────────
 
+it('asks for microphone permission and releases the stream without starting playback', async () => {
+	const { initAudio } = await import('$lib/audio/audio-context');
+	const stream = createMockStream();
+	vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(stream as unknown as MediaStream);
+	vi.mocked(initAudio).mockClear();
+	await captureModule.requestMicPermission();
+	expect(initAudio).not.toHaveBeenCalled();
+	expect(stream._track.stop).toHaveBeenCalledOnce();
+});
+
 describe('checkMicPermission', () => {
 	it('returns "unavailable" when getUserMedia is missing', async () => {
 		vi.stubGlobal('navigator', { mediaDevices: undefined });

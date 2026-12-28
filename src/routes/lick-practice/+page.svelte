@@ -133,11 +133,7 @@
 	description="Drill jazz licks through all twelve keys over a generated rhythm section — walking bass, comping, and drums — with tempo that adapts as you master each key."
 />
 
-<StudioPage
-	eyebrow="Vocabulary / The practice room"
-	title="Lick Practice"
-	description="Your vocabulary. All twelve keys. A band behind you."
->
+<StudioPage title="Lick Practice">
 	{#snippet actions()}<TourTrigger tourId="lick-practice" steps={lickPracticeTour} /><HelpLink
 			href="/docs/user-guide#side-b-lick-practice"
 			label="Lick practice docs"

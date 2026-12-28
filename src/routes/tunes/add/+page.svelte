@@ -17,7 +17,7 @@
 
 <div class="tune-add-desk">
 	<a class="ta-back" href="/tunes"><TuneSourceIcon name="back" size={14} />Your tunes</a>
-	<StudioPage eyebrow="Build your book" title="Add tunes" description="Start with an idea. Bring a score. Make it yours.">
+	<StudioPage title="Add tunes">
 		{#snippet actions()}{/snippet}
 		<section class="ta-panel ta-primary" aria-label="Create in Editor or import from MuseScore">
 			{#each primary as method, i (method.id)}
