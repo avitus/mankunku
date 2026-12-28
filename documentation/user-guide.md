@@ -383,6 +383,10 @@ The band now uses one reference level everywhere. Ear Training, Lick Practice an
 
 Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Label A, B and C with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Start with written G4 on B♭ soprano. The note name is written pitch and the frequency in Hz is concert pitch.
 
+Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
+
+Spectrum remembers the selection in this browser only. It leaves the system input and other practice pages alone. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
+
 Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
 
 The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.

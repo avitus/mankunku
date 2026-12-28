@@ -8,6 +8,9 @@ const SETTLE_SECONDS = 0.2;
 const MEASURE_SECONDS = 1.4;
 
 export interface SpectrumTake {
+	/** Local only. Never include the opaque device ID in a download. */
+	inputKey?: string;
+	label?: string;
 	hz: number;
 	centroid: number;
 	highPercent: number;
@@ -22,6 +25,8 @@ export interface SpectrumTake {
 /** Only compare like pitches and similar playing levels. Neither gain matching nor EQ fixes a harder attack. */
 export function comparisonWarning(takes: SpectrumTake[]): string {
 	if (takes.length < 2) return '';
+	const inputs = new Set(takes.map(take => take.inputKey).filter(Boolean));
+	if (inputs.size > 1) return 'These takes use different mic inputs. Retake them with the same device and channel.';
 	const pitch = takes.map(take => take.hz);
 	const levels = takes.map(take => take.levelDb);
 	if (1200 * Math.log2(Math.max(...pitch) / Math.min(...pitch)) > 50)

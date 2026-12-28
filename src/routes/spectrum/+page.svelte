@@ -7,6 +7,8 @@
 	import { audition, importSpectrum, recordSpectrum } from '$lib/audio/spectrum-input';
 	import { playRecordedTake } from '$lib/audio/media-playback';
 	import { litSegments, MIC_SEGMENT_FLOORS } from '$lib/ui/mic-meter';
+	import MicSelector from './MicSelector.svelte';
+	import type { SpectrumInput } from '$lib/audio/spectrum-mic';
 	import SpectrumPlot from './SpectrumPlot.svelte';
 
 	const ids = ['A', 'B', 'C'];
@@ -21,6 +23,8 @@
 	let lamps = $state(0);
 	let live = $state.raw<{ db: number[]; binHz: number } | null>(null);
 	let controller: AbortController | undefined;
+	let input = $state<SpectrumInput>({ deviceId: '', channel: 1 });
+	let selector: MicSelector;
 
 	const slots = $derived(ids.map((id, i) => ({ id, take: takes[i] })));
 	const results = $derived(takes.flatMap((take, i) => take ? [{ take, i }] : []));
@@ -71,12 +75,13 @@
 
 	/** Retain the previous take until its replacement passes analysis. */
 	async function capture(i: number, file?: File): Promise<void> {
+		selector.stop();
 		stop();
 		const { signal } = controller = new AbortController();
 		active = i;
 		message = file ? 'Reading clip…' : 'Opening microphone…';
 		try {
-			const take = file ? await importSpectrum(file, signal) : await recordSpectrum(signal, reader => {
+			const take = file ? await importSpectrum(file, signal) : await recordSpectrum(input, signal, settings => selector.opened(settings), reader => {
 				lamps = litSegments(20 * Math.log10(reader.peak));
 				progress = reader.progress;
 				live = { db: reader.db, binHz: reader.binHz };
@@ -96,6 +101,7 @@
 
 	/** Play one matched excerpt at a time through the shared Master. */
 	async function replay(i: number, take: SpectrumTake): Promise<void> {
+		selector.stop();
 		const previous = playing;
 		stop();
 		if (previous === i) return;
@@ -118,6 +124,9 @@
 	<StudioPage title="Mouthpiece spectrum" eyebrow="B♭ soprano saxophone"
 		context="Hold the same note for two seconds on each mouthpiece. Keep the reed, volume and mic distance the same.">
 		<div class="studio-panel desk">
+			<div class="input-strip">
+				<MicSelector bind:this={selector} bind:input disabled={active !== -1} oncheck={stop} />
+			</div>
 			<section class="sources" aria-label="Mouthpieces">
 				{#each slots as { id, take }, i (id)}
 					<div class="slot" style:--ink="var(--ink-{id})">
@@ -167,7 +176,7 @@
 								{/if}
 							</div>
 							{#if take}
-								<span class="reading">{written(take.hz)} · {Math.round(take.hz)} Hz · {Math.round(take.levelDb)} dBFS</span>
+								<span class="reading">{written(take.hz)} · {Math.round(take.hz)} Hz · {Math.round(take.levelDb)} dBFS{#if take.label}<br />{take.label}{/if}</span>
 							{/if}
 						{/if}
 					</div>
@@ -240,6 +249,8 @@
 		grid-template-columns: minmax(292px, 31%) minmax(0, 1fr);
 		gap: 12px 30px;
 	}
+	.input-strip { grid-column: 1/-1; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+	.reading { overflow-wrap: anywhere; }
 	.sources { display: flex; flex-direction: column; }
 	.slot {
 		display: flex;

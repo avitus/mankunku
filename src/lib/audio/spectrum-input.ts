@@ -1,5 +1,5 @@
-import { openMicrophone, closeMicrophone } from './capture';
-import { createScoringCapture, prepareScoringCapture } from './scoring-capture';
+import { openSpectrumMic, spectrumSource, type SpectrumInput } from './spectrum-mic';
+import { createMonoCapture, prepareScoringCapture } from './scoring-capture';
 import { SpectrumReader, type SpectrumTake } from './spectrum';
 import { encodeWavMono16 } from './wav';
 
@@ -8,34 +8,32 @@ const tooLoud = 'Input near clipping. Lower the mic gain or move back and try ag
 
 /** Capture only until a sustained note is found. No monitor, backing mix or storage. */
 export async function recordSpectrum(
+	input: SpectrumInput,
 	signal: AbortSignal,
+	opened: (settings: MediaTrackSettings) => void,
 	update: (reader: SpectrumReader) => void
 ): Promise<SpectrumTake> {
-	if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone unavailable. Use HTTPS or localhost, or import a clip.');
-	const mic = await openMicrophone(signal).catch(() => {
-		throw new Error('Could not open the microphone. Check access in your browser or import a clip.');
-	});
+	const mic = await openSpectrumMic(input.deviceId, signal);
 	try {
 		signal.throwIfAborted();
-		const track = mic.stream.getAudioTracks()[0];
-		// Practice favours echo cancellation on iOS to protect speaker output.
-		// There is no accompaniment here, so request an unprocessed input instead.
-		if (track.getSettings().echoCancellation) {
-			await track.applyConstraints({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
-		}
+		const { track, context, source, settings } = mic;
+		opened(settings);
+		const inputKey = spectrumSource(input, settings);
+		const label = (track.label || 'Microphone') + ' · Ch ' + input.channel;
 		await prepareScoringCapture(mic.context, signal);
 		signal.throwIfAborted();
-		const reader = new SpectrumReader(mic.context.sampleRate);
+		const splitter = context.createChannelSplitter(input.channel);
+		source.connect(splitter);
+		const reader = new SpectrumReader(context.sampleRate);
 		update(reader);
 		return await new Promise<SpectrumTake>((resolve, reject) => {
 			let hot = false;
-			const capture = createScoringCapture(mic.source, mic.context, (chunk) => {
+			const capture = createMonoCapture(context, splitter, (chunk) => {
 				const take = reader.push(chunk);
 				hot ||= reader.overload;
 				if (take) finish(take);
 				else update(reader);
-			});
-			if (!capture) throw new Error('Recording unavailable. Try importing a clip.');
+			}, input.channel - 1);
 			const timeout = setTimeout(() => finish(null, hot ? tooLoud : noTone), 15000);
 			/** Discard the partial note on cancellation or device loss. */
 			const cancel = () => finish(null, 'Recording stopped.');
@@ -45,7 +43,7 @@ export async function recordSpectrum(
 				capture?.dispose();
 				signal.removeEventListener('abort', cancel);
 				track.removeEventListener('ended', cancel);
-				if (take) resolve(take);
+				if (take) resolve({ ...take, inputKey, label });
 				else reject(new Error(error));
 			}
 			signal.addEventListener('abort', cancel);
@@ -53,7 +51,8 @@ export async function recordSpectrum(
 			capture.start(mic.context.currentTime);
 		});
 	} finally {
-		closeMicrophone(mic);
+		mic.source.disconnect();
+		mic.close();
 	}
 }
 
