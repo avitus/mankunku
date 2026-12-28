@@ -1,8 +1,8 @@
 .practice-session .tp-insertion-status { display:flex; align-items:flex-start; gap:11px; padding:15px; border:1px solid color-mix(in srgb,var(--color-brass) 35%,var(--studio-border)); border-radius:4px 4px 0 0; background:color-mix(in srgb,var(--studio-well) 65%,transparent); }
-.practice-session .tp-insertion-status strong { font-size:12px; font-weight:500; }
+.practice-session .tp-entry { align-self:center; color:var(--studio-muted); font-size:12px; }
 .practice-session .tp-insertion-status p { font-size:10px; line-height:1.8; color:var(--studio-muted); margin-top:4px; }
 .practice-session .tp-status-dot { width:6px; height:6px; margin-top:7px; flex-shrink:0; border-radius:50%; background:var(--color-brass); }
-.practice-session .tp-guide p+p { margin-top:10px; }
+.practice-session .tp-insertion-status a { color:var(--color-brass); text-decoration:underline; }
 .practice-session .tp-fitting-licks { margin:14px 0; display:grid; gap:0; }
 .practice-session .tp-fitting-licks>li { border-bottom:1px solid var(--studio-border); padding:10px 0; }
 .practice-session .tp-fitting-licks summary { cursor:pointer; color:var(--studio-text); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
@@ -11,5 +11,3 @@
 .practice-session .tp-fitting-licks ul li { padding-left:10px; border-left:2px solid var(--color-brass); font-size:10px; line-height:1.7; }
 .practice-session .tp-fitting-licks ul span { display:block; color:var(--studio-muted); }
 .practice-session .tp-show-plan { color:var(--color-brass); font-size:11px; text-decoration:underline; margin-bottom:12px; cursor:pointer; }
-.practice-session .tp-untagged { padding-top:15px; border-top:1px solid var(--studio-border); }
-.practice-session .tp-untagged a { color:var(--color-brass); display:block; margin-top:4px; }

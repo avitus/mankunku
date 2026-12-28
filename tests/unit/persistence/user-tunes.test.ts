@@ -492,9 +492,19 @@ describe('failure conventions', () => {
 });
 
 describe('saved backing style', () => {
-	it('assigns a supported style at creation without overwriting an explicit choice', () => {
-		expect(saveUserTune(makeSheet({ style: 'Bossa Nova' })).backingStyle).toBe('bossa-nova');
+	it('stores only explicit choices at creation', () => {
+		expect(saveUserTune(makeSheet({ style: 'Bossa Nova' })).backingStyle).toBeUndefined();
 		expect(saveUserTune(makeSheet({ style: 'Medium Swing', backingStyle: 'ballad' })).backingStyle).toBe('ballad');
+	});
+	it('keeps an inferred style unset through cloud pull and a later edit', async () => {
+		const row = makeCloudRow({ style: 'Bossa Nova', backing_style: null });
+		await getUserTunes(createMockSupabase([row]).client);
+		const loaded = getUserTunesLocal()[0];
+		expect(loaded.backingStyle).toBeUndefined();
+		saveUserTune({ ...loaded, title: 'Renamed' });
+		const next = createMockSupabase([row]);
+		await flushTunesToCloud(next.client);
+		expect(next.upsertedRows[0]).toMatchObject({ title: 'Renamed', style: 'Bossa Nova', backing_style: null });
 	});
 	it('round-trips the style through cloud pull and a later full-row update', async () => {
 		const { client } = createMockSupabase([makeCloudRow({ backing_style: 'bossa-nova' })]);

@@ -124,15 +124,15 @@ export const tooltips = {
 
 	tunePractice: {
 		mode: {
-			text: 'Suggest names the top lick at every insertion point. Points lets you pick the lick and scores it, doubling back-to-back hits. Freestyle drops the windows — the band plays, you solo, and known licks earn applause.',
+			text: 'Automatic licks suggests a lick at each spot. Play for points doubles the points for consecutive scores of 90% or higher. Freestyle recognizes licks without scoring your solo.',
 			learnMore: '/docs/tune-practice'
 		},
 		strictness: {
-			text: 'How much the chart tells you about each insertion point — never how the app listens (any octave, at every level) or the grading scale. Guided names the lick to play. Standard names only the progression, so any lick of yours that fits counts. Solo names nothing.',
+			text: 'Choose Lick names, Progressions or No cues. All three use the same scoring scale and listen in any octave.',
 			learnMore: '/docs/tune-practice'
 		},
 		head: {
-			text: 'Play the melody before and after the solo choruses. Solos show the chords in bars.',
+			text: 'Play the melody before your solo. Use Outro to hear it again after the last chorus.',
 			learnMore: '/docs/tune-practice'
 		},
 		headNoMelody: {

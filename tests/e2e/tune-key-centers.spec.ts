@@ -127,7 +127,7 @@ test('freestyle keeps key centers without adding insertion windows', async ({ pa
 	await page.goto('/tunes/key-center-autumn?licks=1');
 	await expect(page.locator('svg [data-key-center="G major"]').first()).toBeVisible();
 	await expect(page.locator('svg .range-marker-label')).toHaveCount(0);
-	await expect(page.locator('.tp-insertion-status')).toContainText('No insertion windows');
+	await expect(page.locator('.tp-insertion-status')).toContainText('without scoring your solo.');
 });
 
 test('Autumn Leaves follows the minor cadences through the endings and the final descent', async ({ page }) => {

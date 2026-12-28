@@ -253,7 +253,11 @@ The needs-work filter uses the latest completed attempt at each spot; an unplaye
 - `book-index.ts` — `buildBookIndex` over the user's *own* licks. The server index is the WJazzD attribution corpus, which is the wrong corpus for "did the user just play a lick they know."
 - `freestyle.ts` — the stateful debounced live recognizer (silence guard, per-lick cooldowns; create one per session). Fires at ≥ 0.9 confidence, reusing the `/api/lick-match` "quote" cutoff rather than inventing a bar; a minimum-length single-n-gram match needs 0.95, because its pitch side carries no discrimination.
 
-`buildFreestyleBook` restricts the pool to licks the user actually knows: practice-set members, anything with practice progress, and their own or adopted licks — never the whole curated catalog, since celebrating a lick the user has never seen is noise, not feedback.
+`buildFreestyleBook` checks practice-set members, licks with practice progress and the player’s own or adopted licks. The live status line shows the recognized name and confidence percentage.
+
+## Backing style
+
+`resolveTuneBackingStyle` returns the feel and its source together. A saved practice override takes priority during practice. Otherwise, the desk checks personal settings for shared charts, then the tune’s explicit choice, then its marking, then Swing. Leave `backingStyle` unset locally and write SQL `NULL` to `backing_style` for inferred choices, even after an unrelated edit. Older saves stored inferred and explicit values identically. Preserve those stored values to avoid discarding a player’s choice.
 
 ## Editor state
 

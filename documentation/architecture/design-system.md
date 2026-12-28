@@ -212,12 +212,14 @@ group. Keep ignored pitches and timestamps available on expansion.
 
 `TunePracticeReport.svelte` applies the Studio Desk palette to the existing
 chorus-comparison layout. Its source design is MagicPath component
-`472917335972401152`, revision `485876654464442368`.
+`472917335972401152`, revision `488369961295814656`.
 
 Group two bars per system below 550 px of report width and four otherwise.
 Only completed openings contribute to the denominator. Show No take when
 none completed, distinguish unavailable suggestions from an unplayed spot,
-and disable Needs work when there are no eligible spots.
+and disable Needs work when there are no eligible spots. Needs work only
+filters the report. Show a retry button in the footer once the player has
+selected at least one spot.
 
 Each scored insertion uses `accuracyTierInfo()` on the original 0–1 result,
 before rounding its displayed percentage. Gold, silver and bronze reuse
@@ -843,8 +845,23 @@ uses the shared Studio surface tokens.
 Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) share the Lick
 Editor Studio Desk shell, inset score and grouped transport/accompaniment.
 Tune setup sits above the score (MagicPath component `475448551728615424`,
-revision `485875090001629184`). Tune Editor uses component
+revision `488371002645024768`). Tune Editor uses component
 `459518430719139840`, revision `485872979637583872`.
+
+Show the title and a known composer on the tune desk. Keep contributor
+credit in the library. In Tune settings, keep the written key and instrument.
+The harmony guide opens directly on the key center explanation. The backing
+style reports Saved for an explicit choice, From chart marking for a recognized
+marking and Default otherwise. Only shared charts need a note about ownership.
+
+In practice setup, use the effective Head setting for the solo entry cue.
+Place the match count or a single explanation below the chart. Offer a slower
+tempo only for licks ready in the current key. Show the rotation note once
+with multi-chorus lick names. Show the inventory only when it contains licks.
+In Freestyle, replace the inventory with one instruction and reserve a single
+line during play for the name and match percentage. Recognition must leave
+the chart in place (MagicPath component `475134443154182144`, revision
+`488369953867698176`).
 
 Ordinary playback and Lick Practice share `TunePlaybackCue`. The sounding
 bar determines the cue. Keep Count-in through a pickup's silent prefix,
@@ -919,7 +936,7 @@ or its MagicPath skill does not update every existing page.
 ### Tune key-center rails
 
 The tune detail reference is MagicPath component `459518519676121088`, revision
-`472893533464973312`. Use the shared harmonic analysis and native Svelte notation;
+`488369885978701824`. Use the shared harmonic analysis and native Svelte notation;
 the prototype's illustrative score and playback data are not production inputs.
 
 - Show key centers as 2.5px muted rails below the staff. Color alone names a
@@ -1011,9 +1028,9 @@ selection, difficulty or accuracy colors.
 | Community Tunes | Component `459518619592830976` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
 | Community Listening Desk | Component `461167035594973184` | Native Svelte; compact index, stable full score, no white cards, expansion, key or length labels/filters |
 | Lick Editor | `459517965835059200` / `488358985112625152` | Native Svelte; shared score/input/inspector hierarchy |
-| Tune Detail + Editor | `459518519676121088` / `461185056698941440` | Native Svelte; extends Lick Editor with tune operations |
+| Tune Detail + Editor | `459518519676121088` / `488369885978701824` | Native Svelte; extends Lick Editor with tune operations |
 | Add Licks | `459517917629935616` / `460936884772802560` | Native Svelte; Editor first, Record Experimental |
-| Add Tunes | `461306005251313664` / `461313167444815872` | Native Svelte; Editor and MuseScore primary, most reliable import label, three compact alternatives |
+| Add Tunes | `461306005251313664` / `488369879456563200` | Editor and MuseScore with aligned actions and visible file types, then three compact alternatives. End after the fifth choice. |
 | App imports | iReal `461305194613989376`, BIAB `461305580301221888`, MuseScore `461305586596864000` | Native Svelte; shared import workspace and source inspector, explicit read, compact results |
 | PDF Import | `459518569684811776` / `461190228670046208` | Native Svelte; explicit preparation, chart inspector, real cancellable recognition and editor review |
 

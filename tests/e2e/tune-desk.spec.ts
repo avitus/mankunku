@@ -13,11 +13,20 @@ test.beforeEach(async ({ page }) => {
 test('saves a tune style without changing global style or the selected written key', async ({ page }) => {
 	await page.goto('/tunes/test-session-tune');
 	await openTuneSettings(page);
+	await expect(page.locator('.td-saved-style small')).toHaveText('From chart marking');
+	await expect(page.locator('.td-chart-facts')).toHaveCount(0);
+	await page.locator('.td-chart-details summary').click();
+	await expect(page.locator('.td-chart-details p').first()).toContainText('Show key centers');
+	await expect(page.locator('.td-chart-details h2')).toHaveCount(0);
 	await page.getByLabel('Written key', { exact: true }).selectOption('G');
 	await openTuneSettings(page);
 	await page.getByRole('button', { name: 'Change backing style' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Backing style', exact: true });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByText('Saved', { exact: true })).toHaveCount(0);
 	await page.getByRole('radio', { name: /^Bossa Nova/ }).check();
 	await page.getByRole('button', { name: 'Save for this tune' }).click();
+	await expect(page.locator('.td-saved-style small')).toHaveText('Saved');
 	await expect(page.getByLabel('Written key', { exact: true })).toHaveValue('G');
 	await expect(page.getByRole('heading', { name: 'Bossa Nova', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Straight eighths', exact: true }).click();

@@ -86,7 +86,7 @@ export interface Tune {
 	timeSignature: [number, number];
 	/** Feel/style label, e.g. 'Medium Swing', 'Ballad'. */
 	style?: string;
-	/** Saved accompaniment style; legacy charts derive it from the marking. */
+	/** Explicit accompaniment choice. When absent, use the chart marking or default. */
 	backingStyle?: BackingStyle;
 	tags: string[];
 	sections: TuneSection[];

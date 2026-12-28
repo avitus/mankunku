@@ -41,6 +41,7 @@ test('a microphone take reaches the chorus comparison and keyboard practice queu
 	await expect(report).toBeVisible({ timeout: 45_000 });
 	const spots = report.locator('.tr-take[data-accuracy-tier]');
 	await expect(spots).toHaveCount(2);
+	await expect(report.locator('.tr-footer button')).toHaveCount(0);
 	await page.screenshot({ path: info.outputPath('scored-desktop.png') });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(spots.first()).toBeInViewport();

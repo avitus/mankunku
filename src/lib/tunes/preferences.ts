@@ -39,9 +39,13 @@ export function saveTuneKey(tuneId: string, key: PitchClass): void {
 }
 
 /** Use this tune’s saved practice feel, rejecting invalid stored style IDs. */
-export function savedTunePracticeStyle(tuneId: string, fallback: BackingStyle): BackingStyle {
+export function getTunePracticeStyle(tuneId: string): BackingStyle | undefined {
 	const value = load<unknown>(`tune-practice-style:${tuneId}`);
-	return isBackingStyle(value) ? value : fallback;
+	return isBackingStyle(value) ? value : undefined;
+}
+
+export function savedTunePracticeStyle(tuneId: string, fallback: BackingStyle): BackingStyle {
+	return getTunePracticeStyle(tuneId) ?? fallback;
 }
 
 /** Store a practice-only feel for this tune and active user. */

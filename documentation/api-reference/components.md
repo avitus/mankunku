@@ -487,14 +487,14 @@ Each row shows a mastery tier (Known / Learning / New) in the tier's colour.
 
 ### `LickCelebration.svelte`
 
-Freestyle applause card raised when the recognizer identifies a known lick.
+A fixed-height Freestyle status line for recognized licks.
 
 | Prop | Type | Description |
 |---|---|---|
-| `celebration` | `{ name: string; score: number } \| null` | The recognized lick, or `null` when nothing is celebrating |
+| `celebration` | `{ name: string; score: number } \| null` | The recognized lick, or `null` between matches |
 | `onDismiss` | `() => void` | Dismiss handler |
 
-Captions are chosen by hashing the lick name — stable per lick, varied across licks, no RNG, so replays feel intentional. The component carries copy only; the confidence gate lives in the recognizer.
+Show the lick name and rounded match percentage for 3.5 seconds. Reserve the same height between matches. The recognizer owns the confidence threshold.
 
 ---
 

@@ -24,6 +24,9 @@
 	})));
 	let selectedLick = $state<string | null>(null);
 	const fittingLicks = $derived(preview?.fittingLicks ?? []);
+	const tempoLimited = $derived(fittingLicks.some(lick =>
+		lick.placements.some(p => p.keyReady && !p.tempoReady)
+	));
 	const highlighted = $derived(fittingLicks.find(lick => lick.id === selectedLick));
 	const chartMarkers = $derived<RangeMarker[]>(highlighted ? highlighted.placements
 		.filter(p => p.closingPass === !!preview?.closingChart)
@@ -52,6 +55,9 @@
 			{#each preview?.targetLicks ?? [] as lick}<option value={lick.id}>{lick.name}</option>{/each}
 		</select></label>
 	{/if}
+	{#if preview}
+		<p class="tp-entry">{preview.playHead ? 'Your solo starts after the melody.' : 'Start soloing after the count-in.'}</p>
+	{/if}
 </fieldset>
 {#if previewSheet}
 	<div class="td-score-well" use:observeChartWidth={(width) => { chartWidth = width; }}>
@@ -68,25 +74,30 @@
 <div class="tp-insertion-status" role="status">
 	<span class="tp-status-dot" aria-hidden="true"></span>
 	<div>
-		<strong>{tunePractice.config.mode === 'freestyle' ? 'Your solo, your vocabulary' : 'Your licks, in the right places'}</strong>
-		{#if tunePractice.config.mode === 'freestyle'}<p>No insertion windows — play freely through the changes.</p>
+		{#if tunePractice.config.mode === 'freestyle'}
+			<p>In Freestyle, Mankunku recognizes licks from your book without scoring your solo.</p>
 		{:else if preview && preview.total > 0}
 			<p><span>{preview.total} insertion point{preview.total === 1 ? '' : 's'}:</span> {progressionCounts.map(({ type, count }) => `${count}× ${practiceTargetName(type)}`).join(', ')}</p>
 			{#if preview.matchedCount > 0}
-				<p>{preview.matchedCount} with a matching lick from your book.{tunePractice.config.choruses > 1 ? ' The chart names the first visit; later choruses rotate your licks automatically.' : ''}</p>
-			{:else}
-				<p>{tunePractice.config.mode === 'suggest' ? 'No matching licks from your book are ready in these keys at this tempo. Try a slower tempo or practise the licks in these keys.' : 'No licks in your book match these progressions yet.'}</p>
+				<p>{preview.matchedCount} with a matching lick from your book.</p>
+				{#if tunePractice.config.mode === 'suggest' && tunePractice.config.strictness === 'guided' && tunePractice.config.choruses > 1 && !highlighted}
+					<p>The chart shows the first lick at each spot. Later choruses rotate through other licks you can play there.</p>
+				{/if}
+			{:else if fittingLicks.length > 0}
+				<p>{tempoLimited ? 'Try a slower tempo.' : 'Practice the matching licks in these keys.'}</p>
+			{:else if !preview.uncategorizedCount}
+				<p>No licks in your book match these progressions yet.</p>
+			{/if}
+			{#if preview.uncategorizedCount && (preview.matchedCount || !fittingLicks.length)}
+				<p>{preview.uncategorizedCount} {preview.uncategorizedCount === 1 ? 'lick needs' : 'licks need'} a progression. <a href="/licks">Open My Licks</a></p>
 			{/if}
 		{:else}<p>No known progressions detected in this tune yet — you can still play along.</p>{/if}
 	</div>
 </div>
-<div class="tp-vocabulary">
-	<section class="td-rail-section tp-guide">
-		<p class="studio-label">Play with your licks</p>
-		<h2>{tunePractice.config.mode === 'freestyle' ? 'Make the changes yours.' : 'Licks that fit this tune.'}</h2>
-		{#if tunePractice.config.mode === 'freestyle'}
-			<p>Play freely through the changes. Mankunku listens for the licks you know and celebrates them as you play.</p>
-		{:else if fittingLicks.length > 0}
+{#if tunePractice.config.mode !== 'freestyle' && fittingLicks.length > 0}
+	<div class="tp-vocabulary">
+		<section class="td-rail-section tp-guide">
+			<h2>Licks that fit this tune</h2>
 			<p>{fittingLicks.filter(lick => lick.ready).length} ready now · {fittingLicks.filter(lick => !lick.ready).length} need practice. Open a lick to see where it fits.</p>
 			<ul class="tp-fitting-licks" aria-label="Licks that fit this tune">
 				{#each fittingLicks as lick (lick.id)}
@@ -108,12 +119,9 @@
 				{/each}
 			</ul>
 			{#if highlighted}<button class="tp-show-plan" onclick={() => selectedLick = null}>Show planned licks on chart</button>{/if}
-			{#if tunePractice.config.mode === 'suggest'}
-				<p>The session selects one lick per window and rotates ready alternatives. Other fitting licks remain available here.</p>
-			{:else}
+			{#if tunePractice.config.mode === 'points'}
 				<p>Readiness is shown for reference. Points mode offers fitting licks from your book without requiring a practised key or tempo.</p>
 			{/if}
-		{:else}<p>No fitting licks from your book yet. Add progression tags in My Licks to describe where you play each phrase.</p>{/if}
-		{#if preview && preview.uncategorizedCount > 0}<p class="tp-untagged">{preview.uncategorizedCount} of your licks {preview.uncategorizedCount === 1 ? 'has' : 'have'} no progression tag and can’t be suggested. <a href="/licks">Tag them in My Licks →</a></p>{/if}
-	</section>
-</div>
+		</section>
+	</div>
+{/if}

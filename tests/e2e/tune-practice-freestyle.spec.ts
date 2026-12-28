@@ -46,6 +46,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		await expect(page.getByText('Recording take', { exact: true })).toBeVisible();
 		await expect(page.getByTestId('tune-chord-chart')).toBeVisible({ timeout: 60_000 });
 		await page.getByRole('button', { name: /^stop$/i }).click();
+		await expect(page.getByText('No known licks recognized this take.', { exact: true })).toBeVisible();
 		await page.getByText('Saved Freestyle takes (1)').click();
 		const player = page.locator('audio[controls]');
 		await expect(player).toHaveAttribute('src', /^blob:/);
@@ -127,7 +128,7 @@ test.describe.serial('tune practice session follow-scroll', () => {
 		});
 		const summary = page.locator('p', { hasText: /no known licks recognized/i });
 		await expect(summary).toBeVisible();
-		await expect(summary).not.toContainText(/band/i);
+		await expect(summary).toHaveText('No known licks recognized this take.');
 	});
 
 	test('no lick prompts through the head; a minor lick gets its own band on the i chord (Autumn Leaves)', async ({ page, browserName }) => {

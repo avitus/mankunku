@@ -177,7 +177,7 @@ export const tunePractice = $state<{
 	pickedSuggestion: Record<string, number>;
 	/** Freestyle: recognized known licks, in playing order. */
 	freestyleMatches: FreestyleMatch[];
-	/** Freestyle: the currently-showing applause card, if any. */
+	/** The Freestyle match currently shown in the status line. */
 	celebration: { name: string; score: number } | null;
 	startTime: number;
 	elapsedSeconds: number;
@@ -294,6 +294,7 @@ export function initTunePractice(sheet: Tune): void {
 }
 
 export interface SessionPreview {
+	playHead: boolean;
 	targetLicks: { id: string; name: string }[];
 	firstBar: { returning: number; closing: number };
 	fittingLicks: FittingLick[];
@@ -357,6 +358,7 @@ export function previewSessionPlan(sheet: Tune, playHead: boolean, choruses = 1)
 	}
 
 	return {
+		playHead: audioPlan.playHead,
 		targetLicks: tunePractice.config.mode === 'points' ? practiceVocabulary(plan).map(({ id, name }) => ({ id, name })) : [],
 		firstBar: { returning: firstBarNumber(audioPlan.sheet), closing: firstBarNumber(audioPlan.closingSheet) },
 		fittingLicks: practiceVocabulary(inventory),

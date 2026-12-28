@@ -63,7 +63,7 @@ export const DOC_TREE: DocSection[] = [
 				slug: 'tune-practice',
 				title: 'Playing Over Tunes',
 				blurb:
-					'The session over a real form: insertion points, the setup screen, the three modes, strictness, and the head rule.'
+					'Set up a session, choose a mode and chart cues, and review your take.'
 			}
 		]
 	},

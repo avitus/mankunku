@@ -50,7 +50,7 @@ With **Lick Practice** on, the chart gains three practice controls.
 | **Chart cues** | Choose **Lick names**, **Progressions**, or **No cues**. Returning from Freestyle restores the selected cue level. |
 | **Target lick** | In Points mode, choose a fitting lick to prioritise in compatible windows, or leave the default selection in place. |
 
-The chart previews the first visit to each insertion point. Later choruses rotate eligible suggestions. Below the chart, the inventory lists fitting licks, their placements, and their readiness in the chosen key and tempo. On phones the chart engraves two bars per line.
+The chart previews the first visit to each insertion point. Later choruses rotate eligible suggestions. Below the chart, the inventory lists fitting licks, their placements, and their readiness in the chosen key and tempo. If a lick needs a progression, select **Open My Licks** to add one. If a lick is ready in this key at a lower tempo, try slowing down. On phones the chart engraves two bars per line.
 
 Press **Play** beside the title to start the count-in. **Stop** ends the take and opens the report.
 
@@ -82,23 +82,19 @@ That rewards the thing that's actually hard: not playing one good lick, but comi
 
 ### Freestyle — take a solo
 
-No cues, no windows, no scoring. The rhythm section plays the form and you blow over it. What the app does is **listen for licks it recognises**: whenever something you play matches a line from your book closely enough to be a genuine quote — not "reminiscent of", an actual match — a 👏 card pops up with the lick's name and how close the match was. The take report lists the licks you quoted.
+In Freestyle, Mankunku recognizes licks from your book without scoring your solo. When it recognizes a lick, a fixed line shows the name and match percentage. The chart stays in place.
 
-The recognition pool is deliberately narrow: licks in your practice set, licks you have practice history on, and licks you wrote, recorded, or adopted. It won't celebrate a curated lick you've never seen — that would be noise, not feedback.
+Mankunku listens for licks in your practice set, licks you have practiced and licks you wrote, recorded or adopted. The report lists each match with its bar. If there are no matches, the result is the same with or without backing.
 
-At the end you get a list of everything it heard, with the bar it landed in.
+## Chart cues
 
-## Strictness
+All three options listen in any octave and use the same scoring scale.
 
-Strictness changes what the chart *tells* you about each insertion point. It never changes how the app listens or the grading scale: every level scores any octave, because nothing is demonstrated in tune practice, so there is no register to match, and moving a lick an octave to keep it on the horn is legitimate. The same score means the same thing at every level.
-
-| Level | The band over each insertion point | What counts |
+| Chart cues | What you see | What counts |
 |---|---|---|
-| **Guided** | Names the lick to play, ahead of time; the Points pick card | That lick |
-| **Standard** | Names only the progression — a ii-V, a turnaround | Any of your licks that fits the spot: the take is scored against each and the best match is your result |
-| **Solo** | Nothing — the bands are still drawn, unlabelled | Any of your licks that fits, as in Standard |
-
-Guided is the app telling you what to play. Standard tells you what you're playing *over* and leaves the vocabulary to you. Solo tells you nothing: you have to hear the spot coming. All three listen identically — the same pipeline, the same pass bar.
+| **Lick names** | The name of the suggested or selected lick | That lick |
+| **Progressions** | The progression at each spot | Your best match among the licks that fit |
+| **No cues** | The chart without cue labels | Your best match among the licks that fit |
 
 On the bleed filter: it's on at every level, which is the forgiving choice if you practise on speakers. On headphones there's no bleed to filter.
 
@@ -128,7 +124,7 @@ None of this happens in Lick Practice, because a two-bar vamp has no form to mar
 
 Score colors use the same accuracy scale as Lick Practice: gold at 95% and above, silver at 85–94%, bronze at 70–84%, teal at 55–69%, and deep teal below 55%. Colors follow the original score before the displayed percentage is rounded. Unscored spots stay neutral, and a brass border marks your selection independently of its score.
 
-Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. **Practice this spot** adds the selection to a retry queue; the footer starts practice for the selected spots, keeping the full tune backing. Points mode also shows your total and best streak. **Practice again** returns to setup; **Back to tune** takes you out.
+Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. Use **Practice this spot** to add individual spots. The retry button appears when you select a spot and keeps the full tune backing. Points mode also shows your total and best streak. **Practice again** returns to setup; **Back to tune** takes you out.
 
 Freestyle has no insertion points to report, so its take instead lists every lick the app recognised, with the bar it landed in and how close the match was.
 
@@ -137,7 +133,7 @@ Tune-practice takes are **not written into your progress history**. They don't m
 ## How to use it
 
 - **Learn the tune first.** Read the head, hit Play on the tune page to hear the melody a few times, get the form in your ear. Practising licks over changes you can't hear is just typing.
-- **Start in Suggest / Guided.** Let the app tell you what fits where. You'll notice quickly which spots you have vocabulary for and which you don't.
+- **Start with Automatic licks and Lick names.** Let the app tell you what fits where. You'll notice quickly which spots you have vocabulary for and which you don't.
 - **Move to Points when the spots stop surprising you.** The connection bonus is the honest test of whether the vocabulary is really available to you.
 - **Finish in Freestyle.** Play the tune for real, and see which of your lines actually came out. What the app recognises is what you own.
 - **Let it point you back to Side B.** An insertion point you keep fumbling is a lick that needs more key work — go drill it, then come back.

@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { observeChartWidth } from '$lib/notation/observe-chart-width';
-	import { printedBarCount } from '$lib/music/pickup';
 	import TunePlaybackCue from '$lib/components/tunes/TunePlaybackCue.svelte';
-	import { savedTuneKey, saveTuneKey, savedTuneDisplay, saveTuneDisplay, savedTunePracticeStyle, saveTunePracticeStyle } from '$lib/tunes/preferences';
+	import { savedTuneKey, saveTuneKey, savedTuneDisplay, saveTuneDisplay, getTunePracticeStyle, saveTunePracticeStyle } from '$lib/tunes/preferences';
 	import { recordRecentTune } from '$lib/persistence/recent-tunes';
 	import { jamSheets } from '$lib/tunes/jam-sheets';
 	import { BARS_PER_LINE_DEFAULT } from '$lib/music/chart-layout';
@@ -13,7 +12,7 @@
 	import TuneBandControls from '$lib/components/tunes/TuneBandControls.svelte';
 	import { TunePlayer } from '$lib/state/tune-player.svelte';
 	import { tuneDeskView } from '$lib/state/tune-desk-view.svelte';
-	import { tuneBackingStyle } from '$lib/tunes/backing-style';
+	import { resolveTuneBackingStyle } from '$lib/tunes/backing-style';
 	import type { BackingStyle } from '$lib/types/instruments';
 	import { settings, saveSettings, saveTuneTempo } from '$lib/state/settings.svelte';
 	import type { RangeMarker } from '$lib/components/notation/NotationDisplay.svelte';
@@ -42,7 +41,6 @@
 	import { getUserTunesLocal, deleteUserTune, saveUserTune } from '$lib/persistence/user-tunes';
 	import {
 		getTuneAdoptionsLocal,
-		getAdoptedTuneAuthorsLocal,
 		adoptTune,
 		returnTune,
 		fetchCommunityTune,
@@ -117,11 +115,6 @@
 	const isOwnSheet = $derived.by(() => {
 		void cacheVersion;
 		return baseSheet ? getUserTunesLocal().some((s) => s.id === baseSheet.id) : false;
-	});
-	const authorName = $derived.by(() => {
-		void cacheVersion;
-		if (sharedSheet) return shared?.authorName ?? null;
-		return baseSheet ? getAdoptedTuneAuthorsLocal()[baseSheet.id]?.authorName ?? null : null;
 	});
 
 	/**
@@ -213,11 +206,13 @@
 	let printPreview = $state(false);
 	let settingsPanel = $state<HTMLDetailsElement>();
 	let chartWidth = $state(800);
-	const tuneStyle = $derived(baseSheet ? tuneBackingStyle(baseSheet, isOwnSheet ? {} : settings.tuneBackingStyles) : 'swing');
-	const backingStyle = $derived.by(() => {
+	const styleChoice = $derived.by(() => {
 		void cacheVersion;
-		return practice && baseId ? savedTunePracticeStyle(baseId, tuneStyle) : tuneStyle;
+		const practiceStyle = practice && baseId ? getTunePracticeStyle(baseId) : undefined;
+		if (practiceStyle) return { style: practiceStyle, source: 'Saved' as const };
+		return resolveTuneBackingStyle(baseSheet ?? {}, isOwnSheet ? {} : settings.tuneBackingStyles);
 	});
+	const backingStyle = $derived(styleChoice.style);
 	const barsPerLine = $derived(chartWidth < 550 ? 2 : BARS_PER_LINE_DEFAULT);
 	// Reflow only the desk's copy. Keep the imported grid and directions for
 	// print, editing and playback. Resolve the display before joining endings.
@@ -260,7 +255,6 @@
 		selectedWrittenKey = key;
 		if (baseId) saveTuneKey(baseId, writtenKeyToConcert(key, getInstrument()));
 	}
-	const totalBars = $derived(displayedSheet ? printedBarCount(displayedSheet) : 0);
 	const keyCenters = $derived(displayedSheet ? tuneKeyCenters(displayedSheet, getInstrument(), { solo: showChordChart }) : null);
 	const activeBar = $derived(player.chartBar === null ? null : Math.floor(player.chartBar));
 	const markers: RangeMarker[] = $derived([
@@ -291,7 +285,7 @@
 	function handleCopy(): void {
 		if (!baseSheet || !isCurated) return;
 		player.stop();
-		loadDraftForReview({ ...baseSheet, backingStyle, id: '', source: 'user' }, getInstrument());
+		loadDraftForReview({ ...baseSheet, backingStyle: styleChoice.source === 'Saved' ? backingStyle : undefined, id: '', source: 'user' }, getInstrument());
 		goto(`/tunes/editor?copy=${baseSheet.id}`);
 	}
 
@@ -370,7 +364,7 @@
 	{#if sheet && baseSheet}
 		{#if !practiceStatus?.reportVisible}
 		<header class="sd-header">
-			<div class="sd-title"><h1>{baseSheet.title}</h1><p>{baseSheet.composer || 'Your arrangement'}{authorName ? ` · Shared by ${authorName}` : ''}</p></div>
+			<div class="sd-title"><h1>{baseSheet.title}</h1>{#if baseSheet.composer?.trim()}<p>{baseSheet.composer}</p>{/if}</div>
 			<button class="sd-play" data-running={busy} disabled={changingMode || (practice && !practiceStatus?.ready)} onclick={togglePlay}>
 				<EditorIcon name={busy ? 'stop' : 'play'} size={15} />{busy ? 'Stop' : 'Play'}
 			</button>
@@ -380,7 +374,7 @@
 					<div class="sd-drawer"><fieldset disabled={!!practiceStatus?.running || !!practiceStatus?.loading}>
 						{@render chartSettings('setup')}
 						{@render highlightStyle()}
-						<TuneBandControls {player} style={backingStyle} tuneId={baseSheet.id} personal={!isOwnSheet} onsave={saveBackingStyle} />
+						<TuneBandControls {player} style={backingStyle} source={styleChoice.source} tuneId={baseSheet.id} personal={!isOwnSheet} onsave={saveBackingStyle} />
 						<div class="sd-actions">
 							{#if isOwnSheet}<button onclick={handleEdit}>Edit tune</button>{:else if isCurated}<button onclick={handleCopy}>Edit a copy</button>{/if}
 							<button onclick={() => { if (settingsPanel) settingsPanel.open = false; printPreview = true; }}>Print lead sheet</button>
@@ -446,7 +440,7 @@
 
 {#snippet chartSettings(prefix: string)}
 	{#if sheet && baseSheet}
-		<section class="td-chart-settings"><p class="studio-label td-rule-label">The chart</p><div class="td-key-row"><label for={`${prefix}-tune-key`}>Written key</label><select id={`${prefix}-tune-key`} value={writtenKey} onchange={e => selectWrittenKey(e.currentTarget.value as PitchClass)}>{#each PITCH_CLASSES as pc (pc)}<option value={pc}>{pc.replace('b', '♭').replace('#', '♯')}</option>{/each}</select></div><p class="td-written-for">Written for {getInstrument().name}.</p><dl class="td-chart-facts"><div><dt>Length</dt><dd>{totalBars} bars</dd></div><div><dt>Time</dt><dd>{sheet.timeSignature.join('/')}</dd></div><div><dt>Form</dt><dd>{displayedSheet?.sections.map(s => s.label).filter(Boolean).join(' · ') || '—'}</dd></div><div><dt>Chart marking</dt><dd>{sheet.style || '—'}</dd></div></dl></section>
+		<section class="td-chart-settings"><p class="studio-label td-rule-label">The chart</p><div class="td-key-row"><label for={`${prefix}-tune-key`}>Written key</label><select id={`${prefix}-tune-key`} value={writtenKey} onchange={e => selectWrittenKey(e.currentTarget.value as PitchClass)}>{#each PITCH_CLASSES as pc (pc)}<option value={pc}>{pc.replace('b', '♭').replace('#', '♯')}</option>{/each}</select></div><p class="td-written-for">Written for {getInstrument().name}.</p></section>
 		<details class="td-chart-details"><summary>Chart details & harmony guide</summary><TuneHarmonyGuide /><div class="td-tags">{#each baseSheet.tags.filter(t => t !== 'practice' && t !== 'user-entered') as tag (tag)}<span>{tag}</span>{/each}</div></details>
 		<div class="td-library-actions">{#if isOwnSheet}<button onclick={handleDelete}>{confirmingDelete ? 'Confirm Delete' : 'Delete'}</button>{:else if isAdopted && bookSheet}<button onclick={handleReturn}>{confirmingReturn ? 'Confirm Return' : 'Return to community'}</button>{/if}</div>
 	{/if}

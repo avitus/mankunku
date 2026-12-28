@@ -24,6 +24,26 @@ async function seedKnownLick(page: Page): Promise<void> {
 	});
 }
 
+test('setup gives one reason for untagged licks and follows the Head switch', async ({ page }) => {
+	await seedOnboardedAnonymous(page);
+	await seedTunes(page, [SAINTS_USER_TUNE]);
+	await seedUserLicks(page, [{
+		id: 'untagged', name: 'Untagged', key: 'C', timeSignature: [4, 4],
+		notes: [{ pitch: 64, duration: [1, 4], offset: [0, 1] }],
+		harmony: [], category: 'user', tags: ['practice'], source: 'user-entered',
+		difficulty: { level: 20, pitchComplexity: 20, rhythmComplexity: 20, lengthBars: 1 }
+	}]);
+	await page.goto('/tunes/e2e-when-the-saints?licks=1');
+	const status = page.locator('.tp-insertion-status');
+	await expect(status).toContainText('1 lick needs a progression.');
+	await expect(status.getByRole('link', { name: 'Open My Licks' })).toHaveAttribute('href', '/licks');
+	await expect(status).not.toContainText(/slower tempo|No licks in your book/);
+	await expect(page.locator('.tp-guide')).toHaveCount(0);
+	await expect(page.locator('.tp-entry')).toHaveText('Your solo starts after the melody.');
+	await page.getByRole('switch', { name: 'Head', exact: true }).click();
+	await expect(page.locator('.tp-entry')).toHaveText('Start soloing after the count-in.');
+});
+
 for (const viewport of [{ width: 1200, height: 900 }, { width: 1440, height: 1050 }, { width: 390, height: 844 }, { width: 320, height: 800 }]) {
 	test(`practice desk keeps the chart primary at ${viewport.width}px`, async ({ page }, info) => {
 		await page.setViewportSize(viewport);
@@ -63,7 +83,8 @@ for (const viewport of [{ width: 1200, height: 900 }, { width: 1440, height: 105
 		await page.getByLabel('Chart cues').selectOption('standard');
 		await page.getByLabel('Practice mode').selectOption('freestyle');
 		await expect(page.getByLabel('Chart cues')).toBeHidden();
-		await expect(page.locator('.tp-insertion-status')).toContainText('No insertion windows');
+		await expect(page.locator('.tp-insertion-status')).toHaveText('In Freestyle, Mankunku recognizes licks from your book without scoring your solo.');
+		await expect(page.locator('.tp-vocabulary')).toHaveCount(0);
 		await page.getByLabel('Practice mode').selectOption('suggest');
 		await expect(page.getByLabel('Chart cues')).toHaveValue('standard');
 		await page.getByLabel('Choruses', { exact: true }).press('ArrowUp');
@@ -86,6 +107,13 @@ for (const width of [1440, 390]) {
 		await expect(page.locator('.tp-insertion-status')).toContainText('with a matching lick from your book');
 		await page.screenshot({ path: info.outputPath(`named-lick-${width}.png`), fullPage: true });
 
+		const rotation = page.getByText(/The chart shows the first lick at each spot/);
+		await expect(rotation).toHaveCount(0);
+		await page.getByRole('button', { name: 'More choruses' }).click();
+		await expect(rotation).toHaveCount(1);
+		await page.getByRole('button', { name: 'Fewer choruses' }).click();
+		await expect(rotation).toHaveCount(0);
+
 		// The displayed suggestions must react to the same readiness rules as Start.
 
 		await setTuneTempo(page, 135);
@@ -93,7 +121,7 @@ for (const width of [1440, 390]) {
 		await expect(name).toBeVisible();
 		await expect(inventory).toContainText('Needs practice');
 		await expect(page.locator('svg text.range-marker-label').filter({ hasText: /My Dominant/ })).toHaveCount(0);
-		await expect(page.locator('.tp-insertion-status')).toContainText('No matching licks from your book are ready');
+		await expect(page.locator('.tp-insertion-status')).toContainText('Try a slower tempo.');
 		await setTuneTempo(page, 100);
 
 		await expect(name.first()).toBeVisible();

@@ -1,4 +1,3 @@
-import { openTuneSettings } from './fixtures/tune-setup';
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedTunes } from './fixtures/storage';
@@ -13,9 +12,8 @@ test('All the Things You Are repeat boundaries', async ({ page }, info) => {
 	await seedTunes(page, [{ ...tune, id: 'all-things-bars', source: 'user' }]);
 	await page.goto('/tunes/all-things-bars');
 	const bars = page.locator('.abcjs-staff-wrapper').first().locator('.abcjs-bar');
-	await openTuneSettings(page);
-	await expect(page.locator('.td-chart-facts')).toContainText('40 bars');
-	await page.keyboard.press('Escape');
+	// The engraved form has one pickup followed by 40 full bars.
+	await expect(page.locator('.abcjs-staff-wrapper .abcjs-bar')).toHaveCount(41);
 	await expect(bars).toHaveCount(5); // Pickup plus four intro measures
 	await expect(page.locator('.abcjs-part').first()).toContainText('Intro');
 	await expect(bars.first().locator('[data-name="dots.dot"]')).toHaveCount(2);

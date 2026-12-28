@@ -138,7 +138,7 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage).toHaveURL(/\/tunes\/e2e-community-tune-1$/);
 
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
-		await expect(signedInPage.getByText('shared by Test Author')).toBeVisible();
+		await expect(signedInPage.locator('.sd-title p')).toHaveText('E2E Composer');
 		await expect(signedInPage.getByText(/Tune not found/)).toHaveCount(0);
 		await expect(signedInPage.locator('.abcjs-container svg').first()).toBeVisible();
 
@@ -148,14 +148,15 @@ test.describe('tune community — authed browse', () => {
 		await expect(signedInPage.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 	});
 
-	test('a cold deep link to a shared tune opens it', async ({
+	test('a cold deep link to a shared tune without a composer omits the byline', async ({
 		signedInPage,
 		cloud
 	}) => {
-		seedCommunitySheet(cloud);
+		cloud.seedRow('tunes', { ...COMMUNITY_TUNE_ROW, composer: null });
+		cloud.seedRow('public_tune_authors', COMMUNITY_AUTHOR_ROW);
 		await signedInPage.goto('/tunes/e2e-community-tune-1');
-
 		await expect(signedInPage.getByRole('heading', { name: 'Community Test Tune' })).toBeVisible();
+		await expect(signedInPage.locator('.sd-title p')).toHaveCount(0);
 		await expect(signedInPage.getByRole('button', { name: 'Add to my book' })).toBeVisible();
 		await expect(signedInPage.getByText(/Tune not found/)).toHaveCount(0);
 	});
@@ -209,7 +210,7 @@ test.describe('tune community — add from the detail page', () => {
 			});
 		});
 		await page.goto('/tunes/e2e-community-tune-1');
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeDisabled();
 		await page.getByRole('button', { name: 'Add to my book' }).click();
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
@@ -228,7 +229,7 @@ test.describe('tune community — add from the detail page', () => {
 		await installStubCloud(page.context(), cloud, ADOPTER, baseURL as string);
 		await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 		await page.goto('/tunes/e2e-community-tune-1');
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 
 		let failedFetches = 0;
 		await page.route('**/rest/v1/tunes?*', async (route) => {
@@ -247,7 +248,7 @@ test.describe('tune community — add from the detail page', () => {
 		await expect(page.getByRole('switch', { name: 'Lick Practice' })).toBeEnabled();
 		await openTuneSettings(page);
 		await expect(page.getByRole('button', { name: 'Return to community' })).toBeVisible();
-		await expect(page.getByText('shared by Test Author')).toBeVisible();
+		await expect(page.locator('.sd-title p')).toHaveText('E2E Composer');
 		expect(failedFetches).toBeGreaterThan(0);
 		expect(cloud.rows('tune_adoptions')).toEqual([
 			expect.objectContaining({ user_id: ADOPTER.id, tune_id: COMMUNITY_TUNE_ROW.id })

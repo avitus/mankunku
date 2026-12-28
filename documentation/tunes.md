@@ -50,6 +50,7 @@ Open a tune from your book to read its chart. Its address comes from the title, 
 - **Backing track** and **Metronome** control the accompaniment. **Show key centers** marks the harmonic regions on the chart.
 - Turn on **Lick Practice** to see where licks from your book fit, choose your cues, and play a scored take. See [Playing Over Tunes](./tune-practice.md).
 - Open **Tune settings** to change the written key, backing style, or melody audio, print the lead sheet, or enter Focus. The key and tempo are remembered per tune. Press Escape to leave Focus.
+- The backing style shows **Saved** after you choose a style, **From chart marking** when the chart specifies a recognizable feel, or **Default** when playback falls back to Swing. Choosing a style for a shared tune changes only your copy.
 - Tune settings also holds **Edit tune** and **Delete** for charts you own, **Edit a copy** for curated tunes, and **Return to community** for adopted charts.
 
 ## The editor

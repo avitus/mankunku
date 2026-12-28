@@ -16,6 +16,14 @@ for (const width of [1280, 820, 390]) {
 				await expect(primary.getByRole('link', { name: 'Open the editor' })).toBeVisible();
 				await expect(primary.getByRole('link', { name: 'Import from MuseScore' })).toBeVisible();
 				await expect(primary.getByText('Most reliable import')).toBeVisible();
+				await expect(primary.getByText('MSCZ · MSCX')).toBeVisible();
+				await expect(primary.getByText('Enter the melody, chords and form by hand.')).toBeVisible();
+				await expect(page.locator('.ta-art, .ta-closing, .ta-footer')).toHaveCount(0);
+				await expect(page.locator('.ta-action')).toHaveCount(5);
+				if (width > 600) {
+					const actions = primary.getByRole('link');
+					expect((await actions.first().boundingBox())!.y).toBe((await actions.last().boundingBox())!.y);
+				}
 			} else {
 				await expect(page.getByLabel('Chart written for')).toBeEnabled();
 				await expect(page.getByRole('button', { name: /^Read (link|file|score)$/ })).toBeDisabled();
