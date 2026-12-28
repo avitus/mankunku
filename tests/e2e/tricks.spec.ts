@@ -41,6 +41,18 @@ test.describe('tricks', () => {
 		await signedInPage.goto('/tricks');
 		await expect(signedInPage.getByRole('heading', { name: 'Tricks', exact: true })).toBeVisible();
 
+		await expect(signedInPage.getByText('Melodic devices', { exact: true })).toBeVisible();
+		await expect(signedInPage.locator('.device-motif svg')).toHaveCount(2);
+		await expect(signedInPage.locator('.device-description')).toHaveText([
+			'Approach a chord tone from above and below.',
+			'Move between two triads to build angular lines, from diatonic neighbours to altered colours.'
+		]);
+		await expect(signedInPage.locator('.trick-catalog')).not.toContainText(/Aim for a chord tone|Alternate two shapes|One connected mastery path/);
+		const actions = signedInPage.locator('.trick-catalog footer a');
+		await expect(actions).toHaveCount(2);
+		const positions = await actions.evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
+		expect(positions[0]).toBe(positions[1]);
+
 		// Three enclosure chains × one open first rung; one triad-pair chain.
 		const enclosures = signedInPage.getByRole('region', { name: 'Enclosures', exact: true });
 		await expect(enclosures).toContainText('3 of 24 variants unlocked');
@@ -66,6 +78,14 @@ test.describe('tricks', () => {
 		});
 		await signedInPage.goto('/tricks/enclosures');
 
+		await expect(signedInPage.getByText('Ready to practice', { exact: true })).toHaveCount(1);
+		const target = signedInPage.locator('[data-enclosure-target]');
+		await target.click();
+		const dialog = signedInPage.getByRole('dialog', { name: 'Target chord tone' });
+		await expect(dialog.getByRole('combobox', { name: 'Target chord tone' })).toBeFocused();
+		await dialog.getByRole('combobox').selectOption('fifth');
+		await expect(signedInPage.getByText('Exploration', { exact: true })).toHaveCount(1);
+		await expect(signedInPage.locator('.trick-summary')).toContainText('Choose a mastery step');
 		const map = signedInPage.getByTestId('enclosure-mastery-map');
 		await expect(map.locator('[data-variant-key]')).toHaveCount(8);
 		await expect(map.locator('[data-step-index="1"]')).toContainText('3 passes');
@@ -81,7 +101,9 @@ test.describe('tricks', () => {
 			}))).toBe(true);
 			// Locked steps remain useful previews, but cannot start a drill.
 			await map.locator('[data-step-index="2"]').click();
-			await expect(signedInPage.getByRole('button', { name: /practice this enclosure/i })).toBeDisabled();
+			await expect(signedInPage.getByText('Locked · preview', { exact: true })).toHaveCount(1);
+			await expect(signedInPage.locator('.trick-summary')).toContainText('Step 1: 0/3 passes');
+			await expect(signedInPage.getByRole('button', { name: 'Set up in Lick Practice' })).toBeDisabled();
 			await expect(signedInPage.locator('[data-enclosure-target]')).toBeVisible();
 		}
 		for (const width of [360, 768, 1100]) {
@@ -107,11 +129,17 @@ test.describe('tricks', () => {
 		/** The radio for a pair variant, found by its exact accessible label. */
 		const pair = (label: string) => signedInPage.getByRole('radio', { name: label, exact: true });
 		await expect(pair('Major pair a whole step apart (C·D)')).toBeChecked();
-		await expect(pair('Major + minor a whole step apart (C·D-)')).toBeDisabled();
+		await expect(pair('Major + minor a whole step apart (C·D-) Locked')).toBeDisabled();
+
+		await expect(signedInPage.getByRole('heading', { name: 'Pair family' })).toBeVisible();
+		await expect(signedInPage.locator('.trick-selection')).toHaveText('C·D');
+		await expect(signedInPage.locator('.trick-formula')).toContainText('over a major chord');
+		await signedInPage.getByText('Locked pairs', { exact: true }).click();
+		await expect(signedInPage.locator('details[open] dd').first()).toHaveText('Complete 3 passes of Major pair a whole step apart (C·D) to unlock this pair.');
 
 		// The second family waits on the first; nothing further down is "next".
 		await expect(
-			signedInPage.getByText('needs 3 passes of Major pair a whole step apart (C·D)')
+			signedInPage.locator('#triad-mastery').getByText('Complete 3 passes of Major pair a whole step apart (C·D) to unlock this pair.')
 		).toBeVisible();
 		await expect(signedInPage.getByText('next up')).toHaveCount(1);
 
@@ -133,6 +161,7 @@ test.describe('tricks', () => {
 		await signedInPage.getByRole('radio', { name: 'Major pair a whole step apart (C·D)', exact: true }).press('ArrowRight');
 		await expect(second).toBeChecked();
 		await expect(second).toBeFocused();
+		await expect(signedInPage.locator('.trick-selection')).toHaveText('C·D-');
 		const notes = signedInPage.locator('.abcjs-notehead');
 		await expect(notes).toHaveCount(8);
 		const original = await notes.first().getAttribute('d');
@@ -140,7 +169,7 @@ test.describe('tricks', () => {
 		await expect.poll(() => notes.first().getAttribute('d')).not.toBe(original);
 		await signedInPage.getByRole('button', { name: /suggest in tunes/i }).click();
 		await expect.poll(() => signedInPage.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '[]'), `mankunku:u:${E2E_UID}:trick-selected-variants`)).toEqual(['triad-pairs:pair=major-minor']);
-		await signedInPage.getByRole('button', { name: /practice this variant/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 		await expect(signedInPage).toHaveURL(/\/lick-practice$/);
 		await expect(signedInPage.getByRole('radio', { name: 'Triad Pairs', exact: true })).toBeChecked();
 		await expect(second).toBeChecked();
@@ -218,7 +247,7 @@ test.describe('tricks', () => {
 		expect(JSON.parse(stored ?? '[]')).toEqual([ENCLOSURE_E1('major')]);
 	});
 
-	test('Practice this enclosure hands off to setup and starts a trick drill', async ({ signedInPage, browserName }) => {
+	test('The enclosure button hands off to setup and starts a trick drill', async ({ signedInPage, browserName }) => {
 		test.skip(
 			browserName === 'firefox' && process.platform === 'linux' && !!process.env.CI,
 			'Tone.start() / AudioContext.resume() hangs in headless Linux Firefox without an audio device'
@@ -229,7 +258,7 @@ test.describe('tricks', () => {
 		await stubCdnInstrumentSamples(signedInPage);
 
 		await signedInPage.goto('/tricks/enclosures');
-		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 
 		// The detail page presets the config and the setup page owns the start.
 		await expect(signedInPage).toHaveURL(/\/lick-practice$/);
@@ -266,12 +295,12 @@ test.describe('tricks', () => {
 			await installAudioMock(signedInPage);
 			await stubCdnInstrumentSamples(signedInPage);
 			await signedInPage.goto('/tricks/enclosures');
-			await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+			await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 			await signedInPage.getByRole('combobox', { name: 'Practice over', exact: true }).selectOption(bed);
 			// This combination is outside the mastery catalog: progressions must
 			// retain the gesture and use a readable session name without gating it.
 			await signedInPage.locator('[data-enclosure-target]').click();
-			await signedInPage.getByLabel('Place in the chord', { exact: true }).selectOption('third');
+			await signedInPage.getByRole('combobox', { name: 'Target chord tone', exact: true }).selectOption('third');
 			await signedInPage.getByRole('button', { name: 'Land on the and of beat 1', exact: true }).click();
 			await signedInPage.getByRole('button', { name: /start trick drill/i }).click();
 			await expect(signedInPage).toHaveURL(/\/lick-practice\/session$/);
@@ -286,14 +315,14 @@ test.describe('tricks', () => {
 
 	test('enclosure setup restores the last choices after reload and reopening', async ({ signedInPage }) => {
 		await signedInPage.goto('/tricks/enclosures');
-		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 		const progression = signedInPage.getByRole('combobox', { name: 'Practice over', exact: true });
 		await progression.selectOption('ii-V-I-minor-long');
 		await signedInPage.getByRole('button', { name: '2 approach notes', exact: true }).click();
 		await signedInPage.locator('[data-enclosure-note="0"]').click();
-		await signedInPage.getByLabel('Complete approach pattern', { exact: true }).selectOption('above-below');
+		await signedInPage.getByRole('combobox', { name: 'Approach pattern', exact: true }).selectOption('above-below');
 		await signedInPage.locator('[data-enclosure-target]').click();
-		await signedInPage.getByLabel('Place in the chord', { exact: true }).selectOption('third');
+		await signedInPage.getByRole('combobox', { name: 'Target chord tone', exact: true }).selectOption('third');
 		await signedInPage.getByRole('button', { name: 'Land on the and of beat 1', exact: true }).click();
 		await signedInPage.getByRole('radio', { name: 'Call & Response', exact: true }).click();
 		await signedInPage.getByRole('radio', { name: 'Bossa Nova', exact: true }).click();
@@ -305,9 +334,9 @@ test.describe('tricks', () => {
 			await expect(signedInPage.getByRole('radio', { name: 'Call & Response', exact: true })).toHaveAttribute('aria-checked', 'true');
 			await expect(signedInPage.getByRole('radio', { name: 'Bossa Nova', exact: true })).toHaveAttribute('aria-checked', 'true');
 			await signedInPage.locator('[data-enclosure-target]').click();
-			await expect(signedInPage.getByLabel('Place in the chord', { exact: true })).toHaveValue('third');
+			await expect(signedInPage.getByRole('combobox', { name: 'Target chord tone', exact: true })).toHaveValue('third');
 			await signedInPage.locator('[data-enclosure-note="0"]').click();
-			await expect(signedInPage.getByLabel('Complete approach pattern', { exact: true })).toHaveValue('above-below');
+			await expect(signedInPage.getByRole('combobox', { name: 'Approach pattern', exact: true })).toHaveValue('above-below');
 		}
 		await signedInPage.reload();
 		await expectRestored();
@@ -323,12 +352,12 @@ test.describe('tricks', () => {
 
 	test('an explicit enclosure selection takes priority over saved setup parameters', async ({ signedInPage, testUser }) => {
 		await signedInPage.goto('/tricks/enclosures');
-		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 		await signedInPage.getByRole('button', { name: '2 approach notes', exact: true }).click();
 		await signedInPage.getByRole('radio', { name: 'Bossa Nova', exact: true }).click();
 		await signedInPage.getByRole('link', { name: 'Mastery path →' }).click();
 		// The detail page opens on its first unlocked variant: one approach note.
-		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 		await expect(signedInPage.getByRole('button', { name: '1 approach note', exact: true })).toHaveAttribute('aria-pressed', 'true');
 		await expect(signedInPage.getByRole('radio', { name: 'Bossa Nova', exact: true })).toHaveAttribute('aria-checked', 'true');
 		await expectCloudWritesSettled(signedInPage, testUser);
@@ -338,16 +367,16 @@ test.describe('tricks', () => {
 
 	test('phrase canvas preserves the gesture across major and minor ii-V-I arrivals', async ({ signedInPage }) => {
 		await signedInPage.goto('/tricks/enclosures');
-		await signedInPage.getByRole('button', { name: /practice this enclosure/i }).click();
+		await signedInPage.getByRole('button', { name: 'Set up in Lick Practice' }).click();
 		const progression = signedInPage.getByRole('combobox', { name: 'Practice over', exact: true });
 		await expect(progression.locator('option')).toHaveCount(5);
 		await progression.selectOption('ii-V-I-major-long');
 		await signedInPage.getByRole('button', { name: '2 approach notes', exact: true }).click();
 		await signedInPage.locator('[data-enclosure-note="0"]').click();
-		await signedInPage.getByLabel('Complete approach pattern', { exact: true }).selectOption('above-below');
+		await signedInPage.getByRole('combobox', { name: 'Approach pattern', exact: true }).selectOption('above-below');
 		const target = signedInPage.locator('[data-enclosure-target]');
 		await target.click();
-		await signedInPage.getByLabel('Place in the chord', { exact: true }).selectOption('third');
+		await signedInPage.getByRole('combobox', { name: 'Target chord tone', exact: true }).selectOption('third');
 		await expect(target).toBeFocused();
 		const arrivals = signedInPage.locator('[aria-label="Preview an arrival chord"] button');
 		for (const [bed, pitches] of [
@@ -363,7 +392,7 @@ test.describe('tricks', () => {
 		}
 		await arrivals.nth(0).click();
 		await target.click();
-		await signedInPage.getByLabel('Place in the chord', { exact: true }).selectOption('fifth');
+		await signedInPage.getByRole('combobox', { name: 'Target chord tone', exact: true }).selectOption('fifth');
 		await expect(target).toHaveAttribute('aria-label', /^Target Ab\d, diminished 5th/);
 		await expect(target).toContainText('♭5');
 		await arrivals.nth(1).click();

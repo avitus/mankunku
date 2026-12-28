@@ -74,7 +74,7 @@
 		{#snippet actions()}<a class="trick-back" href="/tricks">← All tricks</a>{/snippet}
 		<div class="trick-layout">
 			<div class="trick-main">
-				<StudioPanel id="enclosure-shape" title="Shape the approach" description="Change the approach, target and landing directly in the phrase." domain="lick-practice">
+				<StudioPanel id="enclosure-shape" title="Phrase" description="Change the approach, target and landing directly in the phrase." domain="lick-practice">
 					<EnclosurePhraseCanvas {parameters} onchange={updateParameters} {context} progressionType={bed}
 						{status} statusKind={selected ? ready ? 'ready' : 'locked' : 'exploration'}
 						onhear={phrase => audition.play(phrase, context.tempo)} hearing={audition.state.playing}
@@ -87,12 +87,15 @@
 				</StudioPanel>
 			</div>
 			<aside class="trick-summary" aria-label="Your practice">
-				<StudioPanel id="enclosure-practice" title="Your practice" description="Next session" domain="lick-practice">
-					<p class="trick-status" data-ready={ready}>{status}</p>
-					<p class="trick-selection">{selected ? `${String(familyVariants.findIndex(v => v.key === key) + 1).padStart(2, '0')} · ${selected.label.replace(/ — (major|minor|dominant)$/, '')}` : 'Explore this enclosure'}</p>
-					{#if selected}<div class="trick-passes"><span>Total passes</span><strong>{totalVariantPasses(unlockContext.progress, key)}</strong></div>{/if}
-					<p class="trick-hint">{selected ? ready ? 'Choose your band, tempo and practice mode in Lick Practice.' : `${prerequisites} required to unlock this step.` : 'Choose a mastery step to practice this chord family.'}</p>
-					<button type="button" class="studio-action" disabled={!ready} onclick={practice}>Practice this enclosure →</button>
+				<StudioPanel id="enclosure-practice" title="Your practice" domain="lick-practice">
+					{#if selected}
+						<p class="trick-selection">{String(familyVariants.findIndex(v => v.key === key) + 1).padStart(2, '0')} · {selected.label.replace(/ — (major|minor|dominant)$/, '')}</p>
+						<div class="trick-passes"><span>Total passes</span><strong>{totalVariantPasses(unlockContext.progress, key)}</strong></div>
+						{#if !ready}<p class="trick-hint">{prerequisites} required to unlock this step.</p>{/if}
+					{:else}
+						<p class="trick-hint">Choose a mastery step to practice this chord family.</p>
+					{/if}
+					<button type="button" class="studio-action" disabled={!ready} onclick={practice}>Set up in Lick Practice</button>
 					{#if ready}<button class="trick-suggestion" type="button" aria-pressed={isVariantSelected(key)} onclick={toggleSuggestion}>{isVariantSelected(key) ? '★ Suggest in tunes' : '☆ Suggest in tunes'}</button>{/if}
 				</StudioPanel>
 			</aside>

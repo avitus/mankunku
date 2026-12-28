@@ -13,7 +13,7 @@ export const tunesTour: DriveStep[] = [
 		popover: {
 			title: 'Your Tunes',
 			description:
-				"Your songbook. Where the Licks page holds one- and two-bar lines, this holds whole song forms — melody, changes, sections, repeats, endings. Read them, hear them, and practice your vocabulary over them.",
+				'A tune can include melody, chords and repeats.',
 			align: 'center'
 		}
 	},
@@ -30,7 +30,7 @@ export const tunesTour: DriveStep[] = [
 	{
 		element: '[data-tour="browse-tune-community"]',
 		popover: {
-			title: 'Or steal one',
+			title: 'Add a community tune',
 			description:
 				"Charts other players have shared. Adopt one and it joins your book with their name on it; Return to community removes your copy.",
 			side: 'bottom',
@@ -59,7 +59,7 @@ export const tunesTour: DriveStep[] = [
 		popover: {
 			title: 'Then put your licks in it',
 			description:
-				"The Lick Practice switch on any tune is where the two halves of the app meet: the band plays the form, and Mankunku finds the ii-Vs and turnarounds hiding in the changes and hands you those spots to fill with licks from your book. Its setup screen has a How this works walkthrough, and so does Settings → Tours & Help.",
+				'Turn on Lick Practice to find places to play licks from your book.',
 			align: 'center'
 		}
 	}

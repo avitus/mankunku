@@ -137,25 +137,25 @@
 					</div>
 				</section>
 			{/if}
-			<section aria-labelledby="tune-collection-heading">
-				<div class="section-heading"><h2 id="tune-collection-heading" tabindex="-1">{term ? 'Search results' : recentSheets.length ? 'More tunes' : collectionTitle}</h2><span aria-live="polite">{ordered.length} {ordered.length === 1 ? 'tune' : 'tunes'}</span></div>
-				{#if shown.length}
-					<div class="tune-rows" class:library-cards={libraryView === 'cards'}>
-						{#each shown as sheet (sheet.id)}
-							<TuneCard {sheet} compact={libraryView === 'compact'} badge={badgeFor(sheet)} authorName={adoptedAuthors[sheet.id]?.authorName ?? null} />
-						{/each}
-					</div>
-				{:else if !loaded}
-					<p class="empty" aria-busy="true">Loading your tunes…</p>
-				{:else if recentSheets.length}
-					<p class="empty">All tunes in this collection are shown above.</p>
-				{:else if term || collectionScope === 'curated'}
-					<p class="empty">No tunes match. Try another search or collection.</p>
-				{/if}
-				{#if ordered.length > pageSize}
-					<LibraryPagination total={ordered.length} {pageSize} page={currentPage} noun="tunes" position="Bottom" onchange={changePage} />
-				{/if}
-			</section>
+			{#if !recentSheets.length || ordered.length}
+				<section aria-labelledby="tune-collection-heading">
+					<div class="section-heading"><h2 id="tune-collection-heading" tabindex="-1">{term ? 'Search results' : recentSheets.length ? 'More tunes' : collectionTitle}</h2><span aria-live="polite">{ordered.length} {ordered.length === 1 ? 'tune' : 'tunes'}</span></div>
+					{#if shown.length}
+						<div class="tune-rows" class:library-cards={libraryView === 'cards'}>
+							{#each shown as sheet (sheet.id)}
+								<TuneCard {sheet} compact={libraryView === 'compact'} badge={badgeFor(sheet)} authorName={adoptedAuthors[sheet.id]?.authorName ?? null} />
+							{/each}
+						</div>
+					{:else if !loaded}
+						<p class="empty" aria-busy="true">Loading your tunes…</p>
+					{:else if term || collectionScope === 'curated'}
+						<p class="empty">No tunes match. Try another search or collection.</p>
+					{/if}
+					{#if ordered.length > pageSize}
+						<LibraryPagination total={ordered.length} {pageSize} page={currentPage} noun="tunes" position="Bottom" onchange={changePage} />
+					{/if}
+				</section>
+			{/if}
 			{#if !term && collectionScope !== 'curated' && personalCount === 0}
 				{#if !loaded}
 					{#if shown.length}<p class="empty" aria-busy="true">Loading your tunes…</p>{/if}
@@ -174,7 +174,7 @@
 </div>
 
 <style>
-	.tune-library { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
+	.tune-library { display: grid; grid-template-columns: minmax(0, 1fr) 240px; grid-template-rows: auto 1fr; gap: 24px; align-items: start; }
 	.tune-main { display: contents; }
 	.tune-heading { grid-column: 1; margin-bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; }
 	.tune-heading h1 { font: 500 var(--type-page)/1 var(--font-display); letter-spacing: -0.03em; }
@@ -211,12 +211,13 @@
 	.empty-book p { color: var(--studio-muted); margin: 8px 0 12px; font-size: 13px; }
 	.tune-library :focus-visible { outline: 2px solid var(--color-brass); outline-offset: 3px; }
 	@media (max-width: 900px) {
-		.tune-library { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+		.tune-library { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 20px; }
 		.tune-main { display: contents; }
 		.tune-heading { margin-bottom: 0; grid-row: 1; flex-wrap: wrap; gap: 16px; }
 		.tune-heading input { order: 3; width: 100%; font-size: 16px; }
 		.browse-toggle { display: block; min-height: 44px; }
 		.tune-browse { display: none; grid-column: 1; grid-row: 2; }
+		.tune-browse > h2 { display: none; }
 		.tune-browse.open { display: block; }
 		.browse-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 		.browse-actions { border: 0; margin: 0; padding: 0; align-content: start; }

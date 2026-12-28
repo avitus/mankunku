@@ -107,7 +107,7 @@ The knobs and switches:
 - **Subs** (Focused only, and only on progressions with a dominant chord to substitute on) — lets minor-chord licks join the session over the dominant bars, played a half step up: a minor line over the V's ♭9, the altered colour. Same session, harder harmony.
 - In **Deep Practice**, search your practice set for a lick. If the set is empty, use **Choose a lick** to open the library. The rotation lists the unlocked keys.
 - **Tempo Bump** sets the increase after each cleared rotation in Deep Practice and Tricks. Choose 0.5–5% (default 1%). Increases round up to a whole BPM. Tricks saves them for the selected variant or progression. For the one-key drill rules, open **How one-key practice works** in **Session notes**.
-- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Open **Locked pairs** to see which pair to pass and how many times. See [Practicing Tricks](./tricks.md).
+- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Open **Locked pairs** to see the preceding family and required passes. On either device page, choose **Set up in Lick Practice** to carry the selection into setup. See [Practicing Tricks](./tricks.md).
 - **Backing style** — Swing, Bossa Nova, Ballad, or Straight. See [The band](#the-band) below for what each one actually plays.
 - **Mode** — *Continuous* plays the lick once as a demo in the first key, then you play it through the lick's unlocked keys back-to-back over a non-stop backing track. *Call & Response* skips the upfront demo and instead, in every key, the app plays the lick first and you echo it on the next cycle. Both modes score every key you play.
 
@@ -309,11 +309,13 @@ Tap a lick to see:
 
 ## Your tunes
 
-The **Tunes** page is the other half of your library: whole song forms rather than one- and two-bar lines. Charts you wrote by hand, charts you imported (iReal Pro links, Band-in-a-Box songs, MuseScore scores, or a PDF the app reads for you), and charts you adopted from the community all shelve under *Your book*; the ones that ship with the app shelve under *Curated*.
+A tune can include melody, chords and repeats. **Your book** contains the tunes you write, import or add from the community. **Curated** contains the tunes supplied with the app. A community tune keeps the contributor’s name. **Return to community** removes your copy.
+
+**Recent** shows the last two tunes you opened or played in the selected collection. **More tunes** appears only when there are other tunes to list. On a phone or tablet, open **Browse** to change collections or start **How your songbook works**.
 
 The same **Compact/Cards** and **20/40/All** controls keep larger tune books manageable. Search the whole collection by title, composer, style or tag, or filter to your book or curated tunes. Keys remain in your instrument’s written pitch.
 
-Open a tune and you can read it in any written key, hear its melody, and — the part that matters — **practice licks over it**, with the rhythm section playing the form. The app reads the changes, finds the ii-Vs and turnarounds and vamps hiding in them, and hands you those spots to fill with licks from your book.
+Open a tune to see its chart in your written key or hear the melody. Turn on **Lick Practice** to find places to play licks from your book.
 
 Two pages cover this properly:
 

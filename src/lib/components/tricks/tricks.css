@@ -5,7 +5,6 @@
 .tricks-desk .trick-formula { color: var(--studio-text); font-size: 14px; line-height: 1.7; margin: 18px 0; }
 .tricks-desk .trick-score { padding: 18px; }
 .tricks-desk .trick-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 15px; }
-.tricks-desk .trick-toolbar > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tricks-desk .trick-key { font-size: 11px; color: var(--studio-muted); display: flex; align-items: center; gap: 8px; }
 .tricks-desk .trick-key select { background: var(--studio-panel); color: var(--studio-text); border: 1px solid var(--studio-border); border-radius: 3px; padding: 8px; min-height: 44px; }
 .tricks-desk .trick-ways { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding: 0; list-style: none; }
@@ -27,8 +26,7 @@
 .tricks-desk .trick-progress h3 { font-family: var(--font-display); font-size: 21px; font-weight: 500; margin-bottom: 12px; }
 .tricks-desk .trick-progress p { font-size: 12px; color: var(--studio-muted); line-height: 1.7; }
 .tricks-desk .trick-audio-error { margin-top: 12px; font-size: 13px; color: var(--color-error-text); }
+.tricks-desk .trick-catalog > .studio-panel { display: flex; flex-direction: column; }
 .tricks-desk .trick-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.tricks-desk .trick-flow { display: flex; gap: 25px; color: var(--studio-muted); font-size: 12px; line-height: 1.7; margin-top: 28px; list-style: none; padding: 0; }
-.tricks-desk .trick-flow span { color: var(--color-brass); font: 11px monospace; margin-right: 8px; }
 @media (max-width: 1100px) { .tricks-desk .trick-layout { grid-template-columns: minmax(0, 1fr); } .tricks-desk .trick-main { display: contents; } .tricks-desk .trick-summary { grid-row: 2; } .tricks-desk .trick-summary .studio-action { max-width: 380px; } .tricks-desk .trick-suggestion { display: block; width: auto; } }
-@media (max-width: 650px) { .tricks-desk .trick-catalog { grid-template-columns: minmax(0, 1fr); } .tricks-desk .trick-flow { flex-direction: column; gap: 10px; } .tricks-desk .trick-score { padding: 12px; } }
+@media (max-width: 650px) { .tricks-desk .trick-catalog { grid-template-columns: minmax(0, 1fr); } .tricks-desk .trick-score { padding: 12px; } }

@@ -204,6 +204,11 @@ function requiredPasses(variant: TrickVariantDefinition): string {
 }
 
 export function variantRequirement(variant: TrickVariantDefinition): string {
+	if (variant.trickId === 'triad-pairs' && variant.prerequisites.length) {
+		// The pair ladder has exactly one predecessor per locked family.
+		const [{ variants: [key], passes }] = variant.prerequisites;
+		return `Complete ${passes} passes of ${getVariantByKey(key)?.label ?? key} to unlock this pair.`;
+	}
 	const required = requiredPasses(variant);
 	return required ? `Pass ${required}.` : '';
 }

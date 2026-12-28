@@ -2,10 +2,9 @@
 	import SelectorPad from '$lib/components/console/SelectorPad.svelte';
 	import { getVariantsForTrick, variantRequirement } from '$lib/tricks/mastery';
 
-	let { value, unlockedValues, showRequirements = false, onchange }: {
+	let { value, unlockedValues, onchange }: {
 		value: string;
 		unlockedValues: string[];
-		showRequirements?: boolean;
 		onchange: (value: string) => void;
 	} = $props();
 
@@ -17,7 +16,7 @@
 			value: pair,
 			label: variant.label,
 			disabled,
-			sublabel: disabled && showRequirements ? 'Locked' : undefined,
+			sublabel: disabled ? 'Locked' : undefined,
 			title: disabled ? `Locked. ${requirement}` : undefined,
 			requirement
 		};
@@ -27,7 +26,7 @@
 
 <div class="pair-selector">
 	<SelectorPad ariaLabel="Pair" size="sm" columns={4} {value} {options} onChange={onchange} />
-	{#if showRequirements && locked.length}
+	{#if locked.length}
 		<details class="mt-3 text-sm">
 			<summary class="cursor-pointer">Locked pairs</summary>
 			<dl>

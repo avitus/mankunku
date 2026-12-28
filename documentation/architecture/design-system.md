@@ -464,7 +464,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
 | Licks · Studio Library | `460234239577821184` | `488193232455479296` |
-| Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
+| Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
 | Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
 | Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
@@ -1181,21 +1181,28 @@ existing `ChatInterface`; simulated prototype assistance is not shipped.
 `StudioPanel` shell, inset music well, brass section labels and orange Lick
 Practice controls. The catalog uses two parallel device panels with abstract
 pitch contours, a concise musical purpose and actual unlocked-variant counts.
-Contours are navigation illustrations, never substitutes for engraved notation.
+Keep **Melodic devices** above the catalog title only. Align both sketches,
+captions and actions even when the definitions wrap to different line counts.
 
 Detail pages place the musical workspace first and a compact **Your practice**
 summary alongside it. Below 1100px, the summary moves between the workspace and
 mastery path so the practice action stays close to the selected phrase. The
-summary distinguishes ready, locked-preview and exploration states; a locked or
-uncatalogued enclosure remains explorable without granting practice credit.
+enclosure canvas shows the current status once. The sidebar names the step and
+any prerequisites, or asks the player to choose a step for an exploratory phrase.
+Both detail pages use **Set up in Lick Practice**. Only unlocked variants can
+start a drill from here.
 
 - `TrickPairSelector` is shared with Lick Practice setup: four columns on desktop,
   two on narrow screens, full family labels, disabled locked choices and the
-  existing accessible radio-keyboard behavior.
+  existing accessible radio-keyboard behavior. **Locked pairs** lists the required
+  family and pass count without requiring a pointer. Use the pair symbols in the
+  sidebar. The preview describes how to play the pair over the chord.
 - `EnclosurePhraseCanvas` remains the same live editor in detail and setup. Its
   Studio Desk well and approach-count controls share tokens; note targets, beat
   alignment, progression choices and popup focus behavior retain their existing
-  implementation. The real branching mastery map remains intact.
+  implementation. One visible label names both the popover and its selector.
+  State the three-pass rule above the map and keep the two-branch requirement
+  at the merge.
 - Triad examples use `NotationDisplay` with `frameless` chrome inside the inset
   well. Keep ABC engraving, beaming and written-pitch conversion. The compact
   preview-key select affects only the example. `createTrickAudition` handles Hear,
@@ -1203,10 +1210,13 @@ uncatalogued enclosure remains explorable without granting practice credit.
 - Progress uses the existing `LickProgressChart` and real per-variant history.
   An empty history has a short explanation, never synthetic points or passes.
 
-Canvas references: catalog `459518182248550400`, triad detail
-`459518232861229056`, enclosure detail `461351673714057216`. The native Svelte
-components are the functional source of truth for unlocks, persistence, audio
-and drill handoff.
+| MagicPath design | Component | Revision |
+| --- | --- | --- |
+| Tricks | `459518182248550400` | `488366914465304576` |
+| Triad Pairs | `459518232861229056` | `488366891304357888` |
+| Enclosures | `461351673714057216` | `488366920622555136` |
+
+The native Svelte components own unlocks, persistence, audio and drill handoff.
 
 
 ### Tunes · Compact Desk
@@ -1214,9 +1224,10 @@ and drill handoff.
 `/tunes` uses the refined Compact Desk layout approved on 2026-11-17, translated
 into native Svelte 5 runes and the existing neutral Studio Desk tokens. A single
 48px Fraunces title shares its row with search. The 240px right rail owns collection,
-view, page-size, add/community/import and help controls. Below 900px, Browse reveals
-the rail above the list; it is collapsed by default. No repeated introductory panel
-or top pagination precedes the music. Bottom pagination appears only when needed;
+view, page-size, add/community/import and help controls. At 900px or less, the Browse
+toggle replaces the rail heading and reveals the controls above the list. The
+panel keeps its accessible name. Keep the collection one grid gap beneath the
+search row even when the rail is taller. Bottom pagination appears only when needed, and
 changing pages returns scroll and keyboard focus to the result heading before the
 list changes height.
 
@@ -1224,8 +1235,9 @@ list changes height.
 Composer, contributor attribution and origin badges remain; catalog key, meter,
 length and instrument readouts are removed. Chart and playback settings are unchanged.
 The two latest available tunes in the selected collection occupy Recent, with no
-repetition in the alphabetical paginated remainder. Search includes Recent and shows
-all matches together. History uses canonical tune IDs in the existing per-user local
+repetition in the alphabetical paginated remainder. Label Recent **Last opened or played**.
+Omit **More tunes** when Recent covers the collection. Search includes Recent
+and shows all matches together. History uses canonical tune IDs in the existing per-user local
 storage namespace (`recent-tunes`, bounded to 50 IDs); detail/practice visits and new
 playback starts record activity. Unknown/deleted IDs are skipped. History is local to
 this browser, starts with actual activity, and is not synthesized from creation dates.

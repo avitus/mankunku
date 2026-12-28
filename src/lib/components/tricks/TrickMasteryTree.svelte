@@ -3,7 +3,7 @@
 		getVariantsForTrick,
 		getUnlockedVariants,
 		getNextLockedVariants,
-		getVariantByKey,
+		variantRequirement,
 		totalVariantPasses,
 		loadTrickUnlockContext,
 		type TrickVariantDefinition
@@ -37,18 +37,6 @@
 	function passes(variant: TrickVariantDefinition): number {
 		return totalVariantPasses(ctx.progress, variant.key);
 	}
-
-	/** 'needs 3 passes of <label>' per prerequisite variant, joined with ' + '. */
-	function prereqSummary(variant: TrickVariantDefinition): string {
-		return variant.prerequisites
-			.flatMap((clause) =>
-				clause.variants.map(
-					(key) =>
-						`needs ${clause.passes} pass${clause.passes !== 1 ? 'es' : ''} of ${getVariantByKey(key)?.label ?? key}`
-				)
-			)
-			.join(' + ');
-	}
 </script>
 
 <div class="mastery-list">
@@ -65,7 +53,7 @@
 		{:else}
 			<div class="mastery-row locked" class:next={isNext}>
 				<span class="step-number">{String(index + 1).padStart(2, '0')}</span>
-				<span class="step-label">{variant.label}<small>{prereqSummary(variant)}</small></span>
+				<span class="step-label">{variant.label}<small>{variantRequirement(variant)}</small></span>
 				<span class="step-status">{isNext ? 'next up' : 'Locked'}</span>
 			</div>
 		{/if}

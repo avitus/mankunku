@@ -9,10 +9,9 @@
 <SeoHead title="Tricks — Mankunku" description="Practice melodic devices — enclosures and triad pairs — for fluency in every key, scored for conformance to the pattern rather than exact reproduction." />
 
 <div class="tricks-desk">
-	<StudioPage title="Tricks">
+	<StudioPage title="Tricks" eyebrow="Melodic devices">
 		<div class="trick-catalog">
 			{#each TRICKS as trick (trick.id)}<TrickCard {trick} />{/each}
 		</div>
-		<ol class="trick-flow"><li><span>01</span>Explore the idea & hear an example</li><li><span>02</span>Choose an unlocked variant</li><li><span>03</span>Set up your drill in Lick Practice</li></ol>
 	</StudioPage>
 </div>

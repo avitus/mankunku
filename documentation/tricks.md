@@ -59,9 +59,9 @@ Open Enclosures from the Tricks page and the **Mastery path** connects its varia
 
 The enclosure page uses the same **Phrase canvas** as Lick Practice. The larger circle is the target note, with its chord role underneath — including ♭3, ♭5, and ♭7 where appropriate. Smaller circles show the approaches on a faint musical staff. Tap the target to choose its chord tone, an approach to choose the complete pattern, or **1 / 2 / 3** to change the number of approaches. Tap **1** or **&** on the beat ruler to move the arrival; the gold line stays centered on beat 1. **Hear** auditions the selected shape with a pulse.
 
-The canvas and the connected mastery graph share one selection. Locked steps and other combinations are available to explore, but a single-chord drill starts only from an unlocked mastery variant. **Practice this enclosure** carries the selected family and shape into Lick Practice setup; **☆ Suggest in tunes** keeps its existing opt-in behavior. **Your progress** shows the selected family's variant history once it has any.
+The canvas and the connected mastery graph share one selection. Locked steps and other combinations are available to explore, but a single-chord drill starts only from an unlocked mastery variant. **Set up in Lick Practice** carries the selected family and shape into setup. Turn on **Suggest in tunes** to include this variant in tune suggestions. **Your progress** shows the selected family's variant history once it has any.
 
-Triad pairs retain their variant pills, notated formula, preview-key controls, and linear mastery path. Their preview key changes only the example. Enclosures preview in your written C; both devices start new drills in **your written C**, whatever instrument you play, and unlock more keys from there.
+Choose a **Pair family** to see how to play it over the chord. **Your practice** shows the pair symbols. Open **Locked pairs** to see which family to pass three times. **Preview key** changes only the example. Both devices start new drills in **your written C** and unlock more keys from there.
 
 Neither practice button starts recording immediately. On the setup page, press **Start Trick Drill** when ready. You can also enter there directly by choosing **Tricks** as the Session Type and then **Enclosures** or **Triad Pairs**.
 

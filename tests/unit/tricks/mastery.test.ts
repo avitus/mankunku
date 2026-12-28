@@ -371,6 +371,13 @@ describe('getNextLockedVariants', () => {
 });
 
 describe('Unlock requirements in practice setup', () => {
+	it('Names the preceding pair for every locked family', () => {
+		expect(variantRequirement(triadPairs[0])).toBe('');
+		for (let i = 1; i < triadPairs.length; i++) {
+			expect(variantRequirement(triadPairs[i])).toBe(`Complete 3 passes of ${triadPairs[i - 1].label} to unlock this pair.`);
+		}
+	});
+
 	it('Names both required steps in the selected chord family', () => {
 		const steps = getVariantsForTrick('enclosures');
 		expect(variantRequirement(steps[7])).toBe(`Pass ${steps[4].label} 3 times and ${steps[5].label} 3 times.`);
