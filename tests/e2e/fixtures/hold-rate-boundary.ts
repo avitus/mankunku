@@ -4,12 +4,12 @@ import { installAudioMock, stubCdnInstrumentSamples } from './audio';
 import { seedOnboardedAnonymous } from './storage';
 
 /** Hold a boundary longer than Tone's lookahead, inside the monitor deadline. */
-export async function holdBoundary(page: Page, mode: 'deploy' | 'settings' | 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
+export async function holdBoundary(page: Page, mode: 'account' | 'deploy' | 'settings' | 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
 	test.setTimeout(65000);
 	if (mode !== 'settings') await seedOnboardedAnonymous(page);
 	await installAudioMock(page, {
 		pulsedMicrophone: true,
-		fixturePath: mode === 'deploy' ? '2026-07-08-four-to-five.wav' : undefined
+		fixturePath: mode === 'deploy' || mode === 'account' ? '2026-07-08-four-to-five.wav' : undefined
 	});
 	await stubCdnInstrumentSamples(page);
 	await page.addInitScript((scenario: string): void => {
@@ -62,6 +62,12 @@ export async function holdBoundary(page: Page, mode: 'deploy' | 'settings' | 'le
 						this.onmessage = deliver;
 						queued.forEach(row => deliver(row));
 					};
+					if (scenario === 'account') {
+						// The session reload guard leaves this document alive. Only
+						// deliver the late reply after the new account is active.
+						void (window as typeof window & { switchTestAccount(): Promise<void> }).switchTestAccount().then(acknowledge);
+						return;
+					}
 					if (scenario !== 'settings') {
 						setTimeout(acknowledge, 450);
 						return;

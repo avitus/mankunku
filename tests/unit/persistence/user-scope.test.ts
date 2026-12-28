@@ -17,6 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vites
 import {
 	reconcileActiveUser,
 	getScopeGeneration,
+	scopeLifetime,
 	getLastUserId,
 	wipeUserData
 } from '$lib/persistence/user-scope';
@@ -89,6 +90,29 @@ describe('reconcileActiveUser', () => {
 		expect(getScopeGeneration()).toBe(genBefore);
 		expect(getActiveUid()).toBe('user-A');
 		expect(reloadMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['user-B', null])('retires the previous capture before a reload to %s even if the document stays open', async (next: string | null): Promise<void> => {
+		setActiveUid('user-A');
+		const scope = scopeLifetime();
+		const stop = vi.fn();
+		scope.addEventListener('abort', stop);
+		const verdict = Promise.withResolvers<void>();
+		const persist = vi.fn();
+		const closed = verdict.promise.then(() => {
+			if (!scope.aborted) persist(getActiveUid());
+		});
+		reconcileActiveUser(null, true);
+		expect(scope.aborted).toBe(false);
+		reconcileActiveUser(next, false, { reload: () => {
+			expect(stop).toHaveBeenCalledOnce();
+			expect(scope.aborted).toBe(true);
+		} });
+		verdict.resolve();
+		await closed;
+		expect(stop).toHaveBeenCalledOnce();
+		expect(persist).not.toHaveBeenCalled();
+		expect(scopeLifetime().aborted).toBe(false);
 	});
 
 	it('a real switch (server uid differs) → reload, re-homes namespace, bumps generation', () => {

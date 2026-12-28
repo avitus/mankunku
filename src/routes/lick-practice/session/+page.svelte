@@ -175,7 +175,13 @@
 	let micStartupError = $state('');
 	let retryRate = $state('');
 	let pendingScore: Promise<void> | null = null;
-	protectScoreHandoff(() => pendingScore);
+	let accountChanged = $state(false);
+	const scope = protectScoreHandoff(() => pendingScore, () => {
+		accountChanged = true;
+		destroyed = true;
+		releaseScreenWakeLock();
+		releaseAudio();
+	});
 
 	/** Serialize progress and cycle changes. Capture stays on the audio clock. */
 	function afterScore(generation: number, action: () => void): void {
@@ -189,7 +195,7 @@
 	/** Set by onDestroy, so a late import rejection knows the page is gone. */
 	let destroyed = false;
 	let setupGeneration = 0;
-	const setupIsCurrent = (generation: number): boolean => !destroyed && generation === setupGeneration;
+	const setupIsCurrent = (generation: number): boolean => !destroyed && !scope.aborted && generation === setupGeneration;
 	let currentBeat = $state(0);
 	let sessionReport: SessionReport | null = $state(null);
 	const useKeyMap = $derived.by(() => !!sessionReport && lickPractice.phase === 'complete' && !sessionReport.licks.some(lick => isTrickReportEntry(lick.lickId)));
@@ -609,7 +615,7 @@
 	 */
 	async function initializeSession(): Promise<void> {
 		const resuming = paused;
-		if (!playback) return;
+		if (destroyed || !playback) return;
 		const generation = ++setupGeneration;
 		// A new session starts with a clear meter, whatever the last one heard.
 		resetMicInput();
@@ -1622,7 +1628,7 @@
 				: undefined;
 			const saved = recording
 				.then(async audio => {
-					if (!audio || audio.blob.size === 0) return;
+					if (scope.aborted || !audio || audio.blob.size === 0) return;
 					const { blob, scoringBlob } = audio;
 					await saveLickPracticeRecording({
 						sessionId: windowForSave.sessionId,
@@ -1645,7 +1651,7 @@
 						supabase: supabaseForSave ?? undefined,
 						userId: userIdForSave
 					});
-					if (userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
+					if (!scope.aborted && userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
 				})
 				.catch((err) => console.warn('lick-practice recording save failed', err));
 			trackPracticeSave(saved);
@@ -1770,6 +1776,7 @@
 
 	/** Finalize completed attempts only on end / navigation. */
 	function stopAll() {
+		if (scope.aborted) return;
 		// If the session ends during the score-hold bar — after the last
 		// key was scored but before the delayed handleLickComplete has
 		// archived the lick — run the archival now so tempo adjustments,
@@ -1857,6 +1864,7 @@
 	}
 
 	function finishSession() {
+		if (scope.aborted) return;
 		stopAll();
 		const report = getSessionReport();
 		sessionReport = report;
@@ -2123,6 +2131,9 @@
 	{/if}
 {/snippet}
 
+{#if accountChanged}
+	<p role="alert">Your account changed. Reload the page to resume practice.</p>
+{:else}
 <div class="studio-desk practice-desk" class:keymap={useKeyMap} class:daily={isDailyPractice()} class:report={!!sessionReport && lickPractice.phase === 'complete'}>
 <div class="studio-panel space-y-4" data-domain="lick-practice">
 	{#if lickPractice.phase === 'complete' && sessionReport}
@@ -2456,6 +2467,7 @@
 </div>
 
 </div>
+{/if}
 
 <style>
 	.practice-desk { --studio-gap: 20px; }

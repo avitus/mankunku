@@ -121,7 +121,12 @@
 	// Client-side navigation must let the bounded check hand the ended
 	// take to finishing before teardown closes its monitor and reader.
 	let closingTake: Promise<void> | undefined;
-	protectScoreHandoff(() => closingTake);
+	let accountChanged = $state(false);
+	const scope = protectScoreHandoff(() => closingTake, () => {
+		accountChanged = true;
+		teardownPractice();
+		void playback?.stopPlayback();
+	});
 	/**
 	 * How the worker reads a take played on `instrumentId`: at several frame
 	 * phases, so a tongued repeat is one the majority of them found and not
@@ -340,7 +345,11 @@
 		session.micPermission = micPermission;
 	});
 
-	onDestroy(() => {
+	onDestroy(teardownPractice);
+
+	/** A verified account switch ends capture even if the player cancels the reload. */
+	function teardownPractice(): void {
+		if (destroyed) return;
 		destroyed = true;
 		micSetupAbort?.abort();
 		++playGeneration;
@@ -360,7 +369,7 @@
 		void Promise.allSettled([...finishing]).then(() => reader?.dispose());
 		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
-	});
+	}
 
 	// ─── Mic + Detection ─────────────────────────────────────
 
@@ -553,7 +562,7 @@
 
 	/** Start a practice run with fresh tuning evidence and exclusive audio setup. */
 	async function handlePlay() {
-		if (starting) return;
+		if (destroyed || starting) return;
 		if (!playback || !session.phrase) return;
 		const generation = ++playGeneration;
 		starting = true;
@@ -896,7 +905,7 @@
 			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
 		}
 		const complete = drained ? await drained : true;
-		if (!currentRun(generation) || !complete) {
+		if (scope.aborted || !currentRun(generation) || !complete) {
 			openTake?.drop();
 			if (currentRun(generation)) discardForRate(phrase.id, 'Microphone speed check interrupted.');
 			return;
@@ -1032,10 +1041,12 @@
 				},
 				save: async (blob, scoringBlob, metadata) => {
 					const { saveRecording } = await import('$lib/persistence/audio-store');
+					if (scope.aborted) return;
 					await saveRecording(sessionId!, blob, { metadata, scoringBlob, supabase, userId: user?.id });
 				},
 				updateMetadata: async (metadata) => {
 					const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+					if (scope.aborted) return;
 					await updateRecordingMetadata(sessionId!, metadata);
 				},
 				// Only a take that is still the latest writes to the session and
@@ -1058,7 +1069,7 @@
 				// the progress page matches what the user just saw. Keyed by id,
 				// so a stale rescore still fixes its own session entry.
 				persistScore: (score) => {
-					if (sessionId) updateSessionScore(sessionId, score, supabase);
+					if (!scope.aborted && sessionId) updateSessionScore(sessionId, score, supabase);
 				}
 			});
 			trackPracticeSave(finished);
@@ -1147,6 +1158,9 @@
 	description="Call-and-response jazz ear training. Hear a phrase in the day's key, echo it on your instrument, and get pitch and rhythm scored note by note in real time."
 />
 
+{#if accountChanged}
+	<p role="alert">Your account changed. Reload the page to resume practice.</p>
+{:else}
 <EarTrainingConsole
 	{writtenKey}
 	scaleName={SCALE_TYPE_NAMES[activeTonality.scaleType]}
@@ -1178,3 +1192,4 @@
 		{/if}
 	{/snippet}
 </EarTrainingConsole>
+{/if}

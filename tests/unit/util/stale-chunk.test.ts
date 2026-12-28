@@ -264,6 +264,31 @@ describe('resolveNavRecovery (probe-gated recovery)', () => {
 		}
 	});
 
+	it('keeps the new owner’s retry marker for the same chunk when an older save finishes', async (): Promise<void> => {
+		const store = makeStore();
+		const saving = Promise.withResolvers<void>();
+		const resume = Promise.withResolvers<void>();
+		setPendingNavTarget(TARGET);
+		try {
+			const old = resolveNavRecovery(URL_A, store, TARGET, CURRENT, async () => true, () => {
+				saving.resolve();
+				return resume.promise;
+			});
+			await saving.promise;
+			setPendingNavTarget(null);
+			clearNavRecoveryLatch(store);
+			setPendingNavTarget(TARGET);
+			const current = await resolveNavRecovery(URL_A, store, TARGET, CURRENT, async () => true);
+			expect(current).toEqual({ kind: 'navigate', href: TARGET });
+			resume.resolve();
+			expect(await old).toEqual({ kind: 'none' });
+			expect(navRecoveryAction(URL_A, store, TARGET)).toEqual({ kind: 'none' });
+		} finally {
+			resume.resolve();
+			setPendingNavTarget(null);
+		}
+	});
+
 	it('waits for another pass closed during the preceding save', async (): Promise<void> => {
 		const save = Promise.withResolvers<void>();
 		const next = Promise.withResolvers<void>();

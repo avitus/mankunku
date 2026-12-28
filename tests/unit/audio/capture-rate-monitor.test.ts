@@ -76,6 +76,7 @@ it('discards an unfinished check on teardown and ignores a late worker message',
 	const graph = monitor();
 	const complete = graph.drain();
 	graph.abort();
+	expect(graph.failure).not.toHaveBeenCalled();
 	graph.fromWorker({ end: 2, scale: 0.95 });
 	expect(await complete).toBe(false);
 	expect(graph.reports).toEqual([]);

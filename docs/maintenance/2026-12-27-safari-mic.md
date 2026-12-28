@@ -16,6 +16,8 @@ At the end of each answer or pass, practice sends a numbered message through the
 
 Each pass keeps the tempo, swing and instrument settings in effect at close. Ear Training also keeps the scale for both proficiency and diagnostic metadata, even if cloud settings arrive before the verdict. A detected deployment and recovery from a failed page load both wait for local progress before replacing the document. Only the latest destination can trigger the reload. These full reloads also give pending recording saves up to four seconds to finish, allowing for the three-second database open timeout. A stalled recorder or database can still cost the recording. Ordinary in-app navigation lets those saves continue in the background.
 
+A verified account switch or sign-out ends the practice session before the reload. Even if the browser stays open, the old session cannot submit pending scores, start a recording write or apply a late replay correction to the next account. An unverified sign-out during a network outage leaves the original session active.
+
 The marker covers complete blocks submitted for analysis. A partial block, a block dropped under load or an unavailable monitor supplies no evidence. If an active monitor fails before or during this wait, it immediately interrupts the take. A wait longer than 750 ms has the same effect. Closing the monitor releases the wait. A fresh microphone setup starts a new monitor.
 
 The standalone test lets Stop finish while the browser still shows a permission prompt. If permission is granted later, the abandoned request releases every track.

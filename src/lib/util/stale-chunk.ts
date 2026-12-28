@@ -31,6 +31,10 @@ export interface KeyValueStore {
 /** sessionStorage key holding the URL of the chunk we last tried to reload for. */
 export const STALE_CHUNK_RELOAD_KEY = 'stale-chunk-reload-url';
 
+// Ownership lasts only for this document. Keep the persisted retry key
+// unchanged so the next document can still identify a repeated failure.
+const latchOwners = new WeakMap<KeyValueStore, symbol>();
+
 const STALE_CHUNK_ERROR_PATTERN =
 	/error loading dynamically imported module|Failed to fetch dynamically imported module|Importing a module script failed/i;
 
@@ -130,10 +134,11 @@ export function navRecoveryAction(
 	const key = staleChunkKey(msg);
 	if (store.getItem(STALE_CHUNK_RELOAD_KEY) === key) {
 		// Already attempted recovery for this key and it's still failing — don't loop.
-		store.removeItem(STALE_CHUNK_RELOAD_KEY);
+		clearNavRecoveryLatch(store);
 		return { kind: 'none' };
 	}
 	store.setItem(STALE_CHUNK_RELOAD_KEY, key);
+	latchOwners.set(store, Symbol());
 	return targetHref ? { kind: 'navigate', href: targetHref } : { kind: 'reload' };
 }
 
@@ -159,12 +164,15 @@ export async function resolveNavRecovery(
 	const action = navRecoveryAction(msg, store, targetHref);
 	if (action.kind === 'none') return action;
 	const dest = action.kind === 'navigate' ? action.href : currentHref;
+	const owner = latchOwners.get(store);
 	const revision = navigationRevision();
 	const reachable = await probe(dest);
 	if (reachable && revision === navigationRevision()) await beforeReload?.();
 	if (!reachable || revision !== navigationRevision()) {
 		// An abandoned probe must not clear another recovery's latch.
-		if (store.getItem(STALE_CHUNK_RELOAD_KEY) === staleChunkKey(msg)) clearNavRecoveryLatch(store);
+		if (latchOwners.get(store) === owner && store.getItem(STALE_CHUNK_RELOAD_KEY) === staleChunkKey(msg)) {
+			clearNavRecoveryLatch(store);
+		}
 		return { kind: 'none' };
 	}
 	return action;
@@ -182,6 +190,7 @@ export async function resolveNavRecovery(
  */
 export function clearNavRecoveryLatch(store: KeyValueStore): void {
 	store.removeItem(STALE_CHUNK_RELOAD_KEY);
+	latchOwners.delete(store);
 }
 
 /**

@@ -42,6 +42,21 @@ const BROADCAST_CHANNEL = 'mankunku:auth';
 const RELOAD_GUARD_KEY = 'mankunku:reload-target';
 
 let _generation = 0;
+let lifetime = new AbortController();
+
+/** A page can survive a cancelled reload. Retire its captures synchronously
+ * and keep the signal invalid for any saves still finishing after unmount. */
+export function scopeLifetime(): AbortSignal {
+	return lifetime.signal;
+}
+
+/** Invalidate the departing account once, before requesting its reload. */
+function retireScope(): void {
+	const previous = lifetime;
+	lifetime = new AbortController();
+	_generation++;
+	previous.abort();
+}
 
 /**
  * Scope generation counter. Bumped on every affirmative user change. Long-running
@@ -233,7 +248,7 @@ export function reconcileActiveUser(
 		}
 
 		if (mustReload) {
-			_generation++;
+			retireScope();
 			broadcastUserChanged(serverUid);
 			return { action: 'reload', reloading: scheduleReload(serverUid, reload) };
 		}
@@ -246,7 +261,7 @@ export function reconcileActiveUser(
 	if (degraded) return { action: 'none', reloading: false };
 
 	if (active !== 'anon') {
-		_generation++;
+		retireScope();
 		setActiveUid(null); // → anon
 		broadcastUserChanged('anon');
 		return { action: 'reload', reloading: scheduleReload('anon', reload) };
@@ -345,7 +360,7 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	// anon namespace. The caller (account deletion) then navigates away, which
 	// tears down the in-memory rune singletons.
 	if (wipingActiveUser) {
-		_generation++;
+		retireScope();
 		broadcastUserChanged('anon');
 	}
 	let localCleanupComplete = clearNamespace(uid);
