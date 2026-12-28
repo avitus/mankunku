@@ -38,9 +38,24 @@ export function setRoomCorrection(enabled: boolean): void {
 /** Route only the scorers connected to this exact capture through the room graph. */
 export const roomInputs = new WeakMap<MediaStreamAudioSourceNode, AudioNode>();
 
-/** Native worklets need a native input even when Tone wraps the microphone node. */
+const nativeInputs = new WeakMap<MediaStreamAudioSourceNode, AudioNode>();
+
+/** Reuse Tone's native source. Each new source can have its own input clock in Safari. */
+export function rawMicrophoneInput(context: AudioContext, source: MediaStreamAudioSourceNode): AudioNode {
+	const raw = (source as AudioNode & { _nativeAudioNode?: AudioNode })._nativeAudioNode ?? source;
+	if (raw.context === context) return raw;
+	// A wrapper that doesn't expose its input still needs just one native bridge.
+	let input = nativeInputs.get(source);
+	if (!input) {
+		input = context.createMediaStreamSource(source.mediaStream);
+		nativeInputs.set(source, input);
+	}
+	return input;
+}
+
+/** Corrected audio is exclusively for scoring. */
 export function nativeMicrophoneInput(context: AudioContext, source: MediaStreamAudioSourceNode): AudioNode {
-	return roomInputs.get(source) ?? context.createMediaStreamSource(source.mediaStream);
+	return roomInputs.get(source) ?? rawMicrophoneInput(context, source);
 }
 
 export const roomChecks = new WeakMap<
@@ -56,6 +71,8 @@ export function ownRoomGraph(source: MediaStreamAudioSourceNode, dispose: () => 
 export function releaseRoomGraph(source: MediaStreamAudioSourceNode): void {
 	cleanups.get(source)?.();
 	cleanups.delete(source);
+	nativeInputs.get(source)?.disconnect();
+	nativeInputs.delete(source);
 	roomInputs.delete(source);
 	roomChecks.delete(source);
 	if (practiceSource === source) {

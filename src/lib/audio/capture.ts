@@ -8,15 +8,19 @@
 
 import type { MicPermissionState } from '$lib/types/audio';
 import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
-import { initAudio } from './audio-context';
+import { getMasterGain, getNativeAudioContext, initAudio } from './audio-context';
+import { monitorCaptureRate, prepareRateMonitor } from './capture-rate-monitor';
 import { microphoneConstraints } from './microphone-constraints';
-import { beginPracticeRoom, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
+import { beginPracticeRoom, rawMicrophoneInput, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
 
 export interface MicCapture {
 	stream: MediaStream;
 	source: MediaStreamAudioSourceNode;
 	analyser: AnalyserNode;
 	context: AudioContext;
+	/** Active only while a call or answer could affect the next grade. */
+	onRateFault?: (end: number) => void;
+	rateMonitor?: AbortController;
 }
 
 /**
@@ -41,9 +45,20 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 }
 
 /** Open an independent microphone graph, owned by its caller. */
-export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> {
+export async function openMicrophone(signal?: AbortSignal, checkRate = false): Promise<MicCapture> {
 	const audioCtx = await initAudio();
 	signal?.throwIfAborted();
+	let native: AudioContext | undefined;
+	if (checkRate) {
+		try {
+			const context = await getNativeAudioContext(audioCtx);
+			await prepareRateMonitor(context, signal);
+			native = context;
+		} catch (error) {
+			signal?.throwIfAborted();
+			console.warn('Microphone speed check unavailable', error);
+		}
+	}
 
 	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
 
@@ -54,7 +69,20 @@ export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> 
 		analyser.fftSize = 4096;
 		analyser.smoothingTimeConstant = 0;
 		source.connect(analyser);
-		return { stream, source, analyser, context: audioCtx };
+		const capture: MicCapture = { stream, source, analyser, context: audioCtx };
+		if (native) {
+			try {
+				const master = getMasterGain() as GainNode & { _nativeAudioNode?: GainNode };
+				capture.rateMonitor = new AbortController();
+				monitorCaptureRate(native, rawMicrophoneInput(native, source), master._nativeAudioNode ?? master,
+					({ scale, end }) => {
+						if (scale && scale !== 1) capture.onRateFault?.(end);
+					}, capture.rateMonitor.signal);
+			} catch (error) {
+				console.warn('Microphone speed check unavailable', error);
+			}
+		}
+		return capture;
 	} catch (error) {
 		for (const track of stream.getTracks()) track.stop();
 		throw error;
@@ -63,6 +91,7 @@ export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> 
 
 /** Release the exact microphone graph opened by its owner. */
 export function closeMicrophone(current: MicCapture): void {
+	current.rateMonitor?.abort();
 	for (const track of current.stream.getTracks()) track.stop();
 	releaseRoomGraph(current.source);
 	current.source.disconnect();

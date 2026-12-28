@@ -171,6 +171,7 @@
 	let remainingCycle: LickCycle | null = null;
 	// Setup errors replace the stack until a paused player retries.
 	let micError = $state(false);
+	let retryRate = $state(false);
 	// The audio modules failed to import at mount; same banner slot, the
 	// session never starts.
 	let loadError = $state(false);
@@ -503,7 +504,7 @@
 		if (!captureModule) return false;
 		if (micCapture) return true;
 		try {
-			const capture = await captureModule.openMicrophone();
+			const capture = await captureModule.openMicrophone(undefined, true);
 			if (!setupIsCurrent(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
@@ -614,15 +615,7 @@
 		isLoading = true;
 		micError = false;
 		loadError = false;
-		const micOk = await ensureMicCapture(generation);
-		if (!setupIsCurrent(generation)) return;
-		if (!micOk) {
-			// The rows were built above, before the mic was asked for; a refused
-			// mic must not leave them standing as a populated, silent stack.
-			micError = true;
-			releaseAudio();
-			return;
-		}
+		retryRate = false;
 
 		// A failed sample fetch or detector setup releases the mic and shows
 		// the setup banner. A paused session can retry with the same rows.
@@ -638,6 +631,14 @@
 			}
 			if (!setupIsCurrent(generation)) return;
 
+			// Keep cold sample decoding outside the lifetime of the microphone.
+			const micOk = await ensureMicCapture(generation);
+			if (!setupIsCurrent(generation)) return;
+			if (!micOk) {
+				micError = true;
+				releaseAudio();
+				return;
+			}
 			setMasterVolume(settings.masterVolume);
 			await ensurePitchDetector(generation);
 		} catch (err) {
@@ -756,6 +757,16 @@
 					timerInterval = setInterval(updateElapsedTime, 1000);
 					paused = false;
 					isLoading = false;
+					// Pause discards the open recorder and retains the current
+					// key and pass. It also cancels later boundary callbacks.
+					if (micCapture) {
+						const start = micCapture.context.currentTime;
+						micCapture.onRateFault = end => {
+							if (end <= start || !setupIsCurrent(generation)) return;
+							retryRate = true;
+							pauseSession();
+						};
+					}
 					startBeatTracking();
 					// Transport starts at tick 0 with a 1-bar count-in, so
 					// the lick's audio begins at tick `ticksPerBar`. The
@@ -2301,6 +2312,9 @@
 		     score-hold bar the frozen last-key chart cross-fades out and the
 		     breather card fades in over the same reserved space, so nothing
 		     below jumps. -->
+		{#if retryRate}
+			<p role="status">Microphone speed changed. No score saved for this take. Resume to retry.</p>
+		{/if}
 		{#if micError}
 			<div
 				class="rounded-lg bg-[var(--color-error)]/15 p-3 text-sm text-[var(--color-error-text)]"

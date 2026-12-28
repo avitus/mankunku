@@ -103,6 +103,7 @@
 
 	let phraseIndex = $state(0);
 	let micCapture: MicCapture | null = null;
+	let retryRate = $state(false);
 	let pitchDetector: PitchDetectorHandle | null = null;
 	/** The instrument `pitchDetector` was made for: a take is scored, rescored and saved as this one. */
 	let detectorInstrumentId = getInstrumentId();
@@ -380,7 +381,7 @@
 	async function prepareMicrophone(generation: number, signal: AbortSignal): Promise<boolean> {
 		if (!captureModule) return false;
 		try {
-			const capture = await captureModule.openMicrophone(signal);
+			const capture = await captureModule.openMicrophone(signal, true);
 			if (!currentRun(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
@@ -553,16 +554,11 @@
 		session.lastScore = null;
 		awaitingInput = false;
 		disposeArmedRecorder();
-		failCount = 0;
+		if (!retryRate) failCount = 0;
 
 		try {
-			// Always capture mic before playback — even when permissions.query()
-			// reports 'granted', the actual getUserMedia() stream may not exist yet
-			// (fresh page load). Calling getUserMedia() mid-Transport forces a
-			// full-duplex mode switch that disrupts metronome timing.
-			await ensureMicCapture(generation);
-			if (!currentRun(generation)) return;
-
+			// Decode samples before opening the input. A backlog during cold
+			// startup can make Safari speed up the mic for the entire answer.
 			const backing = settings.backingTrackEnabled ? settings.backingInstrument : undefined;
 			if (!playback.isInstrumentLoaded(settings.instrumentId)) {
 				session.isLoadingInstrument = true;
@@ -576,10 +572,13 @@
 				if (!currentRun(generation)) return;
 			}
 
-			// Apply master volume (audio context is now initialized)
+			// The switch to full duplex must still precede Transport.start().
+			await ensureMicCapture(generation);
+			if (!currentRun(generation)) return;
 			setMasterVolume(settings.masterVolume);
 
-			startLickOrder();
+			if (!retryRate) startLickOrder();
+			retryRate = false;
 			if (!session.phrase) {
 				session.engineState = 'ready';
 				return;
@@ -591,6 +590,7 @@
 			// bars past a short melody and let the user's echo start before
 			// the mic is live). Without a mic there's no handoff, so keep the
 			// bar-aligned stop.
+			watchTakeSpeed();
 			await playback.playPhrase(session.phrase, getPlaybackOptions(), hasMic, demonstrationOptions(hasMic));
 
 			if (!currentRun(generation)) return;
@@ -610,6 +610,21 @@
 		}
 	}
 
+	/** Drop the entire call and response before either scoring path can credit it. */
+	function watchTakeSpeed() {
+		if (!micCapture) return;
+		const start = micCapture.context.currentTime;
+		micCapture.onRateFault = end => {
+			if (end <= start || destroyed) return;
+			retryRate = true;
+			session.lastScore = persistentScore = null;
+			awaitingInput = false;
+			stopRecording();
+			disposeArmedRecorder();
+			void handleStop();
+		};
+	}
+
 	/** Cancel pending setup and stop playback while keeping a prepared microphone available. */
 	async function handleStop() {
 		if (!playback) return;
@@ -618,6 +633,7 @@
 		starting = false;
 		session.isLoadingInstrument = false;
 		if (micCapture) {
+			micCapture.onRateFault = undefined;
 			roomChecks.get(micCapture.source)?.cancel();
 			if (preparingMic) {
 				captureModule?.closeMicrophone(micCapture);
@@ -626,7 +642,7 @@
 		}
 		if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
 		looping = false;
-		failCount = 0;
+		if (!retryRate) failCount = 0;
 		await playback.stopPlayback();
 		if (!currentRun(generation)) return;
 		stopRecording();
@@ -783,6 +799,7 @@
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
 	function finishRecording() {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
+		if (micCapture) micCapture.onRateFault = undefined;
 		// The take has ended: every later step is timed from here.
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
@@ -1046,12 +1063,14 @@
 		session.engineState = 'ready';
 	}
 
+	/** Start the next call with a fresh speed check on the existing microphone. */
 	async function playNextInLoop() {
 		if (!playback || !session.phrase || !looping) return;
 		const generation = playGeneration;
 		session.lastScore = null;
 		try {
 			session.engineState = 'playing';
+			watchTakeSpeed();
 			await playback.scheduleNextPhrase(session.phrase, getPlaybackOptions(), demonstrationOptions(true));
 			if (looping && currentRun(generation)) await enterAwaitingInput(generation);
 		} catch (err) {
@@ -1094,7 +1113,7 @@
 	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
-	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}
+	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate ? 'Microphone speed changed. No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}
 	{levelSignal}
 	{tuningAlert}
 >

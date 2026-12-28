@@ -1,0 +1,13 @@
+body { background:#f4f2ea; color:#163934; font:17px/1.55 system-ui; margin:0 }
+main { max-width:680px; margin:6vh auto; padding:0 5vw }
+header, label { font-size:.8rem; font-weight:700; letter-spacing:.12em; color:#256a61 }
+h1 { font: bold 2.6rem Georgia; margin:.4em 0 }
+h2 { font-size:1.2rem; margin-top:1.6em }
+section { background:white; padding:1.5rem; border-radius:1rem; box-shadow:0 3px 12px #1743350c }
+button,select { background:#edf3ef; color:inherit; padding:.6rem 1rem; font:inherit; border:0; border-radius:.55rem }
+select,progress { display:block; width:100%; margin:.6rem 0 1rem; accent-color:#13655e }
+button:enabled { cursor:pointer }
+button:disabled { opacity:.52 }
+#run { background:#10594e; color:white }
+#detail { margin:.25rem 0 0; font-size:.95rem }
+li { padding:.45em 0; font-variant-numeric:tabular-nums }

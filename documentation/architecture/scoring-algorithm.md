@@ -112,6 +112,12 @@ A few things deliberately stay out of the score:
 
 The score is a tool for tracking your accuracy on the *content* of the phrase. Once you're consistently passing at a given level, the practicing of *sound* is on you — the app is happy to call a clean attempt with no tone a Perfect, but a real teacher wouldn't, and you shouldn't either.
 
+## Microphone speed
+
+Ear Training and Lick Practice compare the raw microphone with the sound sent to the speakers. A change in recording speed shifts both pitch and timing. When two separate pieces of audio match at the same changed speed and the delay moves as predicted, practice pauses before the grade is saved. Retry the interrupted lick with **Start practice** or **Resume**. Earlier completed attempts keep their scores.
+
+A steady delay and playing sharp or flat do not trigger this check. With headphones, quiet speakers or echo cancellation, the microphone may pick up too little reference audio to measure speed. Scoring then continues as usual. A very brief change or one near the end of an answer can also escape detection.
+
 ## Bleed filtering
 
 If you don't use headphones, your microphone may pick up the playback or the backing track and mistake it for notes you played. To prevent that, the app runs a bleed filter on the detected notes before scoring: notes that line up with active backing-track pitches are dropped if the signal is weak. The filter is conservative — it only drops what looks like room bleed, not what looks like you playing the same note as the backing track.

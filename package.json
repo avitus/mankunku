@@ -21,6 +21,7 @@
 		"test:deploy": "bash deploy/app/release.test.sh && bash deploy/app/push-droplet-migrations.test.sh && bash deploy/db-readonly/test.sh",
 		"test:watch": "vitest",
 		"test:sandbox": "node scripts/test-sandbox.mjs",
+		"test:safari-mic": "node scripts/safari-mic/serve.mjs",
 		"test:e2e": "node scripts/test-sandbox.mjs e2e",
 		"test:e2e:ui": "node scripts/test-sandbox.mjs ui",
 		"test:e2e:debug": "node scripts/test-sandbox.mjs ui",

@@ -137,7 +137,7 @@ test.describe('lick-practice session flow', () => {
 	 * — so the first lead-sheet row used to issue the fetch from its own mount,
 	 * which is the moment the count-in starts. The session must request it
 	 * during SETUP instead: before the instrument samples, which `initializeSession`
-	 * awaits (after the mic, before the pitch detector) ahead of the first
+	 * awaits (before both mic and pitch detector) ahead of the first
 	 * count-in. Both timestamps are taken in this process, from the requests
 	 * themselves, so the ordering is not a race against the page. The seed
 	 * reveals the one key, so a session that only fetched on engrave still

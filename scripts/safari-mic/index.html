@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mankunku · Safari microphone test</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+<header>MANKUNKU &nbsp; / &nbsp; AUDIO DIAGNOSTICS</header>
+<h1>Microphone speed</h1>
+<p>Use the same Mac mic and speakers as practice. Set a comfortable volume, remove headphones and stay quiet. Each run plays 32 seconds of soft hiss. Audio stays in memory on this Mac. Only numbers and test settings go into the report.</p>
+<section>
+<label for="mode">Startup order</label>
+<select id="mode">
+<option value="prepared">A · Load instruments first, one input</option>
+<option value="early">B · Open mic first, one input</option>
+<option value="dual">C · Open mic first, two inputs</option>
+</select>
+<p><label><input type="checkbox" id="compare"> Also compare a direct recording of the microphone track</label></p>
+<div><button id="run">Start test</button> <button id="stop" disabled>Stop</button> <button id="save" disabled>Save results</button></div>
+<progress value="0" max="32"></progress>
+<strong id="status" role="status">Ready</strong>
+<p id="detail">Allow microphone access when Safari asks. Keep this tab active.</p>
+</section>
+<details><summary>Headphones or very little speaker sound</summary><p>Check the direct track option. Rustle paper near the mic continuously throughout the run. Look for the reading comparing Web Audio to the direct track. Two paths that agree could still share a fault. Use speakers to verify absolute speed.</p></details>
+<h2>Runs on this page</h2>
+<ol></ol>
+<p>Try C, B and A in turn, then repeat in reverse order. Each run opens a fresh audio context. Compare the first five seconds with the last five. A blank reading means the mic did not hear enough of the test signal.</p>
+<p id="control">Checking the detector…</p>
+</main>
+<script type="module" src="./main.ts"></script>
+</body></html>

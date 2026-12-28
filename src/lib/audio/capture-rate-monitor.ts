@@ -1,0 +1,68 @@
+import { loadWorklet } from './load-worklet';
+import type { RateReading } from './capture-rate';
+
+export type Observation = RateReading & { end: number };
+
+/** Preload before asking for the mic so its first samples have a consumer. */
+export function prepareRateMonitor(context: AudioContext, signal?: AbortSignal): Promise<void> {
+	return loadWorklet(context, new URL('./capture-rate-worklet.js', import.meta.url), signal);
+}
+
+/** Pull the raw source continuously. The output is silence, never the microphone. */
+export function monitorCaptureRate(
+	context: AudioContext,
+	mic: AudioNode,
+	master: AudioNode,
+	report: (reading: Observation) => void,
+	signal: AbortSignal,
+	// The standalone, opt-in Mac test compares the same samples with a
+	// direct track recording. Practice never retains these blocks.
+	observeMic?: (samples: Float32Array, end: number) => void
+): void {
+	signal.throwIfAborted();
+	const stride = Math.ceil(context.sampleRate / 16000);
+	const node = new AudioWorkletNode(context, 'capture-rate', {
+		numberOfInputs: 2,
+		channelCount: 1,
+		channelCountMode: 'explicit',
+		outputChannelCount: [1],
+		processorOptions: { frames: Math.round(context.sampleRate / stride / 5) * stride }
+	});
+	let worker: Worker | undefined;
+	let pending = 0;
+	/** Release only this tap, including after partial setup or worker failure. */
+	function close() {
+		signal.removeEventListener('abort', close);
+		try { mic.disconnect(node); } catch { /* already disconnected */ }
+		try { master.disconnect(node); } catch { /* already disconnected */ }
+		node.port.postMessage('stop');
+		node.port.close();
+		node.disconnect();
+		worker?.terminate();
+		worker = undefined;
+	}
+	try {
+		worker = new Worker(new URL('./capture-rate-worker.ts', import.meta.url), { type: 'module' });
+		worker.onerror = node.onprocessorerror = close;
+		worker.onmessage = ({ data }: MessageEvent<Observation>) => {
+			pending--;
+			if (!signal.aborted) report(data);
+		};
+		node.port.onmessage = ({ data }) => {
+			if (!worker) return;
+			observeMic?.(data.mic, data.end);
+			// Don't accumulate microphone data behind a stalled worker. The
+			// audio clock in each message lets it discard discontinuous history.
+			if (pending >= 3) return;
+			pending++;
+			worker.postMessage(data, [data.mic.buffer, data.output.buffer]);
+		};
+		mic.connect(node);
+		master.connect(node, 0, 1);
+		node.connect(context.destination);
+		signal.addEventListener('abort', close, { once: true });
+	} catch (error) {
+		close();
+		throw error;
+	}
+}
