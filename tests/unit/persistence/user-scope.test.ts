@@ -261,7 +261,7 @@ describe('initCrossTabSync', () => {
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
 
-		const teardown = us.initCrossTabSync();
+		const teardown = us.initCrossTabSync(vi.fn());
 		const scope = us.scopeLifetime();
 		reloadMock.mockImplementationOnce((): void => { expect(scope.aborted).toBe(true); });
 
@@ -283,7 +283,7 @@ describe('initCrossTabSync', () => {
 		const windowListeners = new Map<string, Listener>();
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync();
+		us.initCrossTabSync(vi.fn());
 
 		const onStorage = windowListeners.get('storage')!;
 		onStorage({ key: 'mankunku:u:user-A:progress', newValue: '{}' }); // ordinary data write
@@ -295,13 +295,39 @@ describe('initCrossTabSync', () => {
 		expect(reloadMock).toHaveBeenCalledTimes(1);
 	});
 
+	it.each(['conflicting', 'missing', 'malformed', 'unreadable'])('rechecks a %s pointer before retiring practice', async (state: string): Promise<void> => {
+		const channel = makeFakeChannel();
+		const { ns, us } = await freshModules(channel, new Map());
+		ns.setActiveUid('user-A');
+		const scope = us.scopeLifetime();
+		const key = 'mankunku:__active';
+		if (state === 'missing') local.removeItem(key);
+		if (state === 'malformed') local.setItem(key, '{');
+		if (state === 'unreadable') vi.spyOn(local, 'getItem').mockImplementation(() => { throw new Error('Unavailable'); });
+		const verify = vi.fn();
+		const teardown = us.initCrossTabSync(verify);
+		const notify = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
+		notify();
+		expect(verify).toHaveBeenCalledOnce();
+		expect(scope.aborted).toBe(false);
+		us.reconcileActiveUser('user-A', false);
+		expect(scope.aborted).toBe(false);
+		expect(reloadMock).not.toHaveBeenCalled();
+		notify();
+		expect(verify).toHaveBeenCalledTimes(2);
+		us.reconcileActiveUser('user-B', false);
+		expect(scope.aborted).toBe(true);
+		expect(reloadMock).toHaveBeenCalledOnce();
+		teardown();
+	});
+
 	it.each(['broadcast', 'storage'])('retires practice on %s even when reload is guarded', async (source: string): Promise<void> => {
 		const channel = makeFakeChannel();
 		const windowListeners = new Map<string, Listener>();
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
 		session.setItem('mankunku:reload-target', 'user-B');
-		const teardown = us.initCrossTabSync();
+		const teardown = us.initCrossTabSync(vi.fn());
 		const scope = us.scopeLifetime();
 		const generation = us.getScopeGeneration();
 		const broadcast = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
@@ -334,7 +360,7 @@ describe('initCrossTabSync', () => {
 		const channel = makeFakeChannel();
 		const { ns, us } = await freshModules(channel, new Map());
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync();
+		us.initCrossTabSync(vi.fn());
 
 		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });

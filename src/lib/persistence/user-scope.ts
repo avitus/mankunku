@@ -152,16 +152,21 @@ function broadcastUserChanged(uid: string): void {
 /** Both transports announce the same switch. Retire even if the reload
  * guard fires, and keep this realm closed to practice until reconciliation
  * verifies the account. Never adopt a namespace from a message alone. */
-function handleRemoteSwitch(uid: string): void {
+function handleRemoteSwitch(uid: string, verify: () => void): void {
 	if (!uid || uid === getActiveUid()) return;
-	// Either transport can deliver an old A → B after B → A has finished.
-	// The shared pointer is written before notification. A conflicting value
-	// supersedes the message. Without storage, keep the channel fallback.
+	// A conflicting pointer can mean either a delayed A → B notification
+	// after B → A, or a real switch whose write failed. The receiving tab
+	// must ask the server to distinguish them. A missing pointer is equally
+	// ambiguous. Reconciliation already handles degraded auth and reloads.
+	let current: unknown;
 	try {
-		const current: unknown = JSON.parse(localStorage.getItem('mankunku:__active') ?? 'null');
-		if (typeof current === 'string' && current && current !== uid) return;
+		current = JSON.parse(localStorage.getItem('mankunku:__active') ?? 'null');
 	} catch {
 		// Storage blocked or malformed.
+	}
+	if (current !== uid) {
+		verify();
+		return;
 	}
 	if (!lifetime.signal.aborted) {
 		_generation++;
@@ -176,7 +181,7 @@ function handleRemoteSwitch(uid: string): void {
  * lands in the correct namespace). Returns a teardown function. Call once from
  * the root layout's onMount (browser only).
  */
-export function initCrossTabSync(): () => void {
+export function initCrossTabSync(verify: () => void): () => void {
 	const teardown: Array<() => void> = [];
 
 	const ch = getChannel();
@@ -184,7 +189,7 @@ export function initCrossTabSync(): () => void {
 		const onMessage = (ev: MessageEvent) => {
 			const data = ev.data as { type?: string; uid?: string } | null;
 			if (data?.type === 'user-changed' && typeof data.uid === 'string') {
-				handleRemoteSwitch(data.uid);
+				handleRemoteSwitch(data.uid, verify);
 			}
 		};
 		ch.addEventListener('message', onMessage);
@@ -201,7 +206,7 @@ export function initCrossTabSync(): () => void {
 				} catch {
 					uid = null;
 				}
-				if (typeof uid === 'string') handleRemoteSwitch(uid);
+				if (typeof uid === 'string') handleRemoteSwitch(uid, verify);
 			}
 		};
 		window.addEventListener('storage', onStorage);

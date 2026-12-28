@@ -57,8 +57,20 @@ export function watchPracticeReset(armLegacyReset: boolean = false): () => boole
 		}
 	};
 	const initial = read();
-	const history = historyId(meta, armLegacyReset);
+	let history = historyId(meta, false);
 	let retired = false;
+	if (armLegacyReset && history === undefined && typeof window !== 'undefined') {
+		// Serialize first entry across tabs. A read followed by setItem alone
+		// is not atomic. Never mint competing IDs if locking is unavailable.
+		const initialize = (): void => {
+			if (!retired && read() === initial) history = historyId(meta, true);
+		};
+		try {
+			void window.navigator.locks.request(meta, initialize).catch(() => undefined);
+		} catch {
+			// A restricted context can still use the current reset marker.
+		}
+	}
 	return (): boolean => {
 		retired ||= read() !== initial || (history !== undefined && historyId(meta, false) !== history);
 		return retired;

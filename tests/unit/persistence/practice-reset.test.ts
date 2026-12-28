@@ -11,12 +11,25 @@ describe('Practice reset during a mixed release', () => {
 			getItem: (key: string): string | null => values.get(key) ?? null,
 			setItem: (key: string, value: string): void => { values.set(key, value); }
 		};
-		vi.stubGlobal('window', { localStorage: storage });
+		const queue: Array<() => void> = [];
+		const locks = {
+			request: async (key: string, initialize: () => void): Promise<void> => {
+				expect(key).toBe(cache);
+				queue.push(initialize);
+			}
+		};
+		vi.stubGlobal('window', { localStorage: storage, navigator: { locks } });
 		try {
 			setActiveUid('player');
 			const practice = watchPracticeReset(true);
-			const audio = watchPracticeReset();
 			const background = watchPracticeReset(true);
+			// Both tabs arrive before either gets the lock.
+			expect(queue).toHaveLength(2);
+			queue.shift()!();
+			const first = values.get(cache);
+			queue.shift()!();
+			expect(values.get(cache)).toBe(first);
+			const audio = watchPracticeReset();
 			const stamped = JSON.parse(values.get(cache)!);
 			expect(stamped).toMatchObject({ allTimeSessionCount: 3, historyId: expect.any(String) });
 			values.set(cache, JSON.stringify({ ...stamped, allTimeSessionCount: 4 }));
@@ -32,6 +45,7 @@ describe('Practice reset during a mixed release', () => {
 			// reaches the background tab. Only the older watcher retires.
 			setActiveUid('player');
 			const next = watchPracticeReset(true);
+			queue.shift()!();
 			expect(background()).toBe(true);
 			expect(next()).toBe(false);
 			expect(practice()).toBe(true);

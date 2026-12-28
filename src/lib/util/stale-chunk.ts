@@ -31,8 +31,8 @@ export interface KeyValueStore {
 /** sessionStorage key holding the URL of the chunk we last tried to reload for. */
 export const STALE_CHUNK_RELOAD_KEY = 'stale-chunk-reload-url';
 
-// Ownership lasts only for this document. Keep the persisted retry key
-// unchanged so the next document can still identify a repeated failure.
+// Only in-flight probes and waits have owners. The persisted key becomes
+// a used retry once the winning request returns its navigation decision.
 const latchOwners = new WeakMap<KeyValueStore, symbol>();
 
 const STALE_CHUNK_ERROR_PATTERN =
@@ -138,7 +138,7 @@ export function navRecoveryAction(
 		return { kind: 'none' };
 	}
 	store.setItem(STALE_CHUNK_RELOAD_KEY, key);
-	latchOwners.set(store, Symbol());
+	latchOwners.delete(store);
 	return targetHref ? { kind: 'navigate', href: targetHref } : { kind: 'reload' };
 }
 
@@ -161,21 +161,26 @@ export async function resolveNavRecovery(
 	probe: (href: string) => Promise<boolean>,
 	beforeReload?: () => Promise<void>
 ): Promise<NavRecovery> {
+	if (!isRecoverableNavErrorMessage(msg)) return { kind: 'none' };
+	// A newer navigation can take over a reservation, even for the same
+	// chunk. Only a retry that actually reached navigation consumes the key.
+	if (latchOwners.has(store)) clearNavRecoveryLatch(store);
 	const action = navRecoveryAction(msg, store, targetHref);
 	if (action.kind === 'none') return action;
 	const dest = action.kind === 'navigate' ? action.href : currentHref;
-	const owner = latchOwners.get(store);
+	const owner = Symbol();
+	latchOwners.set(store, owner);
 	const revision = navigationRevision();
-	const reachable = await probe(dest);
-	if (reachable && revision === navigationRevision()) await beforeReload?.();
-	if (!reachable || revision !== navigationRevision()) {
-		// An abandoned probe must not clear another recovery's latch.
-		if (latchOwners.get(store) === owner && store.getItem(STALE_CHUNK_RELOAD_KEY) === staleChunkKey(msg)) {
-			clearNavRecoveryLatch(store);
-		}
-		return { kind: 'none' };
+	const current = (): boolean => latchOwners.get(store) === owner && revision === navigationRevision();
+	try {
+		if (!await probe(dest) || !current()) return { kind: 'none' };
+		await beforeReload?.();
+		if (!current()) return { kind: 'none' };
+		latchOwners.delete(store);
+		return action;
+	} finally {
+		if (latchOwners.get(store) === owner) clearNavRecoveryLatch(store);
 	}
-	return action;
 }
 
 /**

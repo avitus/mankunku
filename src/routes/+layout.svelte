@@ -276,7 +276,11 @@
 		// user's in-memory state under whoever is now signed in.
 		let teardownCrossTab: (() => void) | undefined;
 		import('$lib/persistence/user-scope').then(({ initCrossTabSync }) => {
-			teardownCrossTab = initCrossTabSync();
+			teardownCrossTab = initCrossTabSync((): void => {
+				void invalidate('supabase:auth').catch((error: unknown): void => {
+					console.warn('Could not verify the cross-tab account change', error);
+				});
+			});
 		});
 
 		// Flush debounced/queued cloud syncs when the tab is hidden or unloaded

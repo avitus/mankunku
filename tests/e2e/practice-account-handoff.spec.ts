@@ -8,14 +8,25 @@ import { SEEDED_PROGRESS } from './fixtures/lick-practice-seeds';
 
 const successor = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', email: 'second@e2e.dev' };
 
-for (const daily of [false, true]) {
-	test(`A switch at ${daily ? 'Daily' : 'Ear Training'} close retires the old page before another account can receive its take`, async ({
+for (const scenario of ['Daily', 'Ear Training', 'Ear Training with a stale account pointer']) {
+	const daily = scenario === 'Daily';
+	test(`A switch at ${scenario} close retires the old page before another account can receive its take`, async ({
 		signedInPage: page, baseURL
 	}: { signedInPage: Page; baseURL: string | undefined }): Promise<void> => {
 		requireRealtimeAudio(page);
 		await holdBoundary(page, 'retire');
 		await page.exposeFunction('retirePractice', async (): Promise<void> => {
-			await broadcastTokenRefresh(page, successor);
+			if (scenario === 'Ear Training with a stale account pointer') {
+				// A sender whose storage write failed can still announce
+				// the switch. Only server reconciliation can fix the pointer.
+				await page.evaluate((uid: string): void => {
+					const channel = new BroadcastChannel('mankunku:auth');
+					channel.postMessage({ type: 'user-changed', uid });
+					channel.close();
+				}, successor.id);
+			} else {
+				await broadcastTokenRefresh(page, successor);
+			}
 			await page.waitForFunction(id => localStorage.getItem('mankunku:__active') === JSON.stringify(id), successor.id);
 		});
 		if (daily) {
