@@ -17,6 +17,7 @@
 <option value="prepared">A · Load instruments first, one input</option>
 <option value="early">B · Open mic first, one input</option>
 <option value="dual">C · Open mic first, two inputs</option>
+<option value="settled">D · Load first, open mic, wait six seconds, then connect</option>
 </select>
 <p><label><input type="checkbox" id="compare"> Also compare a direct recording of the microphone track</label></p>
 <div><button id="run">Start test</button> <button id="stop" disabled>Stop</button> <button id="save" disabled>Save results</button></div>
@@ -27,7 +28,7 @@
 <details><summary>Headphones or very little speaker sound</summary><p>Check the direct track option. Rustle paper near the mic continuously throughout the run. Look for the reading comparing Web Audio to the direct track. Two paths that agree could still share a fault. Use speakers to verify absolute speed.</p></details>
 <h2>Runs on this page</h2>
 <ol></ol>
-<p>Try C, B and A in turn, then repeat in reverse order. Each run opens a fresh audio context. Compare the first five seconds with the last five. A blank reading means the mic did not hear enough of the test signal.</p>
+<p>Compare A with D using the same speakers and microphone. D keeps the mic open for six seconds before attaching it to Web Audio. The first six seconds are silent. Each run opens a fresh audio context. Clock lag and measured pitch changes are separate results.</p>
 <p id="control">Checking the detector…</p>
 </main>
 <script type="module" src="./main.ts"></script>

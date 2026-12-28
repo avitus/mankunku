@@ -25,7 +25,13 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 		let mic: MediaStreamAudioDestinationNode;
 		MediaDevices.prototype.getUserMedia = async () => {
 			mic = ctx.createMediaStreamDestination();
+			sessionStorage.micAt = String(performance.now());
 			return mic.stream;
+		};
+		const attach = AudioContext.prototype.createMediaStreamSource;
+		AudioContext.prototype.createMediaStreamSource = function(stream) {
+			sessionStorage.waitMs = String(performance.now() - Number(sessionStorage.micAt));
+			return attach.call(this, stream);
 		};
 		const source = AudioContext.prototype.createBufferSource;
 		AudioContext.prototype.createBufferSource = function() {
@@ -51,4 +57,16 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 	await page.getByRole('button', { name: 'Start test' }).click();
 	await expect(page.locator('li').last()).toContainText('Inconclusive', { timeout: 43000 });
 	await expect(page.getByRole('button', { name: 'Save results' })).toBeEnabled();
+	await page.locator('select').selectOption('settled');
+	await page.evaluate(() => sessionStorage.removeItem('waitMs'));
+	await page.getByRole('button', { name: 'Start test' }).click();
+	await expect(page.getByRole('status')).toContainText('waiting six seconds');
+	expect(await page.evaluate(() => sessionStorage.getItem('waitMs'))).toBeNull();
+	await page.getByRole('button', { name: 'Stop' }).click();
+	await expect(page.getByRole('status')).toHaveText('Stopped');
+	await page.getByRole('button', { name: 'Start test' }).click();
+	await expect(page.getByRole('status')).toHaveText('Listening for the reference…', { timeout: 12000 });
+	expect(await page.evaluate(() => Number(sessionStorage.waitMs))).toBeGreaterThanOrEqual(5950);
+	await page.getByRole('button', { name: 'Stop' }).click();
+	await expect(page.locator('li')).toHaveCount(2);
 });

@@ -18,6 +18,21 @@ const progress = document.querySelector('progress')!;
 const results: object[] = [];
 const seconds = 32;
 
+/** Leave the actual input node uncreated while Core Audio changes routes.
+ * Sleeping after creating the node would still let its input queue fill. */
+async function waitForRoute(signal: AbortSignal) {
+	status.textContent = 'Mic open · waiting six seconds to connect…';
+	detail.textContent = 'The test sound will start after this silent interval.';
+	await new Promise<void>(resolve => {
+		const timer = window.setTimeout(resolve, 6000);
+		signal.addEventListener('abort', () => {
+			clearTimeout(timer);
+			resolve();
+		}, { once: true });
+	});
+	signal.throwIfAborted();
+}
+
 /** Non-repeating, deterministic broadband reference, gently faded at each end. */
 function fillNoise(output: Float32Array) {
 	let seed = 1481;
@@ -72,6 +87,8 @@ async function measure() {
 	let stream: MediaStream | undefined;
 	let recorder: MediaRecorder | undefined;
 	let timer: number | undefined;
+	let clockTimer: number | undefined;
+	const clock: { wallMs: number; audioMs: number }[] = [];
 	run.disabled = mode.disabled = compare.disabled = true;
 	stop.disabled = false;
 	stop.onclick = cancel;
@@ -96,14 +113,29 @@ async function measure() {
 		fillNoise(ref.getChannelData(0));
 		const output = ctx.createGain();
 		output.connect(ctx.destination);
-		if (mode.value === 'prepared') await load();
+		const preload = mode.value === 'prepared' || mode.value === 'settled';
+		if (preload) await load();
 		signal.throwIfAborted();
 		mark('request mic');
 		stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
 		signal.throwIfAborted();
 		mark('mic ready');
+		// A single maximum cannot distinguish a pause during route setup
+		// from a sustained difference in recording speed. Keep both clocks.
+		const micWall = performance.now();
+		const micAudio = ctx.currentTime;
+		clockTimer = window.setInterval(() => {
+			clock.push({
+				wallMs: Math.round(performance.now() - micWall),
+				audioMs: Math.round((ctx.currentTime - micAudio) * 1000)
+			});
+		}, 100);
 		const track = stream.getAudioTracks()[0];
 		const { sampleRate, echoCancellation, noiseSuppression, autoGainControl } = track.getSettings();
+		if (mode.value === 'settled') await waitForRoute(signal);
+		if (track.readyState !== 'live') throw new Error('Microphone disconnected before the test began.');
+		const startupLagMs = Math.round(performance.now() - micWall - 1000 * (ctx.currentTime - micAudio));
+		mark('attach input');
 		const source = ctx.createMediaStreamSource(stream);
 		const analyser = ctx.createAnalyser();
 		source.connect(analyser);
@@ -149,10 +181,11 @@ async function measure() {
 			sound.onended = () => window.setTimeout(resolve, 400);
 			signal.addEventListener('abort', () => resolve(), { once: true });
 		});
-		await Promise.all([done, mode.value === 'prepared' ? Promise.resolve() : load()]);
+		await Promise.all([done, preload ? Promise.resolve() : load()]);
 		signal.throwIfAborted();
 		mark('end');
 		clearInterval(timer);
+		clearInterval(clockTimer);
 		if (recorder?.state === 'recording') recorder.stop();
 		stream.getTracks().forEach(t => t.stop());
 		let direct: Observation[] | undefined;
@@ -171,11 +204,12 @@ async function measure() {
 		const summary = verdict(readings) + (direct && relative ?
 			' · Direct track — ' + verdict(direct) + ' · Web Audio relative to track — ' + verdict(relative) :
 			webAudio ? ' · Direct track unavailable' : '');
-		results.push({ started, mode: mode.value, browser: navigator.userAgent, contextRate: ctx.sampleRate,
+		results.push({ started, mode: mode.value, browser: navigator.userAgent, contextRate: ctx.sampleRate, clock, startupLagMs,
 			mic: { sampleRate, echoCancellation, noiseSuppression, autoGainControl }, summary, marks, maxLagMs, readings, direct, relative });
 		status.textContent = summary;
 		const item = document.createElement('li');
-		item.textContent = mode.selectedOptions[0].text[0] + ' · ' + summary + ' · ' + maxLagMs + ' ms peak lag';
+		item.textContent = mode.selectedOptions[0].text[0] + ' · ' + summary +
+			' · Clock lag before connection ' + startupLagMs + ' ms, during playback ' + maxLagMs + ' ms';
 		document.querySelector('ol')!.append(item);
 		save.disabled = false;
 	} catch (error) {
@@ -184,6 +218,7 @@ async function measure() {
 	} finally {
 		cancel();
 		clearInterval(timer);
+		clearInterval(clockTimer);
 		window.removeEventListener('pagehide', cancel);
 		if (recorder?.state === 'recording') recorder.stop();
 		stream?.getTracks().forEach(t => t.stop());
