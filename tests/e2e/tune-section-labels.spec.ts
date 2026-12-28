@@ -143,9 +143,9 @@ test('groups Black Orpheus ending fragments under the moved label without deleti
 	const bounds = (await ending.boundingBox())!;
 	await ending.click({ position: { x: bounds.width * .8, y: bounds.height * .8 } });
 	await expect(nav.getByRole('button', { name: 'C 6 bars' })).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('entry-rail').getByText(/Section C · Bar 4,/)).toBeVisible();
+	await expect(page.locator('.td-status').getByText(/Section C · Bar 4,/)).toBeVisible();
 	await page.getByRole('button', { name: 'Edit form' }).click();
-	const form = page.getByRole('dialog', { name: 'Form & sections.' });
+	const form = page.getByRole('dialog', { name: 'Form & sections' });
 	const c = form.getByRole('group', { name: 'C section', exact: true });
 	await expect(form.getByRole('group')).toHaveCount(3);
 	for (const title of ['Music', '1st ending', '2nd ending', 'Continuation']) {

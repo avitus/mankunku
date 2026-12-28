@@ -99,9 +99,7 @@ test('adds a section with a repeat and sees it in the preview', async ({ page })
 	await page.getByRole('button', { name: 'Done', exact: true }).click();
 
 	// Status tracks the section switch (Add navigates to the new section).
-	// Scoped to the rail: the status also renders in the (display:none)
-	// mobile dock, which Playwright's text engine would still match.
-	await expect(page.getByTestId('entry-rail').getByText(/Section B · Bar/)).toBeVisible();
+	await expect(page.locator('.td-status').getByText(/Section B · Bar/)).toBeVisible();
 
 	// The preview shows both editable part labels. Generous timeout: abcjs re-renders
 	// destructively on every state change, and WebKit under full-suite

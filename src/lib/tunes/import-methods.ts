@@ -2,23 +2,21 @@
 export const IMPORT_METHODS = {
 	ireal: {
 		name: 'iReal Pro',
-		input: 'Your link', accept: '', formats: 'One song or a whole playlist', title: 'Paste a song. Bring a playlist.',
-		detail: 'In iReal Pro, choose Share → Copy, then paste the link below.', primary: 'Read link',
+		accept: '', formats: 'One song or a whole playlist', title: 'Song or playlist link',
+		detail: 'In iReal Pro, choose Share → Copy, then paste the full link here.', primary: 'Read link',
 		imports: ['Chord changes', 'Sections & form'], missing: 'Add the melody later in the editor.',
-		note: 'iReal charts use concert pitch. Change this only for a chart authored at written pitch.',
-		guide: [['Copy the link.', 'Share a song or playlist from iReal Pro.'], ['Find your tunes.', 'Scan a compact list and choose what to keep.'], ['Make it yours.', 'Review the changes, then add the melody.']]
+		note: 'iReal charts use concert pitch. Change this only for a chart authored at written pitch.'
 	},
 	biab: {
 		name: 'Band-in-a-Box',
-		input: 'Your song file', accept: '.sgu,.mgu,.mg1,.mg2,.mg3,.mg4,.mg5,.mg6,.mg7,.mg8,.mg9,.xml,.musicxml,.txt',
-		formats: 'SGU / MGU · MusicXML · Text', title: 'Bring your song file.', detail: 'Drop a Band-in-a-Box song or a MusicXML export here.', primary: 'Read file',
-		imports: ['Chord changes', 'Sections & form'], missing: 'Melody and backing audio stay out of the import.',
-		note: 'BIAB songs store concert chords. Change this only if the file was authored at written pitch.',
-		guide: [['Choose your format.', 'MusicXML gives the most faithful chord read.'], ['Check the changes.', 'Import notes stay attached to your results.'], ['Build your chart.', 'Add melody and refine the tune in the editor.']]
+		accept: '.sgu,.mgu,.mg1,.mg2,.mg3,.mg4,.mg5,.mg6,.mg7,.mg8,.mg9,.xml,.musicxml,.txt',
+		formats: 'SGU / MGU · MusicXML · Text', title: 'Drop a Band-in-a-Box song or a MusicXML export here.', primary: 'Read file',
+		imports: ['Chord changes', 'Sections & form'], missing: 'Melody and backing audio stay out of the import. You can add a melody in the editor.',
+		note: 'BIAB songs store concert chords. Change this only if the file was authored at written pitch.'
 	},
 	musescore: {
 		name: 'MuseScore',
-		input: 'Your score', accept: '.mscz,.mscx', formats: 'MSCZ · MSCX', title: 'Bring the whole idea.',
+		accept: '.mscz,.mscx', formats: 'MSCZ · MSCX', title: 'Bring the whole idea.',
 		detail: 'Drop a MuseScore score here. We’ll bring its music into your book.', primary: 'Read score',
 		imports: ['Melody & rhythm', 'Chord changes', 'Sections & form'], missing: 'Review the extracted part before adding it to your book.',
 		note: 'Transposing parts convert automatically. A score that claims concert pitch defaults to your instrument — pick Concert if it really is a concert chart.',

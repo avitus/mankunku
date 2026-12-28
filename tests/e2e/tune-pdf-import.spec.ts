@@ -91,6 +91,10 @@ test('a part designation sets the source pitch and respects an explicit choice',
 test('a PDF chart lands in the editor for review and saves from there', async ({ page }) => {
 	await page.goto('/tunes/import/pdf');
 
+	await expect(page.locator('.pi-pdf-icon')).toBeVisible();
+	await expect(page.locator('.pi-how, .pi-footer, .pi-panel-heading, .pi-guidance')).toHaveCount(0);
+	await expect(page.locator('.pi-setup-hint')).toHaveText('Match the pitch and time signature printed on the chart. You can change the playing key later.');
+	await expect(page.locator('.pi-upload-footer')).toContainText('The editor flags uncertain bars for review.');
 	// The source-pitch selector defaults to the seeded tenor's family.
 	await expect(page.getByLabel('Chart written for')).toHaveValue('Bb');
 
@@ -98,7 +102,7 @@ test('a PDF chart lands in the editor for review and saves from there', async ({
 	await expect(fileInput).toBeEnabled(); // config probe resolved + hydrated
 	await fileInput.setInputFiles('tests/fixtures/leadsheets/fly-me-to-the-moon.pdf');
 	// Selecting a chart leaves time to check the printed pitch and meter.
-	await expect(page.getByText('Ready when you are.')).toBeVisible();
+	await expect(page.locator('.pi-file-row').getByText('fly-me-to-the-moon.pdf')).toBeVisible();
 	await expect(page).toHaveURL(/\/tunes\/import\/pdf$/);
 	await expect(page.getByTestId('import-progress')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Prepare draft', exact: true }).click();
@@ -162,6 +166,7 @@ test('a PDF chart lands in the editor for review and saves from there', async ({
 	await page.getByText('Original PDF', { exact: true }).click();
 	const original = page.getByRole('link', { name: 'Download original PDF' });
 	await expect(original).toBeVisible();
+	await expect(page.getByText('Compare the draft with the original before saving.')).toBeVisible();
 	const bytes = await original.evaluate(async link =>
 		[...new Uint8Array(await (await fetch((link as HTMLAnchorElement).href)).arrayBuffer())]
 	);
@@ -228,7 +233,7 @@ test('a line the AI cannot read is left blank instead of sinking the import', as
 
 	// The failed line is not silently blank: the review banner names its bars
 	// up front, and the detail says why they are empty.
-	const banner = page.getByText(/Review bars .* — the import wasn't certain there/);
+	const banner = page.getByText(/^Review bars \d+(?:, \d+)+\.$/);
 	await expect(banner).toBeVisible();
 	await openImportReview(page);
 	await expect(page.getByText(/could not be transcribed/i).first()).toBeVisible();
@@ -272,6 +277,7 @@ test('the import reports which line it is on, and can be cancelled', async ({ pa
 	// only moved when a whole batch of three finished.
 	const panel = page.getByTestId('import-progress');
 	await expect(panel).toBeVisible();
+	await expect(page.getByText('Dense charts can take a few minutes.', { exact: true })).toBeVisible();
 	await expect(
 		panel.getByText(/(?:Transcribing|Reading key and clef for) \d+ of \d+ lines/)
 	).toBeVisible({ timeout: 60_000 });
@@ -342,7 +348,7 @@ test('staged PDFs can be removed and reselected; invalid files do not start reco
 	await expect(page.getByRole('button', { name: 'Choose a PDF' })).toBeVisible();
 	await input.setInputFiles('tests/fixtures/leadsheets/fly-me-to-the-moon.pdf');
 	await expect(prepare).toBeEnabled();
-	await expect(page.getByText('Ready when you are.')).toBeVisible();
+	await expect(page.locator('.pi-file-row').getByText('fly-me-to-the-moon.pdf')).toBeVisible();
 });
 
 test('dropping a chart stages it without bypassing preparation', async ({ page }) => {

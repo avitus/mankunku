@@ -12,7 +12,7 @@ export const tuneEditorTour: DriveStep[] = [
 		popover: {
 			title: 'Editing a chart',
 			description:
-				"This editor works like MuseScore: the chart is the thing you edit. Click a note to select it, then the keys act on that note — A–G change its pitch, 1–5 its length, 0 turns it into a rest. The selection moves on, so you can retype a whole misread line without touching its rhythm.",
+				"Click a note to select it, then the keys act on that note — A–G change its pitch, 1–5 its length, 0 turns it into a rest. The selection moves on, so you can retype a whole misread line without touching its rhythm.",
 			align: 'center'
 		}
 	},

@@ -828,11 +828,16 @@ current audition; the details link preserves access to the existing lick route.
 ### Community Tunes
 
 `/tunes/community` extends the My Tunes Studio Library shell with a compact,
-paginated index and one stable changes preview. Reuse `StudioPage`, `StudioPanel`,
+paginated index and one stable changes preview. Use `StudioPage`, a labelled section,
 the shared surface tokens and the native `ChordSymbolText` formatter. Complex
 alterations use its stacked chart variant. The preview shows at most eight bars
 in notation order, respects the declared meter and split-bar changes, and uses
 written pitch. Full melody engraving remains in the existing tune detail page.
+
+Open the collection with search and filters or the sign-in action. Keep the
+result count on mobile. On failure, show one alert with Try again. Place
+the favorite control beside the selected title. The book action reflects
+membership. Keep the return link in the footer.
 
 Harmony role tints follow the same restrained tonic, subdominant and dominant
 colors as Tune Detail. Selection uses a brass edge; favorites and book membership
@@ -846,7 +851,13 @@ Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) share the Lick
 Editor Studio Desk shell, inset score and grouped transport/accompaniment.
 Tune setup sits above the score (MagicPath component `475448551728615424`,
 revision `488371002645024768`). Tune Editor uses component
-`459518430719139840`, revision `485872979637583872`.
+`459518430719139840`, revision `488375378348490752`.
+
+Tune editor shows a single entry instruction above the score. For unsupported
+meters, replace it with the 4/4 requirement and the available chord and section
+actions. Show section, bar and beat once below the score. Reserve Note entry
+for the controls, active Insert badge, selection help and errors. Use the
+visible title to name each dialog.
 
 Show the title and a known composer on the tune desk. Keep contributor
 credit in the library. In Tune settings, keep the written key and instrument.
@@ -1025,16 +1036,29 @@ selection, difficulty or accuracy colors.
 
 | Pattern | Reference | Status |
 | --- | --- | --- |
-| Community Tunes | Component `459518619592830976` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
+| Community Tunes | `459518619592830976` / `488375385088737280` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
 | Community Listening Desk | Component `461167035594973184` | Native Svelte; compact index, stable full score, no white cards, expansion, key or length labels/filters |
 | Lick Editor | `459517965835059200` / `488358985112625152` | Native Svelte; shared score/input/inspector hierarchy |
-| Tune Detail + Editor | `459518519676121088` / `488369885978701824` | Native Svelte; extends Lick Editor with tune operations |
+| Tune Editor | `459518430719139840` / `488375378348490752` | Score with a single position readout and responsive note entry controls |
+| Tune Detail | `459518519676121088` / `488369885978701824` | Native Svelte; extends Lick Editor with tune operations |
 | Add Licks | `459517917629935616` / `460936884772802560` | Native Svelte; Editor first, Record Experimental |
 | Add Tunes | `461306005251313664` / `488369879456563200` | Editor and MuseScore with aligned actions and visible file types, then three compact alternatives. End after the fifth choice. |
-| App imports | iReal `461305194613989376`, BIAB `461305580301221888`, MuseScore `461305586596864000` | Native Svelte; shared import workspace and source inspector, explicit read, compact results |
-| PDF Import | `459518569684811776` / `461190228670046208` | Native Svelte; explicit preparation, chart inspector, real cancellable recognition and editor review |
+| iReal Pro | `461303166743515136` / `488375473798254592` | Label the link field and show Share → Copy once. |
+| Band-in-a-Box | `461303172141572096` / `488375481528360960` | Show the drop target, supported files and format help. |
+| MuseScore | `461303177715806208` / `488375488759345152` | Keep the score guide and part details with the shared import controls. |
+| PDF Import | `459518569684811776` / `488375397092823040` | Native Svelte; explicit preparation, chart inspector, real cancellable recognition and editor review |
 
-PDF Import reuses the editing workspace language: file input/source preview,
+Keep the progress steps at the top. Put source pitch directly under Setup.
+Show the filename and replacement control for a staged file. Use one live
+reading status and keep Cancel available. Lead results with the tune count
+and filename when available, or one file or link error with import notes
+and Start over. Keep actions alongside each tune.
+
+The PDF drop target uses a document icon with a PDF mark and a 10 MB limit.
+Keep the save safeguard and uncertain-bar guidance beside Prepare draft.
+Show the comparison reminder once when the original is available for review.
+
+PDF Import uses a file picker and drop target,
 source-pitch and meter setup, optional OMR disclosure, cancellable recognition,
 then source-aware review in the editor. Distinguish empty, selected, loading,
 cancelled, error and review states. Uncertain notes remain visibly uncertain;

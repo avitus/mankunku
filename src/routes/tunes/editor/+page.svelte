@@ -496,13 +496,13 @@
 		{/snippet}
 		<div class="le-layout"><div class="le-workspace">
 			<section class="le-panel le-chart" aria-label="Tune chart">
-				<header class="td-chart-heading"><div><p class="studio-label">Your chart <span class="le-badge">{tuneEntry.writtenKey} · {tuneEntry.timeSignature.join('/')} · {tuneEntry.style || 'No style'}</span></p><input class="le-title" bind:value={tuneEntry.title} placeholder="Untitled tune" aria-label="Tune title" /><input class="td-composer" bind:value={tuneEntry.composer} placeholder="Composer" aria-label="Composer" /></div><div class="le-history"><button aria-label="Undo" title="Undo (Ctrl/⌘Z)" disabled={!canUndo} onclick={() => restoreHistory('undo')}><EditorIcon name="undo" /></button><button aria-label="Redo" title="Redo (Ctrl/⌘Shift Z)" disabled={!canRedo} onclick={() => restoreHistory('redo')}><EditorIcon name="redo" /></button></div></header>
+				<header class="td-chart-heading"><div><p class="studio-label"><span class="le-badge">{tuneEntry.writtenKey} · {tuneEntry.timeSignature.join('/')} · {tuneEntry.style || 'No style'}</span></p><input class="le-title" bind:value={tuneEntry.title} placeholder="Untitled tune" aria-label="Tune title" /><input class="td-composer" bind:value={tuneEntry.composer} placeholder="Composer" aria-label="Composer" /></div><div class="le-history"><button aria-label="Undo" title="Undo (Ctrl/⌘Z)" disabled={!canUndo} onclick={() => restoreHistory('undo')}><EditorIcon name="undo" /></button><button aria-label="Redo" title="Redo (Ctrl/⌘Shift Z)" disabled={!canRedo} onclick={() => restoreHistory('redo')}><EditorIcon name="redo" /></button></div></header>
 				<nav class="te-sections" aria-label="Sections"><span class="studio-label">Form</span>{#each formGroups as group}<button class:current={group === currentGroup} aria-pressed={group === currentGroup} onclick={() => jumpToSection(group.sectionIdx)}><strong>{group.label}</strong><span>{group.bars} bars</span></button>{/each}<button onclick={() => { const existing = sectionLabels(draft).find(m => m.bar === labelDestination); void labelDialog.open(existing?.sectionIdx ?? null, labelDestination); }}>Add section label</button><button class="te-form-button" onclick={() => formDialog?.showModal()}>Edit form ↗</button></nav>
                 <div class="te-listen"><TuneTransport bind:this={transport} tune={draft} compact /></div>
-                <div class="td-score-top"><span>Click a note to edit · click a bar to write</span><label>Show key centers <RockerSwitch compact label="Show key centers" checked={showKeyCenters} onChange={on => showKeyCenters = saveTuneDisplay('key-centers', on)} /></label></div>
+                <div class="td-score-top"><span>{melodyEditingSupported() ? 'Select a note to edit it or a bar to enter notes.' : 'Melody entry requires 4/4. You can still edit chords and sections.'}</span><label>Show key centers <RockerSwitch compact label="Show key centers" checked={showKeyCenters} onChange={on => showKeyCenters = saveTuneDisplay('key-centers', on)} /></label></div>
 				{#if showKeyCenters}<KeyCenterLegend display={keyCenters} />{/if}
 				<div class="td-score-well" bind:this={scoreRoot} data-tour="tune-chart"><NotationDisplay {sectionEditor} tuneOptions={{ omitMasthead: true, barsPerLine: 4 }} bind:this={notationRef} tune={draft} instrument={previewInstrument} selectedIndex={previewSelectedIndex} selectedEndIndex={previewSelectedEndIndex} onSelect={handlePreviewSelect} onBarClick={selectChartBar} onGapClick={gap => tuneSelectGap(gap.sectionIdx, gap.offset, gap.duration)} {chordEditor} rangeMarkers={[...harmonyMarkers, ...reviewMarkers]} frameless /></div>
-				<div class="td-status"><span><i aria-hidden="true"></i>{selectedRange ? `${selectedRange.end - selectedRange.start + 1} selected` : (selectedName ?? 'Ready to write')} · {@render entryStatus()}</span><button onclick={() => { selectNote(null); clearEntryCursor(); }}>Clear selection</button></div>
+				<div class="td-status"><span><i aria-hidden="true"></i>{#if selectedRange}{selectedRange.end - selectedRange.start + 1} selected · {:else if selectedName}{selectedName} · {/if}{@render entryStatus()}</span><button onclick={() => { selectNote(null); clearEntryCursor(); }}>Clear selection</button></div>
 			</section>
 			<div class="td-review">			{#if tuneEntry.importReview?.warnings.length}
 				<!-- Import review: the bars the pipeline knows are uncertain -->
@@ -511,7 +511,7 @@
 						<p class="font-medium text-[var(--color-brass)]">
 							Review {tuneEntry.importReview.suspectBars.length > 0
 								? `bar${tuneEntry.importReview.suspectBars.length === 1 ? '' : 's'} ${tuneEntry.importReview.suspectBars.join(', ')}`
-								: 'the flagged items'} — the import wasn't certain there.
+								: 'import notes'}.
 						</p>
 						<button
 							type="button"
@@ -540,6 +540,7 @@
 			{/if}
 
 			{#if tuneEntry.importReview?.sourceBarImages?.length}
+				<p class="te-review-note">Compare the draft with the original before saving.</p>
 				<PdfSourceReview
 					images={tuneEntry.importReview.sourceBarImages}
 					suspectBars={tuneEntry.importReview.suspectBars}
@@ -552,6 +553,7 @@
 				{@const owner = page.data.user?.id}
 				{#key `${owner ?? ''}/${id}`}
 					<SavedPdfSource
+						showReviewNote={!tuneEntry.importReview?.sourceBarImages?.length}
 						title={tuneEntry.title}
 						read={() => getTunePdf(id, tuneEntry.editingPdfUrl ? supabase ?? undefined : undefined, owner)}
 					/>
@@ -559,30 +561,36 @@
 			{/if}
 </div>
 		</div><section class="te-entry-rail" aria-label="Note entry" data-testid="entry-rail" data-tour="tune-entry-rail">
-            <header class="te-rail-heading"><div><p class="studio-label">Write the melody{#if stepEntry.insertMode} <span class="le-badge" data-testid="insert-badge" title="Insert mode (I): new notes push the music along">Insert</span>{/if}</p><h2>Note entry<span>.</span></h2></div><button class="te-mobile-toggle" aria-controls="tune-note-controls" aria-label={mobileEntryOpen ? 'Close note entry' : 'Open note entry'} aria-expanded={mobileEntryOpen} onclick={() => mobileEntryOpen = !mobileEntryOpen}>{mobileEntryOpen ? 'Close ⌄' : 'Open ⌃'}</button></header>
+            <header class="te-rail-heading"><div>{#if stepEntry.insertMode && melodyEditingSupported()}<span class="le-badge" data-testid="insert-badge" title="Insert mode (I): new notes push the music along">Insert</span>{/if}<h2>Note entry</h2></div><button class="te-mobile-toggle" aria-controls="tune-note-controls" aria-label={mobileEntryOpen ? 'Close note entry' : 'Open note entry'} aria-expanded={mobileEntryOpen} onclick={() => mobileEntryOpen = !mobileEntryOpen}>{mobileEntryOpen ? 'Close ⌄' : 'Open ⌃'}</button></header>
             <div id="tune-note-controls" class="te-rail-body" class:mobile-open={mobileEntryOpen}>
-                <div class="te-cursor"><span class="te-cursor-dot"></span><strong>{@render entryStatus()}</strong><small>{selectedName ? `${selectedName} selected` : 'Click a bar to place the next note'}</small></div>
                 {#if melodyEditingSupported()}
                     <div class="te-input-group"><p class="te-label">Duration <small>1–5</small></p><DurationSelector /></div>
                     <div class="te-input-group"><p class="te-label">Pitch <small>A–G · 0 for rest</small></p><PitchEntryPanel onAddNote={handlePanelAddNote} onAddRest={handlePanelAddRest} onTie={tuneEnterTiedNote} onDelete={handlePanelDelete} onRemoveTime={handlePanelRemoveTime} /></div>
                     <div class="te-input-group"><p class="te-label">Bar <small>{cursorPos ? currentSectionBar : ''}</small></p><div class="te-chord-action te-bar-ops"><button disabled={!cursorPos} onclick={() => { if (cursorPos) insertBar(cursorPos.sectionIdx, cursorPos.barInSection); }} title="Insert an empty bar before this one; the rest of the section moves a bar later">Insert bar</button><button disabled={!cursorPos || (tuneEntry.sections[tuneEntry.currentSection]?.bars ?? 1) <= 1} onclick={() => { if (cursorPos) deleteBar(cursorPos.sectionIdx, cursorPos.barInSection); }} title="Delete this bar with its notes and chords; the rest of the section moves a bar earlier">Delete bar</button></div></div>
-                {:else}<p class="te-hint">This chart is in {tuneEntry.timeSignature.join('/')} — melody entry supports 4/4 only. Tap a chord slot to edit chords; use Edit form for sections.</p>{/if}
+                {/if}
                 <div class="te-chord-action"><button disabled={!melodyEditingSupported()} onclick={openChordEditorAtCursor}>Edit chord at cursor <kbd>K</kbd></button></div>
-                <div class="te-rail-footer"><p>Click a note, then use ↑ ↓ to change its pitch.</p><button onclick={() => shortcutsDialog?.showModal()}>Keyboard shortcuts ↗</button></div>
-                <div class="le-status" role="status" aria-live="polite" data-testid="entry-hint">{entryHint || (selectedNote && stepEntry.selectionMode === 'edit' ? 'Editing this note: A–G re-pitches it, 1–5 resize it, 0 rests it, Delete turns it into a rest; Ctrl/⌘ ⌫ removes its time.' : selectedNote ? 'Backspace removes what you just entered. Click a note to edit it in place, or a bar to place the next one.' : 'Click a note to edit it in place, or a bar to place the next one.')}</div>
+                <div class="te-rail-footer"><button onclick={() => shortcutsDialog?.showModal()}>Keyboard shortcuts ↗</button></div>
+                {#if entryHint || melodyEditingSupported()}
+                    <div class="le-status" role="status" data-testid="entry-hint">
+                        {#if entryHint}{entryHint}
+                        {:else if selectedNote && stepEntry.selectionMode === 'edit'}
+                            A–G change pitch, 1–5 change duration and 0 makes a rest. Delete replaces the note with a rest. Ctrl/⌘ ⌫ removes its time.
+                        {:else if selectedNote}Backspace removes what you just entered.{/if}
+                    </div>
+                {/if}
             </div>
         </section></div>
-		<footer class="le-footer"><span>MANKUNKU <i>/</i> YOUR REPERTOIRE, IN YOUR HANDS.</span><a href="/tunes">Back to your tunes ↗</a></footer>
+		<footer class="le-footer"><a href="/tunes">Back to your tunes ↗</a></footer>
 	</StudioPage>
     <SectionLabelDialog bind:this={labelDialog} />
-    <dialog bind:this={settingsDialog} class="le-dialog te-settings-dialog" aria-labelledby="settings-heading"><header><div><p class="studio-label">Tune settings</p><h2 id="settings-heading">The musical context.</h2></div><button aria-label="Close tune settings" onclick={() => settingsDialog?.close()}>×</button></header><div class="le-inspector"><section class="td-editor-setup">
+    <dialog bind:this={settingsDialog} class="le-dialog te-settings-dialog" aria-labelledby="settings-heading"><header><h2 id="settings-heading">Tune settings</h2><button aria-label="Close tune settings" onclick={() => settingsDialog?.close()}>×</button></header><div class="le-inspector"><section class="td-editor-setup">
         <label for="editor-tune-key">Key</label><select id="editor-tune-key" value={tuneEntry.writtenKey} onchange={handleKeyChange}>{#each PITCH_CLASSES as pc (pc)}<option value={pc}>{pc}</option>{/each}</select>
         {#if draft.sections.some(s => s.notes.length > 0)}<label class="td-move-notes"><input type="checkbox" bind:checked={moveNotes} />Move notes with key</label>{/if}
         <div class="td-source-pitch"><SourceTranspositionSelect value={tuneEntry.sourceTransposition} onchange={setSourceTransposition} /></div>
         <label for="editor-tune-style">Chart marking</label><input id="editor-tune-style" bind:value={tuneEntry.style} placeholder="e.g. Medium Swing" />
         <label for="editor-backing-style">Backing style</label><select id="editor-backing-style" bind:value={tuneEntry.backingStyle}><option value={null}>From chart marking ({BACKING_STYLE_NAMES[tuneBackingStyle({ style: tuneEntry.style })]})</option>{#each BACKING_STYLE_IDS as style}<option value={style}>{BACKING_STYLE_NAMES[style]}</option>{/each}</select>
     </section></div><div class="le-dialog-actions"><button class="le-button le-save" onclick={() => settingsDialog?.close()}>Done</button></div></dialog>
-    <dialog bind:this={formDialog} class="le-dialog te-form-dialog" aria-labelledby="form-heading"><header><div><p class="studio-label">Tune structure</p><h2 id="form-heading">Form & sections.</h2></div><button aria-label="Close form" onclick={() => formDialog?.close()}>×</button></header><div class="te-form-content"><SectionConfigPanel /></div><div class="le-dialog-actions"><button class="le-button le-save" onclick={() => formDialog?.close()}>Done</button></div></dialog>
+    <dialog bind:this={formDialog} class="le-dialog te-form-dialog" aria-labelledby="form-heading"><header><h2 id="form-heading">Form & sections</h2><button aria-label="Close form" onclick={() => formDialog?.close()}>×</button></header><div class="te-form-content"><SectionConfigPanel /></div><div class="le-dialog-actions"><button class="le-button le-save" onclick={() => formDialog?.close()}>Done</button></div></dialog>
 
-	<dialog bind:this={shortcutsDialog} class="le-dialog" aria-labelledby="tune-shortcuts-title"><header><h2 id="tune-shortcuts-title">Keep your hands on the keys.</h2><button aria-label="Close shortcuts" onclick={() => shortcutsDialog?.close()}><EditorIcon name="close" /></button></header><p>Shortcuts work when you’re outside a text field.</p><dl class="le-shortcuts">{#each [['A–G / 0', 'Enter a note / rest — or replace the selected one in place'], ['1–5', 'Note duration — or resize the selected note'], ['T / .', 'Triplet / dotted (resizes a selected note)'], ['[ / ]', 'Flat / sharp'], ['= / −', 'Entry octave'], ['← / →', 'Select previous / next note'], ['↑ / ↓', 'Move pitch by a semitone'], ['Shift + ↑ / ↓', 'Move pitch by an octave'], ['Alt + ↑ / ↓', 'Move pitch by a step of the key'], ['Ctrl/⌘ + ← / →', 'Select the previous / next bar'], ['Home / End', 'First / last note of the section'], ['Shift + ← / → · Shift + click', 'Extend the selection to a range (within the page)'], ['Ctrl/⌘ C / V', 'Copy / paste the selection (pasting overwrites from the selected note)'], ['R', 'Repeat the selection right after itself'], ['\\', 'Flip enharmonic spelling'], ['+', 'Tie into a duplicate of the last note — or tie the selected note to the next'], ['K', 'Edit chord at cursor'], ['I', 'Insert mode: new notes push the music along instead of replacing'], ['N', 'Next flagged bar after a PDF import'], ['Esc', 'Stop editing, back to the bar cursor'], ['⌫ / Delete', 'Delete: a note becomes a rest; a rest or the last note gives up its time'], ['Ctrl/⌘ ⌫', 'Remove the selected note or rest and its time'], ['Space', 'Play / stop'], ['Ctrl/⌘Z', 'Undo'], ['Ctrl/⌘Shift Z', 'Redo']] as [key, description]}<div><dt>{description}</dt><dd><kbd>{key}</kbd></dd></div>{/each}</dl></dialog>
+	<dialog bind:this={shortcutsDialog} class="le-dialog" aria-labelledby="tune-shortcuts-title"><header><h2 id="tune-shortcuts-title">Keyboard shortcuts</h2><button aria-label="Close shortcuts" onclick={() => shortcutsDialog?.close()}><EditorIcon name="close" /></button></header><p>Shortcuts work when you’re outside a text field.</p><dl class="le-shortcuts">{#each [['A–G / 0', 'Enter a note / rest — or replace the selected one in place'], ['1–5', 'Note duration — or resize the selected note'], ['T / .', 'Triplet / dotted (resizes a selected note)'], ['[ / ]', 'Flat / sharp'], ['= / −', 'Entry octave'], ['← / →', 'Select previous / next note'], ['↑ / ↓', 'Move pitch by a semitone'], ['Shift + ↑ / ↓', 'Move pitch by an octave'], ['Alt + ↑ / ↓', 'Move pitch by a step of the key'], ['Ctrl/⌘ + ← / →', 'Select the previous / next bar'], ['Home / End', 'First / last note of the section'], ['Shift + ← / → · Shift + click', 'Extend the selection to a range (within the page)'], ['Ctrl/⌘ C / V', 'Copy / paste the selection (pasting overwrites from the selected note)'], ['R', 'Repeat the selection right after itself'], ['\\', 'Flip enharmonic spelling'], ['+', 'Tie into a duplicate of the last note — or tie the selected note to the next'], ['K', 'Edit chord at cursor'], ['I', 'Insert mode: new notes push the music along instead of replacing'], ['N', 'Next flagged bar after a PDF import'], ['Esc', 'Stop editing, back to the bar cursor'], ['⌫ / Delete', 'Delete: a note becomes a rest; a rest or the last note gives up its time'], ['Ctrl/⌘ ⌫', 'Remove the selected note or rest and its time'], ['Space', 'Play / stop'], ['Ctrl/⌘Z', 'Undo'], ['Ctrl/⌘Shift Z', 'Redo']] as [key, description]}<div><dt>{description}</dt><dd><kbd>{key}</kbd></dd></div>{/each}</dl></dialog>
 </div>

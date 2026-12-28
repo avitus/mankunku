@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 
-	let { title, read }: { title: string; read: () => Promise<Blob | null> } = $props();
+	let { title, read, showReviewNote = false }: { title: string; showReviewNote?: boolean; read: () => Promise<Blob | null> } = $props();
 	let url = $state('');
 	let loading = $state(false);
 	let active = true;
@@ -30,6 +30,7 @@
 	<summary class="cursor-pointer text-[var(--color-text-secondary)]">Original PDF</summary>
 	<div class="mt-2" aria-live="polite">
 		{#if url}
+			{#if showReviewNote}<p>Compare the draft with the original before saving.</p>{/if}
 			<a class="underline" href={url} download={`${title || 'Tune'}.pdf`}>Download original PDF</a>
 		{:else if loading}
 			Loading original PDF…

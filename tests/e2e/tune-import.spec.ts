@@ -30,7 +30,7 @@ test('the add-tunes chooser links all five methods', async ({ page }) => {
 test('iReal link imports straight into the book', async ({ page }) => {
 	await page.goto('/tunes/import/ireal');
 
-	await page.getByRole('textbox', { name: 'iReal Pro share link' }).fill(IREAL_URL);
+	await page.getByRole('textbox', { name: 'Song or playlist link' }).fill(IREAL_URL);
 	await page.getByRole('button', { name: 'Read link' }).click();
 
 	await expect(page.getByText('Imported Blues')).toBeVisible();
@@ -46,7 +46,7 @@ test('iReal link imports straight into the book', async ({ page }) => {
 test('iReal review flow opens the imported form in the editor', async ({ page }) => {
 	await page.goto('/tunes/import/ireal');
 
-	await page.getByRole('textbox', { name: 'iReal Pro share link' }).fill(IREAL_URL);
+	await page.getByRole('textbox', { name: 'Song or playlist link' }).fill(IREAL_URL);
 	await page.getByRole('button', { name: 'Read link' }).click();
 	await page.getByRole('button', { name: 'Review & edit' }).click();
 
@@ -67,7 +67,7 @@ test('iReal review flow opens the imported form in the editor', async ({ page })
 test('the source selector re-interprets a chart as a written-pitch part', async ({ page }) => {
 	await page.goto('/tunes/import/ireal');
 
-	await page.getByRole('textbox', { name: 'iReal Pro share link' }).fill(IREAL_URL);
+	await page.getByRole('textbox', { name: 'Song or playlist link' }).fill(IREAL_URL);
 	await page.getByRole('button', { name: 'Read link' }).click();
 	await expect(page.getByText('Imported Blues')).toBeVisible();
 

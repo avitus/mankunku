@@ -35,7 +35,7 @@
 
 <section class="ct-preview" aria-label="Selected tune preview">
 	<div class="ct-preview-top">
-		<p class="studio-label">On the desk</p>
+		<h3>{item.sheet.title}</h3>
 		<button
 			class="ct-favorite"
 			class:active={item.isFavoritedByMe}
@@ -52,7 +52,6 @@
 			{item.favoriteCount}
 		</button>
 	</div>
-	<h3>{item.sheet.title}</h3>
 	<p class="ct-byline">
 		{#if item.sheet.composer}{item.sheet.composer}<span class="ct-separator" aria-hidden="true"
 				>·</span
@@ -113,14 +112,6 @@
 		<a class="studio-text-action" href="/tunes/{item.sheet.id}">View full chart ↗</a>
 	</div>
 	<footer class="ct-preview-footer">
-		<div>
-			<h4>{item.isAdoptedByMe ? 'A tune in your book.' : 'A new tune for your book.'}</h4>
-			<p>
-				{item.isAdoptedByMe
-					? 'Ready for your next session.'
-					: 'Keep the chart, then practice it in any key.'}
-			</p>
-		</div>
 		{#if item.isAdoptedByMe}
 			<div class="ct-book-actions">
 				<a class="studio-action" href="/tunes/{item.sheet.id}">✓ In my book</a><button
@@ -134,7 +125,7 @@
 				class="studio-action"
 				aria-label="Add {item.sheet.title} to my book"
 				disabled={busy}
-				onclick={onadopt}>{pending === 'adopt' ? 'Adding…' : '+ Add to my book'}</button
+				onclick={onadopt}>{pending === 'adopt' ? 'Adding…' : 'Add to my book'}</button
 			>
 		{/if}
 	</footer>

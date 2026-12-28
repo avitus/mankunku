@@ -181,7 +181,7 @@ test('a rest the import never stored can be clicked, split into two quarters and
 	await page.getByRole('button', { name: 'Quarter Note', exact: true }).click();
 	await expect(rests).toHaveCount(before + 1);
 	await rests.nth(1).locator('path').click();
-	await expect(page.getByTestId('entry-rail').getByText(/Section A · Bar 1, Beat 4/)).toBeVisible();
+	await expect(page.locator('.td-status').getByText(/Section A · Bar 1, Beat 4/)).toBeVisible();
 	await page.getByRole('button', { name: 'G', exact: true }).click();
 	await expect(page.locator(`${chart} .abcjs-note`)).toHaveCount(3);
 	await page.getByRole('button', { name: 'Update tune' }).click();
