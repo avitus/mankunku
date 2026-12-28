@@ -281,7 +281,7 @@ test.describe('lick-practice session flow', () => {
 		await expect(playTab).toHaveAttribute('data-pass', '1', { timeout: 90_000 });
 		await expect(playTab).toHaveAttribute('data-pass', '2', { timeout: 30_000 });
 		await expect(playTab).toHaveAttribute('data-pass', '3', { timeout: 30_000 });
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({
 			timeout: 60_000
 		});
 

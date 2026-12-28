@@ -5,7 +5,7 @@ import { scoreToGrade } from '$lib/scoring/grades';
 import type { Score } from '$lib/types/scoring';
 
 const base = {
-	writtenKey: 'D', scaleName: 'Major pentatonic', scaleNoteCount: 5,
+	writtenKey: 'D', scaleName: 'Major pentatonic',
 	elapsedMs: 84_000, practising: false, phase: 'paused' as const,
 	disabled: false, onToggle: (): void => {}, score: null,
 	quote: '“What we play is life.” — Louis Armstrong'
@@ -20,6 +20,20 @@ function score(overall: number): Score {
 }
 
 describe('Ear Training console', () => {
+	it('labels the scale without suggesting a phrase length or step number', () => {
+		const { body } = render(EarTrainingConsole, { props: base });
+		expect(body).toContain('>Scale</span>');
+		expect(body).toContain('Major pentatonic');
+		expect(body).not.toMatch(/Your tonality|\d+ notes|studio-panel-number/);
+	});
+
+	it('shows loading once and keeps the disabled action accessible', () => {
+		const { body } = render(EarTrainingConsole, { props: { ...base, phase: 'loading', disabled: true, quote: '' } });
+		expect(body.match(/Loading/g)).toHaveLength(1);
+		expect(body).toMatch(/data-phase="loading"[^>]*>.*?Loading/);
+		expect(body).toMatch(/<button[^>]*disabled[^>]*aria-label="Start practice"/);
+	});
+
 	it('celebrates the scale that advanced even after the next phrase starts', () => {
 		const { body } = render(EarTrainingConsole, { props: {
 			...base, practising: true, phase: 'listen',
@@ -80,9 +94,9 @@ describe('Ear Training console', () => {
 		expect(body).toContain('aria-label="Start practice"');
 	});
 
-	it('keeps an unattributed liner note intact', () => {
+	it('omits an unattributed caption from the pause area', () => {
 		const { body } = render(EarTrainingConsole, {props: {...base, quote: 'Right in the pocket.'}});
-		expect(body).toContain('Right in the pocket.');
+		expect(body).not.toContain('Right in the pocket.');
 		expect(body).not.toContain('<figcaption');
 	});
 

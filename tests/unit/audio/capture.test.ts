@@ -59,6 +59,16 @@ beforeEach(async () => {
 
 // ─── Tests ────────────────────────────────────────────────────
 
+it('asks for microphone permission and releases the stream without starting playback', async () => {
+	const { initAudio } = await import('$lib/audio/audio-context');
+	const stream = createMockStream();
+	vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(stream as unknown as MediaStream);
+	vi.mocked(initAudio).mockClear();
+	await captureModule.requestMicPermission();
+	expect(initAudio).not.toHaveBeenCalled();
+	expect(stream._track.stop).toHaveBeenCalledOnce();
+});
+
 describe('checkMicPermission', () => {
 	it('returns "unavailable" when getUserMedia is missing', async () => {
 		vi.stubGlobal('navigator', { mediaDevices: undefined });
@@ -144,6 +154,32 @@ describe('openMicrophone', () => {
 });
 
 describe('caller-owned microphones', () => {
+	it('stops a timed-out Safari track before attachment even if the speed monitor is unavailable', async () => {
+		Object.assign(navigator, {
+			platform: 'MacIntel', maxTouchPoints: 0,
+			userAgent: 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15'
+		});
+		const stream = createMockStream();
+		Object.assign(stream._track, { readyState: 'live' });
+		Object.assign(stream, { getAudioTracks: stream.getTracks });
+		vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(stream as unknown as MediaStream);
+		Object.assign(mockAudioCtx, { state: 'running' }); // currentTime remains frozen.
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.useFakeTimers();
+		try {
+			const opening = captureModule.openMicrophone(undefined, true);
+			const failed = expect(opening).rejects.toThrow(/timing didn’t settle/);
+			await vi.advanceTimersByTimeAsync(10000);
+			await failed;
+			expect(warn).toHaveBeenCalledWith('Microphone speed check unavailable', expect.anything());
+			expect(stream._track.stop).toHaveBeenCalledOnce();
+			expect(mockAudioCtx.createMediaStreamSource).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+			warn.mockRestore();
+		}
+	});
+
 	it('stops the late permission grant after its owner cancels', async () => {
 		const controller = new AbortController();
 		const pending = Promise.withResolvers<MediaStream>();

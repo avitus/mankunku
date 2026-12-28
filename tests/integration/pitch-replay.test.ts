@@ -6985,3 +6985,55 @@ describe('pitch replay regression: Blues Walk Down — a ghosted C and its accen
 		expect(score.overall).toBeGreaterThan(0.9);
 	});
 });
+
+/**
+ * Written tenor D E F# A over D F# A C. The E is a deliberate eighth on
+ * the swung offbeat, followed by two substitutions on beats 3 and 4.
+ * The late D was the sole pitch anchor. Taking its delay for the whole
+ * bar shifted the last two notes back a slot and left the E unpaired.
+ */
+describe('pitch replay regression: Maj7 Arpeggio — late entry, then three substitutions (2026-12-28)', () => {
+	const fixture = 'recordings/2026-12-28-maj7-arpeggio-dotted-quarter-eig';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	/** Check every expected slot and return the chosen result for the replay assertions. */
+	function checkPairing(detected: DetectedNote[]): ReturnType<typeof runScorePipeline>['chosen'] {
+		const score = runScorePipeline({
+			detected, phrase, tempo, swing, transportSeconds, bleedFilterEnabled: false
+		}).chosen;
+		const rows = score.noteResults.filter(row => !row.extra);
+		expect(rows.map(row => row.detected?.midi)).toEqual([48, 50, 52, 55]);
+		expect(rows.map(row => row.pitchScore)).toEqual([1, 0, 0, 0]);
+		expect(score.notesHit).toBe(1);
+		expect(score.extrasCharged).toBe(0);
+		expect(score.pitchAccuracy).toBe(0.25);
+		expect(score.rhythmAccuracy).toBeGreaterThan(0.85);
+		return score;
+	}
+
+	it('reconstructs the saved take from the exported frames', () => {
+		const { readings, weakReadings, rawWorkletOnsets } = json.detection;
+		const { detected } = segmentPerformance({
+			readings, weakReadings, workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets, duration: json.audio.duration, instrument: INSTRUMENTS['tenor-sax']
+		});
+		const saved = json.scoring.savedScore;
+		expect(saved.notesHit).toBe(3);
+		expect(saved.overall).toBeCloseTo(0.702513, 6);
+		expect(detected.map(n => n.midi)).toEqual([48, 50, 45, 52, 55]);
+		expect(detected[1].onsetTime).toBeCloseTo(1.2, 4);
+		expect(detected[2].duration).toBeCloseTo(0.067, 3);
+		expect(checkPairing(json.scoring.savedDetectedNotes).overall).toBeCloseTo(0.509431, 6);
+		expect(checkPairing(detected).overall).toBeCloseTo(0.509431, 6);
+	});
+
+	it.each([false, true])('keeps the E in the second slot on the WAV (live=%s)', async (live) => {
+		const { trimmed, detected } = await replayEarTrainingTake(`${fixture}.wav`, transportSeconds, tempo, {
+			live, bleedOnsets: backingBleedOnsets, notches: true, lockBands: harmonicLockBandsFor(INSTRUMENTS['tenor-sax'])
+		});
+		expect(detected.map(n => n.midi)).toEqual([48, 50, 45, 52, 55]);
+		if (!live) expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
+		checkPairing(detected);
+	});
+});

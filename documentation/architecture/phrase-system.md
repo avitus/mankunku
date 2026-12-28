@@ -94,6 +94,8 @@ The pairing rules are what keep the results musical:
 - **Scale families must be compatible.** A pentatonic shape won't be realized against a bebop scale, so you never get a shape stretched over a pool it wasn't written for.
 - **Sequences that run off the end of the MIDI realization pool (36–96) are dropped**, not clamped. Fitting the result to your horn is octave centering's job, further down.
 
+The generator names the realized melody and its rhythm. Ear Training checks that name again after scale adaptation and the final octave adjustment. For example, C–E–G–B over Cmaj7 becomes C–E–G–B♭ in C Mixolydian. The call is now **Dominant 7 Arpeggio**. The accompaniment keeps its original chord and scale. When a sequence changes quality, the title can spell out the second figure in degrees, as in **Maj7 Arpeggio → 2-4-6-1**. The catalog ID still identifies the original pattern, and saved sessions keep the title captured at the time.
+
 Difficulty is then computed from the finished phrase, so a generated lick sits in the same difficulty scale as a hand-written one and is gated the same way.
 
 Every category Side A can draw from is required to have melodic shapes backing it — a test asserts that join, because a category with no shapes produces a session that silently falls through to a wider pool.

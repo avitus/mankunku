@@ -6,7 +6,7 @@
 	// its takes landed.
 	import { midiToDisplayName } from '$lib/music/notation';
 	import { ALERT_CENTS } from '$lib/scoring/tuning';
-	import { IN_TUNE_CENTS, tuningSummaryLines, type TuningSummary } from '$lib/scoring/tuning-summary';
+	import { IN_TUNE_CENTS, tuningSummaryMessage, type TuningSummary } from '$lib/scoring/tuning-summary';
 	import { signedCents, tuningTier } from '$lib/ui/tuning-tone';
 
 	interface Props {
@@ -17,14 +17,13 @@
 		displayKey: string;
 		/** The session's scale (a `ScaleDefinition.id`), rooted at `displayKey`. */
 		scaleId?: string;
-		instrumentId: string;
 		/** Instrument, key and scale, e.g. "Tenor sax · G Mixolydian". */
 		context: string;
 		/** Opt into the approved Ear Training console without changing tuning calculations. */
 		studio?: boolean;
 	}
 
-	let { summary, transpositionSemitones, displayKey, scaleId, instrumentId, context, studio = false }: Props = $props();
+	let { summary, transpositionSemitones, displayKey, scaleId, context, studio = false }: Props = $props();
 
 	/** Measure from A = 440, or from the player's own centre once there is one. */
 	let fromCentre = $state(false);
@@ -33,7 +32,6 @@
 
 	/** A concert MIDI's written name with octave, spelled for the session key and scale. */
 	const writtenName = (midi: number) => midiToDisplayName(midi + transpositionSemitones, displayKey, scaleId);
-	const lines = $derived(tuningSummaryLines(summary, instrumentId, writtenName));
 	const total = $derived(summary.notes.reduce((n, note) => n + note.count, 0));
 
 	const channels = $derived(
@@ -70,11 +68,10 @@
 
 <section data-domain={studio ? 'ear-training' : undefined} data-testid="tuning-faders" class="panel w-full {studio ? 'studio-panel tuning-console' : 'max-w-xl rounded-xl p-4 sm:p-5'}" aria-labelledby="tuning-faders-title">
 	<div class="tuning-header flex flex-wrap items-center gap-x-3 gap-y-2">
-		{#if studio}<span class="studio-panel-number" aria-hidden="true">02</span>{/if}
 		<h2 id="tuning-faders-title" class={studio ? 'tuning-title' : 'smallcaps text-[var(--color-brass)]'}>Your tuning</h2>
 		{#if !studio}<div class="jazz-rule min-w-6 flex-1"></div>{/if}
 		<div class="reference-switch flex rounded-full bg-[var(--color-bg-tertiary)] p-0.5 text-[11px]">
-			{#each [{ centre: false, label: 'A = 440' }, { centre: true, label: 'Your centre' }] as o (o.label)}
+			{#each [{ centre: false, label: 'A = 440 Hz' }, { centre: true, label: 'Your centre' }] as o (o.label)}
 				<button
 					type="button"
 					aria-pressed={centred === o.centre}
@@ -182,11 +179,9 @@
 	<div
 		class="tuning-advice mt-4 space-y-0.5 border-t border-[var(--color-bg-tertiary)] pt-3 text-center font-display text-[15px] italic leading-snug"
 	>
-		{#each lines as line, i (i)}
-			<p class={i === 0 ? 'text-[var(--color-text)]' : 'text-[var(--color-text-secondary)]'}>{line}</p>
-		{/each}
-		{#if studio}
-			<small>{centred ? `Measured from your centre (${signedCents(shift)}¢).` : 'Measured against A = 440 Hz.'}</small>
+		<p class="text-[var(--color-text)]">{tuningSummaryMessage(summary.centre)}</p>
+		{#if studio && centred}
+			<small>Measured from your centre ({signedCents(shift)}¢).</small>
 		{/if}
 	</div>
 	</div>
@@ -233,7 +228,7 @@
 	.tuning-console .tuning-title { font: 500 24px/1.2 var(--font-display); }
 	.tuning-console .reference-switch {
 		margin-left: auto;
-		width: 238px;
+		width: 248px;
 		border-radius: 5px;
 		padding: 5px;
 		background: var(--studio-well);
@@ -270,7 +265,7 @@
 		background: #83bdc8;
 		box-shadow: 0 0 5px #83bdc8;
 	}
-	.tuning-console .tuning-header + p { color: var(--studio-muted); margin: 7px 0 22px 38px; }
+	.tuning-console .tuning-header + p { color: var(--studio-muted); margin: 7px 0 22px; }
 	.console-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 45px; align-items: center; }
 	.fader-bank { min-width: 0; }
 	.tuning-console .fader-bank { gap: 12px; }
@@ -311,28 +306,26 @@
 		text-align: left;
 		font-style: normal;
 	}
-	.tuning-console .tuning-advice p:first-child { font: 500 24px/1.2 var(--font-display); margin: 11px 0; }
-	.tuning-console .tuning-advice p + p { font: 12px/1.8 var(--font-sans); color: var(--studio-muted); }
+	.tuning-console .tuning-advice p { font: 500 24px/1.2 var(--font-display); margin: 11px 0; }
 	.tuning-advice small { display: block; margin-top: 8px; font: 10px/1.5 var(--font-sans); color: var(--studio-muted); }
 	.tuning-footer { margin-top: 18px; border-top: 1px solid var(--studio-border); padding-top: 12px; font-size: 10px; color: var(--studio-muted); }
 	@media (max-width: 900px) {
 		.console-body { gap: 25px; }
 		.tuning-console .tuning-advice { padding-left: 23px; }
-		.tuning-console .reference-switch { width: 214px; }
+		.tuning-console .reference-switch { width: 236px; }
 	}
 	@media (max-width: 600px) {
 		.console-body { grid-template-columns: minmax(0, 1fr); gap: 23px; }
 		.tuning-console .tuning-header { display: contents; }
-		.tuning-console { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 12px; }
-		.tuning-console .tuning-header + p { grid-area: 2 / 2; margin: 7px 0 18px; }
-		.tuning-console .reference-switch { grid-area: 3 / 1 / 4 / -1; width: 100%; margin: 0 0 20px; }
-		.console-body, .tuning-footer { grid-column: 1 / -1; }
+		.tuning-console { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+		.tuning-console .tuning-header + p { grid-row: 2; margin: 7px 0 18px; }
+		.tuning-console .reference-switch { grid-row: 3; width: 100%; margin: 0 0 20px; }
 		.tuning-console .fader-bank { gap: 6px; }
 		.tuning-console .fader-bank ul { gap: 4px; }
 		.tuning-console .channel { padding: 8px 3px; }
 		.tuning-console .ruler { width: 24px; }
 		.tuning-console .cap { width: min(24px, 100%); }
 		.tuning-console .tuning-advice { border-left: 0; border-top: 1px solid var(--studio-border); padding: 20px 0 0; }
-		.tuning-console .tuning-advice p:first-child { font-size: 23px; }
+		.tuning-console .tuning-advice p { font-size: 23px; }
 	}
 </style>

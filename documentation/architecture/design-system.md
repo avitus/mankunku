@@ -195,11 +195,18 @@ colors. The report's bar follows this session's tier; its history marker is
 neutral. Exact percentages remain visible and grade labels are available.
 
 The approved MagicPath Key Map is component `471114028945670144`, revision
-`485876661137580032`. Studio Standard 1.12 is component `460231915702722560`,
+`488172450480267264`. Studio Standard 1.12 is component `460231915702722560`,
 revision `485881477247152128`. Keep all 12 keys readable with horizontal
 scrolling on small screens and a sticky lick-name column. Canvas sample
 scores are examples only; the application retains real session results,
 written-key transposition, historical scores and Deep Practice actions.
+
+Use **Session notes** for lick and trick sessions. Show the mode once. Group
+eligible targets under **Suggested drills**, label the first **Recommended**
+and keep the score history with each action. Omit that section when there are
+no targets. The low-score rest advice remains separate. In both the session
+and Progress views, group extra detections by scoring status with one count per
+group. Keep ignored pitches and timestamps available on expansion.
 
 ### Tune chorus report
 
@@ -450,29 +457,39 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 
 | Page | Component | Approved revision |
 |---|---|---|
-| Home · Studio Desk | `460227723458142208` | `471099909966278656` |
-| Settings · Studio Desk | `459540987434397696` | `475480658450456576` |
-| Daily Practice · Session | `460526012434894848` | `485874102788300800` |
-| Licks · Studio Library | `460234239577821184` | `460236188301803520` |
+| Mankunku · Design System | `460231915702722560` | `488162167808475136` |
+| First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
+| Admin · Recent session review | `477252100817035264` | `488163387738558464` |
+| Home · Studio Desk | `460227723458142208` | `488163008313442304` |
+| Settings · Studio Desk | `459540987434397696` | `488162999014662144` |
+| Daily Practice · Session | `460526012434894848` | `488172053208371200` |
+| Licks · Studio Library | `460234239577821184` | `488193232455479296` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
-| Ear Training · Studio Console | `459411700509200384` | `485873766660976640` |
-| Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
-| Progress · Studio Desk | `460507092273475584` | `460509079647965184` |
+| Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
+| Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
+| Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
+| Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
-| Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
+| Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
-| Landing · Studio Desk | `460241787924140032` | `460242697312145408` |
+| Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
-Studio Standard 1.12 defines Fraunces 500 title sizes for pages (36–48 px),
+Studio Standard 1.13 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
 Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
 and Edwin chord symbols. The dark navigation uses warm ivory for the two
 primary practice links and #A3AEBC for secondary links. Mobile links
 retain the desktop destinations and Escape returns focus to the menu button.
 
-React prototype state and handlers are not shipped. `StudioPage` and `StudioPanel`
-provide reusable structure; existing `Knob`, `SelectorPad`, and `RockerSwitch`
-continue to control the real settings store and explicit saves.
+`StudioPage` requires only a title for the header. Its decorative period has
+a tilted notehead and a fine stem, scaled to the type and hidden from assistive
+technology. Use `context` for information such as the selected player on Recent
+sessions. Leave the action area empty when there are no links or controls.
+`StudioPanel` reserves numbers for ordered steps. The two practice choices
+keep A and B. Independent panels such as Settings and Admin have no badges.
+
+The first-use preview simulates saved progress and the browser’s permission
+response. The app uses the real settings store and microphone permission.
 
 Adoption is opt-in with `.studio-desk`. The `--studio-*` palette in `app.css`
 provides slate panels, an inset well, restrained borders, readable text and
@@ -536,10 +553,16 @@ collection filters run before paging. Lick groups retain their existing order,
 practice actions, audition and attribution; tunes retain written-key conversion
 and detail navigation. The sidebar uses actual collection counts.
 
-Home retains actual progress and practice-set data with aligned practice actions.
+Signed-in Home uses **Practice** as its only page heading. Keep the two practice
+actions aligned. Show the short instructions until the first session in each
+activity. The Ear Training card shows the most recent ear-training result in
+written pitch, even when the newest session was Lick Practice. An empty practice
+set links to **Choose a lick**. Keep Tonal Mastery in **Progress** and group the
+four library destinations under **Library**. Only Tricks has a description.
+
 The shared `StudioMeter` uses a fixed **0–366** scale for the home summary,
 with **183** at SVG y=18, clear of the division lines (top tick y=23).
-Keep the original subtext, **“A little practice, every day.”**, including the empty state.
+Group the meter and figures directly below the Progress heading.
 The displayed label remains **Practice Sessions**, but its value counts **distinct
 days with any recorded practice**, not attempts or session-log rows. Use the same
 reactive `dailySummaries` as the Progress calendar, including its legacy activity
@@ -550,19 +573,29 @@ Do not derive this count from the bounded recent-session cache. This intentional
 follows the calendar's recorded activity; it does not invent history for unlogged practice.
 
 Give the meter a 260px desktop summary rail (240px below 1200px), a readable exact
-count in tabular figures, and a separate **Past 365 days** caption. Explain the
+count in tabular figures, and **Practice Sessions. Past Year** on two lines. Explain the
 one-day-one-count rule in the accessible meter description and the label tooltip.
 The needle clamps to the scale while the adjacent figure remains exact. Tablet
 places the summary below the practice cards; mobile centers the meter above the text.
 The MagicPath Design System reference `460231915702722560`, revision
 `471098811054444544` (v1.5), includes reusable `PracticeMeter.tsx` / `.css` and
-empty, midpoint and full-year specimens. Home revision `471099909966278656`
+empty, midpoint and full-year specimens. Home revision `488151521301762048`
 applies this pattern; its displayed data is illustrative.
 
-The landing page explains Ear Training and Vocabulary (Licks and Tricks); its
-interactive previews are explicitly illustrative. Lick Practice keeps one duration
-dial and a read-only summary that distinguishes the time budget from the planned
-session length. Deep Practice and Tricks retain their original configuration logic.
+Signed-out Home shows a single practice preview with **Ear Training** and
+**Licks and Tricks** tabs. Both use the same three bars of Fats Navarro’s
+*Wail* in D♭ major. The static engraving in `src/lib/components/home/wail.svg`
+comes from the owner’s transcription in `tests/fixtures/recorder-baseline/takes.json`,
+checked against the production entry and engraved with `phraseToAbc` and abcjs
+in concert pitch, including the final half rest. The page needs no database or
+audio access to show it. The tune example explains automatic lick suggestions
+only. The full mode selector belongs on the tune practice screen.
+
+On Lick Practice, show the planned count under Duration for timed sessions.
+Open-ended drills keep their selected details. Keep Start labelled during loading
+and announce progress once. Show a missing requirement where it can be resolved.
+Deep Practice and Tricks share the Tempo Bump control. The Key Map report
+explains how it applies to one-key practice.
 
 ### Focus on sound
 
@@ -581,6 +614,16 @@ colours are applied to the actual overall, pitch and rhythm percentages; the gra
 remains available to screen readers. The quote region is fixed in height, scrolls
 for long existing captions, and is empty during a live run.
 
+Ear Training uses two shared grid rows for **Today's key**, **Scale** and
+**Session time**. The labels align on one baseline and the values share a
+second baseline and type size. A wrapping scale keeps its first line aligned
+with the key. On phones the timer moves below both. Call & response reserves
+space between the status strip and transport, including while the instrument
+loads. Only the strip says **Loading**. Keep the level-up fireworks and honour
+reduced motion. The paused tuning message describes the measured centre using
+the same rounded bands as the faders. Only the personal reference needs an
+offset caption.
+
 `EarTrainingConsole` is a presentation component: the route retains the audio,
 recording, rescore, automatic progression and persistence lifecycle. `TuningFaders`
 opts into console styling without changing transposition, medians, spread bands,
@@ -595,26 +638,30 @@ presentation does not break validation or require duplicate route-level anchors.
 
 ### Progress overview
 
-Progress uses the approved Studio Desk hierarchy: persistent all-time readouts,
-a slim mastery meter, Tonal Mastery beside This Period, a full-width calendar,
-then Scale Proficiency beside Keys & Scales and By Key. The trend/comparison panels stack below 1100px and the lower panels below 850px; the year calendar scrolls horizontally at small widths so its
-daily cells remain legible. Both themes use the shared Studio Desk palette.
+Progress keeps “Liner notes” above the title and shares the Studio Desk title
+colour and musical full stop (`StudioPeriod`) in both themes. Overview shows
+Tonal Mastery beside This Period, then a full-width calendar above Scale
+Proficiency, Keys & Scales and By Key. The top panels stack below 1100px and
+the lower panels below 850px. On narrow screens the calendar scrolls
+horizontally to keep daily cells legible. Both tabs retain the all-time
+readouts and the Beginner–Virtuoso meter.
 
 The route retains live history, mastery and unlock calculations, written-pitch
 labels, expandable scale trends, session recordings and per-key note details.
-Practice time still excludes unknown historical durations. Empty panels show
-actual empty states, never the prototype's example data. Progress/Sessions tabs
-and their session subtabs retain keyboard navigation. Reset remains behind its
-existing confirmation. `TrendChart` and `PeriodCompare` opt into console styling
+Practice time excludes unknown historical durations. The Overview and Sessions
+tabs and the session subtabs support keyboard navigation. The Recent Sessions region
+keeps its accessible name without repeating the heading. Reopening a saved key
+shows the recorded grade, percentage and note breakdown without a random caption.
+Reset requires confirmation. `TrendChart` and `PeriodCompare` opt into console styling
 through their `studio` prop without changing their calculations or other callers.
 
 
 ### Scale reference
 
-The Scale reference is a compact reference panel with a family index, names and
-inset degree labels. Family links jump to their sections; the index wraps above
-the panel on smaller screens. Content and counts come from `getMvpScales()` and
-`SCALE_CATALOG`, preserving the existing selection and ordering. Flats and sharps
+Scale reference shows the number of scales returned by `getMvpScales()`. Each
+family link shows its own count and jumps to the corresponding rows in
+**Scale formulas**. The links wrap above the table on small screens. Family
+names and formulas follow the order of the displayed scales. Flats and sharps
 use musical glyphs visually while each formula retains its original accessible
 label. It shares the ear-training domain and the existing dark/light tokens.
 
@@ -652,7 +699,7 @@ chart fill that frame without a Daily-only sizing rule. Verify both entry paths,
 chord and notation rows, and desktop/tablet/phone widths.
 
 Daily Practice (`/lick-practice/session`) uses MagicPath component `460526012434894848`,
-revision `485874102788300800`. Studio Standard `460231915702722560`, revision
+revision `488172053208371200`. Studio Standard `460231915702722560`, revision
 `485881477247152128`. The canvas sample data and preview controls are not shipped.
 
 Daily pairs terracotta Listen with brass Play;
@@ -713,9 +760,22 @@ sample loading and subsequent repeats. Per-note cursor events use that engine's
 audio clock. Dialogs use native modal focus handling and suppress editor shortcuts.
 
 
+### My Licks
+
+“The Language” sits above **My Licks**. The sidebar shows **Filters** and
+the count on **All licks**. A search or progression selection adds a matching
+count. **Clear filters** resets both inputs and returns to All licks. Empty
+sections identify the selected group. An empty library has one add action,
+which doubles as the tour target.
+
+Compact and Cards show the WJD reference with the Weimar credit. The source
+window stays in storage for duplicate detection. The header and notation on
+the detail page use the same title as the card, including for older copies
+whose stored names end in the reference.
+
 ### Add Licks
 
-The entry uses a shared Studio Desk panel with Editor first and Record marked
+“The Studio” sits above **Add licks**. The entry uses a shared Studio Desk panel with Editor first and Record marked
 Experimental. The two linked bays retain `/licks/editor` and `/licks/record`,
 with the existing descriptions and decorative keyboard/microphone illustrations.
 They stack below 600px and use the shared dark/light surfaces, focus treatment
@@ -724,7 +784,7 @@ and page shell. The global navigation and the editor/recorder behavior are uncha
 
 ### Community Licks listening desk
 
-`/licks/community` shares the My Licks `StudioPage` and numbered `StudioPanel`.
+`/licks/community` shares the My Licks `StudioPage` and `StudioPanel`.
 Its compact index selects one phrase for a stable, dark reading desk rather than
 expanding cards. Each 76px row shows a title, author and subtly tinted harmonic
 category. `CommunityProgression` uses the shared progression palette; community
@@ -981,7 +1041,7 @@ reference as proof of implementation or deployment.
 ### Individual lick detail · Studio Desk
 
 `/licks/[id]` uses MagicPath component `461192586053427200`, revision
-`461202782066741248`. The native Svelte page shares `StudioPage`, `StudioPanel`,
+`488191653341970432`. The native Svelte page shares `StudioPage`, `StudioPanel`,
 `CommunityProgression` and the existing notation renderer. Its score is primary,
 with a written-key selector and Listen transport directly beside it. Practice
 membership and fit-gated progression tags occupy the right inspector; details,
@@ -1027,7 +1087,7 @@ confirmations, pending actions, unavailable/partial data notices and current
 server actions intact. Never substitute sample values for live account data.
 The MagicPath reference uses explicitly fictional accounts and system data:
 Admin · Operations Desk, component `461211093453402112`, revision
-`461217195662393344`. The rail stacks below the user list at 900px.
+`488163015414390784`. The rail stacks below the user list at 900px.
 User rows use compact vertical spacing and inline label/value pairs, wrapping
 on narrow screens while retaining every account fact and inspection control.
 The Show dropdown includes **Active Users (past two weeks)**, using the newest
@@ -1084,7 +1144,7 @@ existing `ChatInterface`; simulated prototype assistance is not shipped.
 
 ### Tricks and device detail · Studio Desk
 
-`/tricks`, `/tricks/triad-pairs` and `/tricks/enclosures` share the numbered
+`/tricks`, `/tricks/triad-pairs` and `/tricks/enclosures` share the
 `StudioPanel` shell, inset music well, brass section labels and orange Lick
 Practice controls. The catalog uses two parallel device panels with abstract
 pitch contours, a concise musical purpose and actual unlocked-variant counts.

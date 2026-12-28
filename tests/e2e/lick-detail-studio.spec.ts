@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedUserLicks, SETTINGS_ONBOARDED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
@@ -64,4 +65,21 @@ test('changing the written key stops the previous audition state',async({page})=
  await page.getByLabel('Play in').selectOption('F');
  await expect(page.getByRole('button',{name:'Listen',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Stop',exact:true})).toHaveCount(0);
+});
+
+test('library audition offers a square Stop control while playing', async ({ page }: { page: Page }): Promise<void> => {
+ await seedOnboardedAnonymous(page);
+ await seedUserLicks(page, [phrase]);
+ await installAudioMock(page);
+ await stubCdnInstrumentSamples(page);
+ await page.goto('/licks');
+ const entry = page.locator('.library-entry');
+ const play = entry.getByRole('button', { name: 'Play', exact: true });
+ await play.click();
+ const stop = entry.getByRole('button', { name: 'Stop', exact: true });
+ await expect(stop.locator('svg rect')).toHaveCount(1);
+ await expect(stop.locator('svg rect')).toHaveAttribute('width', '14');
+ await expect(stop.locator('svg rect')).toHaveAttribute('height', '14');
+ await stop.click();
+ await expect(play).toBeVisible();
 });

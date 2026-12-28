@@ -31,6 +31,10 @@ export interface KeyValueStore {
 /** sessionStorage key holding the URL of the chunk we last tried to reload for. */
 export const STALE_CHUNK_RELOAD_KEY = 'stale-chunk-reload-url';
 
+// Only in-flight probes and waits have owners. The persisted key becomes
+// a used retry once the winning request returns its navigation decision.
+const latchOwners = new WeakMap<KeyValueStore, symbol>();
+
 const STALE_CHUNK_ERROR_PATTERN =
 	/error loading dynamically imported module|Failed to fetch dynamically imported module|Importing a module script failed/i;
 
@@ -130,10 +134,11 @@ export function navRecoveryAction(
 	const key = staleChunkKey(msg);
 	if (store.getItem(STALE_CHUNK_RELOAD_KEY) === key) {
 		// Already attempted recovery for this key and it's still failing — don't loop.
-		store.removeItem(STALE_CHUNK_RELOAD_KEY);
+		clearNavRecoveryLatch(store);
 		return { kind: 'none' };
 	}
 	store.setItem(STALE_CHUNK_RELOAD_KEY, key);
+	latchOwners.delete(store);
 	return targetHref ? { kind: 'navigate', href: targetHref } : { kind: 'reload' };
 }
 
@@ -153,16 +158,29 @@ export async function resolveNavRecovery(
 	store: KeyValueStore,
 	targetHref: string | null | undefined,
 	currentHref: string,
-	probe: (href: string) => Promise<boolean>
+	probe: (href: string) => Promise<boolean>,
+	beforeReload?: () => Promise<void>
 ): Promise<NavRecovery> {
+	if (!isRecoverableNavErrorMessage(msg)) return { kind: 'none' };
+	// A newer navigation can take over a reservation, even for the same
+	// chunk. Only a retry that actually reached navigation consumes the key.
+	if (latchOwners.has(store)) clearNavRecoveryLatch(store);
 	const action = navRecoveryAction(msg, store, targetHref);
 	if (action.kind === 'none') return action;
 	const dest = action.kind === 'navigate' ? action.href : currentHref;
-	if (!(await probe(dest))) {
-		clearNavRecoveryLatch(store);
-		return { kind: 'none' };
+	const owner = Symbol();
+	latchOwners.set(store, owner);
+	const revision = navigationRevision();
+	const current = (): boolean => latchOwners.get(store) === owner && revision === navigationRevision();
+	try {
+		if (!await probe(dest) || !current()) return { kind: 'none' };
+		await beforeReload?.();
+		if (!current()) return { kind: 'none' };
+		latchOwners.delete(store);
+		return action;
+	} finally {
+		if (latchOwners.get(store) === owner) clearNavRecoveryLatch(store);
 	}
-	return action;
 }
 
 /**
@@ -177,6 +195,7 @@ export async function resolveNavRecovery(
  */
 export function clearNavRecoveryLatch(store: KeyValueStore): void {
 	store.removeItem(STALE_CHUNK_RELOAD_KEY);
+	latchOwners.delete(store);
 }
 
 /**
@@ -218,9 +237,16 @@ export function shouldAttemptNavRecovery(
 // `shouldAttemptNavRecovery` can tell them apart.
 
 let pendingNavHref: string | null = null;
+let navigationId = 0;
+
+/** Distinguish repeated requests for the same destination during a wait. */
+export function navigationRevision(): number {
+	return navigationId;
+}
 
 /** Root layout `beforeNavigate`: record the in-flight target (null to clear). */
 export function setPendingNavTarget(href: string | null): void {
+	navigationId++;
 	pendingNavHref = href;
 }
 

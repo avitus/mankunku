@@ -253,6 +253,54 @@ describe('recomputeAllDailySummaries', () => {
 		expect(may13?.lickPracticeSessions).toBe(5);
 	});
 
+	it('takes the same lock for summary metadata and practice entry and drops queued saves after reset', async (): Promise<void> => {
+		const key = 'mankunku:progress-meta';
+		const queue: Array<() => void> = [];
+		const names: string[] = [];
+		const locks = {
+			request: async (name: string, write: () => void): Promise<void> => {
+				names.push(name);
+				queue.push(write);
+			}
+		};
+		const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+		Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage, navigator: { locks } } });
+		try {
+			const { watchPracticeReset } = await import('$lib/persistence/practice-reset');
+			seedProgress([makeEarSession()]);
+			const practice = watchPracticeReset(true);
+			historyModule.recomputeAllDailySummaries();
+			expect(names).toEqual([key, key]);
+			expect(store.has(key)).toBe(false);
+			queue.shift()!();
+			const id = JSON.parse(store.get(key)!).historyId;
+			expect(id).toEqual(expect.any(String));
+			queue.shift()!();
+			expect(JSON.parse(store.get(key)!)).toMatchObject({ historyId: id, allTimeSessionCount: 1 });
+			expect(practice()).toBe(false);
+			historyModule.recomputeAllDailySummaries();
+			historyModule.clearHistory();
+			queue.shift()!();
+			expect(store.has(key)).toBe(false);
+			expect(practice()).toBe(true);
+		} finally {
+			if (previous) Object.defineProperty(globalThis, 'window', previous);
+			else Reflect.deleteProperty(globalThis, 'window');
+		}
+	});
+
+	it('preserves only the current practice history identity across summary rebuilds', (): void => {
+		const key = 'mankunku:progress-meta';
+		seedProgress([makeEarSession()]);
+		historyModule.progressMeta.historyId = 'stale';
+		store.set(key, JSON.stringify({ ...historyModule.progressMeta, historyId: 'current' }));
+		historyModule.recomputeAllDailySummaries();
+		expect(JSON.parse(store.get(key)!).historyId).toBe('current');
+		store.delete(key);
+		historyModule.recomputeAllDailySummaries();
+		expect(JSON.parse(store.get(key)!).historyId).toBeUndefined();
+	});
+
 	it('is idempotent — replaying produces the same state', () => {
 		const ts = new Date('2025-05-13T12:00').getTime();
 		seedProgress([makeEarSession({ timestamp: ts })]);

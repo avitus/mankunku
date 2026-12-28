@@ -25,12 +25,14 @@ for (const theme of ['dark', 'light']) {
 			progress: { sessions: [] }
 		});
 		await page.goto('/');
-		const panel = page.getByRole('complementary', { name: 'Your practice' });
+		const panel = page.getByRole('complementary', { name: 'Progress' });
 		const meter = panel.getByRole('img', { name: 'Practice Sessions: 248', exact: true });
 		await expect(meter).toBeVisible();
 		await expect(panel.locator('dd').first()).toHaveText('248');
-		await expect(panel.getByText('A little practice, every day.', { exact: true })).toBeVisible();
-		await expect(panel.getByText('Past 365 days', { exact: true })).toBeVisible();
+		await expect(panel.locator('dt').first()).toContainText('Practice Sessions. Past Year');
+		await expect(meter).toHaveAccessibleDescription(/Each day with ear training or lick practice.*counts once/);
+		await expect(panel.getByText('Tonal Mastery', { exact: true })).toBeVisible();
+		await expect(panel).not.toContainText('A little practice, every day.');
 		for (const width of [1440, 900, 390, 320]) {
 			await page.setViewportSize({ width, height: 1000 });
 			await meter.scrollIntoViewIfNeeded();

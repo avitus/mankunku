@@ -28,7 +28,7 @@ test.describe('cross-flow — signed-in journey', () => {
 		await signedInPage.getByRole('navigation').first()
 			.getByRole('link', { name: /^licks$/i }).first().click();
 		await expect(signedInPage).toHaveURL(/\/licks$/);
-		await expect(signedInPage.getByRole('heading', { name: /your licks/i })).toBeVisible();
+		await expect(signedInPage.getByRole('heading', { name: /my licks/i })).toBeVisible();
 
 		await signedInPage.getByRole('navigation').first()
 			.getByRole('link', { name: /^settings$/i }).first().click();

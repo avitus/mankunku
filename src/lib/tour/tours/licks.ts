@@ -8,7 +8,7 @@ import type { DriveStep } from 'driver.js';
 export const licksTour: DriveStep[] = [
 	{
 		popover: {
-			title: 'Your Licks',
+			title: 'My Licks',
 			description:
 				"This is your personal collection — the licks you've recorded, written in the editor, or stolen from the community. It's where you manage the lines you're learning for Lick Practice. (The app's built-in ear-training licks live inside Ear Training, not here.)",
 			align: 'center'
@@ -28,7 +28,7 @@ export const licksTour: DriveStep[] = [
 		popover: {
 			title: 'Practice set',
 			description:
-				"Tap + Practice on a lick (or ☆ Add to Practice on its page) to add it here; Remove takes it out. Each card shows the tempo Lick Practice has you at on that line, the most recently drilled first, and Lick Practice rotates this set through every key it has earned at increasing tempo.",
+				'Choose Add to practice set on a lick. To take it out, open More actions and choose Remove from practice set. Each card shows the current practice tempo.',
 			align: 'center'
 		}
 	},

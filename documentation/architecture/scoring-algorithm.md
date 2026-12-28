@@ -39,6 +39,7 @@ What this means for you, in plain terms:
 
 - **You can be a little late.** A beat or so off and the alignment still finds the match.
 - **You can be a little early.** Same.
+- **You can catch up after a late start.** If only the opening pitch matches on the first pass, the scorer checks whether the remaining attacks line up with the rhythm. You can still earn rhythm credit for playing a different melody in time.
 - **You can play in a different octave** where the app allows it: Side B's continuous mode (which assumes you might move a lick to keep it on the horn) and tune practice at every strictness level (nothing is demonstrated there, so there is no register to match). Side A and Side B's Call & Response are strict about the octave — both play the phrase first, so the register is a heard target. Tricks never care about the octave.
 - **Missed notes don't ruin everything else.** If you skip note 3, the app still tries to match notes 4, 5, and 6 against their counterparts. It just docks you for the missed one.
 - **Extra notes don't ruin everything else.** If you add an extra grace note, the alignment treats it as an extra and grades the rest against the original.
@@ -111,6 +112,14 @@ A few things deliberately stay out of the score:
 - **Phrasing nuance** like swing degree or laid-back feel. Beyond the swing-aware scoring of off-beat eighths, the app doesn't try to read your phrasing. If you're playing the right notes at roughly the right times, you'll pass.
 
 The score is a tool for tracking your accuracy on the *content* of the phrase. Once you're consistently passing at a given level, the practicing of *sound* is on you — the app is happy to call a clean attempt with no tone a Perfect, but a real teacher wouldn't, and you shouldn't either.
+
+## Microphone speed
+
+Ear Training and Lick Practice wait for Safari’s audio clock to stabilize each time they open a microphone on macOS. This happens before connecting the microphone to Web Audio and starting playback.
+
+During practice, the app compares the raw microphone with the sound sent to the speakers. A change in recording speed shifts both pitch and timing. Two separate matches at the same changed speed with the predicted change in delay pause practice before the grade is saved. A second search for weak returns uses shorter sections of playback and requires three matches. Retry the interrupted lick with **Start practice** or **Resume**. Earlier completed attempts keep their scores.
+
+A steady delay and playing sharp or flat do not trigger this check. With headphones, quiet speakers or echo cancellation, the microphone may pick up too little reference audio to measure speed. Scoring then continues as usual. A very brief change or one near the end of an answer can also escape detection.
 
 ## Bleed filtering
 

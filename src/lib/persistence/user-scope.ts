@@ -42,6 +42,21 @@ const BROADCAST_CHANNEL = 'mankunku:auth';
 const RELOAD_GUARD_KEY = 'mankunku:reload-target';
 
 let _generation = 0;
+let lifetime = new AbortController();
+
+/** A page can survive a cancelled reload. Retire its captures synchronously
+ * and keep the signal invalid for any saves still finishing after unmount. */
+export function scopeLifetime(): AbortSignal {
+	return lifetime.signal;
+}
+
+/** Invalidate the departing account once, before requesting its reload. */
+function retireScope(): void {
+	const previous = lifetime;
+	lifetime = new AbortController();
+	_generation++;
+	previous.abort();
+}
 
 /**
  * Scope generation counter. Bumped on every affirmative user change. Long-running
@@ -132,12 +147,15 @@ function broadcastUserChanged(uid: string): void {
 }
 
 /**
- * Wire cross-tab account-switch propagation. When another tab switches users,
- * this tab re-homes by reloading (its cookies are already the new user's, so it
- * lands in the correct namespace). Returns a teardown function. Call once from
- * the root layout's onMount (browser only).
+ * A cross-tab notice only asks the layout to revalidate auth. Even a matching
+ * stored UID can be stale after a failed write. Only reconcileActiveUser can
+ * decide whether to retire practice and request reload on that response.
+ * Install once from the root layout and remove both listeners at teardown.
  */
-export function initCrossTabSync(): () => void {
+export function initCrossTabSync(verify: () => void): () => void {
+	const onNotice = (uid: string): void => {
+		if (uid && uid !== getActiveUid()) verify();
+	};
 	const teardown: Array<() => void> = [];
 
 	const ch = getChannel();
@@ -145,7 +163,7 @@ export function initCrossTabSync(): () => void {
 		const onMessage = (ev: MessageEvent) => {
 			const data = ev.data as { type?: string; uid?: string } | null;
 			if (data?.type === 'user-changed' && typeof data.uid === 'string') {
-				if (getActiveUid() !== data.uid) scheduleReload(data.uid);
+				onNotice(data.uid);
 			}
 		};
 		ch.addEventListener('message', onMessage);
@@ -162,7 +180,7 @@ export function initCrossTabSync(): () => void {
 				} catch {
 					uid = null;
 				}
-				if (uid && getActiveUid() !== uid) scheduleReload(uid);
+				if (typeof uid === 'string') onNotice(uid);
 			}
 		};
 		window.addEventListener('storage', onStorage);
@@ -233,7 +251,7 @@ export function reconcileActiveUser(
 		}
 
 		if (mustReload) {
-			_generation++;
+			retireScope();
 			broadcastUserChanged(serverUid);
 			return { action: 'reload', reloading: scheduleReload(serverUid, reload) };
 		}
@@ -246,7 +264,7 @@ export function reconcileActiveUser(
 	if (degraded) return { action: 'none', reloading: false };
 
 	if (active !== 'anon') {
-		_generation++;
+		retireScope();
 		setActiveUid(null); // → anon
 		broadcastUserChanged('anon');
 		return { action: 'reload', reloading: scheduleReload('anon', reload) };
@@ -345,7 +363,8 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	// anon namespace. The caller (account deletion) then navigates away, which
 	// tears down the in-memory rune singletons.
 	if (wipingActiveUser) {
-		_generation++;
+		retireScope();
+		setActiveUid(null);
 		broadcastUserChanged('anon');
 	}
 	let localCleanupComplete = clearNamespace(uid);
@@ -371,6 +390,5 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	} catch {
 		localCleanupComplete = false;
 	}
-	if (wipingActiveUser) setActiveUid(null);
 	return { localCleanupComplete };
 }

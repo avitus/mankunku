@@ -14,7 +14,7 @@
 	import { PROGRESSION_TEMPLATES, progressionHasSubstitutionTargets } from '$lib/data/progressions';
 	import { BACKING_STYLE_NAMES } from '$lib/audio/backing-styles';
 	import { getAllLicks } from '$lib/phrases/library-loader';
-	import { getPracticeTaggedIds, getUnlockedKeyCount } from '$lib/persistence/lick-practice-store';
+	import { getEffectivePracticeLickIds, getUnlockedKeyCount } from '$lib/persistence/lick-practice-store';
 	import {
 		TRICKS,
 		getTrickById,
@@ -25,7 +25,8 @@
 	} from '$lib/tricks';
 	import {
 		getUnlockedVariants,
-		getNextLockedVariants,
+		variantRequirement,
+		optionRequirement,
 		getVariantByKey,
 		loadTrickUnlockContext,
 		type TrickVariantDefinition
@@ -80,7 +81,7 @@
 		{
 			value: 'daily',
 			label: 'Daily Practice',
-			sublabel: 'Rotate all licks'
+			sublabel: 'Licks from your practice set'
 		},
 		{ value: 'deep', label: 'Deep Practice', sublabel: 'Master one lick' },
 		{
@@ -104,7 +105,7 @@
 	const allLicks = $derived(getAllLicks());
 	const practiceTaggedLicks = $derived.by(() => {
 		void lickPractice.progress;
-		const ids = getPracticeTaggedIds();
+		const ids = getEffectivePracticeLickIds(allLicks);
 		return allLicks.filter((l) => ids.has(l.id));
 	});
 	let lickSearch = $state('');
@@ -157,10 +158,6 @@
 
 	const unlockedVariants = $derived.by<TrickVariantDefinition[]>(() =>
 		selectedTrick ? getUnlockedVariants(selectedTrick.id, trickUnlockCtx) : []
-	);
-
-	const lockedFrontier = $derived.by<TrickVariantDefinition[]>(() =>
-		selectedTrick ? getNextLockedVariants(selectedTrick.id, trickUnlockCtx) : []
 	);
 
 	const selectedVariantKey = $derived(
@@ -229,17 +226,6 @@
 		});
 	}
 
-	// One-line hint for the unlock frontier, e.g.
-	// "Double chromatic → 7th, off the beat (needs 3 passes of ...)".
-	const frontierHint = $derived.by<string | null>(() => {
-		const next = lockedFrontier[0];
-		if (!next) return null;
-		const clause = next.prerequisites[0];
-		if (!clause) return next.label;
-		const prereqLabels = clause.variants.map((k) => getVariantByKey(k)?.label ?? k).join(' + ');
-		return `${next.label} (needs ${clause.passes} passes of ${prereqLabels})`;
-	});
-
 	/** Restore enclosure preferences; other devices start with an unlocked variant. */
 	function handleTrickSelect(trickId: string): void {
 		// Seed the parameters from the trick's first unlocked variant so the
@@ -303,16 +289,21 @@
 		if (config.sessionType === 'trick') {
 			if (!selectedTrick) return 'Pick a trick to drill.';
 			if (progressionDrill) return 'Progress saved separately for this progression · end anytime';
-			if (!selectedVariantUnlocked)
-				return 'That variant is still locked — clear its prerequisites first.';
+			if (!selectedVariantUnlocked) {
+				const variant = selectedVariantKey && getVariantByKey(selectedVariantKey);
+				return variant ? variantRequirement(variant) : 'Choose a step on the mastery path.';
+			}
 			const variantLabel = selectedVariantKey
 				? (getVariantByKey(selectedVariantKey)?.label ?? null)
 				: null;
 			return `${variantLabel ?? selectedTrick.name} · ${unlockedVariants.length} variant${unlockedVariants.length === 1 ? '' : 's'} unlocked`;
 		}
 		if (config.sessionType === 'deep') {
-			if (!selectedLick) return 'Pick a lick to drill.';
+			if (!selectedLick) return practiceTaggedLicks.length ? 'Pick a lick to drill.' : '';
 			return `${rotationKeys.length} unlocked key${rotationKeys.length === 1 ? '' : 's'}`;
+		}
+		if (dailyLickCount === 0 && practiceTaggedLicks.length > 0) {
+			return 'Assign a progression to a practice lick.';
 		}
 		if (config.sessionType === 'daily') {
 			if (dailyLickCount === 0) {
@@ -323,19 +314,35 @@
 		// focused
 		if (availableLickCount === 0) {
 			return dailyLickCount > 0
-				? `No licks tagged for this progression — try Daily Practice or tag more in your book.`
+				? 'No practice licks match this progression.'
 				: 'No licks tagged for practice yet.';
 		}
 		return '';
 	});
 </script>
 
+{#snippet tempoBump()}
+	<div class="flex justify-center">
+		<Knob
+			size="lg"
+			label="Tempo Bump"
+			ariaLabel="Tempo bump per cleared rotation"
+			helpText="Each time you clear the rotation, the tempo increases by this percentage, rounded up to a whole BPM."
+			value={config.tempoBumpPercent ?? DEFAULT_TEMPO_BUMP_PERCENT}
+			min={0.5}
+			max={5}
+			step={0.5}
+			displayValue={`+${config.tempoBumpPercent ?? DEFAULT_TEMPO_BUMP_PERCENT}%`}
+			onInput={(v) => onupdate({ tempoBumpPercent: v })}
+		/>
+	</div>
+{/snippet}
+
 <div class="practice-console-grid">
 	<div class="practice-console-main">
 		<!-- ── SESSION TYPE ────────────────────────────────────────── -->
 		<StudioPanel
 			id="practice-session"
-			number="01"
 			title="Choose your session"
 			domain="lick-practice"
 		>
@@ -359,13 +366,7 @@
 				</div>
 
 				<!-- Mode-specific config -->
-				{#if config.sessionType === 'daily'}
-					<div class="practice-duration-row">
-						<p class="studio-caption">
-							A little of everything. Keep your whole vocabulary moving.
-						</p>
-					</div>
-				{:else if config.sessionType === 'focused'}
+				{#if config.sessionType === 'focused'}
 					<div class="flex flex-wrap items-end justify-center gap-x-10 gap-y-4">
 						<!-- Progression picker -->
 						<div class="flex flex-col items-center gap-1.5">
@@ -426,12 +427,12 @@
 									</button>
 								</div>
 							{:else if practiceTaggedLicks.length === 0}
-								<p class="text-xs text-[var(--color-text-secondary)]">
-									No licks tagged for practice yet.
-									<a href="/licks" class="text-[var(--color-accent)] underline">Browse your licks</a
-									>
-									and tag a few first.
-								</p>
+								{#if !lickPractice.progressLoading}
+									<p class="text-sm text-[var(--color-text-secondary)]">
+										Your practice set is empty.
+										<a href="/licks" class="text-[var(--color-accent)] underline">Choose a lick</a>
+									</p>
+								{/if}
 							{:else}
 								<input
 									type="text"
@@ -461,20 +462,7 @@
 
 						<!-- Tempo bump + rotation preview -->
 						{#if selectedLick}
-							<div class="flex justify-center">
-								<Knob
-									size="lg"
-									label="Tempo Bump"
-									ariaLabel="Tempo bump per cleared rotation"
-									helpText="Percent added each time you clear the whole rotation, rounded up to a whole BPM. Deep Practice starts 2% below the lick's saved tempo and leaves it there — it never changes the tempo your daily practice uses. It also sizes the focus drill the report's Drill-a-key suggestion launches: one step up per clear, three steps down per attempt under 75%. This knob also governs Trick Drills, which do save their bumps."
-									value={config.tempoBumpPercent ?? DEFAULT_TEMPO_BUMP_PERCENT}
-									min={0.5}
-									max={5}
-									step={0.5}
-									displayValue={`+${config.tempoBumpPercent ?? DEFAULT_TEMPO_BUMP_PERCENT}%`}
-									onInput={(v) => onupdate({ tempoBumpPercent: v })}
-								/>
-							</div>
+							{@render tempoBump()}
 
 							{#if rotationKeys.length > 0}
 								<p class="text-center text-xs text-[var(--color-text-secondary)]">
@@ -502,7 +490,7 @@
 						{#if selectedTrick && config.trickParameters && !isEnclosure}
 							{@const params = config.trickParameters}
 							{#if selectedTrick.id === 'triad-pairs'}
-								<TrickPairSelector value={params.pair ?? ''} unlockedValues={[...allowedTrickValues('pair')]} onchange={value => handleTrickParamChange('pair', value)} />
+								<TrickPairSelector showRequirements value={params.pair ?? ''} unlockedValues={[...allowedTrickValues('pair')]} onchange={value => handleTrickParamChange('pair', value)} />
 							{:else}
 								<div class="flex flex-wrap items-end justify-center gap-x-8 gap-y-3">
 									{#each selectedTrick.parameters as def (def.name)}
@@ -516,7 +504,7 @@
 													value: v,
 													label: def.valueLabels?.[v] ?? v,
 													disabled: !allowed.has(v),
-													title: allowed.has(v) ? undefined : 'Locked — earn it on the mastery ladder'
+													sublabel: allowed.has(v) ? undefined : `Locked. ${optionRequirement(selectedTrick.id, def.name, v)}`
 												}))}
 												onChange={(v) => handleTrickParamChange(def.name, v)}
 											/>
@@ -525,12 +513,14 @@
 									{/each}
 								</div>
 							{/if}
-
-							{#if frontierHint}
-								<p class="truncate text-center text-xs text-[var(--color-text-secondary)]">
-									Next unlock: {frontierHint}
-								</p>
-							{/if}
+						{/if}
+						{#if selectedTrick && config.trickParameters}
+							{@render tempoBump()}
+							<p class="text-center text-xs text-[var(--color-text-secondary)]">
+								{progressionDrill
+									? 'Tempo increases are saved for this progression.'
+									: 'Tempo increases are saved for this variant.'}
+							</p>
 						{/if}
 					</div>
 				{/if}
@@ -592,7 +582,7 @@
 			loading={config.sessionType !== 'trick' && lickPractice.progressLoading}
 			{startLabel}
 			{startCaption}
-			showBrowseLink={!canStart && dailyLickCount === 0 && config.sessionType !== 'trick'}
+			showBrowseLink={!canStart && practiceTaggedLicks.length === 0 && (config.sessionType === 'daily' || config.sessionType === 'focused')}
 			ondurationchange={(durationMinutes) => onupdate({ durationMinutes })}
 			onstart={() => {
 				void audition.stop();
@@ -603,7 +593,6 @@
 		<!-- ── BACKING & FLOW ──────────────────────────────────────── -->
 		<StudioPanel
 			id="practice-band"
-			number="03"
 			title={isEnclosure ? 'Practice settings' : 'Set the band'}
 			domain="lick-practice"
 		>
@@ -686,8 +675,16 @@
 	.practice-session-controls :global([aria-label='Session type'] .pad-btn) {
 		min-height: 80px; text-align: left; align-items: flex-start; padding: 14px 12px;
 	}
+	/* Keep each row's labels and descriptions aligned when either wraps. */
+	@supports (grid-template-rows: subgrid) {
+		.practice-session-controls :global([aria-label='Session type'] .pad-btn) {
+			display: grid; grid-row: span 2; grid-template-rows: subgrid;
+			grid-template-columns: minmax(0, 1fr); justify-content: stretch;
+			padding-block: 19px;
+		}
+		.practice-session-controls :global([aria-label='Session type'] .pad-sublabel) { margin-top: 1px; }
+	}
 	.practice-session-controls :global([aria-label='Session type'] .pad-sublabel) { font-size: 10px; }
-	.practice-duration-row p { margin: 0; }
 	.practice-band-controls > div:last-child {
 		display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start;
 	}

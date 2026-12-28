@@ -40,7 +40,11 @@ test('fresh browser loads soprano and swing despite an edit while cloud settings
 		release();
 		const account = page.getByRole('region', { name: 'Account', exact: true });
 		await expect(account).toContainText(USER.email);
-		await expect(account.locator('.studio-panel-number')).toHaveText('06');
+		const header = page.locator('.studio-page-heading');
+		await expect(header.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+		await expect(header.locator('.studio-period[aria-hidden="true"] svg')).toBeVisible();
+		await expect(header.locator('.studio-heading-plate, .studio-label, .studio-description, .studio-header-actions')).toHaveCount(0);
+		await expect(page.locator('.studio-panel-number')).toHaveCount(0);
 		await expect(page.getByRole('radio', { name: /Soprano Saxophone/ })).toHaveAttribute('aria-checked', 'true');
 		await expect(page.getByRole('slider', { name: 'Swing feel' })).toHaveAttribute('aria-valuetext', '62%');
 		await expect.poll(() => cloud.rows('user_settings')[0]).toMatchObject({

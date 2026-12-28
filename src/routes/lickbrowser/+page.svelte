@@ -85,7 +85,7 @@
  onDestroy(()=>audition.dispose());
 </script>
 <svelte:head><title>Lick Browser — Mankunku</title></svelte:head>
-<StudioPage eyebrow="Weimar collection" title="Lick browser" description="Find recorded solo phrases over your chord changes.">
+<StudioPage title="Lick browser" context="Weimar collection">
  <form onsubmit={(e)=>{e.preventDefault();run();}}>
   <label for="progression">Progression</label>
   <div class="search"><select id="progression" bind:value={progression} onchange={run}>{#each BROWSER_PROGRESSIONS as item}<option value={item.type}>{item.name}</option>{/each}</select><button disabled={loading}>Find licks</button></div>

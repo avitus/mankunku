@@ -3,6 +3,8 @@ import {
 	TRICK_MASTERY_PATHS,
 	getVariantsForTrick,
 	getVariantByKey,
+	variantRequirement,
+	optionRequirement,
 	isVariantUnlocked,
 	getUnlockedVariants,
 	getNextLockedVariants,
@@ -365,5 +367,21 @@ describe('getNextLockedVariants', () => {
 		expect(e8.params.targetTone).toBe('seventh');
 		expect(t5.params.pair).toBe('minor-b9');
 		expect(t8.params.pair).toBe('aug-whole');
+	});
+});
+
+describe('Unlock requirements in practice setup', () => {
+	it('Names both required steps in the selected chord family', () => {
+		const steps = getVariantsForTrick('enclosures');
+		expect(variantRequirement(steps[7])).toBe(`Pass ${steps[4].label} 3 times and ${steps[5].label} 3 times.`);
+		expect(variantRequirement(steps[0])).toBe('');
+	});
+
+	it('Shows each independent path to a parameter value and skips unrestricted values', () => {
+		const steps = getVariantsForTrick('enclosures');
+		expect(optionRequirement('enclosures', 'noteCount', '2')).toBe(
+			'Pass ' + [1, 2, 9, 10, 17, 18].map(i => `${steps[i].label} 3 times`).join(' or pass ') + '.'
+		);
+		expect(optionRequirement('enclosures', 'noteCount', '1')).toBe('');
 	});
 });

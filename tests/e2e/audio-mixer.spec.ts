@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { audioReferenceBundle } from './fixtures/audio-reference-bundle';
 
@@ -229,4 +230,59 @@ test('4/4 export sounds the bass and complete piano chord between contiguous MID
  },await audioReferenceBundle());
  expect(Math.min(...result.peaks)).toBeGreaterThan(.0001);
  expect(result.error).toBeLessThan(2/32768);
+});
+
+test('Room returns a subtle, measurable snare tail at playback and export rates', async ({ page }: { page: Page }): Promise<void> => {
+ await page.goto('/');
+ const source = await audioReferenceBundle();
+ const rows = await page.evaluate(async source => {
+  const lib = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+  const fetchAudio = async (url: string): Promise<ArrayBuffer> => (await fetch(url)).arrayBuffer();
+  const [snare, impulse] = await Promise.all([fetchAudio(lib.DRUM_BUFFERS.snare_med), fetchAudio(lib.ROOM_IR_URL)]);
+  const rows = [];
+  for (const rate of [44100, 48000]) {
+   const decode = new OfflineAudioContext(2, 1, rate);
+   const sample = await decode.decodeAudioData(snare.slice(0));
+   const ir = await decode.decodeAudioData(impulse.slice(0));
+   type RoomEnergy = { dry: number; wet: number; tail: number; peak: number };
+   const render = async (room: number, attachRoom: boolean = true): Promise<RoomEnergy> => {
+    const ctx = new OfflineAudioContext(2, rate, rate);
+    // Observe the same mono sums as the two desk analysers, before compression.
+    const taps = ctx.createChannelMerger(2);
+    taps.connect(ctx.destination);
+    const bus = lib.createBackingBus(ctx, ctx.createGain(), .6);
+    if (attachRoom) bus.attachRoom(ir);
+    bus.setMix({ ...lib.DEFAULT_BACKING_MIX, room }, .6, 'piano');
+    bus.drums.connect(taps, 0, 0);
+    bus.room.connect(taps, 0, 1);
+    const hit = ctx.createBufferSource();
+    hit.buffer = sample;
+    const gain = ctx.createGain();
+    gain.gain.value = .1;
+    hit.connect(gain).connect(bus.pans.snare);
+    hit.start(0, 0, .1);
+    const pcm = await ctx.startRendering();
+    bus.dispose();
+    const energy = (data: Float32Array): number => data.reduce((sum, v) => sum + v * v, 0);
+    const wet = pcm.getChannelData(1);
+    return { dry: energy(pcm.getChannelData(0)), wet: energy(wet), tail: energy(wet.subarray(rate * .11)),
+     peak: wet.reduce((max, v) => Math.max(max, Math.abs(v)), 0) };
+   };
+   const full = await render(lib.DEFAULT_BACKING_MIX.room);
+   rows.push({ rate, full, half: await render(.5), muted: await render(0), missing: await render(1, false) });
+  }
+  return rows;
+ }, source);
+ for (const { rate, full, half, muted, missing } of rows) {
+  // Allow for decoder and resampler differences around the measured −25 dB.
+  const relativeDb = 10 * Math.log10(full.wet / full.dry);
+  expect(Math.abs(relativeDb + 25), `${rate} Hz Room level: ${relativeDb} dB`).toBeLessThan(3);
+  expect(full.peak).toBeGreaterThan(.001);
+  expect(full.tail).toBeGreaterThan(0);
+  expect(half.wet / full.wet).toBeCloseTo(.25, 4);
+  expect(muted.wet).toBe(0);
+  expect(muted.dry).toBeCloseTo(full.dry, 5);
+  expect(missing.wet).toBe(0);
+  expect(missing.dry).toBeCloseTo(full.dry, 5);
+ }
 });

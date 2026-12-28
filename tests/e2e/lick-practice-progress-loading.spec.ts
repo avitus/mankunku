@@ -51,9 +51,15 @@ for (const entry of ['daily', 'detail'] as const) {
 			await route.fallback();
 		});
 		await page.goto(entry === 'daily' ? '/lick-practice' : `/licks/${LICK}`);
-		const loading = page.getByRole('button', { name: 'Loading progress…', exact: true });
+		const loading = page.getByRole('button', { name: entry === 'daily' ? 'Start Daily Practice' : 'Loading progress…', exact: true });
 		try {
 			await expect(loading).toBeDisabled();
+			if (entry === 'daily') {
+				const launch = page.getByRole('region', { name: 'Start practice' });
+				await expect(launch.locator('[aria-live="polite"]')).toHaveText('Loading progress…');
+				await expect(page.getByText('Loading progress…', { exact: true })).toHaveCount(1);
+				await expect(launch.locator('a, p')).toHaveCount(0);
+			}
 			await expect(page.getByTestId('onboarding-overlay')).not.toBeVisible();
 			await expect(page).not.toHaveURL(/\/lick-practice\/session$/);
 		} finally {

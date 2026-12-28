@@ -19,7 +19,7 @@
 </script>
 
 <svelte:head><title>Recent sessions — Mankunku Admin</title><meta name="robots" content="noindex" /></svelte:head>
-<StudioPage eyebrow="Back office / Player progress" title="Recent sessions" description={data.name}>
+<StudioPage title="Recent sessions" context={data.name}>
 	{#snippet actions()}<a class="review-link" href="/admin">← All players</a>{/snippet}
 	<div class="review-desk">
 		<div class="review-tools">

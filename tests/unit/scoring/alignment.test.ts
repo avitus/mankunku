@@ -385,3 +385,37 @@ describe('alignNotes with a stray note (Honeysuckle Rose, 2026-10-03)', () => {
 		expect(SKIP_COST).toBe(1.5);
 	});
 });
+
+describe('alignNotes with one late pitch match and a full rhythm', () => {
+	const expected = [
+		makeNote(60, [0, 1], [3, 8]), makeNote(64, [3, 8]),
+		makeNote(67, [1, 2], [1, 4]), makeNote(70, [3, 4], [1, 4])
+	];
+	// At 120 bpm with 60% swing the slots are 0, 0.8, 1.0 and 1.5 seconds.
+	const played = [60, 62, 64, 67].map((midi, i) =>
+		makeDetected(midi, [0.35, 0.98, 1.21, 1.66][i]));
+	const slots = (notes: DetectedNote[]): (number | null)[] => alignNotes(expected, notes, TEMPO, 0.6)
+		.filter(p => p.expectedIndex !== null).map(p => p.detectedIndex);
+
+	it('keeps the three substitutions in time despite the late first attack', () => {
+		expect(slots(played)).toEqual([0, 1, 2, 3]);
+	});
+
+	it('leaves the short fragment between the second and third attacks unpaired', () => {
+		const fragment = { ...makeDetected(57, 1.15), duration: 0.06 };
+		expect(slots([...played.slice(0, 2), fragment, ...played.slice(2)])).toEqual([0, 1, 3, 4]);
+	});
+
+	it('preserves a real extra and miss when four attacks do not fit the swung rhythm', () => {
+		// The extra comes halfway through the long opening note. E and G
+		// land on their own slots with the same delay as the opening C.
+		const notes = played.map((n, i) => ({ ...n, onsetTime: [0.35, 0.65, 1.15, 1.35][i] }));
+		expect(slots(notes)).toEqual([0, 2, 3, null]);
+	});
+
+	it('does not use a ghost as evidence that the entire rhythm was played', () => {
+		const notes = [...played];
+		notes[1] = { ...notes[1], ghost: true };
+		expect(slots(notes)).toEqual([0, 2, 3, null]);
+	});
+});

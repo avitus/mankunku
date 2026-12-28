@@ -568,7 +568,7 @@
 
 <div class="record-lick" class:focused-playback={counting || playing}>
 	<a href="/licks/add" class="rl-back">← Add licks</a>
-	<StudioPage eyebrow="From your playing to your vocabulary" title="Record a lick" description="Play a phrase. Keep the idea.">
+	<StudioPage title="Record a lick">
 		{#snippet actions()}<span class="rl-experimental">Experimental</span>{/snippet}
 		<div class="rl-layout">
 			<section bind:this={recordingDesk} class="rl-console" class:rl-count-in={counting} class:rl-starting={active && !counting && !playing} class:rl-play={playing} class:rl-ready={recordState === 'idle'} aria-label="Recording desk">

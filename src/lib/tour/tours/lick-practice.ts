@@ -18,7 +18,7 @@ export const lickPracticeTour: DriveStep[] = [
 		popover: {
 			title: 'What does "tagged" mean?',
 			description:
-				"Tagging is how you mark a lick for the practice rotation. On the Licks page, tap + Practice on a lick's card (or ☆ Add to Practice on its page). Then give it a progression with the Practice over pills on its page — a lick without one can't be scheduled. The set persists — tag once, practice forever.",
+				'In My Licks, choose Add to practice set. Open the lick and choose a progression under Practice over so it can appear in a session.',
 			align: 'center'
 		}
 	},

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WeimarCredit from '$lib/components/licks/WeimarCredit.svelte';
+	import { lickPresentation } from '$lib/lickbrowser/presentation';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -149,6 +151,8 @@
 	const baseLick = $derived.by(() =>
 		getLickById(page.params.id ?? '') ?? (userLick?.id === page.params.id ? userLick : null)
 	);
+
+	const display = $derived(baseLick ? lickPresentation(baseLick) : null);
 
 	$effect(() => {
 		if (!baseLick) {
@@ -391,22 +395,30 @@
 </script>
 
 <svelte:head>
-	<title>{lick?.name ?? 'Lick'} — Mankunku</title>
+	<title>{display?.title ?? 'Lick'} — Mankunku</title>
 </svelte:head>
 
 <div class="lick-detail">
 	<a href="/licks" class="ld-back">← My Licks</a>
-	{#if lick && baseLick && sheet}
-		<StudioPage eyebrow="Your vocabulary / Lick detail" title={baseLick.name} description="A phrase for your next chorus.">
+	{#if lick && baseLick && display && sheet}
+		<StudioPage title={display.title}>
 			{#snippet actions()}
 				<div class="ld-identity">
 					<CommunityProgression phrase={{ ...baseLick, category: currentCategory ?? baseLick.category }} />
-					<span>{isOwnLick ? (baseLick.source === 'user-entered' ? 'Entered by you' : 'Recorded by you') : (baseLick.source === 'user-entered' || baseLick.source === 'user-recorded' ? 'Community lick' : 'From the library')}</span>
+					<span>
+						{#if display.reference}
+							<WeimarCredit reference={display.reference} />
+						{:else if isOwnLick}
+							{baseLick.source === 'user-entered' ? 'Entered by you' : 'Recorded by you'}
+						{:else}
+							{baseLick.source === 'user-entered' || baseLick.source === 'user-recorded' ? 'Community lick' : 'From the library'}
+						{/if}
+					</span>
 				</div>
 			{/snippet}
 			<div class="ld-grid">
 				<div class="ld-work">
-					<StudioPanel id="lick-score" number="01" title="On the desk">
+					<StudioPanel id="lick-score" title="On the desk">
 						<div class="ld-score-heading">
 							<span class="studio-label">Written pitch{#if primaryTemplate}<span class="ld-over" data-testid="lick-progression"> · over {primaryTemplate.name}</span>{/if}</span>
 							<label for="lick-written-key">Play in
@@ -417,9 +429,9 @@
 						</div>
 						<!-- Dense music scrolls inside the well, including for keyboard users. -->
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-						<div class="ld-score" role="region" aria-label="Sheet music for {baseLick.name}" tabindex="0">
+						<div class="ld-score" role="region" aria-label="Sheet music for {display.title}" tabindex="0">
 							<div class="ld-notation">
-								<NotationDisplay tune={{ ...sheet.tune, title: baseLick.name }} tuneOptions={scoreOptions} instrument={getInstrument()} variant="practice" frameless staffWidth={750} />
+								<NotationDisplay tune={{ ...sheet.tune, title: display.title }} tuneOptions={scoreOptions} instrument={getInstrument()} variant="practice" frameless staffWidth={750} />
 							</div>
 						</div>
 						<div class="ld-transport">
@@ -440,7 +452,10 @@
 								{#if isOwnLick && currentCategory}
 									<div class="ld-category-field"><label for="lick-category">Category</label><select id="lick-category" value={currentCategory} onchange={(event) => handleSetCategory(event.currentTarget.value as PhraseCategory)}>{#each CATEGORY_ENTRIES as { value, label }}<option {value}>{label}</option>{/each}</select></div>
 								{/if}
-								<div class="ld-metadata-tags">{#each baseLick.tags.filter(t => t !== 'practice' && t !== 'user-entered') as tag}<span>#{tag}</span>{/each}</div>
+								{#if display.reference && baseLick.source}<p>{baseLick.source}</p>{/if}
+								{#if display.tags.length}
+									<div class="ld-metadata-tags">{#each display.tags as tag}<span>#{tag}</span>{/each}</div>
+								{/if}
 							</div>
 						</details>
 					</StudioPanel>
@@ -453,7 +468,7 @@
 					</section>
 				</div>
 				<aside class="ld-rail" aria-label="Practice and library">
-					<StudioPanel id="lick-practice-options" number="02" title="Practice">
+					<StudioPanel id="lick-practice-options" title="Practice">
 						<button class="studio-action ld-practice" disabled={lickPractice.progressLoading} onclick={practiceThis}>{lickPractice.progressLoading ? 'Loading progress…' : 'Practice'}</button>
 						<button class="ld-membership" aria-pressed={isPracticeTagged} onclick={handleTogglePracticeTag} title={isPracticeTagged ? 'Remove from lick practice' : 'Add to lick practice'}>{isPracticeTagged ? '✓ In Practice Set' : '+ Add to Practice'}</button>
 						<div class="ld-tags">

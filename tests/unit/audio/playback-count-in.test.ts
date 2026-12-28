@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => {
 		transport, repeats, onces, startCoda,
 		scheduleMetronome: vi.fn(async () => {}),
 		playCountOff: vi.fn(),
+		queuePracticeCountIn: vi.fn(),
 		backingLoaded: { value: true },
 		kitLoaded: { value: true }
 	};
@@ -62,6 +63,7 @@ vi.mock('tone', () => {
 		disconnect() { return this; }
 	}
 	return {
+		now: () => 5,
 		start: async () => {},
 		getTransport: () => mocks.transport,
 		getDraw: () => ({ schedule: noop }),
@@ -92,6 +94,7 @@ vi.mock('$lib/audio/audio-context', () => ({
 }));
 vi.mock('$lib/audio/metronome', () => ({
 	scheduleMetronome: mocks.scheduleMetronome,
+	queuePracticeCountIn: mocks.queuePracticeCountIn,
 	disposeMetronome: vi.fn(),
 	warmUpMetronome: vi.fn(async () => {}),
 	setMetronomeVolume: vi.fn(async () => {})
@@ -163,13 +166,26 @@ describe('playPhrase drum count-in', () => {
 		mocks.kitLoaded.value = true;
 	});
 
-	it('keeps one silent lead-in bar when no count-in is asked for', async () => {
+	it('queues the opening click bar at the transport start and hands off to the band', async () => {
 		const { playPhrase, stopPlayback } = await import('$lib/audio/playback');
 		const { scheduleBackingTrack } = await import('$lib/audio/backing-track');
 		const playing = playPhrase(phrase, options);
 		await vi.waitFor(() => expect(mocks.transport.start).toHaveBeenCalled());
 		expect(vi.mocked(scheduleBackingTrack).mock.calls[0][2]).toBe(BAR);
 		expect(countInEvents(BAR)).toEqual([]);
+		expect(mocks.transport.start).toHaveBeenCalledWith(5.1);
+		expect(mocks.queuePracticeCountIn).toHaveBeenCalledExactlyOnceWith(5.1, [4, 4], 180);
+		expect(mocks.scheduleMetronome).not.toHaveBeenCalled();
+		await stopPlayback();
+		await playing;
+	});
+
+	it('starts the unaccompanied click loop after exactly one printed count-in bar', async () => {
+		const { playPhrase, stopPlayback } = await import('$lib/audio/playback');
+		const playing = playPhrase({ ...phrase, timeSignature: [6, 8] }, { ...options, backingTrackEnabled: false }, true);
+		await vi.waitFor(() => expect(mocks.transport.start).toHaveBeenCalled());
+		expect(mocks.queuePracticeCountIn).toHaveBeenCalledExactlyOnceWith(5.1, [6, 8], 180);
+		expect(mocks.scheduleMetronome).toHaveBeenCalledExactlyOnceWith(6, null, `${3 * PPQ}i`, expect.any(Function), 8);
 		await stopPlayback();
 		await playing;
 	});

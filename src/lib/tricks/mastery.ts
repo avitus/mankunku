@@ -193,6 +193,30 @@ export function getVariantByKey(variantKey: string): TrickVariantDefinition | un
 	return VARIANTS_BY_KEY.get(variantKey);
 }
 
+/** Every prerequisite within a variant is required, across all its clauses. */
+function requiredPasses(variant: TrickVariantDefinition): string {
+	return variant.prerequisites.flatMap(({ variants, passes }: TrickVariantDefinition['prerequisites'][number]): string[] =>
+		variants.map((key: string): string => {
+			const label = getVariantByKey(key)?.label ?? key;
+			return `${label} ${passes === 1 ? 'once' : `${passes} times`}`;
+		})
+	).join(' and ');
+}
+
+export function variantRequirement(variant: TrickVariantDefinition): string {
+	const required = requiredPasses(variant);
+	return required ? `Pass ${required}.` : '';
+}
+
+/** A parameter becomes selectable through any variant carrying that value. */
+export function optionRequirement(trickId: string, name: string, value: string): string {
+	const paths = getVariantsForTrick(trickId)
+		.filter((variant: TrickVariantDefinition): boolean => variant.params[name] === value)
+		.map(requiredPasses);
+	if (!paths.length || paths.includes('')) return '';
+	return `Pass ${[...new Set(paths)].join(' or pass ')}.`;
+}
+
 /** Sum passCount for a variant across all practiced keys (missing → 0). */
 export function totalVariantPasses(progress: TrickPracticeProgress, variantKey: string): number {
 	const perKey = progress[variantKey];

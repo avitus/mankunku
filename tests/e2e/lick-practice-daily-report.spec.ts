@@ -33,11 +33,15 @@ test.describe('lick-practice session flow', () => {
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/lick-practice');
 		await page.getByRole('button', { name: /start daily practice/i }).click();
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 60_000 });
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 60_000 });
 		// The report recommends the lick that scored WORST, and the mocked
 		// oscillator's scores move with CPU load (27% vs 17% under the full
 		// suite), so which lick comes first is not fixed. What is: each Deep
 		// follow-up moves the recommendation to a lick not yet drilled.
+		const drills = page.getByRole('region', { name: 'Suggested drills' });
+		await expect(drills.getByText('Recommended', { exact: true })).toHaveCount(1);
+		await expect(drills.getByRole('article')).toHaveCount(ids.length);
+		await expect(drills).not.toContainText(/Another direction|Start here|Give this key/);
 		const recommended = new Set<string>();
 		for (let i = 0; i < ids.length; i++) {
 			const next = page.getByRole('button', { name: /^Start deep practice: D on Follow-up \d$/ }).last();
@@ -57,10 +61,12 @@ test.describe('lick-practice session flow', () => {
 						!prior.includes(entry.id) && entry.report.totalAttempts > 0), previousIds),
 				{ timeout: 30_000 }).toBe(true);
 			await page.getByRole('button', { name: /end session/i }).click();
-			await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible();
+			await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible();
 		}
 		await expect(page.getByRole('button', { name: /start deep practice/i })).toHaveCount(0);
-		await expect(page.getByText(/You've covered the recommended follow-ups/)).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Suggested drills' })).toHaveCount(0);
+		await expect(page.locator('.closing')).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Scores by lick and key' })).toBeVisible();
 	});
 
 	test('minor key labels agree across Daily report, recommendation and recommended Deep', async ({ page, browserName }) => {
@@ -81,7 +87,7 @@ test.describe('lick-practice session flow', () => {
 		await page.getByRole('button', { name: /start daily practice/i }).click();
 		// Concert C minor is D minor for the seeded tenor player.
 		await expect(page.getByText('D-', { exact: true }).first()).toBeVisible();
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 60_000 });
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 60_000 });
 		await expect(page.getByText('D-', { exact: true }).first()).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Start deep practice: D- on Sonny Stitt - Indiana', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: /start deep practice/i }).last().click();
@@ -106,7 +112,7 @@ test.describe('lick-practice session flow', () => {
 		await page.goto('/lick-practice');
 		await page.getByRole('button', { name: /start daily practice/i }).click();
 		await expect(page.getByTestId('lead-sheet-row')).toBeVisible();
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({ timeout: 45_000 });
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({ timeout: 45_000 });
 		await expect(page.getByText('Upcoming Licks', { exact: false })).toHaveCount(0);
 		const map = page.getByRole('region', { name: 'Scores by lick and key' });
 		await expect(map).toBeVisible();
@@ -124,7 +130,7 @@ test.describe('lick-practice session flow', () => {
 		await page.screenshot({ path: test.info().outputPath('report-mobile.png'), fullPage: true });
 		await cell.click();
 		await expect(page.getByTestId('focus-ramp')).toBeVisible();
-		await expect(page.getByRole('heading', { name: /session report/i })).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: /session notes/i })).toHaveCount(0);
 		await page.getByRole('button', { name: /end session/i }).click();
 	});
 });

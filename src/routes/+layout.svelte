@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page, updated } from '$app/state';
+	import { beforePracticeReload } from '$lib/ui/practice-reload';
 	import { isOnboardingRoute } from '$lib/state/onboarding-routes';
 	import { setMixerLevels } from '$lib/audio/mixer';
 	import { settings, applyTheme } from '$lib/state/settings.svelte';
@@ -15,6 +16,7 @@
 	import {
 		shouldHardReloadOnNavigation,
 		setPendingNavTarget,
+		navigationRevision,
 		clearNavRecoveryLatch
 	} from '$lib/util/stale-chunk';
 	import { accountLabel } from '$lib/ui/user-name';
@@ -105,7 +107,13 @@
 		setPendingNavTarget(nav.to?.url.href ?? null);
 		if (shouldHardReloadOnNavigation(nav, updated.current) && nav.to) {
 			nav.cancel();
-			location.href = nav.to.url.href;
+			const target = nav.to.url.href;
+			const request = navigationRevision();
+			// A second navigation supersedes this target during the wait.
+			const reload = (): void => {
+				if (request === navigationRevision()) location.href = target;
+			};
+			void beforePracticeReload().then(reload, reload);
 		}
 	});
 
@@ -268,7 +276,11 @@
 		// user's in-memory state under whoever is now signed in.
 		let teardownCrossTab: (() => void) | undefined;
 		import('$lib/persistence/user-scope').then(({ initCrossTabSync }) => {
-			teardownCrossTab = initCrossTabSync();
+			teardownCrossTab = initCrossTabSync((): void => {
+				void invalidate('supabase:auth').catch((error: unknown): void => {
+					console.warn('Could not verify the cross-tab account change', error);
+				});
+			});
 		});
 
 		// Flush debounced/queued cloud syncs when the tab is hidden or unloaded

@@ -70,7 +70,7 @@ anonTest.describe('anonymous visitor (crawler-equivalent)', () => {
 authTest.describe('signed-in visitor', () => {
 	authTest('home still renders the dashboard, not the landing', async ({ signedInPage }) => {
 		await signedInPage.goto('/');
-		await expect(signedInPage.getByRole('heading', { name: /Morning|Afternoon|Evening/i })).toBeVisible();
+		await expect(signedInPage.getByRole('heading', { name: 'Practice', level: 1, exact: true })).toBeVisible();
 		await expect(
 			signedInPage.getByRole('heading', { name: /develop your ear/i })
 		).not.toBeVisible();

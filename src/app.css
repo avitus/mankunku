@@ -39,6 +39,7 @@
 	--color-practice-divider: #627287;
 	/* Ear Training (default) — Blue Note peacock teal */
 	--color-accent: #2e8b9e;
+	--color-ear-button: #2e7788;
 	--color-accent-hover: #1f6b7a;
 	--color-success: #22c55e;
 	--color-warning: #eab308;
@@ -794,7 +795,7 @@ html {
 	--studio-shadow: inset 0 1px #ffffffaa, 0 5px 15px #2433440d;
 }
 .studio-desk [data-domain='ear-training'] {
-	--studio-button: #2e7788;
+	--studio-button: var(--color-ear-button);
 	--studio-accent-text: #83bdc8;
 }
 .studio-desk [data-domain='lick-practice'] {
@@ -851,26 +852,6 @@ html {
 }
 :root.light .studio-desk .studio-label {
 	color: var(--color-brass);
-}
-.studio-heading-plate {
-	border-right: 2px solid var(--color-brass);
-	padding-right: 20px;
-	text-align: right;
-	display: grid;
-	gap: 9px;
-}
-.studio-heading-plate span {
-	font: 22px var(--font-display);
-	letter-spacing: 0.04em;
-}
-.studio-heading-plate strong {
-	font-size: 10px;
-	letter-spacing: 0.15em;
-	color: var(--color-brass-soft);
-}
-.studio-heading-plate small {
-	font-size: 9px;
-	color: var(--studio-muted);
 }
 .studio-panel {
 	position: relative;
@@ -1051,9 +1032,6 @@ html {
 	.studio-page-heading {
 		margin-bottom: 26px;
 	}
-	.studio-heading-plate {
-		display: none;
-	}
 	.studio-panel {
 		padding: 26px 18px 22px;
 	}
@@ -1202,23 +1180,6 @@ html {
 	margin-top: 0;
 	justify-content: flex-end;
 }
-.library-total {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-}
-.library-total strong {
-	color: var(--color-brass-soft);
-	font: italic 42px var(--font-display);
-}
-:root.light .library-total strong {
-	color: var(--color-brass);
-}
-.library-total span {
-	font-size: 12px;
-	color: var(--studio-muted);
-	max-width: 80px;
-}
 .library-scope {
 	display: grid;
 	gap: 6px;
@@ -1245,19 +1206,6 @@ html {
 }
 :root.light .library-scope b {
 	color: var(--color-brass);
-}
-.library-next {
-	padding: 0 20px;
-}
-.library-next h2 {
-	font: 25px/1.25 var(--font-display);
-	margin: 12px 0;
-}
-.library-next p:not(.studio-label) {
-	font-size: 12px;
-	color: var(--studio-muted);
-	line-height: 1.8;
-	margin-bottom: 18px;
 }
 .library-help {
 	display: flex;
@@ -1326,8 +1274,5 @@ html {
 	}
 	.library-view-switch {
 		margin-left: 0;
-	}
-	.library-next {
-		padding: 0;
 	}
 }

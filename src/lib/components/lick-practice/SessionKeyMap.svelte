@@ -37,17 +37,17 @@
 	}
 </script>
 
-<section class="key-map" aria-label="Session report">
+<section class="key-map" aria-label="Session notes">
 	<header class="report-heading">
-		<div><div class="eyebrow">{report.roundsCompleted !== undefined ? 'Deep Practice' : 'Lick Practice'}</div><h1>Session Report</h1></div>
+		<div><div class="eyebrow">{report.roundsCompleted !== undefined ? 'Deep Practice' : 'Lick Practice'}</div><h1>Session notes</h1></div>
 		<p>{report.licks.length} {report.licks.length === 1 ? 'lick' : 'licks'} <span>·</span> {report.elapsedMinutes} min</p>
 	</header>
-	{#if children}<div class="deep-summary">{@render children()}</div>{/if}
+	{#if keys.length && children}<div class="deep-summary">{@render children()}</div>{/if}
 	{#if keys.length}
 		<!-- Keyboard users need to scroll the table without starting a session. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div class="map-scroll" role="region" aria-label="Scores by lick and key" tabindex="0">
-			<table style:min-width="{Math.max(550, 220 + keys.length * 75)}px">
+			<table style:min-width="calc(var(--lick-column) + {keys.length * 80}px)">
 				<caption class="sr-only">This session's accuracy with each key's rolling score. Select a score to start Deep Practice in that key.</caption>
 				<thead><tr><th scope="col">Lick</th>{#each keys as key}<th scope="col">{label(key, headerMode)}</th>{/each}</tr></thead>
 				<tbody>{#each report.licks as lick, rowIndex (`${lick.lickId}:${rowIndex}`)}
@@ -83,27 +83,37 @@
 				{/each}</tbody>
 			</table>
 		</div>
-	{:else}<div class="empty">No attempts recorded this session.<p>Start a new session to record your first take.</p></div>{/if}
+	{:else}<div class="empty">No attempts recorded this session.</div>{/if}
 
 	{#if actions.length}
-		<section class="next-practice" aria-label="Further practice">
-			<div class="section-heading"><h2>Go deeper</h2><span>Choose your next focus</span></div>
+		<section class="next-practice" aria-labelledby="suggested-drills">
+			<h2 id="suggested-drills">Suggested drills</h2>
 			<div class="options" style:--option-count={actions.length}>
 				{#each actions as step, i}
 					{@const action = step.action!}{@const focus = step.focus!}
 					<article class:recommended={i === 0}>
-						<div class="option-heading"><span class="eyebrow">{i === 0 ? 'Start here' : 'Another direction'}</span><span>0{i + 1}</span></div>
+						<div class="option-heading">{#if i === 0}<span class="eyebrow">Recommended</span>{/if}</div>
 						<div class="focus"><span>{focus.keyLabel}</span><h3>{focus.lickName}</h3></div>
-						<p class="evidence">{focus.sessions === 1 ? `${pct(focus.typicalScore)}% session score` : `${pct(focus.typicalScore)}% typical · ${focus.sessions} recent sessions`}</p>
-						<p class="reason">{focus.sessions === 1 ? 'Give this key a focused run before the full rotation.' : `Below 90% in ${focus.weakSessions} of those sessions. Start on this key, then bring the others back.`}</p>
+						<div class="history-summary">
+							<p class="evidence">{focus.sessions === 1 ? `${pct(focus.typicalScore)}% session score` : `${pct(focus.typicalScore)}% typical`}</p>
+							{#if focus.sessions > 1}
+								<p class="reason">Below 90% in {focus.weakSessions} of {focus.sessions} recent sessions.</p>
+							{/if}
+						</div>
 						<button class="start" class:primary={i === 0} onclick={() => onstart(action)} aria-label="Start deep practice: {focus.keyLabel} on {focus.lickName}">Practice {focus.keyLabel} <span aria-hidden="true">→</span></button>
 					</article>
 				{/each}
 			</div>
 		</section>
-	{:else if steps[0]}<div class="closing"><h2>{steps[0].headline}</h2><p>{steps[0].reason}</p></div>{/if}
+	{:else if steps[0]?.kind === 'rest'}<div class="closing"><h2>{steps[0].headline}</h2><p>{steps[0].reason}</p></div>{/if}
+	{#if keys.length}
+		<details class="focus-help">
+			<summary>How one-key practice works</summary>
+			<p>Start with the selected key about 10% below the saved tempo. Each clear raises the tempo by the Tempo Bump percentage. A score below 75% lowers it by three times that percentage. Clear the key at the saved tempo to bring the other unlocked keys back one at a time.</p>
+		</details>
+	{/if}
 	<footer><div class="exit-actions"><button onclick={ondone}>New Session</button><a href="/">Done for today</a></div>
-		<details><summary>About rolling scores</summary><p>The large number is this session's score. The bar shows that score; the white marker shows the rolling score, which gives recent attempts more weight and includes this session. Scores can span different tempos.</p></details>
+		{#if keys.length}<details><summary>About rolling scores</summary><p>The large number is this session's score. The bar shows that score; the white marker shows the rolling score, which gives recent attempts more weight and includes this session. Scores can span different tempos.</p></details>{/if}
 	</footer>
 </section>
 
@@ -115,8 +125,8 @@
 	.report-heading>p { font-size:12px; color:var(--studio-muted); white-space:nowrap; } .report-heading>p>span { margin:0 8px; }
 	.deep-summary { margin-bottom:20px; }
 	.map-scroll { overflow:auto; border:1px solid var(--studio-border); border-radius:7px; background:var(--studio-panel); }
-	table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; }
-	th:first-child { width:220px; text-align:left; padding-left:24px; position:sticky; left:0; z-index:2; background:var(--studio-panel); border-right:1px solid color-mix(in srgb,var(--studio-border) 35%,transparent); }
+	table { --lick-column: 220px; border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; }
+	th:first-child { width:var(--lick-column); text-align:left; padding-left:24px; position:sticky; left:0; z-index:2; background:var(--studio-panel); border-right:1px solid color-mix(in srgb,var(--studio-border) 35%,transparent); }
 	thead th { padding:13px 10px; font:500 14px var(--font-display); color:var(--studio-muted); background:var(--studio-well); }
 	thead th:first-child { font:11px var(--font-display); background:var(--studio-well); z-index:3; }
 	tbody th { padding:18px 12px 18px 24px; font-weight:400; } tbody tr+tr>th,tbody tr+tr>td { border-top:1px solid color-mix(in srgb,var(--studio-border) 25%,transparent); }
@@ -131,12 +141,14 @@
 	.track { width:100%; height:3px; background:color-mix(in srgb,var(--studio-muted) 20%,transparent); position:relative; margin-top:12px; }.track>span { display:block; background:currentColor; height:100%; opacity:.65; }.track>i { position:absolute; top:-3px; width:3px; height:9px; background:var(--studio-text); box-shadow:0 0 0 1px var(--studio-panel); transform:translateX(-2px); border-radius:2px; }
 	.score-cell:hover { border-color:var(--color-brass); }.score-cell:focus-visible { outline:2px solid var(--color-brass); outline-offset:2px; }.cell-key { font-size:10px; margin-bottom:3px; }
 	.unplayed { display:grid; place-items:center; height:92px; color:var(--studio-muted); opacity:.5; }
-	.next-practice { margin-top:28px; }.section-heading { display:flex; justify-content:space-between; align-items:baseline; gap:15px; margin-bottom:15px; } h2 { font:500 26px var(--font-display); margin:0; }.section-heading>span { font-size:11px; color:var(--studio-muted); }
+	.next-practice { margin-top:28px; }h2 { font:500 26px var(--font-display); margin:0; }.next-practice h2 { margin-bottom:15px; }
 	.options { display:grid; grid-template-columns:repeat(var(--option-count),minmax(0,1fr)); gap:16px; }article { display:flex; flex-direction:column; border:1px solid var(--studio-border); background:var(--studio-panel); border-radius:6px; padding:20px; }article.recommended { border-color:var(--color-brass); background:linear-gradient(130deg,var(--studio-panel-highlight),var(--studio-panel)); box-shadow:inset 0 2px var(--color-brass); }
-	.option-heading { display:flex; justify-content:space-between; align-items:center; }.option-heading>span:last-child { font-size:12px; color:var(--studio-muted); }article:not(.recommended) .eyebrow { color:var(--studio-muted); }
+	.option-heading { min-height: 16px; }
 	.focus { display:flex; align-items:center; gap:16px; margin:20px 0 15px; min-height:58px; }.focus>span { font:46px/1 var(--font-display); min-width:56px; color:var(--color-brass-soft); }h3 { font:500 20px/1.2 var(--font-display); margin:0; }
-	.evidence { font-size:11px; color:var(--studio-text); margin:0; font-variant-numeric:tabular-nums; }.reason { font-size:12px; color:var(--studio-muted); line-height:1.7; margin:8px 0 0; flex:1; }
+	.history-summary { flex: 1; }
+	.evidence { font-size:11px; color:var(--studio-text); margin:0; font-variant-numeric:tabular-nums; }.reason { font-size:12px; color:var(--studio-muted); line-height:1.7; margin:8px 0 0; }
 	.start { display:flex; align-items:center; justify-content:space-between; gap:20px; width:100%; border:1px solid var(--studio-border); border-radius:4px; background:var(--studio-panel-highlight); color:var(--studio-text); padding:12px 14px; font-size:12px; font-weight:600; margin-top:20px; min-height:44px; cursor:pointer; }.start.primary { background:var(--studio-button); color:white; box-shadow:inset 0 1px #ffffff19,0 3px 5px #0002; }.start:hover { filter:brightness(1.1); }
-	footer { display:flex; align-items:baseline; justify-content:space-between; margin-top:24px; gap:20px; color:var(--studio-muted); font-size:11px; }details { text-align:right; max-width:350px; }summary { cursor:pointer; padding:12px 0; }details p { line-height:1.7; margin:8px 0; }.exit-actions { display:flex; align-items:center; gap:22px; }.exit-actions button { border:1px solid var(--studio-border); border-radius:4px; background:transparent; color:var(--studio-text); padding:12px 16px; min-height:44px; cursor:pointer; }.exit-actions a { color:var(--studio-muted); padding:12px 0; }.empty,.closing { padding:24px; background:var(--studio-panel); border-radius:6px; }.empty p,.closing p { color:var(--studio-muted); font-size:13px; line-height:1.7; }.closing { margin-top:20px; }.reset { border:0; border-bottom:1px solid var(--studio-border); color:var(--studio-muted); background:none; margin-top:9px; font-size:11px; padding:5px 0; cursor:pointer; }.reset-note { font-size:11px; color:var(--studio-muted); }
-	@media(max-width:700px) { .report-heading { align-items:flex-start; gap:12px; }.report-heading>p { font-size:10px; }.options { grid-template-columns:1fr; } th:first-child { width:180px; padding-left:16px; }tbody th>a { font-size:17px; }footer { align-items:flex-start; flex-wrap:wrap; }details { text-align:left; }.section-heading h2 { font-size:24px; }.focus { margin-block:15px; } }
+	.focus-help { margin-top: 16px; text-align: left; max-width: 65ch; font-size: 13px; color: var(--studio-muted); }
+	footer { display:flex; align-items:baseline; justify-content:space-between; margin-top:24px; gap:20px; color:var(--studio-muted); font-size:11px; }details { text-align:right; max-width:350px; }summary { cursor:pointer; padding:12px 0; }details p { line-height:1.7; margin:8px 0; }.exit-actions { display:flex; align-items:center; gap:22px; }.exit-actions button { border:1px solid var(--studio-border); border-radius:4px; background:transparent; color:var(--studio-text); padding:12px 16px; min-height:44px; cursor:pointer; }.exit-actions a { color:var(--studio-muted); padding:12px 0; }.empty,.closing { padding:24px; background:var(--studio-panel); border-radius:6px; }.closing p { color:var(--studio-muted); font-size:13px; line-height:1.7; }.closing { margin-top:20px; }.reset { border:0; border-bottom:1px solid var(--studio-border); color:var(--studio-muted); background:none; margin-top:9px; font-size:11px; padding:5px 0; cursor:pointer; }.reset-note { font-size:11px; color:var(--studio-muted); }
+	@media(max-width:700px) { .report-heading { align-items:flex-start; gap:12px; }.report-heading>p { font-size:10px; }.options { grid-template-columns:1fr; } table { --lick-column: 180px; } th:first-child { padding-left:16px; }tbody th>a { font-size:17px; }footer { align-items:flex-start; flex-wrap:wrap; }details { text-align:left; }article:not(.recommended) .option-heading { display:none; } .next-practice h2 { font-size:24px; }.focus { margin-block:15px; } }
 </style>

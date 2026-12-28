@@ -69,11 +69,11 @@ export function rhythmFeedback(
 	if (Math.abs(drift) >= driftLimit && agreement >= .75 && quantile(residuals, .9) <= jitterLimit) {
 		return drift < 0
 			? 'Rushing. Leave more space between the notes.'
-			: 'Dragging. Keep the line moving.';
+			: 'Dragging.';
 	}
 	const offsets = samples.map((sample) => sample.offset);
 	if (quantile(offsets, .9) - quantile(offsets, .1) > jitterLimit * 2) {
-		return 'Uneven time. Keep the pulse steady through the phrase.';
+		return 'Uneven time.';
 	}
 	return 'Steady pulse.';
 }

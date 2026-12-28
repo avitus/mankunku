@@ -3,6 +3,7 @@
 	import { reportResetPending } from '$lib/persistence/lick-report-resets';
 	import { playRecordedTake } from '$lib/audio/media-playback';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
+	import StudioPeriod from '$lib/components/console/StudioPeriod.svelte';
 	import { extractSoundingNotes } from '$lib/music/expression';
 	import { melodySwingForStyle } from '$lib/audio/backing-styles';
 	import { lickMode } from '$lib/music/mode';
@@ -397,9 +398,7 @@
 	<div class="studio-page-heading">
 		<div>
 			<div class="studio-label">Liner notes</div>
-			<h1 class="progress-title">
-				Progress
-			</h1>
+			<h1>Progress<StudioPeriod /></h1>
 		</div>
 		<HelpLink href="/docs/user-guide#progress" label="Progress docs" />
 	</div>
@@ -416,7 +415,7 @@
 			aria-controls="panel-progress"
 			tabindex={tab === 'progress' ? 0 : -1}
 		>
-			Progress
+			Overview
 		</button>
 		<button
 			id="tab-sessions"
@@ -487,7 +486,7 @@
 
 	{#if tab === 'sessions'}
 	<div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" class="space-y-4">
-		<StudioPanel id="recent-sessions" number="07" title="Recent Sessions" domain="ear-training">
+		<section id="recent-sessions" class="studio-panel" data-domain="ear-training" aria-label="Recent Sessions">
 		<!-- Sessions sub-tabs -->
 		<div class="progress-tabs session-tabs" role="tablist" aria-label="Session type">
 			<button
@@ -703,13 +702,13 @@
 		{:else}
 			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center">
 				<p class="italic text-[var(--color-text-secondary)]">
-					The record's still spinning. Play a session to start the history.
+					No ear training sessions yet.
 				</p>
 				<a
 					href="/ear-training"
 					class="mt-3 inline-block rounded bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white hover:opacity-80 transition-opacity"
 				>
-					Start Practicing
+					Open Ear Training
 				</a>
 			</div>
 		{/if}
@@ -808,39 +807,38 @@
 			{:else}
 				<div class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center">
 					<p class="italic text-[var(--color-text-secondary)]">
-						No lick-practice sessions yet. Run one to build your history.
+						No lick-practice sessions yet.
 					</p>
 					<a
 						href="/lick-practice"
 						class="mt-3 inline-block rounded bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white hover:opacity-80 transition-opacity"
 					>
-						Start Lick Practice
+						Set up Lick Practice
 					</a>
 				</div>
 			{/if}
 		</div>
 		{/if}
-		</StudioPanel>
+		</section>
 	</div>
 	{:else}
 	<div id="panel-progress" role="tabpanel" aria-labelledby="tab-progress" class="progress-panels">
-		<!-- Progress tab -->
-
+		<!-- Overview tab -->
 
 		<div class="progress-top-grid">
 			<div data-tour="trend-chart" class="panel-with-help">
-				<StudioPanel id="tonal-mastery" number="01" title="Tonal Mastery" domain="ear-training">
+				<StudioPanel id="tonal-mastery" title="Tonal Mastery" domain="ear-training">
 					<div class="panel-help"><TooltipHint text={tooltips.progress.trend.text} position="left" /></div>
 					<TrendChart summaries={dailySummaries} studio />
 				</StudioPanel>
 			</div>
-			<StudioPanel id="this-period" number="02" title="This Period" domain="ear-training">
+			<StudioPanel id="this-period" title="This Period" domain="ear-training">
 				<PeriodCompare studio />
 			</StudioPanel>
 		</div>
 
 		<div data-tour="calendar" class="panel-with-help">
-			<StudioPanel id="practice-calendar" number="03" title="Practice Calendar" domain="ear-training">
+			<StudioPanel id="practice-calendar" title="Practice Calendar" domain="ear-training">
 				<div class="panel-help"><TooltipHint text={tooltips.progress.calendar.text} position="left" /></div>
 				<PracticeCalendar studio />
 			</StudioPanel>
@@ -849,7 +847,7 @@
 
 		<!-- Scale Proficiency breakdown -->
 		{#if scaleProfEntries.length > 0}
-			<StudioPanel id="scale-proficiency" number="04" title="Scale Proficiency" domain="ear-training">
+			<StudioPanel id="scale-proficiency" title="Scale Proficiency" domain="ear-training">
 				<div class="panel-help"><TooltipHint
 						text={tooltips.progress.scaleProficiency.text}
 						learnMore={tooltips.progress.scaleProficiency.learnMore}
@@ -905,7 +903,7 @@
 				</div>
 			</StudioPanel>
 		{:else}
-			<StudioPanel id="scale-proficiency" number="04" title="Scale Proficiency" domain="ear-training">
+			<StudioPanel id="scale-proficiency" title="Scale Proficiency" domain="ear-training">
 				<p class="progress-empty">Practice a scale in Ear Training to start tracking its proficiency.</p>
 				<a class="progress-start" href="/ear-training">Start Ear Training</a>
 			</StudioPanel>
@@ -914,7 +912,7 @@
 		<div class="progress-stack">
 		<div data-tour="unlocks" class="panel-with-help">
 		<!-- Key & scale unlock progress -->
-		<StudioPanel id="key-scale-unlocks" number="05" title="Keys &amp; Scales" domain="ear-training">
+		<StudioPanel id="key-scale-unlocks" title="Keys &amp; Scales" domain="ear-training">
 				<div class="panel-help"><TooltipHint
 					text={tooltips.progress.unlocks.text}
 					learnMore={tooltips.progress.unlocks.learnMore}
@@ -966,7 +964,7 @@
 
 		</div>
 		<!-- Key progress -->
-			<StudioPanel id="by-key" number="06" title="By Key" domain="ear-training">
+			<StudioPanel id="by-key" title="By Key" domain="ear-training">
 				<div class="key-bank">
 					{#each PITCH_CLASSES as pc}
 						{@const kp = progress.keyProgress[pc]}
@@ -1043,7 +1041,7 @@
 <style>
 	.progress-desk { --studio-gap: 20px; }
 	.studio-page-heading { margin-bottom: 20px; flex-direction: row; align-items: center; }
-	.studio-page-heading h1 { margin: 7px 0 9px; color: var(--color-accent); }
+	.studio-page-heading h1 { margin: 7px 0 9px; }
 	.progress-tabs { display: flex; width: min(100%, 340px); gap: 4px; padding: 4px; margin-bottom: 20px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-well); box-shadow: inset 0 2px 4px #0002; }
 	.progress-tab { flex: 1; min-height: 40px; border: 1px solid transparent; border-radius: 4px; color: var(--studio-muted); font-size: 12px; cursor: pointer; }
 	.progress-tab[aria-selected='true'] { color: var(--studio-text); background: var(--studio-panel-highlight); border-color: var(--studio-border); box-shadow: inset 0 1px #ffffff12; }

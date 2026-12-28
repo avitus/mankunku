@@ -8,15 +8,22 @@
 
 import type { MicPermissionState } from '$lib/types/audio';
 import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
-import { initAudio } from './audio-context';
+import { getMasterGain, getNativeAudioContext, initAudio } from './audio-context';
+import { monitorCaptureRate, prepareRateMonitor } from './capture-rate-monitor';
 import { microphoneConstraints } from './microphone-constraints';
-import { beginPracticeRoom, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
+import { stabilizeMicrophone } from './mic-stabilization';
+import { beginPracticeRoom, rawMicrophoneInput, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
 
 export interface MicCapture {
 	stream: MediaStream;
 	source: MediaStreamAudioSourceNode;
 	analyser: AnalyserNode;
 	context: AudioContext;
+	/** The end time of a confirmed fault, or null if the active checker failed. */
+	onRateFault?: (end: number | null) => void;
+	rateMonitor?: AbortController;
+	/** Wait for results from all complete blocks before committing a score. */
+	drainRate?: (since?: number) => Promise<boolean>;
 }
 
 /**
@@ -40,21 +47,59 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 	}
 }
 
+/** Permission alone must not wait for a playback clock or start a scoring graph. */
+export async function requestMicPermission(): Promise<void> {
+	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
+	for (const track of stream.getTracks()) track.stop();
+}
+
 /** Open an independent microphone graph, owned by its caller. */
-export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> {
+export async function openMicrophone(signal?: AbortSignal, checkRate: boolean = false, onWaiting?: () => void): Promise<MicCapture> {
 	const audioCtx = await initAudio();
 	signal?.throwIfAborted();
+	let native: AudioContext | undefined;
+	if (checkRate) {
+		try {
+			const context = await getNativeAudioContext(audioCtx);
+			await prepareRateMonitor(context, signal);
+			native = context;
+		} catch (error) {
+			signal?.throwIfAborted();
+			console.warn('Microphone speed check unavailable', error);
+		}
+	}
 
 	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
 
 	try {
+		// The rate monitor is optional. Route stabilization must still run
+		// if this browser failed to load its worklet.
+		if (checkRate) await stabilizeMicrophone(native ?? audioCtx, stream.getAudioTracks()[0], signal, onWaiting);
 		signal?.throwIfAborted();
 		const source = audioCtx.createMediaStreamSource(stream);
 		const analyser = audioCtx.createAnalyser();
 		analyser.fftSize = 4096;
 		analyser.smoothingTimeConstant = 0;
 		source.connect(analyser);
-		return { stream, source, analyser, context: audioCtx };
+		const capture: MicCapture = { stream, source, analyser, context: audioCtx };
+		if (native) {
+			try {
+				const master = getMasterGain() as GainNode & { _nativeAudioNode?: GainNode };
+				capture.rateMonitor = new AbortController();
+				capture.drainRate = monitorCaptureRate(native, rawMicrophoneInput(native, source), master._nativeAudioNode ?? master,
+					({ scale, end }) => {
+						if (scale && scale !== 1) capture.onRateFault?.(end);
+					}, capture.rateMonitor.signal, undefined, () => {
+						// Future takes can run without the optional monitor. The
+						// current one lost evidence and must be retried.
+						capture.drainRate = undefined;
+						capture.onRateFault?.(null);
+					});
+			} catch (error) {
+				console.warn('Microphone speed check unavailable', error);
+			}
+		}
+		return capture;
 	} catch (error) {
 		for (const track of stream.getTracks()) track.stop();
 		throw error;
@@ -63,6 +108,7 @@ export async function openMicrophone(signal?: AbortSignal): Promise<MicCapture> 
 
 /** Release the exact microphone graph opened by its owner. */
 export function closeMicrophone(current: MicCapture): void {
+	current.rateMonitor?.abort();
 	for (const track of current.stream.getTracks()) track.stop();
 	releaseRoomGraph(current.source);
 	current.source.disconnect();

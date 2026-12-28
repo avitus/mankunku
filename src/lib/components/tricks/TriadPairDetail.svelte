@@ -65,11 +65,11 @@
 </script>
 
 <div class="tricks-desk">
-	<StudioPage eyebrow="Vocabulary / Melodic devices" title="Triad Pairs" description="Two triads. Six notes. Find a new way through the harmony.">
+	<StudioPage title="Triad Pairs">
 		{#snippet actions()}<a class="trick-back" href="/tricks">← All tricks</a>{/snippet}
 		<div class="trick-layout">
 			<div class="trick-main">
-				<StudioPanel id="triad-shape" number="01" title="Find the shape" description="Choose a pair family, then hear how the two triads connect." domain="lick-practice">
+				<StudioPanel id="triad-shape" title="Find the shape" description="Choose a pair family, then hear how the two triads connect." domain="lick-practice">
 					<TrickPairSelector value={selected.params.pair} unlockedValues={unlocked.map(v => v.params.pair)} onchange={selectPair} />
 					<p class="trick-formula">{family ? `Alternate ${family.description}, leading with the lower triad — ${family.application}.` : trick.description}</p>
 					<div class="studio-well trick-score">
@@ -86,13 +86,13 @@
 					<ul class="trick-ways" aria-label="Ways to play"><li>Demo cell</li><li>Alternating triplets</li><li>Four eighths per triad</li></ul>
 					<p class="trick-hint">All three ways of playing count in practice.</p>
 				</StudioPanel>
-				<StudioPanel id="triad-mastery" number="02" title="Mastery path" description="Complete three passes of a pair to open the next family." domain="lick-practice">
+				<StudioPanel id="triad-mastery" title="Mastery path" description="Complete three passes of a pair to open the next family." domain="lick-practice">
 					<TrickMasteryTree trickId={trick.id} selectedKey={selected.key} onSelect={key => { if (unlocked.some(v => v.key === key)) selectedKey = key; }} {version} />
 					<TrickProgress points={history} />
 				</StudioPanel>
 			</div>
 			<aside class="trick-summary" aria-label="Your practice">
-				<StudioPanel id="triad-practice" number="→" title="Your practice" description="Next session" domain="lick-practice">
+				<StudioPanel id="triad-practice" title="Your practice" description="Next session" domain="lick-practice">
 					<p class="trick-status" data-ready={ready}>{ready ? 'Ready to practice' : 'Locked'}</p>
 					<p class="trick-selection">{selected.label}</p>
 					<div class="trick-passes"><span>Total passes</span><strong>{totalVariantPasses(unlockContext.progress, selected.key)}</strong></div>

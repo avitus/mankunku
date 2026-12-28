@@ -23,17 +23,20 @@ describe('musician-facing note comparison', () => {
 			const { body } = render(NoteComparison, { props: { noteResults, diagnostic,
 				transpositionSemitones: diagnostic ? 0 : 14, displayKey: diagnostic ? undefined : 'D',
 				timing: { ...timing, latencyCorrectionMs: 224, perNoteOffsetMs: [0, null, null] } } });
-			const text = body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-			expect(text).toContain('1 counted · 1 ignored');
+			const text = body.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+			expect(text.match(/Counted/g)).toHaveLength(1);
+			expect(text.match(/Ignored/g)).toHaveLength(1);
 			expect(text).toContain('zero to both pitch and rhythm');
-			expect(text).toContain(diagnostic ? 'A3 10.34s Counted' : 'B4 10.34s Counted');
-			expect(text).toContain(diagnostic ? 'E3 11.59s Ignored' : 'F#4 11.59s Ignored');
+			expect(text).toContain(diagnostic ? 'Counted (1) A3 10.34s' : 'Counted (1) B4 10.34s');
+			expect(text).toContain(diagnostic ? 'Ignored (1) E3 11.59s' : 'Ignored (1) F#4 11.59s');
 		}
 	});
 
 	it('does not invent penalties or timestamps on an older score', () => {
 		const { body } = render(NoteComparison, { props: { noteResults: [{ ...note(), extra: true }] } });
-		expect(body).toContain('0 counted · 1 ignored');
+		expect(body).toContain('Ignored (1)');
+		expect(body).not.toContain('Counted');
+		expect(body).toContain('These detections had no effect on the score.');
 		expect(body).not.toContain('0.00s');
 		expect(body).not.toContain('Note Comparison');
 	});

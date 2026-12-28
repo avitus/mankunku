@@ -23,7 +23,10 @@ import type { BackingInstrument } from '$lib/types/instruments';
 import { addFractions, compareFractions, fractionToFloat } from '$lib/music/intervals';
 import { applySwingToBeats } from '$lib/music/swing';
 import { initAudio, getMelodyGain, setMasterVolume } from './audio-context';
-import { scheduleMetronome, continueMetronome, disposeMetronome, warmUpMetronome, setMetronomeVolume } from './metronome';
+import {
+	queuePracticeCountIn, scheduleMetronome, continueMetronome,
+	disposeMetronome, warmUpMetronome, setMetronomeVolume
+} from './metronome';
 import {
 	loadBackingInstruments,
 	startBackingTrack,
@@ -1048,20 +1051,20 @@ export async function playPhrase(
 	setMixerLevels({ click: options.metronomeVolume });
 	const drumsCountIn = (opts.countIn?.drums ?? false) && isBackingLoaded()
 		&& canPlayDrum(COUNT_IN_VOICE);
+	// The default opening bar goes straight to Web Audio at launch. Only
+	// the music after it needs a transport click. Tunes own their count-off.
+	const practiceCountIn = options.metronomeEnabled && !opts.countIn && !loop;
 	if (options.metronomeEnabled && !(backingWillPlay && drumsCountIn)) {
 		await setMetronomeVolume(options.metronomeVolume);
 		if (scheduleId !== currentScheduleId) return;
-		if (backingWillPlay) {
-			await scheduleMetronome(phrase.timeSignature[0], countBars, 0, isStillCurrent, phrase.timeSignature[1]); // count-in bars only
-		} else if (keepMetronome || loop) {
-			// Loop indefinitely — will keep playing during recording, or until
-			// a looping form's last pass disposes it
-			await scheduleMetronome(phrase.timeSignature[0], null, 0, isStillCurrent, phrase.timeSignature[1]);
-		} else {
-			const bars = getPhraseBars(phrase) + leadInBars;
-			await scheduleMetronome(phrase.timeSignature[0], bars, 0, isStillCurrent, phrase.timeSignature[1]);
+		let bars: number | null = null; // loop through recording or to the end of a form
+		if (backingWillPlay) bars = practiceCountIn ? 0 : countBars;
+		else if (!keepMetronome && !loop) bars = getPhraseBars(phrase) + (practiceCountIn ? 0 : leadInBars);
+		if (bars !== 0) {
+			const startAt = practiceCountIn ? `${formStartTicks}i` : 0;
+			await scheduleMetronome(phrase.timeSignature[0], bars, startAt, isStillCurrent, phrase.timeSignature[1]);
+			if (scheduleId !== currentScheduleId) return;
 		}
-		if (scheduleId !== currentScheduleId) return;
 	}
 
 	// Schedule backing track if enabled
@@ -1166,7 +1169,15 @@ export async function playPhrase(
 		// to buffer the first events. Without this, the first few beats
 		// can jitter — especially on the very first play when the audio
 		// system is still settling after mic capture opens full-duplex mode.
-		transport.start('+0.1');
+		if (practiceCountIn) {
+			// Read the clock once, after every await. Resolving '+0.1' again
+			// after building the noise buffers would move the music off the count.
+			const start = Tone.now() + 0.1;
+			queuePracticeCountIn(start, phrase.timeSignature, options.tempo);
+			transport.start(start);
+		} else {
+			transport.start('+0.1');
+		}
 
 		// Fire onStarted hook now that transport is running and the
 		// internal stopPlayback() (which calls transport.cancel()) is

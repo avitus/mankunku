@@ -128,6 +128,12 @@ const KNOWN: Record<string, Readings> = {
 		294: '60 58 50 53 57 | 5 of 5, 0 charged',
 		441: '60 58 50 53 57 | 5 of 5, 0 charged'
 	},
+	// A 50–67 ms transition from the written E to F# reads as 45 except
+	// at 294. All five phases must pair the E and leave the transition free.
+	'2026-12-28-maj7-arpeggio-dotted-quarter-eig': {
+		0: '48 50 45 52 55 | 1 of 4, 0 charged',
+		294: '48 50 52 55 | 1 of 4, 0 charged'
+	},
 	// The recorder corpus: notes segmented | corrections its transcription needs.
 	// The same notes; at 294 the last note's release reads an eighth shorter.
 	'2026-10-06-apple-jump-6bc44e': {
@@ -216,6 +222,7 @@ const KNOWN: Record<string, Readings> = {
  *     counting as a repeat unless the old pitch comes back after it.
  *   - pitch-drift: the end of a note drifts half a semitone and reads as its
  *     neighbour for three frames that do stay put.
+ *   - transition: the change between two played notes briefly reads as a third pitch.
  *   - short-note: a played note that holds two or three frames. Since
  *     2026-12-19 each frame also reads its newest 23 ms by itself, and a note
  *     that stands still on that track is a note whatever its frames round
@@ -251,7 +258,7 @@ const KNOWN: Record<string, Readings> = {
  * A take with more than one is filed under the one that changes its score,
  * or its edit count. The comment above each KNOWN entry has the detail.
  */
-type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit' | 'lock-vote';
+type Cause = 'repeat-check' | 'pitch-drift' | 'short-note' | 'ghost-recovery' | 'rhythm-fit' | 'lock-vote' | 'transition';
 
 const CAUSE: Record<string, Cause> = {
 	'2026-04-19-upper-neighbor-on-root': 'repeat-check',
@@ -259,6 +266,7 @@ const CAUSE: Record<string, Cause> = {
 	'2026-10-03-honeysuckle-rose-b': 'repeat-check',
 	'2026-12-16-honeysuckle-rose': 'lock-vote',
 	'2026-12-18-honeysuckle-rose': 'short-note',
+	'2026-12-28-maj7-arpeggio-dotted-quarter-eig': 'transition',
 	'2026-10-06-apple-jump-6bc44e': 'rhythm-fit',
 	'2026-11-04-basis-of-everything-2d1dd1': 'short-note',
 	'2026-11-05-dexter-gordon-go-chromatic-03fa32': 'rhythm-fit',
@@ -387,6 +395,11 @@ async function scoredReading(name: string, skip: number): Promise<string> {
 		// Continuous lick practice, the mode all four corpus takes were played in.
 		octaveInsensitive: live
 	}).chosen;
+	if (name === '2026-12-28-maj7-arpeggio-dotted-quarter-eig') {
+		const paired = score.noteResults.filter(row => !row.extra).map(row => row.detected?.midi);
+		expect(paired, `phase ${skip}`).toEqual([48, 50, 52, 55]);
+		expect(score.rhythmAccuracy).toBeGreaterThan(0.89);
+	}
 	return `${notes} | ${score.notesHit} of ${score.notesTotal}, ${score.extrasCharged ?? 0} charged`;
 }
 
@@ -678,13 +691,13 @@ describe('frame phase: what is open', () => {
 		}
 	});
 
-	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 3 short notes, 1 ghost recovery, 3 rhythm fit, 1 lock vote', () => {
+	it('every entry names its cause: 3 repeat checks, 1 pitch drift, 3 short notes, 1 ghost recovery, 3 rhythm fit, 1 lock vote, 1 transition', () => {
 		expect(Object.keys(CAUSE).sort()).toEqual(Object.keys(KNOWN).sort());
 		const tally: Partial<Record<Cause, number>> = {};
 		for (const cause of Object.values(CAUSE)) tally[cause] = (tally[cause] ?? 0) + 1;
 		expect(tally).toEqual({
 			'repeat-check': 3, 'pitch-drift': 1, 'short-note': 3,
-			'ghost-recovery': 1, 'rhythm-fit': 3, 'lock-vote': 1
+			'ghost-recovery': 1, 'rhythm-fit': 3, 'lock-vote': 1, transition: 1
 		});
 	});
 
@@ -699,9 +712,9 @@ describe('frame phase: what is open', () => {
 		expect(tally).toEqual({ 'ghost-recovery': 1 });
 	});
 
-	it('5 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
+	it('6 of the scored takes read other notes at another phase; 1 loses a hit there and none gains', () => {
 		const takes = entries.filter(([name]) => scored.includes(name));
-		expect(takes).toHaveLength(5);
+		expect(takes).toHaveLength(6);
 		const hits = takes.map(([, readings]) => results(readings, /(\d+) of/)).filter(({ zero }) => !Number.isNaN(zero));
 		expect(hits.filter(({ zero, others }) => Math.min(...others) < zero)).toHaveLength(1);
 		expect(hits.filter(({ zero, others }) => Math.max(...others) > zero)).toHaveLength(0);

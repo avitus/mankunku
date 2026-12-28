@@ -213,6 +213,8 @@ export interface DailySummary {
 }
 
 export interface ProgressMeta {
+	/** Local cache identity, discarded when practice history is reset. */
+	historyId?: string;
 	version: number;
 	lastAggregationTimestamp: number;
 	longestStreak: number;

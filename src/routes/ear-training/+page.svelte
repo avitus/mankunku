@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
+	import { settlePracticeScore, trackPracticeSave } from '$lib/ui/practice-reload';
+	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
+	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import { getGradeCaption } from '$lib/scoring/grades';
@@ -22,7 +25,7 @@
 	import { buildCaptureTiming, snapshotArmTiming, type ArmTiming } from '$lib/audio/capture-timing';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { session } from '$lib/state/session.svelte';
-	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, type RunShuffle } from '$lib/state/ear-training-flow';
+	import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, retryFailures, type RunShuffle } from '$lib/state/ear-training-flow';
 	import { nsKey } from '$lib/persistence/namespace';
 	import { progress, recordAttempt, updateSessionScore, getUnlockContext } from '$lib/state/progress.svelte';
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
@@ -32,7 +35,6 @@
 	import { silenceLimitSeconds, startListeningTimer } from '$lib/audio/listening-timer';
 	import { quarterBeatsPerBar } from '$lib/tunes/meter';
 	import { getTodaysTonality, isTonalityUnlocked, SCALE_TYPE_NAMES, SCALE_TYPE_TO_SCALE_ID } from '$lib/tonality/tonality';
-	import { getScale } from '$lib/music/scales';
 	import { createInitialScaleProficiency } from '$lib/difficulty/adaptive';
 	import { levelSignalDirection } from '$lib/difficulty/level-signal';
 	import { LEVEL_SIGNAL_MS } from '$lib/ui/level-fireworks';
@@ -90,9 +92,6 @@
 		selectEarTrainingLicks(allLicksRaw, scaleProfLevel, activeTonality.scaleType)
 	);
 	const scaleId = $derived(SCALE_TYPE_TO_SCALE_ID[activeTonality.scaleType]);
-	const scaleNoteCount = $derived(
-		getScale(scaleId)?.intervals.length ?? 7
-	);
 	let runShuffle = $state.raw<RunShuffle | null>(null);
 	let openerId: string | null = null;
 	let lastPlayedId: string | null = null;
@@ -103,6 +102,9 @@
 
 	let phraseIndex = $state(0);
 	let micCapture: MicCapture | null = null;
+	let rateCheckStart = 0;
+	let retryRate = $state<string | null>(null);
+	let rateMessage = $state('');
 	let pitchDetector: PitchDetectorHandle | null = null;
 	/** The instrument `pitchDetector` was made for: a take is scored, rescored and saved as this one. */
 	let detectorInstrumentId = getInstrumentId();
@@ -117,6 +119,16 @@
 	let armedTake: OpenTake | null = null;
 	/** Takes that have ended and are still being scored and saved (take-finish.ts). */
 	const finishing = new Set<Promise<void>>();
+	// Client-side navigation must let the bounded check hand the ended
+	// take to finishing before teardown closes its monitor and reader.
+	let closingTake: Promise<void> | undefined;
+	let retired = $state('');
+	const scope = protectScoreHandoff(() => closingTake, (message: string): void => {
+		if (retired) return;
+		retired = message;
+		teardownPractice();
+		void playback?.stopPlayback();
+	});
 	/**
 	 * How the worker reads a take played on `instrumentId`: at several frame
 	 * phases, so a tongued repeat is one the majority of them found and not
@@ -142,6 +154,7 @@
 	let playGeneration = 0;
 	let preparingMic: Promise<boolean> | null = null;
 	let micSetupAbort: AbortController | undefined;
+	let micStartup = $state('');
 	const currentRun = (generation: number): boolean => !destroyed && generation === playGeneration;
 
 	/**
@@ -334,7 +347,11 @@
 		session.micPermission = micPermission;
 	});
 
-	onDestroy(() => {
+	onDestroy(teardownPractice);
+
+	/** A verified account switch ends capture even if the player cancels the reload. */
+	function teardownPractice(): void {
+		if (destroyed) return;
 		destroyed = true;
 		micSetupAbort?.abort();
 		++playGeneration;
@@ -354,7 +371,7 @@
 		void Promise.allSettled([...finishing]).then(() => reader?.dispose());
 		if (micCapture) captureModule?.closeMicrophone(micCapture);
 		micCapture = null;
-	});
+	}
 
 	// ─── Mic + Detection ─────────────────────────────────────
 
@@ -380,12 +397,15 @@
 	async function prepareMicrophone(generation: number, signal: AbortSignal): Promise<boolean> {
 		if (!captureModule) return false;
 		try {
-			const capture = await captureModule.openMicrophone(signal);
+			const capture = await captureModule.openMicrophone(signal, true, () => {
+				if (currentRun(generation)) micStartup = 'Preparing microphone…';
+			});
 			if (!currentRun(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
 			}
 			micCapture = capture;
+			micStartup = '';
 			await captureModule.preparePracticeRoom(capture, settings.backingTrackEnabled);
 			if (!currentRun(generation) || !micCapture) return false;
 			await prepareScoringCapture(micCapture.context, signal).catch(error => {
@@ -424,6 +444,12 @@
 			return true;
 		} catch (err) {
 			if (!currentRun(generation)) return false;
+			if (err instanceof MicStartupError) {
+				micStartup = err.message;
+				session.engineState = 'error';
+				return false;
+			}
+			micStartup = '';
 			// A refusal (or no input device) is the player's call, not a fault:
 			// the page falls back to listen-only and says so.
 			const refused = err instanceof DOMException && ['NotAllowedError', 'NotFoundError', 'SecurityError'].includes(err.name);
@@ -538,10 +564,11 @@
 
 	/** Start a practice run with fresh tuning evidence and exclusive audio setup. */
 	async function handlePlay() {
-		if (starting) return;
+		if (destroyed || starting) return;
 		if (!playback || !session.phrase) return;
 		const generation = ++playGeneration;
 		starting = true;
+		micStartup = '';
 		// A paused player may have retuned. Start fresh, and fence any replay
 		// still completing from the previous run before it can supply evidence.
 		++latestRescoreId;
@@ -553,16 +580,11 @@
 		session.lastScore = null;
 		awaitingInput = false;
 		disposeArmedRecorder();
-		failCount = 0;
+		failCount = retryFailures(retryRate, session.phrase?.id, failCount);
 
 		try {
-			// Always capture mic before playback — even when permissions.query()
-			// reports 'granted', the actual getUserMedia() stream may not exist yet
-			// (fresh page load). Calling getUserMedia() mid-Transport forces a
-			// full-duplex mode switch that disrupts metronome timing.
-			await ensureMicCapture(generation);
-			if (!currentRun(generation)) return;
-
+			// Decode samples before opening the input. A backlog during cold
+			// startup can make Safari speed up the mic for the entire answer.
 			const backing = settings.backingTrackEnabled ? settings.backingInstrument : undefined;
 			if (!playback.isInstrumentLoaded(settings.instrumentId)) {
 				session.isLoadingInstrument = true;
@@ -576,10 +598,15 @@
 				if (!currentRun(generation)) return;
 			}
 
-			// Apply master volume (audio context is now initialized)
+			// The switch to full duplex must still precede Transport.start().
+			await ensureMicCapture(generation);
+			if (!currentRun(generation) || micStartup) return;
 			setMasterVolume(settings.masterVolume);
 
-			startLickOrder();
+			if (!retryRate) startLickOrder();
+			// The pool can change during a failed restart or while setup awaits permission.
+			failCount = retryFailures(retryRate, session.phrase?.id, failCount);
+			retryRate = null;
 			if (!session.phrase) {
 				session.engineState = 'ready';
 				return;
@@ -591,6 +618,7 @@
 			// bars past a short melody and let the user's echo start before
 			// the mic is live). Without a mic there's no handoff, so keep the
 			// bar-aligned stop.
+			watchTakeSpeed();
 			await playback.playPhrase(session.phrase, getPlaybackOptions(), hasMic, demonstrationOptions(hasMic));
 
 			if (!currentRun(generation)) return;
@@ -610,14 +638,40 @@
 		}
 	}
 
+	/** Drop the entire call and response before either scoring path can credit it. */
+	function watchTakeSpeed(): void {
+		if (!micCapture) return;
+		const start = rateCheckStart = micCapture.context.currentTime;
+		const phraseId = session.phrase?.id;
+		micCapture.onRateFault = end => {
+			if (destroyed || (end !== null && end <= start)) return;
+			discardForRate(phraseId, end === null ? 'Microphone speed check interrupted.' : 'Microphone speed changed.');
+		};
+	}
+
+	/** Keep retry credit only for the interrupted phrase, even if setup later fails. */
+	function discardForRate(phraseId: string | undefined, message: string): void {
+		retryRate = phraseId ?? null;
+		rateMessage = message;
+		session.lastScore = persistentScore = null;
+		awaitingInput = false;
+		stopRecording();
+		disposeArmedRecorder();
+		void handleStop(true);
+	}
+
 	/** Cancel pending setup and stop playback while keeping a prepared microphone available. */
-	async function handleStop() {
-		if (!playback) return;
+	async function handleStop(discard: boolean = false): Promise<void> {
+		const request = playGeneration;
+		if (!discard && closingTake) await closingTake;
+		if (!playback || !currentRun(request)) return;
 		const generation = ++playGeneration;
 		micSetupAbort?.abort();
 		starting = false;
+		micStartup = '';
 		session.isLoadingInstrument = false;
 		if (micCapture) {
+			micCapture.onRateFault = undefined;
 			roomChecks.get(micCapture.source)?.cancel();
 			if (preparingMic) {
 				captureModule?.closeMicrophone(micCapture);
@@ -626,7 +680,7 @@
 		}
 		if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
 		looping = false;
-		failCount = 0;
+		failCount = retryFailures(retryRate, session.phrase?.id, failCount);
 		await playback.stopPlayback();
 		if (!currentRun(generation)) return;
 		stopRecording();
@@ -780,16 +834,24 @@
 		listeningTimer = null;
 	}
 
+	/** Register the handoff synchronously so Pause and navigation see it. */
+	function finishRecording(): void {
+		if (closingTake) return;
+		closingTake = settlePracticeScore(commitRecording()).finally(() => { closingTake = undefined; });
+	}
+
 	/** Score and save the finished take, then schedule its retry, advance, or pool-empty stop. */
-	function finishRecording() {
+	async function commitRecording(): Promise<void> {
 		if (!session.isRecording || !session.phrase || !pitchDetector) return;
+		const generation = playGeneration;
+		const drained = micCapture?.drainRate?.(rateCheckStart);
 		// The take has ended: every later step is timed from here.
 		const timer = createScoreTimer();
 		const liveFrames = pitchDetector.getFrameStats();
 		timer.set({ liveFrames: liveFrames.frames, liveSeconds: liveFrames.seconds });
 		timer.set({ browserDecode: browserDecode?.kind ?? null });
-		const rawReadings = pitchDetector.getReadings();
-		const rawWeakReadings = pitchDetector.getWeakReadings();
+		const rawReadings = pitchDetector.getReadings().slice();
+		const rawWeakReadings = pitchDetector.getWeakReadings().slice();
 		stopRecording();
 
 		const rawWorkletOnsets = onsetDetector?.getOnsets() ?? [];
@@ -822,9 +884,12 @@
 		// one: it describes the recording's first sample, and whoever trims
 		// the armed lead-in adds the trim to it (take-score.ts).
 		const phrase = session.phrase;
+		const scaleType = activeTonality.scaleType;
+		const rescoreId = ++latestRescoreId;
 		const schedule = getActiveSchedule();
 		const instrumentId = detectorInstrumentId;
 		const takeContext = {
+			backingTrackEnabled: settings.backingTrackEnabled,
 			source: 'ear-training',
 			phrase,
 			tempo: session.tempo,
@@ -836,6 +901,19 @@
 			instrument: INSTRUMENTS[instrumentId]
 		};
 
+		// Keep the fault handler armed until the worklet and worker have both
+		// crossed this take's boundary. Never credit a stopped or superseded take.
+		if (handle && parts) {
+			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
+		}
+		const complete = drained ? await drained : true;
+		if (scope.aborted || !currentRun(generation) || !complete) {
+			openTake?.drop();
+			if (!scope.aborted && currentRun(generation)) discardForRate(phrase.id, 'Microphone speed check interrupted.');
+			return;
+		}
+		if (micCapture) micCapture.onRateFault = undefined;
+
 		// The live pass: the detector's own frames, read over the full capture
 		// and not the notional phrase length (the recording runs past the
 		// phrase's end on purpose, because the player starts late by their
@@ -843,7 +921,7 @@
 		// entrance trimmed to a fixed pre-roll.
 		const result = scoreTake(
 			{ readings: rawReadings, weakReadings: rawWeakReadings, onsets: rawWorkletOnsets, duration: durationThroughLastReading(rawReadings) },
-			{ ...takeContext, backingTrackEnabled: settings.backingTrackEnabled }
+			takeContext
 		).result;
 
 		session.bleedFilterLog = result.bleedLog;
@@ -855,16 +933,15 @@
 			// The daily session is scale-focused, so report the current scale's
 			// proficiency level: compare it before/after the attempt and surface
 			// the actual level reached (up or down).
-			const scaleType = activeTonality.scaleType;
 			const prevScaleLevel =
 				progress.scaleProficiency[scaleType]?.level ?? createInitialScaleProficiency().level;
 			recordAttempt(
-				session.phrase.id,
-				session.phrase.name ?? session.phrase.id,
-				session.phrase.category,
-				session.phrase.key,
-				session.tempo,
-				session.phrase.difficulty.level,
+				phrase.id,
+				phrase.name ?? phrase.id,
+				phrase.category,
+				phrase.key,
+				takeContext.tempo,
+				phrase.difficulty.level,
 				session.lastScore,
 				scaleType,
 				supabase,
@@ -873,7 +950,7 @@
 			const newScaleLevel =
 				progress.scaleProficiency[scaleType]?.level ?? createInitialScaleProficiency().level;
 			const dir = levelSignalDirection(prevScaleLevel, newScaleLevel, 0, 0);
-			if (dir) showLevelSignal(dir, SCALE_TYPE_NAMES[scaleType], newScaleLevel);
+			if (dir && rescoreId === latestRescoreId) showLevelSignal(dir, SCALE_TYPE_NAMES[scaleType], newScaleLevel);
 		}
 		timer.mark('livePass');
 
@@ -891,7 +968,6 @@
 		if (handle && parts) {
 			const sessionId = progress.sessions[0]?.id;
 			const provisionalScore = $state.snapshot(session.lastScore);
-			const rescoreId = ++latestRescoreId;
 			// Only attach the backing-track log when backing track was
 			// actually scheduled for THIS phrase. The log is a global
 			// sessionStorage-backed list populated by every
@@ -901,7 +977,6 @@
 			// a 12-key lick-practice progression — to an ear-training
 			// recording where backing track was off.
 			const latestBackingLog = schedule ? getBackingTrackLog(1)[0] ?? null : null;
-			void Promise.allSettled([parts.playback, parts.scoring]).then(() => handle.dispose());
 			// What the worker scores with: plain copies, since nothing reactive
 			// can cross to it.
 			const workerContext: TakeScoringContext = {
@@ -929,7 +1004,7 @@
 					instrumentId,
 					// The scale the take's notes are spelled by on /diagnostics:
 					// the take outlives the session row that also holds it.
-					scaleType: activeTonality.scaleType,
+					scaleType,
 					tempo: takeContext.tempo,
 					key: phrase.key,
 					swing: takeContext.swing,
@@ -968,10 +1043,12 @@
 				},
 				save: async (blob, scoringBlob, metadata) => {
 					const { saveRecording } = await import('$lib/persistence/audio-store');
+					if (scope.aborted) return;
 					await saveRecording(sessionId!, blob, { metadata, scoringBlob, supabase, userId: user?.id });
 				},
 				updateMetadata: async (metadata) => {
 					const { updateRecordingMetadata } = await import('$lib/persistence/audio-store');
+					if (scope.aborted) return;
 					await updateRecordingMetadata(sessionId!, metadata);
 				},
 				// Only a take that is still the latest writes to the session and
@@ -994,17 +1071,15 @@
 				// the progress page matches what the user just saw. Keyed by id,
 				// so a stale rescore still fixes its own session entry.
 				persistScore: (score) => {
-					if (sessionId) updateSessionScore(sessionId, score, supabase);
+					if (!scope.aborted && sessionId) updateSessionScore(sessionId, score, supabase);
 				}
 			});
+			trackPracticeSave(finished);
 			finishing.add(finished);
 			void finished.finally(() => finishing.delete(finished));
 		} else if (session.lastScore) {
-			// No recorder → no rescore is coming; the live score IS the final
-			// one. Bump the id so a still-in-flight rescore chain from an
-			// earlier take goes stale rather than clobbering this reveal.
-			++latestRescoreId;
-			revealScore(session.lastScore);
+			// Stale results still belong in progress but cannot supply tuning evidence.
+			if (rescoreId === latestRescoreId) revealScore(session.lastScore);
 		}
 
 		if (looping && session.lastScore) {
@@ -1046,12 +1121,14 @@
 		session.engineState = 'ready';
 	}
 
+	/** Start the next call with a fresh speed check on the existing microphone. */
 	async function playNextInLoop() {
 		if (!playback || !session.phrase || !looping) return;
 		const generation = playGeneration;
 		session.lastScore = null;
 		try {
 			session.engineState = 'playing';
+			watchTakeSpeed();
 			await playback.scheduleNextPhrase(session.phrase, getPlaybackOptions(), demonstrationOptions(true));
 			if (looping && currentRun(generation)) await enterAwaitingInput(generation);
 		} catch (err) {
@@ -1083,10 +1160,12 @@
 	description="Call-and-response jazz ear training. Hear a phrase in the day's key, echo it on your instrument, and get pitch and rhythm scored note by note in real time."
 />
 
+{#if retired}
+	<p role="alert">{retired} Reload the page to resume practice.</p>
+{:else}
 <EarTrainingConsole
 	{writtenKey}
 	scaleName={SCALE_TYPE_NAMES[activeTonality.scaleType]}
-	{scaleNoteCount}
 	elapsedMs={practiceElapsedMs}
 	{practising}
 	phase={session.isLoadingInstrument ? 'loading' : audioLoadFailed || session.engineState === 'error' ? 'error' : awaitingInput || session.isRecording ? 'play' : session.engineState === 'playing' ? 'listen' : practising ? 'next' : persistentScore ? 'paused' : 'ready'}
@@ -1094,7 +1173,7 @@
 	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
-	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}
+	message={micStartup || (audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate === session.phrase.id ? rateMessage + ' No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : '')}
 	{levelSignal}
 	{tuningAlert}
 >
@@ -1110,9 +1189,9 @@
 				transpositionSemitones={instrument.transpositionSemitones}
 				displayKey={writtenKey}
 				{scaleId}
-				instrumentId={settings.instrumentId}
 				context="{instrument.name} · {writtenKey} {SCALE_TYPE_NAMES[activeTonality.scaleType]}"
 			/>
 		{/if}
 	{/snippet}
 </EarTrainingConsole>
+{/if}

@@ -43,6 +43,8 @@ Microphone → Separate untrimmed capture/detector ─────→ Scoring
 | Recorded microphone | Fixed 0.4 (about −8 dB) in the listening recording; separate scoring capture bypasses this trim. |
 | Backing WAV export | The shared band graph and −1 dBFS sample ceiling, before listening Master, with no peak normalization. |
 
+**Room** adds a short reverb to the rhythm section. At 0 dB, listen for the tail of a snare hit or a piano chord. Mute Room to hear the dry band. The sax and count-off stay dry either way. In Musicality, the Room meter follows the reverb alone before Backing volume. It can fall below −60 dBFS between hits while the band keeps playing.
+
 The main controls store amplitudes from 0 to 1. Every volume dial uses a piecewise dB scale with −12 dB at halfway, −60 dB at the first step and exact mute at the bottom; 0 dB always means unity gain. Advanced instrument changes can alter how hard the band hits its compressor; the post-compressor Backing control cannot. Drum-voice faders leave musical velocity and layer selection intact. Count-off is independent of Backing, kit and cross-stick balance.
 
 Existing main volume settings retain their amplitudes. Advanced mixes migrate from `backing-mix-levels-v2` to `backing-mix-levels-v3`: old drum-voice values are squared, the retired band Master is folded into bass/comp/drums, values are capped at 3, and mutes remain zero. Historical clipping and compression cannot be reproduced exactly. The new reference intentionally brings previously quieter practice and lab paths up to the former tune level.
@@ -277,6 +279,8 @@ One honest caveat. (An earlier version of this page warned that ear training's c
 There's a small delay between you blowing a note and the app registering it: the microphone's sampling, the buffer that pitch detection works on, the screen refresh, and the speed of sound across the room all add up to typically 50–150 ms. This is **constant** — it's the same on every note — so the scorer subtracts the median delay across your matched notes and only judges your relative timing. You don't get docked for reaction time. (The math is in [How Scoring Works](./scoring-algorithm.md).)
 
 What you *do* get docked for is timing variation between notes: rushing one note and dragging another. That's because the latency correction subtracts the median; what's left is your actual jitter relative to your own internal clock.
+
+The scorer also checks whether you came in late and caught up. If the opening pitch is the only match and the attacks fit the written rhythm, it can use the whole phrase to estimate the delay. [How Scoring Works](./scoring-algorithm.md) explains how each pitch and onset earns credit.
 
 ## Tuning
 

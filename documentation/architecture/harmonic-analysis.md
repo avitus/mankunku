@@ -618,6 +618,22 @@ missing cadences, an altered dominant and a half-diminished approach. Across
 the focused suites, 282 unit tests and 39 browser checks passed, including
 the exact half-bar rail boundary in Chromium, Firefox and WebKit.
 
+## Backdoor dominants
+
+A dominant seventh resolving directly up a whole step to a major tonic
+establishes ♭VII7–I in that local key. The chord must supply its own major
+third, perfect fifth and minor seventh before a slash bass is added.
+Contiguous segments of the dominant and tonic count together, including a
+preceding I when present. Gaps, section boundaries and the end of the form
+stop the reading. A return to I7 remains eligible for the separate blues rule.
+
+In *What Are You Doing New Year's Eve?* on B♭ tenor, E♭ major covers bars
+1–2 and the first half of bar 3. E♭7–A♭maj7 establishes A♭ major until
+beat 3 of bar 4, when D♭7 leads back to E♭maj7. The same pattern recurs in
+each A section. `backdoorDominants` records these contextual spans and the
+borrowed segments separately. The chart uses the spans. The original chord
+scales, compatible regions and practice reservations still govern lick placement.
+
 ## Tonic-free passages between cadences
 
 Analyze the passage between two major cadences in the same key. A brief
@@ -794,8 +810,8 @@ Reconciled December 10 against dev. The shared analysis and chart overlays are i
 | Phrase-aware ranking | Initial implementation validated | Actual-chord support at strong beats, held notes, immediate stepwise resolutions and endings; listening calibration and richer phrasing remain |
 | Ambiguity and tonic-free regions | Pending | Competing major/modal/relative-minor readings, contextual evidence across boundaries, user correction |
 | Minor regions | Confirmed cadences and short ii–V priority implemented | Evaluate less explicit minor regions and changing sixth and seventh degrees before expanding lick eligibility |
-| Controlled chromaticism | Implemented for brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
-| Broader cornerstone vocabulary | Pending | Backdoor cadences, substitutions and other evidenced forms; add explicit identities and timing rules |
+| Controlled chromaticism | Implemented for backdoor dominants, brief applied dominants, borrowed iiø and iv, and passing diminished sevenths | Incoming 7♯5 at a modulation implemented. Relative-minor turnarounds supported on final and returning passes. Compare chained dominants and further borrowed chords. |
+| Broader cornerstone vocabulary | Pending | Backdoor cadences have chart context only. Dedicated lick templates for them and for substitutions still need identities and timing rules. |
 | Analysis explanations | Structured reasons implemented | Key-center evidence, implied destinations, subordinate tonicizations and chart visits remain in the model; compact user-facing inspection and optional overrides remain |
 
 ## Acceptance and regression matrix

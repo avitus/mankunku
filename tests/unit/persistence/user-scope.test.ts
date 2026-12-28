@@ -17,6 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vites
 import {
 	reconcileActiveUser,
 	getScopeGeneration,
+	scopeLifetime,
 	getLastUserId,
 	wipeUserData
 } from '$lib/persistence/user-scope';
@@ -89,6 +90,29 @@ describe('reconcileActiveUser', () => {
 		expect(getScopeGeneration()).toBe(genBefore);
 		expect(getActiveUid()).toBe('user-A');
 		expect(reloadMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['user-B', null])('retires the previous capture before a reload to %s even if the document stays open', async (next: string | null): Promise<void> => {
+		setActiveUid('user-A');
+		const scope = scopeLifetime();
+		const stop = vi.fn();
+		scope.addEventListener('abort', stop);
+		const verdict = Promise.withResolvers<void>();
+		const persist = vi.fn();
+		const closed = verdict.promise.then(() => {
+			if (!scope.aborted) persist(getActiveUid());
+		});
+		reconcileActiveUser(null, true);
+		expect(scope.aborted).toBe(false);
+		reconcileActiveUser(next, false, { reload: () => {
+			expect(stop).toHaveBeenCalledOnce();
+			expect(scope.aborted).toBe(true);
+		} });
+		verdict.resolve();
+		await closed;
+		expect(stop).toHaveBeenCalledOnce();
+		expect(persist).not.toHaveBeenCalled();
+		expect(scopeLifetime().aborted).toBe(false);
 	});
 
 	it('a real switch (server uid differs) → reload, re-homes namespace, bumps generation', () => {
@@ -237,11 +261,15 @@ describe('initCrossTabSync', () => {
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
 
-		const teardown = us.initCrossTabSync();
+		const teardown = us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
+		const scope = us.scopeLifetime();
+		reloadMock.mockImplementationOnce((): void => { expect(scope.aborted).toBe(true); });
 
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-A' } });
+		expect(scope.aborted).toBe(false);
 		expect(reloadMock).not.toHaveBeenCalled();
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		expect(reloadMock).toHaveBeenCalledTimes(1);
 
@@ -255,23 +283,78 @@ describe('initCrossTabSync', () => {
 		const windowListeners = new Map<string, Listener>();
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync();
+		us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
 
 		const onStorage = windowListeners.get('storage')!;
 		onStorage({ key: 'mankunku:u:user-A:progress', newValue: '{}' }); // ordinary data write
 		onStorage({ key: 'mankunku:__active', newValue: JSON.stringify('user-A') }); // same uid
 		expect(reloadMock).not.toHaveBeenCalled();
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		onStorage({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
 		expect(reloadMock).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['matching', 'conflicting', 'missing', 'malformed', 'unreadable'])('rechecks a %s pointer before retiring practice', async (state: string): Promise<void> => {
+		const channel = makeFakeChannel();
+		const { ns, us } = await freshModules(channel, new Map());
+		ns.setActiveUid('user-A');
+		const scope = us.scopeLifetime();
+		const key = 'mankunku:__active';
+		if (state === 'matching') local.setItem(key, JSON.stringify('user-B'));
+		if (state === 'missing') local.removeItem(key);
+		if (state === 'malformed') local.setItem(key, '{');
+		if (state === 'unreadable') vi.spyOn(local, 'getItem').mockImplementation(() => { throw new Error('Unavailable'); });
+		const verify = vi.fn();
+		const teardown = us.initCrossTabSync(verify);
+		const notify = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
+		notify();
+		expect(verify).toHaveBeenCalledOnce();
+		expect(scope.aborted).toBe(false);
+		us.reconcileActiveUser('user-A', false);
+		expect(scope.aborted).toBe(false);
+		expect(reloadMock).not.toHaveBeenCalled();
+		notify();
+		expect(verify).toHaveBeenCalledTimes(2);
+		us.reconcileActiveUser('user-B', false);
+		expect(scope.aborted).toBe(true);
+		expect(reloadMock).toHaveBeenCalledOnce();
+		teardown();
+	});
+
+	it.each(['broadcast', 'storage'])('retires practice on %s even when reload is guarded', async (source: string): Promise<void> => {
+		const channel = makeFakeChannel();
+		const windowListeners = new Map<string, Listener>();
+		const { ns, us } = await freshModules(channel, windowListeners);
+		ns.setActiveUid('user-A');
+		session.setItem('mankunku:reload-target', 'user-B');
+		const verify = vi.fn();
+		const teardown = us.initCrossTabSync(verify);
+		const scope = us.scopeLifetime();
+		const generation = us.getScopeGeneration();
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
+		if (source === 'broadcast') channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
+		else windowListeners.get('storage')!({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
+		expect(verify).toHaveBeenCalledOnce();
+		expect(scope.aborted).toBe(false);
+		us.reconcileActiveUser(null, true);
+		expect(scope.aborted).toBe(false);
+		expect(us.getScopeGeneration()).toBe(generation);
+		us.reconcileActiveUser('user-B', false);
+		expect(scope.aborted).toBe(true);
+		expect(us.getScopeGeneration()).toBe(generation + 1);
+		expect(reloadMock).not.toHaveBeenCalled();
+		expect(ns.getActiveUid()).toBe('user-B');
+		teardown();
 	});
 
 	it('guards against a reload loop: the same target is reloaded once per tab-session', async () => {
 		const channel = makeFakeChannel();
 		const { ns, us } = await freshModules(channel, new Map());
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync();
+		us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
 
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
 		expect(reloadMock).toHaveBeenCalledTimes(1);

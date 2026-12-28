@@ -5,7 +5,10 @@
 	import { abcjsLoader } from '$lib/notation/abcjs-loader';
 	import { onMount, onDestroy } from 'svelte';
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
+	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { goto } from '$app/navigation';
+	import { trackPracticeSave } from '$lib/ui/practice-reload';
+	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
 	import MicLimitCaption from '$lib/components/practice/MicLimitCaption.svelte';
@@ -153,13 +156,9 @@
 	let timerInterval: ReturnType<typeof setInterval> | null = null;
 	let unsubscribeBeatClock: (() => void) | null = null;
 	// Per-window mic+playback recorder. Lifecycle: created when a recording
-	// window opens, stopped/saved when it closes, disposed either at save time
-	// or during session teardown if a window is still open.
+	// window opens. A closed window owns its recording through stop and
+	// disposal. Teardown discards any window still open.
 	let recorderHandle: RecorderHandle | null = null;
-	// Recorders that have been handed off for async stop+save but haven't
-	// settled yet. stopAll() iterates this to ensure every recorder is
-	// disposed even if the user ends the session mid-save.
-	const pendingRecorders = new Set<RecorderHandle>();
 
 	let isRecording = $state(false);
 	let isSessionRunning = $state(false);
@@ -171,13 +170,34 @@
 	let remainingCycle: LickCycle | null = null;
 	// Setup errors replace the stack until a paused player retries.
 	let micError = $state(false);
+	let micSetupAbort: AbortController | undefined;
+	let micWaiting = $state(false);
+	let micStartupError = $state('');
+	let rateCheckStart = 0;
+	let retryRate = $state('');
+	let pendingScore: Promise<void> | null = null;
+	let retired = $state('');
+	const scope = protectScoreHandoff(() => pendingScore, (message: string): void => {
+		if (retired) return;
+		retired = message;
+		destroyed = true;
+		releaseScreenWakeLock();
+		releaseAudio();
+	});
+
+	/** Serialize progress and cycle changes. Capture stays on the audio clock. */
+	function afterScore(generation: number, action: () => void): void {
+		if (!setupIsCurrent(generation)) return;
+		if (pendingScore) void pendingScore.then(() => afterScore(generation, action));
+		else action();
+	}
 	// The audio modules failed to import at mount; same banner slot, the
 	// session never starts.
 	let loadError = $state(false);
 	/** Set by onDestroy, so a late import rejection knows the page is gone. */
 	let destroyed = false;
 	let setupGeneration = 0;
-	const setupIsCurrent = (generation: number): boolean => !destroyed && generation === setupGeneration;
+	const setupIsCurrent = (generation: number): boolean => !destroyed && !scope.aborted && generation === setupGeneration;
 	let currentBeat = $state(0);
 	let sessionReport: SessionReport | null = $state(null);
 	const useKeyMap = $derived.by(() => !!sessionReport && lickPractice.phase === 'complete' && !sessionReport.licks.some(lick => isTrickReportEntry(lick.lickId)));
@@ -503,12 +523,16 @@
 		if (!captureModule) return false;
 		if (micCapture) return true;
 		try {
-			const capture = await captureModule.openMicrophone();
+			micSetupAbort = new AbortController();
+			const capture = await captureModule.openMicrophone(micSetupAbort.signal, true, () => {
+				if (setupIsCurrent(generation)) micWaiting = true;
+			});
 			if (!setupIsCurrent(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
 			}
 			micCapture = capture;
+			micWaiting = false;
 			await captureModule.preparePracticeRoom(capture, settings.backingTrackEnabled);
 			if (!setupIsCurrent(generation)) return false;
 			await prepareScoringCapture(micCapture.context).catch(error => {
@@ -546,7 +570,8 @@
 				}
 			}
 			return true;
-		} catch {
+		} catch (error) {
+			if (setupIsCurrent(generation) && error instanceof MicStartupError) micStartupError = error.message;
 			return false;
 		}
 	}
@@ -592,7 +617,7 @@
 	 */
 	async function initializeSession(): Promise<void> {
 		const resuming = paused;
-		if (!playback) return;
+		if (destroyed || !playback) return;
 		const generation = ++setupGeneration;
 		// A new session starts with a clear meter, whatever the last one heard.
 		resetMicInput();
@@ -613,16 +638,9 @@
 
 		isLoading = true;
 		micError = false;
+		micStartupError = '';
 		loadError = false;
-		const micOk = await ensureMicCapture(generation);
-		if (!setupIsCurrent(generation)) return;
-		if (!micOk) {
-			// The rows were built above, before the mic was asked for; a refused
-			// mic must not leave them standing as a populated, silent stack.
-			micError = true;
-			releaseAudio();
-			return;
-		}
+		retryRate = '';
 
 		// A failed sample fetch or detector setup releases the mic and shows
 		// the setup banner. A paused session can retry with the same rows.
@@ -638,6 +656,14 @@
 			}
 			if (!setupIsCurrent(generation)) return;
 
+			// Keep cold sample decoding outside the lifetime of the microphone.
+			const micOk = await ensureMicCapture(generation);
+			if (!setupIsCurrent(generation)) return;
+			if (!micOk) {
+				micError = true;
+				releaseAudio();
+				return;
+			}
 			setMasterVolume(settings.masterVolume);
 			await ensurePitchDetector(generation);
 		} catch (err) {
@@ -756,6 +782,16 @@
 					timerInterval = setInterval(updateElapsedTime, 1000);
 					paused = false;
 					isLoading = false;
+					// Pause discards the open recorder and retains the current
+					// key and pass. It also cancels later boundary callbacks.
+					if (micCapture) {
+						const start = rateCheckStart = micCapture.context.currentTime;
+						micCapture.onRateFault = end => {
+							if ((end !== null && end <= start) || inScoreHold || !setupIsCurrent(generation)) return;
+							retryRate = end === null ? 'Microphone speed check interrupted.' : 'Microphone speed changed.';
+							pauseSession();
+						};
+					}
 					startBeatTracking();
 					// Transport starts at tick 0 with a 1-bar count-in, so
 					// the lick's audio begins at tick `ticksPerBar`. The
@@ -936,6 +972,8 @@
 			} else {
 				const openId = transport.scheduleOnce((time: number) => {
 					if (!setupIsCurrent(generation)) return;
+					// Capture the first sample on time even if the previous pass
+					// is still awaiting its verdict. A fault releases both.
 					openRecordingWindow(lickIdx, keyIndexForCallback, finalPass, passCount, time, windows.opens[w]);
 				}, `${windows.opens[w]}i`);
 				scheduledEventIds.push(openId);
@@ -943,20 +981,23 @@
 
 			const closeId = transport.scheduleOnce((time: number) => {
 				if (!setupIsCurrent(generation)) return;
-				closeAndScoreWindow(time);
-				// Single-lick: the cycle boundary runs HERE — synchronously
-				// after the last window scores, from the scheduled callback
-				// rather than inside closeAndScoreWindow's guarded body, so a
-				// scoring early-return can never leave the session hanging
-				// with no next cycle scheduled.
-				if (isLastWindow && lickPractice.mode === 'single-lick') {
-					handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
-				}
+				const score: Promise<void> = closeAndScoreWindow(generation, pendingScore).then(() => {
+					if (!setupIsCurrent(generation)) return;
+					if (pendingScore === score) pendingScore = null;
+					if (isLastWindow && lickPractice.mode === 'single-lick') {
+						handleSingleLickCycleBoundary(lickEndTick, ticksPerBar, time);
+					}
+				}).catch(error => {
+					if (!setupIsCurrent(generation)) return;
+					console.warn('[lick-practice] window failed:', error);
+					pauseSession();
+				});
+				pendingScore = score;
 			}, `${windows.closes[w]}i`);
 			scheduledEventIds.push(closeId);
 		}
 
-		// Single-lick mode joins cycles via the synchronous boundary above —
+		// Single-lick mode joins cycles via the score boundary above —
 		// no rest, no delayed transition event.
 		if (lickPractice.mode === 'single-lick') return;
 
@@ -973,8 +1014,7 @@
 			(INTER_LICK_REST_BARS - SCORE_HOLD_BARS) * nextBarTicks;
 
 		const restId = transport.scheduleOnce(() => {
-			if (!setupIsCurrent(generation)) return;
-			handleLickComplete(nextLickStartTick, nextBarTicks);
+			afterScore(generation, () => { void handleLickComplete(nextLickStartTick, nextBarTicks); });
 		}, `${lickEndTick + SCORE_HOLD_BARS * ticksPerBar}i`);
 		scheduledEventIds.push(restId);
 	}
@@ -986,7 +1026,7 @@
 	 * either transitions to the next lick or completes the session. The
 	 * pre-computed nextLickStartTick ensures the audio lands on the correct
 	 * bar boundary however late the callback fires. Single-lick sessions
-	 * never schedule this — their cycles join synchronously in
+	 * never schedule this — their cycles join after the score in
 	 * handleSingleLickCycleBoundary.
 	 */
 	async function handleLickComplete(
@@ -1339,9 +1379,16 @@
 	 * and advance the key index. The scheduler will fire the next
 	 * openRecordingWindow at the appropriate tick.
 	 */
-	function closeAndScoreWindow(_transportTime: number) {
+	async function closeAndScoreWindow(generation: number, previous: Promise<void> | null): Promise<void> {
 		if (!currentWindow || !pitchDetector) return;
 
+		// Cloud settings may hydrate while the microphone verdict is pending.
+		const tempoForSave = lickPractice.currentTempo;
+		const swingForSave = effectiveSwing;
+		const metronomeForSave = settings.metronomeEnabled;
+		const instrumentIdForSave = detectorInstrumentId;
+		const scoringInstrument = instrument;
+		const drained = micCapture?.drainRate?.(rateCheckStart);
 		const window = currentWindow;
 		const speakerReduction = { atOpen: window.reductionAtOpen, atClose: roomStatus.active };
 		currentWindow = null;
@@ -1367,6 +1414,27 @@
 			.map((r) => ({ ...r, time: r.time - windowOffset }));
 
 		const workletOnsets = onsetDetector?.getOnsets() ?? [];
+		// Detach this recorder before yielding. The next transport callback
+		// can immediately arm its own recorder and reset the onset detector.
+		const handle = recorderHandle;
+		recorderHandle = null;
+		// Keep the actual stop result. The recorder clears its internal
+		// promises on settlement, which can precede the worker response.
+		const recording = handle?.stop().catch(error => {
+			console.warn('Lick-practice recording unavailable:', error);
+			return null;
+		}).finally(() => handle.dispose());
+		if (previous) await previous;
+		if (!setupIsCurrent(generation)) return;
+		if (drained) {
+			const complete = await drained;
+			if (!setupIsCurrent(generation)) return;
+			if (!complete) {
+				retryRate = 'Microphone speed check interrupted.';
+				pauseSession();
+				return;
+			}
+		}
 		// Segment over the full capture window, not the notional phrase length:
 		// the user starts late by their reaction latency, so the final note can
 		// land after the phrase end and a phrase-length bound truncates it.
@@ -1376,9 +1444,9 @@
 		const bleedOnsets = resolveBleedEvidence({
 			schedule: window.schedule,
 			backingTrackEnabled: !!window.schedule,
-			metronomeEnabled: settings.metronomeEnabled,
+			metronomeEnabled: metronomeForSave,
 			recordingTransportSeconds: window.backingSeconds,
-			tempo: lickPractice.currentTempo,
+			tempo: tempoForSave,
 			metronomeDenominator: window.phrase.timeSignature[1],
 			metronomeGridOriginSeconds: window.metronomeGridOriginSeconds,
 			recordingDuration
@@ -1391,7 +1459,7 @@
 			weakReadings: rebasedWeak,
 			// The one `getPhraseFor` placed the target for, which follows settings
 			// that arrive mid-session; the detector's may not.
-			instrument
+			instrument: scoringInstrument
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
@@ -1424,8 +1492,8 @@
 					// live tempo/swing for this window's expected beat grid.
 					context: {
 						...transposeTrickContext(windowItem.trickContext, key),
-						tempo: lickPractice.currentTempo,
-						swing: effectiveSwing
+						tempo: tempoForSave,
+						swing: swingForSave
 					}
 				});
 			}
@@ -1437,9 +1505,9 @@
 			const result = runScorePipeline({
 				detected,
 				phrase: window.phrase,
-				tempo: lickPractice.currentTempo,
+				tempo: tempoForSave,
 				transportSeconds: window.recordingTransportSeconds,
-				swing: effectiveSwing,
+				swing: swingForSave,
 				bleedResult,
 				// Continuous mode: accept any octave of the right pitch class.
 				// Call-response stays strict so the user reproduces the demo
@@ -1537,20 +1605,13 @@
 		// whole super-phrase (12 keys concatenated), not this single key, so
 		// attaching it would be misleading. Keep mic-only context for now;
 		// a future enhancement could slice the super-phrase log to this key.
-		if (recorderHandle) {
-			const handle = recorderHandle;
-			recorderHandle = null;
-			pendingRecorders.add(handle);
+		if (handle && recording) {
 			const windowForSave = window;
 			const scoreForSave = score;
 			const detectedForSave = detectedNotes;
 			// Both scoring branches leave the log they produced on session state
 			// (null for trick windows — no pipeline ran).
 			const bleedLogForSave = session.bleedFilterLog;
-			const tempoForSave = lickPractice.currentTempo;
-			const swingForSave = effectiveSwing;
-			const metronomeForSave = settings.metronomeEnabled;
-			const instrumentIdForSave = detectorInstrumentId;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
 			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;
@@ -1567,10 +1628,10 @@
 						liveReadings: rebased
 					})
 				: undefined;
-			void handle
-				.stop()
-				.then(async ({ blob, scoringBlob }) => {
-					if (blob.size === 0) return;
+			const saved = recording
+				.then(async audio => {
+					if (scope.aborted || !audio || audio.blob.size === 0) return;
+					const { blob, scoringBlob } = audio;
 					await saveLickPracticeRecording({
 						sessionId: windowForSave.sessionId,
 						blob,
@@ -1592,13 +1653,10 @@
 						supabase: supabaseForSave ?? undefined,
 						userId: userIdForSave
 					});
-					if (userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
+					if (!scope.aborted && userIdForSave && user?.id === userIdForSave && windowForSave.finalPass) enqueue('lickReports');
 				})
-				.catch((err) => console.warn('lick-practice recording save failed', err))
-				.finally(() => {
-					pendingRecorders.delete(handle);
-					handle.dispose();
-				});
+				.catch((err) => console.warn('lick-practice recording save failed', err));
+			trackPracticeSave(saved);
 		}
 
 		// A rehearsal pass leaves the key where it is: the next window is the
@@ -1621,7 +1679,7 @@
 			// handleLickComplete (a bar later) advances currentLickIndex and
 			// clears keyResults. The cross-fade swaps the frozen chart for the
 			// breather card. Single-lick mode has no hold at all — its cycle
-			// boundary runs synchronously right after this function returns
+			// boundary runs right after this function returns
 			// (see scheduleLickWindows) and the score flash above is the only
 			// feedback.
 			breatherInfo = buildBreatherInfo();
@@ -1720,16 +1778,14 @@
 
 	/** Finalize completed attempts only on end / navigation. */
 	function stopAll() {
+		if (scope.aborted) return;
 		// If the session ends during the score-hold bar — after the last
 		// key was scored but before the delayed handleLickComplete has
 		// archived the lick — run the archival now so tempo adjustments,
 		// key unlocks, and round bookkeeping aren't lost. Idempotent: the
 		// transition clears keyResults, so a repeat call can't match the
-		// full-lick length again. The single-lick arm is defensively dead
-		// since the boundary went synchronous (advanceSingleLickRound runs in
-		// the same JS task that records the last key's score, so keyResults
-		// can never sit at full length between tasks) — kept because it costs
-		// nothing and guards any future re-sequencing of that boundary.
+		// full-lick length again. Single-lick cycles normally advance as soon
+		// as the score commits, before the next user interaction.
 		const heldItem = getCurrentPlanItem();
 		if (heldItem && lickPractice.keyResults.length >= heldItem.keys.length) {
 			if (lickPractice.mode === 'single-lick') {
@@ -1744,18 +1800,15 @@
 		nextCycleKey = null;
 		projectedRows = [];
 		releaseAudio();
-		// Completed takes keep saving across a pause.
-		for (const handle of pendingRecorders) {
-			void handle.stop().catch(() => undefined).finally(() => {
-				pendingRecorders.delete(handle);
-				handle.dispose();
-			});
-		}
 	}
 
 	/** Cancel audio setup, playback and the unfinished take without scoring it. */
 	function releaseAudio(): void {
 		setupGeneration++;
+		pendingScore = null;
+		micSetupAbort?.abort();
+		micSetupAbort = undefined;
+		micWaiting = false;
 		isLoading = false;
 		// Kill any in-flight score flash so a stale chip can't outlive the
 		// session into the report screen or a restart.
@@ -1813,6 +1866,7 @@
 	}
 
 	function finishSession() {
+		if (scope.aborted) return;
 		stopAll();
 		const report = getSessionReport();
 		sessionReport = report;
@@ -1851,7 +1905,18 @@
 		lickPractice.phase = 'complete';
 	}
 
-	function handleEnd() {
+	/** Pause waits for a closed pass. Faults still call pauseSession directly
+	 * so an invalid pass can never reach the report. */
+	function handlePause(): void {
+		afterScore(setupGeneration, pauseSession);
+	}
+
+	/** Honor End even if a fault pauses the session during this last check. */
+	async function handleEnd(): Promise<void> {
+		const generation = setupGeneration;
+		while (pendingScore) await pendingScore;
+		if (destroyed || lickPractice.phase === 'complete') return;
+		if (generation !== setupGeneration && !paused) return;
 		finishSession();
 	}
 
@@ -1999,9 +2064,7 @@
 		<div class="rounded-lg bg-[var(--color-bg-secondary)] p-4 space-y-3">
 			<div class="flex items-center justify-between">
 				<div>
-					<div class="smallcaps text-[var(--color-brass)]">
-						{lickPractice.plan[0]?.kind === 'trick' ? 'Trick Drill' : 'Deep Practice'}
-					</div>
+					{#if isTrick}<div class="smallcaps text-[var(--color-brass)]">Trick Drill</div>{/if}
 					<div class="text-base font-medium">
 						{#if isTrick}
 							{sl.lickName}
@@ -2043,11 +2106,8 @@
 				<p class="text-xs text-[var(--color-text-secondary)]">
 					{#if sessionReport.ramp}
 						{rampSummaryText(sessionReport.ramp, sl.tempo)}
-					{:else}
-						Deep practice starts just under your saved tempo and ramps from there.
 					{/if}
-					{sl.lickName} stays saved at <span class="tabular-nums">{savedTempo}</span> BPM
-					for daily practice.
+					<span class="block">Saved tempo for Daily Practice · <span class="tabular-nums">{savedTempo}</span> BPM</span>
 				</p>
 			{/if}
 			{#if sessionReport.keysMasteredByRound && sessionReport.licks.length > 0}
@@ -2073,6 +2133,9 @@
 	{/if}
 {/snippet}
 
+{#if retired}
+	<p role="alert">{retired} Reload the page to resume practice.</p>
+{:else}
 <div class="studio-desk practice-desk" class:keymap={useKeyMap} class:daily={isDailyPractice()} class:report={!!sessionReport && lickPractice.phase === 'complete'}>
 <div class="studio-panel space-y-4" data-domain="lick-practice">
 	{#if lickPractice.phase === 'complete' && sessionReport}
@@ -2086,11 +2149,15 @@
 		{:else}
 		<!-- Session report -->
 		<div class="text-center">
-			<div class="smallcaps text-[var(--color-brass)]">Session notes</div>
-			<h1 class="font-display text-3xl font-bold text-[var(--color-accent)]">Session Report</h1>
+			<h1 class="font-display text-3xl font-bold text-[var(--color-accent)]">Session notes</h1>
 			<div class="jazz-rule mx-auto mt-2 max-w-[160px]"></div>
 		</div>
 
+		{#if sessionReport.totalAttempts === 0}
+			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center text-[var(--color-text-secondary)]">
+				No attempts recorded this session.
+			</div>
+		{:else}
 		<!-- Summary stats -->
 		<div class="grid grid-cols-3 gap-3">
 			<div class="rounded-lg bg-[var(--color-bg-secondary)] p-4 text-center">
@@ -2198,17 +2265,7 @@
 			</div>
 		{/each}
 
-		{#if sessionReport.licks.length === 0}
-			<div
-				class="rounded-lg bg-[var(--color-bg-secondary)] p-8 text-center text-[var(--color-text-secondary)]"
-			>
-				No attempts recorded this session.
-				{#if isDailyPractice()}<p class="mt-2 text-sm">Start a new session to record your first take.</p>{/if}
-			</div>
-		{/if}
-
-		<!-- One recommendation, grounded in recent practice and startable in a
-		     tap. Null only when the session recorded nothing at all. -->
+		<!-- Trick drills can trigger the rest advice but never a lick recommendation. -->
 		{@const nextStep = getNextStep(sessionReport, lickPracticeSessionLogId, completedRecommendationContext)}
 		{#if nextStep}
 			<NextStepCard step={nextStep} onstart={handleStartNextStep} />
@@ -2248,6 +2305,8 @@
 			</details>
 		{/if}
 
+		{/if}
+
 		<div class="flex gap-3">
 			<button
 				onclick={handleDone}
@@ -2283,7 +2342,9 @@
 			statusLabel={rampStatusLabel}
 		>
 			{#snippet aside()}
-				{#if paused}
+				{#if micWaiting}
+					<span class="text-sm font-medium" role="status">Preparing microphone…</span>
+				{:else if paused}
 					<span class="text-sm font-medium" role="status">{isLoading ? 'Resuming…' : 'Paused'}</span>
 				{:else}
 					<MicMeter />
@@ -2301,7 +2362,15 @@
 		     score-hold bar the frozen last-key chart cross-fades out and the
 		     breather card fades in over the same reserved space, so nothing
 		     below jumps. -->
-		{#if micError}
+		{#if retryRate}
+			<p role="status">{retryRate} No score saved for this take. Resume to retry.</p>
+		{/if}
+		{#if micStartupError}
+			<p role="alert">{micStartupError}</p>
+			{#if !paused}
+				<button class="pause-control text-sm font-semibold" onclick={initializeSession}>Retry microphone</button>
+			{/if}
+		{:else if micError}
 			<div
 				class="rounded-lg bg-[var(--color-error)]/15 p-3 text-sm text-[var(--color-error-text)]"
 				role="alert"
@@ -2376,7 +2445,7 @@
 			{#if paused || isSessionRunning}
 				<button
 					class="pause-control text-sm font-semibold"
-					onclick={paused ? resumeSession : pauseSession}
+					onclick={paused ? resumeSession : handlePause}
 					disabled={isLoading}
 				>
 					{paused ? 'Resume' : 'Pause'}
@@ -2400,6 +2469,7 @@
 </div>
 
 </div>
+{/if}
 
 <style>
 	.practice-desk { --studio-gap: 20px; }

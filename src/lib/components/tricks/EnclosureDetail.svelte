@@ -70,24 +70,24 @@
 </script>
 
 <div class="tricks-desk">
-	<StudioPage eyebrow="Vocabulary / Melodic devices" title="Enclosures" description="Shape the approach. Hear the tension resolve. Make every chord tone an arrival.">
+	<StudioPage title="Enclosures">
 		{#snippet actions()}<a class="trick-back" href="/tricks">← All tricks</a>{/snippet}
 		<div class="trick-layout">
 			<div class="trick-main">
-				<StudioPanel id="enclosure-shape" number="01" title="Shape the approach" description="Change the approach, target and landing directly in the phrase." domain="lick-practice">
+				<StudioPanel id="enclosure-shape" title="Shape the approach" description="Change the approach, target and landing directly in the phrase." domain="lick-practice">
 					<EnclosurePhraseCanvas {parameters} onchange={updateParameters} {context} progressionType={bed}
 						{status} statusKind={selected ? ready ? 'ready' : 'locked' : 'exploration'}
 						onhear={phrase => audition.play(phrase, context.tempo)} hearing={audition.state.playing}
 						onpreviewchange={() => { void audition.stop(); }} />
 					{#if audition.state.error}<p class="trick-audio-error" role="alert">{audition.state.error}</p>{/if}
 				</StudioPanel>
-				<StudioPanel id="enclosure-mastery" number="02" title="Mastery path" description="Each chord family has its own path. Complete three passes to unlock the connected steps." domain="lick-practice">
+				<StudioPanel id="enclosure-mastery" title="Mastery path" description="Each chord family has its own path. Complete three passes to unlock the connected steps." domain="lick-practice">
 					<EnclosureMasteryMap family={parameters.type} {context} selectedKey={selected?.key} onselect={selectVariant} {version} />
 					{#if selected}<TrickProgress points={history} />{/if}
 				</StudioPanel>
 			</div>
 			<aside class="trick-summary" aria-label="Your practice">
-				<StudioPanel id="enclosure-practice" number="→" title="Your practice" description="Next session" domain="lick-practice">
+				<StudioPanel id="enclosure-practice" title="Your practice" description="Next session" domain="lick-practice">
 					<p class="trick-status" data-ready={ready}>{status}</p>
 					<p class="trick-selection">{selected ? `${String(familyVariants.findIndex(v => v.key === key) + 1).padStart(2, '0')} · ${selected.label.replace(/ — (major|minor|dominant)$/, '')}` : 'Explore this enclosure'}</p>
 					{#if selected}<div class="trick-passes"><span>Total passes</span><strong>{totalVariantPasses(unlockContext.progress, key)}</strong></div>{/if}

@@ -13,6 +13,7 @@ import { SCALE_PATTERNS, RHYTHM_PATTERNS } from '$lib/data/patterns/index';
 import { getScale } from '$lib/music/scales';
 import { realizeScaleMidi } from '$lib/music/keys';
 import { PITCH_CLASSES } from '$lib/types/music';
+import { combinationName, type Combination } from './combined-name';
 import { calculateDifficulty } from '$lib/difficulty/calculate';
 
 /** Maps each category to the scale and harmony context used for realization */
@@ -135,7 +136,8 @@ export function combine(
 	// Realize pitches. A sequence can walk off the top of the tone pool, in
 	// which case realizeScalePattern returns null and this combination is
 	// simply not offered.
-	const pitches = realizeScalePattern(expandDegrees(sp.degrees, repeat, step), scaleId, key);
+	const degrees = expandDegrees(sp.degrees, repeat, step);
+	const pitches = realizeScalePattern(degrees, scaleId, key);
 	if (!pitches) return null;
 
 	// Zip pitches with rhythm slots
@@ -147,14 +149,17 @@ export function combine(
 
 	const sequenced = repeat > 1 && step !== 0;
 	const extraTags = repeat === 1 ? [] : sequenced ? ['sequence'] : ['repeated'];
-	const suffix = repeat === 1 ? '' : sequenced ? ` Sequence x${repeat}` : ` x${repeat}`;
+	const nativeScale = CATEGORY_CONTEXT[sp.category]?.scaleId;
+	const reference = nativeScale && (nativeScale !== scaleId || key !== 'C')
+		? realizeScalePattern(degrees, nativeScale, 'C') ?? []
+		: pitches;
 
 	// Build phrase with placeholder difficulty
 	const phrase: Phrase = {
 		// The repeat spec is part of the identity: the same shape and rhythm
 		// yield a different lick repeated than sequenced, and both may exist.
 		id: repeat === 1 ? `cmb-${sp.id}_${rp.id}` : `cmb-${sp.id}_${rp.id}_x${repeat}s${step}`,
-		name: `${sp.name}${suffix} / ${rp.name}`,
+		name: combinationName({ shape: sp, rhythm: rp, reference }, pitches, key, scaleId),
 		timeSignature: rp.timeSignature,
 		key,
 		notes,
@@ -179,8 +184,9 @@ export function combine(
  */
 const REPEAT_STEPS = [0, 1, -1];
 
-/** Generate all valid scale × rhythm combinations */
-export function generateAllCombinations(): Phrase[] {
+/** Build the playable phrases and their naming references together. */
+function buildCatalog(): { phrases: Phrase[]; patterns: Map<string, Combination> } {
+	const patterns = new Map<string, Combination>();
 	const phrases: Phrase[] = [];
 
 	for (const sp of SCALE_PATTERNS) {
@@ -195,23 +201,36 @@ export function generateAllCombinations(): Phrase[] {
 		}];
 
 		for (const rp of RHYTHM_PATTERNS) {
-			// Exact fit first.
-			const exact = combine(sp, rp, ctx.scaleId, 'C', harmony);
-			if (exact) phrases.push(exact);
-
-			// Then the shape laid twice or three times to fill a longer cell.
-			// Capped at 3 passes: beyond that the bar is a drill, not a lick.
+			// Exact fit, or the shape laid twice or three times to fill a longer cell.
 			const repeat = rp.noteCount / sp.degrees.length;
-			if (!Number.isInteger(repeat) || repeat < 2 || repeat > 3) continue;
-			for (const step of REPEAT_STEPS) {
+			if (!Number.isInteger(repeat) || repeat < 1 || repeat > 3) continue;
+			for (const step of repeat === 1 ? [0] : REPEAT_STEPS) {
 				const phrase = combine(sp, rp, ctx.scaleId, 'C', harmony, { repeat, step });
-				if (phrase) phrases.push(phrase);
+				if (!phrase) continue;
+				phrases.push(phrase);
+				patterns.set(phrase.id, { shape: sp, rhythm: rp, reference: phrase.notes.map(n => n.pitch!) });
 			}
 		}
 	}
 
-	return phrases;
+	return { phrases, patterns };
 }
 
-/** Pre-generated combined licks — computed once at import time */
-export const COMBINED_LICKS: Phrase[] = generateAllCombinations();
+/** Generate all valid scale × rhythm combinations. */
+export function generateAllCombinations(): Phrase[] {
+	return buildCatalog().phrases;
+}
+
+// Keep the recipe outside Phrase so it never travels into saved takes.
+const { phrases: COMBINED_LICKS, patterns } = buildCatalog();
+export { COMBINED_LICKS };
+
+/** Name the pitches the player hears without changing the saved recipe. */
+export function nameAdaptedCombination(phrase: Phrase, baseId: string, scaleId: string): Phrase {
+	const pattern = patterns.get(baseId);
+	if (!pattern || phrase.notes.length !== pattern.reference.length || phrase.notes.some(n => n.pitch === null)) {
+		return phrase;
+	}
+	const name = combinationName(pattern, phrase.notes.map(n => n.pitch!), phrase.key, scaleId);
+	return name === phrase.name ? phrase : { ...phrase, name };
+}

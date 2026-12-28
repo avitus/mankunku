@@ -29,12 +29,12 @@ describe('musical timing feedback independent of grading', () => {
 		expect(feedback(t)).toBeNull();
 	});
 	it.each([
-		[[100, 60, 20, -20, -60, -100], 'Rushing.'],
+		[[100, 60, 20, -20, -60, -100], 'Rushing. Leave more space between the notes.'],
 		[[-100, -60, -20, 20, 60, 100], 'Dragging.'],
 		[[0, 5, -5, 0, 5, -5], 'Steady pulse.'],
 		[[-100, 100, -100, 100, -100, 100], 'Uneven time.']
 	] as const)('describes the timing pattern %j', (offsets, label) => {
-		expect(feedback(take([...offsets]))).toMatch(new RegExp(`^${label}`));
+		expect(feedback(take([...offsets]))).toBe(label);
 	});
 
 	it('ignores grade values and constant device delay, without mutating saved data', () => {

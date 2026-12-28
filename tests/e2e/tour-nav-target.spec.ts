@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test';
 import { seedStorage, SETTINGS_ONBOARDED } from './fixtures/storage';
 
 const navSteps = [
-	{ key: 'licks', title: 'Your Licks' },
+	{ key: 'licks', title: 'My Licks' },
 	{ key: 'tunes', title: 'Your Tunes' },
 	{ key: 'progress', title: 'Progress' },
 	{ key: 'ear-training', title: "Let's go." }

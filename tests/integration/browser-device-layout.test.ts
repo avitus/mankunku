@@ -36,7 +36,7 @@ describe('root layout device observation', () => {
 		expect(e.locals.supabase.rpc).toHaveBeenCalledOnce();
 		expect(result).toMatchObject({ user: { id: 'u1' }, cookies: [{ name: 'sb-project-auth-token', value: 'session' }] });
 	});
-	it('hands the profile display name to the page (the home greeting reads it)', async () => {
+	it('hands the profile display name to the account menu', async () => {
 		expect(await load(event(true) as never)).toMatchObject({ displayName: 'Andy Vitus' });
 		expect(await load(event(false) as never)).toMatchObject({ displayName: null });
 	});

@@ -337,7 +337,7 @@ Pitch-name buttons (`C`–`B`), flat / sharp toggles, octave down / up, rest, ti
 
 **Path:** `src/lib/components/onboarding/Onboarding.svelte`
 
-Four-state first-run onboarding flow. The root layout mounts it **only on mic-driven practice routes** (`/ear-training`, `/lick-practice`, `/tricks`, `/licks/record`, `/tunes/<id>?licks=1`) and only **post-hydration** — everywhere else (`/`, `/docs`, `/licks`, `/tunes`, community pages) must render clean for a fresh profile, because crawlers render with empty localStorage and an unconditional overlay used to be the entire visible content of every URL on the site.
+The root layout mounts the first-run overlay **only on mic-driven practice routes** (`/ear-training`, `/lick-practice`, `/tricks`, `/licks/record`, `/tunes/<id>?licks=1`) and only **post-hydration** — everywhere else (`/`, `/docs`, `/licks`, `/tunes`, community pages) must render clean for a fresh profile, because crawlers render with empty localStorage and an unconditional overlay used to be the entire visible content of every URL on the site.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -345,15 +345,21 @@ Four-state first-run onboarding flow. The root layout mounts it **only on mic-dr
 | `session` | `Session \| null` | Optional; part of the auth trio |
 | `user` | `User \| null` | Optional; part of the auth trio |
 
-When all three auth props are provided, the component checks Supabase for existing progress from another device and, if found, shows a Welcome Back / restore step. Otherwise it reads/writes `settings` state directly.
+With all three auth props, the overlay checks Supabase for saved sessions.
+A player with saved sessions can choose **Restore My Progress** to resume
+the current activity or **Start Fresh Instead** to choose an instrument.
 
-**States:**
-1. **Restore** (Welcome Back) — shown only when cloud data is detected; offers "Restore My Progress" or "Start Fresh Instead"
-2. **Instrument** — The transposing horns (`TRANSPOSING_INSTRUMENT_IDS`: soprano, alto, tenor sax, trumpet) plus one **Concert Pitch** entry, which opens a follow-up "Which instrument?" grid of `CONCERT_INSTRUMENT_IDS` (piano, guitar, bass, trombone, flute, vibraphone, violin, voice, Other) with a Back button; the follow-up shares the instrument step's progress dot
-3. **Mic** — Request microphone permission (with "Skip for now" option)
-4. **Ready** — Welcome message with "Start Practicing" and "Go to Dashboard" links
+1. **Choose your instrument** sets written pitch and playing range. Choose a
+   transposing instrument directly or use **Concert Pitch** to open the
+   instrument grid. **Back** returns to the first list.
+2. **Microphone Access** offers **Allow Microphone** and **Skip for now**.
+   On success, the overlay closes the test stream and returns directly to the
+   original activity, preserving its URL. Skipping or denying access explains
+   that scoring is off. Denial also shows browser instructions. **Continue**
+   resumes the activity and **Home** opens `/` for either account state.
 
-The progress-dot UI shows 4 dots when cloud data is detected, 3 otherwise. Completion sets `settings.onboardingComplete = true` and saves.
+The two progress dots represent the instrument and microphone steps. A saved
+session adds a restore dot. Completion saves `settings.onboardingComplete`.
 
 ---
 

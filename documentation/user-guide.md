@@ -28,14 +28,20 @@ This is the call-and-response loop.
 3. **Listen all the way through.** Don't start playing along. The phrase usually sits inside one or two bars; let the whole thing land in your ear before you reach for it. There is **no sheet music on this page** — that's the point. It's ear training, not reading.
 4. **Play it back.** When the phrase finishes, the metronome keeps going so you have a beat to lean on — there's no count-off; the click you were listening to is the one you come in on. Come in when you're ready: the mic is already open when your turn starts, so your first note's attack is always captured cleanly, and the take is trimmed back to just before your entrance, so your reaction time is discarded rather than scored. (The trim looks for your *playing* — the click's faint ring in an otherwise quiet room is ignored, so it can't be mistaken for your first note.) Answer on the next downbeat or leave a bar first: the phrase's own last note ringing from your speakers is not taken for your entrance. Two things to know. The app needs one clear note from you after the phrase has ended, so if you start and stop within a beat it goes on waiting: play the line again. And the silence that ends a take is two seconds or one bar, whichever is longer, so after a phrase that runs to its bar line a bar's rest before you answer does not end it, at any tempo. After a phrase that ends a beat or more before its bar line, come in on the next downbeat: there a faint sound of the band can start that count early enough for a full bar's rest to run out about a tenth of a second before you play.
 5. **Stop playing.** After about two seconds of silence, the app decides you're done. At tempos under 120 BPM it waits a full bar instead, because a bar is longer than two seconds there and you may be resting one.
-6. **Read the score.** Your overall percentage lands next to the button, coloured by its grade — Perfect, Great, Good, Fair, or Try Again — with **Pitch** and **Rhythm** broken out underneath it. It takes a beat to appear: the number you see is the *definitive* re-score of the actual recording, not a live estimate (or the live score, in the rare case the recording can't be replayed), and once it's up it never changes. A liner-note caption sits at the bottom of the screen quoting the giants ("right in the pocket," "cookin'," "take it again from the top," and so on). The score stays put until the next one replaces it.
+6. **Read the score.** Your overall percentage lands next to the button, coloured by its grade — Perfect, Great, Good, Fair, or Try Again — with **Pitch** and **Rhythm** broken out underneath it. It takes a beat to appear: the number you see is the *definitive* re-score of the actual recording, not a live estimate (or the live score, in the rare case the recording can't be replayed), and once it's up it never changes. When you pause, a jazz quote and its author appear below the controls. The score stays put until the next one replaces it.
 7. **Move on, or retry.** Above 70% counts as a pass and the loop rolls on to a new phrase. Below that, the *same* phrase comes round once more so you can take another swing — you don't have to do anything. Miss it a second time and the loop moves on anyway, so you're never stuck on one line.
+
+In **Progress → Sessions**, a generated lick’s title describes the call you heard. For example, an ascending major seventh arpeggio becomes a dominant seventh in Mixolydian because its last note drops a semitone. Numbers like **1-3-5-b7** are scale degrees relative to the key. An arrow separates two different figures. **x2** repeats the same notes. **Sequence x2** moves the figure up or down a scale step. The rhythm after the slash gives the written note values, even when the eighths swing. Older takes keep their original titles.
 
 When your level moves, a small cue flashes under the status line: *↑ Blues · Lv 23*. That's the adaptive system telling you it's noticed.
 
 If your playing stays consistently sharp or flat across several phrases and different notes, a quiet **“Consistently sharp · check your tuning”** (or flat) reminder appears beneath the score. It waits for at least three takes and three different notes, and speaks when your typical offset across those notes is 12 cents or more; one take closer to the mark doesn't silence it as long as the recent picture still leans that way. Uncertain detections and wrong notes don't count toward the reminder. Once it's on it stays on while your typical offset is still 8 cents or more, so a run that hovers around 12 doesn't make it blink, and a take with fewer than two clean notes leaves it as it was. It clears when a take no longer leans that way, or your typical offset falls under 8 cents, and starts fresh when you stop and restart practice. The reminder doesn't change your score.
 
-When you pause, a **Your tuning** panel opens below the score with one fader for every note you played in that run, low to high and in written pitch. A low D and an upper D get separate faders, because on most horns they behave differently. Notes you never played don't appear. The fader sits at the note's typical offset in cents: up is sharp, down is flat, and the shaded strip around 0 is in tune (within 5 cents). The colour shows how close you were in either direction. Gold is within 5 cents, silver is 6–10 cents, bronze is 11–19 cents, and blue-green is 20 cents or more. The faint band on the slot is where most of your takes of that note landed, and the number underneath counts them. A note with fewer than three takes gets an outlined cap: one reading isn't a habit yet. **A = 440** measures every note against standard pitch. **Your centre** subtracts your overall offset, so a note that is out against the rest of your playing stands out. That's the difference between adjusting your mouthpiece (or tuning slide) once and working on one note. A line underneath sums it up. As with the reminder, only clean, correctly pitched notes count, nothing is saved, and the panel starts fresh the next time you press play.
+When you pause, a **Your tuning** panel opens below the score with one fader for every note you played in that run, low to high and in written pitch. A low D and an upper D get separate faders, because on most horns they behave differently. Notes you never played don't appear. The fader sits at the note's typical offset in cents: up is sharp, down is flat, and the shaded strip around 0 is in tune (within 5 cents). The colour shows how close you were in either direction. Gold is within 5 cents, silver is 6–10 cents, bronze is 11–19 cents, and blue-green is 20 cents or more. The faint band on the slot is where most of your takes of that note landed, and the number underneath counts them. A note with fewer than three takes gets an outlined cap: one reading isn't a habit yet.
+
+**A = 440 Hz** measures each note against standard pitch. Your tuning centre needs three different notes with at least three clean readings each. The summary describes your overall tuning. A reading of 6–10 cents in either direction is slightly sharp or slightly flat.
+
+Choose **Your centre** to see how each note compares with your own tuning. The panel shows your centre’s offset from standard pitch. Only clean, correctly pitched notes count. The panel starts fresh when you restart practice.
 
 ### What you can change, and where
 
@@ -63,6 +69,10 @@ The screen is intentionally almost empty:
 
 The small light in the Ear Training console or below End Session in Lick Practice shows whether backing cancellation is active. Green means scoring uses the microphone with verified speaker bleed removed. A dim light means scoring uses the original microphone. During speaker checks, the app sends numeric measurements and the check outcome to the private application log. The optional Listen audio capture in Diagnostics stays on your device until you download and share it.
 
+In Safari on a Mac, **Preparing microphone…** can take a few seconds in Ear Training and Lick Practice. Keep the tab active. The count-in waits for the audio clock to settle. If it times out, retry when the microphone and speakers are ready.
+
+If you see **Microphone speed changed**, the app detected a change in recording speed against its own playback. The interrupted take earns no score and does not count as a miss. Choose **Start practice** in Ear Training or **Resume** in Lick Practice to try again. You can leave your instrument tuning alone. If you see **Microphone speed check interrupted**, the check could not finish in time. Retry the same way.
+
 The **Mic** meter in Ear Training, Daily Practice, Deep Practice and Settings shows input level. Teal bars follow your playing. A red bar at the end marks a peak close to the microphone’s limit. If the small red lamp beside the meter stays on, lower your input level or step back. You can check again in **Settings → Rhythm & band → Microphone level**.
 
 To inspect the notes, clarity and onsets the detector heard, replay a saved recording in `/diagnostics`. Its keys, notes and backing chords are in your instrument's written pitch, the instrument the take was played on. A take saved before 16 December 2026 does not name its instrument and is shown in the one selected now, so pick the horn you played it on before reading it. The files you download from there stay in concert pitch.
@@ -81,7 +91,7 @@ This is the 12-key drill. It picks a lick from your **tagged** collection and ru
 
 ### Setting it up
 
-Before your first session, go to **Licks** and tap **+ Practice** on a few licks you want to drill (or *☆ Add to Practice* on a lick's own page). Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
+Before your first session, go to **Licks** and tap **Add to practice set** on a few licks you want to drill (or *+ Add to Practice* on a lick's own page). Tagged licks become your Side B practice book. Each tagged lick also needs at least one **progression tag** — the *Practice over* pills on its detail page, which say which backing tracks it plays cleanly over. A tag gets seeded for you the first time you set a lick's category, when that category maps cleanly onto a progression (a ii-V-I lick gets ii-V-I major). That is a one-time write, not an ongoing guess: the app never infers a missing tag later, so a lick with no tag stays out of Side B, and a tag you delete stays deleted.
 
 When you open Side B, the setup console has two panels — **Choose your session** on top, **Set the band** below — and a Start button. The Session Type picker has four choices, and the controls under it change with the type:
 
@@ -92,15 +102,16 @@ When you open Side B, the setup console has two panels — **Choose your session
 
 The knobs and switches:
 
-- **Duration** (Daily and Focused only) — 3 to 20 minutes. It's a *budget*, not a promise: the app queues licks until the budget fills, so with a small book the session ends sooner, and the caption under Start tells you what the planned session will actually take. Deep Practice and Tricks have no time budget — they run until you press End.
+- **Duration** sets a budget of 3 to 20 minutes for Daily Practice and Focused Session. The count below the dial shows how many licks fit. A small set can finish early. Deep Practice and Tricks run until you press End.
 - **Progression** (Focused only) — what the backing track plays underneath. Twelve of them: minor, major, and dominant vamps (two bars of one chord); short ii-V-I in major and minor (ii and V sharing a bar, then the I); long ii-V-I in major and minor (a bar each, the I held for two); short and long turnaround (I-VI-ii-V at two chords a bar, or a bar each); short and long iii-VI-ii-V-I (the same two speeds, the I held for two); and blues (two bars of the I7 — blues vocabulary, not the whole 12-bar form). A lick is only ever served over a progression its own changes fit (see [Lick detail](#lick-detail)).
 - **Subs** (Focused only, and only on progressions with a dominant chord to substitute on) — lets minor-chord licks join the session over the dominant bars, played a half step up: a minor line over the V's ♭9, the altered colour. Same session, harder harmony.
-- **Lick** (Deep Practice only) — a search box over your practice set to pick the one line to drill (the caption shows how many keys it has unlocked, and a *Rotation* line lists them), plus a **Tempo Bump** knob (0.5–5%, 1% by default) that sets how much the tempo climbs each time you clear the whole rotation. The same knob governs Trick Drills.
-- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Triad pairs retain parameter pads and a *Next unlock* hint. See [Practicing Tricks](./tricks.md).
+- In **Deep Practice**, search your practice set for a lick. If the set is empty, use **Choose a lick** to open the library. The rotation lists the unlocked keys.
+- **Tempo Bump** sets the increase after each cleared rotation in Deep Practice and Tricks. Choose 0.5–5% (default 1%). Increases round up to a whole BPM. Tricks saves them for the selected variant or progression. For the one-key drill rules, open **How one-key practice works** in **Session notes**.
+- **Trick** and its parameters (Tricks only) — Enclosures use an interactive Phrase canvas: choose the target chord tone, approach pattern, note count, and landing beat directly on the graphic. **Practice over** offers major/minor/dominant single chords and long ii–V–I in major or minor; tap a chord cell to preview its arrival. Single-chord practice requires an unlocked mastery variant; long progressions accept any valid combination and save their progress separately. Open **Locked pairs** to see which pair to pass and how many times. See [Practicing Tricks](./tricks.md).
 - **Backing style** — Swing, Bossa Nova, Ballad, or Straight. See [The band](#the-band) below for what each one actually plays.
 - **Mode** — *Continuous* plays the lick once as a demo in the first key, then you play it through the lick's unlocked keys back-to-back over a non-stop backing track. *Call & Response* skips the upfront demo and instead, in every key, the app plays the lick first and you echo it on the next cycle. Both modes score every key you play.
 
-The Start button briefly shows *Loading progress…* while saved progress is loading, so practice begins at the lick's saved tempo and unlocked keys.
+While **Loading progress…** appears in setup, Start stays disabled until your saved tempos and unlocked keys are available.
 
 There is **no tempo knob** on this screen. Every lick carries its own tempo: a brand-new one opens at 60 BPM, and from there the sessions move it for you. After each lick in a Daily or Focused session, the tempo adjusts on your average score across that lick's keys: +2 BPM at 95%+, +1 BPM at 90%+, -1 BPM in the 75–89% band, and -3 BPM below 75%. A single key scored below 75% blocks *any* upward adjustment, even if the average looks good. The same rules apply when you unlock a key. Deep Practice and Tricks run their own tempo rules, described below. If you want a lick's tempo back where it started, that's [Reset Progress](#when-a-lick-keeps-beating-you) on its detail page.
 
@@ -155,11 +166,11 @@ You play the lick once per key, with no retries — the one exception being the 
 
 When you unlock a key, **you keep the tempo increase you earned**. For example, if you unlock your twelfth key at 100 BPM with a 96% average, you'll play all twelve keys at 102 BPM next time. If you then score 90% on each of the first eleven keys and 50% on the new one, your average is 86.7%, so the tempo comes down to 101 BPM.
 
-When the session ends you get the **Session Report**: your overall percentage, keys passed, and minutes practised; then a card per lick with its tempo change, its keys passed and average, and a chip per key coloured the same way as the ring (see [the three bands](#the-three-bands)). A lick that averaged in the Try Again band (under 55%) carries a *Reset lick* button (see [below](#when-a-lick-keeps-beating-you)).
+**Session notes** shows the tempo and scores for each lick. Each key shows this session’s score and, when available, a rolling score that includes this session. Select a score to practise that key. For a lick averaging under 55%, you can [reset progress](#when-a-lick-keeps-beating-you).
 
-The report closes with up to three **Deep Practice** recommendations, one per lick, or none. Each lick appears once, on its weakest key: the drill brings that lick's other keys back worst first, so a second card for the same lick would repeat the first, and a short session may show fewer than three. If you averaged under 75% over eight or more keys it tells you to call it for today. Otherwise it prioritizes **weak keys in licks you're still learning** (fewer than 12 keys unlocked), then **persistently weak keys in fully unlocked licks**. It looks at up to five recent sessions for each key: learning keys need scores below 90% in a majority of those sessions, and fully unlocked keys also need at least three weak sessions. Within each group, the typical score (the median) sets the order, so an isolated lapse does not outweigh a consistent weakness. A new learning key can qualify after its first attempt. The card explains the evidence and offers *Start deep practice*, launching the [focus drill](#single-lick-deep-practice) on that key alone. When there is no qualifying weakness, it offers no extra drill.
+**Suggested drills** offers up to three licks, one key per lick. The first is marked **Recommended**. The app checks up to five recent sessions per key. It prioritizes licks with fewer than 12 unlocked keys, then fully unlocked licks. A key must score below 90% in a majority of those sessions. Fully unlocked licks also need at least three such sessions. Within each group, lower median scores come first. Select **Practice** on a card to start a [one-key drill](#single-lick-deep-practice). When no drill qualifies, the section disappears. If you average under 75% over eight or more attempts, the app suggests stopping for the day.
 
-Below it, **Upcoming Licks** (folded shut) lists your tagged licks, longest-neglected first, with when you last drilled each and a button per progression it's tagged for — tap one to start a Focused session over that progression. **New Session** takes you back to the setup screen; **Home** to the dashboard.
+**New Session** returns to setup. **Done for today** returns to the dashboard.
 
 ### The three bands
 
@@ -171,7 +182,7 @@ What moves Side B forward is where each key's score lands against two lines:
 
 The colours you see are a finer scale laid over those lines — the same one on the ring, the report chips and the progress page: gold at 95% and up, silver 85–94%, bronze 70–84%, teal 55–69%, and a deep shade under 55%. The two lines don't fall on colour boundaries, so read the percentage when a key sits near 90% or 75%.
 
-In a Daily or Focused session, once you've cycled through every currently-unlocked key for the current lick, the session holds for one more bar before moving on — long enough for that last key's score dot to land on the ring, and, when every key cleared 90%, for the all-clear brass halo to sit there a beat. For that bar the chord stack gives way to a card with the finished lick's average and rating and *Next up:* the next lick's name (*That's the set* after the last one); then the chart flips to the next lick. In that gap, with the backing track on, a quick two-chord **ii-V** comps you into the next lick's first key so your ear is set before its downbeat; the cue is mode-matched — a half-diminished ii into minor tonics, a plain ii-V otherwise. The next lick still starts on the same beat it always did. The session ends when the time budget runs out or every lick has had its turn.
+In a Daily or Focused session, once you've cycled through every currently-unlocked key for the current lick, the session holds for one more bar before moving on — long enough for that last key's score dot to land on the ring, and, when every key cleared 90%, for the all-clear brass halo to sit there a beat. For that bar the chord stack gives way to a card with the finished lick's average and rating and *Next up:* the next lick's name (*That's the set — nice work!* after the last one); then the chart flips to the next lick. In that gap, with the backing track on, a quick two-chord **ii-V** comps you into the next lick's first key so your ear is set before its downbeat; the cue is mode-matched — a half-diminished ii into minor tonics, a plain ii-V otherwise. The next lick still starts on the same beat it always did. The session ends when the time budget runs out or every lick has had its turn.
 
 ### Single-Lick Deep Practice
 
@@ -236,9 +247,9 @@ The longer answer is in [The Daily Key](./architecture/tonality-system.md).
 
 ## Your licks
 
-The **Licks** page is your practice book. It shows the licks *you* are working with — the ones you’ve written in the editor, recorded, or added from the community. The hundreds of curated ear-training licks the app uses to feed Side A live behind the scenes; the Licks page is for your stuff. (An empty book says so, with a button to add your first lick.)
+Open **Licks** to see **My Licks**. You can record a lick, write one in the editor or save one from the community or the Lick Browser. An empty library has one **Add your first lick** button.
 
-The Studio Library opens in **Compact** view with **20** licks per page. Choose **Cards** for a roomier layout. Page-size choices (**20**, **40**, or **All**) appear only when more than 20 licks match; page navigation appears only when those results span multiple pages. Search and filters apply to the whole collection before paging; the sidebar can show just the practice set, needs-setup licks, or other licks.
+Choose **Compact** or **Cards**. The library starts in Compact with 20 licks per page. When more than 20 licks match, choose **20**, **40** or **All**. In either view, saved Weimar excerpts show the WJD reference beside the source credit. Open **Phrase details** for the full credit.
 
 ### Find a line from a recorded solo
 
@@ -251,8 +262,8 @@ Listen at the original speed, 75% or 50%. Playback keeps the soloist’s measure
 The page is organised into three groups, in this order:
 
 - **Needs setup** — licks you've tagged for practice that don't yet carry a progression tag. Side B can't schedule them yet. Open the lick and pick which progressions it should drill over (you can pick more than one).
-- **Practice set** — fully-configured practice licks, the one you drilled most recently first. Each card has a **Remove** button to take it out of the set.
-- **Other licks** — everything else of yours that you haven't tagged for practice. Each card has a **+ Practice** button to tag it.
+- **Practice set** shows configured licks, most recently practiced first. Open **More actions** and choose **Remove from practice set** to take a lick out.
+- **Other licks** — everything else of yours that you haven't tagged for practice. Choose **Add to practice set** on the card to include it.
 
 ### Reading a lick card
 
@@ -263,11 +274,11 @@ The cards are compact on purpose — the point is to scan a book, not read one c
 - **Colour dots** for any additional progressions the lick is tagged for.
 - The lick's **current practice tempo** in BPM — where Side B has got you to on this line.
 - Its free-text tags.
-- A play button, top right.
+- A play button that changes to a square **Stop** button during playback.
 
 ### Search and filter
 
-Once your book has six licks, type a name or tag into **Find a lick**. The search applies to every page. Choose a progression to see just the licks tagged for it. If the list looks empty, clear the search, reset the progression filter and choose **All phrases**. Your licks stay in the book as you change filters.
+Once you have six licks, use **Search by name or tag** to search across all pages. Choose a progression to narrow the results. **Filters** shows how many licks are in each group. If nothing matches, **Clear filters** clears the search and progression and returns to **All licks**.
 
 Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your-own-licks).
 
@@ -276,7 +287,7 @@ Choose **+ Add a lick** to [record a line or enter it note by note](#adding-your
 1. Open [Community Licks](/licks/community). If you see **Sign in**, sign in and open **Browse Community** from [Licks](/licks).
 2. Search for a phrase or choose a progression or style. Sort by **Popular** or **Newest**. Open **Filters** to narrow the list by author or maximum difficulty. **Reset filters** clears the search and restrictions.
 3. Select a line to read its score. Choose **Listen** to hear it in your instrument’s range. The heart marks a favorite. **+ Add to My Licks** puts the line in your book with the player’s name.
-4. In **My Licks**, find the line under **Other licks** and choose **+ Practice**. Check **Needs setup** if it has no progression yet.
+4. In **My Licks**, find the line under **Other licks** and choose **Add to practice set**. Check **Needs setup** if it has no progression yet.
 
 To remove the community line from your book, select **✓ In My Licks** on the community page. To keep it in the book and take it out of rotation, use **Remove** in your practice set. The separate [Lick Browser](/lickbrowser) uses **Steal** for editable excerpts from recorded solos.
 
@@ -313,14 +324,13 @@ Tune-practice takes deliberately don't count toward your streak, your level, or 
 
 ## Progress
 
-The Progress page is the back cover. It tells you what's been happening over time, in two tabs.
+Use **Overview** to track trends and **Sessions** to review individual takes.
 
-**Progress**, top to bottom:
+Both tabs show **Day Streak**, **Practice Time**, **Tonal Mastery** and **Recent Sessions** above the Beginner–Virtuoso meter.
 
-- **Day Streak**, **Tonal Mastery** (with how many of the 12 scales and 12 keys you've started), and **Recent Sessions** as headline numbers, over a Beginner-to-Virtuoso bar showing where your mastery sits.
-- **This Period** — the current week or month (there's a toggle) against the one before it: sessions, practice days, average score, pitch and rhythm, each with its change, so you can see whether you're actually putting more in.
-- **Trends** — your Tonal Mastery (average proficiency across all 12 scales and 12 keys, with unattempted ones counting as zero; 0–100), plotted over a window from one week to all time.
-- **Practice Calendar** — every day you practiced, lit by session count. Skipped days are dim.
+- **Tonal Mastery** charts your average proficiency across all 12 scales and 12 keys. Unattempted scales and keys count as zero.
+- **This Period** compares this week or month with the previous one. It shows sessions, practice days, practice time, average score, pitch and rhythm.
+- **Practice Calendar** shows one square per day. The top half shows Lick Practice and the bottom half shows Ear Training. Stronger colour means more sessions.
 - **Scale Proficiency** — a level bar per scale type you've practiced, with its attempt count; tap a scale and its level-over-time chart expands in place beneath it.
 - **Keys & Scales** — how many of the 12 keys and 12 scale types you've unlocked, and exactly what the next unlock requires (*Next: G — C ≥ 10 (now 4)*).
 - **By Key** — your average ear-training score and attempt count in each key, so you can see which keys still need work.
@@ -328,7 +338,7 @@ The Progress page is the back cover. It tells you what's been happening over tim
 
 **Sessions** has two sub-tabs. *Ear Training* lists your recent takes with grade, phrase, key, score and date; expand one for the pitch and rhythm split, notes hit, tempo, and the note-by-note comparison — what was written, what you played, each note's pitch and rhythm score, spelled the way the chart spelled it (a written-C blues lists Eb, Gb and Bb, not D#, F# and A#) — and play the saved recording back, or the lick itself. *Lick Practice* lists your Side B and trick sessions with their average, progression, mode, keys passed and length; expand one for every lick's key chips, and tap a chip to see that key's note-by-note detail when its recording was kept.
 
-Numeric timing offsets are available on the [Diagnostics page](/diagnostics).
+If a history is empty, choose **Open Ear Training** or **Set up Lick Practice** to start. When you reopen a saved key, you see the recorded grade, percentage and note breakdown. Numeric timing offsets are available on the [Diagnostics page](/diagnostics).
 
 Tricks and Side B sessions count toward your streak and the calendar, but the Progress page has no per-trick view — that lives on each trick's own page.
 

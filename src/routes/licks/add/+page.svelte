@@ -7,18 +7,10 @@
 </svelte:head>
 
 <div class="add-lick-entry">
-	<a href="/licks" class="back-link"><span aria-hidden="true">←</span> Your licks</a>
-	<StudioPage
-		eyebrow="The Studio / Your lick library"
-		title="Add licks"
-		description="Write it note by note, or play it in."
-	>
+	<a href="/licks" class="back-link"><span aria-hidden="true">←</span> My Licks</a>
+	<StudioPage title="Add licks" eyebrow="The Studio">
 		<section class="studio-panel entry-console" aria-label="Choose how to add a lick">
 			<a class="entry-bay" href="/licks/editor" aria-labelledby="editor-title" aria-describedby="editor-description">
-				<div class="entry-channel">
-					<span class="studio-panel-number" aria-hidden="true">01</span>
-					<span>Note by note</span>
-				</div>
 				<div class="entry-illustration">
 					<svg viewBox="0 0 360 126" aria-hidden="true">
 						<rect x="30" y="14" width="300" height="98" rx="7" fill="#0d1724" stroke="#536174" />
@@ -43,11 +35,6 @@
 				</div>
 			</a>
 			<a class="entry-bay" href="/licks/record" aria-labelledby="record-title" aria-describedby="record-description record-experimental">
-				<div class="entry-channel">
-					<span class="studio-panel-number" aria-hidden="true">02</span>
-					<span>Play it in</span>
-					<span class="experimental" id="record-experimental">Experimental</span>
-				</div>
 				<div class="entry-illustration">
 					<svg viewBox="0 0 360 126" aria-hidden="true">
 						<path d="M32 63h75M253 63h75" stroke="var(--studio-border)" />
@@ -64,7 +51,10 @@
 					</svg>
 				</div>
 				<div class="entry-copy">
-					<h2 id="record-title">Record</h2>
+					<div class="record-title">
+						<h2 id="record-title">Record</h2>
+						<span class="experimental" id="record-experimental">Experimental</span>
+					</div>
 					<p id="record-description">Play a phrase into your mic and save it as a lick.</p>
 				</div>
 				<div class="entry-footer">
@@ -93,8 +83,6 @@
 	}
 	.back-link:hover { color: var(--color-text); }
 	.back-link:focus-visible { outline: 2px solid var(--color-brass); outline-offset: 4px; }
-	.add-lick-entry :global(.studio-page-heading h1 span),
-	.add-lick-entry :global(.studio-page-heading .studio-label) { color: var(--entry-accent); }
 	.entry-console { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; }
 	.entry-bay {
 		min-width: 0;
@@ -106,18 +94,16 @@
 	}
 	.entry-bay + .entry-bay { border-left: 1px solid color-mix(in srgb, var(--studio-border) 45%, transparent); }
 	.entry-bay:hover { background: color-mix(in srgb, var(--studio-text) 3%, transparent); }
-	.entry-channel {
+	.record-title {
 		display: flex;
 		align-items: center;
-		gap: 11px;
-		min-height: 25px;
-		font-size: 9px;
-		letter-spacing: 0.15em;
-		text-transform: uppercase;
-		color: var(--studio-muted);
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 10px;
 	}
 	.experimental {
 		margin-left: auto;
+		font-size: 11px;
 		border: 1px solid color-mix(in srgb, var(--entry-accent) 35%, transparent);
 		color: var(--entry-accent);
 		padding: 3px 7px;
@@ -128,6 +114,7 @@
 	.entry-illustration { display: flex; justify-content: center; margin: 24px 0 21px; }
 	.entry-illustration svg { display: block; width: 100%; max-width: 360px; height: 126px; }
 	.entry-copy h2 { font: 500 30px/1.2 var(--font-display); letter-spacing: -0.025em; margin-bottom: 10px; }
+	.entry-copy .record-title h2 { margin-bottom: 0; }
 	.entry-copy p { font-size: 13px; color: var(--studio-muted); line-height: 1.7; max-width: 330px; }
 	.entry-footer { display: flex; margin-top: auto; padding-top: 27px; }
 	.entry-footer .studio-action { justify-content: space-between; gap: 40px; font-weight: 500; }
@@ -137,7 +124,6 @@
 	.entry-bay:hover .studio-action > span { transform: translate(2px, -2px); }
 	@media (max-width: 900px) {
 		.entry-bay { padding: 26px 22px; }
-		.entry-channel { gap: 8px; }
 	}
 	@media (max-width: 600px) {
 		.entry-console { grid-template-columns: 1fr; }

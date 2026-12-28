@@ -1,7 +1,8 @@
 <script lang="ts">
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
-	import { SCALE_CATALOG, getMvpScales } from '$lib/music/scales';
+	import StudioPeriod from '$lib/components/console/StudioPeriod.svelte';
+	import { getMvpScales } from '$lib/music/scales';
 
 	const mvpScales = getMvpScales();
 	const families = [...new Set(mvpScales.map((scale) => scale.family))];
@@ -22,13 +23,9 @@
 <div class="studio-desk">
 	<div class="scale-reference" data-domain="ear-training">
 		<header class="scale-page-header">
-			<div>
-				<span class="studio-label">The changes</span>
-				<h1>Scale reference<span>.</span></h1>
-			</div>
+			<h1>Scale reference<StudioPeriod /></h1>
 			<p class="scale-count" data-testid="scale-count">
 				<strong>{mvpScales.length}</strong> scales available
-				<span>{SCALE_CATALOG.length} in the catalog</span>
 			</p>
 		</header>
 
@@ -36,9 +33,8 @@
 			<aside>
 				<nav aria-label="Scale families" class="scale-family-nav">
 					<span class="studio-label">Families</span>
-					{#each families as family, i (family)}
+					{#each families as family (family)}
 						<a href="#family-{family}">
-							<span class="family-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
 							<span>{familyLabel(family)}</span>
 							<small>
 								{mvpScales.filter(scale => scale.family === family).length}<span class="sr-only"> scales</span>
@@ -48,7 +44,7 @@
 				</nav>
 			</aside>
 
-			<StudioPanel id="scale-formulas" number="01" title="Scale formulas" domain="ear-training">
+			<StudioPanel id="scale-formulas" title="Scale formulas" domain="ear-training">
 				<div class="scale-column-head" aria-hidden="true"><span>Scale</span><span>Degrees</span></div>
 				{#each families as family (family)}
 					<section id="family-{family}" class="scale-family" aria-labelledby="heading-{family}">
@@ -86,10 +82,7 @@
 	.scale-page-header h1 {
 		font: 500 var(--type-page)/1.15 var(--font-display);
 		letter-spacing: -.04em;
-		margin: 9px 0 0;
-	}
-	.scale-page-header h1 span {
-		color: var(--studio-accent-text);
+		margin: 0;
 	}
 	.scale-page-header>p {
 		font-size: 12px;
@@ -101,11 +94,6 @@
 		font: 500 25px var(--font-display);
 		color: var(--studio-accent-text);
 		margin-right: 4px;
-	}
-	.scale-page-header>p>span {
-		display: block;
-		margin-top: 5px;
-		font-size: 11px;
 	}
 	.scale-layout {
 		display: grid;
@@ -144,10 +132,6 @@
 	.scale-family-nav a:focus-visible {
 		outline: 2px solid var(--studio-accent-text);
 		outline-offset: 2px;
-	}
-	.family-index {
-		font: 10px monospace;
-		color: var(--color-brass-soft);
 	}
 	.scale-family-nav a small {
 		margin-left: auto;
@@ -268,9 +252,6 @@
 			min-height: 36px;
 			padding: 8px 11px;
 		}
-		.family-index {
-			display: none;
-		}
 		.scale-family-nav a small {
 			margin-left: 3px;
 		}
@@ -293,10 +274,6 @@
 		.scale-page-header>p strong {
 			font: inherit;
 			color: var(--studio-text);
-		}
-		.scale-page-header>p>span {
-			display: inline;
-			margin-left: 10px;
 		}
 		.scale-reference :global(.studio-panel) {
 			padding: 22px 18px;

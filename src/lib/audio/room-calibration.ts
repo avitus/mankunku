@@ -1,7 +1,7 @@
 import type { MicCapture } from './capture';
 import { preferBrowserEchoCancellation } from './microphone-constraints';
 import { getMasterGain, getNativeAudioContext } from './audio-context';
-import { ownRoomGraph, roomChecks, roomInputs, setRoomActive } from './room-scoring-state.svelte';
+import { rawMicrophoneInput, ownRoomGraph, roomChecks, roomInputs, setRoomActive } from './room-scoring-state.svelte';
 import { speakerJournalScope, speakerCaptureUntil, recordSpeakerCheck, type SpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import { joinSamples, openingFrames, type RoomFilter, type RoomSamples, type RoomSession, type RoomTimingCheck } from './room-filter';
 import { loadWorklet } from './load-worklet';
@@ -215,13 +215,13 @@ export async function calibrateRoom(
 	reference.channelCountMode = 'explicit';
 	reference.channelCount = 2;
 	reference.channelInterpretation = 'speakers';
-	const micSource = ctx.createMediaStreamSource(stream);
+	const micSource = rawMicrophoneInput(ctx, source);
 	const mic = ctx.createGain();
 	mic.channelCount = 1;
 	mic.channelCountMode = 'explicit';
 	micSource.connect(mic);
 	const life = new AbortController();
-	const nodes: AudioNode[] = [micSource, mic, reference];
+	const nodes: AudioNode[] = [mic, reference];
 	let listen: AbortController | undefined;
 	let sound: AudioBufferSourceNode | undefined;
 	let inverse: GainNode | undefined;
@@ -252,6 +252,7 @@ export async function calibrateRoom(
 	ctx.addEventListener('statechange', stateChanged, options);
 	ctx.addEventListener('sinkchange', invalidate, options);
 	navigator.mediaDevices.addEventListener('devicechange', invalidate, options);
+	/** Detach the room taps while preserving the shared input for other consumers. */
 	function dispose(): void {
 		life.abort();
 		listen?.abort();
@@ -263,6 +264,7 @@ export async function calibrateRoom(
 			/* partially installed or already disposed */
 		}
 		releaseResponses?.();
+		try { micSource.disconnect(mic); } catch { /* source closed */ }
 		for (const node of nodes) node.disconnect();
 		capture.analyser = analyser;
 	}

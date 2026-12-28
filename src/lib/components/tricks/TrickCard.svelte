@@ -3,7 +3,7 @@
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import type { Trick } from '$lib/types/tricks';
 	import { getVariantsForTrick, getUnlockedVariants, loadTrickUnlockContext } from '$lib/tricks/mastery';
-	let { trick, number }: { trick: Trick; number: string } = $props();
+	let { trick }: { trick: Trick } = $props();
 	let version = $state(0);
 	const totalVariants = $derived(getVariantsForTrick(trick.id).length);
 	const unlockedVariants = $derived.by(() => { void version; return getUnlockedVariants(trick.id, loadTrickUnlockContext()).length; });
@@ -11,7 +11,7 @@
 	onMount(() => { version++; });
 </script>
 
-<StudioPanel id="device-{trick.id}" {number} title={trick.name} description={isTriad ? 'Alternate two shapes' : 'Aim for a chord tone'} domain="lick-practice">
+<StudioPanel id="device-{trick.id}" title={trick.name} description={isTriad ? 'Alternate two shapes' : 'Aim for a chord tone'} domain="lick-practice">
 	<div class="device-motif" aria-hidden="true">
 		<svg viewBox="0 0 350 95">
 			<path d={isTriad ? 'M45 65 L85 45 L125 25 M205 55 L245 35 L285 15' : 'M70 25 L145 65 L225 45 L290 45'} />

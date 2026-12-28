@@ -26,6 +26,7 @@ import type { Score, BleedFilterLog } from '$lib/types/scoring';
 import type { BackingTrackLog } from '$lib/audio/backing-track';
 import type { CaptureTiming } from '$lib/audio/capture-timing';
 import type { ScoreTiming } from '$lib/audio/score-timing';
+import { watchPracticeReset } from './practice-reset';
 import { getActiveUid } from './namespace';
 
 /**
@@ -357,8 +358,9 @@ export async function saveRecording(
 	// that recorded it.
 	const name = dbNameFor(getActiveUid());
 	const clearsAtStart = clears.get(name) ?? 0;
+	const reset = watchPracticeReset();
 	/** A clear of this database has started since the take was handed over. */
-	const cleared = (): boolean => (clears.get(name) ?? 0) !== clearsAtStart;
+	const cleared = (): boolean => reset() || (clears.get(name) ?? 0) !== clearsAtStart;
 	try {
 		const db = await openRawDb(name);
 		try {

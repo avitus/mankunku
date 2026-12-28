@@ -24,8 +24,8 @@ export const load: LayoutServerLoad = async (event) => {
 	// `degraded: true` verdict (or a stale null session) would stick for the
 	// lifetime of the tab even after the browser client refreshed fine.
 	depends('supabase:auth');
-	// Settings invalidates this after saving the display name, so the greeting
-	// and nav label pick it up without a reload.
+	// Settings invalidates this after saving the display name, so the
+	// nav label picks it up without a reload.
 	depends('app:profile');
 
 	const { session, user, degraded } = await locals.safeGetSession();
@@ -53,8 +53,8 @@ export const load: LayoutServerLoad = async (event) => {
 		// +layout.ts must skip user-scope reconciliation rather than wipe.
 		degraded,
 		isAdmin,
-		// The name the user chose in Settings — the home greeting and the nav
-		// label prefer it over the email's local part.
+		// The name the user chose in Settings — the nav label
+		// prefers it over the email's local part.
 		displayName,
 		cookies: cookies.getAll().filter(
 			(c) => c.name.startsWith('sb-') || c.name.startsWith('supabase-')

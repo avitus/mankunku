@@ -103,9 +103,15 @@ test.describe('lick-practice session flow', () => {
 
 		// Round completes: the last pass closes, the attempt is scored, and the
 		// single-key plan exhausts into the report — no clicks in between.
-		await expect(page.getByRole('heading', { name: /session report/i })).toBeVisible({
+		await expect(page.getByRole('heading', { name: /session notes/i })).toBeVisible({
 			timeout: 90_000
 		});
+
+		const explanation = page.getByText(/Each clear raises the tempo by the Tempo Bump percentage/);
+		await expect(explanation).toBeHidden();
+		await page.getByText('How one-key practice works').click();
+		await expect(explanation).toContainText('A score below 75% lowers it by three times that percentage.');
+		await expect(explanation).toBeVisible();
 
 		// The report replaces aggregate counters with this key's session and rolling scores.
 		await expect(page.getByText(/^Overall$/)).toHaveCount(0);
@@ -128,7 +134,8 @@ test.describe('lick-practice session flow', () => {
 		await expect(page.getByRole('button', { name: /new session/i })).toBeVisible();
 
 		if (isolatedLapse) {
-			await expect(page.getByText('No clear learning gap or persistent weakness to prioritize today.', { exact: false })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Suggested drills' })).toHaveCount(0);
+			await expect(page.locator('.closing')).toHaveCount(0);
 			await expect(page.getByRole('button', { name: /start deep practice/i })).toHaveCount(0);
 			return;
 		}
@@ -139,7 +146,7 @@ test.describe('lick-practice session flow', () => {
 		// lick header announces in place of its "Key n/N" slot. This pins the
 		// handleStartNextStep → focusKey → startSingleLickSession wiring that
 		// no unit test can reach.
-		await expect(page.getByRole('heading', { name: 'Go deeper' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Suggested drills' })).toBeVisible();
 		// Make C a previously learned key before opening the focused drill.
 		// Its low score still earns the drill. The first deep attempt starts
 		// from memory, then a poor attempt must reveal this older key too.
@@ -353,7 +360,7 @@ test.describe('lick-practice session flow', () => {
 		expect(joined.kinds).toContain('play-in');
 		expect(joined.kinds).not.toContain('read');
 		await page.getByRole('button', { name: /end session/i }).click();
-		await expect(page.getByText('Session Report', { exact: true })).toBeVisible();
+		await expect(page.getByText('Session notes', { exact: true })).toBeVisible();
 	});
 
 	}

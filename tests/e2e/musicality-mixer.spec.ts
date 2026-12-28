@@ -1,4 +1,5 @@
 import { backingKeyboardTrim } from '../../src/lib/audio/backing-keyboard-level';
+import { ROOM_RETURN_GAIN } from '../../src/lib/audio/backing-mix';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous } from './fixtures/storage';
@@ -70,17 +71,22 @@ for (const mode of ['coordinated']) test(`mutes the three instrument buses and R
  await page.getByTestId('listening-play').click();
  await expect.poll(async () => Number(await page.getByTestId('listening-position').getAttribute('data-bar-index'))).toBeGreaterThanOrEqual(1);
  await expect(page.getByTestId('listening-keyboard')).toBeDisabled();
- for (const [label, level] of [['Bass', .05], [keyboard, backingKeyboardTrim(keyboard === 'Organ' ? 'organ' : 'piano')], ['Drums', 1.8], ['Room', .126]] as const) {
+ const room = page.getByRole('meter', { name: 'Room audio signal' });
+ const roomDb = async (): Promise<number> => Number(await room.getAttribute('aria-valuenow') ?? NaN);
+ await expect.poll(roomDb).toBeGreaterThan(-60);
+ for (const [label, level] of [['Bass', .05], [keyboard, backingKeyboardTrim(keyboard === 'Organ' ? 'organ' : 'piano')], ['Drums', 1.8], ['Room', ROOM_RETURN_GAIN]] as const) {
   // Identify the actual mix bus by its baseline trim before changing it.
   const index = await page.evaluate(value => (window as unknown as { __monitorGains: GainNode[] }).__monitorGains.findIndex(node => Math.abs(node.gain.value - value) < 1e-6), level);
   expect(index).toBeGreaterThanOrEqual(0);
   const button = page.getByRole('button', { name: `Mute ${label}`, exact: true });
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
+  if (label === 'Room') await expect(room).toHaveAttribute('aria-valuenow', '-60');
   expect(await page.evaluate(i => (window as unknown as { __monitorGains: GainNode[] }).__monitorGains[i].gain.value, index)).toBe(0);
   await button.click();
   expect(await page.evaluate(i => (window as unknown as { __monitorGains: GainNode[] }).__monitorGains[i].gain.value, index)).toBeCloseTo(level);
  }
+ await expect.poll(roomDb).toBeGreaterThan(-60);
  await page.getByRole('slider', { name: `${keyboard} volume` }).fill('0.5');
  await page.getByRole('slider', { name: 'Room volume' }).fill('0.5');
  const before = Number(await page.getByTestId('listening-position').getAttribute('data-bar-index'));

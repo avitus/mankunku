@@ -13,11 +13,8 @@ import { endBefore, openEnd, playBefore, type PartEnd } from './part-handoff';
 type ToneModule = typeof import('tone');
 
 let tone: ToneModule | null = null;
-let rideSynth: InstanceType<ToneModule['NoiseSynth']> | null = null;
-let hihatSynth: InstanceType<ToneModule['NoiseSynth']> | null = null;
-let kickSynth: InstanceType<ToneModule['MembraneSynth']> | null = null;
-let rideFilter: InstanceType<ToneModule['Filter']> | null = null;
-let hihatFilter: InstanceType<ToneModule['Filter']> | null = null;
+let runningKit: ClickKit | null = null;
+let openingKit: ClickKit | null = null;
 let woodblockSynth: InstanceType<ToneModule['MembraneSynth']> | null = null;
 let gainNode: InstanceType<ToneModule['Gain']> | null = null;
 let sequence: import('tone').Sequence<number> | null = null;
@@ -43,34 +40,16 @@ const METRONOME_TRIM = CLICK_CALIBRATION;
 
 /** Build calibrated click voices behind the shared Click fader once. */
 async function ensureSynths(): Promise<void> {
-	if (rideSynth) return;
+	if (runningKit) return;
 	const Tone = await getTone();
+	if (runningKit) return;
 
 	// Fixed source calibration feeds the shared Click fader.
 	const click = getClickGain();
 	gainNode = new Tone.Gain(METRONOME_TRIM);
 	gainNode.connect(click);
 
-	// Ride cymbal: bright filtered noise, longer decay
-	rideFilter = new Tone.Filter({ frequency: 8000, type: 'highpass' }).connect(gainNode);
-	rideSynth = new Tone.NoiseSynth({
-		noise: { type: 'white' },
-		envelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.08 }
-	}).connect(rideFilter);
-
-	// Hi-hat chick: tight filtered noise, very short
-	hihatFilter = new Tone.Filter({ frequency: 6000, type: 'highpass' }).connect(gainNode);
-	hihatSynth = new Tone.NoiseSynth({
-		noise: { type: 'pink' },
-		envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 }
-	}).connect(hihatFilter);
-
-	// Kick drum on beat 1: short membrane thump to mark the downbeat
-	kickSynth = new Tone.MembraneSynth({
-		pitchDecay: 0.04,
-		octaves: 6,
-		envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 }
-	}).connect(gainNode);
+	runningKit = createKit(Tone, gainNode);
 
 	// Count-in "woodblock": a high, dead-short membrane tock. Deliberately
 	// nothing like the kit above — the switch from this to ride/kick/hi-hat
@@ -80,6 +59,66 @@ async function ensureSynths(): Promise<void> {
 		octaves: 2,
 		envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.02 }
 	}).connect(gainNode);
+}
+
+interface ClickKit {
+	play(time: number, beat: number): void;
+	dispose(): void;
+}
+
+/** The opening count and the running click use the same voices and calibration. */
+function createKit(Tone: ToneModule, gainNode: InstanceType<ToneModule['Gain']>): ClickKit {
+	// Ride cymbal: bright filtered noise, longer decay
+	const rideFilter = new Tone.Filter({ frequency: 8000, type: 'highpass' }).connect(gainNode);
+	const rideSynth = new Tone.NoiseSynth({
+		noise: { type: 'white' },
+		envelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.08 }
+	}).connect(rideFilter);
+
+	// Hi-hat chick: tight filtered noise, very short
+	const hihatFilter = new Tone.Filter({ frequency: 6000, type: 'highpass' }).connect(gainNode);
+	const hihatSynth = new Tone.NoiseSynth({
+		noise: { type: 'pink' },
+		envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 }
+	}).connect(hihatFilter);
+
+	// Kick drum on beat 1: short membrane thump to mark the downbeat
+	const kickSynth = new Tone.MembraneSynth({
+		pitchDecay: 0.04,
+		octaves: 6,
+		envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 }
+	}).connect(gainNode);
+
+	return {
+		/** Place one beat, including its accent, on the Web Audio clock. */
+		play(time: number, beat: number): void {
+			if (beat === 0) kickSynth.triggerAttackRelease('C1', '16n', time, 0.7);
+			else rideSynth.triggerAttackRelease('16n', time, 0.4);
+			if (beat === 1 || beat === 3) hihatSynth.triggerAttackRelease('32n', time, 0.5);
+		},
+		/** Disconnect even the hits already handed to Web Audio when a player stops. */
+		dispose(): void {
+			for (const node of [kickSynth, rideSynth, hihatSynth, rideFilter, hihatFilter]) node.dispose();
+		}
+	};
+}
+
+/**
+ * Queue the entire opening bar before the page starts drawing the session.
+ * A single busy page task can outlast Tone's lookahead and swallow a click.
+ * Use a separate kit so a stop can silence future beats without leaving
+ * automation on the running metronome or the next count after Resume.
+ */
+export function queuePracticeCountIn(
+	start: number, [numerator, denominator]: readonly [number, number], tempo: number
+): void {
+	if (!tone || !gainNode) throw new Error('Warm up the metronome before counting in');
+	openingKit?.dispose();
+	openingKit = createKit(tone, gainNode);
+	const beatSeconds = 60 / tempo * 4 / denominator;
+	for (let beat = 0; beat < numerator; beat++) {
+		openingKit.play(start + beat * beatSeconds, beat);
+	}
 }
 
 /**
@@ -171,14 +210,10 @@ function createKitSequence(
 	const transport = Tone.getTransport();
 	const subdivision = `${transport.PPQ * 4 / denominator}i` as const;
 	const beats = Array.from({ length: numerator * (bars ?? 1) }, (_, i) => i % numerator);
-	const kit = new Tone.Sequence(playBefore(transport, end, playEachBeatOnce((time, beat) => {
-		if (beat === 0) kickSynth!.triggerAttackRelease('C1', '16n', time, 0.7);
-		else rideSynth!.triggerAttackRelease('16n', time, 0.4);
-		if (beat === 1 || beat === 3) hihatSynth!.triggerAttackRelease('32n', time, 0.5);
-	})), beats, subdivision);
-	kit.loop = bars === null;
-	kit.start(startAt);
-	return kit;
+	const clicks = new Tone.Sequence(playBefore(transport, end, playEachBeatOnce(runningKit!.play)), beats, subdivision);
+	clicks.loop = bars === null;
+	clicks.start(startAt);
+	return clicks;
 }
 
 /** Hand an open click loop over at the phrase downbeat, preserving a finite count-in. */
@@ -202,6 +237,8 @@ export function continueMetronome([numerator, denominator]: readonly [number, nu
 }
 
 function disposeKitSequences(): void {
+	openingKit?.dispose();
+	openingKit = null;
 	sequence?.dispose();
 	sequence = null;
 	loopingMeter = null;

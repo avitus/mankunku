@@ -130,7 +130,7 @@
 		</div>
 	{:else}
 		<div class="py-4 text-center text-sm text-[var(--color-text-secondary)]">
-			Not enough data yet. Keep practicing!
+			No sessions this {tab} or last.
 		</div>
 	{/if}
 </div>

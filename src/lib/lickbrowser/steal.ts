@@ -17,7 +17,6 @@ export function stealExcerpt(score: Phrase, excerpt: Excerpt): Phrase {
   ...score,
   // Personal copies need independent IDs: user_licks has a global primary key.
   id:'',
-  name:`${score.name} · WJD ${excerpt.id}`,
   tags:[...new Set([...score.tags,reference])],
   source:`Weimar Jazz Database (Jazzomat), solo ${excerpt.sourceId}, excerpt ${excerpt.id}; ODbL 1.0 / DbCL 1.0`
  });

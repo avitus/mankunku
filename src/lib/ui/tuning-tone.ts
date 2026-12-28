@@ -1,8 +1,8 @@
-import { IN_TUNE_CENTS } from '$lib/scoring/tuning-summary';
+import { IN_TUNE_CENTS, SLIGHTLY_OFF_CENTS } from '$lib/scoring/tuning-summary';
 
 const TUNING_TIERS = [
 	{ name: 'Gold', maxCents: IN_TUNE_CENTS, color: 'var(--accuracy-gold)', cap: 'var(--metal-gold)' },
-	{ name: 'Silver', maxCents: 10, color: 'var(--accuracy-silver)', cap: 'var(--metal-silver)' },
+	{ name: 'Silver', maxCents: SLIGHTLY_OFF_CENTS, color: 'var(--accuracy-silver)', cap: 'var(--metal-silver)' },
 	{ name: 'Bronze', maxCents: 19, color: 'var(--accuracy-bronze)', cap: 'var(--metal-bronze)' },
 	{ name: 'Blue-green', maxCents: Infinity, color: 'var(--accuracy-teal)', cap: 'var(--accuracy-teal)' }
 ] as const;

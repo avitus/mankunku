@@ -137,13 +137,13 @@ describe('learning keys before persistent all-key weaknesses', () => {
 		const step = buildNextStep(inputFor(reportFor([0]), {
 			sessionLog: history([0.96], [0.98], [0.95], [0.99])
 		}));
-		expect(step?.kind).toBe('done');
+		expect(step).toBeNull();
 	});
 
 	it('requires a strict weak majority even with only two sessions', () => {
 		expect(buildNextStep(inputFor(reportFor([0]), {
 			sessionLog: history([0.99])
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('recommends persistent weakness on a fully unlocked lick when learning keys are healthy', () => {
@@ -160,13 +160,13 @@ describe('learning keys before persistent all-key weaknesses', () => {
 	it.each([{ prior: [] }, { prior: [[0.6]] }])('does not infer persistence from one or two poor sessions ($prior)', ({ prior }) => {
 		expect(buildNextStep(inputFor(reportFor([0.5]), {
 			unlockedKeyCounts: { learning: 12 }, sessionLog: history(...prior)
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('needs three weak sittings, not just three sittings with a low average', () => {
 		expect(buildNextStep(inputFor(reportFor([0.1]), {
 			unlockedKeyCounts: { learning: 12 }, sessionLog: history([0.95], [0.1])
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('retains a persistent weakness through one good session', () => {
@@ -179,11 +179,11 @@ describe('learning keys before persistent all-key weaknesses', () => {
 		expect(buildNextStep(inputFor(reportFor([0.95]), {
 			unlockedKeyCounts: { learning: 12 },
 			sessionLog: history([0.1], [0.1], [0.1], [0.95], [0.95], [0.95], [0.95]).reverse()
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('treats exactly 90% as proficient and 89.9% as needing practice', () => {
-		expect(buildNextStep(inputFor(reportFor([0.9])))?.kind).toBe('done');
+		expect(buildNextStep(inputFor(reportFor([0.9])))).toBeNull();
 		expect(buildNextStep(inputFor(reportFor([0.899])))?.kind).toBe('drill-weak-key');
 	});
 });
@@ -194,7 +194,7 @@ describe('one observation per actual session', () => {
 		expect(buildNextStep(inputFor(report, {
 			unlockedKeyCounts: { learning: 12 },
 			sessionLog: [entry('prior', report), entry('current-ii-V-I-major', report)]
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('does not count multiple progression slices as multiple sittings', () => {
@@ -204,7 +204,7 @@ describe('one observation per actual session', () => {
 				entry('prior-ii-V-I-major', report),
 				{ ...entry('prior-major-vamp', report), progressionType: 'major-vamp' }
 			]
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('does not treat repeated rounds in one deep-practice session as persistent weakness', () => {
@@ -213,7 +213,7 @@ describe('one observation per actual session', () => {
 		] })]);
 		expect(buildNextStep(inputFor(repeated, {
 			unlockedKeyCounts: { learning: 12 }
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('skips sessions that did not attempt this key', () => {
@@ -221,7 +221,7 @@ describe('one observation per actual session', () => {
 		expect(buildNextStep(inputFor(reportFor([0.5]), {
 			unlockedKeyCounts: { learning: 12 },
 			sessionLog: [entry('one', otherKey), entry('two', otherKey)]
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 });
 
@@ -243,12 +243,12 @@ describe('report boundaries and action plumbing', () => {
 		plan[0].kind = 'trick';
 		expect(buildNextStep(inputFor(report, { plan }))?.action?.lickId).toBe('unlocked');
 		plan[1].kind = 'trick';
-		expect(buildNextStep(inputFor(report, { plan }))?.action).toBeNull();
+		expect(buildNextStep(inputFor(report, { plan }))).toBeNull();
 	});
 
 	it('returns null for an empty report and avoids recommendations without unlock evidence', () => {
 		expect(buildNextStep(inputFor(makeReport([])))).toBeNull();
-		expect(buildNextStep(inputFor(reportFor([0.5]), { unlockedKeyCounts: {} }))?.kind).toBe('done');
+		expect(buildNextStep(inputFor(reportFor([0.5]), { unlockedKeyCounts: {} }))).toBeNull();
 	});
 
 	it('preserves resolved user phrases and concert focus keys while formatting written pitch', () => {
@@ -293,7 +293,7 @@ describe('getNextStep reads persisted learning state and history', () => {
 		const report = reportFor([0.2]);
 		lickPractice.plan = planFor(report);
 		save('lick-unlock-count', { learning: 12 });
-		expect(getNextStep(report, 'current')?.kind).toBe('done');
+		expect(getNextStep(report, 'current')).toBeNull();
 	});
 
 	it('honors legacy all-key progress when no explicit count exists', () => {
@@ -303,14 +303,14 @@ describe('getNextStep reads persisted learning state and history', () => {
 		}]));
 		const report = reportFor([0.2]);
 		lickPractice.plan = planFor(report);
-		expect(getNextStep(report, 'current')?.kind).toBe('done');
+		expect(getNextStep(report, 'current')).toBeNull();
 	});
 
 	it('uses the session log to suppress a one-off lapse on a learning key', () => {
 		const report = reportFor([0]);
 		lickPractice.plan = planFor(report);
 		saveLickPracticeSessions(history([0.96], [0.98], [0.95]));
-		expect(getNextStep(report, 'current')?.kind).toBe('done');
+		expect(getNextStep(report, 'current')).toBeNull();
 	});
 
 	it.each([['concert', 'C-'], ['tenor-sax', 'D-'], ['alto-sax', 'A-']])(
@@ -401,7 +401,7 @@ describe('recommendations after Daily follow-up practice', () => {
 		expect(buildNextStep(inputFor(deep, {
 			unlockedKeyCounts: { first: 4, second: 4, third: 4 },
 			recommendationContext: { ...context, completedLickIds: ['first', 'second', 'third'] }
-		}))?.kind).toBe('done');
+		}))).toBeNull();
 	});
 
 	it('still offers rest based on the latest Deep session', () => {

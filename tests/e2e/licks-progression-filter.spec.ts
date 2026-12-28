@@ -100,8 +100,15 @@ test.describe('licks progression filter', () => {
 
 		await page.getByLabel('Filter by progression').selectOption({ label: 'Long Turnaround' });
 
-		await expect(page.getByText(/no licks are tagged for long turnaround/i)).toBeVisible();
+		await expect(page.getByText('No licks match these filters.')).toBeVisible();
+		await page.getByLabel('Search by name or tag').fill('Both');
+		await page.getByRole('button', { name: /^Practice set/ }).click();
 		await expect(page.locator('main').getByRole('heading', { level: 3 })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		await expect(page.getByLabel('Search by name or tag')).toHaveValue('');
+		await expect(page.getByLabel('Filter by progression')).toHaveValue('');
+		await expect(page.getByRole('button', { name: /^All licks/ })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('main').getByRole('heading', { level: 3 })).toHaveCount(6);
 	});
 
 	test('composes with the search box', async ({ page }) => {
@@ -112,7 +119,7 @@ test.describe('licks progression filter', () => {
 		await page.getByLabel('Filter by progression').selectOption({ label: 'Blues (I7 vamp)' });
 		await expect(cards).toHaveCount(2);
 
-		await page.getByPlaceholder(/find a lick/i).fill('Both');
+		await page.getByRole('searchbox', { name: 'Search by name or tag' }).fill('Both');
 		await expect(cards).toHaveCount(1);
 		await expect(page.getByRole('heading', { name: 'Filter Both Lick' })).toBeVisible();
 	});

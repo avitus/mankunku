@@ -14,6 +14,7 @@ import {
 	OPEN_WAIT_MS,
 	type RecordingMetadata
 } from '$lib/persistence/audio-store';
+import { markPracticeReset } from '$lib/persistence/practice-reset';
 import { setActiveUid } from '$lib/persistence/namespace';
 
 function makeBlob(size = 100): Blob {
@@ -441,6 +442,29 @@ describe('destination account', () => {
 	// CodeRabbit on #287: the byte conversion added for WebKit awaited before
 	// the database was chosen, so an account switch during the read stored the
 	// take in the account that became active.
+	it('drops a write overtaken by another tab’s practice reset while reading bytes', async (): Promise<void> => {
+		const values = new Map<string, string>();
+		vi.stubGlobal('window', { localStorage: {
+			getItem: (key: string): string | null => values.get(key) ?? null,
+			setItem: (key: string, value: string): void => { values.set(key, value); }
+		} });
+		try {
+			const blob = makeBlob();
+			const read = blob.arrayBuffer.bind(blob);
+			blob.arrayBuffer = async (): Promise<ArrayBuffer> => {
+				markPracticeReset();
+				return read();
+			};
+			const { client, uploads } = makeStorageClient();
+			await saveRecording('old', blob, { supabase: client, userId: 'user-9' });
+			expect(uploads).toEqual([]);
+			await saveRecording('new', makeBlob());
+			expect(await getRecordingIds()).toEqual(new Set(['new']));
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('stores a take in the account that recorded it, even if the account changes while its bytes are read', async () => {
 		setActiveUid('user-A');
 		try {

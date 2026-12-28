@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy, untrack } from 'svelte';
 	import {
 		INSTRUMENTS,
 		TRANSPOSING_INSTRUMENT_IDS,
@@ -6,7 +7,7 @@
 		concertInstrumentLabel
 	} from '$lib/types/instruments';
 	import { settings, saveSettings } from '$lib/state/settings.svelte';
-	import { checkMicPermission, openMicrophone, closeMicrophone } from '$lib/audio/capture';
+	import { requestMicPermission } from '$lib/audio/capture';
 	import type { SupabaseClient, Session, User } from '@supabase/supabase-js';
 	import type { Database } from '$lib/supabase/types';
 	import { loadProgressFromCloud } from '$lib/persistence/sync';
@@ -24,8 +25,8 @@
 	let checkingCloud = $state(false);
 	let cloudRestored = $state(false);
 
-	// The follow-up question shares the instrument step's progress dot.
-	const dotStep = $derived(step === 'concert-instrument' ? 'instrument' : step);
+	// Follow-ups share their parent step’s progress dot.
+	const dotStep = $derived(step === 'concert-instrument' ? 'instrument' : step === 'ready' ? 'mic' : step);
 
 	/**
 	 * Reactively detect cloud data when an authenticated user arrives.
@@ -33,9 +34,19 @@
 	 * has not already been restored.
 	 */
 	$effect(() => {
-		if (supabase && session && user && !cloudRestored) {
-			checkCloudData();
+		if (!supabase || !session || !user || cloudRestored) {
+			checkingCloud = false;
+			return;
 		}
+		const check = new AbortController();
+		void checkCloudData(check.signal);
+		return () => check.abort();
+	});
+
+	// A grant can arrive while a refreshed session is looking for progress.
+	// A restore offer cancels the grant before the check releases this gate.
+	$effect(() => {
+		if (micStatus === 'granted' && !checkingCloud && step === 'mic') untrack(finish);
 	});
 
 	/**
@@ -44,7 +55,7 @@
 	 * 'restore' step. Errors are silently swallowed to preserve the
 	 * normal onboarding flow.
 	 */
-	async function checkCloudData() {
+	async function checkCloudData(signal: AbortSignal): Promise<void> {
 		if (!supabase) return;
 		checkingCloud = true;
 		try {
@@ -53,14 +64,15 @@
 			// fresh default settings over a real cloud row (that clobber was the
 			// onboarding data-loss bug).
 			const result = await loadProgressFromCloud(supabase);
-			if (result.status === 'ok' && result.data.sessions.length > 0) {
+			if (!signal.aborted && result.status === 'ok' && result.data.sessions.length > 0) {
+				cancelMicRequest();
 				hasCloudData = true;
 				step = 'restore';
 			}
 		} catch {
 			// Silently fail — proceed with normal onboarding
 		} finally {
-			checkingCloud = false;
+			if (!signal.aborted) checkingCloud = false;
 		}
 	}
 
@@ -95,20 +107,32 @@
 		step = 'mic';
 	}
 
-	/** Release the permission probe as soon as the browser grants access. */
-	async function requestMic() {
+	let micRequest = 0;
+	/** Invalidate both grants and denials if Skip or a cloud restore wins. */
+	function cancelMicRequest(): void {
+		micRequest++;
+		micStatus = 'idle';
+	}
+	onDestroy(cancelMicRequest);
+
+	/** Only the current visit to the microphone step can complete setup. */
+	async function requestMic(): Promise<void> {
+		const request = ++micRequest;
 		micStatus = 'requesting';
 		try {
-			const capture = await openMicrophone();
-			closeMicrophone(capture);
-			micStatus = 'granted';
-			step = 'ready';
+			await requestMicPermission();
 		} catch {
+			if (request !== micRequest) return;
 			micStatus = 'denied';
+			step = 'ready';
+			return;
 		}
+		if (request === micRequest) micStatus = 'granted';
 	}
 
-	function skipMic() {
+	/** Leave the permission prompt to the browser while setup continues. */
+	function skipMic(): void {
+		cancelMicRequest();
 		step = 'ready';
 	}
 
@@ -120,12 +144,11 @@
 
 <div
 	data-testid="onboarding-overlay"
-	class="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)] p-4"
+	class="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[var(--color-bg)] p-4"
 >
-	<div class="w-full max-w-md space-y-6">
-		<!-- Progress dots — 4 dots when cloud data detected, 3 otherwise -->
-		<div class="flex justify-center gap-2">
-			{#each hasCloudData ? ['restore', 'instrument', 'mic', 'ready'] : ['instrument', 'mic', 'ready'] as s}
+	<div class="m-auto w-full max-w-md shrink-0 space-y-6">
+		<div class="flex justify-center gap-2" aria-hidden="true">
+			{#each hasCloudData ? ['restore', 'instrument', 'mic'] : ['instrument', 'mic'] as s}
 				<div
 					class="h-2 w-2 rounded-full transition-colors {s === dotStep
 						? 'bg-[var(--color-accent)]'
@@ -144,16 +167,15 @@
 			</div>
 		{:else if step === 'restore'}
 			<div class="space-y-4 text-center">
-				<div class="text-5xl">☁️</div>
-				<h1 class="text-2xl font-bold">Welcome Back!</h1>
+				<h1 class="text-2xl font-bold">Restore your practice data?</h1>
 				<p class="text-[var(--color-text-secondary)]">
-					We found your existing practice data from another device. Would you like to restore it?
+					We found saved progress from another device.
 				</p>
 			</div>
 			<div class="space-y-3">
 				<button
 					onclick={restoreData}
-					class="w-full rounded-lg bg-[var(--color-accent)] p-4 font-medium text-white transition-opacity hover:opacity-90"
+					class="w-full rounded-lg bg-[var(--color-ear-button)] p-4 font-medium text-white transition-opacity hover:opacity-90"
 				>
 					Restore My Progress
 				</button>
@@ -167,9 +189,9 @@
 
 		{:else if step === 'instrument'}
 			<div class="space-y-4 text-center">
-				<h1 class="text-3xl font-bold">Welcome to Mankunku</h1>
+				<h1 class="text-3xl font-bold">Choose your instrument</h1>
 				<p class="text-[var(--color-text-secondary)]">
-					Jazz ear training — call and response. Pick your instrument to get started.
+					This sets your written pitch and playing range.
 				</p>
 			</div>
 
@@ -227,63 +249,49 @@
 			<div class="space-y-4 text-center">
 				<h1 class="text-2xl font-bold">Microphone Access</h1>
 				<p class="text-[var(--color-text-secondary)]">
-					Mankunku listens to you play and scores your pitch and rhythm. Grant mic access to enable scoring.
+					Mankunku needs microphone access to score your pitch and rhythm.
 				</p>
 			</div>
 
 			<div class="space-y-3">
-				{#if micStatus === 'idle' || micStatus === 'requesting'}
-					<button
-						onclick={requestMic}
-						disabled={micStatus === 'requesting'}
-						class="w-full rounded-lg bg-[var(--color-accent)] p-4 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-					>
-						{micStatus === 'requesting' ? 'Requesting...' : 'Allow Microphone'}
-					</button>
-				{:else if micStatus === 'denied'}
-					<div class="rounded-lg bg-[var(--color-error)]/10 p-4 text-center text-sm">
-						<p class="font-medium text-[var(--color-error-text)]">Microphone access denied</p>
-						<p class="mt-1 text-[var(--color-text-secondary)]">
-							You can enable it later in your browser settings.
-						</p>
-					</div>
-				{:else if micStatus === 'granted'}
-					<div class="rounded-lg bg-[var(--color-success)]/10 p-4 text-center text-sm">
-						<p class="font-medium text-[var(--color-success)]">Microphone access granted</p>
-					</div>
-				{/if}
-
 				<button
-					onclick={micStatus === 'granted' || micStatus === 'denied' ? () => { step = 'ready'; } : skipMic}
+					onclick={requestMic}
+					disabled={micStatus === 'requesting'}
+					class="w-full rounded-lg bg-[var(--color-ear-button)] p-4 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+				>
+					{micStatus === 'requesting' ? 'Requesting...' : 'Allow Microphone'}
+				</button>
+				<button
+					onclick={skipMic}
 					class="w-full rounded-lg bg-[var(--color-bg-secondary)] p-3 text-sm transition-colors hover:bg-[var(--color-bg-tertiary)]"
 				>
-					{micStatus === 'granted' || micStatus === 'denied' ? 'Continue' : 'Skip for now'}
+					Skip for now
 				</button>
 			</div>
 
 		{:else if step === 'ready'}
-			<div class="space-y-4 text-center">
-				<div class="text-5xl">🎷</div>
-				<h1 class="text-2xl font-bold">You're all set!</h1>
-				<p class="text-[var(--color-text-secondary)]">
-					The app will play a phrase, then you play it back. Start with easy licks and work your way up.
-				</p>
+			<div class="space-y-4 text-center" role="status">
+				<h1 class="text-balance text-2xl font-bold">Scoring is off until you allow microphone access.</h1>
+				{#if micStatus === 'denied'}
+					<p class="text-[var(--color-text-secondary)]">
+						Allow microphone access for Mankunku in your browser’s site settings.
+					</p>
+				{/if}
 			</div>
 
 			<div class="space-y-3">
-				<a
-					href="/ear-training"
+				<button
 					onclick={finish}
-					class="block w-full rounded-lg bg-[var(--color-accent)] p-4 text-center font-medium text-white transition-opacity hover:opacity-90"
+					class="w-full rounded-lg bg-[var(--color-ear-button)] p-4 font-medium text-white transition-opacity hover:opacity-90"
 				>
-					Start Practicing
-				</a>
+					Continue
+				</button>
 				<a
 					href="/"
 					onclick={finish}
 					class="block w-full rounded-lg bg-[var(--color-bg-secondary)] p-3 text-center text-sm transition-colors hover:bg-[var(--color-bg-tertiary)]"
 				>
-					Go to Dashboard
+					Home
 				</a>
 			</div>
 		{/if}

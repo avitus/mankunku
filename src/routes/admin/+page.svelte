@@ -97,8 +97,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<StudioPage eyebrow="Back office / Administration" title="Admin" description="Practice activity and recent sessions across the studio.">
-	{#snippet actions()}<div class="admin-owner"><span>ADMIN ACCESS</span><small>Account & content management</small></div>{/snippet}
+<StudioPage title="Admin">
 <div class="admin-desk">
 
 	{#if form?.error}
@@ -123,7 +122,7 @@
 	{/if}
 	<div class="admin-layout">
 	<div class="admin-users">
-	<StudioPanel id="admin-users" number="01" title="Player progress" description="Recent accuracy, return practice, and session review">
+	<StudioPanel id="admin-users" title="Player progress" description="Recent accuracy, return practice, and session review">
 		<div class="admin-filters">
 			<label class="admin-search">Find a user<input type="search" bind:value={search} placeholder="Email or name" class="mt-1 block w-full min-w-48 rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm" /></label>
 			<label class="admin-activity-filter text-xs">Show<select bind:value={filter} class="mt-1 block rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm"><option value="all">All users</option><option value="active">Active Users (past two weeks)</option><option value="inactive">No activity in 30 days</option><option value="unconfirmed">Unconfirmed</option></select></label>
@@ -260,7 +259,7 @@
 	</div>
 	<aside class="admin-rail" aria-label="Service and activity">
 	<!-- System health -->
-	<StudioPanel id="admin-health" number="02" title="System Health" description="Current process snapshot">
+	<StudioPanel id="admin-health" title="System Health" description="Current process snapshot">
 		<div class="admin-health">
 			{#if data.health}
 				<div class="admin-health-facts">

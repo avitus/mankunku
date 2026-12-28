@@ -32,7 +32,7 @@ export const PERSISTENT_WEAK_SESSIONS = 3;
 /** Card slots on the report. A ceiling: fewer licks with a weak key, fewer cards. */
 export const MAX_NEXT_STEPS = 3;
 
-export type NextStepKind = 'rest' | 'drill-weak-key' | 'done';
+export type NextStepKind = 'rest' | 'drill-weak-key';
 
 export interface NextStepAction {
 	/** Only Deep Practice is offered today; the literal keeps the union open. */
@@ -119,10 +119,7 @@ export interface NextStepInput {
 
 const pct = (value: number): number => Math.round(value * 100);
 
-/**
- * Build the session's single next step, or null when there is nothing to
- * report on at all (no attempts recorded).
- */
+/** Return the first suggestion, or null when there is no drill or rest advice. */
 export function buildNextStep(input: NextStepInput): NextStep | null {
 	return buildNextSteps(input)[0] ?? null;
 }
@@ -152,7 +149,7 @@ export function buildNextSteps(input: NextStepInput): NextStep[] {
 		plan.filter((item) => item.kind === 'trick').map((item) => item.phraseId)
 	);
 	const lickReports = candidateReport.licks.filter((l) => !trickIds.has(l.lickId) && !completed.has(l.lickId));
-	if (lickReports.length === 0) return [doneStep(report, completed.size > 0)];
+	if (lickReports.length === 0) return [];
 
 	// Learning licks always rank before fully unlocked licks. A session's
 	// worst individual score is never the ranking signal: use typical recent
@@ -178,7 +175,7 @@ export function buildNextSteps(input: NextStepInput): NextStep[] {
 		a.typical - b.typical ||
 		a.lick.lickId.localeCompare(b.lick.lickId) || a.key.localeCompare(b.key)
 	);
-	if (!candidates.length) return [doneStep(report, completed.size > 0)];
+	if (!candidates.length) return [];
 	// One card per lick, on its weakest key (the list is sorted, so the first
 	// candidate of a lick is that key). The drill it launches re-admits the
 	// lick's other keys worst first, so a second card for the same lick would
@@ -257,18 +254,6 @@ function recentKeyScores(input: NextStepInput, lickId: string, key: PitchClass):
 		.filter((scores) => scores.length > 0)
 		.slice(0, RECENT_KEY_SESSIONS)
 		.map((scores) => scores.reduce((sum, score) => sum + score, 0) / scores.length);
-}
-
-/** The closing "nothing left to prioritize" step, worded differently once the recommended follow-ups have been worked through. */
-function doneStep(report: SessionReport, followedUp = false): NextStep {
-	return {
-		kind: 'done',
-		headline: "That's the session.",
-		reason: followedUp
-			? "You've covered the recommended follow-ups. No further daily-practice targets to prioritize today."
-			: `${pct(report.overallAverage)}% average over ${report.totalAttempts} keys. No clear learning gap or persistent weakness to prioritize today.`,
-		action: null
-	};
 }
 
 function deepAction(

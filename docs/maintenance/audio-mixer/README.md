@@ -28,6 +28,39 @@ and organ band -5.84 / -29.43 dBFS peak/RMS. The small deviations from an exact
 RMS differences are below 0.001 dB. Reference band peaks remain over 4 dB below
 the output ceiling, and exported PCM matches raw levels within 16-bit rounding.
 
+## Room calibration, December 2026
+
+The post-pan sends and the normalized 0.45-second impulse already reduce
+the signal substantially. The old 0.126 return trim took off another 18 dB.
+With the new trim of 3 the wet signal rises 27.5 dB at the same fader position.
+The goal is a short tail that stays behind the instruments. The Room meter
+still shows actual post-fader peaks down to −60 dBFS.
+
+On the Musicality desk, two 93-second samples of the same rolling waltz
+at 96 BPM (0.53.0, one solo, piano, no melody, seed 42) gave a sampled
+Room peak of −70.0 dBFS before and −42.5 dBFS after. The meter rose
+above its floor in 54% of observations, up from zero. This is one
+playback check, not a target for how often a meter should light.
+
+The 140 BPM reference above produced these stereo WAV levels in Linux
+Chromium. Each pair gives peak and RMS in dBFS. Only the return trim changed
+between renders. Maximum uses the new trim and a Room fader gain of 3.
+
+| Band | Previous reference | New reference | Maximum Room |
+| --- | --- | --- | --- |
+| Piano | −5.56 / −29.16 | −5.64 / −29.14 | −5.82 / −29.03 |
+| Organ | −5.89 / −29.33 | −5.83 / −29.31 | −5.71 / −29.22 |
+
+`audio-mixer.spec.ts` compares the isolated Room and dry drum taps at
+44.1 and 48 kHz. It feeds the first 100 ms of the shipped medium snare
+through the snare pan and checks the decay after the source stops.
+The wet signal measured about 25 dB below the dry hit in Chromium.
+Repeat this calibration if the impulse or its normalization changes.
+
+Saved faders keep their values. A saved Room mute is still dry. To match
+the previous reference, set Room to about −27.5 dB. Existing recordings
+retain the ambience captured at the time.
+
 ## Gain ownership
 
 ```text

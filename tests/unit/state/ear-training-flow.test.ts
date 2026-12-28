@@ -16,7 +16,15 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { decideNext, orderEarTrainingLicks, resolveBoundPhrase } from '$lib/state/ear-training-flow';
+import { decideNext, orderEarTrainingLicks, resolveBoundPhrase, retryFailures } from '$lib/state/ear-training-flow';
+
+it('keeps the miss after a failed rate retry only while the same lick is bound', () => {
+	const retained = retryFailures('lick-a', 'lick-a', 1);
+	expect(retained).toBe(1);
+	expect(retryFailures('lick-a', 'lick-b', retained)).toBe(0);
+	expect(retryFailures(null, 'lick-a', retained)).toBe(0);
+	expect(retryFailures('lick-a', undefined, retained)).toBe(0);
+});
 
 describe('orderEarTrainingLicks', () => {
 	const pool = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id }));

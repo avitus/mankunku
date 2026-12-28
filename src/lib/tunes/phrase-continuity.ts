@@ -6,6 +6,45 @@ import type { FlattenedTune } from './flatten';
 import { augmentedDominantTarget } from './tonal-centers';
 import type { MajorRegion } from './harmonic-analysis';
 
+export interface BackdoorDominant {
+	key: PitchClass;
+	/** The sounded ♭VII7–I, including an immediately preceding I when present. */
+	segmentIndices: number[];
+	dominantIndices: number[];
+}
+
+/** A whole-step rise to a major tonic establishes the local key even at a phrase opening. */
+export function backdoorDominants(flat: FlattenedTune, order: number[], evidence: (ChordEvidence | null)[],
+	boundaries: number[]): BackdoorDominant[] {
+	const result: BackdoorDominant[] = [];
+	/** Adjacent pieces of the same function may be split across bars, never across sections. */
+	function connected(right: number): boolean {
+		if (right <= 0 || right >= order.length) return false;
+		const left = flat.harmony[order[right - 1]];
+		const next = flat.harmony[order[right]].startOffset;
+		return compareFractions(addFractions(left.startOffset, left.duration), next) === 0 &&
+			!boundaries.some((b: number): boolean => b > fractionToFloat(left.startOffset) && b <= fractionToFloat(next));
+	}
+	for (let i = 1; i < order.length; i++) {
+		const tonic = evidence[order[i]], dominant = evidence[order[i - 1]];
+		if (!tonic?.majorTonic || !dominant?.dominantSeventh ||
+			pitchClassInterval(dominant.root, tonic.root) !== 2 || !connected(i)) continue;
+
+		const isTonic = (chord: ChordEvidence | null): boolean | undefined => chord?.majorTonic && chord.root === tonic.root;
+		let first = i - 1;
+		while (connected(first)) {
+			const previous = evidence[order[first - 1]];
+			if (!previous?.dominantSeventh || previous.root !== dominant.root) break;
+			first--;
+		}
+		let start = first, end = i + 1;
+		while (connected(start) && isTonic(evidence[order[start - 1]])) start--;
+		while (connected(end) && isTonic(evidence[order[end]])) end++;
+		result.push({ key: tonic.root, segmentIndices: order.slice(start, end), dominantIndices: order.slice(first, i) });
+	}
+	return result;
+}
+
 export interface MajorContinuation {
 	key: PitchClass;
 	/** Only the passage between the two cadenced collections. */

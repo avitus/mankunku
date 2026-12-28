@@ -19,13 +19,13 @@ export type TooltipMap = Record<string, TooltipEntry>;
 export const tooltips = {
 	home: {
 		practiceDays: {
-			text: 'Days with any recorded practice on your Progress calendar, including today and the previous 364 days. Each day counts once, however many sessions you play.'
+			text: 'Each day with ear training or lick practice counts once.'
 		},
 		streak: {
 			text: 'Practice on consecutive days to build a streak. Skip a day and it resets to one — your longest streak is preserved in your progress history.'
 		},
 		todaysKey: {
-			text: "Each day rotates to a new key + scale combination. Practicing across all 12 keys is how the canon got built — Coltrane drilled them in every key before recording.",
+			text: "At first, you may keep the same key and scale for two or three days. Once you unlock seven combinations, the app picks one each day.",
 			learnMore: '/docs/architecture/tonality-system'
 		},
 		mastery: {
@@ -33,7 +33,7 @@ export const tooltips = {
 			learnMore: '/docs/architecture/adaptive-difficulty'
 		},
 		tagged: {
-			text: 'Tagged licks are the ones in your practice book — Lick Practice rotates them across all 12 keys. Tag a lick from your Licks page to add it.'
+			text: 'In My Licks, choose Add to practice set on a lick. Assign a progression so it can appear in a session.'
 		},
 		bestTempo: {
 			text: 'The fastest tempo at which you’ve passed any tagged lick. Lick Practice steps you up by 1–2 BPM after each strong session.'
@@ -81,13 +81,13 @@ export const tooltips = {
 
 	progress: {
 		calendar: {
-			text: 'Each square is a day. Brightness reflects practice volume — darker means more sessions.'
+			text: 'Each square is one day. The top half shows Lick Practice and the bottom half shows Ear Training. Stronger colour means more sessions.'
 		},
 		trend: {
 			text: 'Tonal Mastery over time — your average proficiency across all 12 scales and all 12 keys. It climbs slowly by design: ground you have never covered counts as zero.'
 		},
 		unlocks: {
-			text: 'Keys and scales unlock as your proficiency grows — each new one needs a set level in its prerequisite. Ear training draws its material from what you have unlocked, so this is the difficulty frontier.',
+			text: 'Keys and scales unlock as your proficiency grows — each new one needs a set level in its prerequisite. Ear training draws its material from what you have unlocked.',
 			learnMore: '/docs/architecture/adaptive-difficulty'
 		},
 		scaleProficiency: {
@@ -101,7 +101,7 @@ export const tooltips = {
 
 	lickPractice: {
 		progressionType: {
-			text: 'The chord cycle each lick rotates over. ii–V–I is the staple jazz cadence; turnaround adds a vi–ii–V–I cycle; rhythm changes uses the I–vi–ii–V Gershwin pattern.',
+			text: 'Choose the chords the band will play behind each lick.',
 			learnMore: '/docs/reference/glossary'
 		},
 		substitutions: {
@@ -112,7 +112,7 @@ export const tooltips = {
 			learnMore: '/docs/architecture/audio-pipeline'
 		},
 		practiceMode: {
-			text: 'Continuous: the app plays the lick once as a demo in the first key, then you play it through all 12 keys back-to-back — the beat never stops. Call & Response: in every key, the app plays the lick first and you echo it on the next cycle, alternating through all 12 keys.'
+			text: 'Continuous plays the lick once, then you play through the unlocked keys without stopping. In Call & Response, listen and then play in each unlocked key.'
 		},
 		twelveKeys: {
 			text: 'Each tagged lick rotates through all 12 keys over the progression. Mastery means hitting it cleanly in every key, not just the comfortable ones.'

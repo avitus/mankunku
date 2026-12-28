@@ -37,7 +37,8 @@ test.describe('written pitch follows the instrument setting', () => {
 
 		// Tenor: concert C reads D.
 		await page.goto('/ear-training');
-		await expect(todaysKey()).toContainText(/Today's key\s*D\s*Your tonality\s*Major Pentatonic/);
+		await expect(todaysKey()).toContainText(/Today's key\s*D\s*Scale\s*Major Pentatonic/);
+		await expect(todaysKey()).not.toContainText(/\d+ notes/);
 
 		// Switch to alto on the settings page; its own tonality line agrees.
 		await page.goto('/settings');
@@ -52,7 +53,7 @@ test.describe('written pitch follows the instrument setting', () => {
 
 		// Alto: concert C reads A.
 		await page.goto('/ear-training');
-		await expect(todaysKey()).toContainText(/Today's key\s*A\s*Your tonality\s*Major Pentatonic/);
+		await expect(todaysKey()).toContainText(/Today's key\s*A\s*Scale\s*Major Pentatonic/);
 
 		// Concert pitch: the key is shown as stored.
 		await page.goto('/settings');
@@ -73,7 +74,7 @@ test.describe('written pitch follows the instrument setting', () => {
 				.getByText('C Major Pentatonic', { exact: true })
 		).toBeVisible();
 		await page.goto('/ear-training');
-		await expect(todaysKey()).toContainText(/Today's key\s*C\s*Your tonality\s*Major Pentatonic/);
+		await expect(todaysKey()).toContainText(/Today's key\s*C\s*Scale\s*Major Pentatonic/);
 	});
 
 	test('key-unlock hints on /progress and /settings name written keys', async ({ page }) => {

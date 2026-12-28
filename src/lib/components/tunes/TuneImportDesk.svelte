@@ -148,7 +148,7 @@
 
 <div class="tune-import-desk tune-desk">
 	<a class="ti-back" href="/tunes/add"><TuneSourceIcon name="back" size={14} />Add tunes</a>
-	<StudioPage eyebrow={config.eyebrow} title={'Import from ' + config.name} description={config.description}>
+	<StudioPage title={'Import from ' + config.name}>
 		{#snippet actions()}
 			<ol class="ti-steps" aria-label="Import steps">
 				{#each [kind === 'ireal' ? 'Paste a link' : 'Choose a file', kind === 'musescore' ? 'Read the score' : 'Read the changes', 'Review & add'] as label, i}

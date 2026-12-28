@@ -61,7 +61,7 @@
 
 <div class="pdf-import-desk">
 	<a class="pi-back" href="/tunes/add"><EditorIcon name="back" size={14} /> Add tunes</a>
-	<StudioPage eyebrow="From paper to practice" title="Import a PDF" description="Bring a chart into your book, then make it yours.">
+	<StudioPage title="Import a PDF">
 		{#snippet actions()}
 			<ol class="pi-stepper" aria-label="Import steps">
 				{#each ['Choose a chart', 'Prepare a draft', 'Review & save'] as label, i}
