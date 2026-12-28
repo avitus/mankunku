@@ -457,7 +457,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 
 | Page | Component | Approved revision |
 |---|---|---|
-| Mankunku · Design System | `460231915702722560` | `488162167808475136` |
+| Mankunku · Design System | `460231915702722560` | `488194237167448064` |
 | First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
 | Admin · Recent session review | `477252100817035264` | `488163387738558464` |
 | Home · Studio Desk | `460227723458142208` | `488163008313442304` |
@@ -471,10 +471,14 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
+| Record a lick | `459518013591404544` | `488352336725553152` |
+| Lick detail | `461192586053427200` | `488352359211220992` |
+| Community Licks | `461167035594973184` | `488352344510177280` |
+| Lick browser | `488352382242131968` | `488353048155013120` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
 | Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
-Studio Standard 1.13 defines Fraunces 500 title sizes for pages (36–48 px),
+Studio Standard 1.14 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
 Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
 and Edwin chord symbols. The dark navigation uses warm ivory for the two
@@ -503,7 +507,7 @@ its tonality section uses the ear-training accent.
 
 Home/landing, Sign in, Settings, Ear Training, Progress, Scales, Lick Practice setup,
 the running Lick Practice session (`/lick-practice/session`), Licks, Add Licks (`/licks/add`), the Lick Editor
-(`/licks/editor`), Community Licks (`/licks/community`) and Tunes opt into
+(`/licks/editor`), Community Licks (`/licks/community`), Lick browser (`/lickbrowser`) and Tunes opt into
 the layout's 1440px Studio Desk container. Tune Detail (`/tunes/[id]`) and Tune Editor (`/tunes/editor`) also use the
 shared editor shell. PDF Import (`/tunes/import/pdf`) uses the 1440px Studio Desk
 container and `PdfImportDesk`. Add Tunes and the iReal Pro, Band-in-a-Box and
@@ -784,7 +788,13 @@ and page shell. The global navigation and the editor/recorder behavior are uncha
 
 ### Community Licks listening desk
 
-`/licks/community` shares the My Licks `StudioPage` and `StudioPanel`.
+Community Licks opens with filters or sign-in. Show one loading status and
+distinguish an empty library from a search with no matches. Keep Short and
+Long on progression badges in the list, preview and detail. The selected
+lick pairs its name and author with the favorite control. Use “Add to My
+Licks” and “Remove from My Licks” for community membership.
+
+`/licks/community` uses `StudioPage` with a labelled `.studio-panel` section.
 Its compact index selects one phrase for a stable, dark reading desk rather than
 expanding cards. Each 76px row shows a title, author and subtly tinted harmonic
 category. `CommunityProgression` uses the shared progression palette; community
@@ -1038,16 +1048,25 @@ prototype-only changes and native migration gaps instead of treating a visual
 reference as proof of implementation or deployment.
 
 
+### Lick browser
+
+The Lick browser filters automatically by progression and artist. Show the
+instrument once beside the filters. Place each WJD reference beside its bar,
+beat and tempo. For a saved excerpt show “In My Licks” and a direct link to
+the copy. Preserve the account sync check before adding another copy.
+
 ### Individual lick detail · Studio Desk
 
 `/licks/[id]` uses MagicPath component `461192586053427200`, revision
-`488191653341970432`. The native Svelte page shares `StudioPage`, `StudioPanel`,
+`488352359211220992`. The native Svelte page shares `StudioPage`, `StudioPanel`,
 `CommunityProgression` and the existing notation renderer. Its score is primary,
 with a written-key selector and Listen transport directly beside it. Practice
 membership and fit-gated progression tags occupy the right inspector; details,
 category editing and descriptive tags live in a disclosure. Personal progress
 and reset sit below the score. Ownership restrictions and delete/reset
-confirmation remain explicit, with cancellation.
+confirmation remain explicit, with cancellation. Only saved community copies
+have a removal action. Give unavailable progression buttons visible reasons
+and accessible descriptions. Keep an incompatible saved tag removable.
 
 The complete phrase uses four measures per system with reserved score space;
 dense music scrolls within the well on phones. The inspector stacks below
@@ -1068,7 +1087,8 @@ name retained in the tooltip and chart's accessible description. Progress
 samples and expertise thresholds are unchanged. Shared trick charts without a
 known lick entry key retain their existing count-based markers.
 
-Lick progress graphs separate the tempo plot from the practice-stage guide.
+Show the first result with the two-result chart threshold. State the twelve-key
+requirement once above the tempo stages. Keep the tempo plot separate from the guide.
 Do not float stage names inside plot regions: New measures key coverage, while
 Learning, Proficient and Expert require all twelve keys and follow tempo. Show
 explicit requirements in a fixed ordered guide beneath the chart, mark the
@@ -1100,9 +1120,10 @@ name, preserving unknown saved IDs and showing **Not selected** when absent. The
 ### Record a lick
 
 `/licks/record` follows the Studio Desk editor and import family (approved
-MagicPath revision `485876677856075776`). A large four-beat panel shows both
-complete count-in bars: “Find the pulse”, then “Get ready to play”. Orange
-means count-in; brass “Play now” marks the bar-three entrance. Text and active
+MagicPath revision `488352336725553152`). Use “Studio Session” above the title.
+Show the entrance and stopping conditions before the count-in. The four-beat
+panel shows the count-in bar and cues the next downbeat in bar two. Orange
+marks the count-in and brass “Play now” marks the entrance. Text and active
 beat borders carry the meaning independently of color. The cue reads the
 current audio time, without the scheduler's look-ahead, and shares the existing
 eight-beat count-in constant with transcription. Never replace the native

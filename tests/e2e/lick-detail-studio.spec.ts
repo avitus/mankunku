@@ -9,7 +9,7 @@ const phrase = {
  harmony:[{chord:{root:'D',quality:'min7'},scaleId:'minor.dorian',startOffset:[0,1],duration:[1,1]},{chord:{root:'G',quality:'7'},scaleId:'dominant.mixolydian',startOffset:[1,1],duration:[1,1]},{chord:{root:'C',quality:'maj7'},scaleId:'major.ionian',startOffset:[2,1],duration:[2,1]}],
  difficulty:{level:20,pitchComplexity:20,rhythmComplexity:20,lengthBars:4},category:'ii-V-I-major',tags:['bebop'],source:'user-entered'
 };
-for(const theme of ['dark','light']) for(const width of [1440,390]) {
+for(const theme of ['dark','light']) for(const width of [1440,768,390]) {
  test(`detail desk preserves dense notation at ${width}px in ${theme}`,async({page},testInfo)=>{
   await seedStorage(page,{'settings':{...SETTINGS_ONBOARDED,theme}});
   await seedOnboardedAnonymous(page);await seedUserLicks(page,[phrase]);
@@ -20,6 +20,12 @@ for(const theme of ['dark','light']) for(const width of [1440,390]) {
   await expect(page.locator('.abcjs-beam-elem')).toHaveCount(8);
   await expect(page.locator('.abcjs-title')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if (width <= 900) {
+   const heading = await page.getByRole('heading', {name:'Practice over'}).boundingBox();
+   const first = await page.locator('.ld-tags button').first().boundingBox();
+   expect(first!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+   expect(await page.locator('.ld-score-heading label').evaluate(label => getComputedStyle(label).whiteSpace)).toBe('nowrap');
+  }
   const before=await page.locator('.ld-score').boundingBox();
   const original=await page.locator('.abcjs-container').innerHTML();
   await page.getByLabel('Play in').selectOption('F');
@@ -39,13 +45,13 @@ for(const theme of ['dark','light']) for(const width of [1440,390]) {
 
 test('own lick category, practice membership and deletion retain persistence and cancellation',async({page})=>{
  await seedOnboardedAnonymous(page);await seedUserLicks(page,[phrase]);await page.goto('/licks/'+phrase.id);
- await page.getByRole('button',{name:'+ Add to Practice',exact:true}).click();
- await expect(page.getByRole('button',{name:'✓ In Practice Set',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Add to practice set',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove from practice set',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByText('Phrase details',{exact:true}).click();
  await page.getByLabel('Category',{exact:true}).selectOption('blues');
  await page.reload();await page.getByText('Phrase details',{exact:true}).click();
  await expect(page.getByLabel('Category',{exact:true})).toHaveValue('blues');
- await expect(page.getByRole('button',{name:'✓ In Practice Set',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Remove from practice set',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Delete lick',exact:true}).click();
  await page.getByRole('button',{name:'Cancel delete',exact:true}).click();
  await expect(page.getByRole('button',{name:'Confirm Delete',exact:true})).toHaveCount(0);

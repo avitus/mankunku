@@ -153,7 +153,7 @@
 					<button type="button" onclick={() => runAction(onremove)}>Remove from practice set</button>
 				{/if}
 				{#if onreturn}
-					<button type="button" onclick={() => runAction(onreturn)}>Return lick</button>
+					<button type="button" onclick={() => runAction(onreturn)}>Remove from My Licks</button>
 				{/if}
 			</div>
 		</details>

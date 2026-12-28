@@ -28,7 +28,7 @@ test(`Studio Desk ${theme} keeps the ${count}-key ring clear of music across scr
 	await installAudioMock(page);
 	await stubCdnInstrumentSamples(page);
 	await page.goto('/licks/e2e-user-lick-bebop');
-	await page.getByRole('button', { name: /^practice$/i }).click();
+	await page.getByRole('button', { name: /^practice this lick$/i }).click();
 	const sheet = page.getByTestId('lead-sheet-row').first();
 	if (count === 11) await expect(sheet.locator('.abcjs-notehead').first()).toBeVisible();
 	const ring = page.getByRole('img', { name: /Key progress/ });

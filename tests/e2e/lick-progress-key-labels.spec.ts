@@ -56,3 +56,15 @@ for (const example of [
 		expect(await page.evaluate((id) => JSON.parse(localStorage.getItem('mankunku:lick-progress-history') ?? '{}')[id], phrase.id)).toEqual(history);
 	});
 }
+
+test('The first result explains when the trend will appear', async ({ page }) => {
+	await seedUserLicks(page, [phrase]);
+	await seedStorage(page, {
+		'tour-state': TOUR_DISMISSED,
+		settings: SETTINGS_ONBOARDED,
+		'lick-progress-history': { [phrase.id]: history.slice(0, 1) }
+	});
+	await page.goto('/licks/' + phrase.id);
+	await expect(page.getByText('The chart appears after two recorded results.')).toBeVisible();
+	await expect(page.getByText('All 12 keys unlocked', {exact:true})).toHaveCount(0);
+});

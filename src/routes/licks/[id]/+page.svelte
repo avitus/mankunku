@@ -28,6 +28,8 @@
 	import { concertKeyToWritten, writtenKeyToConcert } from '$lib/music/transposition';
 	import { keyLabel } from '$lib/music/notation';
 	import { lickUnlockRamp, planUnlockedKeys } from '$lib/music/key-ordering';
+	import { getStealsLocal, returnLick } from '$lib/persistence/community';
+	import { whenHydrated } from '$lib/state/hydration';
 	import { getUserLicks, getUserLicksLocal, deleteUserLick, updateLickCategory } from '$lib/persistence/user-licks';
 	import {
 		isInPracticeSet,
@@ -322,24 +324,45 @@
 		isOwnLick && baseLick != null && baseLick.source === 'user-entered'
 	);
 
-	/**
-	 * Why Delete is unavailable for a lick that *looks* user-authored. Hiding the
-	 * button silently leaves users stuck ("why can't I delete this duplicate?").
-	 * Only surfaced for user-authored-looking licks — curated/generated licks are
-	 * never deletable by design and need no explanation.
-	 */
-	const deleteBlockedReason = $derived.by(() => {
-		if (canDelete || baseLick == null) return null;
-		const looksUserAuthored =
-			baseLick.source === 'user-recorded' ||
-			baseLick.source === 'user-entered' ||
-			baseLick.id.startsWith('user-');
-		if (!looksUserAuthored) return null;
-		if (!isOwnLick) {
-			return 'This is a community copy you don’t own — use Return from your book instead of Delete.';
-		}
-		return 'Can’t delete: this lick has an unexpected source. Open it in the step editor and re-save to normalize it.';
+	let savedCommunity = $state(false);
+	let removing = $state(false);
+	let removeFailed = $state(false);
+
+	// Membership belongs to the signed-in library, not to every readable phrase.
+	$effect(() => {
+		const id = baseLick?.id;
+		savedCommunity = false;
+		removing = false;
+		removeFailed = false;
+		if (!id || isOwnLick || !authSession || !supabase) return;
+		let current = true;
+		void whenHydrated().then(() => {
+			if (current) savedCommunity = getStealsLocal().has(id);
+		});
+		return () => { current = false; };
 	});
+
+	async function removeCommunityCopy() {
+		if (!savedCommunity || !baseLick || !supabase || removing) return;
+		const id = baseLick.id;
+		const runId = effectRunId;
+		removing = true;
+		removeFailed = false;
+		try {
+			const removed = await returnLick(supabase, id);
+			if (runId !== effectRunId) return;
+			if (removed) {
+				savedCommunity = false;
+				await goto('/licks');
+			} else {
+				removeFailed = true;
+			}
+		} catch {
+			if (runId === effectRunId) removeFailed = true;
+		} finally {
+			if (runId === effectRunId) removing = false;
+		}
+	}
 
 	function handleDelete() {
 		if (!baseLick) return;
@@ -399,8 +422,8 @@
 </svelte:head>
 
 <div class="lick-detail">
-	<a href="/licks" class="ld-back">← My Licks</a>
 	{#if lick && baseLick && display && sheet}
+		<a href="/licks" class="ld-back">← My Licks</a>
 		<StudioPage title={display.title}>
 			{#snippet actions()}
 				<div class="ld-identity">
@@ -409,7 +432,7 @@
 						{#if display.reference}
 							<WeimarCredit reference={display.reference} />
 						{:else if isOwnLick}
-							{baseLick.source === 'user-entered' ? 'Entered by you' : 'Recorded by you'}
+							{baseLick.source === 'user-recorded' ? 'Recorded by you' : baseLick.source === 'user-entered' ? 'Entered by you' : 'My Licks'}
 						{:else}
 							{baseLick.source === 'user-entered' || baseLick.source === 'user-recorded' ? 'Community lick' : 'From the library'}
 						{/if}
@@ -418,7 +441,7 @@
 			{/snippet}
 			<div class="ld-grid">
 				<div class="ld-work">
-					<StudioPanel id="lick-score" title="On the desk">
+					<section id="lick-score" class="studio-panel" aria-label="Lick score">
 						<div class="ld-score-heading">
 							<span class="studio-label">Written pitch{#if primaryTemplate}<span class="ld-over" data-testid="lick-progression"> · over {primaryTemplate.name}</span>{/if}</span>
 							<label for="lick-written-key">Play in
@@ -458,7 +481,7 @@
 								{/if}
 							</div>
 						</details>
-					</StudioPanel>
+					</section>
 					<section class="ld-progress" aria-labelledby="lick-progress-title">
 						<div class="ld-progress-heading"><h2 id="lick-progress-title">Your progress</h2>
 							{#if hasProgress}<button class="studio-text-action" onclick={handleReset} title="Reset this lick's practice progress — tempo back to {NEW_LICK_DEFAULT_TEMPO} BPM, keys relocked">{confirmingResetId === baseLick.id ? 'Confirm Reset' : '↺ Reset Progress'}</button>{/if}
@@ -469,29 +492,35 @@
 				</div>
 				<aside class="ld-rail" aria-label="Practice and library">
 					<StudioPanel id="lick-practice-options" title="Practice">
-						<button class="studio-action ld-practice" disabled={lickPractice.progressLoading} onclick={practiceThis}>{lickPractice.progressLoading ? 'Loading progress…' : 'Practice'}</button>
-						<button class="ld-membership" aria-pressed={isPracticeTagged} onclick={handleTogglePracticeTag} title={isPracticeTagged ? 'Remove from lick practice' : 'Add to lick practice'}>{isPracticeTagged ? '✓ In Practice Set' : '+ Add to Practice'}</button>
+						<button class="studio-action ld-practice" disabled={lickPractice.progressLoading} onclick={practiceThis}>{lickPractice.progressLoading ? 'Loading progress…' : 'Practice this lick'}</button>
+						<button class="ld-membership" aria-pressed={isPracticeTagged} onclick={handleTogglePracticeTag}>{isPracticeTagged ? 'Remove from practice set' : 'Add to practice set'}</button>
 						<div class="ld-tags">
-							<h3 class="studio-label">Practice over</h3><p>Choose where this phrase belongs.</p>
+							<h3 class="studio-label">Practice over</h3>
 							{#each ALL_PROGRESSION_TYPES as prog (prog.type)}
 								{@const isTagged = progressionTags.includes(prog.type)}
 								{@const fit = progressionFitsLick(baseLick, prog.type)}
 								{@const unfitReason = fit.fits ? null : fitReasonLabel(fit.reason)}
-								<button onclick={() => handleToggleProgressionTag(prog.type)} disabled={unfitReason !== null && !isTagged} title={unfitReason ?? undefined} aria-pressed={isTagged} style:--progression-hue={progressionColor(prog.type)}>
-									{prog.shortName}<span aria-hidden="true">{unfitReason !== null && isTagged ? '!' : isTagged ? '✓' : '+'}</span>
+								<button onclick={() => handleToggleProgressionTag(prog.type)} aria-disabled={unfitReason !== null && !isTagged}
+									aria-label={prog.shortName} aria-describedby={unfitReason ? 'fit-' + prog.type : undefined}
+									aria-pressed={isTagged} style:--progression-hue={progressionColor(prog.type)}>
+									{prog.shortName}
+									{#if unfitReason}<small id="fit-{prog.type}">{unfitReason}</small>
+									{:else}<span aria-hidden="true">{isTagged ? '✓' : '+'}</span>{/if}
 								</button>
 							{/each}
 						</div>
-						<p class="ld-footnote">Unavailable progressions don’t fit this phrase.</p>
 					</StudioPanel>
-					{#if canDelete || deleteBlockedReason}
+					{#if isOwnLick || savedCommunity}
 						<div class="ld-manage"><h2 class="studio-label">In your library</h2>
-							{#if deleteBlockedReason}<p>{deleteBlockedReason}</p>{/if}
-							{#if canDelete}
-								<p>Your original phrase.</p>
+							{#if savedCommunity}
+								<button onclick={removeCommunityCopy} disabled={removing}>Remove from My Licks</button>
+								{#if removeFailed}<p role="alert">Could not remove this lick. Please try again.</p>{/if}
+							{:else if canDelete}
 								{#if confirmingDelete}<p>This removes your original lick.</p>{/if}
 								<button class:ld-destructive={confirmingDelete} onclick={handleDelete}>{confirmingDelete ? 'Confirm Delete' : 'Delete lick'}</button>
 								{#if confirmingDelete}<button onclick={() => { confirmingDelete = false; }}>Cancel delete</button>{/if}
+							{:else}
+								<p>This lick can’t be deleted here.</p>
 							{/if}
 						</div>
 					{/if}
@@ -501,6 +530,6 @@
 	{:else if resolvedLickId !== page.params.id}
 		<div class="studio-desk"><div class="studio-well ld-empty"><p role="status">Loading lick…</p></div></div>
 	{:else}
-		<div class="studio-desk"><div class="studio-well ld-empty"><p>Lick not found: {page.params.id}</p><a href="/licks" class="studio-text-action">Back to Licks</a></div></div>
+		<div class="studio-desk"><div class="studio-well ld-empty"><p>Lick not found: {page.params.id}</p><a href="/licks" class="studio-text-action">Back to My Licks</a></div></div>
 	{/if}
 </div>

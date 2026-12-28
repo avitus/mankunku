@@ -23,7 +23,7 @@ test.describe('lick-practice session flow', () => {
 		await installAudioMock(page);
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/licks/e2e-user-lick-bebop');
-		await page.getByRole('button', { name: 'Practice', exact: true }).click();
+		await page.getByRole('button', { name: 'Practice this lick', exact: true }).click();
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		// WebKit sample decoding can consume much of a cycle's timeout. Wait
 		// for audible playback before timing the following three-pass keys.
@@ -128,7 +128,7 @@ test.describe('lick-practice session flow', () => {
 
 		// Deep Practice launches from the lick's detail page.
 		await page.goto('/licks/e2e-user-lick-bebop');
-		await page.getByRole('button', { name: /^practice$/i }).click();
+		await page.getByRole('button', { name: /^practice this lick$/i }).click();
 		await expect(page).toHaveURL(/\/lick-practice\/session$/);
 		await expect(page.getByRole('button', { name: /end session/i })).toBeVisible({
 			timeout: 20_000
@@ -221,7 +221,7 @@ test.describe('lick-practice session flow', () => {
 		await page.goto('/licks/e2e-user-lick-bebop');
 		await page.getByLabel('Play in').selectOption('F');
 		await expect(page.getByLabel('Play in')).toHaveValue('F');
-		await page.getByRole('button', { name: /^practice$/i }).click();
+		await page.getByRole('button', { name: /^practice this lick$/i }).click();
 		await expect(page.getByText('Key 1/2', { exact: true })).toBeVisible({ timeout: 20_000 });
 		await expect(page.getByTestId('lead-sheet-row')).toBeVisible();
 		await expect(page.locator('.row[data-key="Bb"]')).toHaveCount(1);
@@ -244,7 +244,7 @@ test.describe('lick-practice session flow', () => {
 		await installAudioMock(page);
 		await stubCdnInstrumentSamples(page);
 		await page.goto('/licks/e2e-user-lick-bebop');
-		await page.getByRole('button', { name: /^practice$/i }).click();
+		await page.getByRole('button', { name: /^practice this lick$/i }).click();
 		await expect(page.locator('.row').first().locator('.lead-sheet.revealed')).toBeVisible();
 		const geometry = await page.locator('.stack > .row').nth(1).evaluate((row) => {
 			const viewport = row.closest('.viewport')!.getBoundingClientRect();

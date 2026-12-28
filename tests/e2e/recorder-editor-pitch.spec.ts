@@ -30,10 +30,10 @@ test('preserves the recorded tenor register and written key in the editor', asyn
 	await page.getByRole('button', { name: 'Start count-in' }).click();
 	// Wait for a sustained sample window, without needing the UI to paint a
 	// particular beat during a busy sandbox frame.
-	await expect(page.getByRole('heading', { name: 'Play now.', exact: true })).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByRole('heading', { name: 'Play now', exact: true })).toBeVisible({ timeout: 15_000 });
 	await page.waitForTimeout(1200);
 	await page.getByRole('button', { name: 'Stop recording' }).click();
-	await expect(page.getByRole('heading', { name: 'Make it your own.' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Review your take' })).toBeVisible();
 	await expect(page.getByLabel('Lick name')).toHaveValue('');
 	await page.getByLabel('First note starts on').selectOption({ label: 'Beat 1' });
 	await page.getByLabel('Last note length').selectOption({ label: 'Half' });

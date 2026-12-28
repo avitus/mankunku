@@ -17,8 +17,7 @@
 	const progression = $derived(categoryProgression[phrase.category]);
 	const hue = $derived(progression ? progressionColor(progression) : 'var(--color-brass)');
 	const label = $derived(
-		(progression ? PROGRESSION_TEMPLATES[progression].shortName : CATEGORY_LABELS[phrase.category])
-			.replace(/^(Short|Long) /, '')
+		progression ? PROGRESSION_TEMPLATES[progression].shortName : CATEGORY_LABELS[phrase.category]
 	);
 </script>
 

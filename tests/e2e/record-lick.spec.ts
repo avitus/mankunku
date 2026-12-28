@@ -9,6 +9,8 @@ async function openRecorder(page: Page): Promise<void> {
 	await installAudioMock(page, { countGetUserMediaCalls: true });
 	await page.goto('/licks/record', { waitUntil: 'networkidle' });
 	await expect(page.getByRole('button', { name: 'Start count-in' })).toBeEnabled();
+	await expect(page.getByText('Studio Session', { exact: true })).toBeVisible();
+	await expect(page.getByText('Recording stops after 8 bars or 2 seconds of silence.')).toBeVisible();
 }
 
 test.describe('record a lick: Studio Desk', () => {
@@ -40,7 +42,7 @@ test.describe('record a lick: Studio Desk', () => {
 					await ctx.resume();
 					const mic = ctx.createMediaStreamDestination();
 					const observer = new MutationObserver(() => {
-						if (!document.querySelector('.rl-console h2')?.textContent?.includes('Play now.')) return;
+						if (!document.querySelector('.rl-console h2')?.textContent?.includes('Play now')) return;
 						observer.disconnect();
 						const start = ctx.currentTime + 0.10;
 						const pitches = [60, 64, 67, 65, 62, 63];
@@ -64,7 +66,7 @@ test.describe('record a lick: Studio Desk', () => {
 				};
 			}, figure.played);
 			await page.getByRole('button', { name: 'Start count-in' }).click();
-			await expect(page.getByRole('heading', { name: 'Make it your own.' })).toBeVisible({ timeout: 25_000 });
+			await expect(page.getByRole('heading', { name: 'Review your take' })).toBeVisible({ timeout: 25_000 });
 			// Keep the exact browser input available if a headless audio driver
 			// jumps or drops a block during the synthetic performance.
 			const recorded = await page.locator('audio').evaluateHandle(async player =>
@@ -127,12 +129,12 @@ test.describe('record a lick: Studio Desk', () => {
 			}).observe(beats, { attributes: true, attributeFilter: ['aria-label'] });
 		});
 		await page.getByRole('button', { name: 'Start count-in' }).click();
-		await expect(page.getByRole('heading', { name: 'Find the pulse.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Count-in · 1 of 2' })).toBeVisible();
 		await expect(page.getByRole('slider', { name: 'Tempo' })).toBeDisabled();
 		await expect(page.locator('.main-nav')).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Cancel count-in' })).toBeEnabled();
-		await expect(page.getByRole('heading', { name: 'Get ready to play.' })).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Play now.' })).toBeVisible();
+		await expect(page.getByText('Play on the next downbeat', { exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Play now' })).toBeVisible();
 		expect(consoleCollector.warnings.filter(warning => warning.startsWith('Onset detector unavailable:'))).toEqual([]);
 		const observed = await page.evaluate(() => (window as unknown as { observedBeats: string[] }).observedBeats);
 		expect(observed.slice(0, 9)).toEqual([
@@ -143,9 +145,10 @@ test.describe('record a lick: Studio Desk', () => {
 		// timeout. A reactive MIDI-value effect used to stop this valid take.
 		await expect(page.getByRole('img', { name: 'Playing, bar 2, beat 1', exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Stop recording' }).click();
-		await expect(page.getByRole('heading', { name: 'Make it your own.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Review your take' })).toBeVisible();
 		await expect(page.locator('.main-nav')).toBeVisible();
 		await expect(page.locator('.rl-score svg')).toBeVisible();
+		await expect(page.getByText(/^Check the rhythm and pitches( against your recording)?\.$/)).toHaveCount(1);
 		await expect(page.locator('audio[aria-labelledby="original-recording-label"]')).toHaveAttribute('src', /^blob:/);
 		await page.getByLabel('Written key').selectOption('F');
 		await page.getByLabel('Last note length').selectOption({ label: 'Half' });
@@ -199,7 +202,7 @@ test.describe('record a lick: Studio Desk', () => {
 		await page.evaluate(() => (window as unknown as { releaseMic: () => void }).releaseMic());
 		await expect(page.getByRole('button', { name: 'Start count-in' })).toBeEnabled();
 		await expect.poll(() => page.evaluate(() => (window as unknown as { lateStream: MediaStream }).lateStream.getTracks().every(t => t.readyState === 'ended'))).toBe(true);
-		await expect(page.getByRole('heading', { name: 'Count in first. Then play.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'After two bars of clicks, play on beat 1.' })).toBeVisible();
 	});
 
 	test('saves the reviewed take directly and allows a fresh recording', async ({ page }) => {
@@ -207,7 +210,7 @@ test.describe('record a lick: Studio Desk', () => {
 		await page.getByRole('button', { name: 'Start count-in' }).click();
 		await expect(page.getByRole('img', { name: 'Playing, bar 1, beat 3', exact: true })).toBeVisible({ timeout: 15_000 });
 		await page.getByRole('button', { name: 'Stop recording' }).click();
-		await expect(page.getByRole('heading', { name: 'Make it your own.' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Review your take' })).toBeVisible();
 		await page.getByLabel('Lick name').fill('Direct recorded take');
 		await page.getByRole('button', { name: 'Save to Book' }).click();
 		await expect(page.getByRole('button', { name: 'Saved!', exact: true })).toBeDisabled();
@@ -216,8 +219,21 @@ test.describe('record a lick: Studio Desk', () => {
 		]);
 		await page.getByRole('button', { name: 'Record again' }).click();
 		await page.getByRole('button', { name: 'Start count-in' }).click();
-		await expect(page.getByRole('heading', { name: 'Get ready to play.' })).toBeVisible();
+		await expect(page.getByText('Play on the next downbeat', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: 'Cancel count-in' }).click();
+	});
+
+	test('A take over four bars can be saved in full without opening the editor', async ({ page }) => {
+		await openRecorder(page);
+		await page.getByRole('slider', { name: 'Tempo' }).press('Enter');
+		await page.getByRole('spinbutton', { name: 'Tempo' }).fill('180');
+		await page.getByRole('spinbutton', { name: 'Tempo' }).blur();
+		await page.getByRole('button', { name: 'Start count-in' }).click();
+		await expect(page.getByText('Bar 6 of 8', { exact: true })).toBeVisible({ timeout: 20_000 });
+		await page.getByRole('button', { name: 'Stop recording' }).click();
+		await expect(page.getByText('The editor supports up to 4 bars. You can save the full take.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Review in editor' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Save to Book' })).toBeEnabled();
 	});
 
 	test('microphone failure is visible and leaves setup usable', async ({ page }) => {

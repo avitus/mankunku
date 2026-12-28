@@ -31,7 +31,10 @@
 
 <section class="listening-desk" aria-label="Selected lick">
 	<header class="desk-top">
-		<span class="studio-label">On the desk</span>
+		<div class="identity">
+			<h3>{lick.phrase.name}</h3>
+			<p>by {lick.authorName ?? 'anonymous'}</p>
+		</div>
 		<button class="favorite" class:active={lick.isFavoritedByMe} onclick={onfavorite}
 			disabled={favoritePending} aria-pressed={lick.isFavoritedByMe}
 			aria-label="Favorite {lick.phrase.name}">
@@ -39,10 +42,6 @@
 			<span>{lick.favoriteCount}</span>
 		</button>
 	</header>
-	<div class="identity">
-		<h3>{lick.phrase.name}</h3>
-		<p>by {lick.authorName ?? 'anonymous'}</p>
-	</div>
 	<div class="detail-meta">
 		<CommunityProgression phrase={lick.phrase} />
 		<span>{settings.defaultTempo} BPM</span>
@@ -63,8 +62,8 @@
 			{isPlaying ? 'Stop' : 'Listen'}
 		</button>
 		<button class="studio-action" class:added={lick.isStolenByMe} onclick={onbook} disabled={bookPending}
-			aria-pressed={lick.isStolenByMe} aria-label={lick.isStolenByMe ? `Remove ${lick.phrase.name} from My Licks` : `Add ${lick.phrase.name} to My Licks`}>
-			{lick.isStolenByMe ? '✓ In My Licks' : '+ Add to My Licks'}
+			aria-pressed={lick.isStolenByMe}>
+			{lick.isStolenByMe ? 'Remove from My Licks' : 'Add to My Licks'}
 		</button>
 	</footer>
 	<a class="detail-link studio-text-action" href="/licks/{lick.phrase.id}">View lick details ↗</a>
@@ -76,13 +75,14 @@
 	.favorite { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px; color: var(--studio-muted); font-size: 12px; }
 	svg { width: 16px; height: 16px; }
 	.favorite.active { color: var(--color-brass-soft); }
-	.identity { min-height: 96px; padding-top: 14px; }
+	.identity { min-width: 0; }
+	.desk-top { align-items: flex-start; margin-bottom: 18px; }
 	h3 { font: 500 clamp(24px, 2.4vw, 32px)/1.2 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
 	.identity p { margin-top: 8px; color: var(--studio-muted); font-size: 12px; }
 	.detail-meta { justify-content: flex-start; margin: 18px 0; font-size: 11px; color: var(--studio-muted); }
 	.score-space { min-height: 240px; display: flex; align-items: center; border-top: 1px solid color-mix(in srgb, var(--studio-border) 45%, transparent); padding: 24px 0; overflow-x: auto; scrollbar-width: thin; }
 	.score { min-width: 680px; width: 100%; }
-	footer { border-top: 1px solid color-mix(in srgb, var(--studio-border) 45%, transparent); padding-top: 18px; }
+	footer { flex-wrap: wrap; border-top: 1px solid color-mix(in srgb, var(--studio-border) 45%, transparent); padding-top: 18px; }
 	.listen { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--studio-border); border-radius: 3px; font-size: 12px; }
 	.listen.playing { color: var(--studio-accent-text); border-color: currentColor; }
 	.added { background: var(--studio-well); color: var(--color-brass-soft); box-shadow: none; border-color: var(--studio-border); }

@@ -5,13 +5,16 @@ import { seedOnboardedAnonymous } from "./fixtures/storage";
 
 test('Changing artist and progression clears stale results and finds matching scores', async ({ page }) => {
 	await seedOnboardedAnonymous(page);
+	await page.setViewportSize({width:390,height:844});
 	await page.goto('/lickbrowser');
-	const artist = page.getByLabel(/^Artist/);
+	const artist = page.getByLabel('Artist', { exact: true });
 	const progression = page.getByLabel('Progression', { exact: true });
 	const results = page.locator('article');
 	await expect(results.first().locator('.abcjs-note').first()).toBeVisible({ timeout: 30_000 });
 
 	// The collection's Ornette Coleman solos have no major ii–V–I changes.
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	await expect(page.getByRole('button', { name: 'Find licks' })).toHaveCount(0);
 	await artist.selectOption('Ornette Coleman');
 	await progression.selectOption('ii-V-I-major');
 	await expect(page.getByRole('status').filter({ hasText: '0 matching excerpts' })).toBeVisible();
@@ -20,14 +23,13 @@ test('Changing artist and progression clears stale results and finds matching sc
 	await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
 
 	await artist.selectOption('Art Pepper');
-	await page.getByRole('button', { name: 'Find licks' }).click();
 	await expect(results.first().getByRole('heading')).toContainText('Art Pepper');
 	await expect(results.first().locator('.abcjs-note').first()).toBeVisible();
 	await expect(results.filter({ hasNot: page.getByRole('heading', { name: /^Art Pepper — / }) })).toHaveCount(0);
 	await expect(page.getByText('No matching phrases.', { exact: false })).toHaveCount(0);
 });
 
-test('Steal adds a persistent personal lick and prevents duplicate copies',async({page})=>{
+test('Adding an excerpt creates a persistent personal lick and prevents duplicate copies',async({page})=>{
  await seedOnboardedAnonymous(page);
  const manifest = JSON.parse(readFileSync('.svelte-kit/output/client/.vite/manifest.json', 'utf8'));
  const chunk = manifest['node_modules/abcjs/index.js'].file;
@@ -50,12 +52,18 @@ test('Steal adds a persistent personal lick and prevents duplicate copies',async
  }
  await expect(first.locator('.abcjs-note').first()).toBeVisible({timeout:30000});
  const name=await first.getByRole('heading').innerText();
- await first.getByRole('button',{name:'Steal',exact:true}).click();
- await expect(first.getByRole('button',{name:'Stolen',exact:true})).toBeDisabled();
- await expect(page.getByRole('link',{name:'View lick',exact:true})).toBeVisible();
+ await first.getByRole('button',{name:'Add to My Licks',exact:true}).click();
+ await expect(first.getByRole('button',{name:'In My Licks',exact:true})).toBeDisabled();
+ const link = first.getByRole('link',{name:'View lick',exact:true});
+ await expect(link).toHaveAttribute('href', /^\/licks\//);
+ const href = await link.getAttribute('href');
  await page.reload();
- await expect(page.locator('article').first().getByRole('button',{name:'Stolen',exact:true})).toBeDisabled({timeout:30000});
+ await expect(page.locator('article').first().getByRole('button',{name:'In My Licks',exact:true})).toBeDisabled({timeout:30000});
  await expect(first.locator('.abcjs-note').first()).toBeVisible();
+ await expect(link).toHaveAttribute('href', href!);
+ await link.click();
+ await expect(page.locator('.ld-identity')).toContainText('Weimar Jazz Database');
+ await expect(page.locator('.ld-identity')).not.toContainText('Recorded by you');
  await page.goto('/licks');
  await expect(page.getByText(name,{exact:false}).first()).toBeVisible({timeout:30000});
 });
@@ -67,7 +75,7 @@ test(`WJD ${reference} engraves its eighth-note line`, async ({ page }) => {
   await expect(page.locator('article').first()).toBeVisible({ timeout: 30000 });
   await page.getByLabel(/^Artist/).selectOption('Art Pepper');
   await page.getByLabel('Progression', { exact: true }).selectOption('ii-V-I-major');
-  const lick = page.locator('article').filter({ has: page.getByText(`Ref: WJD ${reference}`, { exact: true }) });
+  const lick = page.locator('article').filter({ has: page.getByText(`WJD ${reference}`, { exact: true }) });
   for (let batch = 0; batch < 10 && await lick.count() === 0; batch++) {
     await page.getByRole('button', { name: 'Show more', exact: true }).click();
   }
@@ -79,7 +87,7 @@ test(`WJD ${reference} engraves its eighth-note line`, async ({ page }) => {
 
 // CodeRabbit on #306: a signed-in device that mounts before its cloud licks
 // arrive must not Steal a second copy of an excerpt the cloud already holds.
-test('Steal waits for cloud hydration before checking for an earlier copy', async ({ page, baseURL }) => {
+test('Adding waits for cloud hydration before checking for an earlier copy', async ({ page, baseURL }) => {
  await installStubCloud(page.context(), createStubCloud(), { id: 'aaaaaaaa-0000-4000-8000-000000000306', email: 'steal@e2e.dev' }, baseURL as string);
  await seedOnboardedAnonymous(page);
  let release!: () => void;
@@ -98,14 +106,14 @@ test('Steal waits for cloud hydration before checking for an earlier copy', asyn
   const first = page.locator('article').first();
   await expect(first).toBeVisible({ timeout: 30000 });
   await expect.poll(() => requested).toBe(true);
-  await expect(first.getByRole('button', { name: 'Steal', exact: true })).toBeDisabled();
+  await expect(first.getByRole('button', { name: 'Add to My Licks', exact: true })).toBeDisabled();
  } finally {
   release();
  }
- await expect(page.locator('article').first().getByRole('button', { name: 'Steal', exact: true })).toBeEnabled();
+ await expect(page.locator('article').first().getByRole('button', { name: 'Add to My Licks', exact: true })).toBeEnabled();
 });
 
-test('A copy stolen on another device reads Stolen once its cloud licks arrive, even after a failed read', async ({ page, baseURL, browser }) => {
+test('A copy saved on another device reads In My Licks once its cloud licks arrive, even after a failed read', async ({ page, baseURL, browser }) => {
  const cloud = createStubCloud();
  const user = { id: 'aaaaaaaa-0000-4000-8000-000000000307', email: 'steal-twice@e2e.dev' };
  // Device A steals the first excerpt; the copy reaches the shared cloud.
@@ -115,8 +123,8 @@ test('A copy stolen on another device reads Stolen once its cloud licks arrive, 
  const firstA = page.locator('article').first();
  await expect(firstA).toBeVisible({ timeout: 30000 });
  const name = await firstA.getByRole('heading').innerText();
- await firstA.getByRole('button', { name: 'Steal', exact: true }).click();
- await expect(firstA.getByRole('button', { name: 'Stolen', exact: true })).toBeDisabled();
+ await firstA.getByRole('button', { name: 'Add to My Licks', exact: true }).click();
+ await expect(firstA.getByRole('button', { name: 'In My Licks', exact: true })).toBeDisabled();
  await expect.poll(() => cloud.rows('user_licks').some(row =>
   (row.tags as string[] | undefined)?.some(tag => tag.startsWith('wjazzd:'))), { timeout: 15000 }).toBe(true);
 
@@ -155,17 +163,17 @@ test('A copy stolen on another device reads Stolen once its cloud licks arrive, 
   await expect(firstB).toBeVisible({ timeout: 30000 });
   await expect(firstB.getByRole('heading')).toHaveText(name);
   await expect.poll(() => requested).toBe(true);
-  await expect(firstB.getByRole('button', { name: 'Steal', exact: true })).toBeDisabled();
+  await expect(firstB.getByRole('button', { name: 'Add to My Licks', exact: true })).toBeDisabled();
   // The read fails: Steal stays paused rather than trusting an empty local book.
   mode = 'fail';
   release();
-  await expect(pageB.getByRole('alert').filter({ hasText: 'Steal is paused' })).toBeVisible();
-  await expect(firstB.getByRole('button', { name: 'Steal', exact: true })).toBeDisabled();
+  await expect(pageB.getByRole('alert').filter({ hasText: 'Adding licks is paused' })).toBeVisible();
+  await expect(firstB.getByRole('button', { name: 'Add to My Licks', exact: true })).toBeDisabled();
   // The cloud recovers: a retry finds device A's copy.
   mode = 'pass';
   await pageB.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(firstB.getByRole('button', { name: 'Stolen', exact: true })).toBeDisabled();
-  await expect(pageB.getByRole('alert').filter({ hasText: 'Steal is paused' })).toHaveCount(0);
+  await expect(firstB.getByRole('button', { name: 'In My Licks', exact: true })).toBeDisabled();
+  await expect(pageB.getByRole('alert').filter({ hasText: 'Adding licks is paused' })).toHaveCount(0);
   expect(cloud.rows('user_licks').filter(row => !row.deleted_at)).toHaveLength(1);
   expect(errors, errors.join('\n')).toEqual([]);
  } finally {
@@ -180,8 +188,7 @@ test('WJD 325-49 renders its barline tie and mixed triplets', async ({ page }) =
   await page.goto('/lickbrowser');
   await expect(page.locator('article').first()).toBeVisible({ timeout: 30000 });
   await page.getByLabel(/^Artist/).selectOption('Miles Davis');
-  await page.getByRole('button', { name: 'Find licks', exact: true }).click();
-  const lick = page.locator('article').filter({ has: page.getByText('Ref: WJD 325-49', { exact: true }) });
+  const lick = page.locator('article').filter({ has: page.getByText('WJD 325-49', { exact: true }) });
   for (let batch = 0; batch < 20 && await lick.count() === 0; batch++) {
     await page.getByRole('button', { name: 'Show more', exact: true }).click();
   }

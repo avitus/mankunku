@@ -5,7 +5,6 @@
 	import { CATEGORY_LABELS, type Phrase, type PhraseCategory } from '$lib/types/music';
 	import { community } from '$lib/state/community.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
-	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import CommunityListeningDesk from '$lib/components/licks/CommunityListeningDesk.svelte';
 	import CommunityProgression from '$lib/components/licks/CommunityProgression.svelte';
 	import {
@@ -229,18 +228,18 @@
 
 <StudioPage title="Community Licks">
 	{#snippet actions()}<a href="/licks" class="studio-text-action">← My Licks</a>{/snippet}
-	<StudioPanel id="community-collection" title="The community collection" description="Choose a phrase. Listen closely. Add it to your book.">
+	<section id="community-collection" class="studio-panel" aria-label="Community licks">
 		{#if !session}
 			<div class="empty-state"><p>Sign in to browse community licks.</p><a href="/auth" class="studio-action">Sign in</a></div>
 		{:else}
 			<div class="searchbar">
-				<label><span class="studio-label">Find a phrase</span><input type="search" aria-label="Search licks" placeholder="find a lick…" bind:value={searchInput} oninput={(e) => handleSearchInput(e.currentTarget.value)} /></label>
+				<label><span class="studio-label">Search by name or tag</span><input type="search" bind:value={searchInput} oninput={(e) => handleSearchInput(e.currentTarget.value)} /></label>
 				<label><span class="studio-label">Progression / style</span><select aria-label="Progression or style" bind:value={community.categoryFilter}>
 					<option value={null}>All styles</option>{#each visibleCategories as category}<option value={category}>{CATEGORY_LABELS[category]}</option>{/each}
 				</select></label>
 			</div>
 			<div class="toolbar">
-				<span role="status">{loading && !licks.length ? 'Finding licks…' : `${licks.length}${hasMore ? '+' : ''} matching lick${licks.length === 1 ? '' : 's'}`}</span>
+				<span role="status">{loading && !licks.length ? 'Loading licks…' : `${licks.length}${hasMore ? '+' : ''} matching lick${licks.length === 1 ? '' : 's'}`}</span>
 				<select aria-label="Sort licks" bind:value={community.sort}><option value="popular">Popular</option><option value="newest">Newest</option></select>
 				<button class="filter-button" aria-expanded={showFilters} aria-controls="community-filters" onclick={() => showFilters = !showFilters}>Filters{community.authorQuery || community.difficultyFilter !== null ? ' •' : ''}</button>
 			</div>
@@ -272,16 +271,14 @@
 						favoritePending={pendingFavorites.includes(selectedLick.phrase.id)} bookPending={pendingBook.includes(selectedLick.phrase.id)}
 						onplay={handlePlay} onfavorite={() => handleFavorite(selectedLick)} onbook={() => handleBook(selectedLick)} />
 				</div>
-			{:else if loading}
-				<div class="empty-state" aria-busy="true"><p>Loading the collection…</p></div>
-			{:else if !loadError && hasFilters}
+			{:else if !loading && !loadError && hasFilters}
 				<div class="empty-state"><p>No licks match your search or filters.</p><button class="studio-action" onclick={resetFilters}>Reset filters</button></div>
-			{:else if !loadError}
-				<div class="empty-state"><p>The Community library is just getting started.</p><p>Share a phrase of your own to kick things off.</p><a class="studio-action" href="/licks/add">+ Add a lick</a></div>
+			{:else if !loading && !loadError}
+				<div class="empty-state"><p>No community licks yet.</p><a class="studio-action" href="/licks/add">Add a lick</a></div>
 			{/if}
 			{#if loadError}<div class="empty-state"><p class="error" role="alert">{loadError}</p><button class="studio-action" onclick={() => licks.length ? loadMore() : reloadVersion++}>Try again</button></div>{/if}
 		{/if}
-	</StudioPanel>
+	</section>
 </StudioPage>
 
 <style>
@@ -306,7 +303,7 @@
 	.row-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 15px/1.3 var(--font-display); }
 	.row-subline { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 7px; }
 	.author { font-size: 10px; color: var(--studio-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
-	.row-subline :global(.progression) { font-size: 9px; }
+	.row-subline :global(.progression) { flex-shrink: 0; font-size: 9px; }
 	.chevron { color: var(--color-brass-soft); }
 	.load-more { display: block; min-height: 44px; margin: 14px auto 0; font-size: 12px; color: var(--studio-accent-text); }
 	.empty-state { display: grid; justify-items: center; align-content: center; gap: 18px; padding: 50px 20px; min-height: 260px; text-align: center; color: var(--studio-muted); }

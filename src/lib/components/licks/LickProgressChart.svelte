@@ -133,7 +133,7 @@
 		{#if only.keys < ALL_KEYS}
 			<span>({only.keys}/{ALL_KEYS} keys)</span>
 		{/if}
-		<div class="mt-1">Keep practicing to see a trend.</div>
+		<div class="mt-1">The chart appears after two recorded results.</div>
 	</div>
 {:else}
 	<div class="space-y-2">
@@ -220,7 +220,6 @@
 				<li aria-current={phase === stage.phase ? 'step' : undefined} style="--stage-color: {stage.color}">
 					<div class="stage-name"><strong>{stage.label}</strong>{#if phase === stage.phase}<span class="stage-current">Current</span>{/if}</div>
 					<p>{stage.requirement}</p>
-					{#if stage.phase !== 'new'}<small>All {ALL_KEYS} keys unlocked</small>{/if}
 				</li>
 			{/each}
 		</ol>
@@ -238,6 +237,5 @@
 	strong { text-transform:capitalize; font-size:.8rem; font-weight:600; color:var(--color-text); }
 	.stage-current { font-size:.6rem; color:var(--stage-color); text-transform:uppercase; letter-spacing:.05em; }
 	p { font-size:.75rem; color:var(--color-text-secondary); margin:.4rem 0 0; }
-	small { display:block; font-size:.65rem; color:var(--color-text-secondary); margin-top:.2rem; }
 	@media(max-width:640px) { ol { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>

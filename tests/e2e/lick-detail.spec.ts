@@ -66,9 +66,9 @@ test.describe('lick detail page', () => {
 		await expect(pill('Major')).toBeEnabled();
 		await expect(pill('Short ii-V-I (Maj)')).toBeEnabled();
 		await expect(pill('Minor')).toBeDisabled();
-		await expect(pill('Minor')).toHaveAttribute('title', WRONG_CHORD);
+		await expect(pill('Minor')).toHaveAccessibleDescription(WRONG_CHORD);
 		await expect(pill('Dominant')).toBeDisabled();
-		await expect(pill('Dominant')).toHaveAttribute('title', WRONG_CHORD);
+		await expect(pill('Dominant')).toHaveAccessibleDescription(WRONG_CHORD);
 	});
 
 	test('engraves the lick over its primary progression in the selected key', async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe('lick detail page', () => {
 		await stubCdnInstrumentSamples(page);
 
 		await page.goto(`/licks/${LICK_ID}`);
-		await page.getByRole('button', { name: 'Practice', exact: true }).click();
+		await page.getByRole('button', { name: 'Practice this lick', exact: true }).click();
 
 		await expect(page).toHaveURL(/\/lick-practice\/session$/);
 		await expect(page.getByRole('button', { name: /end session/i })).toBeVisible({
