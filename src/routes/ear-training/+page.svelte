@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
-	import { onNavigate } from '$app/navigation';
+	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
@@ -120,7 +120,7 @@
 	// Client-side navigation must let the bounded check hand the ended
 	// take to finishing before teardown closes its monitor and reader.
 	let closingTake: Promise<void> | undefined;
-	onNavigate(() => closingTake);
+	protectScoreHandoff(() => closingTake);
 	/**
 	 * How the worker reads a take played on `instrumentId`: at several frame
 	 * phases, so a tongued repeat is one the majority of them found and not

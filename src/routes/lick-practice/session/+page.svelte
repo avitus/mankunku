@@ -7,6 +7,7 @@
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { goto } from '$app/navigation';
+	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
 	import MicLimitCaption from '$lib/components/practice/MicLimitCaption.svelte';
@@ -173,6 +174,7 @@
 	let micStartupError = $state('');
 	let retryRate = $state('');
 	let pendingScore: Promise<void> | null = null;
+	protectScoreHandoff(() => pendingScore);
 
 	/** Serialize progress and cycle changes. Capture stays on the audio clock. */
 	function afterScore(generation: number, action: () => void): void {
@@ -1889,7 +1891,18 @@
 		lickPractice.phase = 'complete';
 	}
 
-	function handleEnd() {
+	/** Pause waits for a closed pass. Faults still call pauseSession directly
+	 * so an invalid pass can never reach the report. */
+	function handlePause(): void {
+		afterScore(setupGeneration, pauseSession);
+	}
+
+	/** Honor End even if a fault pauses the session during this last check. */
+	async function handleEnd(): Promise<void> {
+		const generation = setupGeneration;
+		while (pendingScore) await pendingScore;
+		if (destroyed || lickPractice.phase === 'complete') return;
+		if (generation !== setupGeneration && !paused) return;
 		finishSession();
 	}
 
@@ -2415,7 +2428,7 @@
 			{#if paused || isSessionRunning}
 				<button
 					class="pause-control text-sm font-semibold"
-					onclick={paused ? resumeSession : pauseSession}
+					onclick={paused ? resumeSession : handlePause}
 					disabled={isLoading}
 				>
 					{paused ? 'Resume' : 'Pause'}
