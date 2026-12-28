@@ -195,7 +195,7 @@ colors. The report's bar follows this session's tier; its history marker is
 neutral. Exact percentages remain visible and grade labels are available.
 
 The approved MagicPath Key Map is component `471114028945670144`, revision
-`485876661137580032`. Studio Standard 1.12 is component `460231915702722560`,
+`488168018661232640`. Studio Standard 1.12 is component `460231915702722560`,
 revision `485881477247152128`. Keep all 12 keys readable with horizontal
 scrolling on small screens and a sticky lick-name column. Canvas sample
 scores are examples only; the application retains real session results,
@@ -459,6 +459,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Licks · Studio Library | `460234239577821184` | `460236188301803520` |
 | Tunes · Studio Library | `460237458806812672` | `485875399411245056` |
 | Ear Training · Studio Console | `459411700509200384` | `488167139405074432` |
+| Lick Practice · Session setup | `488168009563774976` | `488168909980188672` |
 | Scale reference · Studio Desk | `459518760068452352` | `460511901051424768` |
 | Progress · Studio Desk | `460507092273475584` | `460509079647965184` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
@@ -583,9 +584,11 @@ in concert pitch, including the final half rest. The page needs no database or
 audio access to show it. The tune example explains automatic lick suggestions
 only. The full mode selector belongs on the tune practice screen.
 
-Lick Practice keeps one duration
-dial and a read-only summary that distinguishes the time budget from the planned
-session length. Deep Practice and Tricks retain their original configuration logic.
+On Lick Practice, show the planned count under Duration for timed sessions.
+Open-ended drills keep their selected details. Keep Start labelled during loading
+and announce progress once. Show a missing requirement where it can be resolved.
+Deep Practice and Tricks share the Tempo Bump control. The Key Map report
+explains how it applies to one-key practice.
 
 ### Focus on sound
 

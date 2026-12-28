@@ -29,8 +29,58 @@ test.describe('lick-practice setup', () => {
 			page.locator('main').getByRole('link', { name: /browse your licks/i })
 		).toBeVisible();
 	});
-});
+	test('An empty drill has one library action in the picker', async ({ page }) => {
+		await page.goto('/lick-practice');
+		await page.getByRole('radio', { name: /Deep Practice/ }).click();
+		const main = page.locator('main');
+		await expect(main.getByText('Your practice set is empty.')).toBeVisible();
+		const link = main.locator('a[href="/licks"]');
+		await expect(link).toHaveText('Choose a lick');
+		const launch = main.getByRole('region', { name: 'Start practice' });
+		await expect(launch.getByRole('button', { name: 'Start Drill' })).toBeDisabled();
+		await expect(launch.locator('a, p, h2')).toHaveCount(0);
+	});
 
+	test('Deep Practice recognises practice tags on the lick itself', async ({ page }) => {
+		await seedUserLicks(page, [{
+			...(SAMPLE_USER_LICKS[0] as Record<string, unknown>),
+			tags: ['practice']
+		}]);
+		await page.goto('/lick-practice');
+		await page.getByRole('radio', { name: /Deep Practice/ }).click();
+		await expect(page.getByText('Your practice set is empty.')).toHaveCount(0);
+		await page.getByRole('button', { name: /Test Bebop Line/ }).click();
+		await expect(page.getByRole('button', { name: 'Start Drill' })).toBeEnabled();
+	});
+
+	test('Setup help describes the active keys, backing and tempo rule', async ({ page }) => {
+		await page.goto('/lick-practice');
+		const help = async (label: string) => {
+			const control = page.locator('main .console-engrave').filter({ hasText: label });
+			await control.locator('.tooltip-wrapper').hover();
+			return control.getByRole('tooltip').locator('.tooltip-text');
+		};
+		await expect(await help('Mode')).toHaveText('Continuous plays the lick once, then you play through the unlocked keys without stopping. In Call & Response, listen and then play in each unlocked key.');
+		await page.getByRole('radio', { name: /Focused Session/ }).click();
+		await expect(await help('Chord Progression')).toHaveText('Choose the chords the band will play behind each lick.');
+		await page.getByRole('radio', { name: /Tricks Drill/ }).click();
+		await page.getByRole('radio', { name: 'Triad Pairs', exact: true }).click();
+		await expect(await help('Tempo Bump')).toHaveText('Each time you clear the rotation, the tempo increases by this percentage, rounded up to a whole BPM.');
+	});
+
+	test('Tricks explains locked pairs and shows the shared tempo control', async ({ page }) => {
+		await page.goto('/lick-practice');
+		await page.getByRole('radio', { name: /Tricks Drill/ }).click();
+		await page.getByRole('radio', { name: 'Triad Pairs', exact: true }).click();
+		const locked = page.getByRole('radio', { name: 'Major + minor a whole step apart (C·D-) Locked' });
+		await expect(locked).toBeDisabled();
+		await expect(locked).toHaveAttribute('title', 'Locked. Pass Major pair a whole step apart (C·D) 3 times.');
+		await page.getByText('Locked pairs', { exact: true }).click();
+		await expect(page.getByText('Pass Major pair a whole step apart (C·D) 3 times.')).toBeVisible();
+		await expect(page.getByText('Tempo increases are saved for this variant.')).toBeVisible();
+		await expect(page.getByRole('slider', { name: 'Tempo bump per cleared rotation' })).toBeVisible();
+	});
+});
 
 async function seedPracticeSet(page: Page): Promise<void> {
 	await seedOnboardedAnonymous(page);
@@ -47,14 +97,17 @@ async function seedPracticeSet(page: Page): Promise<void> {
 test('Duration controls the queued count beside Start and keeps its value across session choices', async ({ page }) => {
 	await seedPracticeSet(page);
 	await page.goto('/lick-practice');
-	const launch = page.getByRole('region', { name: 'Set your time. Make it count.' });
+	const launch = page.getByRole('region', { name: 'Start practice' });
 	const duration = launch.getByRole('slider', { name: 'Practice time' });
 	const count = launch.locator('[aria-live="polite"]');
 	await expect(page.getByRole('radiogroup', { name: 'Session type' }).getByRole('radio')).toHaveText([
-		'Daily Practice Rotate all licks', 'Deep Practice Master one lick',
+		'Daily Practice Licks from your practice set', 'Deep Practice Master one lick',
 		'Focused Session One progression at a time', 'Tricks Drill a melodic device'
 	], { useInnerText: false });
 	await expect(launch.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeEnabled();
+	await expect(launch.locator('h2, p')).toHaveCount(0);
+	await expect(launch.getByRole('button')).not.toContainText('→');
+	await expect(page.getByText(/A little of everything/)).toHaveCount(0);
 	await duration.focus();
 	await page.keyboard.press('End');
 	await expect(count).toHaveText('12 licks in this session');
@@ -82,9 +135,23 @@ for (const width of [1200, 390, 320]) {
 		await seedPracticeSet(page);
 		await page.setViewportSize({ width, height: 1000 });
 		await page.goto('/lick-practice');
-		const launch = page.getByRole('region', { name: 'Set your time. Make it count.' });
+		const launch = page.getByRole('region', { name: 'Start practice' });
 		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await expect(launch.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeEnabled();
+		const rows = await page.getByRole('radiogroup', { name: 'Session type' })
+			.getByRole('radio').evaluateAll(pads => pads.map(pad => ({
+				row: pad.getBoundingClientRect().top,
+				label: pad.querySelector('.pad-label')!.getBoundingClientRect().top,
+				detail: pad.querySelector('.pad-sublabel')!.getBoundingClientRect().top
+			})));
+		expect(rows).toHaveLength(4);
+		for (const pad of rows) expect(pad).toEqual(rows.find(other => other.row === pad.row));
+		const offset = await launch.locator('.launch-go').evaluate(go => {
+			const button = go.querySelector('button')!.getBoundingClientRect();
+			const area = go.getBoundingClientRect();
+			return Math.abs(button.left + button.width / 2 - area.left - area.width / 2);
+		});
+		expect(offset).toBeLessThan(1);
 		await page.screenshot({ path: testInfo.outputPath(`setup-${width}.png`), fullPage: true });
 	});
 }

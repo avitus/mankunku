@@ -102,6 +102,10 @@
 			</div>
 		</section>
 	{:else if steps[0]}<div class="closing"><h2>{steps[0].headline}</h2><p>{steps[0].reason}</p></div>{/if}
+	<details class="focus-help">
+		<summary>How one-key practice works</summary>
+		<p>Start with the selected key about 10% below the saved tempo. Each clear raises the tempo by the Tempo Bump percentage. A score below 75% lowers it by three times that percentage. Clear the key at the saved tempo to bring the other unlocked keys back one at a time.</p>
+	</details>
 	<footer><div class="exit-actions"><button onclick={ondone}>New Session</button><a href="/">Done for today</a></div>
 		<details><summary>About rolling scores</summary><p>The large number is this session's score. The bar shows that score; the white marker shows the rolling score, which gives recent attempts more weight and includes this session. Scores can span different tempos.</p></details>
 	</footer>
@@ -137,6 +141,7 @@
 	.focus { display:flex; align-items:center; gap:16px; margin:20px 0 15px; min-height:58px; }.focus>span { font:46px/1 var(--font-display); min-width:56px; color:var(--color-brass-soft); }h3 { font:500 20px/1.2 var(--font-display); margin:0; }
 	.evidence { font-size:11px; color:var(--studio-text); margin:0; font-variant-numeric:tabular-nums; }.reason { font-size:12px; color:var(--studio-muted); line-height:1.7; margin:8px 0 0; flex:1; }
 	.start { display:flex; align-items:center; justify-content:space-between; gap:20px; width:100%; border:1px solid var(--studio-border); border-radius:4px; background:var(--studio-panel-highlight); color:var(--studio-text); padding:12px 14px; font-size:12px; font-weight:600; margin-top:20px; min-height:44px; cursor:pointer; }.start.primary { background:var(--studio-button); color:white; box-shadow:inset 0 1px #ffffff19,0 3px 5px #0002; }.start:hover { filter:brightness(1.1); }
+	.focus-help { margin-top: 16px; text-align: left; max-width: 65ch; font-size: 13px; color: var(--studio-muted); }
 	footer { display:flex; align-items:baseline; justify-content:space-between; margin-top:24px; gap:20px; color:var(--studio-muted); font-size:11px; }details { text-align:right; max-width:350px; }summary { cursor:pointer; padding:12px 0; }details p { line-height:1.7; margin:8px 0; }.exit-actions { display:flex; align-items:center; gap:22px; }.exit-actions button { border:1px solid var(--studio-border); border-radius:4px; background:transparent; color:var(--studio-text); padding:12px 16px; min-height:44px; cursor:pointer; }.exit-actions a { color:var(--studio-muted); padding:12px 0; }.empty,.closing { padding:24px; background:var(--studio-panel); border-radius:6px; }.empty p,.closing p { color:var(--studio-muted); font-size:13px; line-height:1.7; }.closing { margin-top:20px; }.reset { border:0; border-bottom:1px solid var(--studio-border); color:var(--studio-muted); background:none; margin-top:9px; font-size:11px; padding:5px 0; cursor:pointer; }.reset-note { font-size:11px; color:var(--studio-muted); }
 	@media(max-width:700px) { .report-heading { align-items:flex-start; gap:12px; }.report-heading>p { font-size:10px; }.options { grid-template-columns:1fr; } th:first-child { width:180px; padding-left:16px; }tbody th>a { font-size:17px; }footer { align-items:flex-start; flex-wrap:wrap; }details { text-align:left; }.section-heading h2 { font-size:24px; }.focus { margin-block:15px; } }
 </style>

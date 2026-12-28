@@ -101,7 +101,7 @@ export const tooltips = {
 
 	lickPractice: {
 		progressionType: {
-			text: 'The chord cycle each lick rotates over. ii–V–I is the staple jazz cadence; turnaround adds a vi–ii–V–I cycle; rhythm changes uses the I–vi–ii–V Gershwin pattern.',
+			text: 'Choose the chords the band will play behind each lick.',
 			learnMore: '/docs/reference/glossary'
 		},
 		substitutions: {
@@ -112,7 +112,7 @@ export const tooltips = {
 			learnMore: '/docs/architecture/audio-pipeline'
 		},
 		practiceMode: {
-			text: 'Continuous: the app plays the lick once as a demo in the first key, then you play it through all 12 keys back-to-back — the beat never stops. Call & Response: in every key, the app plays the lick first and you echo it on the next cycle, alternating through all 12 keys.'
+			text: 'Continuous plays the lick once, then you play through the unlocked keys without stopping. In Call & Response, listen and then play in each unlocked key.'
 		},
 		twelveKeys: {
 			text: 'Each tagged lick rotates through all 12 keys over the progression. Mastery means hitting it cleanly in every key, not just the comfortable ones.'

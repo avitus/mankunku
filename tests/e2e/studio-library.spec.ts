@@ -203,7 +203,7 @@ test('Practice setup keeps one duration dial with launch guidance across modes',
 	await time.press('Home');
 	await time.press('ArrowUp');
 	await expect(time).toHaveAttribute('aria-valuetext', '4 min');
-	const launch = page.locator('section').filter({ has: page.locator('#practice-launch-title') });
+	const launch = page.getByRole('region', { name: 'Start practice' });
 	await expect(launch.getByRole('slider', { name: 'Practice time' })).toHaveAttribute('aria-valuetext', '4 min');
 	await expect(launch).toContainText('0 licks in this session');
 	await expect(launch.getByRole('button', { name: 'Start Daily Practice', exact: true })).toBeDisabled();

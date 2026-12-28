@@ -107,6 +107,12 @@ test.describe('lick-practice session flow', () => {
 			timeout: 90_000
 		});
 
+		const explanation = page.getByText(/Each clear raises the tempo by the Tempo Bump percentage/);
+		await expect(explanation).toBeHidden();
+		await page.getByText('How one-key practice works').click();
+		await expect(explanation).toContainText('A score below 75% lowers it by three times that percentage.');
+		await expect(explanation).toBeVisible();
+
 		// The report replaces aggregate counters with this key's session and rolling scores.
 		await expect(page.getByText(/^Overall$/)).toHaveCount(0);
 		await expect(page.getByText(/^Keys Passed$/)).toHaveCount(0);
