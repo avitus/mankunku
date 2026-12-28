@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures/test';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { serve } from '../../scripts/safari-mic/serve.mjs';
@@ -14,8 +15,12 @@ test.use({
  * any device. Loop the generated noise into a mock mic at a fixed delay. */
 test('Mac microphone check distinguishes an intact return from missing evidence', async ({ page }) => {
 	requireRealtimeAudio(page);
-	test.setTimeout(100000);
+	test.setTimeout(115000);
 	await page.addInitScript(() => {
+		Object.defineProperties(navigator, {
+			platform: { value: 'MacIntel' }, maxTouchPoints: { value: 0 },
+			userAgent: { value: 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15' }
+		});
 		let ctx: AudioContext;
 		const gain = AudioContext.prototype.createGain;
 		AudioContext.prototype.createGain = function() {
@@ -36,7 +41,7 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 		const source = AudioContext.prototype.createBufferSource;
 		AudioContext.prototype.createBufferSource = function() {
 			const sound = source.call(this);
-			if (document.querySelector<HTMLSelectElement>('select')?.value === 'prepared') {
+			if (document.querySelector<HTMLSelectElement>('select')?.value === 'automatic') {
 				const delay = ctx.createDelay();
 				delay.delayTime.value = 0.1;
 				sound.connect(delay).connect(mic);
@@ -51,12 +56,27 @@ test('Mac microphone check distinguishes an intact return from missing evidence'
 	if (direct) await page.locator('#compare').check();
 	else await expect(page.locator('#compare')).toBeDisabled();
 	await page.getByRole('button', { name: 'Start test' }).click();
-	await expect(page.locator('li').first()).toContainText('Normal speed observed', { timeout: 43000 });
+	await expect(page.getByRole('status')).toContainText('Preparing microphone');
+	expect(await page.evaluate(() => sessionStorage.getItem('waitMs'))).toBeNull();
+	await expect(page.locator('li').first()).toContainText('Clock settled after', { timeout: 49000 });
+	await expect(page.locator('li').first()).toContainText(/s · Normal speed observed · \d+\/\d+ matches/);
+	expect(await page.evaluate(() => Number(sessionStorage.waitMs))).toBeGreaterThanOrEqual(4190);
 	if (direct) await page.locator('#compare').uncheck();
 	await page.locator('select').selectOption('dual');
 	await page.getByRole('button', { name: 'Start test' }).click();
-	await expect(page.locator('li').last()).toContainText('Inconclusive', { timeout: 43000 });
-	await expect(page.getByRole('button', { name: 'Save results' })).toBeEnabled();
+	await expect(page.locator('li').last()).toContainText('Inconclusive · silent microphone', { timeout: 43000 });
+	const pending = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save results' }).click();
+	const download = await pending;
+	const [automatic, silent] = JSON.parse(await readFile(await download.path(), 'utf8'));
+	expect(automatic.mode).toBe('automatic');
+	expect(automatic.waitMs).toBeGreaterThanOrEqual(4200);
+	expect(automatic.acoustic).toBe('Normal speed observed');
+	expect(automatic.coverage.matches).toBeGreaterThanOrEqual(96);
+	expect(automatic.clock.length).toBeGreaterThan(100);
+	expect(automatic.levels.some((row: { rms: number }) => row.rms > 0)).toBe(true);
+	expect(silent.coverage.matches).toBe(0);
+	expect(silent.acoustic).toContain('silent microphone');
 	await page.locator('select').selectOption('settled');
 	await page.evaluate(() => sessionStorage.removeItem('waitMs'));
 	await page.getByRole('button', { name: 'Start test' }).click();

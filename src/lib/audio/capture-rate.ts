@@ -21,32 +21,25 @@ interface Peak {
  * A pitch offset or a single matching attack is never grounds to reject a take.
  * Two independent windows must match the same waveform AND agree on how fast
  * the delay is changing. A fixed latency, however large, is a normal rate.
- * Runs in a worker. Output history is bounded to one FFT buffer.
+ * Runs in a worker with a rolling history of possible speaker delays.
  */
 export class CaptureRate {
 	readonly frames: number;
 	private readonly stride: number;
 	private readonly hz: number;
-	private readonly fft: FFT;
 	private readonly history: Float32Array;
-	private readonly segment: Float32Array;
-	private readonly reference: Float64Array;
-	private readonly bins: Float64Array;
-	private readonly correlation: Float64Array;
+	private readonly wide: RateSearch;
+	private readonly local: RateSearch;
 	private time = 0;
-	private peaks: Peak[] = [];
 
 	/** Reduce every rate to at most 16 kHz, with 200 ms non-overlapping observations. */
 	constructor(rate: number) {
 		this.stride = Math.ceil(rate / 16000);
 		this.hz = rate / this.stride;
 		this.frames = Math.round(this.hz / 5) * this.stride;
-		this.fft = new FFT(2 ** Math.ceil(Math.log2(2 * this.hz)));
-		this.history = new Float32Array(this.fft.size);
-		this.segment = new Float32Array(this.fft.size);
-		this.reference = new Float64Array(2 * this.fft.size);
-		this.bins = new Float64Array(2 * this.fft.size);
-		this.correlation = new Float64Array(2 * this.fft.size);
+		this.wide = new RateSearch(this.hz, this.stride, false);
+		this.local = new RateSearch(this.hz, this.stride, true);
+		this.history = new Float32Array(this.wide.fft.size);
 	}
 
 	/** Match one block. A silent or unrelated return is inconclusive. */
@@ -62,16 +55,66 @@ export class CaptureRate {
 			power += sum * sum;
 		}
 		this.time += n / this.hz;
-		this.peaks = this.peaks.filter(p => this.time - p.time < 1.6);
 		if (!power && !this.history.some(x => x !== 0)) return { scale: null };
-		this.fft.realTransform(this.reference, this.history);
-		const [best, second] = scales.map(scale => this.match(mic, scale)).sort((a, b) => b.strength - a.strength);
-		// Peak relative to the RMS of all candidate delays. Require it to
+		const wide = this.wide.search(this.history, mic, this.time);
+		if (wide.scale) return wide;
+		const local = this.local.search(this.history, mic, this.time);
+		return local.scale || !wide.strength ? local : wide;
+	}
+}
+
+/** Keep separate evidence for the full history and the weak-return fallback.
+ * Two analyses of one render block must never confirm each other. */
+class RateSearch {
+	readonly fft: FFT;
+	private readonly segment: Float32Array;
+	private readonly reference: Float64Array;
+	private readonly spectra: Float64Array[];
+	private readonly bins: Float64Array;
+	private readonly correlation: Float64Array;
+	private peaks: Peak[] = [];
+
+	/** Reuse scratch space across observations and candidate delays. */
+	constructor(private hz: number, private stride: number, private local: boolean) {
+		this.fft = new FFT(2 ** Math.ceil(Math.log2((local ? 0.5 : 2) * hz)));
+		this.segment = new Float32Array(this.fft.size);
+		this.reference = new Float64Array(2 * this.fft.size);
+		this.spectra = scales.map(() => new Float64Array(2 * this.fft.size));
+		this.bins = new Float64Array(2 * this.fft.size);
+		this.correlation = new Float64Array(2 * this.fft.size);
+	}
+
+	/** Compare the same three rates over the full delay range in either search. */
+	search(history: Float32Array, mic: Float32Array, time: number): RateReading {
+		this.peaks = this.peaks.filter(p => time - p.time < 1.6);
+		const n = mic.length / this.stride;
+		const limit = Math.floor(1.65 * this.hz);
+		const candidates = scales.map((scale, index) => {
+			this.transformMic(mic, scale, this.spectra[index]);
+			return { scale, time, delay: 0, strength: 0 };
+		});
+		const offset = history.length - n;
+		if (this.local) {
+			// Whitening two seconds of unrelated output buries a weak 200 ms
+			// return. Overlap by the longest resampled block to avoid wrapping.
+			const width = Math.ceil(this.hz * 0.33);
+			const span = width - Math.ceil(n / scales[0]);
+			for (let high = limit; high >= 0; high -= span) {
+				const start = offset - high;
+				this.segment.fill(0);
+				this.segment.set(history.subarray(start, start + width));
+				this.compare(this.segment, candidates, high, 0, Math.min(span, high + 1));
+			}
+		} else {
+			this.compare(history, candidates, offset, offset - limit, offset + 1);
+		}
+		const [best, second] = candidates.sort((a, b) => b.strength - a.strength);
+		// Peak relative to the local RMS of the correlation. Require it to
 		// stand out both above the background and above the next best rate.
 		if (best.strength < 11 || best.strength < second.strength * 1.08) return { scale: null };
-		const consistent = this.peaks.some(p => {
+		const consistent = this.peaks.filter(p => {
 			// For a duration ratio s, one second of mic spans 1/s seconds of output.
-			const drift = (this.time - p.time) * (1 - 1 / best.scale);
+			const drift = (time - p.time) * (1 - 1 / best.scale);
 			const movement = best.delay - p.delay;
 			return p.scale === best.scale &&
 				(best.scale === 1 || Math.abs(movement) >= 0.018) &&
@@ -79,15 +122,16 @@ export class CaptureRate {
 		});
 		this.peaks.push(best);
 		return {
-			scale: consistent ? best.scale : null,
+			// More independent searches mean more chances for a stray match.
+			scale: consistent.length >= (this.local ? 2 : 1) ? best.scale : null,
 			delayMs: Math.round(1000 * best.delay),
 			strength: Math.round(best.strength * 10) / 10
 		};
 	}
 
-	/** Undo a candidate rate and find the direct path by phase correlation. */
-	private match(mic: Float32Array, scale: Scale): Peak {
-		const { stride, fft, segment, bins, reference, correlation, hz } = this;
+	/** Undo each candidate rate once for all reference windows. */
+	private transformMic(mic: Float32Array, scale: Scale, spectrum: Float64Array): void {
+		const { stride, fft, segment } = this;
 		const length = Math.floor((mic.length - 2) / (scale * stride));
 		segment.fill(0);
 		for (let i = 0; i < length; i++) {
@@ -101,12 +145,25 @@ export class CaptureRate {
 			// match a completely unrelated transient in the reference.
 			segment[i] = sum / stride * Math.min(1, i / 180, (length - 1 - i) / 180);
 		}
-		fft.realTransform(bins, segment);
+		fft.realTransform(spectrum, segment);
+	}
+
+	/** Compare all rates against one reference FFT. Only [first, last) contains valid delays. */
+	private compare(samples: Float32Array, candidates: Peak[], offset: number, first: number, last: number) {
+		this.fft.realTransform(this.reference, samples);
+		for (let i = 0; i < candidates.length; i++) {
+			this.match(this.spectra[i], candidates[i], offset, first, last);
+		}
+	}
+
+	/** Keep the strongest normalized peak across all possible delays. */
+	private match(spectrum: Float64Array, candidate: Peak, offset: number, first: number, last: number): void {
+		const { fft, bins, reference, correlation, hz } = this;
 		// Whiten to keep the sax fundamental and the bass from owning the match.
 		for (let j = 0; j <= fft.size; j += 2) {
 			const frequency = j * hz / (2 * fft.size);
-			const re = reference[j] * bins[j] + reference[j + 1] * bins[j + 1];
-			const im = reference[j + 1] * bins[j] - reference[j] * bins[j + 1];
+			const re = reference[j] * spectrum[j] + reference[j + 1] * spectrum[j + 1];
+			const im = reference[j + 1] * spectrum[j] - reference[j] * spectrum[j + 1];
 			const norm = frequency < 900 || frequency > hz * 0.43
 				? Infinity : Math.max(1e-6, Math.sqrt(re * re + im * im));
 			bins[j] = re / norm;
@@ -114,14 +171,19 @@ export class CaptureRate {
 		}
 		fft.completeSpectrum(bins);
 		fft.inverseTransform(correlation, bins);
-		const start = fft.size - this.frames / stride;
-		const limit = Math.floor(1.65 * hz);
 		let sum = 0, peak = 0, lag = 0;
-		for (let i = 0; i <= limit; i++) {
-			const value = Math.abs(correlation[(start - i) * 2]);
+		// A local slice may have only a few valid delays at the boundary.
+		// Use its whole correlation for a stable background estimate.
+		const end = this.local ? fft.size : last;
+		for (let i = first; i < end; i++) {
+			const value = Math.abs(correlation[i * 2]);
 			sum += value * value;
-			if (value > peak) { peak = value; lag = i; }
+			if (i < last && value > peak) { peak = value; lag = offset - i; }
 		}
-		return { scale, time: this.time, delay: lag / hz, strength: sum ? peak / Math.sqrt(sum / limit) : 0 };
+		const strength = sum ? peak / Math.sqrt(sum / (end - first)) : 0;
+		if (strength > candidate.strength) {
+			candidate.strength = strength;
+			candidate.delay = lag / hz;
+		}
 	}
 }

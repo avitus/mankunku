@@ -63,6 +63,8 @@ The screen is intentionally almost empty:
 
 The small light in the Ear Training console or below End Session in Lick Practice shows whether backing cancellation is active. Green means scoring uses the microphone with verified speaker bleed removed. A dim light means scoring uses the original microphone. During speaker checks, the app sends numeric measurements and the check outcome to the private application log. The optional Listen audio capture in Diagnostics stays on your device until you download and share it.
 
+In Safari on a Mac, **Preparing microphone…** can take a few seconds in Ear Training and Lick Practice. Keep the tab active. The count-in waits for the audio clock to settle. If it times out, retry when the microphone and speakers are ready.
+
 If you see **Microphone speed changed**, the app detected a change in recording speed against its own playback. The interrupted take earns no score and does not count as a miss. Choose **Start practice** in Ear Training or **Resume** in Lick Practice to try again. You can leave your instrument tuning alone.
 
 The **Mic** meter in Ear Training, Daily Practice, Deep Practice and Settings shows input level. Teal bars follow your playing. A red bar at the end marks a peak close to the microphone’s limit. If the small red lamp beside the meter stays on, lower your input level or step back. You can check again in **Settings → Rhythm & band → Microphone level**.

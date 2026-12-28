@@ -114,7 +114,9 @@ The score is a tool for tracking your accuracy on the *content* of the phrase. O
 
 ## Microphone speed
 
-Ear Training and Lick Practice compare the raw microphone with the sound sent to the speakers. A change in recording speed shifts both pitch and timing. When two separate pieces of audio match at the same changed speed and the delay moves as predicted, practice pauses before the grade is saved. Retry the interrupted lick with **Start practice** or **Resume**. Earlier completed attempts keep their scores.
+Ear Training and Lick Practice wait for Safari’s audio clock to stabilize each time they open a microphone on macOS. This happens before connecting the microphone to Web Audio and starting playback.
+
+During practice, the app compares the raw microphone with the sound sent to the speakers. A change in recording speed shifts both pitch and timing. Two separate matches at the same changed speed with the predicted change in delay pause practice before the grade is saved. A second search for weak returns uses shorter sections of playback and requires three matches. Retry the interrupted lick with **Start practice** or **Resume**. Earlier completed attempts keep their scores.
 
 A steady delay and playing sharp or flat do not trigger this check. With headphones, quiet speakers or echo cancellation, the microphone may pick up too little reference audio to measure speed. Scoring then continues as usual. A very brief change or one near the end of an answer can also escape detection.
 

@@ -1,6 +1,7 @@
 import { microphoneConstraints } from '../../src/lib/audio/microphone-constraints';
 import { monitorCaptureRate, prepareRateMonitor, type Observation } from '../../src/lib/audio/capture-rate-monitor';
 import { CaptureRate } from '../../src/lib/audio/capture-rate';
+import { MicStartupError, stabilizeMicrophone } from '../../src/lib/audio/mic-stabilization';
 
 const run = document.querySelector<HTMLButtonElement>('#run')!;
 const stop = document.querySelector<HTMLButtonElement>('#stop')!;
@@ -54,7 +55,30 @@ function verdict(readings: Observation[]) {
 	}
 	const covered = matched.length >= seconds * 3 && matched[0].end < 1.5 &&
 		matched.at(-1)!.end > seconds - 1 && matched.every((r, i) => !i || r.end - matched[i - 1].end < 1);
-	return covered ? 'Normal speed observed' : 'Inconclusive';
+	if (covered) return 'Normal speed observed';
+	if (!readings.length) return 'Inconclusive · no observations';
+	if (!matched.length) return 'Inconclusive · no consistent return';
+	return 'Inconclusive · gaps in the return';
+}
+
+/** Report the timing of useful evidence, including missed startup and late dropouts. */
+function coverage(rows: Observation[]) {
+	const matches = rows.filter(r => r.scale !== null);
+	const edges = [0, ...matches.map(r => r.end), seconds];
+	return {
+		matches: matches.length, blocks: rows.length,
+		first: matches[0]?.end, last: matches.at(-1)?.end,
+		longestGap: Math.max(...edges.slice(1).map((end, i) => end - edges[i]))
+	};
+}
+
+/** Retain only summary data. Even a startup timeout needs an exportable clock trace. */
+function saveRun(result: object, label: string) {
+	results.push(result);
+	const item = document.createElement('li');
+	item.textContent = mode.selectedOptions[0].text[0] + ' · ' + label;
+	document.querySelector('ol')!.append(item);
+	save.disabled = false;
 }
 
 /** Compare two independent captures. Pad for recorder startup skew. */
@@ -77,6 +101,7 @@ async function measure() {
 	const life = new AbortController();
 	const { signal } = life;
 	const readings: Observation[] = [];
+	const levels: { end: number; rms: number }[] = [];
 	const started = new Date().toISOString();
 	const marks: { event: string; wall: number; audio: number }[] = [];
 	const wall = performance.now();
@@ -100,7 +125,7 @@ async function measure() {
 		await ctx.resume();
 		await prepareRateMonitor(ctx, signal);
 		const list: string[] = await (await fetch('/samples.json', { signal })).json();
-		/** Use the same local decoding workload for all three startup orders. */
+		/** Use the same local decoding workload for all startup orders. */
 		const load = async () => {
 			mark('decode start');
 			await Promise.all(list.map(async url => {
@@ -113,7 +138,8 @@ async function measure() {
 		fillNoise(ref.getChannelData(0));
 		const output = ctx.createGain();
 		output.connect(ctx.destination);
-		const preload = mode.value === 'prepared' || mode.value === 'settled';
+		const automatic = mode.value === 'automatic';
+		const preload = automatic || mode.value === 'prepared' || mode.value === 'settled';
 		if (preload) await load();
 		signal.throwIfAborted();
 		mark('request mic');
@@ -133,9 +159,18 @@ async function measure() {
 		const track = stream.getAudioTracks()[0];
 		const { sampleRate, echoCancellation, noiseSuppression, autoGainControl } = track.getSettings();
 		if (mode.value === 'settled') await waitForRoute(signal);
+		const waitMs = automatic ? await stabilizeMicrophone(ctx, track, signal, () => {
+			status.textContent = 'Preparing microphone…';
+			detail.textContent = 'Checking the Safari audio clock before connecting the input.';
+		}) : 0;
+		signal.throwIfAborted();
 		if (track.readyState !== 'live') throw new Error('Microphone disconnected before the test began.');
 		const startupLagMs = Math.round(performance.now() - micWall - 1000 * (ctx.currentTime - micAudio));
+		const startup = !automatic ? '' : waitMs ? 'Clock settled after ' + (waitMs / 1000).toFixed(1) + ' s' :
+			'Automatic wait skipped · use Safari on a Mac';
 		mark('attach input');
+		const clockStart = performance.now();
+		const audioStart = ctx.currentTime;
 		const source = ctx.createMediaStreamSource(stream);
 		const analyser = ctx.createAnalyser();
 		source.connect(analyser);
@@ -145,10 +180,14 @@ async function measure() {
 		monitorCaptureRate(ctx, input, output, row => {
 			const end = row.end - start;
 			if (end > 0 && end <= seconds + 0.2) readings.push({ ...row, end });
-		}, signal, webAudio && ((samples, end) => {
+		}, signal, (samples, end) => {
+			let energy = 0;
+			for (const sample of samples) energy += sample * sample;
+			levels.push({ end: end - start, rms: Math.sqrt(energy / samples.length) });
+			if (!webAudio) return;
 			const index = Math.round((end - start) * ctx.sampleRate) - samples.length;
 			if (index >= 0 && index + samples.length <= webAudio.length) webAudio.set(samples, index);
-		}));
+		});
 		const chunks: Blob[] = [];
 		let stopped: Promise<void> | undefined;
 		if (webAudio && canRecord) {
@@ -168,12 +207,11 @@ async function measure() {
 		sound.start(start);
 		mark('reference scheduled');
 		status.textContent = 'Listening for the reference…';
-		const clockStart = performance.now();
 		let maxLagMs = 0;
 		timer = window.setInterval(() => {
 			const elapsed = ctx.currentTime - start;
 			progress.value = Math.max(0, elapsed);
-			maxLagMs = Math.max(maxLagMs, Math.round(performance.now() - clockStart - (elapsed + 0.1) * 1000));
+			maxLagMs = Math.max(maxLagMs, Math.round(performance.now() - clockStart - (ctx.currentTime - audioStart) * 1000));
 			detail.textContent = Math.floor(progress.value) + ' / 32 s · ' + readings.filter(r => r.scale).length +
 				' matches · peak audio clock lag ' + maxLagMs + ' ms';
 		}, 200);
@@ -201,20 +239,27 @@ async function measure() {
 			} catch { direct = relative = []; }
 		}
 		signal.throwIfAborted();
-		const summary = verdict(readings) + (direct && relative ?
+		const stats = coverage(readings);
+		const acoustic = readings.length && levels.length && levels.every(r => !r.rms)
+			? 'Inconclusive · silent microphone' : verdict(readings);
+		const summary = (startup ? startup + ' · ' : '') + acoustic +
+			' · ' + stats.matches + '/' + stats.blocks + ' matches' + (direct && relative ?
 			' · Direct track — ' + verdict(direct) + ' · Web Audio relative to track — ' + verdict(relative) :
 			webAudio ? ' · Direct track unavailable' : '');
-		results.push({ started, mode: mode.value, browser: navigator.userAgent, contextRate: ctx.sampleRate, clock, startupLagMs,
-			mic: { sampleRate, echoCancellation, noiseSuppression, autoGainControl }, summary, marks, maxLagMs, readings, direct, relative });
+		const timing = 'Clock lag before connection ' + startupLagMs + ' ms, after connection ' + maxLagMs + ' ms';
+		saveRun({ started, mode: mode.value, browser: navigator.userAgent, contextRate: ctx.sampleRate, clock, startupLagMs,
+			mic: { sampleRate, echoCancellation, noiseSuppression, autoGainControl }, summary, marks, maxLagMs, readings, direct, relative,
+			startup, waitMs: automatic ? waitMs : undefined, acoustic, coverage: stats, levels }, summary + ' · ' + timing);
 		status.textContent = summary;
-		const item = document.createElement('li');
-		item.textContent = mode.selectedOptions[0].text[0] + ' · ' + summary +
-			' · Clock lag before connection ' + startupLagMs + ' ms, during playback ' + maxLagMs + ' ms';
-		document.querySelector('ol')!.append(item);
-		save.disabled = false;
+		detail.textContent = timing + ' · Longest gap ' + stats.longestGap.toFixed(1) + ' s';
 	} catch (error) {
 		status.textContent = signal.aborted ? 'Stopped' : 'Test incomplete';
 		detail.textContent = signal.aborted ? 'No result saved.' : String(error);
+		if (!signal.aborted && error instanceof MicStartupError) {
+			mark('startup failed');
+			saveRun({ started, mode: mode.value, browser: navigator.userAgent, contextRate: ctx.sampleRate,
+				clock, marks, startup: 'failed', summary: error.message }, error.message);
+		}
 	} finally {
 		cancel();
 		clearInterval(timer);
@@ -250,11 +295,29 @@ function selfTest() {
 		pos += i < rate * 2 ? 1 / 0.95 : 1;
 	}
 	const rows = compareSignals(input, source, rate);
-	return rows.some(r => r.end <= 2 && r.scale === 0.95) && rows.at(-1)?.scale === 1;
+	if (!rows.some(r => r.end <= 2 && r.scale === 0.95) || rows.at(-1)?.scale !== 1) return false;
+
+	// The first few matches can pass even if the return vanishes as the
+	// playback history fills. Check the second half with steady room noise.
+	const detector = new CaptureRate(rate);
+	const delay = Math.round(rate * 0.089);
+	let seed = 1957;
+	for (let i = 0; i < input.length; i++) {
+		seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+		input[i] = (seed * 2e-11 * 2.4 + (source[i - delay] ?? 0)) * 0.03;
+	}
+	let matches = 0;
+	const n = detector.frames;
+	for (let i = 0; i + n <= source.length; i += n) {
+		const reading = detector.push(source.subarray(i, i + n), input.subarray(i, i + n));
+		if (reading.scale && reading.scale !== 1) return false;
+		if (i >= 2 * rate && reading.scale === 1) matches++;
+	}
+	return matches >= 8;
 }
 
 const verified = selfTest();
 document.querySelector('#control')!.textContent = verified
-	? 'Synthetic check passed. The detector caught a fast input returning to normal.'
+	? 'Synthetic check passed. The detector caught a fast input returning to normal and tracked a weak speaker signal.'
 	: 'Synthetic check failed. Results on this browser are unreliable.';
 run.disabled = !verified;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
+	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import { getGradeCaption } from '$lib/scoring/grades';
@@ -143,6 +144,7 @@
 	let playGeneration = 0;
 	let preparingMic: Promise<boolean> | null = null;
 	let micSetupAbort: AbortController | undefined;
+	let micStartup = $state('');
 	const currentRun = (generation: number): boolean => !destroyed && generation === playGeneration;
 
 	/**
@@ -381,12 +383,15 @@
 	async function prepareMicrophone(generation: number, signal: AbortSignal): Promise<boolean> {
 		if (!captureModule) return false;
 		try {
-			const capture = await captureModule.openMicrophone(signal, true);
+			const capture = await captureModule.openMicrophone(signal, true, () => {
+				if (currentRun(generation)) micStartup = 'Preparing microphone…';
+			});
 			if (!currentRun(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
 			}
 			micCapture = capture;
+			micStartup = '';
 			await captureModule.preparePracticeRoom(capture, settings.backingTrackEnabled);
 			if (!currentRun(generation) || !micCapture) return false;
 			await prepareScoringCapture(micCapture.context, signal).catch(error => {
@@ -425,6 +430,12 @@
 			return true;
 		} catch (err) {
 			if (!currentRun(generation)) return false;
+			if (err instanceof MicStartupError) {
+				micStartup = err.message;
+				session.engineState = 'error';
+				return false;
+			}
+			micStartup = '';
 			// A refusal (or no input device) is the player's call, not a fault:
 			// the page falls back to listen-only and says so.
 			const refused = err instanceof DOMException && ['NotAllowedError', 'NotFoundError', 'SecurityError'].includes(err.name);
@@ -543,6 +554,7 @@
 		if (!playback || !session.phrase) return;
 		const generation = ++playGeneration;
 		starting = true;
+		micStartup = '';
 		// A paused player may have retuned. Start fresh, and fence any replay
 		// still completing from the previous run before it can supply evidence.
 		++latestRescoreId;
@@ -574,7 +586,7 @@
 
 			// The switch to full duplex must still precede Transport.start().
 			await ensureMicCapture(generation);
-			if (!currentRun(generation)) return;
+			if (!currentRun(generation) || micStartup) return;
 			setMasterVolume(settings.masterVolume);
 
 			if (!retryRate) startLickOrder();
@@ -631,6 +643,7 @@
 		const generation = ++playGeneration;
 		micSetupAbort?.abort();
 		starting = false;
+		micStartup = '';
 		session.isLoadingInstrument = false;
 		if (micCapture) {
 			micCapture.onRateFault = undefined;
@@ -1113,7 +1126,7 @@
 	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
 	quote={bottomQuote}
-	message={audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate ? 'Microphone speed changed. No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : ''}
+	message={micStartup || (audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate ? 'Microphone speed changed. No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : '')}
 	{levelSignal}
 	{tuningAlert}
 >

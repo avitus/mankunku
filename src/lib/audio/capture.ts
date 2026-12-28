@@ -11,6 +11,7 @@ import { recordSpeakerCheck } from '$lib/diagnostics/speaker-checks';
 import { getMasterGain, getNativeAudioContext, initAudio } from './audio-context';
 import { monitorCaptureRate, prepareRateMonitor } from './capture-rate-monitor';
 import { microphoneConstraints } from './microphone-constraints';
+import { stabilizeMicrophone } from './mic-stabilization';
 import { beginPracticeRoom, rawMicrophoneInput, releaseRoomGraph, roomCorrectionEnabled, setRoomActive } from './room-scoring-state.svelte';
 
 export interface MicCapture {
@@ -45,7 +46,7 @@ export async function checkMicPermission(): Promise<MicPermissionState> {
 }
 
 /** Open an independent microphone graph, owned by its caller. */
-export async function openMicrophone(signal?: AbortSignal, checkRate = false): Promise<MicCapture> {
+export async function openMicrophone(signal?: AbortSignal, checkRate = false, onWaiting?: () => void): Promise<MicCapture> {
 	const audioCtx = await initAudio();
 	signal?.throwIfAborted();
 	let native: AudioContext | undefined;
@@ -63,6 +64,9 @@ export async function openMicrophone(signal?: AbortSignal, checkRate = false): P
 	const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
 
 	try {
+		// The rate monitor is optional. Route stabilization must still run
+		// if this browser failed to load its worklet.
+		if (checkRate) await stabilizeMicrophone(native ?? audioCtx, stream.getAudioTracks()[0], signal, onWaiting);
 		signal?.throwIfAborted();
 		const source = audioCtx.createMediaStreamSource(stream);
 		const analyser = audioCtx.createAnalyser();

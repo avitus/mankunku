@@ -102,3 +102,37 @@ test('a speed change during Daily startup pauses for a retry without advancing',
 	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
 	await expect(page.getByText(/Microphone speed changed/)).toHaveCount(0);
 });
+
+test('Safari startup can be cancelled before attachment and retried after disconnect', async ({ page }) => {
+	requireRealtimeAudio(page);
+	await seedOnboardedAnonymous(page);
+	await installAudioMock(page, { trackMicrophoneStreams: true });
+	await stubCdnInstrumentSamples(page);
+	await page.addInitScript(() => {
+		Object.defineProperties(navigator, {
+			platform: { value: 'MacIntel' }, maxTouchPoints: { value: 0 },
+			userAgent: { value: 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15' }
+		});
+		const attach = AudioContext.prototype.createMediaStreamSource;
+		AudioContext.prototype.createMediaStreamSource = function(stream) {
+			sessionStorage.attached = 'yes';
+			return attach.call(this, stream);
+		};
+	});
+	await page.goto('/ear-training', { waitUntil: 'networkidle' });
+	const start = page.getByRole('button', { name: 'Start practice' });
+	const waiting = page.getByText('Preparing microphone…');
+	await start.click();
+	await expect(waiting).toBeVisible({ timeout: 20000 });
+	await page.getByRole('button', { name: 'Pause practice' }).click();
+	await expect(start).toBeVisible();
+	expect(await page.evaluate(() => (window as unknown as { __mockMicTracks: MediaStreamTrack[] }).__mockMicTracks[0].readyState)).toBe('ended');
+	await start.click();
+	await expect(waiting).toBeVisible();
+	await page.evaluate(() => (window as unknown as { __mockMicTracks: MediaStreamTrack[] }).__mockMicTracks.at(-1)!.stop());
+	await expect(page.getByText(/Microphone timing didn’t settle/)).toBeVisible();
+	expect(await page.evaluate(() => sessionStorage.getItem('attached'))).toBeNull();
+	await start.click();
+	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('attached')), { timeout: 12000 }).toBe('yes');
+	await page.getByRole('button', { name: 'Pause practice' }).click();
+});

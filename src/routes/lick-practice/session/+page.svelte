@@ -5,6 +5,7 @@
 	import { abcjsLoader } from '$lib/notation/abcjs-loader';
 	import { onMount, onDestroy } from 'svelte';
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
+	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { goto } from '$app/navigation';
 	import SpeakerLed from '$lib/components/practice/SpeakerLed.svelte';
 	import MicMeter from '$lib/components/practice/MicMeter.svelte';
@@ -171,6 +172,9 @@
 	let remainingCycle: LickCycle | null = null;
 	// Setup errors replace the stack until a paused player retries.
 	let micError = $state(false);
+	let micSetupAbort: AbortController | undefined;
+	let micWaiting = $state(false);
+	let micStartupError = $state('');
 	let retryRate = $state(false);
 	// The audio modules failed to import at mount; same banner slot, the
 	// session never starts.
@@ -504,12 +508,16 @@
 		if (!captureModule) return false;
 		if (micCapture) return true;
 		try {
-			const capture = await captureModule.openMicrophone(undefined, true);
+			micSetupAbort = new AbortController();
+			const capture = await captureModule.openMicrophone(micSetupAbort.signal, true, () => {
+				if (setupIsCurrent(generation)) micWaiting = true;
+			});
 			if (!setupIsCurrent(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
 			}
 			micCapture = capture;
+			micWaiting = false;
 			await captureModule.preparePracticeRoom(capture, settings.backingTrackEnabled);
 			if (!setupIsCurrent(generation)) return false;
 			await prepareScoringCapture(micCapture.context).catch(error => {
@@ -547,7 +555,8 @@
 				}
 			}
 			return true;
-		} catch {
+		} catch (error) {
+			if (setupIsCurrent(generation) && error instanceof MicStartupError) micStartupError = error.message;
 			return false;
 		}
 	}
@@ -614,6 +623,7 @@
 
 		isLoading = true;
 		micError = false;
+		micStartupError = '';
 		loadError = false;
 		retryRate = false;
 
@@ -1767,6 +1777,9 @@
 	/** Cancel audio setup, playback and the unfinished take without scoring it. */
 	function releaseAudio(): void {
 		setupGeneration++;
+		micSetupAbort?.abort();
+		micSetupAbort = undefined;
+		micWaiting = false;
 		isLoading = false;
 		// Kill any in-flight score flash so a stale chip can't outlive the
 		// session into the report screen or a restart.
@@ -2294,7 +2307,9 @@
 			statusLabel={rampStatusLabel}
 		>
 			{#snippet aside()}
-				{#if paused}
+				{#if micWaiting}
+					<span class="text-sm font-medium" role="status">Preparing microphone…</span>
+				{:else if paused}
 					<span class="text-sm font-medium" role="status">{isLoading ? 'Resuming…' : 'Paused'}</span>
 				{:else}
 					<MicMeter />
@@ -2315,7 +2330,12 @@
 		{#if retryRate}
 			<p role="status">Microphone speed changed. No score saved for this take. Resume to retry.</p>
 		{/if}
-		{#if micError}
+		{#if micStartupError}
+			<p role="alert">{micStartupError}</p>
+			{#if !paused}
+				<button class="pause-control text-sm font-semibold" onclick={initializeSession}>Retry microphone</button>
+			{/if}
+		{:else if micError}
 			<div
 				class="rounded-lg bg-[var(--color-error)]/15 p-3 text-sm text-[var(--color-error-text)]"
 				role="alert"

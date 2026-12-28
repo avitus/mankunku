@@ -14,6 +14,7 @@
 <section>
 <label for="mode">Startup order</label>
 <select id="mode">
+<option value="automatic">E · Automatic startup as in practice (Mac Safari)</option>
 <option value="prepared">A · Load instruments first, one input</option>
 <option value="early">B · Open mic first, one input</option>
 <option value="dual">C · Open mic first, two inputs</option>
@@ -28,7 +29,8 @@
 <details><summary>Headphones or very little speaker sound</summary><p>Check the direct track option. Rustle paper near the mic continuously throughout the run. Look for the reading comparing Web Audio to the direct track. Two paths that agree could still share a fault. Use speakers to verify absolute speed.</p></details>
 <h2>Runs on this page</h2>
 <ol></ol>
-<p>Compare A with D using the same speakers and microphone. D keeps the mic open for six seconds before attaching it to Web Audio. The first six seconds are silent. Each run opens a fresh audio context. Clock lag and measured pitch changes are separate results.</p>
+<p>Start with E. Keep this tab active while Safari prepares the microphone. Look for a settled clock, little lag after connection and normal speed throughout the hiss. Save the results even if a check fails.</p>
+<p>For comparison, A connects immediately and D waits six seconds. Use the same speakers, volume and microphone each time.</p>
 <p id="control">Checking the detector…</p>
 </main>
 <script type="module" src="./main.ts"></script>
