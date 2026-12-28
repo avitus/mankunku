@@ -379,6 +379,16 @@ Master affects what you hear, including saved takes, but does not turn down the 
 
 The band now uses one reference level everywhere. Ear Training, Lick Practice and the lab may sound louder than before at the same stored setting; adjust Master for comfort. Instrument timbres and musical dynamics still differ, so equal dB settings do not make every source sound equally loud. See [Audio routing and reference levels](./architecture/audio-pipeline.md#audio-routing-and-reference-levels) for the signal paths.
 
+## Comparing soprano mouthpieces
+
+Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Label A, B and C with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Start with written G4 on B♭ soprano. The note name is written pitch and the frequency in Hz is concert pitch.
+
+Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
+
+The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
+
+Use **Play** to compare the steady parts at matched levels. Small differences can come from the player. Repeat with a lower and a higher note to see whether the order holds. Choose **Save CSV** before switching notes to keep that comparison’s measurements. Takes stay in this tab and clear when you leave the page.
+
 ## Scales
 
 The **Scales** page (from the dashboard's link row, or `/scales`) is a reading reference, not a practice room: twenty core scales grouped by family — major modes, pentatonic, blues, bebop, melodic minor, harmonic minor, symmetric — each with its degree formula (*1 2 b3 4 5 6 b7* for Dorian). There are no keys on it; the formula is the same in all twelve. The full catalog of 33, with the chords each one works over, is in [Scales & Lick Categories](./reference/scale-and-lick-catalog.md).
