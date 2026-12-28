@@ -1,6 +1,6 @@
 # How Scoring Works
 
-Pitch counts for 60% of your score and rhythm for 40%. On Side A, a score of 70% or higher advances you to the next phrase.
+When you play back a phrase, pitch counts for 60% of your score and rhythm for 40%. Trick drills score how closely you follow the pattern (70%) and your rhythm (30%). On Side A, a score of 70% or higher advances you to the next phrase.
 
 ## The headline numbers
 
@@ -8,10 +8,11 @@ Pitch counts for 60% of your score and rhythm for 40%. On Side A, a score of 70%
 |---|---|
 | **Pitch accuracy** | How many of the right notes you played, with a small bonus for being in tune. |
 | **Rhythm accuracy** | How close to the written rhythm your notes landed. |
-| **Overall** | `pitch × 0.60 + rhythm × 0.40`. |
+| **Overall for a phrase** | `pitch × 0.60 + rhythm × 0.40` |
+| **Overall for a trick** | `pattern conformance × 0.70 + rhythm × 0.30` |
 | **Grade** | A label assigned from the overall percentage. |
 
-Pitch is weighted more heavily than rhythm — 60/40 — because in practice it's harder to hit the right note than the right beat. Most beginners can rush a beat and still play the right pitch; getting the wrong pitch (especially on a fast line over changing harmony) is the larger ear-training challenge. The 60/40 split is also what most reasonable jazz teachers would say if you asked them to grade a transcription.
+For example, 90% pitch accuracy and 80% rhythm accuracy give you 86% on a phrase. With 90% pattern conformance and the same rhythm score, you earn 87% on a trick.
 
 ## The grades
 

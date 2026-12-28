@@ -122,7 +122,9 @@ None of this happens in Lick Practice, because a two-bar vamp has no form to mar
 
 Score colors use the same accuracy scale as Lick Practice: gold at 95% and above, silver at 85–94%, bronze at 70–84%, teal at 55–69%, and deep teal below 55%. Colors follow the original score before the displayed percentage is rounded. Unscored spots stay neutral, and a brass border marks your selection independently of its score.
 
-Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. Use **Practice this spot** to add individual spots. The retry button appears when you select a spot and keeps the full tune backing. **Play for points** also shows your total and best streak. **Practice again** returns to setup; **Back to tune** takes you out.
+Select a spot to compare its results across choruses. **Needs work** focuses on spots whose latest completed attempt was unsuccessful or missed. **Play for points** also shows your total and best streak.
+
+To retry a spot with a matching lick, select it and choose **Practice this spot**. The footer then shows **Practice 1 selected spot**. Add more spots the same way or press the footer button to practise your selection with the full backing. **Practice again** returns to setup. **Back to tune** takes you out.
 
 Freestyle has no insertion points to report, so its take instead lists every lick the app recognised, with the bar it landed in and how close the match was.
 

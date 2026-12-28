@@ -48,6 +48,12 @@ test('a microphone take reaches the chorus comparison and keyboard practice queu
 	await expect(report.getByRole('button', { name: 'Whole tune' })).toBeInViewport();
 	await page.screenshot({ path: info.outputPath('scored-mobile.png'), fullPage: true });
 	await spots.first().press('Enter');
-	await report.getByRole('button', { name: /Practice this spot/ }).press('Enter');
-	await expect(report.getByRole('button', { name: 'Practice 1 selected spot' })).toBeVisible();
+	const add = report.getByRole('button', { name: /Practice this spot/ });
+	const retry = report.locator('.tr-footer').getByRole('button', { name: 'Practice 1 selected spot', exact: true });
+	await expect(add).toBeVisible();
+	await expect(report.locator('.tr-footer button')).toHaveCount(0);
+	await add.press('Enter');
+	await expect(retry).toBeVisible();
+	await report.getByRole('button', { name: /Added to practice/ }).press('Enter');
+	await expect(report.locator('.tr-footer button')).toHaveCount(0);
 });

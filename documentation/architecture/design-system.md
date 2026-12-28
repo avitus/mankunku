@@ -218,8 +218,9 @@ Group two bars per system below 550 px of report width and four otherwise.
 Only completed openings contribute to the denominator. Show No take when
 none completed, distinguish unavailable suggestions from an unplayed spot,
 and disable Needs work when there are no eligible spots. Needs work only
-filters the report. Show a retry button in the footer once the player has
-selected at least one spot.
+filters the report. Selecting a spot opens its comparison. Show the footer
+retry button only while the player has at least one spot in the practice
+queue. **Practice this spot** adds it and **Added to practice** removes it.
 
 Each scored insertion uses `accuracyTierInfo()` on the original 0–1 result,
 before rounding its displayed percentage. Gold, silver and bronze reuse
