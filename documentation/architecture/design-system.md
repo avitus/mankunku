@@ -461,7 +461,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `460936884772802560` |
 | Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
-| Landing · Studio Desk | `460241787924140032` | `460242697312145408` |
+| Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
 Studio Standard 1.12 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
@@ -565,8 +565,16 @@ The MagicPath Design System reference `460231915702722560`, revision
 empty, midpoint and full-year specimens. Home revision `488151521301762048`
 applies this pattern; its displayed data is illustrative.
 
-The landing page explains Ear Training and Vocabulary (Licks and Tricks); its
-interactive previews are explicitly illustrative. Lick Practice keeps one duration
+Signed-out Home shows a single practice preview with **Ear Training** and
+**Licks and Tricks** tabs. Both use the same three bars of Fats Navarro’s
+*Wail* in D♭ major. The static engraving in `src/lib/components/home/wail.svg`
+comes from the owner’s transcription in `tests/fixtures/recorder-baseline/takes.json`,
+checked against the production entry and engraved with `phraseToAbc` and abcjs
+in concert pitch, including the final half rest. The page needs no database or
+audio access to show it. The tune example explains automatic lick suggestions
+only. The full mode selector belongs on the tune practice screen.
+
+Lick Practice keeps one duration
 dial and a read-only summary that distinguishes the time budget from the planned
 session length. Deep Practice and Tricks retain their original configuration logic.
 
