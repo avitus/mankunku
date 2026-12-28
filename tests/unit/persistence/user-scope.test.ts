@@ -261,7 +261,7 @@ describe('initCrossTabSync', () => {
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
 
-		const teardown = us.initCrossTabSync(vi.fn());
+		const teardown = us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
 		const scope = us.scopeLifetime();
 		reloadMock.mockImplementationOnce((): void => { expect(scope.aborted).toBe(true); });
 
@@ -283,7 +283,7 @@ describe('initCrossTabSync', () => {
 		const windowListeners = new Map<string, Listener>();
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync(vi.fn());
+		us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
 
 		const onStorage = windowListeners.get('storage')!;
 		onStorage({ key: 'mankunku:u:user-A:progress', newValue: '{}' }); // ordinary data write
@@ -295,12 +295,13 @@ describe('initCrossTabSync', () => {
 		expect(reloadMock).toHaveBeenCalledTimes(1);
 	});
 
-	it.each(['conflicting', 'missing', 'malformed', 'unreadable'])('rechecks a %s pointer before retiring practice', async (state: string): Promise<void> => {
+	it.each(['matching', 'conflicting', 'missing', 'malformed', 'unreadable'])('rechecks a %s pointer before retiring practice', async (state: string): Promise<void> => {
 		const channel = makeFakeChannel();
 		const { ns, us } = await freshModules(channel, new Map());
 		ns.setActiveUid('user-A');
 		const scope = us.scopeLifetime();
 		const key = 'mankunku:__active';
+		if (state === 'matching') local.setItem(key, JSON.stringify('user-B'));
 		if (state === 'missing') local.removeItem(key);
 		if (state === 'malformed') local.setItem(key, '{');
 		if (state === 'unreadable') vi.spyOn(local, 'getItem').mockImplementation(() => { throw new Error('Unavailable'); });
@@ -327,32 +328,23 @@ describe('initCrossTabSync', () => {
 		const { ns, us } = await freshModules(channel, windowListeners);
 		ns.setActiveUid('user-A');
 		session.setItem('mankunku:reload-target', 'user-B');
-		const teardown = us.initCrossTabSync(vi.fn());
+		const verify = vi.fn();
+		const teardown = us.initCrossTabSync(verify);
 		const scope = us.scopeLifetime();
 		const generation = us.getScopeGeneration();
-		const broadcast = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
-		const storage = (): void => windowListeners.get('storage')!({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
-		// A → B → A completed while this tab was suspended. Neither
-		// notification for B may retire the current A session.
-		local.setItem('mankunku:__active', JSON.stringify('user-A'));
-		broadcast();
-		storage();
+		local.setItem('mankunku:__active', JSON.stringify('user-B'));
+		if (source === 'broadcast') channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
+		else windowListeners.get('storage')!({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
+		expect(verify).toHaveBeenCalledOnce();
+		expect(scope.aborted).toBe(false);
+		us.reconcileActiveUser(null, true);
 		expect(scope.aborted).toBe(false);
 		expect(us.getScopeGeneration()).toBe(generation);
-		local.setItem('mankunku:__active', JSON.stringify('user-B'));
-		if (source === 'broadcast') broadcast();
-		else storage();
+		us.reconcileActiveUser('user-B', false);
 		expect(scope.aborted).toBe(true);
-		broadcast();
-		storage();
 		expect(us.getScopeGeneration()).toBe(generation + 1);
 		expect(reloadMock).not.toHaveBeenCalled();
-		expect(ns.getActiveUid()).toBe('user-A');
-		us.reconcileActiveUser(null, true);
-		expect(us.scopeLifetime().aborted).toBe(true);
-		us.reconcileActiveUser('user-A', false);
-		expect(us.scopeLifetime().aborted).toBe(false);
-		expect(scope.aborted).toBe(true);
+		expect(ns.getActiveUid()).toBe('user-B');
 		teardown();
 	});
 
@@ -360,7 +352,7 @@ describe('initCrossTabSync', () => {
 		const channel = makeFakeChannel();
 		const { ns, us } = await freshModules(channel, new Map());
 		ns.setActiveUid('user-A');
-		us.initCrossTabSync(vi.fn());
+		us.initCrossTabSync((): void => { us.reconcileActiveUser('user-B', false); });
 
 		local.setItem('mankunku:__active', JSON.stringify('user-B'));
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });

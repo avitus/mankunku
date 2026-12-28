@@ -25,6 +25,28 @@ export function createDefaultMeta(): ProgressMeta {
 	};
 }
 
+/** Serialize every metadata writer with practice entry. A restricted browser
+ * keeps synchronous cache writes and checks for deletion without minting IDs. */
+export function withHistoryLock(write: (locked: boolean) => void): void {
+	let entered = false;
+	try {
+		if (typeof window !== 'undefined' && window.navigator?.locks) {
+			const key = 'mankunku:' + nsKey('progress-meta');
+			void window.navigator.locks.request(key, () => {
+				entered = true;
+				write(true);
+			}).catch((error: unknown): void => {
+				if (!entered) write(false);
+				else console.warn('Could not update practice history metadata', error);
+			});
+			return;
+		}
+	} catch {
+		// Some browser contexts expose the API but deny the request.
+	}
+	write(false);
+}
+
 /** The previous release deletes this metadata on reset. Give it an identity
  * that survives ordinary updates but disappears on deletion, even when the
  * cache is rebuilt before the storage event arrives. Only practice entry may
@@ -49,9 +71,9 @@ function historyId(key: string, initialize: boolean): string | undefined {
 export function watchPracticeReset(armLegacyReset: boolean = false): () => boolean {
 	const key = resetKey();
 	const meta = 'mankunku:' + nsKey('progress-meta');
-	const read = (): string | null => {
+	const read = (name: string = key): string | null => {
 		try {
-			return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
+			return typeof window === 'undefined' ? null : window.localStorage.getItem(name);
 		} catch {
 			return null;
 		}
@@ -59,20 +81,27 @@ export function watchPracticeReset(armLegacyReset: boolean = false): () => boole
 	const initial = read();
 	let history = historyId(meta, false);
 	let retired = false;
+	let watchDeletion = history === undefined && read(meta) !== null;
 	if (armLegacyReset && history === undefined && typeof window !== 'undefined') {
-		// Serialize first entry across tabs. A read followed by setItem alone
-		// is not atomic. Never mint competing IDs if locking is unavailable.
-		const initialize = (): void => {
-			if (!retired && read() === initial) history = historyId(meta, true);
-		};
-		try {
-			void window.navigator.locks.request(meta, initialize).catch(() => undefined);
-		} catch {
-			// A restricted context can still use the current reset marker.
-		}
+		withHistoryLock((locked: boolean): void => {
+			if (retired || resetKey() !== key || read() !== initial) return;
+			if (locked) {
+				history = historyId(meta, true);
+				return;
+			}
+			// Without locks an older Settings tab still removes this key.
+			// JSON null is the loader's missing value, even for a first take.
+			try {
+				if (window.localStorage.getItem(meta) === null) window.localStorage.setItem(meta, 'null');
+				watchDeletion = true;
+			} catch {
+				// Current reset markers work independently of the cache.
+			}
+		});
 	}
 	return (): boolean => {
-		retired ||= read() !== initial || (history !== undefined && historyId(meta, false) !== history);
+		retired ||= read() !== initial || (history !== undefined && historyId(meta, false) !== history) ||
+			(watchDeletion && read(meta) === null);
 		return retired;
 	};
 }

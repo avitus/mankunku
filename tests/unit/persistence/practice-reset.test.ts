@@ -3,6 +3,30 @@ import { setActiveUid } from '$lib/persistence/namespace';
 import { watchPracticeReset } from '$lib/persistence/practice-reset';
 
 describe('Practice reset during a mixed release', () => {
+	it('notices a first legacy reset without Web Locks or preexisting metadata', (): void => {
+		const values = new Map<string, string>();
+		const storage = {
+			getItem: (key: string): string | null => values.get(key) ?? null,
+			setItem: (key: string, value: string): void => { values.set(key, value); }
+		};
+		vi.stubGlobal('window', { localStorage: storage });
+		try {
+			setActiveUid('player');
+			const practice = watchPracticeReset(true);
+			const key = 'mankunku:u:player:progress-meta';
+			expect(values.get(key)).toBe('null');
+			const audio = watchPracticeReset();
+			values.set(key, '{"allTimeSessionCount":2}');
+			expect(practice()).toBe(false);
+			values.delete(key);
+			expect(audio()).toBe(true);
+			expect(practice()).toBe(true);
+		} finally {
+			setActiveUid(null);
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('detects the old reset before its storage event without replacing metadata or watching other accounts', (): void => {
 		const cache = 'mankunku:u:player:progress-meta';
 		const existing = '{"allTimeSessionCount":3}';
@@ -48,6 +72,11 @@ describe('Practice reset during a mixed release', () => {
 			queue.shift()!();
 			expect(background()).toBe(true);
 			expect(next()).toBe(false);
+			values.delete(cache);
+			watchPracticeReset(true);
+			setActiveUid('next-player');
+			queue.shift()!();
+			expect(values.has(cache)).toBe(false);
 			expect(practice()).toBe(true);
 			expect(audio()).toBe(true);
 		} finally {

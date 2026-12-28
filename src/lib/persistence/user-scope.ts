@@ -116,9 +116,6 @@ function scheduleReload(target: string, reload: () => void = reloadNow): boolean
 
 /** Clear the reload guard once we've confirmed we're in the right realm. */
 function clearReloadGuard(): void {
-	// A stale cross-tab announcement may have retired a still-valid realm.
-	// Only a verified match can admit new practice here.
-	if (lifetime.signal.aborted) lifetime = new AbortController();
 	try {
 		if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(RELOAD_GUARD_KEY);
 	} catch {
@@ -149,39 +146,16 @@ function broadcastUserChanged(uid: string): void {
 	}
 }
 
-/** Both transports announce the same switch. Retire even if the reload
- * guard fires, and keep this realm closed to practice until reconciliation
- * verifies the account. Never adopt a namespace from a message alone. */
-function handleRemoteSwitch(uid: string, verify: () => void): void {
-	if (!uid || uid === getActiveUid()) return;
-	// A conflicting pointer can mean either a delayed A → B notification
-	// after B → A, or a real switch whose write failed. The receiving tab
-	// must ask the server to distinguish them. A missing pointer is equally
-	// ambiguous. Reconciliation already handles degraded auth and reloads.
-	let current: unknown;
-	try {
-		current = JSON.parse(localStorage.getItem('mankunku:__active') ?? 'null');
-	} catch {
-		// Storage blocked or malformed.
-	}
-	if (current !== uid) {
-		verify();
-		return;
-	}
-	if (!lifetime.signal.aborted) {
-		_generation++;
-		lifetime.abort();
-	}
-	scheduleReload(uid);
-}
-
 /**
- * Wire cross-tab account-switch propagation. When another tab switches users,
- * this tab re-homes by reloading (its cookies are already the new user's, so it
- * lands in the correct namespace). Returns a teardown function. Call once from
- * the root layout's onMount (browser only).
+ * A cross-tab notice only asks the layout to revalidate auth. Even a matching
+ * stored UID can be stale after a failed write. Only reconcileActiveUser can
+ * decide whether to retire practice and request reload on that response.
+ * Install once from the root layout and remove both listeners at teardown.
  */
 export function initCrossTabSync(verify: () => void): () => void {
+	const onNotice = (uid: string): void => {
+		if (uid && uid !== getActiveUid()) verify();
+	};
 	const teardown: Array<() => void> = [];
 
 	const ch = getChannel();
@@ -189,7 +163,7 @@ export function initCrossTabSync(verify: () => void): () => void {
 		const onMessage = (ev: MessageEvent) => {
 			const data = ev.data as { type?: string; uid?: string } | null;
 			if (data?.type === 'user-changed' && typeof data.uid === 'string') {
-				handleRemoteSwitch(data.uid, verify);
+				onNotice(data.uid);
 			}
 		};
 		ch.addEventListener('message', onMessage);
@@ -206,7 +180,7 @@ export function initCrossTabSync(verify: () => void): () => void {
 				} catch {
 					uid = null;
 				}
-				if (typeof uid === 'string') handleRemoteSwitch(uid, verify);
+				if (typeof uid === 'string') onNotice(uid);
 			}
 		};
 		window.addEventListener('storage', onStorage);

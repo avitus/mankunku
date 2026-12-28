@@ -27,7 +27,7 @@ import {
 	type LickPracticeSessionLogEntry
 } from '$lib/persistence/lick-practice-sessions';
 import { getActiveUidOrNull } from '$lib/persistence/namespace';
-import { createDefaultMeta } from '$lib/persistence/practice-reset';
+import { createDefaultMeta, watchPracticeReset, withHistoryLock } from '$lib/persistence/practice-reset';
 import { getScopeGeneration } from '$lib/persistence/user-scope';
 import { save, load, remove } from '$lib/persistence/storage';
 import { scoreToGrade } from '$lib/scoring/grades';
@@ -229,10 +229,18 @@ function appendSummary(summary: DailySummary): void {
 
 function saveAll(): void {
 	save(SUMMARIES_KEY, dailySummaries);
-	// Practice may have stamped the cache since this tab loaded it. Keep
-	// the current identity, never one from before another tab's reset.
-	const historyId = load<ProgressMeta>(META_KEY)?.historyId;
-	save(META_KEY, { ...progressMeta, historyId });
+	// Only cached totals wait for the lock. The summary above and the
+	// underlying score are already persisted. Never let a queued cache write
+	// restore metadata after reset or publish it in a different account.
+	const revision = resetRevision;
+	const generation = getScopeGeneration();
+	const reset = watchPracticeReset();
+	withHistoryLock((): void => {
+		if (revision !== resetRevision || generation !== getScopeGeneration() ||
+			historyOwner !== getActiveUidOrNull() || reset()) return;
+		const historyId = load<ProgressMeta>(META_KEY)?.historyId;
+		save(META_KEY, { ...progressMeta, historyId });
+	});
 }
 
 // ── Public write API ────────────────────────────────────────────
