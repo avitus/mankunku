@@ -471,11 +471,11 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
 | Sign in · Studio Desk | `459519014817902592` | `460514824175128576` |
 | Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
-| Record a lick | `459518013591404544` | `488352336725553152` |
+| Record a lick | `459518013591404544` | `488358993568337920` |
 | Lick detail | `461192586053427200` | `488352359211220992` |
 | Community Licks | `461167035594973184` | `488352344510177280` |
 | Lick browser | `488352382242131968` | `488353048155013120` |
-| Lick Editor · Studio Desk | `459517965835059200` | `485876670339891200` |
+| Lick Editor · Studio Desk | `459517965835059200` | `488358985112625152` |
 | Landing · Studio Desk | `460241787924140032` | `488156012130484224` |
 
 Studio Standard 1.14 defines Fraunces 500 title sizes for pages (36–48 px),
@@ -750,10 +750,22 @@ use the shared dark/light tokens. The global navigation remains the app's own.
 The existing step-entry store owns pitches, rests, ties, duration choices,
 key/mode conversion, the 1–4 bar range and written/concert transposition. Entry
 still appends A–G/0; selection targets pitch/spelling changes and deletion.
-Saving, duplicate-to-Steal handling, attribution suggestions, community privacy,
+Saving, opening an existing match, attribution suggestions, community privacy,
 practice membership and edit identity retain the existing persistence paths.
 Prototype example data, draft storage and unsupported tags/progression fields
 are not shipped.
+
+Keep the Draft or Editing badge with the lick name. Show the selected note or
+range once with its starting bar and beat. The full-phrase message can suggest
+adding a bar only below the four-bar limit. Put the keyboard commands in
+**Keyboard shortcuts** and keep the A–G and rest hint beside the pads.
+
+The editor and recorder share **Lick name**, the optional **Suggested names**
+list and the Community Licks disclosure. Before six pitched notes the lookup
+is idle. Report an empty result only after the current search completes.
+Keep failures distinct and allow a custom name in every state. For a new
+lick, announce the save in a visually hidden status and show **Saved** on the
+button. For a duplicate, open the existing lick or add it to the practice set.
 
 Undo/redo snapshots phrase content and setup, excluding selection, playback and
 the saved lick's identity. History is bounded to 50 edits and resets on saves
@@ -998,7 +1010,7 @@ selection, difficulty or accuracy colors.
 | --- | --- | --- |
 | Community Tunes | Component `459518619592830976` | Native Svelte; compact library, eight-bar changes preview, written-key control, shared chord engraving, favorites and book actions |
 | Community Listening Desk | Component `461167035594973184` | Native Svelte; compact index, stable full score, no white cards, expansion, key or length labels/filters |
-| Lick Editor | `459517965835059200` / `460811927849934848` | Native Svelte; shared score/input/inspector hierarchy |
+| Lick Editor | `459517965835059200` / `488358985112625152` | Native Svelte; shared score/input/inspector hierarchy |
 | Tune Detail + Editor | `459518519676121088` / `461185056698941440` | Native Svelte; extends Lick Editor with tune operations |
 | Add Licks | `459517917629935616` / `460936884772802560` | Native Svelte; Editor first, Record Experimental |
 | Add Tunes | `461306005251313664` / `461313167444815872` | Native Svelte; Editor and MuseScore primary, most reliable import label, three compact alternatives |
@@ -1120,7 +1132,7 @@ name, preserving unknown saved IDs and showing **Not selected** when absent. The
 ### Record a lick
 
 `/licks/record` follows the Studio Desk editor and import family (approved
-MagicPath revision `488352336725553152`). Use “Studio Session” above the title.
+MagicPath revision `488358993568337920`). Use “Studio Session” above the title.
 Show the entrance and stopping conditions before the count-in. The four-beat
 panel shows the count-in bar and cues the next downbeat in bar two. Orange
 marks the count-in and brass “Play now” marks the entrance. Text and active

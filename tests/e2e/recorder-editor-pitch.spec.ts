@@ -41,7 +41,7 @@ test('preserves the recorded tenor register and written key in the editor', asyn
 	await expect(page).toHaveURL(/\/licks\/editor$/);
 	await expect(page.locator('input.le-title')).toHaveValue('');
 	await page.locator('input.le-title').fill('Tenor register handoff');
-	await expect(page.getByRole('combobox', { name: 'Key', exact: true })).toHaveValue('B');
+	await expect(page.getByRole('combobox', { name: 'Written key', exact: true })).toHaveValue('B');
 	await page.getByRole('button', { name: 'Save lick', exact: true }).click();
 	await expect.poll(() => page.evaluate(() => {
 		const [lick] = JSON.parse(localStorage.getItem('mankunku:user-licks') ?? '[]');

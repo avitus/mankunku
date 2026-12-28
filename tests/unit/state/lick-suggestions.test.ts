@@ -61,7 +61,7 @@ describe('requestMatches — clears prior matches', () => {
 			// Lookup never chooses a title for the user.
 			expect(suggestions.pickedFromSuggestion).toBeNull();
 			expect(suggestions.matches).toEqual([]);
-			expect(suggestions.loading).toBe(true);
+			expect(suggestions.status).toBe('loading');
 			// Fetch is debounced 600ms — has not been called yet.
 			expect(fetchMock).not.toHaveBeenCalled();
 		} finally {
@@ -105,7 +105,7 @@ describe('requestMatches — MIN_PITCHED_NOTES gate', () => {
 			vi.advanceTimersByTime(2000);
 			await Promise.resolve();
 			expect(fetchMock).not.toHaveBeenCalled();
-			expect(suggestions.loading).toBe(false);
+			expect(suggestions.status).toBe('idle');
 			// A short phrase still leaves the user free to name it.
 			expect(suggestions.pickedFromSuggestion).toBeNull();
 		} finally {
@@ -193,7 +193,7 @@ describe('clearSuggestions', () => {
 
 			expect(capturedSignal?.aborted).toBe(true);
 			expect(suggestions.matches).toEqual([]);
-			expect(suggestions.loading).toBe(false);
+			expect(suggestions.status).toBe('idle');
 			expect(suggestions.pickedFromSuggestion).toBeNull();
 		} finally {
 			vi.unstubAllGlobals();
@@ -225,6 +225,33 @@ describe('pickedFromSuggestion helpers', () => {
 	});
 });
 
+it('clears an empty search result when the sixth pitched note becomes a rest', async () => {
+	const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ matches: [] })));
+	vi.stubGlobal('fetch', fetchMock);
+	try {
+		const draft = sixNotes();
+		requestMatches(draft);
+		expect(suggestions.status).toBe('loading');
+		await vi.advanceTimersByTimeAsync(700);
+		expect(suggestions.status).toBe('complete');
+		expect(suggestions.matches).toEqual([]);
+		draft.notes[5].pitch = null;
+		requestMatches(draft);
+		expect(suggestions.status).toBe('idle');
+		await vi.advanceTimersByTimeAsync(700);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	} finally { vi.unstubAllGlobals(); }
+});
+
+it('treats an invalid response as a failed search', async () => {
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
+	try {
+		requestMatches(sixNotes());
+		await vi.advanceTimersByTimeAsync(700);
+		expect(suggestions.status).toBe('unavailable');
+	} finally { vi.unstubAllGlobals(); }
+});
+
 it('offers song titles only and never automatically picks the best match', async () => {
 	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ matches: [
 		{ kind: 'quote', label: 'Chromatic descent', suggestedName: null },
@@ -253,7 +280,7 @@ it('does not let a stale failure clear newer suggestions', async () => {
 		rejectOld(new Error('Offline'));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(suggestions.matches).toHaveLength(1);
-		expect(suggestions.unavailable).toBe(false);
+		expect(suggestions.status).toBe('complete');
 	} finally { vi.unstubAllGlobals(); }
 });
 
@@ -262,8 +289,7 @@ it('exposes lookup failure without blocking custom naming', async () => {
 	try {
 		requestMatches(sixNotes());
 		await vi.advanceTimersByTimeAsync(700);
-		expect(suggestions.loading).toBe(false);
-		expect(suggestions.unavailable).toBe(true);
+		expect(suggestions.status).toBe('unavailable');
 		expect(suggestions.matches).toEqual([]);
 	} finally { vi.unstubAllGlobals(); }
 });

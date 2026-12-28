@@ -1,5 +1,5 @@
 /** Suggested title guidance; custom names remain unrestricted. */
-export const LICK_NAME_TEMPLATE = 'Artist - Song Name';
+export const LICK_NAME_TEMPLATE = 'Art Pepper - Stardust 2';
 
 /** Number a suggested title only when it already exists in the user's book. */
 export function availableLickName(base: string, existingNames: string[]): string {

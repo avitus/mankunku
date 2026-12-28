@@ -587,8 +587,7 @@
 				</div>
 				{#if recordState === 'review' && reviewPhrase}
 					<div class="rl-review-head"><label for="lick-name">Lick name</label></div>
-					<input id="lick-name" class="rl-name" bind:this={nameInput} bind:value={lickName} placeholder={LICK_NAME_TEMPLATE} aria-describedby="lick-name-help" disabled={savedConfirmation} />
-					<p id="lick-name-help" class="rl-review-note">Use Artist - Song Name, adding a number if needed. Example: Art Pepper - Stardust 2. Or enter your own name.</p>
+					<input id="lick-name" class="rl-name" bind:this={nameInput} bind:value={lickName} placeholder={LICK_NAME_TEMPLATE} disabled={savedConfirmation} />
 					{#if suggestions.pickedFromSuggestion}<p class="rl-review-note">Suggestion — not verified</p>{/if}
 					<SuggestionCard onpick={(name) => lickName = name} disabled={savedConfirmation} />
 					{#if originalAudio}<div class="rl-original"><span id="original-recording-label">Your recording</span>

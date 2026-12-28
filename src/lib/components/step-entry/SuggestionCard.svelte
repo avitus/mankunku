@@ -21,7 +21,7 @@
 {#if suggestions.matches.length > 0}
 	<div class="rounded-lg border border-[var(--color-bg-tertiary)] bg-[var(--color-bg-secondary)] p-3">
 		<div class="smallcaps mb-2 text-[11px] text-[var(--color-text-secondary)]">
-			Optional name suggestions
+			Suggested names
 		</div>
 		<ul class="space-y-1">
 			{#each suggestions.matches as match (match.sourceId)}
@@ -51,13 +51,13 @@
 			{/each}
 		</ul>
 		<p class="mt-2 text-[11px] italic text-[var(--color-text-secondary)]">
-			Suggestions are not verified attributions. Choose one or enter your own name.
+			Suggestions are not verified attributions.
 		</p>
 	</div>
 {/if}
 
-<p class="mt-2 text-xs text-[var(--color-text-secondary)]" role="status">
-	{#if suggestions.loading}Looking for song matches.
-	{:else if suggestions.unavailable}Song suggestions are unavailable. Enter your own name.
-	{:else if suggestions.matches.length === 0}No song match found. Enter your own name.{/if}
+<p class="mt-2 text-xs text-[var(--color-text-secondary)] empty:hidden" role="status">
+	{#if suggestions.status === 'loading'}Looking for song matches.
+	{:else if suggestions.status === 'unavailable'}Song suggestions are unavailable.
+	{:else if suggestions.status === 'complete' && !suggestions.matches.length}No song match found.{/if}
 </p>

@@ -63,7 +63,7 @@
 	/**
 	 * The first lick in the user's reachable library (curated + their own +
 	 * stolen community) whose melody + rhythm match what's being entered, in
-	 * any key or octave. Drives the Save → Steal label swap.
+	 * any key or octave. Drives the action for opening an existing lick.
 	 *
 	 * In edit mode, exclude the lick being edited so it doesn't match itself.
 	 */
@@ -165,7 +165,8 @@
 		undefined, stepEntry.phraseMode
 	).replace('b', '♭').replace('#', '♯'));
 	const usedBeats = $derived(stepEntry.barCount * 4 - remainingBeats);
-	const selectedBeat = $derived(selectedNote ? fractionToFloat(selectedNote.offset) * 4 : 0);
+	const selectionStart = $derived(selectedRange ? stepEntry.enteredNotes[selectedRange.start] : selectedNote);
+	const selectedBeat = $derived(selectionStart ? fractionToFloat(selectionStart.offset) * 4 : 0);
 	const noteCount = $derived(stepEntry.enteredNotes.filter(n => n.pitch !== null).length);
 	const restCount = $derived(stepEntry.enteredNotes.length - noteCount);
 
@@ -375,7 +376,7 @@
 		stopPreview();
 
 		// Edit branch: update the existing lick in place. Skip the duplicate-
-		// detection / steal path entirely — the user is intentionally modifying
+		// detection entirely — the user is intentionally modifying
 		// a lick they already own.
 		if (stepEntry.editingId) {
 			const typed = stepEntry.phraseName.trim();
@@ -419,7 +420,7 @@
 			return;
 		}
 
-		// Steal path: the entered phrase already exists in the library. Don't
+		// The entered phrase already exists in the library. Don't
 		// create a duplicate row — carry over the practice-tag intent onto the
 		// existing lick and navigate there.
 		if (duplicateMatch) {
@@ -496,14 +497,17 @@
 </svelte:head>
 
 <div class="lick-editor" class:focused-playback={isPlaying}>
-	<a href="/licks" class="le-back"><EditorIcon name="back" size={14} /> Your licks</a>
+	<a href="/licks" class="le-back"><EditorIcon name="back" size={14} /> My Licks</a>
 	<StudioPage title="Lick editor">
 		{#snippet actions()}
 			<button class="le-button le-quiet" onclick={() => shortcutsDialog?.showModal()}><EditorIcon name="keyboard" /> Shortcuts</button>
 			{#if isEditing}<button class="le-button le-quiet" onclick={handleCancel}>Cancel</button>{/if}
 			<button class="le-button le-save" onclick={handleSave} disabled={!hasNotes || savedConfirmation}>
 				<EditorIcon name={savedConfirmation ? 'check' : 'save'} size={17} />
-				{isEditing ? 'Update lick' : savedConfirmation ? 'Saved!' : duplicateMatch ? 'Steal lick' : 'Save lick'}
+				{#if isEditing}Update lick
+				{:else if savedConfirmation}Saved
+				{:else if duplicateMatch}{stepEntry.practiceTag ? 'Add to practice set' : 'Open existing lick'}
+				{:else}Save lick{/if}
 			</button>
 		{/snippet}
 
@@ -512,9 +516,8 @@
 				<section class="le-panel le-chart" aria-label="Lick score">
 					<header class="le-chart-heading">
 						<div>
-							<p class="studio-label">01 / Your phrase</p>
-							<input class="le-title" type="text" bind:this={nameInput} bind:value={stepEntry.phraseName} onkeydown={handleTitleInputKeydown} placeholder={LICK_NAME_TEMPLATE} aria-describedby="lick-name-help" aria-label="Lick title" />
-							<p id="lick-name-help" class="le-suggestion-caption">Use Artist - Song Name, adding a number if needed. Example: Art Pepper - Stardust 2. Or enter your own name.</p>
+							<label class="studio-label" for="lick-name">Lick name</label>
+							<input id="lick-name" class="le-title" type="text" bind:this={nameInput} bind:value={stepEntry.phraseName} onkeydown={handleTitleInputKeydown} placeholder={LICK_NAME_TEMPLATE} />
 							{#if suggestions.pickedFromSuggestion}<p class="le-suggestion-caption">Suggestion — not verified</p>{/if}
 							<div class="le-chart-meta"><span>{keyLabelLong(stepEntry.phraseKey, stepEntry.phraseMode)}</span><span>·</span><span>4/4</span><span>·</span><span>{stepEntry.barCount} bars</span><span class="le-badge">{isEditing ? 'Editing' : 'Draft'}</span></div>
 						</div>
@@ -529,12 +532,25 @@
 						{:else}
 							<div class="le-empty-score">
 								<div class="le-empty-staff" aria-hidden="true"><span>4<br />4</span></div>
-								<p>Your next idea starts here.</p><span>Choose a duration, then enter a note below.</span>
+								<p>Choose a duration, then enter a note below.</p>
 							</div>
 						{/if}
 					</div>
 					<div class="le-selection">
-						<span><i aria-hidden="true"></i>{#if stepEntry.insertMode}<em class="le-badge" data-testid="insert-badge" title="Insert mode (I): new notes push the rest later">Insert</em>{/if}{#if selectedRange}<strong data-testid="range-count">{selectedRange.end - selectedRange.start + 1} selected</strong><span>From bar {Math.floor(selectedBeat / 4) + 1} · Beat {Number((selectedBeat % 4 + 1).toFixed(2))}</span>{:else if selectedNote}<strong>{selectedName}</strong><span>Bar {Math.floor(selectedBeat / 4) + 1} · Beat {Number((selectedBeat % 4 + 1).toFixed(2))}</span>{:else}<strong>{isFull ? 'Phrase complete' : 'Ready to write'}</strong><span>Bar {Math.min(position.bar, stepEntry.barCount)} · {Number(remainingBeats.toFixed(2))} beats left</span>{/if}</span>
+						<span>
+							{#if stepEntry.insertMode}<em class="le-badge" data-testid="insert-badge" title="Insert mode (I): new notes push the rest later">Insert</em>{/if}
+							{#if selectedRange || selectedNote}
+								<i aria-hidden="true"></i>
+								{#if selectedRange}
+									<strong data-testid="range-count">{selectedRange.end - selectedRange.start + 1} selected</strong>
+								{:else}
+									<strong>{selectedName}</strong>
+								{/if}
+								<span>{selectedRange ? 'From bar' : 'Bar'} {Math.floor(selectedBeat / 4) + 1} · Beat {Number((selectedBeat % 4 + 1).toFixed(2))}</span>
+							{:else if !isFull}
+								<span>Bar {Math.min(position.bar, stepEntry.barCount)} · {Number(remainingBeats.toFixed(2))} beats left</span>
+							{/if}
+						</span>
 						<button onclick={() => selectNote(null)}>Append notes <span aria-hidden="true">+</span></button>
 					</div>
 					<div class="le-transport">
@@ -548,40 +564,40 @@
 				</section>
 
 				<section class="le-panel le-entry" aria-label="Note entry">
-					<header><h2 class="studio-label">02 / Note entry</h2><span>{selectedNote ? `${selectedName} selected` : 'Adding to your phrase'}</span></header>
+					<header><h2 class="studio-label">Note entry</h2></header>
 					<DurationSelector />
 					<PitchEntryPanel onDelete={deleteSelectedNote} onRemoveTime={removeSelectedTime} />
-					<div class="le-entry-tip"><span>{selectedNote && stepEntry.selectionMode === 'edit' && stepEntry.insertMode ? 'Insert mode: A–G and 0 go in front of this note and push the rest later; 1–5 choose their length. I turns it off.' : selectedNote && stepEntry.selectionMode === 'edit' ? 'Editing this note: A–G re-pitches it, 1–5 resize it, 0 rests it, Delete turns it into a rest; Ctrl/⌘ ⌫ removes its time. Esc to keep writing at the end.' : selectedNote ? '↑ ↓ changes the pitch; Backspace removes what you just entered. Click or ← to edit an earlier note in place.' : 'Choose a duration, then press A–G to enter notes. Use 0 for a rest.'}</span><button onclick={() => shortcutsDialog?.showModal()}>All shortcuts ↗</button></div>
+					<div class="le-entry-tip"><span>A–G for notes · 0 for a rest</span><button onclick={() => shortcutsDialog?.showModal()}>All shortcuts ↗</button></div>
 				</section>
 
 				<div class="le-status" role="status" aria-live="polite">
 					{#if playbackLoadFailed}Couldn't load playback — reload to try again.
 					{:else if playbackError}{playbackError}
-					{:else if savedConfirmation}<EditorIcon name="check" size={14} /> Lick saved to your library.
-					{:else if isFull}Phrase complete. Delete a note or add a bar to keep writing.
-					{:else}Notes follow the written key for your instrument.{/if}
+					{:else if isFull && stepEntry.barCount < 4}The phrase is full. Add a bar or select a note and choose Remove time.
+					{:else if isFull}The phrase is full. Select a note or rest and choose Remove time.{/if}
 				</div>
-				{#if duplicateMatch && !isEditing}<p class="le-duplicate">Already in the library as <strong>{duplicateMatch.name}</strong>. Saving will steal it into your library instead of creating a duplicate.</p>{/if}
+				<span class="sr-only" role="status">{savedConfirmation ? 'Lick saved to My Licks.' : ''}</span>
+				{#if duplicateMatch && !isEditing}<p class="le-duplicate">This matches <strong>{duplicateMatch.name}</strong>. No new copy will be saved.</p>{/if}
 				<SuggestionCard onpick={(name) => stepEntry.phraseName = name} editingId={stepEntry.editingId} disabled={savedConfirmation} />
 			</div>
 
 			<aside class="le-inspector" aria-label="Phrase settings">
-				<section class="le-setup" aria-labelledby="editor-setup"><p class="studio-label">Setup</p><h2 id="editor-setup">The musical context.</h2><EntryConfig /><p class="le-context-note">Key changes can move your notes or simply relabel them.</p></section>
+				<section class="le-setup" aria-labelledby="editor-setup"><h2 id="editor-setup">Setup</h2><EntryConfig /><p class="le-context-note">Key changes can move your notes or simply relabel them.</p></section>
 				<section class="le-details" aria-labelledby="editor-details">
 					<h2 class="studio-label" id="editor-details">Details</h2>
 					<label class="le-field-label" for="editor-category">Category</label>
 					<select id="editor-category" value={stepEntry.category} onchange={e => setCategory(e.currentTarget.value as PhraseCategory)}>{#each ENTRY_CATEGORIES as { value, label }}<option {value}>{label}</option>{/each}</select>
-					<button class="le-practice-tag" aria-pressed={stepEntry.practiceTag} onclick={() => { stepEntry.practiceTag = !stepEntry.practiceTag; }}><span aria-hidden="true">{stepEntry.practiceTag ? '★' : '☆'}</span>Practice queue<small>{stepEntry.practiceTag ? 'Added' : 'Add'}</small></button>
+					<button class="le-practice-tag" aria-pressed={stepEntry.practiceTag} onclick={() => { stepEntry.practiceTag = !stepEntry.practiceTag; }}><span aria-hidden="true">{stepEntry.practiceTag ? '★' : '☆'}</span>{stepEntry.practiceTag ? 'Remove from practice set' : 'Add to practice set'}</button>
 					<PrivacyDisclosure />
 				</section>
 				<div class="le-capacity"><p class="studio-label">Phrase length</p><strong>{Number(usedBeats.toFixed(2))}<small> / {stepEntry.barCount * 4} beats</small></strong><progress aria-label="Phrase capacity" value={usedBeats} max={stepEntry.barCount * 4}></progress><p>{noteCount} notes · {restCount} rests</p></div>
 				<button class="le-clear" onclick={() => clearDialog?.showModal()} disabled={!hasNotes}><EditorIcon name="trash" size={15} />Clear phrase</button>
 			</aside>
 		</div>
-		<footer class="le-footer"><span>MANKUNKU <i>/</i> YOUR VOCABULARY, IN YOUR HANDS.</span><a href="/licks">Back to your licks ↗</a></footer>
+		<footer class="le-footer"><a href="/licks">Back to My Licks</a></footer>
 
 		<dialog bind:this={shortcutsDialog} class="le-dialog" aria-labelledby="editor-shortcuts-title">
-			<header><h2 id="editor-shortcuts-title">Keep your hands on the keys.</h2><button aria-label="Close shortcuts" onclick={() => shortcutsDialog?.close()}><EditorIcon name="close" /></button></header>
+			<header><h2 id="editor-shortcuts-title">Keyboard shortcuts</h2><button aria-label="Close shortcuts" onclick={() => shortcutsDialog?.close()}><EditorIcon name="close" /></button></header>
 			<p>Shortcuts work when you’re outside a text field.</p>
 			<dl class="le-shortcuts">{#each [['A–G', 'Enter a note — or re-pitch the selected note in place'], ['0', 'Enter a rest — or rest the selected note'], ['1–5', 'Next note duration — or resize the selected note'], ['T / .', 'Triplet / dotted (resizes a selected note)'], ['[ / ]', 'Flat / sharp'], ['= / −', 'Entry octave'], ['← / →', 'Select previous / next note or rest'], ['↑ / ↓', 'Move selected pitch by a semitone'], ['Shift + ↑ / ↓', 'Move selected pitch by an octave'], ['Alt + ↑ / ↓', 'Move selected pitch by a step of the key'], ['Ctrl/⌘ + ← / →', 'Select the previous / next bar'], ['Home / End', 'Select the first / last note'], ['Shift + ← / → · Shift + click', 'Extend the selection to a range'], ['Ctrl/⌘ C / V', 'Copy / paste the selection (pasting overwrites from the selected note)'], ['R', 'Repeat the selection right after itself'], ['\\', 'Flip enharmonic spelling'], ['+', 'Tie into a duplicate of the last note — or tie the selected note to the next'], ['⌫ / Delete', 'Delete: a note becomes a rest; a rest or the last note gives up its time'], ['Ctrl/⌘ ⌫', 'Remove the selected note or rest and its time'], ['I', 'Insert mode: new notes push the rest later instead of replacing'], ['Esc', 'Stop editing, write at the end again'], ['Space', 'Play / stop (outside controls)'], ['Ctrl/⌘Z', 'Undo'], ['Ctrl/⌘Shift Z / Ctrl Y', 'Redo']] as [key, description]}<div><dt>{description}</dt><dd><kbd>{key}</kbd></dd></div>{/each}</dl>
 		</dialog>

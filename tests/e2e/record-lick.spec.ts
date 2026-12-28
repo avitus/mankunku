@@ -72,7 +72,7 @@ test.describe('record a lick: Studio Desk', () => {
 			const recorded = await page.locator('audio').evaluateHandle(async player =>
 				(await fetch((player as HTMLAudioElement).currentSrc)).blob());
 			await expect(page.getByLabel('Lick name')).toHaveValue('');
-			await expect(page.locator('#lick-name-help')).toContainText('Artist - Song Name');
+			await expect(page.getByLabel('Lick name')).toHaveAttribute('placeholder', 'Art Pepper - Stardust 2');
 			await page.getByRole('button', { name: 'Save to Book' }).click();
 			await expect(page.getByLabel('Lick name')).toBeFocused();
 			if (figure.name === 'song suggestion') {
@@ -81,7 +81,7 @@ test.describe('record a lick: Studio Desk', () => {
 				await page.setViewportSize({ width: 390, height: 1000 });
 				await info.attach('Recorder naming on mobile', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 			} else {
-				await expect(page.getByText('No song match found. Enter your own name.', { exact: true })).toBeVisible();
+				await expect(page.getByText('No song match found.')).toHaveCount(0);
 				await page.getByLabel('Lick name').fill(figure.name);
 			}
 			await page.getByRole('button', { name: 'Save to Book' }).click();

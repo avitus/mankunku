@@ -17,9 +17,8 @@
 		class="rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 px-3 py-2 text-xs text-[var(--color-text-secondary)]"
 	>
 		<p>
-			Heads up — the licks you save appear in the
-			<a href="/licks/community" class="text-[var(--color-accent)] hover:underline">Community licks</a>
-			so other players can find and steal them.
+			Licks saved to your account appear in
+			<a href="/licks/community" class="text-[var(--color-accent)] hover:underline">Community Licks</a>. Other players can find them and add them to their own libraries.
 		</p>
 		<button
 			onclick={handleAck}

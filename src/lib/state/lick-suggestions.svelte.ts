@@ -15,16 +15,14 @@ export interface SuggestionMatch {
 
 interface SuggestionsState {
 	matches: SuggestionMatch[];
-	loading: boolean;
-	unavailable: boolean;
+	status: 'idle' | 'loading' | 'complete' | 'unavailable';
 	/** Name the user picked from a suggestion; cleared on reset. */
 	pickedFromSuggestion: string | null;
 }
 
 export const suggestions = $state<SuggestionsState>({
 	matches: [],
-	loading: false,
-	unavailable: false,
+	status: 'idle',
 	pickedFromSuggestion: null
 });
 
@@ -49,15 +47,13 @@ export function requestMatches(phrase: Phrase): void {
 	// Clear any stale matches from the previous phrase so they can't be applied
 	// to the edited phrase during the debounce/network gap.
 	suggestions.matches = [];
-	suggestions.loading = true;
-	suggestions.unavailable = false;
-
 	const feature = encodePhrase(phrase);
-	if (feature.intervals.length < MIN_PITCHED_NOTES - 1) {
-		suggestions.loading = false;
+	if (feature.noteCount < MIN_PITCHED_NOTES) {
+		suggestions.status = 'idle';
 		return;
 	}
 
+	suggestions.status = 'loading';
 	debounceTimer = setTimeout(() => {
 		debounceTimer = undefined;
 		void fetchMatches(feature.intervals, feature.iois);
@@ -69,7 +65,6 @@ async function fetchMatches(intervals: number[], iois: number[]): Promise<void> 
 	if (inflight) inflight.abort();
 	const controller = new AbortController();
 	inflight = controller;
-	suggestions.loading = true;
 
 	try {
 		const response = await fetch('/api/lick-match', {
@@ -79,23 +74,18 @@ async function fetchMatches(intervals: number[], iois: number[]): Promise<void> 
 			signal: controller.signal
 		});
 		if (controller.signal.aborted) return;
-		if (!response.ok) {
-			suggestions.unavailable = true;
-			suggestions.matches = [];
-			return;
-		}
+		if (!response.ok) throw new Error('Song lookup failed');
 		const data = (await response.json()) as { matches: SuggestionMatch[] };
 		if (controller.signal.aborted) return;
-		suggestions.matches = (data.matches ?? []).filter((match) => match.kind === 'wjazzd' && match.suggestedName?.trim());
-	} catch (err) {
-		if (controller.signal.aborted || (err as { name?: string })?.name === 'AbortError') return;
-		suggestions.unavailable = true;
+		if (!Array.isArray(data?.matches)) throw new Error('Missing song matches');
+		suggestions.matches = data.matches.filter((match) => match.kind === 'wjazzd' && match.suggestedName?.trim());
+		suggestions.status = 'complete';
+	} catch {
+		if (controller.signal.aborted) return;
+		suggestions.status = 'unavailable';
 		suggestions.matches = [];
 	} finally {
-		if (inflight === controller) {
-			inflight = null;
-			suggestions.loading = false;
-		}
+		if (inflight === controller) inflight = null;
 	}
 }
 
@@ -106,9 +96,8 @@ export function clearSuggestions(): void {
 	if (inflight) inflight.abort();
 	inflight = null;
 	suggestions.matches = [];
-	suggestions.loading = false;
+	suggestions.status = 'idle';
 	suggestions.pickedFromSuggestion = null;
-	suggestions.unavailable = false;
 }
 
 export function markPickedFromSuggestion(label: string): void {
