@@ -116,6 +116,9 @@ function scheduleReload(target: string, reload: () => void = reloadNow): boolean
 
 /** Clear the reload guard once we've confirmed we're in the right realm. */
 function clearReloadGuard(): void {
+	// A stale cross-tab announcement may have retired a still-valid realm.
+	// Only a verified match can admit new practice here.
+	if (lifetime.signal.aborted) lifetime = new AbortController();
 	try {
 		if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(RELOAD_GUARD_KEY);
 	} catch {
@@ -146,6 +149,18 @@ function broadcastUserChanged(uid: string): void {
 	}
 }
 
+/** Both transports announce the same switch. Retire even if the reload
+ * guard fires, and keep this realm closed to practice until reconciliation
+ * verifies the account. Never adopt a namespace from a message alone. */
+function handleRemoteSwitch(uid: string): void {
+	if (!uid || uid === getActiveUid()) return;
+	if (!lifetime.signal.aborted) {
+		_generation++;
+		lifetime.abort();
+	}
+	scheduleReload(uid);
+}
+
 /**
  * Wire cross-tab account-switch propagation. When another tab switches users,
  * this tab re-homes by reloading (its cookies are already the new user's, so it
@@ -160,7 +175,7 @@ export function initCrossTabSync(): () => void {
 		const onMessage = (ev: MessageEvent) => {
 			const data = ev.data as { type?: string; uid?: string } | null;
 			if (data?.type === 'user-changed' && typeof data.uid === 'string') {
-				if (getActiveUid() !== data.uid) scheduleReload(data.uid);
+				handleRemoteSwitch(data.uid);
 			}
 		};
 		ch.addEventListener('message', onMessage);
@@ -177,7 +192,7 @@ export function initCrossTabSync(): () => void {
 				} catch {
 					uid = null;
 				}
-				if (uid && getActiveUid() !== uid) scheduleReload(uid);
+				if (typeof uid === 'string') handleRemoteSwitch(uid);
 			}
 		};
 		window.addEventListener('storage', onStorage);

@@ -12,7 +12,7 @@ export function protectScoreHandoff(
 	retire: (message: string) => void
 ): { readonly aborted: boolean } {
 	const scope = scopeLifetime();
-	const reset = watchPracticeReset();
+	const reset = watchPracticeReset(true);
 	// Read the marker again at each write. A queued storage event can
 	// arrive after a worker callback or after the page has unmounted.
 	const lifetime = { get aborted(): boolean { return scope.aborted || reset(); } };
@@ -20,8 +20,8 @@ export function protectScoreHandoff(
 
 	onMount(() => {
 		const onAccountChange = (): void => retire('Your account changed.');
-		const onStorage = (): void => {
-			if (reset()) retire('Your practice history was reset.');
+		const onStorage = (event?: StorageEvent): void => {
+			if (reset(event)) retire('Your practice history was reset.');
 		};
 		if (scope.aborted) return onAccountChange();
 		if (reset()) return onStorage();

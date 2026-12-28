@@ -5,8 +5,10 @@ import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { seedStorage, seedUserLicks } from './fixtures/storage';
 import { SEEDED_PROGRESS } from './fixtures/lick-practice-seeds';
 
-for (const daily of [false, true]) {
-	test(`A reset in another tab at ${daily ? 'Daily' : 'Ear Training'} close prevents the old score returning`, async ({
+for (const scenario of ['Ear Training', 'Daily', 'Ear Training with older Settings']) {
+	const daily = scenario === 'Daily';
+	const legacy = scenario === 'Ear Training with older Settings';
+	test(`A reset in another tab at ${scenario} close prevents the old score returning`, async ({
 		page
 	}: { page: Page }): Promise<void> => {
 		requireRealtimeAudio(page);
@@ -24,11 +26,22 @@ for (const daily of [false, true]) {
 		const settings = await page.context().newPage();
 		try {
 			await settings.goto('/settings');
+			await expect(settings.locator('[data-hydrated="true"]')).toBeAttached();
 			const help = settings.getByRole('region', { name: 'Help & data' });
 			await help.getByText('Practice history', { exact: true }).click();
 			await help.getByRole('button', { name: 'Reset practice history' }).click();
 			const confirm = help.getByRole('button', { name: 'Yes, Reset Practice History' });
 			await expect(confirm).toBeVisible();
+			if (legacy) {
+				// Keep the actual Settings reset, minus the one write the
+				// release on main does not make.
+				await settings.evaluate((): void => {
+					const write = Storage.prototype.setItem;
+					Storage.prototype.setItem = function (key: string, value: string): void {
+						if (key !== 'mankunku:practice-history-reset') write.call(this, key, value);
+					};
+				});
+			}
 			await page.bringToFront();
 			await page.exposeFunction('retirePractice', async (): Promise<void> => {
 				await confirm.evaluate((button: HTMLElement): void => button.click());
@@ -43,6 +56,9 @@ for (const daily of [false, true]) {
 				passes: JSON.parse(localStorage.getItem('mankunku:lick-practice-sessions') ?? '[]')
 			}));
 			expect(history).toEqual({ answers: [], passes: [] });
+			const marker = await page.evaluate(() => localStorage.getItem('mankunku:practice-history-reset'));
+			if (legacy) expect(marker).toBeNull();
+			else expect(marker).toBeTruthy();
 		} finally {
 			await settings.close();
 		}

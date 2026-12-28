@@ -262,8 +262,11 @@ describe('initCrossTabSync', () => {
 		ns.setActiveUid('user-A');
 
 		const teardown = us.initCrossTabSync();
+		const scope = us.scopeLifetime();
+		reloadMock.mockImplementationOnce((): void => { expect(scope.aborted).toBe(true); });
 
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-A' } });
+		expect(scope.aborted).toBe(false);
 		expect(reloadMock).not.toHaveBeenCalled();
 
 		channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
@@ -288,6 +291,33 @@ describe('initCrossTabSync', () => {
 
 		onStorage({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
 		expect(reloadMock).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['broadcast', 'storage'])('retires practice on %s even when reload is guarded', async (source: string): Promise<void> => {
+		const channel = makeFakeChannel();
+		const windowListeners = new Map<string, Listener>();
+		const { ns, us } = await freshModules(channel, windowListeners);
+		ns.setActiveUid('user-A');
+		session.setItem('mankunku:reload-target', 'user-B');
+		const teardown = us.initCrossTabSync();
+		const scope = us.scopeLifetime();
+		const generation = us.getScopeGeneration();
+		const broadcast = (): void => channel.emit('message', { data: { type: 'user-changed', uid: 'user-B' } });
+		const storage = (): void => windowListeners.get('storage')!({ key: 'mankunku:__active', newValue: JSON.stringify('user-B') });
+		if (source === 'broadcast') broadcast();
+		else storage();
+		expect(scope.aborted).toBe(true);
+		broadcast();
+		storage();
+		expect(us.getScopeGeneration()).toBe(generation + 1);
+		expect(reloadMock).not.toHaveBeenCalled();
+		expect(ns.getActiveUid()).toBe('user-A');
+		us.reconcileActiveUser(null, true);
+		expect(us.scopeLifetime().aborted).toBe(true);
+		us.reconcileActiveUser('user-A', false);
+		expect(us.scopeLifetime().aborted).toBe(false);
+		expect(scope.aborted).toBe(true);
+		teardown();
 	});
 
 	it('guards against a reload loop: the same target is reloaded once per tab-session', async () => {
