@@ -4,9 +4,9 @@ import { installAudioMock, stubCdnInstrumentSamples } from './audio';
 import { seedOnboardedAnonymous } from './storage';
 
 /** Hold a boundary longer than Tone's lookahead, inside the monitor deadline. */
-export async function holdBoundary(page: Page, mode: 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
+export async function holdBoundary(page: Page, mode: 'settings' | 'leave' | 'passes' | 'error' | 'Pause' | 'End Session'): Promise<void> {
 	test.setTimeout(65000);
-	await seedOnboardedAnonymous(page);
+	if (mode !== 'settings') await seedOnboardedAnonymous(page);
 	await installAudioMock(page, { pulsedMicrophone: true });
 	await stubCdnInstrumentSamples(page);
 	await page.addInitScript((scenario: string): void => {
@@ -39,6 +39,7 @@ export async function holdBoundary(page: Page, mode: 'leave' | 'passes' | 'error
 					if (scenario === 'leave') document.querySelector<HTMLAnchorElement>('a[href="/progress"]')!.click();
 					setTimeout(() => {
 						sessionStorage.duringWait = sessionStorage.recorderStarts ?? '0';
+						if (scenario === 'settings') sessionStorage.scaleAtVerdict = document.querySelector('.scale h2')?.textContent?.trim();
 						this.onmessage = deliver;
 						queued.forEach(row => deliver(row));
 					}, 450);

@@ -872,9 +872,12 @@
 		// one: it describes the recording's first sample, and whoever trims
 		// the armed lead-in adds the trim to it (take-score.ts).
 		const phrase = session.phrase;
+		const scaleType = activeTonality.scaleType;
+		const rescoreId = ++latestRescoreId;
 		const schedule = getActiveSchedule();
 		const instrumentId = detectorInstrumentId;
 		const takeContext = {
+			backingTrackEnabled: settings.backingTrackEnabled,
 			source: 'ear-training',
 			phrase,
 			tempo: session.tempo,
@@ -906,7 +909,7 @@
 		// entrance trimmed to a fixed pre-roll.
 		const result = scoreTake(
 			{ readings: rawReadings, weakReadings: rawWeakReadings, onsets: rawWorkletOnsets, duration: durationThroughLastReading(rawReadings) },
-			{ ...takeContext, backingTrackEnabled: settings.backingTrackEnabled }
+			takeContext
 		).result;
 
 		session.bleedFilterLog = result.bleedLog;
@@ -918,16 +921,15 @@
 			// The daily session is scale-focused, so report the current scale's
 			// proficiency level: compare it before/after the attempt and surface
 			// the actual level reached (up or down).
-			const scaleType = activeTonality.scaleType;
 			const prevScaleLevel =
 				progress.scaleProficiency[scaleType]?.level ?? createInitialScaleProficiency().level;
 			recordAttempt(
-				session.phrase.id,
-				session.phrase.name ?? session.phrase.id,
-				session.phrase.category,
-				session.phrase.key,
-				session.tempo,
-				session.phrase.difficulty.level,
+				phrase.id,
+				phrase.name ?? phrase.id,
+				phrase.category,
+				phrase.key,
+				takeContext.tempo,
+				phrase.difficulty.level,
 				session.lastScore,
 				scaleType,
 				supabase,
@@ -936,7 +938,7 @@
 			const newScaleLevel =
 				progress.scaleProficiency[scaleType]?.level ?? createInitialScaleProficiency().level;
 			const dir = levelSignalDirection(prevScaleLevel, newScaleLevel, 0, 0);
-			if (dir) showLevelSignal(dir, SCALE_TYPE_NAMES[scaleType], newScaleLevel);
+			if (dir && rescoreId === latestRescoreId) showLevelSignal(dir, SCALE_TYPE_NAMES[scaleType], newScaleLevel);
 		}
 		timer.mark('livePass');
 
@@ -954,7 +956,6 @@
 		if (handle && parts) {
 			const sessionId = progress.sessions[0]?.id;
 			const provisionalScore = $state.snapshot(session.lastScore);
-			const rescoreId = ++latestRescoreId;
 			// Only attach the backing-track log when backing track was
 			// actually scheduled for THIS phrase. The log is a global
 			// sessionStorage-backed list populated by every
@@ -991,7 +992,7 @@
 					instrumentId,
 					// The scale the take's notes are spelled by on /diagnostics:
 					// the take outlives the session row that also holds it.
-					scaleType: activeTonality.scaleType,
+					scaleType,
 					tempo: takeContext.tempo,
 					key: phrase.key,
 					swing: takeContext.swing,
@@ -1062,11 +1063,8 @@
 			finishing.add(finished);
 			void finished.finally(() => finishing.delete(finished));
 		} else if (session.lastScore) {
-			// No recorder → no rescore is coming; the live score IS the final
-			// one. Bump the id so a still-in-flight rescore chain from an
-			// earlier take goes stale rather than clobbering this reveal.
-			++latestRescoreId;
-			revealScore(session.lastScore);
+			// Stale results still belong in progress but cannot supply tuning evidence.
+			if (rescoreId === latestRescoreId) revealScore(session.lastScore);
 		}
 
 		if (looping && session.lastScore) {

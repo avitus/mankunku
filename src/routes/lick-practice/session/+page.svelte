@@ -1373,6 +1373,12 @@
 	async function closeAndScoreWindow(generation: number, previous: Promise<void> | null): Promise<void> {
 		if (!currentWindow || !pitchDetector) return;
 
+		// Cloud settings may hydrate while the microphone verdict is pending.
+		const tempoForSave = lickPractice.currentTempo;
+		const swingForSave = effectiveSwing;
+		const metronomeForSave = settings.metronomeEnabled;
+		const instrumentIdForSave = detectorInstrumentId;
+		const scoringInstrument = instrument;
 		const drained = micCapture?.drainRate?.();
 		const window = currentWindow;
 		const speakerReduction = { atOpen: window.reductionAtOpen, atClose: roomStatus.active };
@@ -1429,9 +1435,9 @@
 		const bleedOnsets = resolveBleedEvidence({
 			schedule: window.schedule,
 			backingTrackEnabled: !!window.schedule,
-			metronomeEnabled: settings.metronomeEnabled,
+			metronomeEnabled: metronomeForSave,
 			recordingTransportSeconds: window.backingSeconds,
-			tempo: lickPractice.currentTempo,
+			tempo: tempoForSave,
 			metronomeDenominator: window.phrase.timeSignature[1],
 			metronomeGridOriginSeconds: window.metronomeGridOriginSeconds,
 			recordingDuration
@@ -1444,7 +1450,7 @@
 			weakReadings: rebasedWeak,
 			// The one `getPhraseFor` placed the target for, which follows settings
 			// that arrive mid-session; the detector's may not.
-			instrument
+			instrument: scoringInstrument
 		});
 		const bleedResult = window.schedule
 			? filterBleed(detected, window.schedule, window.backingSeconds)
@@ -1477,8 +1483,8 @@
 					// live tempo/swing for this window's expected beat grid.
 					context: {
 						...transposeTrickContext(windowItem.trickContext, key),
-						tempo: lickPractice.currentTempo,
-						swing: effectiveSwing
+						tempo: tempoForSave,
+						swing: swingForSave
 					}
 				});
 			}
@@ -1490,9 +1496,9 @@
 			const result = runScorePipeline({
 				detected,
 				phrase: window.phrase,
-				tempo: lickPractice.currentTempo,
+				tempo: tempoForSave,
 				transportSeconds: window.recordingTransportSeconds,
-				swing: effectiveSwing,
+				swing: swingForSave,
 				bleedResult,
 				// Continuous mode: accept any octave of the right pitch class.
 				// Call-response stays strict so the user reproduces the demo
@@ -1597,10 +1603,6 @@
 			// Both scoring branches leave the log they produced on session state
 			// (null for trick windows — no pipeline ran).
 			const bleedLogForSave = session.bleedFilterLog;
-			const tempoForSave = lickPractice.currentTempo;
-			const swingForSave = effectiveSwing;
-			const metronomeForSave = settings.metronomeEnabled;
-			const instrumentIdForSave = detectorInstrumentId;
 			// Backing onsets for replay parity — only when backing actually
 			// drove this window's bleed evidence (see resolveBleedEvidence).
 			const backingOnsetsForSave = windowForSave.schedule ? bleedOnsets : undefined;

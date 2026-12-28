@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page, updated } from '$app/state';
+	import { pendingScoreHandoff } from '$lib/ui/score-handoff';
 	import { isOnboardingRoute } from '$lib/state/onboarding-routes';
 	import { setMixerLevels } from '$lib/audio/mixer';
 	import { settings, applyTheme } from '$lib/state/settings.svelte';
@@ -98,14 +99,23 @@
 	// full-page load; without it the SvelteKit nav keeps running and races the
 	// document load (SvelteKit's own native_navigation() stalls the router the
 	// same way).
+	let navigationId = 0;
 	beforeNavigate((nav) => {
+		const request = ++navigationId;
 		// Record the in-flight target so handleNavErrorRecovery (hooks.client.ts)
 		// can distinguish a failed NAVIGATION (recover toward this URL) from a
 		// failed hover/touch PRELOAD (do nothing).
 		setPendingNavTarget(nav.to?.url.href ?? null);
 		if (shouldHardReloadOnNavigation(nav, updated.current) && nav.to) {
 			nav.cancel();
-			location.href = nav.to.url.href;
+			const target = nav.to.url.href;
+			// A second navigation supersedes this target during the wait.
+			const reload = (): void => {
+				if (request === navigationId) location.href = target;
+			};
+			const handoff = pendingScoreHandoff();
+			if (handoff) void handoff.then(reload, reload);
+			else reload();
 		}
 	});
 
