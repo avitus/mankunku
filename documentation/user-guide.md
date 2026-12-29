@@ -391,7 +391,19 @@ Choose **Record** and hold the note at a comfortable, steady volume for two seco
 
 The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz on soprano or 60 Hz on tenor up to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
 
+The **warmth score** runs from 0 to 100. A higher score suggests a warmer sound. The table puts the highest score first, with an equals sign for ties. The score is a listening aid. A pure sine wave can score 100, so aim for a sound you like.
+
+- Up to 45 points come from the centroid relative to the played frequency. Each octave above the fundamental costs 15 points, down to zero.
+- Up to 30 points come from keeping upper frequencies soft. The calculation uses 30 times one minus the square root of the energy fraction above 2.5 kHz.
+- Up to 25 points come from the share of energy around the first three harmonics, measured between 0.5 and 3.5 times the fundamental.
+
 Use **Play** to compare the steady parts at matched levels. Small differences can come from the player. Repeat with a lower and a higher note to see whether the order holds. Choose **Save CSV** before switching notes to keep that comparison’s measurements. Takes stay in this tab and clear when you leave the page.
+
+### Practising long tones
+
+Select your horn and mic channel, then choose **Live tone → Start listening**. Hold one comfortable note at a steady volume. The first steady tone sets a reference after about a second. The line marks the reference and the dot shows your current tone. Try changing your voicing gradually and watch for “warmer” or “brighter”. Listen for the sound you want, then choose **Set reference** to practise returning to it.
+
+Take a breath and play the same note again to keep your reference. A different sustained note sets a new reference. If the input level changes by more than 6 dB, match your starting volume before judging the change. Keep the mic distance and gain fixed. **Stop listening** releases the mic. Live tone saves no audio, and switching back to **Compare** keeps your previous takes.
 
 ## Scales
 

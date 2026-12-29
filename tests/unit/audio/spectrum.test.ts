@@ -126,3 +126,70 @@ describe('live long tones', () => {
 		}
 	});
 });
+
+describe('warmth', () => {
+	it('matches the measured low and high energy and rewards a lower centroid', () => {
+		const plain = measure();
+		const rich = measure(48000, 440, 0.5);
+		const bright = measure(48000, 440, 1);
+		expect(plain.warmth).toBeCloseTo(100, 0);
+		expect(rich.lowPercent).toBeCloseTo(80, 1);
+		expect(rich.highPercent).toBeCloseTo(20, 1);
+		expect(rich.warmth).toBeCloseTo(45 * (1 - Math.log2(3) / 3) + 30 * (1 - Math.sqrt(0.2)) + 20, 1);
+		expect(bright.warmth).toBeLessThan(rich.warmth);
+		expect(bright.warmth).toBeGreaterThan(0);
+		expect(measure(48000, 440, 0.5, 0.02).warmth).toBeCloseTo(rich.warmth, 2);
+	});
+
+	it('groups the first three harmonics separately from the fourth at equal gain', () => {
+		/** Both partials stay below the fixed 2.5 kHz band. */
+		function partial(harmonic: number) {
+			const samples = tone(48000, 349.23);
+			for (let i = 0; i < samples.length; i++) samples[i] += 0.1 * Math.sin(2 * Math.PI * 349.23 * harmonic * i / 48000);
+			return new SpectrumReader(48000).push(samples)!;
+		}
+		const third = partial(3), fourth = partial(4);
+		expect(third.lowPercent).toBeCloseTo(100, 1);
+		expect(fourth.lowPercent).toBeCloseTo(80, 1);
+		expect(third.warmth).toBeGreaterThan(fourth.warmth);
+	});
+
+	it('keeps live and recorded readings aligned on either horn and clears invalid signals', () => {
+		for (const horn of ['tenor-sax', 'soprano-sax'] as const) {
+			const hz = horn === 'tenor-sax' ? 174.61 : 349.23;
+			const samples = tone(48000, hz, 0.5);
+			const reader = new SpectrumReader(48000, horn);
+			const take = new SpectrumReader(48000, horn).push(samples)!;
+			const frame = samples.slice(0, reader.size);
+			expect(reader.snapshot(frame)?.warmth).toBeCloseTo(take.warmth, 0);
+			expect(reader.snapshot(new Float32Array(reader.size))).toBeNull();
+			expect(reader.snapshot(tone(48000, hz, 0, 1).subarray(0, reader.size))).toBeNull();
+			expect(reader.snapshot(frame)?.warmth).toBeCloseTo(take.warmth, 0);
+			expect(reader.progress).toBe(0);
+		}
+	});
+
+	it('tracks changes past the recording limit and preserves the reference across breaths only on the same note', async () => {
+		const { WarmthTracker } = await import('$lib/audio/spectrum-live');
+		const tracker = new WarmthTracker();
+		const start = measure(48000, 440, 0.5);
+		const warm = measure();
+		const changed = measure(48000, 349.23);
+		let now = 0;
+		/** Advance a sustained tone on the monitor clock. */
+		function hold(tone: typeof start, count = 20) {
+			let reading = null;
+			for (let i = 0; i < count; i++) reading = tracker.update(tone, now += 70);
+			return reading!;
+		}
+		expect(hold(start, 2)).toBeNull();
+		expect(tracker.compare(hold(start))).toBe('At reference');
+		expect(tracker.compare(hold(warm, 300))).toMatch(/warmer/);
+		expect(tracker.update(null, now += 70)).toBeNull();
+		expect(tracker.compare(hold(warm))).toMatch(/warmer/);
+		expect(tracker.compare(hold({ ...warm, levelDb: -48 }))).toMatch(/volume/);
+		expect(tracker.compare(hold(changed, 6))).toMatch(/Setting/);
+		expect(tracker.compare(hold(changed))).toBe('At reference');
+		expect(tracker.compare(hold(measure(48000, 349.23, 0.5)))).toMatch(/brighter/);
+	});
+});

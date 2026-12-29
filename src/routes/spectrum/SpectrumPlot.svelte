@@ -7,7 +7,7 @@
 		binHz: number;
 	}
 
-	let { traces }: { traces: Trace[] } = $props();
+	let { traces, practice = false }: { traces: Trace[]; practice?: boolean } = $props();
 	let focus = $state('');
 	const selected = $derived(traces.some(t => t.id === focus) ? focus : '');
 
@@ -22,14 +22,16 @@
 <div class="display">
 	<div class="display-head">
 		<h2>Frequency spectrum</h2>
-		<div class="keys">
-			{#each traces as trace (trace.id)}
-				<button style:--ink="var(--trace-{trace.id})" aria-pressed={selected === trace.id}
-					aria-label="Highlight {trace.id}" onclick={() => focus = selected === trace.id ? '' : trace.id}>
-					<span></span>{trace.id}
-				</button>
-			{/each}
-		</div>
+		{#if !practice}
+			<div class="keys">
+				{#each traces as trace (trace.id)}
+					<button style:--ink="var(--trace-{trace.id})" aria-pressed={selected === trace.id}
+						aria-label="Highlight {trace.id}" onclick={() => focus = selected === trace.id ? '' : trace.id}>
+						<span></span>{trace.id}
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 	<div class="graph" role="img" aria-label="Relative magnitude from 0 to minus 60 decibels, up to 10 kilohertz. {traces.length} spectra.">
 		{#each [0, 15, 30, 45, 60] as tick}
@@ -47,7 +49,7 @@
 				{/each}
 			</svg>
 		{:else}
-			<div class="empty">Record or import a long tone</div>
+			<div class="empty">{practice ? 'Waiting for a long tone' : 'Record or import a long tone'}</div>
 		{/if}
 	</div>
 </div>

@@ -36,12 +36,17 @@ for (const theme of ['dark', 'light']) {
 			await load(id, clip([0.6, 0.4, 0.75][i]));
 			await expect(page.getByRole('button', { name: 'Play ' + id })).toBeVisible();
 		}
-		await expect(page.getByText(/B → A → C by spectral centroid/)).toBeAttached();
+		await expect(page.getByText(/B → A → C by warmth score/)).toBeAttached();
 		const waiting = page.waitForEvent('download');
 		await page.getByRole('link', { name: /Save CSV/ }).click();
 		const download = await waiting;
 		expect(download.suggestedFilename()).toBe('mouthpieces-B4.csv');
 		const rows = (await readFile(await download.path(), 'utf8')).split('\r\n');
+		expect(rows[0]).toContain('Warmth (0-100)');
+		const scores = rows.slice(1).map(row => Number(row.split(',').at(-1)));
+		expect(scores[0]).toBeGreaterThan(scores[1]);
+		expect(scores[1]).toBeGreaterThan(scores[2]);
+		expect(scores.every(score => score >= 0 && score <= 100)).toBe(true);
 		expect(rows.slice(1).map(row => row.split(',')[1])).toEqual(['"Classic"', '"Studio"', '"Jazz"']);
 		await expect(page.getByText(/B4 · 440 Hz/)).toHaveCount(3);
 		await expect(page.getByRole('img', { name: /3 spectra/ }).locator('path')).toHaveCount(3);
@@ -50,16 +55,20 @@ for (const theme of ['dark', 'light']) {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 			await page.screenshot({ path: info.outputPath('full-' + width + '.png'), fullPage: true });
 		}
+		await page.getByRole('button', { name: 'Live tone' }).click();
+		await expect(page.getByRole('button', { name: 'Start listening' })).toBeVisible();
+		await page.getByRole('button', { name: 'Compare', exact: true }).click();
+		await expect(page.getByText(/B → A → C by warmth score/)).toBeVisible();
 		await page.getByRole('button', { name: 'Highlight A' }).click();
 		await expect(page.getByRole('button', { name: 'Highlight A' })).toHaveAttribute('aria-pressed', 'true');
 		await load('B', encodeWavMono16(new Float32Array(96000), 48000));
 		await expect(page.getByRole('alert')).toContainText('No steady note');
-		await expect(page.getByText(/B → A → C by spectral centroid/)).toBeAttached();
+		await expect(page.getByText(/B → A → C by warmth score/)).toBeAttached();
 		await load('B', clip(0.4, 520));
 		await expect(page.getByText(/Play the same note/)).toBeVisible();
-		await expect(page.getByText(/by spectral centroid/)).toHaveCount(0);
+		await expect(page.getByText(/by warmth score/)).toHaveCount(0);
 		await page.getByRole('button', { name: 'Clear B' }).click();
-		await expect(page.getByText(/A → C by spectral centroid/)).toBeAttached();
+		await expect(page.getByText(/A → C by warmth score/)).toBeAttached();
 		expect(await page.evaluate(() => Reflect.get(window, '__gumCount'))).toBe(0);
 	});
 }

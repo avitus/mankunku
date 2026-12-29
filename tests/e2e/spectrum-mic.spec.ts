@@ -11,9 +11,12 @@ test('uses the selected interface and channel for both the check and each record
 		let allowed = false;
 		let connected = true;
 		let channelTwoHz = 440;
+		let upper: GainNode;
 		Object.assign(window, {
 			inputProbe: {
 				tracks, requests,
+				brighten: () => { upper.gain.value = 0.1; },
+				warm: () => { upper.gain.value = 0; },
 				playTenor: () => { channelTwoHz = 174.61; },
 				disconnect: () => {
 					connected = false;
@@ -43,6 +46,12 @@ test('uses the selected interface and channel for both the check and each record
 				oscillator.connect(gain).connect(merger, 0, channel);
 				oscillator.start();
 			}
+			const partial = context.createOscillator();
+			partial.frequency.value = channelTwoHz * 7;
+			upper = context.createGain();
+			upper.gain.value = 0;
+			partial.connect(upper).connect(merger, 0, 1);
+			partial.start();
 			const destination = context.createMediaStreamDestination();
 			merger.connect(destination);
 			const track = destination.stream.getAudioTracks()[0];
@@ -92,6 +101,32 @@ test('uses the selected interface and channel for both the check and each record
 	await page.getByRole('button', { name: 'Record A' }).click();
 	await expect(page.getByText(/G4 · 175 Hz/)).toBeVisible();
 	await expect(page.getByText(/Universal Audio Thunderbolt · Ch 2/)).toBeVisible();
+	await page.getByRole('button', { name: 'Live tone' }).click();
+	await page.getByRole('button', { name: 'Start listening' }).click();
+	await expect(channel).toBeDisabled();
+	await expect(page.getByText('At reference')).toBeVisible();
+	await expect(page.getByText(/G4 · .*dBFS/)).toBeVisible();
+	const warmth = page.getByRole('meter', { name: 'Live warmth' });
+	await expect(warmth).toHaveAttribute('aria-valuenow', '100');
+	await page.evaluate(() => Reflect.get(window, 'inputProbe').brighten());
+	await expect(page.getByText(/points brighter/)).toBeVisible();
+	await expect(warmth).toHaveAttribute('aria-valuenow', /^[5-7]\d$/);
+	await page.getByRole('button', { name: 'Set reference' }).click();
+	await page.evaluate(() => Reflect.get(window, 'inputProbe').warm());
+	await expect(page.getByText(/points warmer/)).toBeVisible();
+	for (const width of [1360, 390, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		await page.screenshot({ path: info.outputPath('live-' + width + '.png'), fullPage: true });
+	}
+	await page.getByRole('button', { name: 'Stop listening' }).click();
+	await expect.poll(live).toBe(0);
+	await expect(channel).toBeEnabled();
+	await page.getByRole('button', { name: 'Start listening' }).click();
+	await expect.poll(live).toBe(1);
+	await page.getByRole('button', { name: 'Compare', exact: true }).click();
+	await expect.poll(live).toBe(0);
+	await expect(page.getByText(/G4 · 175 Hz/)).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Tenor' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(device).toHaveValue('ua');

@@ -10,14 +10,19 @@ const HIGH_HZ = 2500;
 const SETTLE_SECONDS = 0.2;
 const MEASURE_SECONDS = 1.2;
 
-export interface SpectrumTake {
-	/** Local only. Never include the opaque device ID in a download. */
-	inputKey?: string;
-	label?: string;
+export interface ToneReading {
 	hz: number;
 	centroid: number;
 	highPercent: number;
+	lowPercent: number;
 	levelDb: number;
+	warmth: number;
+}
+
+export interface SpectrumTake extends ToneReading {
+	/** Local only. Never include the opaque device ID in a download. */
+	inputKey?: string;
+	label?: string;
 	/** FFT magnitudes relative to the strongest bin in the measured band. */
 	db: number[];
 	binHz: number;
@@ -44,7 +49,7 @@ export function comparisonWarning(takes: SpectrumTake[]): string {
  * regardless of the chunk size, ignoring lead-in and the first 200 ms of tone.
  */
 export class SpectrumReader {
-	private readonly size: number;
+	readonly size: number;
 	private readonly detector: PitchDetector<Float32Array>;
 	private readonly fft: FFT;
 	private readonly frame: Float32Array;
@@ -134,8 +139,8 @@ export class SpectrumReader {
 		this.db = [];
 	}
 
-	/** Gate on pitch and level before adding a frame to the running spectrum. */
-	private readFrame(): SpectrumTake | null {
+	/** Use the same level, clarity and pitch gates for takes and continuous practice. */
+	private detect(): number {
 		this.peak = 0;
 		let power = 0;
 		for (const sample of this.frame) {
@@ -155,14 +160,32 @@ export class SpectrumReader {
 				? 'Below soprano range. Try Tenor.' : 'Outside the sax range.')
 			: '';
 		if (!quiet) this.reason = this.feedback;
+		return quiet ? 0 : power;
+	}
 
+	/** Analyse just the most recent window. No take or audio history is accumulated. */
+	snapshot(samples: Float32Array): ToneReading | null {
+		this.frame.set(samples);
+		const power = this.detect();
+		if (!power) {
+			this.db = [];
+			return null;
+		}
+		this.transform(false);
+		return this.feedback ? null : this.metrics(this.hz, power / this.size, this.preview);
+	}
+
+	/** Gate on pitch and level before adding a frame to the running spectrum. */
+	private readFrame(): SpectrumTake | null {
+		const power = this.detect();
+		const hz = this.hz;
 		// Compare to the centre of the note, not its two most extreme
 		// readings. One uncertain frame may pause progress. Never splice
 		// two notes or remove samples from the middle of the replay.
 		const changed = this.hz && this.reference && Math.abs(1200 * Math.log2(hz / this.reference)) > 55;
-		const valid = this.hz && !this.overload && !changed;
+		const valid = this.hz > 0 && !this.overload && !changed;
 		if (!valid) {
-			if (quiet || this.overload || ++this.missed > 1 || this.written >= this.samples.length) this.reset();
+			if (!power || this.overload || ++this.missed > 1 || this.written >= this.samples.length) this.reset();
 		} else {
 			this.missed = 0;
 			this.frames++;
@@ -178,12 +201,25 @@ export class SpectrumReader {
 
 		// Show what the microphone hears even before pitch lock. Only
 		// accepted frames contribute to the saved spectrum and centroid.
-		if (quiet) return null;
+		if (!power) return null;
+		this.transform(measuring && valid);
+		if (this.progress < 1) {
+			if (this.written >= this.samples.length) this.reset();
+			return null;
+		}
+
+		return {
+			...this.metrics(this.pitchSum / this.needed, this.powerSum / this.written, this.magnitude),
+			db: this.db, binHz: this.binHz, samples: this.samples.subarray(0, this.written), rate: this.rate
+		};
+	}
+
+	/** Window the frame after any replay samples have been copied. */
+	private transform(accumulate: boolean): void {
 		const bins = this.fft.createComplexArray();
 		for (let i = 0; i < this.size; i++) this.frame[i] *= this.window[i];
 		this.fft.realTransform(bins, this.frame);
-		const binHz = this.binHz;
-		const display = measuring && valid ? this.magnitude : this.preview;
+		const display = accumulate ? this.magnitude : this.preview;
 		for (let i = this.firstBin; i < display.length; i++) {
 			const amplitude = Math.hypot(bins[2 * i], bins[2 * i + 1]);
 			if (display === this.preview) display[i] = amplitude;
@@ -194,27 +230,31 @@ export class SpectrumReader {
 		}
 		const peak = Math.max(...display);
 		this.db = Array.from(display, m => peak ? Math.max(-60, 20 * Math.log10(m / peak)) : -60);
-		if (this.progress < 1) {
-			if (this.written >= this.samples.length) this.reset();
-			return null;
-		}
+	}
 
-		// Avoid letting hundreds of barely audible noise bins dominate the
-		// magnitude centroid. Use the same floor as the graph.
-		let mass = 0, weighted = 0, total = 0, high = 0;
-		for (const [i, m] of this.magnitude.entries()) {
+	/** Shared 0–100 timbre heuristic for a single window or the full steady take. */
+	private metrics(hz: number, meanPower: number, spectrum: Float64Array): ToneReading {
+		let mass = 0, weighted = 0, total = 0, high = 0, low = 0;
+		for (let i = this.firstBin; i < spectrum.length; i++) {
 			if (this.db[i] <= -60) continue;
+			const frequency = i * this.binHz;
+			const m = spectrum[i];
+			const energy = spectrum === this.preview ? m * m : this.energy[i];
 			mass += m;
-			weighted += m * i * binHz;
-			total += this.energy[i];
-			if (i * binHz >= HIGH_HZ) high += this.energy[i];
+			weighted += m * frequency;
+			total += energy;
+			if (frequency >= HIGH_HZ) high += energy;
+			// Group bins by nearest harmonic, excluding sub-fundamental rumble.
+			if (frequency >= 0.5 * hz && frequency < 3.5 * hz) low += energy;
 		}
+		const centroid = weighted / mass;
+		// Scale centroid over the first three octaves above the fundamental.
+		// Root power gives small amounts of high-frequency energy some weight.
+		const spread = Math.min(1, Math.max(0, Math.log2(centroid / hz) / 3));
+		const warmth = 45 * (1 - spread) + 30 * (1 - Math.sqrt(high / total)) + 25 * low / total;
 		return {
-			hz: this.pitchSum / this.needed,
-			centroid: weighted / mass,
-			highPercent: 100 * high / total,
-			levelDb: 10 * Math.log10(this.powerSum / this.written),
-			db: this.db, binHz, samples: this.samples.subarray(0, this.written), rate: this.rate
+			hz, centroid, warmth, levelDb: 10 * Math.log10(meanPower),
+			highPercent: 100 * high / total, lowPercent: 100 * low / total
 		};
 	}
 }
