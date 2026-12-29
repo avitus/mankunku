@@ -1,0 +1,8664 @@
+[
+	{
+		"id": "std-001",
+		"name": "Love for Sale (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					3,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 8,
+			"pitchComplexity": 3,
+			"rhythmComplexity": 16,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"love-for-sale",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 8
+		}
+	},
+	{
+		"id": "std-002",
+		"name": "Mack the Knife (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 8,
+			"pitchComplexity": 6,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"mack-the-knife",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 8
+		}
+	},
+	{
+		"id": "std-003",
+		"name": "When the Saints Go Marching In (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 9,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 1,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"when-the-saints-go-marching-in",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 9
+		}
+	},
+	{
+		"id": "std-004",
+		"name": "Freddie Freeloader (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 10,
+			"pitchComplexity": 1,
+			"rhythmComplexity": 24,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"freddie-freeloader",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 10
+		}
+	},
+	{
+		"id": "std-005",
+		"name": "How High the Moon (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 13,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 12,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"how-high-the-moon",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 13
+		}
+	},
+	{
+		"id": "std-006",
+		"name": "Cherokee (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 14,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 10,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"cherokee",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [
+				"note values halved"
+			],
+			"calculatedLevel": 14
+		}
+	},
+	{
+		"id": "std-007",
+		"name": "Moon River (head)",
+		"timeSignature": [
+			3,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 74,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 15,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 16,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"moon-river",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 15
+		}
+	},
+	{
+		"id": "std-008",
+		"name": "Have You Met Miss Jones? (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 76,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 17,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 12,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"have-you-met-miss-jones",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 17
+		}
+	},
+	{
+		"id": "std-009",
+		"name": "Milestones (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 17,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 30,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"milestones",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 17
+		}
+	},
+	{
+		"id": "std-010",
+		"name": "Lester Leaps In (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 18,
+			"pitchComplexity": 6,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"lester-leaps-in",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 18
+		}
+	},
+	{
+		"id": "std-011",
+		"name": "Groovin' High (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 19,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 34,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"groovin-high",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 19
+		}
+	},
+	{
+		"id": "std-012",
+		"name": "I Got Rhythm (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 74,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 19,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"i-got-rhythm",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 19
+		}
+	},
+	{
+		"id": "std-013",
+		"name": "I Got Rhythm (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 74,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 19,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"i-got-rhythm",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 19
+		}
+	},
+	{
+		"id": "std-014",
+		"name": "Just Friends (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					5,
+					3
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					11,
+					6
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 12,
+			"rhythmComplexity": 33,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"just-friends",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 21
+		}
+	},
+	{
+		"id": "std-015",
+		"name": "My Little Suede Shoes (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 14,
+			"rhythmComplexity": 34,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"my-little-suede-shoes",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-016",
+		"name": "On the Sunny Side of the Street (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 16,
+			"rhythmComplexity": 32,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"on-the-sunny-side-of-the-street",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-017",
+		"name": "The Preacher (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 76,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"the-preacher",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-018",
+		"name": "All of Me (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 23,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 43,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"all-of-me",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 23
+		}
+	},
+	{
+		"id": "std-019",
+		"name": "Georgia on My Mind (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					7,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					9,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 23,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"georgia-on-my-mind",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 23
+		}
+	},
+	{
+		"id": "std-020",
+		"name": "C Jam Blues (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 25,
+			"pitchComplexity": 12,
+			"rhythmComplexity": 44,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"c-jam-blues",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 25
+		}
+	},
+	{
+		"id": "std-021",
+		"name": "Satin Doll (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 25,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 49,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"satin-doll",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 25
+		}
+	},
+	{
+		"id": "std-022",
+		"name": "In a Sentimental Mood (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 44,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"in-a-sentimental-mood",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-023",
+		"name": "Mercy, Mercy, Mercy (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 49,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"mercy-mercy-mercy",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-024",
+		"name": "Tenor Madness (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 49,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"tenor-madness",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-025",
+		"name": "Well, You Needn't (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 39,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"well-you-needn-t",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-026",
+		"name": "Days of Wine and Roses (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					5,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 38,
+			"rhythmComplexity": 12,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"days-of-wine-and-roses",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-027",
+		"name": "Doxy (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 76,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 40,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"doxy",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-028",
+		"name": "Body and Soul (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 23,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"body-and-soul",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-029",
+		"name": "Corcovado (Quiet Nights) (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.major",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 14,
+			"rhythmComplexity": 53,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"corcovado-quiet-nights",
+			"major-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-030",
+		"name": "Softly, as in a Morning Sunrise (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 4,
+			"pitchComplexity": 7,
+			"rhythmComplexity": 1,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"softly-as-in-a-morning-sunrise",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 4
+		}
+	},
+	{
+		"id": "std-031",
+		"name": "Summertime (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 18,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 33,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"summertime",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": true,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 18
+		}
+	},
+	{
+		"id": "std-032",
+		"name": "It Don't Mean a Thing (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					11,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 28,
+			"rhythmComplexity": 12,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"it-don-t-mean-a-thing",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-033",
+		"name": "Walkin' (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 23,
+			"pitchComplexity": 14,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"walkin",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 23
+		}
+	},
+	{
+		"id": "std-034",
+		"name": "Song for My Father (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 24,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 34,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"song-for-my-father",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 24
+		}
+	},
+	{
+		"id": "std-035",
+		"name": "Blue Skies (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					13,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 25,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 33,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"blue-skies",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 25
+		}
+	},
+	{
+		"id": "std-036",
+		"name": "Blue Train (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"blue-train",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-037",
+		"name": "Sonnymoon for Two (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 37,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"sonnymoon-for-two",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-038",
+		"name": "Work Song (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 51,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"work-song",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-039",
+		"name": "Afro Blue (head)",
+		"timeSignature": [
+			3,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 19,
+			"rhythmComplexity": 41,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"afro-blue",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-040",
+		"name": "Summertime (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 18,
+			"rhythmComplexity": 43,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"summertime",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": true,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-041",
+		"name": "Equinox (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 22,
+			"rhythmComplexity": 39,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"equinox",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-042",
+		"name": "Mr. P.C. (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 16,
+			"rhythmComplexity": 50,
+			"lengthBars": 2
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"mr-p-c",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-043",
+		"name": "Stolen Moments (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 58,
+			"lengthBars": 1
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"stolen-moments",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-044",
+		"name": "Bags' Groove (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					15,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					2,
+					1
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					19,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "pentatonic.minor",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 25,
+			"rhythmComplexity": 39,
+			"lengthBars": 3
+		},
+		"category": "pentatonic",
+		"tags": [
+			"standard",
+			"bags-groove",
+			"minor-pentatonic"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor pentatonic",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-045",
+		"name": "When the Saints Go Marching In (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 9,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"when-the-saints-go-marching-in",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 9
+		}
+	},
+	{
+		"id": "std-046",
+		"name": "St. Thomas (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 10,
+			"pitchComplexity": 12,
+			"rhythmComplexity": 7,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"st-thomas",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 10
+		}
+	},
+	{
+		"id": "std-047",
+		"name": "All the Things You Are (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					1
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					3,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 13,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 16,
+			"lengthBars": 3
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"all-the-things-you-are",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 13
+		}
+	},
+	{
+		"id": "std-048",
+		"name": "Stella by Starlight (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 13,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 10,
+			"lengthBars": 3
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"stella-by-starlight",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 13
+		}
+	},
+	{
+		"id": "std-049",
+		"name": "On Green Dolphin Street (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					1
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					5,
+					3
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					11,
+					6
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 17,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 29,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"on-green-dolphin-street",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 17
+		}
+	},
+	{
+		"id": "std-050",
+		"name": "Misty (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 19,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 33,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"misty",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 19
+		}
+	},
+	{
+		"id": "std-051",
+		"name": "Perdido (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					9,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 20,
+			"pitchComplexity": 3,
+			"rhythmComplexity": 46,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"perdido",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 20
+		}
+	},
+	{
+		"id": "std-052",
+		"name": "Bye Bye Blackbird (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 22,
+			"rhythmComplexity": 17,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"bye-bye-blackbird",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 20
+		}
+	},
+	{
+		"id": "std-053",
+		"name": "Fly Me to the Moon (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"fly-me-to-the-moon",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 21
+		}
+	},
+	{
+		"id": "std-054",
+		"name": "I'll Remember April (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 19,
+			"rhythmComplexity": 12,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"i-ll-remember-april",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 16
+		}
+	},
+	{
+		"id": "std-055",
+		"name": "Pennies from Heaven (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 19,
+			"rhythmComplexity": 17,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"pennies-from-heaven",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 18
+		}
+	},
+	{
+		"id": "std-056",
+		"name": "There Will Never Be Another You (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					2,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					9,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 23,
+			"rhythmComplexity": 6,
+			"lengthBars": 3
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"there-will-never-be-another-you",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 16
+		}
+	},
+	{
+		"id": "std-057",
+		"name": "Desafinado (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 23,
+			"pitchComplexity": 6,
+			"rhythmComplexity": 49,
+			"lengthBars": 1
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"desafinado",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 23
+		}
+	},
+	{
+		"id": "std-058",
+		"name": "The Girl from Ipanema (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 62,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 24,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 44,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"the-girl-from-ipanema",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 24
+		}
+	},
+	{
+		"id": "std-059",
+		"name": "St. Thomas (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 25,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"st-thomas",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 25
+		}
+	},
+	{
+		"id": "std-060",
+		"name": "Tea for Two (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 65,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 25,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 49,
+			"lengthBars": 1
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"tea-for-two",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 25
+		}
+	},
+	{
+		"id": "std-061",
+		"name": "Four (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"four",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-062",
+		"name": "In a Mellow Tone (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 51,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"in-a-mellow-tone",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-063",
+		"name": "Ornithology (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"ornithology",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-064",
+		"name": "Wave (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					7,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					15,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 14,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"wave",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-065",
+		"name": "Fly Me to the Moon (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 71,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					13,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 39,
+			"lengthBars": 3
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"fly-me-to-the-moon",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-066",
+		"name": "As Time Goes By (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 44,
+			"lengthBars": 2
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"as-time-goes-by",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-067",
+		"name": "Don't Get Around Much Anymore (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.ionian",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 57,
+			"lengthBars": 1
+		},
+		"category": "major-chord",
+		"tags": [
+			"standard",
+			"don-t-get-around-much-anymore",
+			"major"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Major",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-068",
+		"name": "It Don't Mean a Thing (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 66,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.minor",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 7,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"it-don-t-mean-a-thing",
+			"blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-069",
+		"name": "St. Louis Blues (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 66,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.minor",
+		"difficulty": {
+			"level": 24,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 43,
+			"lengthBars": 1
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"st-louis-blues",
+			"blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 24
+		}
+	},
+	{
+		"id": "std-070",
+		"name": "Birks' Works (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 66,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 66,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.minor",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 24,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"birks-works",
+			"blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-071",
+		"name": "Take Five (head)",
+		"timeSignature": [
+			5,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 66,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.minor",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 25,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"take-five",
+			"blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-072",
+		"name": "Sister Sadie (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.major",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 58,
+			"lengthBars": 1
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"sister-sadie",
+			"major-blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues (major blues)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-073",
+		"name": "Tuxedo Junction (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					3,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					15,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.major",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 44,
+			"lengthBars": 3
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"tuxedo-junction",
+			"major-blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues (major blues)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-074",
+		"name": "Straight, No Chaser (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					11,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.major",
+		"difficulty": {
+			"level": 29,
+			"pitchComplexity": 18,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"straight-no-chaser",
+			"major-blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues (major blues)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 29
+		}
+	},
+	{
+		"id": "std-075",
+		"name": "Centerpiece (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					9,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					11,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "blues.major",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 20,
+			"rhythmComplexity": 44,
+			"lengthBars": 2
+		},
+		"category": "blues",
+		"tags": [
+			"standard",
+			"centerpiece",
+			"major-blues"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Blues (major blues)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-076",
+		"name": "Footprints (head)",
+		"timeSignature": [
+			6,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.dorian",
+		"difficulty": {
+			"level": 14,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 9,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"footprints",
+			"dorian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Dorian",
+			"straight": true,
+			"adjustments": [
+				"rhythm evened to quarters"
+			],
+			"calculatedLevel": 14
+		}
+	},
+	{
+		"id": "std-077",
+		"name": "So What (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 69,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.dorian",
+		"difficulty": {
+			"level": 16,
+			"pitchComplexity": 1,
+			"rhythmComplexity": 39,
+			"lengthBars": 1
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"so-what",
+			"dorian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Dorian",
+			"straight": false,
+			"adjustments": [
+				"the horn answer"
+			],
+			"calculatedLevel": 16
+		}
+	},
+	{
+		"id": "std-078",
+		"name": "Impressions (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.dorian",
+		"difficulty": {
+			"level": 22,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"impressions",
+			"dorian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Dorian",
+			"straight": false,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 22
+		}
+	},
+	{
+		"id": "std-079",
+		"name": "Impressions (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 75,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.dorian",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 23,
+			"rhythmComplexity": 36,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"impressions",
+			"dorian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Dorian",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-080",
+		"name": "So What (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 57,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.dorian",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 21,
+			"rhythmComplexity": 44,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"so-what",
+			"dorian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Dorian",
+			"straight": false,
+			"adjustments": [
+				"bass riff from its second note"
+			],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-081",
+		"name": "A Foggy Day (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.mixolydian",
+		"difficulty": {
+			"level": 8,
+			"pitchComplexity": 6,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"a-foggy-day",
+			"mixolydian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Mixolydian",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 8
+		}
+	},
+	{
+		"id": "std-082",
+		"name": "Yardbird Suite (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.mixolydian",
+		"difficulty": {
+			"level": 12,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 20,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"yardbird-suite",
+			"mixolydian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Mixolydian",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 12
+		}
+	},
+	{
+		"id": "std-083",
+		"name": "What Is This Thing Called Love? (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 69,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.mixolydian",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 39,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"what-is-this-thing-called-love",
+			"mixolydian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Mixolydian",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-084",
+		"name": "Night Train (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "major",
+		"notes": [
+			{
+				"pitch": 64,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.mixolydian",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 50,
+			"lengthBars": 1
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"night-train",
+			"mixolydian"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Mixolydian",
+			"straight": false,
+			"adjustments": [
+				"dotted pairs written as swung eighths"
+			],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-085",
+		"name": "Autumn Leaves (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 68,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 10,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"autumn-leaves",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 10
+		}
+	},
+	{
+		"id": "std-086",
+		"name": "Autumn Leaves (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 10,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"autumn-leaves",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 10
+		}
+	},
+	{
+		"id": "std-087",
+		"name": "How High the Moon (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 10,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 10,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"how-high-the-moon",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 10
+		}
+	},
+	{
+		"id": "std-088",
+		"name": "Beautiful Love (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 58,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 13,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 12,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"beautiful-love",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 13
+		}
+	},
+	{
+		"id": "std-089",
+		"name": "My Favorite Things (head)",
+		"timeSignature": [
+			3,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 13,
+			"pitchComplexity": 17,
+			"rhythmComplexity": 7,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"my-favorite-things",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 13
+		}
+	},
+	{
+		"id": "std-090",
+		"name": "My Funny Valentine (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 14,
+			"pitchComplexity": 13,
+			"rhythmComplexity": 16,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"my-funny-valentine",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 14
+		}
+	},
+	{
+		"id": "std-091",
+		"name": "Caravan (head)",
+		"timeSignature": [
+			2,
+			2
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 68,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					4
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 17,
+			"pitchComplexity": 21,
+			"rhythmComplexity": 9,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"caravan",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 17
+		}
+	},
+	{
+		"id": "std-092",
+		"name": "My Funny Valentine (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 68,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					2
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					7,
+					4
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					2,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 21,
+			"pitchComplexity": 25,
+			"rhythmComplexity": 12,
+			"lengthBars": 3
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"my-funny-valentine",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 20
+		}
+	},
+	{
+		"id": "std-093",
+		"name": "Alone Together (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 23,
+			"pitchComplexity": 8,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"alone-together",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 23
+		}
+	},
+	{
+		"id": "std-094",
+		"name": "How Insensitive (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 68,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 26,
+			"pitchComplexity": 10,
+			"rhythmComplexity": 50,
+			"lengthBars": 1
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"how-insensitive",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [
+				"long held notes shortened"
+			],
+			"calculatedLevel": 26
+		}
+	},
+	{
+		"id": "std-095",
+		"name": "Black Orpheus (Manhã de Carnaval) (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					2,
+					3
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					5,
+					3
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					6
+				],
+				"offset": [
+					11,
+					6
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 22,
+			"rhythmComplexity": 35,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"black-orpheus-manha-de-carnaval",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-096",
+		"name": "Blue Train (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 74,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 70,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 15,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"blue-train",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	},
+	{
+		"id": "std-097",
+		"name": "'Round Midnight (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 55,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					1,
+					1
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 21,
+			"rhythmComplexity": 38,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"round-midnight",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [
+				"written at double the note values"
+			],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-098",
+		"name": "Cry Me a River (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 72,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 67,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					1
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					9,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 28,
+			"pitchComplexity": 16,
+			"rhythmComplexity": 45,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"cry-me-a-river",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 28
+		}
+	},
+	{
+		"id": "std-099",
+		"name": "Blue Bossa (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 67,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					0,
+					1
+				]
+			},
+			{
+				"pitch": 65,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					8
+				]
+			},
+			{
+				"pitch": 63,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					5,
+					8
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					2
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "major.aeolian",
+		"difficulty": {
+			"level": 30,
+			"pitchComplexity": 11,
+			"rhythmComplexity": 57,
+			"lengthBars": 2
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"blue-bossa",
+			"minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Minor (Aeolian)",
+			"straight": true,
+			"adjustments": [],
+			"calculatedLevel": 30
+		}
+	},
+	{
+		"id": "std-100",
+		"name": "Solar (head)",
+		"timeSignature": [
+			4,
+			4
+		],
+		"key": "C",
+		"mode": "minor",
+		"notes": [
+			{
+				"pitch": 60,
+				"duration": [
+					3,
+					8
+				],
+				"offset": [
+					1,
+					8
+				]
+			},
+			{
+				"pitch": 59,
+				"duration": [
+					1,
+					4
+				],
+				"offset": [
+					1,
+					2
+				]
+			},
+			{
+				"pitch": 62,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					3,
+					4
+				]
+			},
+			{
+				"pitch": 60,
+				"duration": [
+					1,
+					8
+				],
+				"offset": [
+					7,
+					8
+				]
+			}
+		],
+		"harmony": [],
+		"scaleId": "melodic-minor.melodic-minor",
+		"difficulty": {
+			"level": 27,
+			"pitchComplexity": 9,
+			"rhythmComplexity": 54,
+			"lengthBars": 1
+		},
+		"category": "modal",
+		"tags": [
+			"standard",
+			"solar",
+			"melodic-minor"
+		],
+		"source": "candidate",
+		"review": {
+			"scale": "Melodic minor",
+			"straight": false,
+			"adjustments": [],
+			"calculatedLevel": 27
+		}
+	}
+]
