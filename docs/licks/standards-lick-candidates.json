@@ -65,7 +65,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 8
+			"calculatedLevel": 8,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -143,7 +147,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 8
+			"calculatedLevel": 8,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -232,7 +240,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 9
+			"calculatedLevel": 9,
+			"cut": {
+				"start": "3 notes before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -288,7 +300,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 10
+			"calculatedLevel": 10,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -377,7 +393,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 13
+			"calculatedLevel": 13,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -479,7 +499,11 @@
 			"adjustments": [
 				"note values halved"
 			],
-			"calculatedLevel": 14
+			"calculatedLevel": 14,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -546,7 +570,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 15
+			"calculatedLevel": 15,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -635,7 +663,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 17
+			"calculatedLevel": 17,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -713,7 +745,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 17
+			"calculatedLevel": 17,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -791,7 +827,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 18
+			"calculatedLevel": 18,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -869,7 +909,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 19
+			"calculatedLevel": 19,
+			"cut": {
+				"start": "2 notes before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -947,7 +991,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 19
+			"calculatedLevel": 19,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -1025,7 +1073,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 19
+			"calculatedLevel": 19,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -1116,7 +1168,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 21
+			"calculatedLevel": 21,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -1194,7 +1250,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -1296,7 +1356,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -1385,7 +1449,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -1452,7 +1520,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 23
+			"calculatedLevel": 23,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -1530,7 +1602,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 23
+			"calculatedLevel": 23,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -1630,7 +1706,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 25
+			"calculatedLevel": 25,
+			"cut": {
+				"start": "the first of the four two-note figures is left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -1710,7 +1790,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 25
+			"calculatedLevel": 25,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -1799,7 +1883,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -1877,7 +1965,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -1955,7 +2047,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -2033,7 +2129,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -2146,7 +2246,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -2235,7 +2339,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -2337,7 +2445,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -2426,7 +2538,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -2482,7 +2598,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 4
+			"calculatedLevel": 4,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -2551,7 +2671,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 18
+			"calculatedLevel": 18,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -2662,7 +2786,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -2751,7 +2879,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 23
+			"calculatedLevel": 23,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -2829,7 +2961,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 24
+			"calculatedLevel": 24,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -2929,7 +3065,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 25
+			"calculatedLevel": 25,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3018,7 +3158,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3118,7 +3262,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -3207,7 +3355,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3285,7 +3437,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3387,7 +3543,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3467,7 +3627,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": null,
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -3567,7 +3731,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": "starts mid-phrase",
+				"end": null
+			}
 		}
 	},
 	{
@@ -3645,7 +3813,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -3756,7 +3928,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -3834,7 +4010,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 9
+			"calculatedLevel": 9,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -3923,7 +4103,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 10
+			"calculatedLevel": 10,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -4001,7 +4185,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 13
+			"calculatedLevel": 13,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -4103,7 +4291,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 13
+			"calculatedLevel": 13,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4181,7 +4373,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 17
+			"calculatedLevel": 17,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -4248,7 +4444,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 19
+			"calculatedLevel": 19,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4315,7 +4515,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 20
+			"calculatedLevel": 20,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4426,7 +4630,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 20
+			"calculatedLevel": 20,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4515,7 +4723,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 21
+			"calculatedLevel": 21,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4626,7 +4838,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 16
+			"calculatedLevel": 16,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -4737,7 +4953,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 18
+			"calculatedLevel": 18,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -4848,7 +5068,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 16
+			"calculatedLevel": 16,
+			"cut": {
+				"start": null,
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -4926,7 +5150,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 23
+			"calculatedLevel": 23,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -5015,7 +5243,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 24
+			"calculatedLevel": 24,
+			"cut": {
+				"start": null,
+				"end": "two notes short of \"Tall and tan and young and lovely\""
+			}
 		}
 	},
 	{
@@ -5104,7 +5336,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 25
+			"calculatedLevel": 25,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -5182,7 +5418,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 25
+			"calculatedLevel": 25,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -5282,7 +5522,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -5371,7 +5615,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -5471,7 +5719,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -5560,7 +5812,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -5671,7 +5927,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -5771,7 +6031,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -5860,7 +6124,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -5938,7 +6206,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": "2 notes before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -6016,7 +6288,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 24
+			"calculatedLevel": 24,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -6116,7 +6392,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -6216,7 +6496,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -6294,7 +6578,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -6394,7 +6682,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": "stops mid-phrase"
+			}
 		}
 	},
 	{
@@ -6483,7 +6775,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 29
+			"calculatedLevel": 29,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -6583,7 +6879,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -6685,7 +6985,11 @@
 			"adjustments": [
 				"rhythm evened to quarters"
 			],
-			"calculatedLevel": 14
+			"calculatedLevel": 14,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -6743,7 +7047,11 @@
 			"adjustments": [
 				"the horn answer"
 			],
-			"calculatedLevel": 16
+			"calculatedLevel": 16,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -6834,7 +7142,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 22
+			"calculatedLevel": 22,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -6923,7 +7235,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7036,7 +7352,11 @@
 			"adjustments": [
 				"bass riff from its second note"
 			],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": "starts on the riff's second note",
+				"end": null
+			}
 		}
 	},
 	{
@@ -7114,7 +7434,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 8
+			"calculatedLevel": 8,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7192,7 +7516,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 12
+			"calculatedLevel": 12,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7303,7 +7631,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7394,7 +7726,11 @@
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -7472,7 +7808,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 10
+			"calculatedLevel": 10,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7550,7 +7890,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 10
+			"calculatedLevel": 10,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7628,7 +7972,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 10
+			"calculatedLevel": 10,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7717,7 +8065,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 13
+			"calculatedLevel": 13,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7806,7 +8158,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 13
+			"calculatedLevel": 13,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -7884,7 +8240,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 14
+			"calculatedLevel": 14,
+			"cut": {
+				"start": null,
+				"end": "ends on the fourth of six notes (\"My funny val-\")"
+			}
 		}
 	},
 	{
@@ -7986,7 +8346,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 17
+			"calculatedLevel": 17,
+			"cut": {
+				"start": null,
+				"end": "stops 3 notes short"
+			}
 		}
 	},
 	{
@@ -8097,7 +8461,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 20
+			"calculatedLevel": 20,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -8175,7 +8543,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 23
+			"calculatedLevel": 23,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -8244,7 +8616,11 @@
 			"adjustments": [
 				"long held notes shortened"
 			],
-			"calculatedLevel": 26
+			"calculatedLevel": 26,
+			"cut": {
+				"start": null,
+				"end": "stops 2 notes short"
+			}
 		}
 	},
 	{
@@ -8322,7 +8698,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": "stops 1 note short"
+			}
 		}
 	},
 	{
@@ -8411,7 +8791,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -8502,7 +8886,11 @@
 			"adjustments": [
 				"written at double the note values"
 			],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	},
 	{
@@ -8591,7 +8979,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 28
+			"calculatedLevel": 28,
+			"cut": {
+				"start": "the held opening note (\"Now\") is left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -8680,7 +9072,11 @@
 			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
-			"calculatedLevel": 30
+			"calculatedLevel": 30,
+			"cut": {
+				"start": "1 note before it left off",
+				"end": null
+			}
 		}
 	},
 	{
@@ -8758,7 +9154,11 @@
 			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
-			"calculatedLevel": 27
+			"calculatedLevel": 27,
+			"cut": {
+				"start": null,
+				"end": null
+			}
 		}
 	}
 ]
