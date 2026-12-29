@@ -6,6 +6,8 @@ Mankunku is a call-and-response app. The app plays you a phrase; you play it bac
 
 When you sign in, Home shows Ear Training, Lick Practice and a progress summary. Signed-out visitors see the public introduction.
 
+If Home can’t load the app, it may retry once. If you see **Mankunku hasn’t finished loading**, check your connection and choose **Reload page**. If the message returns, open Mankunku in a new tab. Keep your site data so you don’t lose unsynced practice or recordings.
+
 - Jump straight into **Side A** (Ear Training) or **Side B** (Lick Practice).
 - See your **streak** — consecutive days you've practiced. Skip a day and it resets to 1; the longest streak you've ever held is preserved separately.
 - See **today's key** — the key + scale rotating today. You can override this on the Settings page.

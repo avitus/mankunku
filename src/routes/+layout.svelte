@@ -260,6 +260,7 @@
 
 	onMount(() => {
 		hydrated = true;
+		window.dispatchEvent(new Event('mankunku:mounted'));
 		applyTheme();
 
 

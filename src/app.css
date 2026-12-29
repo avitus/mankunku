@@ -367,6 +367,24 @@ html {
 	color: var(--color-text);
 }
 
+#startup-recovery {
+	max-width: 30rem;
+	margin: 2rem auto;
+	width: calc(100% - 2rem);
+}
+
+/* On Home, use the empty dashboard space below the navigation. On other
+   pages keep the notice in flow so it never covers a form or article. */
+#startup-recovery:has(~ div [data-practice-startup]) {
+	position: absolute;
+	inset: 6rem 0 auto;
+	z-index: 1;
+}
+
+#startup-recovery:not([hidden]) ~ div [data-practice-startup] {
+	display: none;
+}
+
 /* -------------------------------------------------------------------- */
 /* Fraunces — Blue Note-era display serif. Variable font, Latin subset. */
 /* Self-hosted (no external font CDN dependency). License: SIL OFL 1.1.  */
