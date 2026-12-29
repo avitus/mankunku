@@ -229,3 +229,80 @@ Eighty-eight supplied a lick. The twelve in italics did not: their signature phr
 | 98 | Cry Me a River | Minor (Aeolian) | 28 | C5·e G4·e E♭4·e D4·e C4·h | 1 5 ♭3 2 1 | 4/4, beat &3 | swing | start: the held opening note ("Now") is left off |  |
 | 99 | Blue Bossa | Minor (Aeolian) | 30 | G4·q. F4·e E♭4·e D4·q C4·h | 5 4 ♭3 2 1 | 4/4, beat 1 | straight | start: 1 note before it left off |  |
 | 100 | Solar | Melodic minor | 27 | C4·q. B3·q D4·e C4·e | 1 7 2 1 | 4/4, beat &1 | swing |  |  |
+
+## Standards with no lick yet
+
+The twelve from the list above that gave no lick, and 58 more well-known standards that were not on the first list and have not been examined.
+
+| Standard | Why there is no lick |
+|---|---|
+| A Night in Tunisia | signature phrase rates above level 30 or does not sit in one scale |
+| Airegin | not examined yet |
+| All Blues | signature phrase rates above level 30 or does not sit in one scale |
+| Anthropology | not examined yet |
+| Au Privave | not examined yet |
+| Billie's Bounce | not examined yet |
+| Blue in Green | not examined yet |
+| Blue Monk | signature phrase rates above level 30 or does not sit in one scale |
+| Bluesette | not examined yet |
+| But Not for Me | not examined yet |
+| Cantaloupe Island | signature phrase rates above level 30 or does not sit in one scale |
+| Confirmation | not examined yet |
+| Darn That Dream | not examined yet |
+| Dolphin Dance | not examined yet |
+| Donna Lee | signature phrase rates above level 30 or does not sit in one scale |
+| Embraceable You | not examined yet |
+| Epistrophy | not examined yet |
+| Giant Steps | signature phrase rates above level 30 or does not sit in one scale |
+| Honeysuckle Rose | signature phrase rates above level 30 or does not sit in one scale |
+| I Can't Get Started | not examined yet |
+| I Remember Clifford | not examined yet |
+| If I Were a Bell | not examined yet |
+| Invitation | not examined yet |
+| It Could Happen to You | not examined yet |
+| Joy Spring | not examined yet |
+| Just in Time | not examined yet |
+| Killer Joe | not examined yet |
+| Like Someone in Love | not examined yet |
+| Lover Man | not examined yet |
+| Lullaby of Birdland | signature phrase rates above level 30 or does not sit in one scale |
+| Lullaby of the Leaves | not examined yet |
+| Lush Life | not examined yet |
+| Maiden Voyage | not examined yet |
+| Moanin' | signature phrase rates above level 30 or does not sit in one scale |
+| Mood Indigo | not examined yet |
+| My One and Only Love | not examined yet |
+| My Romance | not examined yet |
+| Naima | not examined yet |
+| Nardis | not examined yet |
+| Nica's Dream | not examined yet |
+| Night and Day | not examined yet |
+| Now's the Time | signature phrase rates above level 30 or does not sit in one scale |
+| Oleo | signature phrase rates above level 30 or does not sit in one scale |
+| One Note Samba | not examined yet |
+| Out of Nowhere | not examined yet |
+| Over the Rainbow | not examined yet |
+| Polka Dots and Moonbeams | not examined yet |
+| Recorda-Me | not examined yet |
+| Scrapple from the Apple | not examined yet |
+| Skylark | not examined yet |
+| Someday My Prince Will Come | not examined yet |
+| Someone to Watch Over Me | not examined yet |
+| Sophisticated Lady | not examined yet |
+| Speak Low | not examined yet |
+| Star Eyes | not examined yet |
+| Stardust | not examined yet |
+| Stompin' at the Savoy | not examined yet |
+| Sugar | not examined yet |
+| Sweet Georgia Brown | not examined yet |
+| Take the "A" Train | signature phrase rates above level 30 or does not sit in one scale |
+| The Nearness of You | not examined yet |
+| The Shadow of Your Smile | not examined yet |
+| There Is No Greater Love | not examined yet |
+| Things Ain't What They Used to Be | not examined yet |
+| Tune Up | not examined yet |
+| Waltz for Debby | not examined yet |
+| Watermelon Man | not examined yet |
+| What's New? | not examined yet |
+| Whisper Not | not examined yet |
+| You Don't Know What Love Is | not examined yet |
