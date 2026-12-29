@@ -45,10 +45,20 @@ export function createScoringCapture(
 ): ScoringCapture | null {
 	const native = contexts.get(context);
 	if (!native) return null;
-	const mic = nativeMicrophoneInput(native, source);
+	return createMonoCapture(native, nativeMicrophoneInput(native, source), onChunk);
+}
+
+/** Tap a native mono feed, including a single output of an interface channel splitter. */
+export function createMonoCapture(
+	native: AudioContext,
+	mic: AudioNode,
+	onChunk?: (chunk: Float32Array, offset: number) => void,
+	output = 0
+): ScoringCapture {
 	const node = new AudioWorkletNode(native, 'scoring-capture', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
 	try {
-		mic.connect(node);
+		if (output) mic.connect(node, output);
+		else mic.connect(node);
 		node.connect(native.destination);
 	} catch (error) {
 		try { mic.disconnect(node); } catch { /* connection may have failed */ }

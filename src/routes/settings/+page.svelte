@@ -630,6 +630,7 @@
 						/>
 					</SoundCheckRow>
 					<MicLevelCheck busy={calibrating} onStart={() => cancelCalibration()} />
+					<a class="studio-text-action" href="/spectrum">Compare mouthpiece tone ↗</a>
 				</div>
 			</StudioPanel>
 			<StudioPanel id="settings-key-centers" title="Key center highlighting in tunes">

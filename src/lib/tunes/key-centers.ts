@@ -167,6 +167,11 @@ export function tuneKeyCenters(tune: Tune, instrument: InstrumentConfig, options
 		const functions = region.secondaryDominants.map(event => `V/${event.targetDegree}`).join(', ');
 		add(region.key, 'major', region.segmentIndices, `Continuing major center through ${functions} with a diatonic return after each resolution.`);
 	}
+	for (const chain of analysis.dominantChains) {
+		add(chain.key, 'major', chain.segmentIndices, chain.viaTurnaround
+			? 'V/V resolves to V7. The iii–VI7–ii–V7 turnaround delays the major tonic.'
+			: 'V/V resolves to V7 and then to the major tonic.');
+	}
 	for (const passage of analysis.majorContinuations) {
 		const roles = [...new Set(passage.exceptions.map(e => e.role))].join(' and ');
 		add(passage.key, 'major', passage.segmentIndices, `Cadences on both sides support this center through the ${roles}.`);

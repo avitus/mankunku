@@ -84,7 +84,13 @@
 					<span class="studio-label" aria-hidden="true">{phase === 'loading' ? '' : practising ? 'Pause' : 'Start practice'}</span>
 				</div>
 				<section class="score studio-well" data-tour="score-display" aria-label={score ? 'Last take score' : 'Your score'}>
-					{#if score}<span class="sr-only">{GRADE_LABELS[score.grade]}</span>{/if}
+					{#if score}
+						<span class="sr-only">{GRADE_LABELS[score.grade]}</span>
+						<!-- Each published take has its own score object, even when all three values repeat. -->
+						{#key score}
+							<span class="score-pulse" aria-hidden="true"></span>
+						{/key}
+					{/if}
 					<dl class="score-values">
 						<div class="overall" style:color={score ? accuracyTier(score.overall) : 'var(--studio-text)'}>
 							<dt>Overall</dt><dd>{score ? pct(score.overall) : '—'}{#if score}<small>%</small>{/if}</dd>
@@ -195,7 +201,32 @@
 	.play-button:hover:not(:disabled) { filter: brightness(1.12); }
 	.play-button.active { background: linear-gradient(#ffffff15, transparent), var(--color-onair); }
 	.play-button:disabled { opacity: .5; cursor: not-allowed; }
-	.score { min-width: 0; padding: 24px 28px; border-color: color-mix(in srgb, var(--studio-text) 9%, transparent); box-shadow: none; }
+	.score { position: relative; min-width: 0; padding: 24px 28px; border-color: color-mix(in srgb, var(--studio-text) 9%, transparent); box-shadow: none; }
+	.score-pulse {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		border-radius: inherit;
+		opacity: 0;
+		box-shadow:
+			inset 0 0 0 1px color-mix(in srgb, var(--studio-accent-text) 65%, transparent),
+			inset 0 0 15px color-mix(in srgb, var(--studio-accent-text) 8%, transparent);
+		animation: score-pulse 460ms ease-out;
+	}
+	@keyframes score-pulse {
+		0%, 100% { opacity: 0; }
+		20% { opacity: 1; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.score-pulse {
+			box-shadow: inset 0 0 0 1px var(--studio-accent-text);
+			animation: score-hold 620ms step-end;
+		}
+	}
+	@keyframes score-hold {
+		from { opacity: 1; }
+		to { opacity: 0; }
+	}
 	.score-values { margin: 0; display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: clamp(8px, 2vw, 24px); }
 	.score-values dt { margin: 0 0 6px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--studio-muted); }
 	.score-values dd { margin: 0; font: 500 clamp(26px, 3vw, 36px)/1 var(--font-display); font-variant-numeric: tabular-nums; }

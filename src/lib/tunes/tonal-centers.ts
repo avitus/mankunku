@@ -1,9 +1,10 @@
-import type { PitchClass } from '$lib/types/music';
+import type { Fraction, PitchClass } from '$lib/types/music';
 import type { ChordEvidence } from '$lib/music/chord-evidence';
 import { addFractions, compareFractions, fractionToFloat, subtractFractions } from '$lib/music/intervals';
 import { transposePitchClass, pitchClassInterval } from '$lib/music/transposition';
 import type { FlattenedTune } from './flatten';
 import type { Cornerstone, MajorRegion } from './harmonic-analysis';
+import type { DetectedProgression } from './progression-detector';
 
 export interface SecondaryDominant {
 	segmentIndices: number[];
@@ -27,6 +28,76 @@ function supportedDominant(chord: ChordEvidence | null, scale: Set<PitchClass>):
 	const core = [0, 4, 7, 10].map(interval => transposePitchClass(chord.root, interval));
 	return core.every(pitch => chord.pitchClasses.includes(pitch)) &&
 		chord.pitchClasses.every(pitch => scale.has(pitch) || core.includes(pitch));
+}
+
+export interface DominantChain {
+	key: PitchClass;
+	segmentIndices: number[];
+	dominant: SecondaryDominant;
+	tonicIndex: number;
+	viaTurnaround: boolean;
+}
+
+/**
+ * A sounded major I confirms V/V → V7, either immediately or via an existing
+ * iii–VI7–ii–V7–I. Only the arriving I may open the next section. A cyclic
+ * practice match cannot supply an arrival missing from this performance.
+ */
+export function dominantChains(flat: FlattenedTune, order: number[], evidence: (ChordEvidence | null)[],
+	progressions: DetectedProgression[], barLength: number, boundaries: number[]): DominantChain[] {
+	const result: DominantChain[] = [];
+	const turns = new Map<number, DetectedProgression>();
+	for (const p of progressions) {
+		if (!p.wrapsAround && (p.type === 'iii-VI-ii-V-I' || p.type === 'iii-VI-ii-V-I-long')) {
+			turns.set(p.segmentIndices[0], p);
+		}
+	}
+	const offset = (position: number): Fraction => flat.harmony[order[position]].startOffset;
+	const connected = (right: number): boolean =>
+		compareFractions(addFractions(offset(right - 1), flat.harmony[order[right - 1]].duration), offset(right)) === 0;
+
+	for (let i = 1; i + 1 < order.length; i++) {
+		const applied = evidence[order[i - 1]], fifth = evidence[order[i]];
+		if (!applied?.dominantSeventh || !fifth?.dominantSeventh ||
+			pitchClassInterval(fifth.root, applied.root) !== 7 || !connected(i)) continue;
+
+		const key = transposePitchClass(fifth.root, 5);
+		const scale = new Set(DEGREES.map((step: number): PitchClass => transposePitchClass(key, step)));
+		// Count all consecutive pieces of each dominant before testing brevity and spelling.
+		let start = i - 1, end = i + 1;
+		const continues = (position: number, root: PitchClass): boolean => {
+			const chord = evidence[order[position]];
+			return chord?.root === root && chord.dominantSeventh;
+		};
+		while (start > 0 && continues(start - 1, applied.root) && connected(start)) start--;
+		while (end < order.length && continues(end, fifth.root) && connected(end)) end++;
+		if (end === order.length || !connected(end) ||
+			fractionToFloat(subtractFractions(offset(i), offset(start))) > barLength) continue;
+		const pair = order.slice(start, end);
+		if (!pair.every((index: number): boolean => supportedDominant(evidence[index], scale))) continue;
+
+		const turn = turns.get(order[end]);
+		if (turn && (turn.localKey !== key || turn.segmentIndices.some((index: number): boolean => !evidence[index]))) continue;
+		// A practice template can accept I7. Only a written major tonic confirms this reading.
+		const tonicPosition = turn ? order.indexOf(turn.slots.at(-1)!.segmentIndices[0], end) : end;
+		const tonicIndex = order[tonicPosition];
+		const isTonic = (position: number): boolean => {
+			const chord = evidence[order[position]];
+			return !!chord?.majorTonic && chord.root === key && chord.pitchClasses.every((p: PitchClass): boolean => scale.has(p));
+		};
+		if (!isTonic(tonicPosition)) continue;
+		const entrance = fractionToFloat(offset(start));
+		const arrival = fractionToFloat(offset(tonicPosition));
+		if (boundaries.some((b: number): boolean => b > entrance && b < arrival)) continue;
+		let after = tonicPosition + 1;
+		while (after < order.length && isTonic(after) && connected(after) &&
+			!boundaries.includes(fractionToFloat(offset(after)))) after++;
+
+		result.push({ key, segmentIndices: order.slice(start, after),
+			dominant: { segmentIndices: order.slice(start, i), resolutionIndex: order[i], targetKey: fifth.root, targetDegree: 'V' },
+			tonicIndex, viaTurnaround: !!turn });
+	}
+	return result;
 }
 
 export interface MajorKeyTransition {

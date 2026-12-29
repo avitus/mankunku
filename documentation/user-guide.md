@@ -6,6 +6,8 @@ Mankunku is a call-and-response app. The app plays you a phrase; you play it bac
 
 When you sign in, Home shows Ear Training, Lick Practice and a progress summary. Signed-out visitors see the public introduction.
 
+If Home can’t load the app, it may retry once. If you see **Mankunku hasn’t finished loading**, check your connection and choose **Reload page**. If the message returns, open Mankunku in a new tab. Keep your site data so you don’t lose unsynced practice or recordings.
+
 - Jump straight into **Side A** (Ear Training) or **Side B** (Lick Practice).
 - See your **streak** — consecutive days you've practiced. Skip a day and it resets to 1; the longest streak you've ever held is preserved separately.
 - See **today's key** — the key + scale rotating today. You can override this on the Settings page.
@@ -26,7 +28,7 @@ This is the call-and-response loop.
 3. **Listen all the way through.** Don't start playing along. The phrase usually sits inside one or two bars; let the whole thing land in your ear before you reach for it. There is **no sheet music on this page** — that's the point. It's ear training, not reading.
 4. **Play it back.** When the phrase finishes, the metronome keeps going so you have a beat to lean on — there's no count-off; the click you were listening to is the one you come in on. Come in when you're ready: the mic is already open when your turn starts, so your first note's attack is always captured cleanly, and the take is trimmed back to just before your entrance, so your reaction time is discarded rather than scored. (The trim looks for your *playing* — the click's faint ring in an otherwise quiet room is ignored, so it can't be mistaken for your first note.) Answer on the next downbeat or leave a bar first: the phrase's own last note ringing from your speakers is not taken for your entrance. Two things to know. The app needs one clear note from you after the phrase has ended, so if you start and stop within a beat it goes on waiting: play the line again. And the silence that ends a take is two seconds or one bar, whichever is longer, so after a phrase that runs to its bar line a bar's rest before you answer does not end it, at any tempo. After a phrase that ends a beat or more before its bar line, come in on the next downbeat: there a faint sound of the band can start that count early enough for a full bar's rest to run out about a tenth of a second before you play.
 5. **Stop playing.** After about two seconds of silence, the app decides you're done. At tempos under 120 BPM it waits a full bar instead, because a bar is longer than two seconds there and you may be resting one.
-6. **Read the score.** Your overall percentage lands next to the button, coloured by its grade — Perfect, Great, Good, Fair, or Try Again — with **Pitch** and **Rhythm** broken out underneath it. It takes a beat to appear: the number you see is the *definitive* re-score of the actual recording, not a live estimate (or the live score, in the rare case the recording can't be replayed), and once it's up it never changes. When you pause, a jazz quote and its author appear below the controls. The score stays put until the next one replaces it.
+6. **Read the score.** A thin teal outline briefly appears around the score when a new result arrives, even if all three percentages are identical to your last take. **Overall**, **Pitch** and **Rhythm** each use the colour of their grade. The previous score stays visible while the app checks your recording. If it can’t replay the recording, it uses the live score. When you pause, a jazz quote and its author appear below the controls.
 7. **Move on, or retry.** Above 70% counts as a pass and the loop rolls on to a new phrase. Below that, the *same* phrase comes round once more so you can take another swing — you don't have to do anything. Miss it a second time and the loop moves on anyway, so you're never stuck on one line.
 
 In **Progress → Sessions**, a generated lick’s title describes the call you heard. For example, an ascending major seventh arpeggio becomes a dominant seventh in Mixolydian because its last note drops a semitone. Numbers like **1-3-5-b7** are scale degrees relative to the key. An arrow separates two different figures. **x2** repeats the same notes. **Sequence x2** moves the figure up or down a scale step. The rhythm after the slash gives the written note values, even when the eighths swing. Older takes keep their original titles.
@@ -378,6 +380,32 @@ All volume dials use the same logarithmic travel and show decibels. **0.0 dB** m
 Master affects what you hear, including saved takes, but does not turn down the accompaniment recorded alongside your microphone. Melody, Click and Backing changes do affect the accompaniment captured in a new take. A saved take already contains its balance: on replay, use Master or the recording’s own volume control. Turning Melody or Backing now cannot separate those parts out of an existing recording.
 
 The band now uses one reference level everywhere. Ear Training, Lick Practice and the lab may sound louder than before at the same stored setting; adjust Master for comfort. Instrument timbres and musical dynamics still differ, so equal dB settings do not make every source sound equally loud. See [Audio routing and reference levels](./architecture/audio-pipeline.md#audio-routing-and-reference-levels) for the signal paths.
+
+## Comparing soprano and tenor mouthpieces
+
+Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
+
+Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
+
+Spectrum remembers your horn, input and channel in this browser only. It leaves the system input and other practice pages alone. If the microphone disconnects while recording starts, reconnect it, check the input and try again. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
+
+Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
+
+The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz on soprano or 60 Hz on tenor up to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
+
+The **warmth score** runs from 0 to 100. A higher score suggests a warmer sound. The table puts the highest score first, with an equals sign for ties. The score is a listening aid. A pure sine wave can score 100, so aim for a sound you like.
+
+- Up to 45 points come from the centroid relative to the played frequency. Each octave above the fundamental costs 15 points, down to zero.
+- Up to 30 points come from keeping upper frequencies soft. The calculation uses 30 times one minus the square root of the energy fraction above 2.5 kHz.
+- Up to 25 points come from the share of energy around the first three harmonics, measured between 0.5 and 3.5 times the fundamental.
+
+Use **Play** to compare the steady parts at matched levels. Small differences can come from the player. Repeat with a lower and a higher note to see whether the order holds. Choose **Save CSV** before switching notes to keep that comparison’s measurements. Takes stay in this tab and clear when you leave the page.
+
+### Practising long tones
+
+Select your horn and mic channel, then choose **Live tone → Start listening**. Hold one comfortable note at a steady volume. The first steady tone sets a reference after about a second. The line marks the reference. The dot moves left toward 100 as the score gets warmer and right toward 0 as it gets brighter. The graph and score use a rolling half-second average. The mic peak meter still reacts immediately. Try changing your voicing gradually and watch for “warmer” or “brighter”. Listen for the sound you want, then choose **Set reference** to practise returning to it.
+
+Take a breath and play the same note again to keep your reference. A different sustained note sets a new reference. If the input level changes by more than 6 dB, match your starting volume before judging the change. Keep the mic distance and gain fixed. **Stop listening** releases the mic. Live tone saves no audio, and switching back to **Compare** keeps your previous takes.
 
 ## Scales
 

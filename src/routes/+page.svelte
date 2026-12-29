@@ -49,8 +49,12 @@
 
 	let today = $state(localDateStr(new Date()));
 	const practiceDays = $derived(countRecentPracticeDays(dailySummaries, today));
+	// The server knows who signed in, but has no browser practice state.
+	// Never present its placeholder values as an empty account.
+	let mounted = $state(false);
 	// A home tab left open overnight must drop the expired day, including after sleep.
 	onMount(() => {
+		mounted = true;
 		if (session && user) void measureSignIn();
 		const refreshDate = () => { today = localDateStr(new Date()); };
 		refreshDate();
@@ -118,6 +122,8 @@
      during SSR and on the client. -->
 {#if !isAuthenticated}
 	<HomeLanding />
+{:else if !mounted}
+	<p data-practice-startup role="status" class="py-12 text-center">Loading your practice data…</p>
 {:else}
 	<StudioPage title="Practice">
 		<div class="home-workspace">

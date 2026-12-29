@@ -121,6 +121,26 @@ test('tenor keeps the backdoor in Eb and returns from Ab on beat three', async (
 	]))).toEqual([['Ab major', '0%', '50%'], ['Eb major', '50%', '50%']]);
 });
 
+test('tenor keeps F7 and Bb7 in Eb before a turnaround or a direct return', async ({ page }) => {
+	const pair = [seg('Eb', '7', [1, 1], [1, 1]), seg('Ab', '7', [2, 1], [1, 1])];
+	await seedTunes(page, [sheet({ id: 'secondary', key: 'Db', sections: [
+		section({ bars: 4, harmony: [
+			seg('Db', 'maj7', [0, 1], [1, 2]), seg('Bb', 'min7', [1, 2], [1, 2]), ...pair,
+			seg('F', 'min7', [3, 1], [1, 4]), seg('Bb', '7', [13, 4], [1, 4]),
+			seg('Eb', 'min7', [7, 2], [1, 4]), seg('Ab', '7', [15, 4], [1, 4])
+		] }),
+		section({ bars: 4, harmony: [
+			seg('Db', 'maj7', [0, 1], [1, 1]), ...pair, seg('Db', 'maj7', [3, 1], [1, 1])
+		] })
+	] })]);
+	await page.goto('/tunes/secondary');
+	const chart = page.getByTestId('tune-chord-chart');
+	for (const bar of [1, 2, 5, 6]) {
+		await expect(chart.locator(`[data-bar="${bar}"] [data-key-center="Eb major"]`)).toBeVisible();
+	}
+	await expect(chart.locator('[data-bar="3"] [data-key-center="F minor"]')).toBeVisible();
+});
+
 test('freestyle keeps key centers without adding insertion windows', async ({ page }) => {
 	await seedTunes(page, [autumn]);
 	await seedStorage(page, { 'tune-practice-options': { mode: 'freestyle', strictness: 'guided', playHead: false } });

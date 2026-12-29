@@ -11,7 +11,10 @@ import {
 } from './phrase-continuity';
 import { minorCenters, type MinorCenter } from './minor-centers';
 import type { FlattenedTune } from './flatten';
-import { augmentedKeyTransitions, contextualMajorRegions, majorKeyTransitions, type ContextualMajorRegion, type MajorKeyTransition } from './tonal-centers';
+import {
+	augmentedKeyTransitions, contextualMajorRegions, dominantChains, majorKeyTransitions,
+	type ContextualMajorRegion, type DominantChain, type MajorKeyTransition
+} from './tonal-centers';
 
 interface HarmonicSpan {
 	/** Indices into the supplied flatten, never notation indices guessed from bars. */
@@ -47,6 +50,7 @@ export interface HarmonicAnalysis {
 	compatibleMajorRegions: MajorRegion[];
 	/** Governing centers with explained chromatic events; NEVER scale-based practice candidates. */
 	contextualMajorRegions: ContextualMajorRegion[];
+	dominantChains: DominantChain[];
 	majorKeyTransitions: MajorKeyTransition[];
 	majorContinuations: MajorContinuation[];
 	minorCenters: MinorCenter[];
@@ -145,7 +149,7 @@ export function analyzeHarmony(
 ): HarmonicAnalysis {
 	const empty: HarmonicAnalysis = {
 		progressions: [], cornerstones: [], reservedSegmentIndices: [], compatibleMajorRegions: [],
-		contextualMajorRegions: [], majorKeyTransitions: [], majorContinuations: [], minorCenters: [],
+		contextualMajorRegions: [], dominantChains: [], majorKeyTransitions: [], majorContinuations: [], minorCenters: [],
 		majorTurnarounds: [], borrowedMajorApproaches: [], backdoorDominants: [], majorRegions: [], issues: []
 	};
 	const [beats, unit] = tune.timeSignature;
@@ -228,6 +232,7 @@ export function analyzeHarmony(
 		compatibleMajorRegions, majorRegions,
 		backdoorDominants: backdoorDominants(flat, order, evidence, sectionBoundaries),
 		contextualMajorRegions: continuations,
+		dominantChains: dominantChains(flat, order, evidence, progressions, beats / unit, sectionBoundaries),
 		minorCenters: minorCenters(flat, evidence, cornerstones, beats / unit),
 		borrowedMajorApproaches: borrowedMajorApproaches(flat, order, evidence, compatibleMajorRegions, sectionBoundaries),
 		majorTurnarounds: majorTurnarounds(flat, order, evidence, compatibleMajorRegions, sectionBoundaries, beats / unit, formEnd, cyclic),

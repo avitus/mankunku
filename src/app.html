@@ -46,6 +46,68 @@
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<!-- The entry module itself can fail, before Kit's error hook or Sentry exists.
+		     Keep this outside the hydration target and independent of all imports. -->
+		<div id="startup-recovery" class="studio-desk studio-panel" hidden>
+			<div role="alert">
+				<strong class="font-display text-xl">Mankunku hasn’t finished loading</strong>
+				<p class="mt-2 mb-4">Check your connection and reload. If this keeps happening, try opening Mankunku in a new tab.</p>
+			</div>
+			<button type="button" class="studio-action">Reload page</button>
+		</div>
+		<script>
+			(() => {
+				const notice = document.getElementById('startup-recovery');
+				const retryKey = 'mankunku:startup-retry';
+				const show = () => { notice.hidden = false; };
+				// A stalled import or an engine that omits the error text still gets
+				// a way out. Slowness alone must never cause a reload.
+				const timer = setTimeout(show, 15000);
+				notice.querySelector('button').onclick = () => location.reload();
+
+				async function failed(event) {
+					const message = event.reason?.message ?? '';
+					if (!/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(message)) return;
+					event.preventDefault();
+					clearTimeout(timer);
+					window.removeEventListener('unhandledrejection', failed);
+					// Only the signed-in home placeholder is safe to replace
+					// automatically. Never replay a form or interrupt practice.
+					const home = document.querySelector('[data-practice-startup]');
+					if (!home || !navigator.onLine) return show();
+					try {
+						if (sessionStorage.getItem(retryKey)) return show();
+						// Same settling rule as document-settled.ts. Reloading before
+						// fonts finish aborts the first layout's downloads in Firefox.
+						const loaded = document.readyState === 'complete' ? Promise.resolve() :
+							new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+						const settled = Promise.race([
+							loaded.then(() => document.fonts.ready),
+							new Promise(resolve => setTimeout(resolve, 5000))
+						]);
+						const response = await fetch('/api/health', {
+							method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000)
+						});
+						if (!response.ok) return show();
+						await settled;
+						if (!notice.isConnected || !home.isConnected) return;
+						sessionStorage.setItem(retryKey, '1');
+						if (!sessionStorage.getItem(retryKey)) return show();
+						location.reload();
+					} catch {
+						// No reachable server or no reliable loop guard. Offer manual recovery.
+						show();
+					}
+				}
+				window.addEventListener('unhandledrejection', failed);
+				window.addEventListener('mankunku:mounted', () => {
+					clearTimeout(timer);
+					window.removeEventListener('unhandledrejection', failed);
+					notice.remove();
+					try { sessionStorage.removeItem(retryKey); } catch { /* unavailable */ }
+				}, { once: true });
+			})();
+		</script>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>
