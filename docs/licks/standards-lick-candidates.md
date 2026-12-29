@@ -291,7 +291,7 @@ Eighty-eight supplied a lick. The twelve in italics did not: their signature phr
 | 156 | Oleo | Major | 54 | C4·q G3·e D4·q. C4·q G3·e E4·q F4·q E4·e | 1 5 2 1 5 3 4 3 | 4/4, beat &1 | swing |  |  |
 | 157 | A Night in Tunisia | Blues + ♭6 7 | 57 | G3·e A♭3·et B3·et E♭4·et B♭4·h A♭4·e E♭4·e G♭4·e G4·q. | 5 ♭6 7 ♭3 ♭7 ♭6 ♭3 ♭5 5 | 4/4, beat &4 | straight |  |  |
 | 158 | Things Ain't What They Used to Be | Major pentatonic | 65 | G3·et C4·et E4·et G4·et A4·et G4·q A4·e C4·h E4·q. | 5 1 3 5 6 5 6 1 3 | 4/4, beat 1.3333333333333333 | swing |  |  |
-| 159 | Billie's Bounce | Major + ♭6 | 66 | C4·e B3·e C4·e F4·e A♭4·e A4·e F4·e D4·e F4·q D4·e F4·e | 1 7 1 4 ♭6 6 4 2 4 2 4 | 4/4, beat &4 | swing |  |  |
+| 159 | Billie's Bounce | Blues (major blues) + ♭5 | 66 | G4·e G♭4·e G4·e C5·e E♭5·e E5·e C5·e A4·e C5·q A4·e C5·e | 5 ♭5 5 1 ♭3 3 1 6 1 6 1 | 4/4, beat &4 | swing |  |  |
 | 160 | Like Someone in Love | Major | 66 | E4·q E4·h E4·q E4·q A4·q G4·q E4·q D4·q D4·h B4·q G4·h | 3 3 3 3 6 5 3 2 2 7 5 | 2/2, beat 1 | swing |  |  |
 | 161 | Lullaby of the Leaves | Blues + 2 | 66 | C4·q. D4·e E♭4·q. F4·e G♭4·q G4·q E♭5·q. D5·e C5·q. D5·e C5·q. | 1 2 ♭3 4 ♭5 5 ♭3 2 1 2 1 | 2/2, beat 1 | swing |  |  |
 | 162 | Lush Life | Major pentatonic | 66 | G3·e C4·e C4·e C4·e C4·e D4·e D4·e D4·e D4·e E4·qt E4·qt E4·q+et | 5 1 1 1 1 2 2 2 2 3 3 3 | 2/2, beat &4 | straight |  |  |
