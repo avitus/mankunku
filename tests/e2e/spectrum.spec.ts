@@ -64,6 +64,25 @@ for (const theme of ['dark', 'light']) {
 	});
 }
 
+test('keeps each horn’s written G4 and mouthpiece name separate', async ({ page }) => {
+	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
+	await page.goto('/spectrum');
+	const name = page.getByLabel('Mouthpiece A name');
+	const file = page.getByLabel('Audio file A');
+	await name.fill('Studio');
+	await file.setInputFiles('static/samples/soprano-sax/f_65.ogg');
+	await expect(page.getByText(/G4 · 3\d\d Hz/)).toBeVisible();
+	await page.getByRole('button', { name: 'Tenor' }).click();
+	await expect(name).toHaveValue('');
+	await expect(page.getByRole('button', { name: 'Record A' })).toBeVisible();
+	await name.fill('Classic');
+	await file.setInputFiles('static/samples/tenor-sax/f_53.ogg');
+	await expect(page.getByText(/G4 · 17\d Hz/)).toBeVisible();
+	await page.getByRole('button', { name: 'Soprano' }).click();
+	await expect(name).toHaveValue('Studio');
+	await expect(page.getByText(/G4 · 3\d\d Hz/)).toBeVisible();
+});
+
 test('links from Settings and the user guide reach the analyzer', async ({ page }) => {
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	await page.goto('/settings');

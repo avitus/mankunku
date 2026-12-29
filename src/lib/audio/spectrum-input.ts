@@ -1,14 +1,17 @@
 import { openSpectrumMic, spectrumSource, type SpectrumInput } from './spectrum-mic';
 import { createMonoCapture, prepareScoringCapture } from './scoring-capture';
-import { SpectrumReader, type SpectrumTake } from './spectrum';
+import { SpectrumReader, type SpectrumHorn, type SpectrumTake } from './spectrum';
 import { encodeWavMono16 } from './wav';
 
-const noTone = 'No steady note found. Hold one note for two seconds without vibrato.';
-const tooLoud = 'Input near clipping. Lower the mic gain or move back and try again.';
+/** Retain the last useful diagnosis through silence at the end of a take. */
+function failure(reader: SpectrumReader): string {
+	return 'No steady note found. ' + (reader.reason || 'Hold one note for two seconds and check your input level.');
+}
 
 /** Capture only until a sustained note is found. No monitor, backing mix or storage. */
 export async function recordSpectrum(
 	input: SpectrumInput,
+	horn: SpectrumHorn,
 	signal: AbortSignal,
 	opened: (settings: MediaTrackSettings) => void,
 	update: (reader: SpectrumReader) => void
@@ -24,17 +27,15 @@ export async function recordSpectrum(
 		signal.throwIfAborted();
 		const splitter = context.createChannelSplitter(input.channel);
 		source.connect(splitter);
-		const reader = new SpectrumReader(context.sampleRate);
+		const reader = new SpectrumReader(context.sampleRate, horn);
 		update(reader);
 		return await new Promise<SpectrumTake>((resolve, reject) => {
-			let hot = false;
 			const capture = createMonoCapture(context, splitter, (chunk) => {
 				const take = reader.push(chunk);
-				hot ||= reader.overload;
 				if (take) finish(take);
 				else update(reader);
 			}, input.channel - 1);
-			const timeout = setTimeout(() => finish(null, hot ? tooLoud : noTone), 15000);
+			const timeout = setTimeout(() => finish(null, failure(reader)), 15000);
 			/** Discard the partial note on cancellation or device loss. */
 			const cancel = () => finish(null, 'Recording stopped.');
 			/** Disconnect the silent worklet before resolving or rejecting the take. */
@@ -57,7 +58,7 @@ export async function recordSpectrum(
 }
 
 /** Read one short browser-decodable clip locally, with no output device or mic permission. */
-export async function importSpectrum(file: File, signal: AbortSignal): Promise<SpectrumTake> {
+export async function importSpectrum(file: File, horn: SpectrumHorn, signal: AbortSignal): Promise<SpectrumTake> {
 	const limit = 'Choose a short audio clip up to 30 seconds and 10 MB.';
 	if (file.size > 10_000_000) throw new Error(limit);
 	const context = new OfflineAudioContext(1, 1, 48000);
@@ -66,15 +67,13 @@ export async function importSpectrum(file: File, signal: AbortSignal): Promise<S
 	});
 	signal.throwIfAborted();
 	if (buffer.duration > 30) throw new Error(limit);
-	const reader = new SpectrumReader(buffer.sampleRate);
+	const reader = new SpectrumReader(buffer.sampleRate, horn);
 	const samples = buffer.getChannelData(0);
-	let hot = false;
 	for (let i = 0; i < samples.length; i += 2048) {
 		const take = reader.push(samples.subarray(i, i + 2048));
 		if (take) return take;
-		hot ||= reader.overload;
 	}
-	throw new Error(hot ? tooLoud : noTone);
+	throw new Error(failure(reader));
 }
 
 /** Match replay RMS, with peak headroom and a short ramp at both cut points. */

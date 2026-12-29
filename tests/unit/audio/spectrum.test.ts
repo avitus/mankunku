@@ -79,3 +79,50 @@ it('matches the replay level of quiet and loud recordings and fades their edges'
 		expect(10 * Math.log10(meanSquare)).toBeCloseTo(-21, 1);
 	}
 });
+
+describe('live long tones', () => {
+	for (const rate of [44100, 48000, 96000]) {
+		it(`retains the low tenor B-flat fundamental at ${rate} Hz`, () => {
+			const take = new SpectrumReader(rate, 'tenor-sax').push(tone(rate, 103.83, 0.5));
+			expect(take?.hz).toBeCloseTo(103.83, 0);
+			expect(take?.centroid).toBeCloseTo(103.83 * 3, -1);
+		});
+	}
+
+	it('recognises a quiet sustained note and leaves its spectrum at the recorded level', () => {
+		const quiet = measure(48000, 440, 0.5, 0.002);
+		expect(quiet.levelDb).toBeLessThan(-50);
+		expect(quiet.centroid).toBeCloseTo(1320, -1);
+	});
+
+	it('tracks a breathy soprano with light vibrato and isolated unclear frames', () => {
+		let phase = 0, seed = 928;
+		const samples = Float32Array.from({ length: 96000 }, (_, i) => {
+			const time = i / 48000;
+			phase += 2 * Math.PI * 349.23 * 2 ** (33 * Math.sin(2 * Math.PI * 5 * time) / 1200) / 48000;
+			const noise = (seed = Math.imul(seed, 16807)) / 2 ** 31;
+			if (i >= 2048 * 15 && i < 2048 * 16) return noise * 0.01;
+			return 0.03 * (Math.sin(phase) + 0.6 * Math.sin(phase * 2) + 0.8 * noise);
+		});
+		const take = new SpectrumReader(48000).push(samples);
+		expect(take).not.toBeNull();
+		expect(Math.abs(take!.hz - 349.23)).toBeLessThan(3);
+		expect(take!.levelDb).toBeLessThan(-25);
+	});
+
+	it('keeps a live spectrum even when the signal is outside the soprano range', () => {
+		const reader = new SpectrumReader(48000);
+		expect(reader.push(tone(48000, 110))).toBeNull();
+		expect(reader.hz).toBe(0);
+		expect(reader.db.length).toBeGreaterThan(100);
+		expect(reader.feedback).toMatch(/110 Hz/);
+	});
+
+	it('does not combine separate half notes or a changing pitch into a long tone', () => {
+		const reader = new SpectrumReader(48000);
+		for (const hz of [440, 466, 440, 440]) {
+			expect(reader.push(tone(48000, hz).slice(0, 36000))).toBeNull();
+			if (hz === 440) expect(reader.push(new Float32Array(12000))).toBeNull();
+		}
+	});
+});

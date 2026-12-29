@@ -10,9 +10,11 @@ test('uses the selected interface and channel for both the check and each record
 		const requests: MediaTrackConstraints[] = [];
 		let allowed = false;
 		let connected = true;
+		let channelTwoHz = 440;
 		Object.assign(window, {
 			inputProbe: {
 				tracks, requests,
+				playTenor: () => { channelTwoHz = 174.61; },
 				disconnect: () => {
 					connected = false;
 					navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
@@ -33,7 +35,7 @@ test('uses the selected interface and channel for both the check and each record
 			const context = new AudioContext();
 			const merger = context.createChannelMerger(2);
 			// A downmix, the wrong channel, or fallback to the built-in mic cannot give the expected pitch.
-			for (const [channel, hz] of (deviceId === 'ua' ? [330, 440] : [550, 550]).entries()) {
+			for (const [channel, hz] of (deviceId === 'ua' ? [330, channelTwoHz] : [550, 550]).entries()) {
 				const oscillator = context.createOscillator();
 				oscillator.frequency.value = hz;
 				const gain = context.createGain();
@@ -82,7 +84,16 @@ test('uses the selected interface and channel for both the check and each record
 	await expect(page.getByText(/· 330 Hz ·/)).toBeVisible();
 	await expect(page.getByText(/different mic inputs/)).toBeVisible();
 	await channel.selectOption('2');
+	await page.evaluate(() => Reflect.get(window, 'inputProbe').playTenor());
+	await page.getByRole('button', { name: 'Record C' }).click();
+	await expect(page.getByText(/Below soprano range/)).toBeVisible();
+	await page.getByRole('button', { name: 'Tenor' }).click();
+	await expect.poll(live).toBe(0);
+	await page.getByRole('button', { name: 'Record A' }).click();
+	await expect(page.getByText(/G4 · 175 Hz/)).toBeVisible();
+	await expect(page.getByText(/Universal Audio Thunderbolt · Ch 2/)).toBeVisible();
 	await page.reload();
+	await expect(page.getByRole('button', { name: 'Tenor' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(device).toHaveValue('ua');
 	await expect(channel).toHaveValue('2');
 	await page.getByRole('button', { name: 'Show inputs' }).click();

@@ -1,11 +1,14 @@
 import FFT from 'fft.js';
 import { PitchDetector } from 'pitchy';
+import { INSTRUMENTS } from '$lib/types/instruments';
+import { midiToFrequency } from '$lib/music/intervals';
 import { CEILING_PEAK } from './input-ceiling';
 
+export type SpectrumHorn = 'soprano-sax' | 'tenor-sax';
 export const MAX_HZ = 10000;
 const HIGH_HZ = 2500;
 const SETTLE_SECONDS = 0.2;
-const MEASURE_SECONDS = 1.4;
+const MEASURE_SECONDS = 1.2;
 
 export interface SpectrumTake {
 	/** Local only. Never include the opaque device ID in a download. */
@@ -54,17 +57,31 @@ export class SpectrumReader {
 	private frames = 0;
 	private pitchSum = 0;
 	private powerSum = 0;
-	private minHz = Infinity;
-	private maxHz = 0;
+	private readonly lowHz: number;
+	private readonly firstBin: number;
+	private readonly needed: number;
+	private written = 0;
+	private missed = 0;
+	private reference = 0;
+	private readonly preview: Float64Array;
+
+	feedback = '';
+	reason = '';
 
 	peak = 0;
 	overload = false;
 	hz = 0;
 	db: number[] = [];
 
-	constructor(readonly rate: number) {
+	constructor(readonly rate: number, readonly horn: SpectrumHorn = 'soprano-sax') {
 		if (rate < 2 * MAX_HZ) throw new Error('Use a sample rate of at least 20 kHz.');
-		this.size = 2 ** Math.round(Math.log2(rate * 0.045));
+		// Allow a flat low B-flat. Tenor sounds a full octave below soprano.
+		this.lowHz = midiToFrequency(INSTRUMENTS[horn].concertRangeLow - 1);
+		const tenor = horn === 'tenor-sax';
+		// A longer window resolves the lowest tenor fundamental without
+		// cutting off its lower FFT bins at the soprano's 100 Hz boundary.
+		this.size = 2 ** Math.round(Math.log2(rate * (tenor ? 0.09 : 0.045)));
+		this.firstBin = Math.ceil((tenor ? 60 : 100) / this.binHz);
 		this.detector = PitchDetector.forFloat32Array(this.size);
 		this.fft = new FFT(this.size);
 		this.frame = new Float32Array(this.size);
@@ -76,7 +93,9 @@ export class SpectrumReader {
 		});
 		this.magnitude = new Float64Array(Math.floor(MAX_HZ * this.size / rate) + 1);
 		this.energy = new Float64Array(this.magnitude.length);
-		this.samples = new Float32Array(Math.ceil(MEASURE_SECONDS * rate / this.size) * this.size);
+		this.preview = new Float64Array(this.magnitude.length);
+		this.needed = Math.ceil(MEASURE_SECONDS * rate / this.size);
+		this.samples = new Float32Array((this.needed + Math.ceil(this.needed * 0.15)) * this.size);
 		this.settle = Math.ceil(SETTLE_SECONDS * rate / this.size);
 	}
 
@@ -87,7 +106,7 @@ export class SpectrumReader {
 
 	/** Fraction of the continuous long tone collected, including settling time. */
 	get progress(): number {
-		return this.frames / (this.settle + this.samples.length / this.size);
+		return this.frames / (this.settle + this.needed);
 	}
 
 	/** Consume up to the first complete sustained note. */
@@ -109,8 +128,7 @@ export class SpectrumReader {
 	/** Discard an interrupted note, preserving the current meter reading. */
 	private reset(): void {
 		this.frames = this.pitchSum = this.powerSum = 0;
-		this.minHz = Infinity;
-		this.maxHz = 0;
+		this.reference = this.written = this.missed = 0;
 		this.magnitude.fill(0);
 		this.energy.fill(0);
 		this.db = [];
@@ -126,32 +144,60 @@ export class SpectrumReader {
 		}
 		this.overload = this.peak >= CEILING_PEAK;
 		const [hz, clarity] = this.detector.findPitch(this.frame, this.rate);
-		this.hz = clarity >= 0.85 && hz >= 190 && hz <= 1500 && power / this.size >= 1e-5 ? hz : 0;
-		if (!this.hz || this.overload) {
-			this.reset();
-			return null;
-		}
-		if (1200 * Math.log2(Math.max(hz, this.maxHz) / Math.min(hz, this.minHz)) > 55) this.reset();
-		this.minHz = Math.min(hz, this.minHz);
-		this.maxHz = Math.max(hz, this.maxHz);
-		if (++this.frames <= this.settle) return null;
+		// A quiet interface can still provide a very clear periodic signal.
+		const quiet = power / this.size < 1e-6;
+		const pitched = !quiet && clarity >= 0.65;
+		this.hz = pitched && hz >= this.lowHz && hz <= 1500 ? hz : 0;
+		this.feedback = this.overload ? 'Too loud. Lower the input gain.'
+			: quiet ? 'Very quiet. Check the input and gain.'
+			: !pitched ? 'Signal present. Play one clear note.'
+			: !this.hz ? Math.round(hz) + ' Hz · ' + (this.horn === 'soprano-sax' && hz < this.lowHz
+				? 'Below soprano range. Try Tenor.' : 'Outside the sax range.')
+			: '';
+		if (!quiet) this.reason = this.feedback;
 
-		const count = this.frames - this.settle;
-		this.samples.set(this.frame, (count - 1) * this.size);
-		this.pitchSum += hz;
-		this.powerSum += power;
+		// Compare to the centre of the note, not its two most extreme
+		// readings. One uncertain frame may pause progress. Never splice
+		// two notes or remove samples from the middle of the replay.
+		const changed = this.hz && this.reference && Math.abs(1200 * Math.log2(hz / this.reference)) > 55;
+		const valid = this.hz && !this.overload && !changed;
+		if (!valid) {
+			if (quiet || this.overload || ++this.missed > 1 || this.written >= this.samples.length) this.reset();
+		} else {
+			this.missed = 0;
+			this.frames++;
+			this.reference += (hz - this.reference) / this.frames;
+		}
+		const measuring = this.frames > this.settle;
+		if (measuring) {
+			this.samples.set(this.frame, this.written);
+			this.written += this.size;
+			this.powerSum += power;
+			if (valid) this.pitchSum += hz;
+		}
+
+		// Show what the microphone hears even before pitch lock. Only
+		// accepted frames contribute to the saved spectrum and centroid.
+		if (quiet) return null;
 		const bins = this.fft.createComplexArray();
 		for (let i = 0; i < this.size; i++) this.frame[i] *= this.window[i];
 		this.fft.realTransform(bins, this.frame);
 		const binHz = this.binHz;
-		for (let i = Math.ceil(100 / binHz); i < this.magnitude.length; i++) {
+		const display = measuring && valid ? this.magnitude : this.preview;
+		for (let i = this.firstBin; i < display.length; i++) {
 			const amplitude = Math.hypot(bins[2 * i], bins[2 * i + 1]);
-			this.magnitude[i] += amplitude;
-			this.energy[i] += amplitude * amplitude;
+			if (display === this.preview) display[i] = amplitude;
+			else {
+				this.magnitude[i] += amplitude;
+				this.energy[i] += amplitude * amplitude;
+			}
 		}
-		const peak = Math.max(...this.magnitude);
-		this.db = Array.from(this.magnitude, m => Math.max(-60, 20 * Math.log10(m / peak)));
-		if (this.progress < 1) return null;
+		const peak = Math.max(...display);
+		this.db = Array.from(display, m => peak ? Math.max(-60, 20 * Math.log10(m / peak)) : -60);
+		if (this.progress < 1) {
+			if (this.written >= this.samples.length) this.reset();
+			return null;
+		}
 
 		// Avoid letting hundreds of barely audible noise bins dominate the
 		// magnitude centroid. Use the same floor as the graph.
@@ -164,11 +210,11 @@ export class SpectrumReader {
 			if (i * binHz >= HIGH_HZ) high += this.energy[i];
 		}
 		return {
-			hz: this.pitchSum / count,
+			hz: this.pitchSum / this.needed,
 			centroid: weighted / mass,
 			highPercent: 100 * high / total,
-			levelDb: 10 * Math.log10(this.powerSum / this.samples.length),
-			db: this.db, binHz, samples: this.samples, rate: this.rate
+			levelDb: 10 * Math.log10(this.powerSum / this.written),
+			db: this.db, binHz, samples: this.samples.subarray(0, this.written), rate: this.rate
 		};
 	}
 }

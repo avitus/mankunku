@@ -379,17 +379,17 @@ Master affects what you hear, including saved takes, but does not turn down the 
 
 The band now uses one reference level everywhere. Ear Training, Lick Practice and the lab may sound louder than before at the same stored setting; adjust Master for comfort. Instrument timbres and musical dynamics still differ, so equal dB settings do not make every source sound equally loud. See [Audio routing and reference levels](./architecture/audio-pipeline.md#audio-routing-and-reference-levels) for the signal paths.
 
-## Comparing soprano mouthpieces
+## Comparing soprano and tenor mouthpieces
 
-Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Label A, B and C with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Start with written G4 on B♭ soprano. The note name is written pitch and the frequency in Hz is concert pitch.
+Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
 
 Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
 
-Spectrum remembers the selection in this browser only. It leaves the system input and other practice pages alone. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
+Spectrum remembers your horn, input and channel in this browser only. It leaves the system input and other practice pages alone. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
 
 Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
 
-The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
+The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz on soprano or 60 Hz on tenor up to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
 
 Use **Play** to compare the steady parts at matched levels. Small differences can come from the player. Repeat with a lower and a higher note to see whether the order holds. Choose **Save CSV** before switching notes to keep that comparison’s measurements. Takes stay in this tab and clear when you leave the page.
 

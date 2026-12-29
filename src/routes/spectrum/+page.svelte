@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import { frequencyToMidi, midiToNoteName } from '$lib/music/intervals';
-	import { comparisonWarning, type SpectrumTake } from '$lib/audio/spectrum';
+	import { INSTRUMENTS } from '$lib/types/instruments';
+	import { concertToWritten } from '$lib/music/transposition';
+	import { comparisonWarning, type SpectrumHorn, type SpectrumTake } from '$lib/audio/spectrum';
 	import { audition, importSpectrum, recordSpectrum } from '$lib/audio/spectrum-input';
 	import { playRecordedTake } from '$lib/audio/media-playback';
 	import { litSegments, MIC_SEGMENT_FLOORS } from '$lib/ui/mic-meter';
@@ -13,8 +15,25 @@
 
 	const ids = ['A', 'B', 'C'];
 	const fileInputs: HTMLInputElement[] = [];
-	let names = $state(['', '', '']);
-	let takes = $state.raw<(SpectrumTake | null)[]>([null, null, null]);
+	const hornKey = 'mankunku.spectrum.horn.v1';
+	let horn = $state<SpectrumHorn>('soprano-sax');
+	const sets = $state({
+		'soprano-sax': { names: ['', '', ''], takes: [null, null, null] as (SpectrumTake | null)[] },
+		'tenor-sax': { names: ['', '', ''], takes: [null, null, null] as (SpectrumTake | null)[] }
+	});
+	const names = $derived(sets[horn].names);
+	const takes = $derived(sets[horn].takes);
+	onMount(() => {
+		try { if (localStorage.getItem(hornKey) === 'tenor-sax') horn = 'tenor-sax'; } catch { /* Storage is optional. */ }
+	});
+
+	/** Each horn has its own takes and labels. Practice settings stay independent. */
+	function switchHorn(next: SpectrumHorn): void {
+		if (horn === next) return;
+		stop();
+		horn = next;
+		try { localStorage.setItem(hornKey, next); } catch { /* This tab only. */ }
+	}
 	let active = $state(-1);
 	let playing = $state(-1);
 	let message = $state('');
@@ -40,9 +59,9 @@
 		return trace ? [{ id, db: trace.db, binHz: trace.binHz }] : [];
 	}));
 
-	/** Written pitch for B-flat soprano, regardless of the practice instrument. */
+	/** Show the selected horn’s written octave. */
 	function written(hz: number): string {
-		return midiToNoteName(Math.round(frequencyToMidi(hz)) + 2).replace('b', '♭').replace('#', '♯');
+		return midiToNoteName(concertToWritten(Math.round(frequencyToMidi(hz)), INSTRUMENTS[horn])).replace('b', '♭').replace('#', '♯');
 	}
 
 	/** Keep the measurements portable without storing any recordings. */
@@ -70,7 +89,7 @@
 
 	/** Commit only a completed take or an explicit clear. */
 	function replace(i: number, next: SpectrumTake | null): void {
-		takes = takes.map((take, j) => j === i ? next : take);
+		sets[horn].takes[i] = next;
 	}
 
 	/** Retain the previous take until its replacement passes analysis. */
@@ -81,12 +100,12 @@
 		active = i;
 		message = file ? 'Reading clip…' : 'Opening microphone…';
 		try {
-			const take = file ? await importSpectrum(file, signal) : await recordSpectrum(input, signal, settings => selector.opened(settings), reader => {
+			const take = file ? await importSpectrum(file, horn, signal) : await recordSpectrum(input, horn, signal, settings => selector.opened(settings), reader => {
 				lamps = litSegments(20 * Math.log10(reader.peak));
 				progress = reader.progress;
 				live = { db: reader.db, binHz: reader.binHz };
-				message = reader.overload ? 'Too loud. Move back.' : reader.hz
-					? written(reader.hz) + ' · Keep holding…' : 'Play one steady note now';
+				message = reader.feedback || (reader.hz
+					? written(reader.hz) + ' · Keep holding…' : 'Play one steady note now');
 			});
 			if (signal.aborted) return;
 			replace(i, take);
@@ -118,11 +137,17 @@
 </script>
 
 <svelte:window onpagehide={stop} />
-<SeoHead title="Mouthpiece spectrum — Mankunku" description="Record three soprano sax mouthpieces and compare their brightness, upper harmonics and tone." />
+<SeoHead title="Mouthpiece spectrum — Mankunku" description="Record three soprano or tenor sax mouthpieces and compare their brightness, upper harmonics and tone." />
 
 <div class="spectrum">
-	<StudioPage title="Mouthpiece spectrum" eyebrow="B♭ soprano saxophone"
+	<StudioPage title="Mouthpiece spectrum" eyebrow="B♭ saxophone"
 		context="Hold the same note for two seconds on each mouthpiece. Keep the reed, volume and mic distance the same.">
+		{#snippet actions()}
+			<div class="horn" role="group" aria-label="Saxophone">
+				<button aria-pressed={horn === 'soprano-sax'} onclick={() => switchHorn('soprano-sax')}>Soprano</button>
+				<button aria-pressed={horn === 'tenor-sax'} onclick={() => switchHorn('tenor-sax')}>Tenor</button>
+			</div>
+		{/snippet}
 		<div class="studio-panel desk">
 			<div class="input-strip">
 				<MicSelector bind:this={selector} bind:input disabled={active !== -1} oncheck={stop} />
@@ -218,8 +243,8 @@
 		<footer>
 			<details>
 				<summary>How to read the comparison</summary>
-				<p>Try written G4 on your soprano. Record waits for a steady pitch and stops automatically. Import reads the first steady note in the left channel of a short clip (30 seconds or less). Use the same mic and recording settings each time.</p>
-				<p>Each line peaks at 0 dB. Tap its letter above the graph to highlight it. The centroid is the average frequency weighted by amplitude from 100 Hz to 10 kHz. More energy in upper harmonics often sounds brighter. The percentage shows how much energy falls above 2.5 kHz.</p>
+				<p>Try written G4 on your {horn === 'tenor-sax' ? 'tenor' : 'soprano'}. Record waits for a steady pitch and stops automatically. Import reads the first steady note in the left channel of a short clip (30 seconds or less). Use the same mic and recording settings each time.</p>
+				<p>Each line peaks at 0 dB. Tap its letter above the graph to highlight it. The centroid is the average frequency weighted by amplitude from {horn === 'tenor-sax' ? 60 : 100} Hz to 10 kHz. More energy in upper harmonics often sounds brighter. The percentage shows how much energy falls above 2.5 kHz.</p>
 				<p>Listen to the level-matched clips as well. Warmth is subjective, and small differences can come from how you play. Repeat on low and high notes before deciding.</p>
 			</details>
 			<p class="studio-caption">Audio stays on this page and clears when you leave.</p>
@@ -249,6 +274,10 @@
 		grid-template-columns: minmax(292px, 31%) minmax(0, 1fr);
 		gap: 12px 30px;
 	}
+	.horn { display: flex; gap: 4px; padding: 4px; border-radius: 7px; background: var(--studio-well); }
+	.horn button { padding-inline: 16px; border-color: transparent; color: var(--studio-muted); }
+	.horn button[aria-pressed=true] { background: var(--studio-panel-highlight); color: var(--studio-text); border-color: var(--studio-border); }
+	.horn button:hover { color: var(--studio-text); }
 	.input-strip { grid-column: 1/-1; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 	.reading { overflow-wrap: anywhere; }
 	.sources { display: flex; flex-direction: column; }
