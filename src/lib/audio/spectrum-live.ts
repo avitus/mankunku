@@ -12,41 +12,29 @@ function sameNote(a: WarmthReading, b: WarmthReading): boolean {
 	return Math.abs(1200 * Math.log2(a.hz / b.hz)) <= 50;
 }
 
-/** Smooth changes over about 250 ms and keep the same reference between breaths. */
+/** Set a stable reference and keep it between breaths on the same note. */
 export class WarmthTracker {
 	private start = 0;
 	private last = 0;
-	private average: WarmthReading | null = null;
+	private previous: WarmthReading | null = null;
 	reference: WarmthReading | null = null;
 
 	/** Time is in milliseconds. Reject attacks and stale readings after a pause. */
 	update(tone: ToneReading | null, now: number): WarmthReading | null {
 		if (!tone) {
-			this.average = null;
+			this.previous = null;
 			return null;
 		}
-		const elapsed = now - this.last;
+		if (!this.previous || now - this.last > 350 || !sameNote(this.previous, tone)) this.start = now;
+		this.previous = tone;
 		this.last = now;
-		if (!this.average || elapsed > 350 || !sameNote(this.average, tone)) {
-			this.start = now;
-			this.average = tone;
-			return null;
+		if (now - this.start < 200) return null;
+		// The score already comes from the plotted trailing spectrum. A
+		// second smoothing pass would make the pointer lag behind the graph.
+		if (now - this.start >= 800 && (!this.reference || !sameNote(this.reference, tone))) {
+			this.reference = tone;
 		}
-		if (now - this.start < 200) {
-			this.average = tone;
-			return null;
-		}
-		const weight = 1 - Math.exp(-elapsed / 250);
-		const previous = this.average;
-		this.average = {
-			hz: previous.hz + weight * (tone.hz - previous.hz),
-			levelDb: previous.levelDb + weight * (tone.levelDb - previous.levelDb),
-			warmth: previous.warmth + weight * (tone.warmth - previous.warmth)
-		};
-		if (now - this.start >= 800 && (!this.reference || !sameNote(this.reference, this.average))) {
-			this.reference = this.average;
-		}
-		return this.average;
+		return tone;
 	}
 
 	/** Withhold a direction when the current note or playing level is different. */
@@ -87,7 +75,7 @@ export async function monitorSpectrum(
 				if (now - last >= 60) {
 					last = now;
 					analyser.getFloatTimeDomainData(samples);
-					update(reader, reader.snapshot(samples), now);
+					update(reader, reader.snapshot(samples, now), now);
 				}
 				frame = requestAnimationFrame(tick);
 			}

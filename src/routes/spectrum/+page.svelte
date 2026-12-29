@@ -315,7 +315,7 @@
 				<summary>How warmth works</summary>
 				<p>Higher scores mean a warmer spectral balance. Up to 45 points come from a lower centroid relative to the note, 30 from less energy above 2.5 kHz and 25 from energy around the first three harmonics. Compare the same note at the same volume.</p>
 				{#if practice}
-					<p>Hold a note until the reference appears. The dot shows your current score and the line marks your reference. Use Set reference to start from your current tone. A new note sets a new reference. Live tone uses your chosen input without saving audio.</p>
+					<p>Hold a note until the reference appears. The dot moves left as the score rises toward 100 (warmer) and right as it falls toward 0 (brighter). The line marks your reference. The graph and score both average the last half second. Use Set reference to start from your current tone. A new note sets a new reference. Live tone uses your chosen input without saving audio.</p>
 				{:else}
 					<p>Try written G4 on your {horn === 'tenor-sax' ? 'tenor' : 'soprano'}. Record waits for a steady pitch and stops automatically. Import reads the first steady note in the left channel of a short clip (30 seconds or less). Use the same mic and recording settings each time.</p>
 					<p>Each line peaks at 0 dB. Tap its letter above the graph to highlight it. The centroid is the average frequency weighted by amplitude from {horn === 'tenor-sax' ? 60 : 100} Hz to 10 kHz. More energy in upper harmonics often sounds brighter. The percentage shows how much energy falls above 2.5 kHz.</p>

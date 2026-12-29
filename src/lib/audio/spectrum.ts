@@ -9,6 +9,7 @@ export const MAX_HZ = 10000;
 const HIGH_HZ = 2500;
 const SETTLE_SECONDS = 0.2;
 const MEASURE_SECONDS = 1.2;
+export const LIVE_WINDOW_MS = 500;
 
 export interface ToneReading {
 	hz: number;
@@ -45,7 +46,7 @@ export function comparisonWarning(takes: SpectrumTake[]): string {
 }
 
 /**
- * One reader per take. Use identical windows for files and the live PCM stream,
+ * One reader per take or live session. Use identical windows for files and the live PCM stream,
  * regardless of the chunk size, ignoring lead-in and the first 200 ms of tone.
  */
 export class SpectrumReader {
@@ -69,6 +70,7 @@ export class SpectrumReader {
 	private missed = 0;
 	private reference = 0;
 	private readonly preview: Float64Array;
+	private readonly recent: { time: number; hz: number; power: number; bins: Float64Array }[] = [];
 
 	feedback = '';
 	reason = '';
@@ -163,16 +165,44 @@ export class SpectrumReader {
 		return quiet ? 0 : power;
 	}
 
-	/** Analyse just the most recent window. No take or audio history is accumulated. */
-	snapshot(samples: Float32Array): ToneReading | null {
+	/** Average recent spectra on the live clock. Keep peak warnings instantaneous. */
+	snapshot(samples: Float32Array, now: number): ToneReading | null {
 		this.frame.set(samples);
 		const power = this.detect();
 		if (!power) {
+			this.recent.length = 0;
 			this.db = [];
 			return null;
 		}
-		this.transform(false);
-		return this.feedback ? null : this.metrics(this.hz, power / this.size, this.preview);
+		this.transform();
+		const last = this.recent.at(-1);
+		if (last) {
+			const gap = now <= last.time || now - last.time > 350;
+			const changed = last.hz && this.hz && Math.abs(1200 * Math.log2(this.hz / last.hz)) > 50;
+			if (gap || changed || !!last.hz !== !!this.hz) this.recent.length = 0;
+		}
+		if (this.overload) {
+			this.recent.length = 0;
+			this.plot(this.preview);
+			return null;
+		}
+
+		// Only keep FFT bins, never audio. Rebuild the small window
+		// (typically eight frames) to avoid drift over a long session.
+		while (this.recent.length && this.recent[0].time <= now - LIVE_WINDOW_MS) this.recent.shift();
+		this.recent.push({ time: now, hz: this.hz, power, bins: this.preview.slice() });
+		this.magnitude.fill(0);
+		this.energy.fill(0);
+		let pitch = 0, totalPower = 0;
+		for (const frame of this.recent) {
+			pitch += frame.hz;
+			totalPower += frame.power;
+			this.accumulate(frame.bins);
+		}
+		this.plot(this.magnitude);
+		if (!this.hz) return null;
+		const count = this.recent.length;
+		return this.metrics(pitch / count, totalPower / (count * this.size));
 	}
 
 	/** Gate on pitch and level before adding a frame to the running spectrum. */
@@ -202,44 +232,52 @@ export class SpectrumReader {
 		// Show what the microphone hears even before pitch lock. Only
 		// accepted frames contribute to the saved spectrum and centroid.
 		if (!power) return null;
-		this.transform(measuring && valid);
+		this.transform();
+		if (measuring && valid) this.accumulate(this.preview);
+		this.plot(measuring && valid ? this.magnitude : this.preview);
 		if (this.progress < 1) {
 			if (this.written >= this.samples.length) this.reset();
 			return null;
 		}
 
 		return {
-			...this.metrics(this.pitchSum / this.needed, this.powerSum / this.written, this.magnitude),
+			...this.metrics(this.pitchSum / this.needed, this.powerSum / this.written),
 			db: this.db, binHz: this.binHz, samples: this.samples.subarray(0, this.written), rate: this.rate
 		};
 	}
 
 	/** Window the frame after any replay samples have been copied. */
-	private transform(accumulate: boolean): void {
+	private transform(): void {
 		const bins = this.fft.createComplexArray();
 		for (let i = 0; i < this.size; i++) this.frame[i] *= this.window[i];
 		this.fft.realTransform(bins, this.frame);
-		const display = accumulate ? this.magnitude : this.preview;
-		for (let i = this.firstBin; i < display.length; i++) {
-			const amplitude = Math.hypot(bins[2 * i], bins[2 * i + 1]);
-			if (display === this.preview) display[i] = amplitude;
-			else {
-				this.magnitude[i] += amplitude;
-				this.energy[i] += amplitude * amplitude;
-			}
+		for (let i = this.firstBin; i < this.preview.length; i++) {
+			this.preview[i] = Math.hypot(bins[2 * i], bins[2 * i + 1]);
 		}
+	}
+
+	/** Average amplitude for the plot and centroid, power for the energy ratios. */
+	private accumulate(bins: Float64Array): void {
+		for (let i = this.firstBin; i < bins.length; i++) {
+			this.magnitude[i] += bins[i];
+			this.energy[i] += bins[i] * bins[i];
+		}
+	}
+
+	/** The common frame count cancels when normalising to the peak. */
+	private plot(display: Float64Array): void {
 		const peak = Math.max(...display);
 		this.db = Array.from(display, m => peak ? Math.max(-60, 20 * Math.log10(m / peak)) : -60);
 	}
 
 	/** Shared 0–100 timbre heuristic for a single window or the full steady take. */
-	private metrics(hz: number, meanPower: number, spectrum: Float64Array): ToneReading {
+	private metrics(hz: number, meanPower: number): ToneReading {
 		let mass = 0, weighted = 0, total = 0, high = 0, low = 0;
-		for (let i = this.firstBin; i < spectrum.length; i++) {
+		for (let i = this.firstBin; i < this.magnitude.length; i++) {
 			if (this.db[i] <= -60) continue;
 			const frequency = i * this.binHz;
-			const m = spectrum[i];
-			const energy = spectrum === this.preview ? m * m : this.energy[i];
+			const m = this.magnitude[i];
+			const energy = this.energy[i];
 			mass += m;
 			weighted += m * frequency;
 			total += energy;

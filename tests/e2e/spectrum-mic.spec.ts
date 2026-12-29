@@ -108,12 +108,23 @@ test('uses the selected interface and channel for both the check and each record
 	await expect(page.getByText(/G4 · .*dBFS/)).toBeVisible();
 	const warmth = page.getByRole('meter', { name: 'Live warmth' });
 	await expect(warmth).toHaveAttribute('aria-valuenow', '100');
+	await expect(page.getByText('0.5 s average')).toBeVisible();
+	const left = page.getByText('100 · Warmer');
+	const right = page.getByText('Brighter · 0');
+	expect((await left.boundingBox())!.x).toBeLessThan((await right.boundingBox())!.x);
+	/** The pointer and reference line share a scale running from 100 on the left to 0 on the right. */
+	const offset = () => page.locator('.scale').evaluate(scale =>
+		parseFloat(scale.querySelector('b')!.style.left) - parseFloat(scale.querySelector('i')!.style.left)
+	);
+	await expect.poll(offset).toBeCloseTo(0, 0);
 	await page.evaluate(() => Reflect.get(window, 'inputProbe').brighten());
 	await expect(page.getByText(/points brighter/)).toBeVisible();
 	await expect(warmth).toHaveAttribute('aria-valuenow', /^[5-7]\d$/);
+	await expect.poll(offset).toBeGreaterThan(20);
 	await page.getByRole('button', { name: 'Set reference' }).click();
 	await page.evaluate(() => Reflect.get(window, 'inputProbe').warm());
 	await expect(page.getByText(/points warmer/)).toBeVisible();
+	await expect.poll(offset).toBeLessThan(-10);
 	for (const width of [1360, 390, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

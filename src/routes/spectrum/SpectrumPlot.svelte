@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MAX_HZ } from '$lib/audio/spectrum';
+	import { LIVE_WINDOW_MS, MAX_HZ } from '$lib/audio/spectrum';
 
 	interface Trace {
 		id: string;
@@ -22,7 +22,9 @@
 <div class="display">
 	<div class="display-head">
 		<h2>Frequency spectrum</h2>
-		{#if !practice}
+		{#if practice}
+			<span class="average">{LIVE_WINDOW_MS / 1000} s average</span>
+		{:else}
 			<div class="keys">
 				{#each traces as trace (trace.id)}
 					<button style:--ink="var(--trace-{trace.id})" aria-pressed={selected === trace.id}
@@ -66,6 +68,7 @@
 		padding: 15px 20px 18px;
 	}
 	.display-head, .keys, button { display: flex; align-items: center; }
+	.average { color: #b8c8d7; font-size: 13px; white-space: nowrap; }
 	.display-head { justify-content: space-between; min-height: 38px; gap: 6px; }
 	h2 { font: 500 22px/1.15 var(--font-display); letter-spacing: -0.025em; }
 	button {

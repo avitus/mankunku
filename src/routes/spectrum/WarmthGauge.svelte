@@ -24,7 +24,7 @@
 		{#if reference}<i style:left="{100 - reference.warmth}%"></i>{/if}
 		{#if reading}<b style:left="{100 - reading.warmth}%"></b>{/if}
 	</div>
-	<div class="line"><span>Warmer</span><span>Brighter</span></div>
+	<div class="line"><span>100 · Warmer</span><span>Brighter · 0</span></div>
 	<div class="reference">{reference ? 'Reference ' + Math.round(reference.warmth) + ' · ' + Math.round(reference.levelDb) + ' dBFS' : 'Your first steady note sets the reference.'}</div>
 </div>
 

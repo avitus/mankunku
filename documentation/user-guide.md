@@ -401,7 +401,7 @@ Use **Play** to compare the steady parts at matched levels. Small differences ca
 
 ### Practising long tones
 
-Select your horn and mic channel, then choose **Live tone → Start listening**. Hold one comfortable note at a steady volume. The first steady tone sets a reference after about a second. The line marks the reference and the dot shows your current tone. Try changing your voicing gradually and watch for “warmer” or “brighter”. Listen for the sound you want, then choose **Set reference** to practise returning to it.
+Select your horn and mic channel, then choose **Live tone → Start listening**. Hold one comfortable note at a steady volume. The first steady tone sets a reference after about a second. The line marks the reference. The dot moves left toward 100 as the score gets warmer and right toward 0 as it gets brighter. The graph and score use a rolling half-second average. The mic peak meter still reacts immediately. Try changing your voicing gradually and watch for “warmer” or “brighter”. Listen for the sound you want, then choose **Set reference** to practise returning to it.
 
 Take a breath and play the same note again to keep your reference. A different sustained note sets a new reference. If the input level changes by more than 6 dB, match your starting volume before judging the change. Keep the mic distance and gain fixed. **Stop listening** releases the mic. Live tone saves no audio, and switching back to **Compare** keeps your previous takes.
 

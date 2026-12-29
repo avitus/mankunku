@@ -161,10 +161,10 @@ describe('warmth', () => {
 			const reader = new SpectrumReader(48000, horn);
 			const take = new SpectrumReader(48000, horn).push(samples)!;
 			const frame = samples.slice(0, reader.size);
-			expect(reader.snapshot(frame)?.warmth).toBeCloseTo(take.warmth, 0);
-			expect(reader.snapshot(new Float32Array(reader.size))).toBeNull();
-			expect(reader.snapshot(tone(48000, hz, 0, 1).subarray(0, reader.size))).toBeNull();
-			expect(reader.snapshot(frame)?.warmth).toBeCloseTo(take.warmth, 0);
+			expect(reader.snapshot(frame, 0)?.warmth).toBeCloseTo(take.warmth, 0);
+			expect(reader.snapshot(new Float32Array(reader.size), 65)).toBeNull();
+			expect(reader.snapshot(tone(48000, hz, 0, 1).subarray(0, reader.size), 130)).toBeNull();
+			expect(reader.snapshot(frame, 195)?.warmth).toBeCloseTo(take.warmth, 0);
 			expect(reader.progress).toBe(0);
 		}
 	});
@@ -191,5 +191,42 @@ describe('warmth', () => {
 		expect(tracker.compare(hold(changed, 6))).toMatch(/Setting/);
 		expect(tracker.compare(hold(changed))).toBe('At reference');
 		expect(tracker.compare(hold(measure(48000, 349.23, 0.5)))).toMatch(/brighter/);
+	});
+});
+
+describe('live spectrum window', () => {
+	it('averages linear bins and power over the last 500 ms before computing the score', () => {
+		const reader = new SpectrumReader(48000);
+		// Both partials land exactly on FFT bins. One out of five windows has a seventh at half amplitude.
+		const plain = tone(48000, 375).slice(0, reader.size);
+		const bright = tone(48000, 375, 0.5).slice(0, reader.size);
+		const seventh = 2625 / reader.binHz;
+		const baseline = reader.snapshot(plain, 0)!;
+		for (const ms of [65, 140, 245]) reader.snapshot(plain, ms);
+		const blend = reader.snapshot(bright, 300)!;
+		expect(reader.db[seventh]).toBeCloseTo(-20, 1);
+		expect(blend.highPercent).toBeCloseTo(100 * 0.25 / 5.25, 1);
+		expect(blend.warmth).toBeLessThan(baseline.warmth);
+		expect(blend.warmth).toBeGreaterThan(measure(48000, 375, 0.5).warmth);
+		for (const ms of [400, 620, 799]) reader.snapshot(plain, ms);
+		expect(reader.db[seventh]).toBeGreaterThan(-20);
+		expect(reader.snapshot(plain, 800)?.warmth).toBeCloseTo(baseline.warmth, 1);
+		expect(reader.db[seventh]).toBe(-60);
+	});
+
+	it('drops old bins on silence, overload, a new note or a long gap', () => {
+		const reader = new SpectrumReader(48000);
+		const rich = tone(48000, 375, 0.5).slice(0, reader.size);
+		const plain = tone(48000, 375).slice(0, reader.size);
+		const invalid = [new Float32Array(reader.size), tone(48000, 375, 0, 1).slice(0, reader.size)];
+		for (const sample of invalid) {
+			reader.snapshot(rich, 0);
+			expect(reader.snapshot(sample, 65)).toBeNull();
+			expect(reader.snapshot(plain, 130)?.warmth).toBeCloseTo(100, 0);
+		}
+		reader.snapshot(rich, 200);
+		expect(reader.snapshot(tone(48000, 500).slice(0, reader.size), 265)?.warmth).toBeCloseTo(100, 0);
+		reader.snapshot(rich, 330);
+		expect(reader.snapshot(plain, 1000)?.warmth).toBeCloseTo(100, 0);
 	});
 });
