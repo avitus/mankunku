@@ -25,6 +25,56 @@ function transitionChart(...sections: string[][]) {
 		harmony: symbols.map((symbol, i) => harmonicSegmentFromSymbol(symbol, [i, 2], [1, 2])!) })) });
 }
 
+describe('V/V resolving to V7', () => {
+	const lead = ['Cmaj7', 'Am7', 'D7', 'D7', 'G7', 'G7'];
+	const turn = ['Em7', 'A7', 'Dm7', 'G7'];
+	it.each(PITCH_CLASSES)('hears the direct and delayed return to local %s without widening practice', key => {
+		for (const delayed of [false, true]) {
+			const source = transitionChart([...lead, ...(delayed ? turn : [])], ['Cmaj7']);
+			const shifted = transposeTune({ ...source, key: 'C' }, key);
+			const tune = { ...shifted, key: 'B' as const };
+			const result = analyze(tune);
+			expect(result.dominantChains).toMatchObject([{ key, tonicIndex: delayed ? 10 : 6,
+				dominant: { segmentIndices: [2, 3], targetDegree: 'V', resolutionIndex: 4 } }]);
+			for (const regions of [result.compatibleMajorRegions, result.majorRegions]) {
+				expect(regions.filter(r => r.key === key).every(r => !r.segmentIndices.includes(2))).toBe(true);
+			}
+			if (delayed) {
+				expect(result.reservedSegmentIndices).toEqual(expect.arrayContaining([6, 7, 8, 9, 10]));
+				expect(result.progressions).toContainEqual(expect.objectContaining({ type: 'iii-VI-ii-V-I', localKey: key }));
+			}
+			for (const solo of [false, true]) {
+				const display = tuneKeyCenters(tune, INSTRUMENTS.concert, { solo });
+				expect(display.markers.some(m => m.timeRange?.start === 0 && m.timeRange.end === (delayed ? 5.5 : 3.5))).toBe(true);
+			}
+		}
+	});
+	it('keeps original indices and exact split-bar entrances', () => {
+		const tune = transitionChart(['D9', 'G7', 'C6', 'C6', 'F7']);
+		tune.sections[0].harmony.reverse();
+		expect(analyze(tune).dominantChains).toMatchObject([{ key: 'C', tonicIndex: 2,
+			dominant: { segmentIndices: [4], targetDegree: 'V', targetKey: 'G', resolutionIndex: 3 } }]);
+		expect(tuneKeyCenters(tune, INSTRUMENTS.concert).markers[0].timeRange).toEqual({ start: 0, end: 2 });
+	});
+	it('requires a sounded major tonic and preserves the bridge’s C9–F7–Fm7 change', () => {
+		for (const changes of [
+			['C9', 'F7', 'Fm7', 'Bb7', 'Ebmaj7'], ['D7', 'G7'], ['D7', 'G7', 'Cm7'],
+			['D7', 'G7', 'C7'], ['D7', 'G7', 'Fmaj7', 'Cmaj7'], ['D7', 'Gm7', 'Cmaj7'],
+			['Dm7', 'G7', 'Cmaj7'], ['D7alt', 'G7', 'Cmaj7'], ['D/C', 'G7', 'Cmaj7'],
+			['D7', 'G7', ...turn, 'C7'], ['D7', 'G7', ...turn.slice(0, 3), 'Cmaj7'],
+			['D7', 'D7', 'D7', 'G7', 'Cmaj7']
+		]) expect(analyze(transitionChart(changes)).dominantChains, changes.join(' ')).toEqual([]);
+	});
+	it('stops at gaps, a break between the dominants, or a cyclic-only return', () => {
+		const gap = transitionChart([...lead, 'Cmaj7']);
+		gap.sections[0].harmony[5].duration = [1, 4];
+		expect(analyze(gap).dominantChains).toEqual([]);
+		expect(analyze(transitionChart(lead.slice(0, 4), ['G7', 'Cmaj7'])).dominantChains).toEqual([]);
+		const wrap = transitionChart([...lead, ...turn]);
+		expect(analyzeHarmony(flattenTune(wrap), wrap).dominantChains).toEqual([]);
+	});
+});
+
 describe('applied dominants between major centers', () => {
 	const approach = ['Dm7', 'G7', 'Cmaj7', 'Am7', 'D7'];
 	const following = ['Gm7', 'Am7', 'Bbmaj7', 'C7', 'Fmaj7'];

@@ -14,6 +14,8 @@ So a tune in F that has a ii-V into Bb in bar 5 gives you an insertion point in 
 
 **Major-scale regions** connect compatible changing chords in a local major key. They can suggest a major lick from your own book, rather than requiring a stationary major chord. The local key can differ from the tune's key signature. The app checks chord compatibility conservatively; an ambiguous or incompatible passage does not receive a forced major label. Named progressions and major regions use the same written-key labels in setup and during the session.
 
+**Secondary dominants** can point to the next chord while the key color stays the same. In E♭ major, F7 leads to B♭7, which leads home to E♭maj7. A turnaround can delay that return. Try moving from A natural on F7 to A♭ on B♭7. Lick suggestions still follow the individual chords.
+
 **Backdoor dominants** can keep the same key color through a borrowed chord. For example, E♭maj7 → D♭7 → E♭maj7 stays in E♭ major because D♭7 resolves up a whole step to the tonic. Follow the D♭7 chord tones there. The continuous highlight alone doesn't qualify an E♭ major lick to play across that chord.
 
 Within the available space, longer useful windows take precedence and shorter compatible chord windows fill gaps. A single-chord lick must fit within the chord's duration. All suggestions come from your own book: written, recorded or adopted licks, plus your practice set and practiced licks. **Automatic licks** still requires readiness in that key at the chosen tempo. If nothing is ready, the progression or harmonic-region band remains visible without a lick name. Windows and fallback suggestions stay inside the form actually played; they never extend into the returning head.
