@@ -37,7 +37,8 @@ export async function recordSpectrum(
 			}, input.channel - 1);
 			const timeout = setTimeout(() => finish(null, failure(reader)), 15000);
 			/** Discard the partial note on cancellation or device loss. */
-			const cancel = () => finish(null, 'Recording stopped.');
+			const cancel = () => finish(null, signal.aborted
+				? 'Recording stopped.' : 'Microphone disconnected. Check the input and try again.');
 			/** Disconnect the silent worklet before resolving or rejecting the take. */
 			function finish(take: SpectrumTake | null, error?: string): void {
 				clearTimeout(timeout);
@@ -49,6 +50,8 @@ export async function recordSpectrum(
 			}
 			signal.addEventListener('abort', cancel);
 			track.addEventListener('ended', cancel);
+			// The device may have disappeared while the worklet loaded.
+			if (track.readyState === 'ended') return cancel();
 			capture.start(mic.context.currentTime);
 		});
 	} finally {

@@ -57,6 +57,12 @@ describe('soprano spectrum', () => {
 		expect(reader.overload).toBe(true);
 	});
 
+	it('withholds a ranking across channels even at the same pitch and level', () => {
+		const a = { ...measure(), inputKey: 'ua:1' };
+		expect(comparisonWarning([a, { ...a, inputKey: 'ua:2' }])).toMatch(/different mic inputs/i);
+		expect(comparisonWarning([a, { ...a }])).toBe('');
+	});
+
 	it('withholds a ranking across pitches or large dynamic changes', () => {
 		const a = measure();
 		expect(comparisonWarning([a, measure(48000, 445, 0.4)])).toBe('');

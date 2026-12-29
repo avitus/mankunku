@@ -387,7 +387,7 @@ Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Comp
 
 Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
 
-Spectrum remembers your horn, input and channel in this browser only. It leaves the system input and other practice pages alone. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
+Spectrum remembers your horn, input and channel in this browser only. It leaves the system input and other practice pages alone. If the microphone disconnects while recording starts, reconnect it, check the input and try again. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
 
 Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
 
