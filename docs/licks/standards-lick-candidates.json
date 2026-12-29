@@ -60,6 +60,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [
 				"long held notes shortened"
@@ -139,6 +140,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 8
@@ -227,6 +229,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 9
@@ -282,6 +285,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 10
@@ -370,6 +374,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 13
@@ -469,7 +474,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"note values halved"
 			],
@@ -537,6 +543,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 15
@@ -625,6 +632,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 17
@@ -702,6 +710,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 17
@@ -779,6 +788,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 18
@@ -856,6 +866,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 19
@@ -933,6 +944,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 19
@@ -1010,6 +1022,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 19
@@ -1098,7 +1111,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"long held notes shortened"
 			],
@@ -1177,7 +1191,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": false,
+			"feel": "straight",
+			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 22
 		}
@@ -1276,6 +1291,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
@@ -1366,6 +1382,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 22
@@ -1432,6 +1449,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 23
@@ -1509,7 +1527,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 23
 		}
@@ -1608,6 +1627,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 25
@@ -1685,6 +1705,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
@@ -1775,6 +1796,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 26
@@ -1852,6 +1874,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 26
@@ -1929,6 +1952,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 26
@@ -2006,6 +2030,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 26
@@ -2116,7 +2141,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"long held notes shortened"
 			],
@@ -2206,6 +2232,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -2305,7 +2332,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
@@ -2395,6 +2423,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -2450,6 +2479,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 4
@@ -2516,7 +2546,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
@@ -2628,6 +2659,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 22
@@ -2716,6 +2748,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 23
@@ -2793,6 +2826,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 24
@@ -2892,7 +2926,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 25
 		}
@@ -2980,6 +3015,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -3079,6 +3115,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -3167,6 +3204,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -3244,6 +3282,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -3343,7 +3382,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
 			],
@@ -3422,6 +3462,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"long held notes shortened"
@@ -3523,6 +3564,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 29
@@ -3600,6 +3642,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 29
@@ -3710,6 +3753,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor pentatonic",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -3787,6 +3831,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 9
@@ -3875,6 +3920,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 10
@@ -3952,7 +3998,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 13
 		}
@@ -4051,7 +4098,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"long held notes shortened"
 			],
@@ -4130,6 +4178,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 17
@@ -4196,7 +4245,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 19
 		}
@@ -4262,6 +4312,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 20
@@ -4372,6 +4423,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 20
@@ -4460,6 +4512,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 21
@@ -4570,6 +4623,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 16
@@ -4680,6 +4734,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 18
@@ -4790,6 +4845,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 16
@@ -4867,6 +4923,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 23
@@ -4955,6 +5012,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 24
@@ -5043,6 +5101,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 25
@@ -5120,6 +5179,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 25
@@ -5219,6 +5279,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -5307,6 +5368,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -5406,6 +5468,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -5494,6 +5557,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -5604,6 +5668,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -5703,7 +5768,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 30
 		}
@@ -5791,6 +5857,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Major",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -5868,6 +5935,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 22
@@ -5945,6 +6013,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 24
@@ -6044,6 +6113,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 29
@@ -6143,6 +6213,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -6220,6 +6291,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues (major blues)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -6319,6 +6391,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues (major blues)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -6407,6 +6480,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues (major blues)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 29
@@ -6506,6 +6580,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Blues (major blues)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -6605,7 +6680,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Dorian",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [
 				"rhythm evened to quarters"
 			],
@@ -6662,6 +6738,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Dorian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"the horn answer"
@@ -6752,6 +6829,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Dorian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"long held notes shortened"
@@ -6842,6 +6920,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Dorian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
@@ -6952,6 +7031,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Dorian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"bass riff from its second note"
@@ -7031,6 +7111,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Mixolydian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 8
@@ -7108,6 +7189,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Mixolydian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 12
@@ -7218,6 +7300,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Mixolydian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 26
@@ -7306,6 +7389,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Mixolydian",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [
 				"dotted pairs written as swung eighths"
@@ -7385,7 +7469,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 10
 		}
@@ -7462,7 +7547,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 10
 		}
@@ -7539,6 +7625,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 10
@@ -7627,7 +7714,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 13
 		}
@@ -7715,7 +7803,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 13
 		}
@@ -7792,6 +7881,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 14
@@ -7891,6 +7981,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [
 				"long held notes shortened"
@@ -8003,6 +8094,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 20
@@ -8080,7 +8172,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 23
 		}
@@ -8146,6 +8239,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [
 				"long held notes shortened"
@@ -8225,6 +8319,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -8313,6 +8408,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
@@ -8401,6 +8497,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [
 				"written at double the note values"
@@ -8491,7 +8588,8 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
-			"straight": true,
+			"feel": "swing",
+			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 28
 		}
@@ -8579,6 +8677,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Minor (Aeolian)",
+			"feel": "straight",
 			"straight": true,
 			"adjustments": [],
 			"calculatedLevel": 30
@@ -8656,6 +8755,7 @@
 		"source": "candidate",
 		"review": {
 			"scale": "Melodic minor",
+			"feel": "swing",
 			"straight": false,
 			"adjustments": [],
 			"calculatedLevel": 27
