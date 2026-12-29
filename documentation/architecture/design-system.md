@@ -468,7 +468,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
 | Licks · Studio Library | `460234239577821184` | `488379260722089984` |
 | Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
-| Ear Training · Studio Console | `459411700509200384` | `488379252497063936` |
+| Ear Training · Studio Console | `459411700509200384` | `488759219479257088` |
 | Lick Practice · Session setup | `488168009563774976` | `488379134465155072` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
@@ -640,6 +640,11 @@ and Play. Ear Training has no visible medal badge: its existing five accuracy
 colours are applied to the actual overall, pitch and rhythm percentages; the grade
 remains available to screen readers. The quote region is fixed in height, scrolls
 for long existing captions, and is empty during a live run.
+
+Each published Ear Training score triggers one 460 ms teal pulse inside the
+score frame, even when all three percentages repeat. Key the frame to the
+score object so the numbers stay still and phase changes never replay the cue.
+With reduced motion, hold a thin outline for 620 ms without fading.
 
 Ear Training uses two shared grid rows for **Today's key**, **Scale** and
 **Session time**. The labels align on one baseline and the values share a
