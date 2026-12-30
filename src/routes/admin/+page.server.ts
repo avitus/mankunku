@@ -46,18 +46,6 @@ interface AdminPageData {
 	audit: AdminAction[];
 }
 
-/** A failed score batch must leave the other metrics and deletion recovery available. */
-async function scoreBatch<T>(request: () => PromiseLike<{ data: T[] | null; error: unknown }>, label: string): Promise<T[]> {
-	try {
-		const { data, error } = await request();
-		if (error) throw error;
-		return data ?? [];
-	} catch (error) {
-		console.warn('Could not load admin ' + label, error);
-		return [];
-	}
-}
-
 /** Fetch paginated admin data with the service role after the caller passes the admin gate. */
 async function fetchAdminData(): Promise<Omit<AdminPageData, 'health'>> {
 	const admin = createAdminClient();
@@ -90,7 +78,7 @@ async function fetchAdminData(): Promise<Omit<AdminPageData, 'health'>> {
 	// Service-role selects (RLS bypassed), each range-paginated past
 	// PostgREST's max_rows cap so grown tables can't silently under-report
 	// sums. The .order() calls make the pagination windows stable.
-	const [profiles, summaries, lickOwners, tuneOwners, settings, devices, visitDays] = await Promise.all([
+	const [profiles, summaries, lickOwners, tuneOwners, settings, devices, visitDays, majorPentatonicLevels] = await Promise.all([
 		selectAllRows((from, to) =>
 			admin.from('user_profiles').select('id, display_name, is_admin').order('id').range(from, to)
 		),
@@ -114,24 +102,31 @@ async function fetchAdminData(): Promise<Omit<AdminPageData, 'health'>> {
 		selectAllRows((from, to) =>
 			admin.from('user_devices').select('*').order('user_id').order('device_id').range(from, to)
 		),
-		selectAllRows((from, to) => admin.from('user_visit_days').select('*').order('user_id').order('date').range(from, to))
+		selectAllRows((from, to) => admin.from('user_visit_days').select('*').order('user_id').order('date').range(from, to)),
+		selectAllRows((from, to) =>
+			admin.from('scale_proficiency').select('user_id, level').eq('scale_id', 'major-pentatonic').order('user_id').range(from, to)
+		).catch(error => {
+			console.warn('Could not load admin Major Pentatonic levels', error);
+			return [];
+		})
 	]);
 
 	// Keep each response below the Data API row cap.
 	const earScores = [];
-	const majorPentatonic = [];
 	for (let start = 0; start < authUsers.length; start += 500) {
-		const args = { p_users: authUsers.slice(start, start + 500).map(u => u.id) };
-		const [ear, pentatonic] = await Promise.all([
-			scoreBatch(() => admin.rpc('admin_ear_scores', args), 'ear scores'),
-			scoreBatch(() => admin.rpc('admin_major_pentatonic', args), 'Major Pentatonic scores')
-		]);
-		earScores.push(...ear);
-		majorPentatonic.push(...pentatonic);
+		const ids = authUsers.slice(start, start + 500).map(u => u.id);
+		try {
+			const { data, error } = await admin.rpc('admin_ear_scores', { p_users: ids });
+			if (error) throw error;
+			earScores.push(...data);
+		} catch (error) {
+			// Keep the roster and deletion recovery available if a batch fails.
+			console.warn('Could not load admin ear scores', error);
+		}
 	}
 	const input: AdminStatsInput = {
 		earScores,
-		majorPentatonic,
+		majorPentatonicLevels,
 		authUsers,
 		profiles,
 		summaries,

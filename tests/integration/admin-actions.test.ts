@@ -254,16 +254,29 @@ describe('/admin load', () => {
 
 	it('joins Major Pentatonic by player and keeps it available when overall scores fail', async () => {
 		mockAdminAuth.admin.listUsers.mockResolvedValue({ data: { users: [{ id: 'u1' }, { id: 'u2' }] }, error: null });
-		const score = { user_id: 'u2', level: 3, recent: 0, samples: 1 };
-		mockAdmin.rpc.mockImplementation(async (name: string) => name === 'admin_major_pentatonic'
-			? { data: [score], error: null }
-			: { data: null, error: { message: 'unavailable' } });
+		const levels = makeQueryMock([{ user_id: 'u2', level: 3 }]);
+		mockAdmin.from.mockImplementation(table => table === 'scale_proficiency' ? levels : makeQueryMock([]));
+		mockAdmin.rpc.mockResolvedValue({ data: null, error: { message: 'unavailable' } });
 		const { users } = await runLoad();
-		expect(mockAdmin.rpc).toHaveBeenCalledWith('admin_major_pentatonic', { p_users: ['u1', 'u2'] });
+		expect(levels.select).toHaveBeenCalledWith('user_id, level');
+		expect(levels.eq).toHaveBeenCalledWith('scale_id', 'major-pentatonic');
 		expect(users).toEqual(expect.arrayContaining([
-			expect.objectContaining({ id: 'u1', majorPentatonic: null }),
-			expect.objectContaining({ id: 'u2', majorPentatonic: score })
+			expect.objectContaining({ id: 'u1', majorPentatonicLevel: null }),
+			expect.objectContaining({ id: 'u2', majorPentatonicLevel: 3 })
 		]));
+	});
+
+	it('keeps overall scores available when the scale level lookup fails', async () => {
+		mockAdminAuth.admin.listUsers.mockResolvedValue({ data: { users: [{ id: 'u1' }] }, error: null });
+		const score = { user_id: 'u1', recent: 0.8, samples: 1, prior: null };
+		mockAdmin.rpc.mockResolvedValue({ data: [score], error: null });
+		mockAdmin.from.mockImplementation(table => {
+			if (table === 'scale_proficiency') throw new Error('Level lookup unavailable');
+			return makeQueryMock([]);
+		});
+		const result = await runLoad();
+		expect(result.unavailable).toBe(false);
+		expect(result.users[0]).toMatchObject({ earScore: score, majorPentatonicLevel: null });
 	});
 
 	it('keeps pending deletion recovery available when the score lookup fails', async () => {

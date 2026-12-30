@@ -27,10 +27,8 @@ export interface AdminAuthUser {
 
 type EarScore = Database['public']['Functions']['admin_ear_scores']['Returns'][number];
 
-type MajorPentatonic = Database['public']['Functions']['admin_major_pentatonic']['Returns'][number];
-
 export interface AdminStatsInput {
-	majorPentatonic?: MajorPentatonic[];
+	majorPentatonicLevels?: Pick<Database['public']['Tables']['scale_proficiency']['Row'], 'user_id' | 'level'>[];
 	earScores?: EarScore[];
 	authUsers: AdminAuthUser[];
 	devices?: AdminDevice[];
@@ -46,7 +44,7 @@ export interface AdminStatsInput {
 
 export interface AdminUserRow {
 	earScore: EarScore | null;
-	majorPentatonic: MajorPentatonic | null;
+	majorPentatonicLevel: number | null;
 	practiceDays: number;
 	recentEarAttempts: number;
 	recentKeyAttempts: number;
@@ -150,7 +148,7 @@ export function buildAdminUserRows(input: AdminStatsInput, now = new Date()): Ad
 	const windowSpan = 13 * 86400000;
 	const cutoffToday = new Date(now.getTime() - windowSpan).toISOString().slice(0, 10);
 	const cutoffLatest = new Date(latestLocalTime - windowSpan).toISOString().slice(0, 10);
-	const majorPentatonic = new Map(input.majorPentatonic?.map(s => [s.user_id, s]));
+	const majorPentatonicLevels = new Map(input.majorPentatonicLevels?.map(s => [s.user_id, s.level]));
 	const earScores = new Map(input.earScores?.map(s => [s.user_id, s]));
 	const recent = new Map<string, { days: number; ear: number; keys: number }>();
 	const mastery = new Map<string, { date: string; value: number }>();
@@ -174,7 +172,7 @@ export function buildAdminUserRows(input: AdminStatsInput, now = new Date()): Ad
 		return {
 			id: u.id,
 			earScore: earScores.get(u.id) ?? null,
-			majorPentatonic: majorPentatonic.get(u.id) ?? null,
+			majorPentatonicLevel: majorPentatonicLevels.get(u.id) ?? null,
 			practiceDays: recent.get(u.id)?.days ?? 0,
 			recentEarAttempts: recent.get(u.id)?.ear ?? 0,
 			recentKeyAttempts: recent.get(u.id)?.keys ?? 0,

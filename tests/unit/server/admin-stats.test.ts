@@ -117,7 +117,7 @@ describe('buildAdminUserRows', () => {
 			],
 			profiles: [{ id: 'u1', display_name: 'One', is_admin: true }],
 			earScores: [{ user_id: 'u1', samples: 3, recent: 0, prior: null }],
-			majorPentatonic: [{ user_id: 'u1', level: 10, samples: 2, recent: 0.9 }],
+			majorPentatonicLevels: [{ user_id: 'u1', level: 10 }],
 			summaries: [
 				{ user_id: 'u1', date: '2026-08-10', session_count: 3, practice_minutes: 25, ear_training_sessions: 3, tonal_mastery: 3 },
 				{ user_id: 'u1', date: '2026-08-14', session_count: 2, practice_minutes: 10, lick_practice_sessions: 2, tonal_mastery: 4 }
@@ -133,7 +133,7 @@ describe('buildAdminUserRows', () => {
 				email: 'one@example.com',
 				displayName: 'One',
 				earScore: { user_id: 'u1', samples: 3, recent: 0, prior: null },
-				majorPentatonic: { user_id: 'u1', level: 10, samples: 2, recent: 0.9 },
+				majorPentatonicLevel: 10,
 				practiceDays: 2, recentEarAttempts: 3, recentKeyAttempts: 2, tonalMastery: 4,
 				isAdmin: true,
 				createdAt: '2026-08-01T10:00:00Z',
@@ -165,7 +165,7 @@ describe('buildAdminUserRows', () => {
 				id: 'u2',
 				email: 'two@example.com',
 				displayName: null,
-				earScore: null, majorPentatonic: null, practiceDays: 0, recentEarAttempts: 0, recentKeyAttempts: 0, tonalMastery: null,
+				earScore: null, majorPentatonicLevel: null, practiceDays: 0, recentEarAttempts: 0, recentKeyAttempts: 0, tonalMastery: null,
 				isAdmin: false,
 				createdAt: '2026-08-02T00:00:00Z',
 				lastSignInAt: null,
