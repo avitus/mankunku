@@ -114,6 +114,16 @@ adminTest.describe('admin — content management', () => {
 		await signedInPage.getByRole('combobox', { name: 'Show', exact: true }).selectOption('all');
 	});
 
+	adminTest('shows Major Pentatonic progress beside rounded mastery and distinguishes missing scores', async ({ signedInPage: page }) => {
+		const player = page.locator('article').filter({ hasText: 'inactive@example.test' });
+		const scale = player.getByText('Major Pentatonic', { exact: true }).locator('..');
+		await expect(player.getByText('Tonal mastery').locator('..').locator('strong')).toHaveText('0%');
+		await expect(scale.locator('strong')).toHaveText('88%');
+		await expect(scale.locator('small')).toHaveText('Level 10 · Last 5 takes');
+		const other = page.locator('article').filter({ hasText: 'author@example.test' });
+		await expect(other.getByText('Major Pentatonic').locator('..').locator('strong')).toHaveText('—');
+	});
+
 	adminTest('reviews the last five sessions of each activity for the selected player', async ({ signedInPage: page }) => {
 		await expect(page.locator('.studio-panel-number, .studio-header-actions')).toHaveCount(0);
 		const row = page.locator('article').filter({ hasText: 'inactive@example.test' });

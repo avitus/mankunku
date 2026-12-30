@@ -65,10 +65,17 @@ test.describe('lick detail page', () => {
 		const pill = (name: string) => page.getByRole('button', { name, exact: true });
 		await expect(pill('Major')).toBeEnabled();
 		await expect(pill('Short ii-V-I (Maj)')).toBeEnabled();
+		const disclosure = page.locator('.ld-tags summary');
+		await expect(pill('Minor')).toBeHidden();
+		await expect(pill('Dominant')).toBeHidden();
+		await disclosure.press('Enter');
 		await expect(pill('Minor')).toBeDisabled();
 		await expect(pill('Minor')).toHaveAccessibleDescription(WRONG_CHORD);
 		await expect(pill('Dominant')).toBeDisabled();
 		await expect(pill('Dominant')).toHaveAccessibleDescription(WRONG_CHORD);
+		await disclosure.click();
+		await expect(pill('Minor')).toBeHidden();
+		await expect(pill('Major')).toBeVisible();
 	});
 
 	test('engraves the lick over its primary progression in the selected key', async ({ page }) => {

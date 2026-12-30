@@ -5,3 +5,15 @@
 @media(max-width:600px){.lick-detail .ld-rail{display:block}.lick-detail .ld-score{min-height:240px;padding:16px 8px}.lick-detail .ld-notation{min-width:680px}.lick-detail .ld-transport{gap:16px}.lick-detail .ld-edit{margin-left:0}.lick-detail .ld-manage{padding:24px 0}.lick-detail .ld-identity{gap:8px}.lick-detail .ld-progress-heading{align-items:flex-start;flex-wrap:wrap}}
 
 .lick-detail .ld-category-field{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+
+.lick-detail .ld-tags > p, .lick-detail .ld-unfit {
+	grid-column: 1 / -1;
+	font-size: 12px;
+	color: var(--studio-muted);
+}
+.lick-detail .ld-tags > p { margin-top: 7px; }
+.lick-detail .ld-unfit summary { cursor: pointer; padding: 11px 0; min-height: 40px; }
+.lick-detail .ld-unfit summary:hover { color: var(--studio-text); }
+@media (max-width: 900px) {
+	.lick-detail .ld-unfit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); gap: 7px; }
+}

@@ -69,6 +69,12 @@
 .practice-strip strong { font:500 clamp(24px,3vw,34px) var(--font-display); font-variant-numeric:tabular-nums; }
 .practice-strip > div:first-child strong,.practice-strip .score-change { color:var(--color-brass-soft); }
 .practice-strip em { font:400 14px var(--font-display); color:var(--studio-muted); }
+.roster-progress { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(max-width:600px) {
+	.roster-progress { grid-template-columns:repeat(2,minmax(0,1fr)); }
+	.roster-progress > div:nth-child(3) { border-left:0; }
+	.roster-progress > div:nth-child(n+3) { border-top:1px solid var(--studio-border); }
+}
 .review-link { display:inline-flex; align-items:center; gap:16px; color:var(--color-brass-soft); padding:8px 0; margin-bottom:8px; font-size:13px; font-weight:600; }
 .review-link:hover { text-decoration:underline; }
 .review-desk { max-width:900px; margin:auto; }

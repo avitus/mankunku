@@ -475,7 +475,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Sign in · Studio Desk | `459519014817902592` | `488378724790710272` |
 | Add Licks · Studio Desk | `459517917629935616` | `488191449507176448` |
 | Record a lick | `459518013591404544` | `488358993568337920` |
-| Lick detail | `461192586053427200` | `488352359211220992` |
+| Lick detail | `461192586053427200` | `488847393450770432` |
 | Community Licks | `461167035594973184` | `488352344510177280` |
 | Lick browser | `488352382242131968` | `488353048155013120` |
 | Lick Editor · Studio Desk | `459517965835059200` | `488358985112625152` |
@@ -1157,15 +1157,18 @@ the copy. Preserve the account sync check before adding another copy.
 ### Individual lick detail · Studio Desk
 
 `/licks/[id]` uses MagicPath component `461192586053427200`, revision
-`488352359211220992`. The native Svelte page shares `StudioPage`, `StudioPanel`,
+`488847393450770432`. The native Svelte page shares `StudioPage`, `StudioPanel`,
 `CommunityProgression` and the existing notation renderer. Its score is primary,
 with a written-key selector and Listen transport directly beside it. Practice
 membership and fit-gated progression tags occupy the right inspector; details,
 category editing and descriptive tags live in a disclosure. Personal progress
 and reset sit below the score. Ownership restrictions and delete/reset
 confirmation remain explicit, with cancellation. Only saved community copies
-have a removal action. Give unavailable progression buttons visible reasons
-and accessible descriptions. Keep an incompatible saved tag removable.
+have a removal action. Under **Practice over**, show fitting progressions in template order.
+Put the rest under **Doesn’t fit** with a count, collapsed by default.
+Keep each reason visible and accessible when expanded, and let the player
+remove a saved tag that no longer fits. Omit the disclosure when all fit.
+If none fit, say so above the disclosure.
 
 The complete phrase uses four measures per system with reserved score space;
 dense music scrolls within the well on phones. The inspector stacks below
@@ -1213,6 +1216,12 @@ The Show dropdown includes **Active Users (past two weeks)**, using the newest
 practice, visit, sign-in, or signup date on or after the UTC cutoff day 14 days
 ago. Local practice dates may be one day ahead of UTC. The filter combines
 with search and the joined-date filter.
+The progress strip pairs the overall ear-training score with **Major Pentatonic**,
+tonal mastery and practice days. Each score averages up to five recent takes.
+The scale readout shows the latest synced level and counts only takes on that
+scale. Keep a recorded **0%** distinct from **—** when no score is available.
+At 600px and below, arrange the four measures in two rows.
+
 Each row displays the last synced instrument selection by its shared catalog
 name, preserving unknown saved IDs and showing **Not selected** when absent. The content-inspection button shows an in-progress state while its request runs. A temporary gateway failure leaves the roster and filters available for another inspection.
 

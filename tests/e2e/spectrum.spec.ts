@@ -92,14 +92,11 @@ test('keeps each horn’s written G4 and mouthpiece name separate', async ({ pag
 	await expect(page.getByText(/G4 · 3\d\d Hz/)).toBeVisible();
 });
 
-test('links from Settings and the user guide reach the analyzer', async ({ page }) => {
+test('Settings omits the experimental analyzer and the user guide links to it', async ({ page }) => {
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	await page.goto('/settings');
-	await page.getByRole('link', { name: /Compare mouthpiece tone/ }).click();
-	await expect(page).toHaveURL(/\/spectrum$/);
-	await expect(page.getByRole('heading', { name: 'Mouthpiece spectrum' })).toBeVisible();
-	// Complete the italic graph label before a full navigation cancels the font request.
-	await page.evaluate(async () => { await document.fonts.ready; });
+	await expect(page.getByText('Microphone level', { exact: true })).toBeVisible();
+	await expect(page.locator('a[href="/spectrum"]')).toHaveCount(0);
 	await page.goto('/docs/user-guide');
 	await expect(page.getByRole('main').getByRole('link', { name: 'Mouthpiece spectrum' })).toHaveAttribute('href', '/spectrum');
 });

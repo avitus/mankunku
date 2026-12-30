@@ -45,8 +45,9 @@
  * then first surviving reading minus a constant — so the live path, the
  * authoritative replay rescore and /diagnostics all derive the same offset
  * from the same audio without threading a stored value through IndexedDB.
- * Recordings saved before this existed replay identically: their first
- * reading is already at ~0, so the offset clamps to 0 and nothing moves.
+ * A short, isolated sound already present at arm can be the end of the
+ * call itself. Only the completed capture applies the stricter opening
+ * check below. The listening timer already knows when the call ends.
  */
 
 import type { PitchReading, ReadingStream } from './pitch-frame';
@@ -100,6 +101,17 @@ export const PERFORMANCE_FLOOR_DB = -30;
 export const READING_RUN_GAP_SECONDS = 0.1;
 
 /**
+ * Fifth–Octave Resolve (2026-12-30): the call's Eb was in the mic from
+ * sample zero, gone by 0.31 s even on the live clock, then over a second
+ * without pitch. Its peak was 25.5–25.6 dB below the take's across five
+ * replay phases. Of the other 70 WAVs the faintest first run surviving
+ * the ordinary floor was 17.2 dB down. Keep even a faint opening if it
+ * lasts past the pre-roll or the answer follows without a full pre-roll
+ * of separation: the attack of an immediate answer belongs in the take.
+ */
+const CALL_TAIL_FLOOR_DB = -21;
+
+/**
  * Drop every run of readings whose peak never reaches `floorDb` below the
  * loudest reading in `readings`.
  *
@@ -113,18 +125,34 @@ export function dropSubFloorRuns(
 	floorDb: number = PERFORMANCE_FLOOR_DB,
 	gapSeconds: number = READING_RUN_GAP_SECONDS
 ): PitchReading[] {
+	return gateRuns(readings, 'floor-only', floorDb, gapSeconds);
+}
+
+/** Only the final trim can compare a sound at arm with the whole answer. */
+function gateRuns(
+	readings: PitchReading[],
+	mode: 'floor-only' | 'trim',
+	floorDb: number = PERFORMANCE_FLOOR_DB,
+	gapSeconds: number = READING_RUN_GAP_SECONDS
+): PitchReading[] {
 	if (readings.length === 0) return readings;
 
 	let loudest = 0;
 	for (const r of readings) if (r.rms > loudest) loudest = r.rms;
 	const floor = loudest * Math.pow(10, floorDb / 20);
+	const callFloor = loudest * Math.pow(10, CALL_TAIL_FLOOR_DB / 20);
 
 	const kept: PitchReading[] = [];
 	let dropped = false;
 	let runStart = 0;
 	let runPeak = 0;
 	const flush = (end: number) => {
-		if (runPeak >= floor) {
+		const callTail = mode === 'trim' && runStart === 0 && end < readings.length &&
+			readings[0].time <= READING_RUN_GAP_SECONDS &&
+			readings[end - 1].time <= PERFORMANCE_PREROLL_SECONDS &&
+			readings[end].time - readings[end - 1].time >= PERFORMANCE_PREROLL_SECONDS &&
+			runPeak < callFloor;
+		if (runPeak >= floor && !callTail) {
 			for (let i = runStart; i < end; i++) kept.push(readings[i]);
 		} else {
 			dropped = true;
@@ -132,7 +160,12 @@ export function dropSubFloorRuns(
 	};
 
 	for (let i = 0; i < readings.length; i++) {
-		if (i > runStart && readings[i].time - readings[i - 1].time > gapSeconds) {
+		// A sub-floor trace just before the attack can be exactly six frames
+		// away (2.667 - 2.567 s here). Roundoff must not join it to the
+		// answer. Keep the original, inclusive gap for played notes and tails.
+		const leadingTrace = mode === 'trim' && kept.length === 0 && runPeak < floor;
+		const gap = i > runStart ? readings[i].time - readings[i - 1].time : 0;
+		if (gap > gapSeconds || (leadingTrace && gap >= gapSeconds - MIN_TRIM_SECONDS)) {
 			flush(i);
 			runStart = i;
 			runPeak = 0;
@@ -277,13 +310,13 @@ export function trimToPerformance(
 	notches?: StretchNotch[],
 	alternates?: ReadingStream[]
 ): TrimmedCapture {
-	const performance = dropSubFloorRuns(readings);
+	const performance = gateRuns(readings, 'trim');
 	/** The other phases' streams, gated as the first is and moved onto its trimmed clock. */
 	const others = (offset: number): { alternates?: ReadingStream[] } =>
 		alternates
 			? {
 					alternates: alternates.map((stream) => ({
-						readings: dropSubFloorRuns(stream.readings)
+						readings: gateRuns(stream.readings, 'trim')
 							.filter((r) => !offset || r.time >= offset)
 							.map((r) => (offset ? { ...r, time: r.time - offset } : r)),
 						weakReadings: offset

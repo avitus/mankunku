@@ -119,6 +119,47 @@ describe('dropSubFloorRuns', () => {
 });
 
 describe('trimToPerformance', () => {
+	it('anchors Fifth–Octave Resolve on the tenor in the actual live readings', () => {
+		const take = JSON.parse(readFileSync(
+			'tests/fixtures/recordings/2026-12-30-fifth-octave-resolve.json', 'utf8'
+		));
+		// These timestamps and levels came from the microphone during the take.
+		// Listening began on a faint trace at 1.62 s, before the tenor.
+		const readings = take.captureTiming.liveReadings.map(([time, pitch, rms]: number[]) =>
+			makeReading(Math.round(pitch), time, 0.95, rms)
+		);
+		const frame = trimToPerformance(readings, take.captureTiming.liveOnsets, take.audio.duration);
+		expect(frame.readings[0].midi).toBe(58);
+		expect(frame.offset + frame.readings[0].time).toBeCloseTo(2.7573, 4);
+	});
+
+	it('drops an isolated call tail and a faint trace six frames before the answer on every phase', () => {
+		const tail = run(63, 0, 0.24, 0.011);
+		const trace = [makeReading(50, 154 / 60, 0.9, 0.004)];
+		const answer = run(58, 160 / 60, 4, 0.2);
+		const readings = [...tail, ...trace, ...answer];
+		const other = readings.map(r => ({ ...r, time: r.time + 0.003 }));
+		const result = trimToPerformance(readings, [0.1, 2.62], 5, undefined, [], undefined, [
+			{ readings: other, weakReadings: [] }
+		]);
+		expect(result.offset).toBeCloseTo(160 / 60 - PERFORMANCE_PREROLL_SECONDS);
+		expect(result.readings.map(r => r.midi)).toEqual(answer.map(r => r.midi));
+		expect(result.alternates?.[0].readings[0].time).toBeCloseTo(PERFORMANCE_PREROLL_SECONDS + 0.003, 6);
+		expect(result.workletOnsets).toEqual([2.62 - result.offset]);
+	});
+
+	it('preserves a soft first note unless it is already sounding at arm, short, faint and isolated', () => {
+		const answer = run(58, 1.5, 2.5, 0.2);
+		for (const first of [
+			run(63, 0.4, 0.6, 0.011), // later entrance
+			run(63, 0, 0.6, 0.011), // sustained
+			run(63, 0, 0.24, 0.02), // 20 dB down
+			run(63, 0, 0.24, 0.011).concat(run(65, 0.4, 0.7, 0.15)) // quick answer
+		]) {
+			expect(trimToPerformance([...first, ...answer], [], 3).readings[0].midi).toBe(63);
+		}
+	});
+
 	it('discards alternate frames before the primary trim and keeps the boundary itself', () => {
 		const readings = run(60, 2, 3);
 		const offset = 2 - PERFORMANCE_PREROLL_SECONDS;

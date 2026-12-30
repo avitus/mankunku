@@ -300,7 +300,7 @@ Tap a lick to see:
 - A **Listen** button so you can hear it without dropping into a session. It plays the line from its first bar — no silent lead-in through the ii and V when the lick sits late in its progression.
 - **Add to practice set** puts the lick in rotation. Choose **Remove from practice set** to take it out.
 - **Practice this lick** starts single-lick Deep Practice.
-- **Practice over** pills — the progression tags telling Side B which backing tracks this lick is eligible for. Tap to add or remove. Each unavailable progression shows why it doesn’t fit. You can still remove a previously selected progression that no longer fits. The minor ii-V-I templates play **iiø7 → V7(♭9) → i-7** (Eø7 | A7♭9 | D-7 in D minor).
+- **Practice over** shows the progressions that fit this lick. Tap one to add or remove it from the backing tracks Side B can use. Expand **Doesn’t fit** to see why the others are unavailable or remove a selection that no longer fits. The minor ii-V-I templates play **iiø7 → V7(♭9) → i-7** (Eø7 | A7♭9 | D-7 in D minor).
 - An **Edit** button (step-entered, owned licks only) to reopen the lick in the staff editor.
 - A **↺ Reset Progress** action once you've actually drilled the lick — wipes scores and unlock count back to a fresh start, after a *Confirm Reset*. See [Side B above](#when-a-lick-keeps-beating-you).
 - A **Delete** button for licks you authored. If the delete is blocked (a community copy of someone else's, for example), the page now tells you *why* inline instead of just hiding the button.
@@ -383,7 +383,7 @@ The band now uses one reference level everywhere. Ear Training, Lick Practice an
 
 ## Comparing soprano and tenor mouthpieces
 
-Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
+Open the experimental [Mouthpiece spectrum](/spectrum) page. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
 
 Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
 

@@ -174,7 +174,7 @@
 
 **Practice tag** — The mark that puts a lick in your Side B practice set: **+ Practice** on its card on the Licks page, or *☆ Add to Practice* on its own page. Tagged licks rotate through the keys they've earned in Lick Practice sessions, gaining keys toward all 12. A tagged lick also needs a *progression tag* before a session will schedule it.
 
-**Progression tag** — One of the *Practice over* pills on a lick's page: which of Lick Practice's twelve backing progressions the lick is served over. Seeded from the lick's category when you set it (only for progressions the lick's own chord changes fit), never guessed after that; pills that don't fit are greyed out with the reason.
+**Progression tag** — One of the *Practice over* pills on a lick's page: which of Lick Practice's twelve backing progressions the lick is served over. Seeded from the lick's category when you set it (only for progressions the lick's own chord changes fit), never guessed after that. Expand **Doesn’t fit** to see the other progressions and the reason for each mismatch.
 
 **Proficiency** — Your 1–100 level in each key and each scale type, adjusted from a rolling window of your recent accuracy. Proficiency is what gates ear-training content and drives key/scale unlocks. See [Levels & Difficulty](../architecture/adaptive-difficulty.md).
 
