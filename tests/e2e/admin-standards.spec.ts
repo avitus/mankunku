@@ -1,9 +1,12 @@
-import { test, expect } from './fixtures/auth';
+import type { Page } from '@playwright/test';
+import { observeListeningOutput } from './fixtures/listening-output';
+import { watchCloudTraffic } from './fixtures/stub-cloud';
+import { test, expect, expectCloudWritesSettled, type E2ETestUser } from './fixtures/auth';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
-import { seedOnboardedAnonymous } from './fixtures/storage';
+import { seedOnboardedAnonymous, seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
 
 const admin = test.extend({
-	testUser: async ({}, use) => {
+	testUser: async ({}: object, use: (user: E2ETestUser) => Promise<void>): Promise<void> => {
 		await use({
 			id: '00000000-0000-0000-0000-00000000000a',
 			email: 'owner@mankunku.dev',
@@ -15,13 +18,14 @@ const admin = test.extend({
 const path = '/admin/standards';
 // SvelteKit carries client navigation errors inside an HTTP 200 data envelope.
 for (const endpoint of [path, path + '/__data.json']) {
-	test('signed-out visitors cannot read ' + endpoint, async ({ page }) => {
+	test('signed-out visitors cannot read ' + endpoint, async ({ page }: { page: Page }): Promise<void> => {
+		expect(await page.context().cookies()).not.toContainEqual(expect.objectContaining({ name: 'e2e-test-user' }));
 		const response = await page.request.get(endpoint);
 		if (endpoint === path) expect(response.status()).toBe(404);
 		else expect((await response.json()).nodes.at(-1)).toMatchObject({ type: 'error' });
 		expect(await response.text()).not.toContain('head-1024');
 	});
-	test('normal accounts cannot read ' + endpoint, async ({ signedInPage }) => {
+	test('normal accounts cannot read ' + endpoint, async ({ signedInPage }: { signedInPage: Page }): Promise<void> => {
 		const response = await signedInPage.request.get(endpoint);
 		if (endpoint === path) expect(response.status()).toBe(404);
 		else expect((await response.json()).nodes.at(-1)).toMatchObject({ type: 'error' });
@@ -29,11 +33,8 @@ for (const endpoint of [path, path + '/__data.json']) {
 	});
 }
 
-admin.beforeEach(async ({ signedInPage }) => {
-	await seedOnboardedAnonymous(signedInPage);
-});
-
-admin('standards are private, searchable and grouped by version', async ({ signedInPage: page }) => {
+admin('standards are private, searchable and grouped by version', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
+	await seedOnboardedAnonymous(page);
 	await page.goto('/admin');
 	await page.getByRole('link', { name: 'Jazz standards' }).click();
 	await expect(page.getByRole('heading', { name: 'Jazz standards' })).toBeVisible();
@@ -72,7 +73,7 @@ admin('standards are private, searchable and grouped by version', async ({ signe
 	await expect(page.locator('td.rank').first()).toHaveText('#100');
 	for (const width of [1440, 1024, 768, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		expect(await page.evaluate((): number => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 	}
 	await page.getByRole('button', { name: 'Reset', exact: true }).click();
 	await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('claude');
@@ -94,19 +95,25 @@ admin('standards are private, searchable and grouped by version', async ({ signe
 	await expect(page.getByRole('button', { name: '▶ Play list' })).toBeDisabled();
 });
 
-admin('tenor preview stops without starting practice', async ({ signedInPage: page }) => {
+admin('tenor preview stops without starting practice', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	requireRealtimeAudio(page);
+	// Silence Melody so only the optional Ride can reach the listening output.
+	await seedStorage(page, { settings: { ...SETTINGS_ONBOARDED, melodyVolume: 0 }, 'tour-state': TOUR_DISMISSED });
+	await observeListeningOutput(page);
 	await page.goto('/admin/standards');
 	await page.getByLabel('Standard or composer').fill('All the Things You Are');
 	await page.getByLabel('Ride', { exact: true }).check();
 	await page.getByRole('button', { name: 'Play All the Things You Are' }).click();
 	await expect(page.locator('.sounding')).toHaveCount(1);
+	await expect.poll((): Promise<number> => page.evaluate((): number =>
+		Reflect.get(window, '__listeningOutput').peak)).toBeGreaterThan(0.001);
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.playing')).toHaveCount(0);
 	await expect(page).toHaveURL(/\/admin\/standards$/);
 });
 
-admin('progressions compare three stages and export the listening drafts', async ({ signedInPage: page }) => {
+admin('progressions compare three stages and export the listening drafts', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
+	await seedOnboardedAnonymous(page);
 	await page.goto('/admin/standards');
 	await page.getByRole('button', { name: /^Progressions/ }).click();
 	await page.getByLabel('Standard or composer').fill('Embraceable');
@@ -134,14 +141,18 @@ admin('progressions compare three stages and export the listening drafts', async
 	await page.getByLabel('Standard or composer').fill('');
 	for (const width of [1440, 1024, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		expect(await page.evaluate((): number => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 	}
 	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('completion');
 	await page.getByLabel('Standard or composer').fill('Take the A Train');
 	await expect(row.getByRole('button', { name: /Compare with complete phrase/ })).toContainText('L52');
 });
 
-admin('feel decisions stay with the source when returning to the page', async ({ signedInPage: page }) => {
+admin('feel decisions stay with the source when returning to the page', async ({
+	signedInPage: page, testUser
+}: { signedInPage: Page; testUser: E2ETestUser }): Promise<void> => {
+	const traffic = watchCloudTraffic(page);
+	await seedOnboardedAnonymous(page);
 	await page.goto('/admin/standards');
 	await page.getByRole('button', { name: /^Check feel/ }).click();
 	await page.getByLabel('Standard or composer').fill('Footprints');
@@ -150,6 +161,8 @@ admin('feel decisions stay with the source when returning to the page', async ({
 	await row.locator('.feel summary').click();
 	await row.getByLabel('Review feel for Footprints').selectOption('revisit');
 	await expect(row).toHaveCount(0);
+	await traffic.quiet();
+	await expectCloudWritesSettled(page, testUser);
 	await page.reload();
 	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('revisit');
 	await expect(row).toContainText('Footprints');
@@ -160,8 +173,9 @@ admin('feel decisions stay with the source when returning to the page', async ({
 	await expect(row).toHaveCount(0);
 });
 
-admin('play progression follows each stage and stops at the end', async ({ signedInPage: page }) => {
+admin('play progression follows each stage and stops at the end', async ({ signedInPage: page }: { signedInPage: Page }): Promise<void> => {
 	requireRealtimeAudio(page);
+	await seedOnboardedAnonymous(page);
 	await page.goto('/admin/standards');
 	await page.getByRole('button', { name: /^Progressions/ }).click();
 	await page.getByLabel('Standard or composer').fill('Embraceable');

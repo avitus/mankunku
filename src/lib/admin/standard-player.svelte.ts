@@ -23,6 +23,7 @@ function ridePulse(context: AudioContext, sample: AudioBuffer, start: number, cl
 		const gain = context.createGain();
 		source.buffer = sample;
 		source.connect(gain).connect(getClickGain());
+		gain.gain.setValueAtTime(volume, time);
 		gain.gain.setValueAtTime(volume, Math.max(time, end - 0.08));
 		gain.gain.linearRampToValueAtTime(0, end);
 		source.start(time);
@@ -75,7 +76,8 @@ export function createStandardPlayer() {
 				state.id = clip.id;
 				state.note = -1;
 				await audio.playPhrase(previewPhrase(clip), {
-					tempo: options.tempo, swing, countInBeats: 0, metronomeEnabled: false, metronomeVolume: 0
+					tempo: options.tempo, swing, countInBeats: 0, metronomeEnabled: false,
+					metronomeVolume: settings.metronomeVolume
 				}, false, {
 					tongueRepeats: true,
 					countIn: { bars: 0, drums: false },

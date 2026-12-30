@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures/test';
 import { seedOnboardedAnonymous, seedStorage, seedUserLicks, SETTINGS_ONBOARDED } from './fixtures/storage';
 import { installAudioMock, stubCdnInstrumentSamples } from './fixtures/audio';
@@ -43,7 +43,7 @@ for(const theme of ['dark','light']) for(const width of [1440,768,390]) {
  });
 }
 
-test('a four-bar minor ii-V-I shows one fit and keeps old tags removable below it', async ({ page }, testInfo) => {
+test('a four-bar minor ii-V-I shows one fit and keeps old tags removable below it', async ({ page }: { page: Page }, testInfo: TestInfo): Promise<void> => {
  const minor = { ...phrase, category: 'ii-V-I-minor', mode: undefined, harmony: [] };
  await seedOnboardedAnonymous(page);
  await seedUserLicks(page, [minor]);
@@ -75,7 +75,7 @@ test('a four-bar minor ii-V-I shows one fit and keeps old tags removable below i
  await tags.screenshot({ path: testInfo.outputPath('expanded-minor.png') });
 });
 
-test('changing category updates the fits, including none and all, without resetting the key', async ({ page }) => {
+test('changing category updates the fits, including none and all, without resetting the key', async ({ page }: { page: Page }): Promise<void> => {
  await seedOnboardedAnonymous(page);
  await seedUserLicks(page, [{ ...phrase, harmony: [], mode: undefined }]);
  await page.goto('/licks/' + phrase.id);

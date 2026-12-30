@@ -31,7 +31,7 @@ The server checks each shorter stage against the scales in unlock order on its s
 
 **Check feel** starts with 99 assignments across 94 standards based on general knowledge. Open the Feel cell to inspect the source note. Compare auto swing and straight playback against a reference you trust. Mark **Keep feel** or **Revisit** for that source. **Collection → Revisit feel** brings back deferred decisions. Selecting **Unchecked** clears a decision. Decisions are private to the account in the current browser and appear in CSV exports. They never change the transcription, switch the default feel or approve a phrase for practice.
 
-The melody follows the written metre. The optional ride uses the pickup offset, groups 6/4 as 3 + 3 and 5/4 as 3 + 2, and stays silent for straight playback. These are audition settings. Check the pulse and placement by ear before accepting any interpretation.
+The melody follows the written metre. The optional ride uses the pickup offset, groups 6/4 as 3 + 3 and 5/4 as 3 + 2, and stays silent for straight playback. The Click fader controls the ride independently of Melody. The metronome stays off. These are audition settings. Check the pulse and placement by ear before accepting any interpretation.
 
 ## Adding another list
 

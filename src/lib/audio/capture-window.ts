@@ -132,8 +132,8 @@ export function dropSubFloorRuns(
 function gateRuns(
 	readings: PitchReading[],
 	mode: 'floor-only' | 'trim',
-	floorDb = PERFORMANCE_FLOOR_DB,
-	gapSeconds = READING_RUN_GAP_SECONDS
+	floorDb: number = PERFORMANCE_FLOOR_DB,
+	gapSeconds: number = READING_RUN_GAP_SECONDS
 ): PitchReading[] {
 	if (readings.length === 0) return readings;
 
