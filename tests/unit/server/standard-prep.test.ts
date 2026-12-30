@@ -23,9 +23,9 @@ const list = (options: Partial<Selection>) => selectEntries(standards, { ...defa
 describe('admin jazz standard preparation', () => {
 	it('keeps the ranked titles and all versions out of the practice catalog', () => {
 		expect(list({ view: 'ranked' }).map(r => r.tune.rank)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
-		expect(standards.length).toBeGreaterThanOrEqual(269);
-		expect(clips).toHaveLength(207);
-		expect(list({ view: 'restored' })).toHaveLength(71);
+		expect(standards.length).toBe(358);
+		expect(clips).toHaveLength(416);
+		expect(list({ view: 'restored' })).toHaveLength(210);
 		expect(clips.every(c => c.cut === 'Complete')).toBe(true);
 		const ids = [...standards, ...clips].map(value => value.id);
 		expect(new Set(ids).size).toBe(ids.length);
@@ -114,7 +114,7 @@ describe('admin jazz standard preparation', () => {
 		expect(new Set(levels)).toEqual(new Set([6]));
 	});
 
-	it('holds both collections with one entry per standard', () => {
+	it('merges title lists with one entry per standard', () => {
 		const titles = standards.map(t => t.title.toLowerCase().replace(/[^a-z0-9]/g, ''));
 		expect(new Set(titles).size).toBe(titles.length);
 		expect(standards.filter(t => !t.collection)).toHaveLength(111);
@@ -126,7 +126,7 @@ describe('admin jazz standard preparation', () => {
 			['std-001', 'std-018', 'std-019', 'std-085', 'std-101', 'std-144', 'std-148']);
 		expect(shared.every(c => c.id.startsWith('head-'))).toBe(true);
 		expect(clips.some(c => shared.some(s => s.also?.id === c.id))).toBe(false);
-		expect(standards.filter(t => !t.clips.length && !t.pending)).toHaveLength(28);
+		expect(standards.filter(t => !t.clips.length && !t.pending)).toHaveLength(5);
 		expect(standards.find(t => t.id === 'sugar')?.clips).toEqual([]);
 		for (const clip of clips.filter(c => c.collection === 'claude')) expect(clip.root, clip.id).toBe('C');
 	});
@@ -164,16 +164,65 @@ describe('admin jazz standard preparation', () => {
 		expect(describeVersions([{ ...call, level: 99 }, full])[0].fuller).toEqual([full.id]);
 	});
 
-	it('keeps incomplete sources visible without notes, levels or playback', () => {
-		const pending = list({ view: 'pending' });
-		expect(pending).toHaveLength(52);
-		expect(pending.every(r => !r.clip && r.tune.pending?.every(p => !('notes' in p)))).toBe(true);
+	it('keeps the complete St. Thomas opening in calypso time up to the silent fourth bar', () => {
 		const query = 'St. Thomas';
-		const [row] = list({ query, cut: 'Both cut' });
-		expect(row.tune.pending?.map(p => p.cut)).toEqual(['End cut', 'Both cut']);
-		expect(list({ query, blind: true })).toEqual([]);
+		const [{ clip, tune }] = list({ query, source: 'openbook' });
+		expect(tune.clips).toHaveLength(1);
+		expect(clip).toMatchObject({ root: 'C', type: 'Major', offset: 24, ratio: 0.5, style: 'Latin' });
+		expect(clip!.notes.filter(([p]) => p !== null)).toHaveLength(12);
+		expect(clip!.notes.filter(([p]) => p === null)).toHaveLength(2);
+		expect(clip!.notes.reduce((sum, [, d]) => sum + d, clip!.offset)).toBe(3 * 96);
+		expect(clip!.level).toBe(66);
+		expect(list({ query, range: '1-30' })).toEqual([]);
 		expect(list({ query, view: 'progressions' })).toEqual([]);
-		expect(exportStandards([row.tune])).toContain('Needs complete phrase');
+		expect(ridePattern(clip!)).toEqual([]);
+	});
+
+	it('distinguishes local score readings from the earlier lists and checks the composer', () => {
+		const local = list({ source: 'openbook' });
+		expect(local).toHaveLength(224);
+		expect(local.filter(r => r.clip?.overLimit)).toHaveLength(22);
+		expect(local.every(r => r.clip?.score.includes('book-openbook/blob/') && r.tune.composer)).toBe(true);
+		expect(list({ source: 'openbook', view: 'early' })).toEqual([]);
+		expect(list({ source: 'openbook', view: 'progressions' })).toHaveLength(113);
+		expect(list({ view: 'ranked' }).every(r => r.clip)).toBe(true);
+		expect(list({ view: 'missing', source: 'claude' }).map(r => r.tune.title)).toEqual(['Sugar']);
+		const [sugar] = list({ query: 'Stanley Turrentine' });
+		expect(sugar.clip).toBeUndefined();
+		expect(exportStandards([sugar.tune])).toContain('George W. Meyer');
+		expect(list({ query: 'Sugar', blind: true })).toEqual([]);
+	});
+
+	it('tracks new Learn Jazz Standards titles separately from their score sources', () => {
+		const source = 'ljs';
+		expect(list({ source })).toHaveLength(89);
+		const playable = list({ source, blind: true });
+		expect(playable).toHaveLength(85);
+		expect(playable.every(r => r.clip?.collection === 'openbook')).toBe(true);
+		expect(list({ source, view: 'progressions' })).toHaveLength(36);
+		expect(list({ source, view: 'missing' }).map(r => r.tune.id).sort()).toEqual([
+			'chi-chi', 'fee-fi-fo-fum', 'milestones-original', 'take-the-coltrane'
+		]);
+		expect(list({ source: 'original' }).some(r => r.tune.collection === 'ljs')).toBe(false);
+		expect(list({ query: 'Milestones' })).toHaveLength(2);
+		expect(list({ query: 'Milestones', blind: true })[0].tune.composer).toBe('Miles Davis');
+		const head = list({ source, query: 'Black Nile' })[0];
+		expect(head.clip?.notes).toHaveLength(19);
+		expect(head.clip?.notes.at(-1)?.[1]).toBe(168);
+		expect(exportStandards([head.tune])).toContain('"Learn Jazz Standards"');
+		expect(list({ source, query: 'Ceora' })[0].clip).toMatchObject({ style: 'Latin', ratio: 0.5 });
+		expect(list({ source, query: 'Ugly Beauty' })[0].clip).toMatchObject({ meter: '3/4', ratio: 0.5 });
+		expect(list({ source, query: 'West Coast Blues' })[0].clip?.ratio).toBeGreaterThan(0.5);
+	});
+
+	it('keeps cut references out of playback even when a filter selects one', () => {
+		const tune = { ...standards[0], clips: [], pending: [
+			{ id: 'unresolved', cut: 'Both cut', boundary: 'Missing both ends.', source: 'Draft', score: '' }
+		] };
+		const filter = { ...defaults, view: 'pending', cut: 'Both cut' };
+		expect(selectEntries([tune], filter, {})).toEqual([{ tune, clip: undefined }]);
+		expect(selectEntries([tune], { ...filter, blind: true }, {})).toEqual([]);
+		expect(exportStandards([tune])).toContain('Needs complete phrase');
 	});
 
 	it('leaves an over-limit line intact with its score and no eligible level', () => {
@@ -189,7 +238,7 @@ describe('admin jazz standard preparation', () => {
 		const ids = (options: Partial<Selection>) => list(options).map(r => r.clip?.collection ?? r.tune.collection);
 		expect(ids({ source: 'original' }).includes('claude')).toBe(false);
 		expect(ids({ source: 'claude' }).every(v => v === 'claude' || v === 'both')).toBe(true);
-		expect(list({ source: 'claude' }).length).toBeGreaterThan(95);
+		expect(list({ source: 'claude' })).toHaveLength(82);
 		expect(list({ source: 'both' })).toHaveLength(7);
 		expect(list({ source: 'shared' })).toHaveLength(63);
 		for (const form of ['Complete', 'Extended']) {
@@ -202,7 +251,7 @@ describe('admin jazz standard preparation', () => {
 		expect(list({ view: 'fuller', query: 'Embraceable' })[0].clip?.id).toBe('head-1024');
 		expect(list({ view: 'review' }).every(r => r.clip?.review || r.clip?.unverifiedFeel)).toBe(true);
 		expect(list({ view: 'missing', source: 'claude' }).map(r => r.tune.id)).toContain('sugar');
-		expect(list({ view: 'versions' })).toHaveLength(15);
+		expect(list({ view: 'versions' })).toHaveLength(55);
 	});
 
 	it('keeps every draft nested within one complete phrase with a reason for each shorter ending', () => {
@@ -246,10 +295,11 @@ describe('admin jazz standard preparation', () => {
 
 	it('distinguishes the difficulty estimate from a scale match', () => {
 		const outside = clips.filter(c => c.outside);
-		expect(outside).toHaveLength(40);
+		expect(outside).toHaveLength(136);
 		expect(outside.every(c => scaleLabel(c) === 'Chromatic')).toBe(true);
 		expect(list({ scale: 'Minor', query: 'Giant Steps' })).toEqual([]);
-		expect(list({ scale: 'Chromatic', query: 'Giant Steps' })[0].clip?.level).toBe(24);
+		expect(list({ scale: 'Chromatic', query: 'Giant Steps' })[0].clip?.id).toBe('book-giant-steps');
+		expect(list({ scale: 'Chromatic', query: 'Giant Steps', range: '1-30' })[0].clip?.level).toBe(24);
 		expect(exportStandards(standards, ['std-102'])).toContain('"Chromatic"');
 		expect(beats(28)).toBe('1 1/6');
 	});
@@ -262,20 +312,21 @@ describe('admin jazz standard preparation', () => {
 	});
 
 	it('keeps unverified feel decisions local to each source', () => {
-		expect(clips.filter(c => c.unverifiedFeel)).toHaveLength(50);
+		expect(clips.filter(c => c.unverifiedFeel)).toHaveLength(160);
 		const filter = { view: 'listen', query: 'All Blues' };
 		const id = list(filter)[0].clip!.id;
 		const listening = { [id]: 'revisit' as const };
-		expect(list({ ...filter, listening })).toEqual([]);
+		const next = list({ ...filter, listening })[0].clip!.id;
+		expect(next).not.toBe(id);
 		expect(list({ view: 'revisit', listening })[0].clip?.id).toBe(id);
-		expect(list({ ...filter, listening: { [id]: 'keep' } })).toEqual([]);
+		expect(list({ ...filter, listening: { ...listening, [next]: 'keep' } })).toEqual([]);
 		expect(exportStandards(standards, [id], listening)).toContain('"revisit"');
 	});
 
 	it('anchors ride accents to the written metre and pickup and leaves straight clips alone', () => {
 		const patterns = [
 			['Bluesette', 3, [2, 5]],
-			['All Blues', 6, [2, 5, 8, 11]]
+			['All Blues', 6, [2, 5, 8, 11]], ['Footprints', 6, [2, 5, 8, 11]], ['Take Five', 5, [2, 4, 7, 9]]
 		] as const;
 		for (const [name, beats, offbeats] of patterns) {
 			const c = list({ query: name })[0].clip!;

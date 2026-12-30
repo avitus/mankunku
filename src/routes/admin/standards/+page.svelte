@@ -30,6 +30,7 @@
 	const pending = $derived(data.standards.filter(t => t.clips.some(c => c.unverifiedFeel && !filters.listening[c.id])).length);
 	const scales = $derived([...new Set(clips.map(scaleLabel))].sort());
 	const levels = $derived([...new Set(clips.filter(c => !c.overLimit).map(c => c.level))].sort((a, b) => a - b));
+	const hasPending = $derived(data.standards.some(t => t.pending?.length));
 	const cuts = $derived([...new Set(['Complete', ...data.standards.flatMap(t => t.pending?.map(p => p.cut) ?? [])])].sort());
 	const feels = $derived([...new Set(clips.map(c => c.style))].sort());
 	const entries = $derived(selectEntries(data.standards, filters, choices));
@@ -178,8 +179,8 @@
 			<p>Each standard opens with its longest complete version. Select a version below the notes to compare a short call with a longer line. The level is the first one that meets Mankunku’s difficulty and note count limits, with the phrase rated on a C tonic as the lick catalog rates it.</p>
 			<p>Notes show concert pitch and length in quarter beats. Complete means a musical call or reply. Imported boundaries still need a listening check. Chromatic means no supported scale fits on this tonic. Its level estimates difficulty only.</p>
 			<p>Open Truncation to check both ends of the phrase and see why a shorter stage can stand alone. Extended means a whole phrase containing a shorter version. Over limit means the whole line has more notes than any current level accepts.</p>
-			<p>Needs music includes titles awaiting a score and those with only interrupted or uncertain phrases. Open their source notes to check what is missing. They stay out of playback.</p>
-			<p>Source identifies the collection that supplied each phrase. Open Feel to see its basis and record your listening decision. Check feel lists outstanding assignments made without a listening reference. Revisit feel collects the ones you set aside.</p>
+			<p>Needs music includes titles awaiting a score and those with only interrupted or uncertain phrases. Check the Truncation column for the reason. They stay out of playback.</p>
+			<p>Under Source, choose Learn Jazz Standards additions to review the new titles. Local Openbook includes all readings from the supplied scores. Open Feel to see its basis and record your listening decision. Check feel lists outstanding assignments made without a listening reference. Revisit feel collects the ones you set aside.</p>
 			<p>Auto swing follows the assigned feel. Ride marks the metre on swung clips. Stars and listening decisions stay in this browser for this account. CSV exports include separate rows for each version or stage.</p>
 			<p>Rank and credits follow <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. An unranked tune is outside its top 100. A feel without audio refers to a documented interpretation.</p>
 		</details>
@@ -191,7 +192,7 @@
 				<option value="completion">Call and longer phrase</option>
 				<option value="listen">Check feel</option><option value="revisit">Revisit feel</option>
 				<option value="audio">With audio</option><option value="missing">Needs music</option>
-				<option value="pending">Needs complete phrase</option>
+				{#if hasPending}<option value="pending">Needs complete phrase</option>{/if}
 				<option value="restored">Restored phrases</option>
 				<option value="versions">Multiple versions</option><option value="star">Starred</option>
 				<option value="first">First listen</option><option value="added">New heads</option>
@@ -200,7 +201,8 @@
 				<option value="fuller">Longer version available</option><option value="review">Needs review</option>
 			</select></label>
 			<label>Source<select bind:value={filters.source}>
-				<option value="">Both lists</option><option value="original">Original collection</option>
+				<option value="">All sources</option><option value="ljs">Learn Jazz Standards additions</option>
+				<option value="openbook">Local Openbook</option><option value="original">Original collection</option>
 				<option value="claude">Claude’s collection</option><option value="both">Same phrase in both</option>
 				<option value="shared">Standard on both lists</option>
 			</select></label>
@@ -220,10 +222,12 @@
 				<option value="">All forms</option>
 				<option value="Complete">Complete</option><option value="Extended">Extended</option>
 			</select></label>
-			<label>Truncation<select bind:value={filters.cut}>
-				<option value="">All phrases</option><option value="Flagged">All flagged</option>
-				{#each cuts as cut}<option>{cut}</option>{/each}
-			</select></label>
+			{#if hasPending}
+				<label>Truncation<select bind:value={filters.cut}>
+					<option value="">All phrases</option><option value="Flagged">All flagged</option>
+					{#each cuts as cut}<option>{cut}</option>{/each}
+				</select></label>
+			{/if}
 			<label>Sort by<select value={filters.sort} onchange={e => sort(e.currentTarget.value as SortKey)}>
 				{#each Object.entries(sortNames) as [key, label]}<option value={key}>{label}</option>{/each}
 			</select></label>
@@ -271,7 +275,8 @@
 						<td class="title">
 							<strong>{title}</strong>
 							{#if !filters.blind}
-								{#if tune.info}<a href={tune.info} target="_blank" rel="noreferrer">{tune.year} · {tune.composer} ↗</a>{/if}
+								{#if tune.info}<a href={tune.info} target="_blank" rel="noreferrer">{tune.year ? tune.year + ' · ' : ''}{tune.composer} ↗</a>
+								{:else if tune.composer}<span>{tune.composer}</span>{/if}
 								{#if c}
 									{#if c.score.startsWith('https://')}
 										<a href={c.score} target="_blank" rel="noreferrer">{c.source} ↗</a>
@@ -346,6 +351,8 @@
 								{#if !staged && c.fuller.length}<p>Longer versions · {versions.filter(v => c.fuller.includes(v.id)).map(v => v.label + ' (' + (v.overLimit ? 'Over limit' : 'L' + v.level) + ', ' + v.cut + ')').join(', ')}.</p>{/if}
 								{#if c.review}<p class="review">{staged ? 'Source review' : 'Review'} · {c.review}</p>{/if}
 							</details>
+							{:else if tune.scoreNote}
+								<p>{tune.scoreNote}</p>
 							{:else if tune.pending}
 								<details>
 									<summary>Source notes</summary>

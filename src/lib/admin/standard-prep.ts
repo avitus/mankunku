@@ -24,7 +24,7 @@ export interface DraftClip {
 	revised?: boolean;
 	restored?: boolean;
 	/** Which list supplied the excerpt. Absent means the original collection. */
-	collection?: 'claude' | 'both';
+	collection?: 'claude' | 'both' | 'openbook';
 	/** The matching excerpt in the other list, kept when two identical excerpts are stored once. */
 	also?: { id: string; source: string; score: string; note: string };
 	/** Scale degrees outside `type` when no Ear Training scale holds every note. */
@@ -40,7 +40,7 @@ export interface Standard<T = Clip> {
 	title: string;
 	alias?: string;
 	/** Which list names the standard. Absent means the original collection only. */
-	collection?: 'claude' | 'both';
+	collection?: 'claude' | 'both' | 'ljs';
 	rank?: number;
 	year?: number;
 	composer?: string;
@@ -48,6 +48,8 @@ export interface Standard<T = Clip> {
 	guide?: string;
 	ref?: string;
 	clips: T[];
+	/** Why a title still needs a matching source. */
+	scoreNote?: string;
 	/** Source references only. These cuts cannot be previewed or used as stages. */
 	pending?: Pick<DraftClip, 'id' | 'cut' | 'boundary' | 'source' | 'score'>[];
 	/** Listening drafts derived from a single complete source, separate from the catalog of excerpts. */
@@ -230,7 +232,9 @@ function sortValue({ tune, clip }: Entry, key: SortKey, stars: string[]): string
 const collator = new Intl.Collator('en', { sensitivity: 'base', ignorePunctuation: true, numeric: true });
 const clean = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export const sourceName = (collection?: 'claude' | 'both') =>
+export const sourceName = (collection?: DraftClip['collection'] | Standard['collection']) =>
+	collection === 'ljs' ? 'Learn Jazz Standards' :
+	collection === 'openbook' ? 'Local Openbook' :
 	collection === 'both' ? 'Both lists' : collection === 'claude' ? 'Claude' : 'Original';
 
 export interface Selection {
@@ -239,7 +243,7 @@ export interface Selection {
 	scale: string;
 	range: string;
 	cut: string;
-	/** original, claude, both (phrase stored once for both lists) or shared (standard on both lists). */
+	/** ljs (new titles), original, claude, openbook, both (phrase stored once for both lists) or shared (standard on both lists). */
 	source?: string;
 	form?: string;
 	feel?: string;
@@ -257,9 +261,12 @@ function matches({ tune, clip }: Entry, f: Selection): boolean {
 	if (f.feel && clip?.style !== f.feel) return false;
 	if (f.source) {
 		const from = clip ? clip.collection : tune.collection;
-		if (f.source === 'shared' ? tune.collection !== 'both'
+		if (f.source === 'ljs' ? tune.collection !== 'ljs'
+			: f.source === 'shared' ? tune.collection !== 'both'
 			: f.source === 'both' ? clip?.collection !== 'both'
-			: f.source === 'claude' ? !from : from === 'claude') return false;
+			: f.source === 'openbook' ? from !== 'openbook'
+			: f.source === 'claude' ? from !== 'claude' && from !== 'both'
+			: from !== undefined && from !== 'both') return false;
 	}
 	if (f.range === 'over') {
 		if (!clip?.overLimit) return false;
@@ -291,7 +298,7 @@ function matches({ tune, clip }: Entry, f: Selection): boolean {
 		case 'first': return !!clip?.firstListen;
 		case 'revised': return !!clip?.revised;
 		case 'local': return !!clip?.score.startsWith('../');
-		case 'early': return clip?.collection !== 'claude' && !!clip?.score.startsWith('https:');
+		case 'early': return !!clip && !['claude', 'openbook'].includes(clip.collection ?? '') && clip.score.startsWith('https:');
 		case 'new': return !!clip && !clip.catalog;
 		default: return clip?.style === f.view;
 	}
@@ -326,7 +333,7 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 		'MIDI (R = rest)', 'Durations (24 ticks per quarter)', 'Feel', 'Offbeat (%)', 'Feel note',
 		'Feel reference', 'Source', 'Score', 'Truncation', 'Boundary note', 'Catalog match',
 		'Source list', 'Also in', 'Phrase form', 'Phrase family', 'Fuller versions', 'Outside scale', 'Review note',
-		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip'
+		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip', 'Title list'
 	]];
 	for (const tune of tunes) {
 		for (const c of tune.clips.length ? tune.clips : [undefined]) {
@@ -340,11 +347,11 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 				c?.source ?? tune.pending?.map(p => p.source).join(' | '),
 				c?.score ?? tune.pending?.map(p => p.score).join(' | '),
 				c?.cut ?? tune.pending?.map(p => p.cut).join(' | '),
-				c?.boundary ?? tune.pending?.map(p => p.id + ' · ' + p.boundary).join(' | '), c?.catalog,
+				c?.boundary ?? tune.scoreNote ?? tune.pending?.map(p => p.id + ' · ' + p.boundary).join(' | '), c?.catalog,
 				sourceName(c ? c.collection : tune.collection), c?.also && c.also.id + ' · ' + c.also.source + ' · ' + c.also.score,
 				c?.form, c?.family || '', c?.fuller.join(' '), c?.outside, c?.review,
 				c?.outside && c.type, c && (c.meter ?? '4/4'), c?.unverifiedFeel ? 'Yes' : '',
-				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId
+				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId, sourceName(tune.collection)
 			]);
 		}
 	}
