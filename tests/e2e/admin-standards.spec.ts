@@ -105,3 +105,71 @@ admin('tenor preview stops without starting practice', async ({ signedInPage: pa
 	await expect(page.locator('.playing')).toHaveCount(0);
 	await expect(page).toHaveURL(/\/admin\/standards$/);
 });
+
+admin('progressions compare three stages and export the listening drafts', async ({ signedInPage: page }) => {
+	await page.goto('/admin/standards');
+	await page.getByRole('button', { name: /^Progressions/ }).click();
+	await page.getByLabel('Standard or composer').fill('Embraceable');
+	const row = page.locator('tbody tr');
+	await expect(row.locator('.stages button')).toHaveCount(3);
+	await expect(row.locator('.level')).toHaveText(/^L?6$/);
+	await row.getByRole('button', { name: /Development/ }).click();
+	await expect(row.locator('.level')).toHaveText(/^L?22$/);
+	await expect(row.locator('.cut')).toContainText('End cut');
+	await row.getByRole('button', { name: /Complete phrase/ }).click();
+	await expect(row.locator('.level')).toHaveText(/^L?53$/);
+	await page.getByRole('combobox', { name: 'Level', exact: true }).selectOption('1-30');
+	await expect(row.locator('.level')).toHaveText(/^L?6$/);
+	await row.getByRole('button', { name: /Complete phrase/ }).click();
+	await expect(row.locator('.level')).toHaveText(/^L?53$/);
+	const event = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export progressions' }).click();
+	const file = await event;
+	expect(file.suggestedFilename()).toBe('standard-progressions.csv');
+	const stream = await file.createReadStream();
+	let csv = '';
+	for await (const chunk of stream) csv += chunk.toString();
+	expect(csv).toContain('head-1024-full-development');
+	expect(csv).toContain('Complete phrase');
+	await page.getByLabel('Standard or composer').fill('');
+	for (const width of [1440, 1024, 375, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
+	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('completion');
+	await page.getByLabel('Standard or composer').fill('Take the A Train');
+	await expect(row.getByRole('button', { name: /Compare with complete phrase/ })).toContainText('L52');
+});
+
+admin('feel decisions stay with the source when returning to the page', async ({ signedInPage: page }) => {
+	await page.goto('/admin/standards');
+	await page.getByRole('button', { name: /^Check feel/ }).click();
+	await page.getByLabel('Standard or composer').fill('Footprints');
+	const row = page.locator('tbody tr');
+	await expect(row.locator('.feel')).toContainText('6/4');
+	await row.locator('.feel summary').click();
+	await row.getByLabel('Review feel for Footprints').selectOption('revisit');
+	await expect(row).toHaveCount(0);
+	await page.reload();
+	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('revisit');
+	await expect(row).toContainText('Footprints');
+	await page.getByRole('button', { name: 'Reset', exact: true }).click();
+	await page.getByLabel('Standard or composer').fill('Giant Steps');
+	await expect(row.locator('.scale')).toContainText('Chromatic');
+	await page.getByRole('combobox', { name: 'Scale', exact: true }).selectOption('Minor');
+	await expect(row).toHaveCount(0);
+});
+
+admin('play progression follows each stage and stops at the end', async ({ signedInPage: page }) => {
+	requireRealtimeAudio(page);
+	await page.goto('/admin/standards');
+	await page.getByRole('button', { name: /^Progressions/ }).click();
+	await page.getByLabel('Standard or composer').fill('Embraceable');
+	await page.getByLabel('Tempo', { exact: true }).selectOption({ label: '192 bpm' });
+	await page.getByRole('button', { name: '▶ Play progression' }).click();
+	const active = page.locator('.playing .stages button[aria-pressed=true]');
+	for (const stage of ['Introduction', 'Development', 'Complete phrase']) {
+		await expect(active).toContainText(stage, { timeout: 10000 });
+	}
+	await expect(page.locator('.playing')).toHaveCount(0, { timeout: 12000 });
+});

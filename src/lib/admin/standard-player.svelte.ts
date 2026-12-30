@@ -2,7 +2,7 @@ import { getClickGain, initAudio, setMasterVolume } from '$lib/audio/audio-conte
 import { loadSampleLayer } from '$lib/audio/sample-loader';
 import { DRUM_BUFFERS } from '$lib/audio/sample-maps';
 import { settings } from '$lib/state/settings.svelte';
-import { previewPhrase, type Clip } from './standard-prep';
+import { previewPhrase, ridePattern, type Clip } from './standard-prep';
 
 export interface PreviewOptions {
 	tempo: number;
@@ -13,7 +13,6 @@ export interface PreviewOptions {
 /** The optional cymbal is a timing reference. It follows Click, independent of Melody. */
 function ridePulse(context: AudioContext, sample: AudioBuffer, start: number, clip: Clip, tempo: number): () => void {
 	const beat = 60 / tempo;
-	const first = Math.floor(clip.offset / 24);
 	const duration = (clip.offset % 24 + clip.notes.reduce((sum, [, d]) => sum + d, 0)) / 24;
 	const sources: AudioBufferSourceNode[] = [];
 	const end = start + duration * beat;
@@ -30,11 +29,7 @@ function ridePulse(context: AudioContext, sample: AudioBuffer, start: number, cl
 		source.stop(end);
 		sources.push(source);
 	}
-	for (let i = 0; i < duration; i++) {
-		const backbeat = (first + i) % 2 === 1;
-		hit(i, backbeat ? 0.32 : 0.22);
-		if (backbeat) hit(i + clip.ratio, 0.15);
-	}
+	for (const [position, volume] of ridePattern(clip)) hit(position, volume);
 	return () => sources.forEach(source => source.stop());
 }
 
