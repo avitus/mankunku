@@ -5,7 +5,7 @@
 	import { load, save } from '$lib/persistence/storage';
 	import { createStandardPlayer } from '$lib/admin/standard-player.svelte';
 	import {
-		beats, entryId, exportStandards, selectEntries, sortNames,
+		beats, entryId, exportStandards, relate, selectEntries, sortNames, sourceName,
 		type Clip, type Selection, type SortKey
 	} from '$lib/admin/standard-prep';
 	import type { PageData } from './$types';
@@ -14,7 +14,7 @@
 	const player = createStandardPlayer();
 	const storageKey = 'admin-standard-stars';
 	const defaults = {
-		query: '', view: 'all', scale: '', range: '', cut: '', blind: false,
+		query: '', view: 'all', scale: '', range: '', cut: '', source: '', form: '', feel: '', blind: false,
 		sort: 'rank' as SortKey, descending: false
 	};
 	let filters: Selection = $state({ ...defaults, stars: [] });
@@ -27,6 +27,7 @@
 	const scales = $derived([...new Set(clips.map(c => c.type))].sort());
 	const levels = $derived([...new Set(clips.map(c => c.level))].sort((a, b) => a - b));
 	const cuts = $derived([...new Set(clips.map(c => c.cut))].sort());
+	const feels = $derived([...new Set(clips.map(c => c.style))].sort());
 	const entries = $derived(selectEntries(data.standards, filters, choices));
 	const playlist = $derived(entries.flatMap(r => r.clip ? [r.clip] : []));
 	const rows = $derived(entries.map((entry, i) => ({
@@ -85,8 +86,16 @@
 		// An explicit comparison may cross the current level, scale or boundary.
 		const tune = data.standards.find(t => t.id === id);
 		if (tune && selectEntries([tune], filters, choices)[0]?.clip?.id !== clip.id) {
-			Object.assign(filters, { range: '', cut: '', scale: '', view: 'versions' });
+			Object.assign(filters, { range: '', cut: '', scale: '', source: '', form: '', feel: '', view: 'versions' });
 		}
+	}
+
+	/** How another version stands to the one on show. */
+	function kinship(shown: Clip, other: Clip): string {
+		const { kind, rhythm } = relate(shown, other);
+		if (kind === 'alternative') return 'other excerpt';
+		const name = kind === 'longer' ? 'longer' : kind === 'shorter' ? 'shorter' : 'same notes';
+		return rhythm ? name : name + ', other rhythm';
 	}
 
 	function download(starred: boolean): void {
@@ -129,8 +138,10 @@
 		</div>
 		<details class="guide">
 			<summary>How to review a phrase</summary>
-			<p>Each standard opens at its lowest available level. Select a version below the notes to compare a short call with a longer line. The level is the first one that meets Mankunku’s difficulty and note count limits.</p>
+			<p>Each standard opens at its lowest available level. Select a version below the notes to compare a short call with a longer line. The level is the first one that meets Mankunku’s difficulty and note count limits, with the phrase rated on a C tonic as the lick catalog rates it.</p>
 			<p>Notes show concert pitch and length in quarter beats. Open Truncation to check the pickup and ending. Complete means a musical call or reply. The scale fits the excerpt and may differ from the tune’s key.</p>
+			<p>Phrase form sorts each version into Fragment (cut at the start, the end or both), Complete, or Extended (a whole phrase that contains a shorter version). Versions are listed under the notes in order of level: “longer” and “shorter” continue the same phrase, “other rhythm” is the same run of notes with different note values, and “other excerpt” is a different part of the melody. “Longer version available” lists phrases that have a longer version at the same level or above.</p>
+			<p>Source shows which list supplied a phrase: the original collection, Claude’s collection, or both where the two held the same excerpt. Claude’s phrases are stored in C, read from one lead sheet each and not checked by ear. A Review note marks anything uncertain: a tonic chosen by reading, a rewritten rhythm, or notes outside every Ear Training scale.</p>
 			<p>Auto swing follows each clip’s source. Ride adds a pulse on swung clips. Stars are saved for this account on this browser. CSV exports include separate rows for each version.</p>
 			<p>Rank and credits follow <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. An unranked tune is outside its top 100. A feel without audio refers to a documented interpretation.</p>
 		</details>
@@ -143,7 +154,12 @@
 				<option value="first">First listen</option><option value="added">New heads</option>
 				<option value="new">No catalog match</option><option value="local">Project charts</option>
 				<option value="early">Early editions</option><option value="revised">Revised feel</option>
-				{#each ['Swing', 'Ballad', 'Latin', 'Waltz'] as style}<option>{style}</option>{/each}
+				<option value="fuller">Longer version available</option><option value="review">Needs review</option>
+			</select></label>
+			<label>Source<select bind:value={filters.source}>
+				<option value="">Both lists</option><option value="original">Original collection</option>
+				<option value="claude">Claude’s collection</option><option value="both">Same phrase in both</option>
+				<option value="shared">Standard on both lists</option>
 			</select></label>
 			<label>Scale<select bind:value={filters.scale}>
 				<option value="">All scales</option>{#each scales as scale}<option>{scale}</option>{/each}
@@ -153,6 +169,13 @@
 				<option value="31-100">Above level 30</option>
 				{#each [1, 11, 21] as lo}<option value={lo + '-' + (lo + 9)}>Levels {lo}–{lo + 9}</option>{/each}
 				{#each levels as level}<option value={level + '-' + level}>Level {level}</option>{/each}
+			</select></label>
+			<label>Feel<select bind:value={filters.feel}>
+				<option value="">All feels</option>{#each feels as feel}<option>{feel}</option>{/each}
+			</select></label>
+			<label>Phrase form<select bind:value={filters.form}>
+				<option value="">All forms</option><option value="Fragment">Fragment (cut)</option>
+				<option value="Complete">Complete</option><option value="Extended">Extended</option>
 			</select></label>
 			<label>Truncation<select bind:value={filters.cut}>
 				<option value="">All phrases</option><option value="Flagged">All flagged</option>
@@ -210,12 +233,18 @@
 									{#if c.score.startsWith('https://')}
 										<a href={c.score} target="_blank" rel="noreferrer">{c.source} ↗</a>
 									{:else}<span>{c.source}</span>{/if}
+									{#if c.also}
+										{#if c.also.score.startsWith('https://')}
+											<a href={c.also.score} target="_blank" rel="noreferrer">Also {c.also.source} ↗</a>
+										{:else}<span>Also {c.also.source}</span>{/if}
+									{/if}
 									{#if c.catalog}<span>Catalog match · {c.catalog}</span>{/if}
-								{:else}<span>Needs score</span>{/if}
+									<span class="from">{sourceName(c.collection)}</span>
+								{:else}<span>Needs score</span>{#if tune.collection}<span class="from">{sourceName(tune.collection)}</span>{/if}{/if}
 							{/if}
 						</td>
 						<td class="level">{#if c}<span class="mobile">L</span>{c.level}{/if}</td>
-						<td class="scale">{#if c}{c.root} {c.type}{/if}</td>
+						<td class="scale">{#if c}{c.root} {c.type}{#if c.outside}<small>outside: {c.outside}</small>{/if}{/if}</td>
 						<td class="feel">
 							{#if c}
 								<details>
@@ -235,7 +264,10 @@
 								{#if tune.clips.length > 1}
 									<div class="versions">
 										{#each tune.clips as version}
-											<button aria-pressed={version.id === c.id} onclick={() => selectVersion(tune.id, version)}>{version.label} · L{version.level}</button>
+											<button aria-pressed={version.id === c.id} onclick={() => selectVersion(tune.id, version)}>
+												{version.label} · L{version.level}
+												<small>{version.form}{version.id === c.id ? '' : ' · ' + kinship(c, version)}{version.collection === 'claude' ? ' · Claude' : ''}</small>
+											</button>
 										{/each}
 									</div>
 								{/if}
@@ -243,8 +275,11 @@
 						</td>
 						<td class="cut">
 							{#if c}<details>
-								<summary class={c.cut === 'Complete' ? 'complete' : ''}><span class="mobile">Truncation · </span>{c.cut}</summary>
+								<summary class={c.cut === 'Complete' ? 'complete' : ''}><span class="mobile">Truncation · </span>{c.form === 'Extended' ? 'Extended' : c.cut}{c.review ? ' · Review' : ''}</summary>
 								<p>{c.boundary}</p>
+								{#if c.also}<p>{c.also.note}</p>{/if}
+								{#if c.fuller.length}<p>Longer version: {tune.clips.filter(v => c.fuller.includes(v.id)).map(v => v.label + ' (level ' + v.level + ')').join(', ')}.</p>{/if}
+								{#if c.review}<p class="review">Review: {c.review}</p>{/if}
 							</details>{/if}
 						</td>
 						<td class="star"><button aria-pressed={starred} aria-label={'Star ' + title} onclick={() => star(id)}>{starred ? '★' : '☆'}</button></td>
@@ -311,7 +346,10 @@
 	.notes .sounding { background: var(--color-brass); color: var(--studio-well); }
 	.sounding small { color: inherit; }
 	.versions { margin-top: 8px; }
-	.versions button { font-size: 12px; min-height: 34px; padding: 5px 7px; }
+	.versions button { font-size: 12px; min-height: 34px; padding: 5px 7px; text-align: left; }
+	.versions small, .scale small { display: block; color: var(--studio-muted); font-size: 11px; }
+	.title .from { color: var(--color-brass-soft); letter-spacing: .04em; }
+	details .review { color: var(--color-brass-soft); }
 	.mobile { display: none; }
 	.empty { padding: 24px 0; text-align: center; }
 	@media (max-width: 940px) {

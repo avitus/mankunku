@@ -54,12 +54,12 @@ admin('standards are private, searchable and grouped by version', async ({ signe
 	await page.getByRole('button', { name: 'Reset filters' }).click();
 	await expect(row).toHaveCount(total);
 	await search.fill('Embraceable');
-	await expect(row.locator('.level')).toContainText('10');
+	await expect(row.locator('.level')).toHaveText(/^L?6$/);
 	await row.getByRole('button', { name: /Full phrase/ }).click();
 	await expect(row.locator('.level')).toContainText('53');
 	await row.getByRole('button', { name: 'Star Embraceable You' }).click();
 	await page.getByRole('combobox', { name: 'Level', exact: true }).selectOption('1-30');
-	await expect(row.locator('.level')).toContainText('10');
+	await expect(row.locator('.level')).toHaveText(/^L?6$/);
 	await page.getByRole('button', { name: 'Reset', exact: true }).click();
 	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('star');
 	await expect(row.locator('.level')).toContainText('53');
@@ -74,6 +74,22 @@ admin('standards are private, searchable and grouped by version', async ({ signe
 		await page.setViewportSize({ width, height: 900 });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 	}
+	await page.getByRole('button', { name: 'Reset', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('claude');
+	await page.getByRole('combobox', { name: 'Feel', exact: true }).selectOption('Latin');
+	await expect(page.locator('tbody tr').filter({ hasText: 'Blue Bossa' })).toHaveCount(1);
+	await expect(page.locator('tbody tr').filter({ hasText: 'Embraceable You' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Reset', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('fuller');
+	await search.fill('Fly Me to the Moon');
+	await expect(row.locator('.versions button')).toHaveCount(3);
+	await expect(row.locator('.versions button[aria-pressed=true]')).toContainText('Short phrase 1');
+	await row.getByRole('button', { name: /Head/ }).click();
+	await expect(row.locator('.versions button').first()).toContainText('same notes, other rhythm');
+	await page.getByRole('button', { name: 'Reset', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Phrase form', exact: true }).selectOption('Extended');
+	await expect(page.locator('tbody tr')).toHaveCount(8);
+	await page.getByRole('button', { name: 'Reset', exact: true }).click();
 	await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('missing');
 	await expect(page.getByRole('button', { name: '▶ Play list' })).toBeDisabled();
 });
