@@ -383,7 +383,7 @@ The band now uses one reference level everywhere. Ear Training, Lick Practice an
 
 ## Comparing soprano and tenor mouthpieces
 
-Open [Mouthpiece spectrum](/spectrum) from **Settings → Rhythm & band → Compare mouthpiece tone**. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
+Open the experimental [Mouthpiece spectrum](/spectrum) page. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
 
 Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
 
