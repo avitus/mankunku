@@ -311,8 +311,37 @@ describe('admin jazz standard preparation', () => {
 		expect(list({ view: 'completion', query: 'Fly Me to the Moon' })[0].clip?.id).toBe('head-4');
 	});
 
+	it('documents the feel of each reviewed version without recording a listening decision', () => {
+		const reviewed = clips.filter(c => c.feelEvidence === 'written');
+		expect(reviewed).toHaveLength(160);
+		expect(list({ view: 'documented' })).toHaveLength(135);
+		expect(list({ view: 'listen' })).toHaveLength(38);
+		for (const clip of reviewed) {
+			expect(clip.styleSource, clip.id).toMatch(/^https:\/\//);
+			expect(clip.styleNote, clip.id).not.toMatch(/general knowledge|earlier feel assignment|listening proposal/i);
+		}
+		const csv = exportStandards(standards, ['book-all-blues']);
+		expect(csv).toContain('"written"');
+		expect(csv).toContain('https://www.patreon.com/');
+		expect(csv).not.toContain('"keep"');
+	});
+
+	it('uses the head feel for every reading and retains it through the progression', () => {
+		for (const [id, style, ratio] of [
+			['days-of-wine-and-roses', 'Ballad', 0.5], ['mood-indigo', 'Ballad', 0.5],
+			['juju', 'Latin', 0.5], ['minority', 'Swing', 0.62],
+			['giant-steps', 'Swing', 0.58], ['moanin', 'Swing', 0.66]
+		] as const) {
+			const tune = standards.find(t => t.id === id)!;
+			for (const c of [...tune.clips, ...tune.progression ?? []]) {
+				expect(c, c.id).toMatchObject({ style, ratio, feelEvidence: 'written' });
+				expect(ridePattern(c).length > 0).toBe(ratio > 0.5);
+			}
+		}
+	});
+
 	it('keeps unverified feel decisions local to each source', () => {
-		expect(clips.filter(c => c.unverifiedFeel)).toHaveLength(160);
+		expect(clips.filter(c => c.unverifiedFeel)).toHaveLength(42);
 		const filter = { view: 'listen', query: 'All Blues' };
 		const id = list(filter)[0].clip!.id;
 		const listening = { [id]: 'revisit' as const };

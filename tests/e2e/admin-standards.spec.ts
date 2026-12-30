@@ -185,6 +185,12 @@ admin('feel decisions stay with the source when returning to the page', async ({
 	const row = page.locator('tbody tr');
 	await expect(row.locator('.feel')).toContainText('6/4');
 	await row.locator('.feel summary').click();
+	await expect(row.locator('.feel')).toContainText('Jimmy Cobb');
+	await expect(row.locator('.feel a')).toHaveAccessibleName(/Written reference/);
+	await page.getByRole('button', { name: 'Hide titles' }).click();
+	await expect(row.locator('.feel')).not.toContainText('Jimmy Cobb');
+	await expect(row.locator('.feel a')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Show titles' }).click();
 	await row.getByLabel('Review feel for All Blues').selectOption('revisit');
 	await expect(row).toHaveCount(0);
 	await traffic.quiet();

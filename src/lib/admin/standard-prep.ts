@@ -13,6 +13,8 @@ export interface DraftClip {
 	style: string;
 	meter?: '2/4' | '2/2' | '3/4' | '4/4' | '5/4' | '6/4';
 	unverifiedFeel?: boolean;
+	/** Editorial timing based on written sources, separate from personal listening decisions. */
+	feelEvidence?: 'written';
 	ratio: number;
 	styleNote: string;
 	styleSource: string;
@@ -297,6 +299,7 @@ function matches({ tune, clip }: Entry, f: Selection): boolean {
 		case 'added': return !!clip?.added;
 		case 'first': return !!clip?.firstListen;
 		case 'revised': return !!clip?.revised;
+		case 'documented': return clip?.feelEvidence === 'written';
 		case 'local': return !!clip?.score.startsWith('../');
 		case 'early': return !!clip && !['claude', 'openbook'].includes(clip.collection ?? '') && clip.score.startsWith('https:');
 		case 'new': return !!clip && !clip.catalog;
@@ -333,7 +336,7 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 		'MIDI (R = rest)', 'Durations (24 ticks per quarter)', 'Feel', 'Offbeat (%)', 'Feel note',
 		'Feel reference', 'Source', 'Score', 'Truncation', 'Boundary note', 'Catalog match',
 		'Source list', 'Also in', 'Phrase form', 'Phrase family', 'Fuller versions', 'Outside scale', 'Review note',
-		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip', 'Title list'
+		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip', 'Title list', 'Feel evidence'
 	]];
 	for (const tune of tunes) {
 		for (const c of tune.clips.length ? tune.clips : [undefined]) {
@@ -343,7 +346,7 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 				c?.label ?? (tune.pending ? 'Needs complete phrase' : 'Needs score'), c?.overLimit ? 'Over limit' : c?.level, c?.difficulty.level, c?.root, c && scaleLabel(c),
 				c?.notes.map(([, d, note]) => note + ' (' + beats(d) + ')').join('  '), c?.offset,
 				c?.notes.map(([p]) => p ?? 'R').join(' '), c?.notes.map(([, d]) => d).join(' '),
-				c?.style ?? tune.guide, c && Math.round(c.ratio * 100), c?.styleNote, c?.unverifiedFeel ? '' : c?.styleSource ?? tune.ref,
+				c?.style ?? tune.guide, c && Math.round(c.ratio * 100), c?.styleNote, c?.styleSource ?? tune.ref,
 				c?.source ?? tune.pending?.map(p => p.source).join(' | '),
 				c?.score ?? tune.pending?.map(p => p.score).join(' | '),
 				c?.cut ?? tune.pending?.map(p => p.cut).join(' | '),
@@ -351,7 +354,7 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 				sourceName(c ? c.collection : tune.collection), c?.also && c.also.id + ' · ' + c.also.source + ' · ' + c.also.score,
 				c?.form, c?.family || '', c?.fuller.join(' '), c?.outside, c?.review,
 				c?.outside && c.type, c && (c.meter ?? '4/4'), c?.unverifiedFeel ? 'Yes' : '',
-				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId, sourceName(tune.collection)
+				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId, sourceName(tune.collection), c?.feelEvidence
 			]);
 		}
 	}

@@ -172,7 +172,9 @@
 		{#if staged}
 			<p class="context">Start with the whole phrase. Play progression follows each shorter call through to the full line. Each draft keeps the original pickup and rhythm. Stars and feel decisions apply to the source phrase.</p>
 		{:else if filters.view === 'listen'}
-			<p class="context">These feel assignments have no cited listening reference. Compare the preview with your preferred interpretation, then keep the feel or mark it for another listen.</p>
+			<p class="context">The recording or arrangement still needs a listening check. Compare the head with the preview, then keep the feel or mark it for another listen.</p>
+		{:else if filters.view === 'documented'}
+			<p class="context">These settings come from written sources. The percentages are playback choices. They were not measured from audio.</p>
 		{/if}
 		<details class="guide">
 			<summary>How to review a phrase</summary>
@@ -180,9 +182,9 @@
 			<p>Notes show concert pitch and length in quarter beats. Complete means a musical call or reply. Imported boundaries still need a listening check. Chromatic means no supported scale fits on this tonic. Its level estimates difficulty only.</p>
 			<p>Open Truncation to check both ends of the phrase and see why a shorter stage can stand alone. Extended means a whole phrase containing a shorter version. Over limit means the whole line has more notes than any current level accepts.</p>
 			<p>Needs music includes titles awaiting a score and those with only interrupted or uncertain phrases. Check the Truncation column for the reason. They stay out of playback.</p>
-			<p>Under Source, choose Learn Jazz Standards additions to review the new titles. Local Openbook includes all readings from the supplied scores. Open Feel to see its basis and record your listening decision. Check feel lists outstanding assignments made without a listening reference. Revisit feel collects the ones you set aside.</p>
+			<p>Under Source, choose Learn Jazz Standards additions to review the new titles. Local Openbook includes all readings from the supplied scores. Open Feel to see its basis and record your listening decision. Check feel lists uncertain settings. Revisit feel collects the ones you set aside.</p>
 			<p>Auto swing follows the assigned feel. Ride marks the metre on swung clips. Stars and listening decisions stay in this browser for this account. CSV exports include separate rows for each version or stage.</p>
-			<p>Rank and credits follow <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. An unranked tune is outside its top 100. A feel without audio refers to a documented interpretation.</p>
+			<p>Rank follows <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. Written references include recording analyses, repertoire guides and score markings. Only your own listening decisions mark a feel as kept.</p>
 		</details>
 		<div class="admin-filters" onchange={player.stop}>
 			<label class="admin-search">Standard or composer<input type="search" bind:value={filters.query} oninput={player.stop} /></label>
@@ -191,6 +193,7 @@
 				<option value="progressions">Progressions</option>
 				<option value="completion">Call and longer phrase</option>
 				<option value="listen">Check feel</option><option value="revisit">Revisit feel</option>
+				<option value="documented">Written feel references</option>
 				<option value="audio">With audio</option><option value="missing">Needs music</option>
 				{#if hasPending}<option value="pending">Needs complete phrase</option>{/if}
 				<option value="restored">Restored phrases</option>
@@ -299,8 +302,12 @@
 									<summary>{options.straight && c.ratio > 0.5 ? 'Straight' : c.style + (c.ratio > 0.5 ? ' ' + Math.round(c.ratio * 100) + '%' : '')}
 										<small>{c.meter ?? '4/4'}{filters.listening[id] === 'keep' ? ' · Kept' : filters.listening[id] === 'revisit' ? ' · Revisit' : c.unverifiedFeel ? ' · Check feel' : ''}</small>
 									</summary>
-									<p>{c.styleNote}</p>
-									{#if !filters.blind && !c.unverifiedFeel && c.styleSource.startsWith('https://')}<a href={c.styleSource} target="_blank" rel="noreferrer">Reference ↗</a>{/if}
+									{#if !filters.blind}
+										<p>{c.styleNote}</p>
+										{#if c.styleSource.startsWith('https://')}
+											<a href={c.styleSource} target="_blank" rel="noreferrer">{c.feelEvidence === 'written' ? 'Written reference' : 'Reference'} ↗</a>
+										{/if}
+									{/if}
 									{#if !staged}
 										<select aria-label={'Review feel for ' + title} value={filters.listening[id] ?? ''} onchange={e => markFeel(id, e.currentTarget.value)}>
 											<option value="">Unchecked</option><option value="keep">Keep feel</option><option value="revisit">Revisit</option>

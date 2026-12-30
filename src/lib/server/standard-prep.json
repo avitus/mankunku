@@ -1740,14 +1740,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/dont_blame_me.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "Follow the ballad reading on file and keep the subdivisions even.",
-        "styleSource": "https://schultzmusic.com/product/dont-blame-me/",
+        "styleNote": "Ethel Waters provides a ballad reference. The supplied chart marks swing but its triplets are already written out. Compare the pulse before adding a ride.",
+        "styleSource": "https://italianpiano.com/monday-notes/ethel-waters-dont-blame-me-an-elegant-voice-with-a-blues-vein/",
         "cut": "Complete",
         "boundary": "The opening and its triplet answer run to the whole note in the first ending.",
         "collection": "openbook",
         "restored": true,
         "unverifiedFeel": true,
-        "review": "The chart specifies swing. The listening guide uses a ballad reading. Compare the two."
+        "review": "The chart specifies swing. The listening guide uses a ballad reading. Compare the two.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -7838,12 +7839,12 @@
         "style": "Latin",
         "ratio": 0.5,
         "meter": "3/4",
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/afro_blue.ly.tera",
+        "styleNote": "Mongo Santamaría’s 1959 cross-rhythm needs an even underlying subdivision. Keep the written syncopations in three.",
+        "styleSource": "https://www.kuvo.org/news/stories-of-standards-afro-blue-by-mongo-santamaria",
         "cut": "Complete",
         "boundary": "The dotted figure reaches a sustained note that fills a waltz bar.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-afro-blue",
@@ -7864,14 +7865,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/afro_blue.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/afro_blue.ly.tera",
+        "styleNote": "Mongo Santamaría’s 1959 cross-rhythm needs an even underlying subdivision. Keep the written syncopations in three.",
+        "styleSource": "https://www.kuvo.org/news/stories-of-standards-afro-blue-by-mongo-santamaria",
         "cut": "Complete",
         "boundary": "The opening in three includes the dotted answer through the half note and rest before the next upbeat.",
         "collection": "openbook",
         "restored": true,
         "meter": "3/4",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Mongo Santamaria"
@@ -7911,15 +7912,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/airegin.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The score calls for a bright tempo. Use a light swing for this reading.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/airegin.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing for the fast Sonny Rollins line introduced on the Miles Davis session.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/airegin",
         "cut": "Complete",
         "boundary": "Two triplet figures end in different answers. Both short final attacks are followed by half rests.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭2"
+        "outside": "♭2",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sonny Rollins"
@@ -7948,12 +7950,13 @@
         "ratio": 0.62,
         "meter": "6/4",
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 6/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/all_blues.ly.tera",
+        "styleNote": "Jimmy Cobb gives the 6/8 blues on Kind of Blue a waltz lilt. Check the short pickups against the recording because this edition counts six quarter beats.",
+        "styleSource": "https://www.patreon.com/JazzDrummersCorner/posts/new-video-all-by-133145630",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. Stored at double the written note values."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. Stored at double the written note values.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-all-blues",
@@ -7978,15 +7981,16 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/all_blues.ly.tera",
         "style": "Jazz waltz",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 6/4.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/all_blues.ly.tera",
+        "styleNote": "Jimmy Cobb gives the 6/8 blues on Kind of Blue a waltz lilt. Check the short pickups against the recording because this edition counts six quarter beats.",
+        "styleSource": "https://www.patreon.com/JazzDrummersCorner/posts/new-video-all-by-133145630",
         "cut": "Complete",
         "boundary": "Each short pickup follows a sustained note. Keep the entire opening through the written rest in the fourth bar.",
         "collection": "openbook",
         "restored": true,
         "meter": "6/4",
         "unverifiedFeel": true,
-        "review": "The chart uses 6/8. Note values are doubled to match the existing six-beat preview."
+        "review": "The chart uses 6/8. Note values are doubled to match the existing six-beat preview.",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -8067,12 +8071,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/as_time_goes_by.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/as_time_goes_by.ly.tera",
+        "styleNote": "Follow the sustained ballad delivery associated with Dooley Wilson in Casablanca.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-as-time-goes-by",
@@ -8104,13 +8108,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/as_time_goes_by.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/as_time_goes_by.ly.tera",
+        "styleNote": "Follow the sustained ballad delivery associated with Dooley Wilson in Casablanca.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup belongs to the first of three linked figures. The third settles on a half note.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Herman Hupfeld"
@@ -8140,15 +8144,16 @@
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/au_privave.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/au_privave.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The 1951 Parker tune calls for brisk swing. Keep the short offbeats light.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/au-privave",
         "cut": "Complete",
         "boundary": "Two compact figures are separated by a quarter rest. The imported score notes place a rest after the second.",
         "collection": "claude",
         "outside": "♭3",
-        "review": "No Ear Training scale holds every note. Outside Major: ♭3."
+        "review": "No Ear Training scale holds every note. Outside Major: ♭3.",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-au-privave",
@@ -8185,15 +8190,16 @@
         "source": "Openbook · Aebersold",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/au_privave.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/au_privave.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The 1951 Parker tune calls for brisk swing. Keep the short offbeats light.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/au-privave",
         "cut": "Complete",
         "boundary": "The syncopated opening leads to the uninterrupted eighth-note run and the short final response before the longer rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -8262,15 +8268,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/beautiful_love.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/beautiful_love.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Wayne King introduced a waltz. This four-beat score marks a ballad, so keep its dotted answer even pending a choice of arrangement.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/beautiful-love",
         "cut": "Complete",
         "boundary": "Three quarter notes lead into the first long landing. The dotted answer resolves into the tie before a quarter rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Victor Young, Wayne King, Egbert Vanalstyne, Haven Gillespie"
@@ -8322,14 +8330,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/billies_bounce.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/billies_bounce.ly.tera",
+        "styleNote": "Use the medium-up swing associated with Parker’s 1945 blues. Preserve the written rests.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The eighth pickup and the held syncopation lead through the internal rests and triplet turn to the next breath.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -8365,13 +8373,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/birks_works.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/birks_works.ly.tera",
+        "styleNote": "The Gillespie source identifies the minor blues but leaves the subdivision open. Compare the syncopated answer with his recording.",
+        "styleSource": "https://www.learnjazzstandards.com/jazz-standards/birks-works/",
         "cut": "Complete",
         "boundary": "The three upbeat notes and chromatic turn continue to the rest before the pickup repeats.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Dizzy Gillespie"
@@ -8438,13 +8447,13 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_in_green.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_in_green.ly.tera",
+        "styleNote": "The Kind of Blue ballad needs space around the long holds. Keep the pulse even.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/blue-in-green",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -8473,14 +8482,14 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_monk.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_monk.ly.tera",
+        "styleNote": "Retain the medium swing of the Monk trio blues through the chromatic figures.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Two four-note statements each settle for two and a half beats.",
         "collection": "claude",
         "outside": "♭5",
-        "review": "No Ear Training scale holds every note. Outside Bebop Dominant: ♭5."
+        "review": "No Ear Training scale holds every note. Outside Bebop Dominant: ♭5.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-blue-monk",
@@ -8512,14 +8521,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_monk.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_monk.ly.tera",
+        "styleNote": "Retain the medium swing of the Monk trio blues through the chromatic figures.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The two chromatic calls are followed by the answering run and the long tie at the end of the fourth bar.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭5 ♭3"
+        "outside": "♭5 ♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Thelonius Monk"
@@ -8552,13 +8561,14 @@
         "ratio": 0.62,
         "meter": "3/4",
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/bluesette.ly.tera",
+        "styleNote": "Keep the light jazz waltz pulse of the Thielemans tune. The source establishes triple time but does not specify how far to delay the offbeats.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/bluesette",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "♭6",
-        "review": "No Ear Training scale holds every note. Outside Major: ♭6."
+        "review": "No Ear Training scale holds every note. Outside Major: ♭6.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-bluesette",
@@ -8587,15 +8597,16 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/bluesette.ly.tera",
         "style": "Jazz waltz",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/bluesette.ly.tera",
+        "styleNote": "Keep the light jazz waltz pulse of the Thielemans tune. The source establishes triple time but does not specify how far to delay the offbeats.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/bluesette",
         "cut": "Complete",
         "boundary": "The scale run leads into the full chain of descending waltz answers. Stop on the last dotted half before the next pickup.",
         "collection": "openbook",
         "restored": true,
         "meter": "3/4",
         "unverifiedFeel": true,
-        "outside": "♭6 ♭5"
+        "outside": "♭6 ♭5",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Jean 'Toots' Thielemans"
@@ -8622,12 +8633,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_train.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_train.ly.tera",
+        "styleNote": "The title track of Blue Train uses a swinging blues pulse. Keep the two riff variants consistent.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/blue-train",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "std-036",
@@ -8646,12 +8657,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_train.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blue_train.ly.tera",
+        "styleNote": "The title track of Blue Train uses a swinging blues pulse. Keep the two riff variants consistent.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/blue-train",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -8719,13 +8730,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/centerpiece.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/centerpiece.ly.tera",
+        "styleNote": "Follow the customary swing reading of Edison’s blues. Check the placement on the first take.",
+        "styleSource": "https://www.singers.com/songs/Centerpiece",
         "cut": "Complete",
         "boundary": "The single upbeat and the whole blues call run to the rest before the next upbeat.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sweets Edison"
@@ -8758,13 +8770,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/c_jam_blues.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/c_jam_blues.ly.tera",
+        "styleNote": "Ellington’s riff entered the repertoire with a swinging pulse. Keep the spaces between attacks intact.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/c-jam-blues",
         "cut": "Complete",
         "boundary": "The isolated pair, the two answering pairs and the change of pitch all belong to the riff. A silent bar follows.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Duke Ellington"
@@ -8802,15 +8814,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/confirmation.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/confirmation.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Give the fast bebop head light swing and leave the triplets as written.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/confirmation",
         "cut": "Complete",
         "boundary": "Keep the short attack after the first eighth rest. The longer silence after it separates the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭2 ♭6"
+        "outside": "♭2 ♭6",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -8847,14 +8860,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/q/quiet_nights_of_quiet_stars.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "Use a straight bossa nova pulse for the syncopated melody.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/q/quiet_nights_of_quiet_stars.ly.tera",
+        "styleNote": "The João Gilberto bossa nova calls for even eighths under its anticipations.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/corcovado",
         "cut": "Complete",
         "boundary": "Two syncopated calls each lead through the tie to a dotted half, with the breath between them intact.",
         "collection": "openbook",
         "restored": true,
         "meter": "2/2",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Antonio Carlos Jobim"
@@ -8889,13 +8902,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cry_me_a_river.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cry_me_a_river.ly.tera",
+        "styleNote": "Follow Julie London’s 1955 ballad setting. Let the written rhythm carry the phrasing.",
+        "styleSource": "https://en.wikipedia.org/wiki/Cry_Me_a_River_%28Arthur_Hamilton_song%29",
         "cut": "Complete",
         "boundary": "The descending title and the answer both reach their holds. Stop before the next sixteenth-note pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Arthur Hamilton"
@@ -8922,14 +8935,15 @@
         ],
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/days_of_wine_and_roses.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/days_of_wine_and_roses.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Mancini’s film theme is a ballad. Use the original film feel for both readings, including the descending answer.",
+        "styleSource": "https://www.criterion.com/current/posts/7893-the-mancini-touch",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-days-of-wine-and-roses",
@@ -8958,16 +8972,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/days_of_wine_and_roses.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/days_of_wine_and_roses.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Mancini’s film theme is a ballad. Use the original film feel for both readings, including the descending answer.",
+        "styleSource": "https://www.criterion.com/current/posts/7893-the-mancini-touch",
         "cut": "Complete",
         "boundary": "The initial leap leads into the paired descending responses. The last tie ends before the next two quarter notes.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Henry Mancini"
@@ -9032,13 +9047,13 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/dolphin_dance.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/dolphin_dance.ly.tera",
+        "styleNote": "Use swing for the Hancock tune from Maiden Voyage. The title track on that album has a different groove.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/dolphin-dance",
         "cut": "Complete",
         "boundary": "The brief run reaches a note held for four and a half beats.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -9124,14 +9139,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/doxy.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/d/doxy.ly.tera",
+        "styleNote": "Take the relaxed medium swing of the Miles Davis and Sonny Rollins reading.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup belongs to the first call. The closing triplet and both final eighths lead to the rest in the first ending.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sonny Rollins"
@@ -9161,14 +9176,14 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/epistrophy.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/epistrophy.ly.tera",
+        "styleNote": "Match the displaced accents to the medium swing associated with Monk’s recording.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Both matching syncopated figures end with dotted quarters.",
         "collection": "claude",
         "outside": "♭2",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Dorian: ♭2."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Dorian: ♭2.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-epistrophy",
@@ -9199,14 +9214,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/epistrophy.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/epistrophy.ly.tera",
+        "styleNote": "Match the displaced accents to the medium swing associated with Monk’s recording.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Two pairs of calls use the same rhythm with a change of pitch. The fourth ends before the quarter rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭2"
+        "outside": "♭2",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Thelonius Monk"
@@ -9238,13 +9253,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/equinox.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/equinox.ly.tera",
+        "styleNote": "Coltrane’s blues has a slow swing reference. Check the transition out of the introduction before settling on the offbeat delay.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup and the two long ties lead through the last two eighths to the rest before the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "John Coltrane"
@@ -9320,12 +9336,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/four.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/four.ly.tera",
+        "styleNote": "The Miles Davis head swings. The local chart specifies a medium pulse, so keep the offbeats present through both versions.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/four",
         "cut": "Complete",
         "boundary": "Two three-note figures answer one another across a written eighth rest.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-four",
@@ -9358,13 +9374,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/four.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/four.ly.tera",
+        "styleNote": "The Miles Davis head swings. The local chart specifies a medium pulse, so keep the offbeats present through both versions.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/four",
         "cut": "Complete",
         "boundary": "The three upbeat notes introduce the spaced groups. The last group lands on a note tied through the next bar.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -9394,13 +9410,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/freddie_freeloader.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/f/freddie_freeloader.ly.tera",
+        "styleNote": "The Kind of Blue blues uses medium swing. Preserve the space after each response.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The repeated two-note calls move up and return. The fourth tie releases before the next quarter-note pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -9426,15 +9442,16 @@
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/giant_steps.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/giant_steps.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Keep the fast Coltrane head lightly swung. The long notes keep their written length.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/giant-steps",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "7",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Minor: 7. The tune moves through three keys; B is taken as the tonic of this opening."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Minor: 7. The tune moves through three keys; B is taken as the tonic of this opening.",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-giant-steps",
@@ -9459,16 +9476,17 @@
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/giant_steps.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/giant_steps.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Keep the fast Coltrane head lightly swung. The long notes keep their written length.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/giant-steps",
         "cut": "Complete",
         "boundary": "The first descent and answer lead to the second descent and its long tie across bar seven.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
         "review": "The opening is rated on B. The line moves between tonal centres.",
-        "outside": "7 3"
+        "outside": "7 3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "John Coltrane"
@@ -9517,15 +9535,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/groovin_high.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/groovin_high.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing for Gillespie’s fast bebop line and leave the written subdivisions intact.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup and two short calls lead to the run and both answering figures. The last pair ends before a long rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6 ♭5 ♭2 ♭3"
+        "outside": "♭6 ♭5 ♭2 ♭3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "John 'Dizzy' Gillespie"
@@ -9552,12 +9571,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/h/have_you_met_miss_jones.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/h/have_you_met_miss_jones.ly.tera",
+        "styleNote": "The score specifies medium swing, consistent with the Fitzgerald setting.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -9595,14 +9614,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/h/how_insensitive.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "Use a straight bossa nova pulse under the long ties.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/h/how_insensitive.ly.tera",
+        "styleNote": "Use the Jobim bossa nova pulse. The syncopation comes from the written attacks.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The repeated syncopations run through the descending answer to the long tie. The last upbeat of bar eight starts the next statement.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6 6"
+        "outside": "♭6 6",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Antonio Carlos Jobim"
@@ -9640,14 +9659,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/if_i_were_a_bell.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 2/2.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/if_i_were_a_bell.ly.tera",
+        "styleNote": "The jazz reading swings. Keep the bounce indicated in the local score.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/if-i-were-a-bell",
         "cut": "Complete",
         "boundary": "The two upbeat quarters and all dotted responses lead through the long tie before the rest.",
         "collection": "openbook",
         "restored": true,
         "meter": "2/2",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Frank Loesser"
@@ -9673,13 +9692,14 @@
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use a small offbeat delay for the fast Coltrane performance associated with the Village Vanguard.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/impressions",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "std-079",
@@ -9697,13 +9717,14 @@
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use a small offbeat delay for the fast Coltrane performance associated with the Village Vanguard.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/impressions",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-impressions",
@@ -9733,14 +9754,15 @@
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/impressions.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use a small offbeat delay for the fast Coltrane performance associated with the Village Vanguard.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/impressions",
         "cut": "Complete",
         "boundary": "The opening hold and first turn lead into the longer answer. The last tie ends before the half rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "John Coltrane"
@@ -9767,12 +9789,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_a_mellow_tone.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_a_mellow_tone.ly.tera",
+        "styleNote": "Keep Ellington’s relaxed medium swing under the displaced melody.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/in-a-mellow-tone",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -9795,14 +9817,16 @@
         ],
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/invitation.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
+        "style": "Ballad",
+        "ratio": 0.5,
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/invitation.ly.tera",
+        "styleNote": "Both straight and swung versions circulate. The supplied slow setting suggests an even opening. Check it against the film theme before settling the feel.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/invitation",
         "cut": "Complete",
         "boundary": "The quarter-note triplet resolves to a three-beat hold.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-invitation",
@@ -9835,15 +9859,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/invitation.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/invitation.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Both straight and swung versions circulate. The supplied slow setting suggests an even opening. Check it against the film theme before settling the feel.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/invitation",
         "cut": "Complete",
         "boundary": "The initial triplet, long holds and answering triplets reach the final tie before the quarter rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Bronislau Kaper"
@@ -9874,12 +9900,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_clifford.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_clifford.ly.tera",
+        "styleNote": "Golson’s tribute for Gillespie is a ballad. Keep the sustained trumpet line even despite the alternate swing marking in this chart.",
+        "styleSource": "https://www.ejazzlines.com/i-remember-clifford-benny-golson-chart-dizzy-gillespie-arrangement-pdf",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-i-remember-clifford",
@@ -9909,14 +9935,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_clifford.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_clifford.ly.tera",
+        "styleNote": "Golson’s tribute for Gillespie is a ballad. Keep the sustained trumpet line even despite the alternate swing marking in this chart.",
+        "styleSource": "https://www.ejazzlines.com/i-remember-clifford-benny-golson-chart-dizzy-gillespie-arrangement-pdf",
         "cut": "Complete",
         "boundary": "The two separate calls begin after eighth rests. The second resolves to a whole note.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Benny Golson"
@@ -9994,16 +10020,18 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/just_in_time.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 2/2.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/just_in_time.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The Sinatra recording is a brisk swing reference. Check the Broadway version before adopting that tempo feel for the show tune.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The three chromatic figures vary their last notes and close with a two-bar tie.",
         "collection": "openbook",
         "restored": true,
         "meter": "2/2",
         "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Jule Styne"
@@ -10032,13 +10060,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/k/killer_joe.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/k/killer_joe.ly.tera",
+        "styleNote": "Use the Jazztet’s easy swing. Let the spaces in the riff stand.",
+        "styleSource": "https://www.ejazzlines.com/killer-joe-benny-golson-jazztet-chart",
         "cut": "Complete",
         "boundary": "Start after the repeated introductory hits. Both syncopated calls resolve through a full bar of sustain.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Benny Golson"
@@ -10071,13 +10099,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lester_leaps_in.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lester_leaps_in.ly.tera",
+        "styleNote": "The Basie session with Lester Young supports a swinging pulse. The solo analysis gives context for the groove.",
+        "styleSource": "https://jazzomat.hfm-weimar.de/dbformat/synopsis/solo283.html",
         "cut": "Complete",
         "boundary": "The pickup and the two half notes lead to a moving reply. Its two dotted quarters finish before the rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Lester Young"
@@ -10112,11 +10140,12 @@
         "ratio": 0.62,
         "meter": "2/2",
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 2/2.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/like_someone_in_love.ly.tera",
+        "styleNote": "Retain the common swing treatment. Compare the film setting before treating this as the original phrasing.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/like-someone-in-love",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -10143,12 +10172,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_birdland.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_birdland.ly.tera",
+        "styleNote": "The Vaughan and Brown interpretation and the score both point to relaxed swing.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-lullaby-of-birdland",
@@ -10177,14 +10206,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_birdland.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_birdland.ly.tera",
+        "styleNote": "The Vaughan and Brown interpretation and the score both point to relaxed swing.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The title figure continues through three short replies. Each reaches its own tie before the next.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "feelEvidence": "written"
       }
     ],
     "composer": "George Shearing"
@@ -10230,17 +10259,18 @@
         ],
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_the_leaves.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 2/2.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lullaby_of_the_leaves.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "The original radio presentation is documented as a ballad. Keep the opening even despite later swing arrangements.",
+        "styleSource": "https://www.jazzstandards.com/compositions-2/lullabyoftheleaves.htm",
         "cut": "Complete",
         "boundary": "The opening dotted figures lead into the pair of triplets and the final tie before the half rest.",
         "collection": "openbook",
         "restored": true,
         "meter": "2/2",
-        "unverifiedFeel": true,
-        "outside": "♭5"
+        "outside": "♭5",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Bernice Petkere"
@@ -10267,11 +10297,12 @@
         "style": "Swing",
         "ratio": 0.62,
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mack_the_knife.ly.tera",
+        "styleNote": "Follow the medium swing in the local chart and the Fitzgerald performance. The stage original has a different context.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The first pair of quarter notes broadens into two half notes.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-mack-the-knife",
@@ -10303,13 +10334,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mack_the_knife.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mack_the_knife.ly.tera",
+        "styleNote": "Follow the medium swing in the local chart and the Fitzgerald performance. The stage original has a different context.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The two pairs of calls include all four pickups. The last call settles on the sustained tie before the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Kurt Weill"
@@ -10339,14 +10371,14 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/maiden_voyage.ly.tera",
         "style": "Straight 8ths",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/maiden_voyage.ly.tera",
+        "styleNote": "Hancock’s suspended vamp floats over an even pulse with a Latin inflection. Preserve the written anticipations.",
+        "styleSource": "https://jazz.com/dozens/caine-selects-hancock",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "♭2",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. A repeated note is read as tied. No Ear Training scale holds every note. Outside Minor Pentatonic: ♭2."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. A repeated note is read as tied. No Ear Training scale holds every note. Outside Minor Pentatonic: ♭2.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -10430,15 +10462,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/milestones.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/milestones.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing for the fast modal Miles Davis recording. The earlier bebop composition is a separate tune.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The two matching calls and the varied third call finish on the long tie in the first ending.",
         "collection": "openbook",
         "restored": true,
         "meter": "2/2",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -10469,13 +10502,14 @@
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moanin.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moanin.ly.tera",
+        "ratio": 0.66,
+        "styleNote": "Blakey’s recording uses a blues shuffle. Lean into the offbeat in both the call and the response.",
+        "styleSource": "https://www.allmusic.com/album/mw0000241419",
         "cut": "Complete",
         "boundary": "The internal rests are part of the call. The two closing quarter notes finish the response.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-moanin",
@@ -10500,15 +10534,16 @@
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moanin.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moanin.ly.tera",
+        "ratio": 0.66,
+        "styleNote": "Blakey’s recording uses a blues shuffle. Lean into the offbeat in both the call and the response.",
+        "styleSource": "https://www.allmusic.com/album/mw0000241419",
         "cut": "Complete",
         "boundary": "The two triplet figures lead to the end of the call. The two answering chords complete the exchange.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "review": "The piano reply uses the highest note of each chord in the monophonic preview."
+        "review": "The piano reply uses the highest note of each chord in the monophonic preview.",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Bobby Timmons"
@@ -10532,14 +10567,15 @@
         ],
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mood_indigo.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mood_indigo.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "The 1930 Ellington reading is catalogued as a ballad. Let the held horn lines and the written syncopation shape both versions.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The short syncopation after the opening half note leads into a four-and-a-half-beat hold.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       },
       {
         "id": "book-mood-indigo",
@@ -10558,16 +10594,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mood_indigo.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mood_indigo.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "The 1930 Ellington reading is catalogued as a ballad. Let the held horn lines and the written syncopation shape both versions.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The first syncopated call rests on a tie. The contrasting half notes lead to the final whole note.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Duke Ellington, Irving Mills, Albany Bigard"
@@ -10593,12 +10630,12 @@
         "style": "Waltz",
         "meter": "3/4",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moon_river.ly.tera",
+        "styleNote": "Keep the film waltz even in three. The long notes already carry its lilt.",
+        "styleSource": "https://www.allmusic.com/song/moon-river-mt0007760278",
         "cut": "Complete",
         "boundary": "The opening waltz figure spans two full bars and settles on a half note.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-moon-river",
@@ -10628,14 +10665,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moon_river.ly.tera",
         "style": "Waltz",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moon_river.ly.tera",
+        "styleNote": "Keep the film waltz even in three. The long notes already carry its lilt.",
+        "styleSource": "https://www.allmusic.com/song/moon-river-mt0007760278",
         "cut": "Complete",
         "boundary": "The opening leap and both descending waltz figures resolve to the tied note before the rest.",
         "collection": "openbook",
         "restored": true,
         "meter": "3/4",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Henry Mancini"
@@ -10674,14 +10711,15 @@
         "source": "Openbook · Laurent",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mr_pc.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/mr_pc.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing for Coltrane’s fast minor blues on Giant Steps.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The paired eighths and descent lead to the syncopated tie before the half rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "John Coltrane"
@@ -10713,15 +10751,17 @@
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_favorite_things.ly.tera",
         "style": "Jazz waltz",
-        "ratio": 0.62,
-        "styleNote": "Use the jazz waltz reading in three.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_favorite_things.ly.tera",
+        "ratio": 0.56,
+        "styleNote": "Coltrane’s melody sits straighter than the rhythm section. Keep a light waltz pulse and compare the saxophone entrance separately.",
+        "styleSource": "https://www.ethanhein.com/wp/2026/my-favorite-things-update/",
         "cut": "Complete",
         "boundary": "The four-bar waltz figure comes to a half-note landing before the written repeat.",
         "collection": "openbook",
         "restored": true,
         "meter": "3/4",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Richard Rodgers"
@@ -10766,14 +10806,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_little_suede_shoes.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "The chart says medium swing. The existing admin reading uses a straight Latin pulse. Compare the two interpretations.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_little_suede_shoes.ly.tera",
+        "styleNote": "Parker’s Latin session uses congas and bongos. Keep the opening figure even despite the alternate chart marking.",
+        "styleSource": "https://www.musiikkiarkisto.fi/oa/_tiedostot/julkaisut/chasing-the-bird.pdf#page=171",
         "cut": "Complete",
         "boundary": "The three-note pickup returns with a different last note. Both short replies finish before a written rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "review": "Check the Latin reading against the swing marking in the score."
+        "review": "Check the Latin reading against the swing marking in the score.",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -10799,12 +10839,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/naima.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/naima.ly.tera",
+        "styleNote": "Use the ballad pulse of Coltrane’s Giant Steps recording. Keep the anticipation at its written position.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/naima",
         "cut": "Complete",
         "boundary": "The two short notes connect the initial hold to the three-beat landing.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-naima",
@@ -10828,13 +10868,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/naima.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/naima.ly.tera",
+        "styleNote": "Use the ballad pulse of Coltrane’s Giant Steps recording. Keep the anticipation at its written position.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/naima",
         "cut": "Complete",
         "boundary": "The two long opening gestures include both sixteenth-note turns and end at quarter rests.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "John Coltrane"
@@ -10865,14 +10905,14 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nardis.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nardis.ly.tera",
+        "styleNote": "The original Portrait of Cannonball setting uses slow swing. Keep that pulse under the descending figure.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/nardis",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "7",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Minor: 7."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Minor: 7.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -10900,12 +10940,12 @@
         "style": "Latin",
         "ratio": 0.5,
         "meter": "2/2",
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 2/2.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nicas_dream.ly.tera",
+        "styleNote": "Silver’s opening A section is Latin. The swing change belongs to the bridge outside this excerpt.",
+        "styleSource": "https://www.kuvo.org/news/stories-of-standards-nicas-dream-by-horace-silver",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -10937,15 +10977,16 @@
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/night_train.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The descending dotted figures are written into the score. Swing applies to the remaining eighths.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/night_train.ly.tera",
+        "ratio": 0.66,
+        "styleNote": "Use the shuffle beat of Jimmy Forrest’s rhythm and blues recording.",
+        "styleSource": "https://www.donaldclarkemusicbox.com/encyclopedia/detail.php?s=1355",
         "cut": "Complete",
         "boundary": "Keep the opening repeated note, both ties and the pickup into the dotted descent. The last tie ends at a rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "3"
+        "outside": "3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Jimmy Forrest"
@@ -10973,12 +11014,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nows_the_time.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nows_the_time.ly.tera",
+        "styleNote": "Use a moderate blues swing for Parker’s 1945 recording. The two readings share the same pulse.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The quick figure settles on a quarter note before the reported breath.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-now-s-the-time",
@@ -11020,13 +11061,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nows_the_time.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/n/nows_the_time.ly.tera",
+        "styleNote": "Use a moderate blues swing for Parker’s 1945 recording. The two readings share the same pulse.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup leads to two short calls and the connected longer answer. The last quarter ends before an eighth rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -11056,14 +11097,15 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/oleo.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/oleo.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Keep the offbeats light in the fast Rollins head from the Miles Davis session.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/oleo",
         "cut": "Complete",
         "boundary": "The offbeat call carries through the tie and the short reply ends just before the next eighth rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sonny Rollins"
@@ -11093,12 +11135,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/one_note_samba.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/one_note_samba.ly.tera",
+        "styleNote": "Follow the even bossa nova pulse in the Getz and Byrd reading. The written syncopations supply the lift.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       },
       {
         "id": "book-one-note-samba",
@@ -11128,13 +11170,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/one_note_samba.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/one_note_samba.ly.tera",
+        "styleNote": "Follow the even bossa nova pulse in the Getz and Byrd reading. The written syncopations supply the lift.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The two syncopated statements each start with an offbeat pickup and reach the rest before the next entrance.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Antonio Carlos Jobim"
@@ -11166,14 +11208,15 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/ornithology.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/ornithology.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The Parker septet reference and the fast swing marking agree. Use a light offbeat delay.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup and eighth-note run both belong to the same call. Stop at the long rest before the next upbeat.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker, Benny Harris"
@@ -11201,13 +11244,13 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/recorda_me.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/recorda_me.ly.tera",
+        "styleNote": "Henderson introduced this as a bossa nova on Page One. Keep the eighths even through the ties.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/recorda-me",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-recorda-me",
@@ -11250,15 +11293,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/recorda_me.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/recorda_me.ly.tera",
+        "styleNote": "Henderson introduced this as a bossa nova on Page One. Keep the eighths even through the ties.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/recorda-me",
         "cut": "Complete",
         "boundary": "The opening pickup leads through the first sustained note and the running answer to the half note before the next rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
         "review": "The absolute register is lowered one octave for tenor.",
-        "outside": "♭5"
+        "outside": "♭5",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Joe Henderson"
@@ -11300,15 +11343,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/scrapple_from_the_apple.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/scrapple_from_the_apple.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing in the quick Parker line from the Dial session.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/scrapple-from-the-apple",
         "cut": "Complete",
         "boundary": "The first run and its syncopated reply reach the written rest after the triplet and descending eighths.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭2 ♭6"
+        "outside": "♭2 ♭6",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -11347,14 +11391,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sister_sadie.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sister_sadie.ly.tera",
+        "styleNote": "Retain the hard bop swing reading. Compare the call with Silver’s original before fixing the amount of shuffle.",
+        "styleSource": "https://www.all-sheetmusic.com/Big-Band/Sister-Sadie-nr-FJHJE4142.html",
         "cut": "Complete",
         "boundary": "The paired statements have different last notes. Each leads to a half rest.",
         "collection": "openbook",
         "restored": true,
         "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Horace Silver"
@@ -11399,15 +11444,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/softly_as_in_a_morning_sunrise.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/softly_as_in_a_morning_sunrise.ly.tera",
+        "style": "Straight 8ths",
+        "ratio": 0.5,
+        "styleNote": "The operetta used a tango. Keep the offbeats even for that reading and compare with the later swinging jazz versions.",
+        "styleSource": "https://www.learnjazzstandards.com/jazz-standards/softly-as-in-a-morning-sunrise/",
         "cut": "Complete",
         "boundary": "Three long-note calls alternate with moving answers. The final answer reaches a whole-note resolution.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sigmund Romberg"
@@ -11442,13 +11489,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/solar.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/solar.ly.tera",
+        "styleNote": "Retain the swinging jazz treatment associated with Miles Davis on Walkin’.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/solar",
         "cut": "Complete",
         "boundary": "The offbeat entrance and second syncopation lead to the last tie across the whole of bar four.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -11478,13 +11525,14 @@
         "ratio": 0.62,
         "meter": "3/4",
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/someday_my_prince_will_come.ly.tera",
+        "styleNote": "Keep the three-beat jazz setting in this score. Check the waltz pulse against the selected recording.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/someday-my-prince-will-come",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "♭6",
-        "review": "No Ear Training scale holds every note. Outside Major: ♭6."
+        "review": "No Ear Training scale holds every note. Outside Major: ♭6.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -11529,14 +11577,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/song_for_my_father.ly.tera",
         "style": "Latin",
         "ratio": 0.5,
-        "styleNote": "Use a straight bossa nova pulse. Keep the short triplet turns even.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/song_for_my_father.ly.tera",
+        "styleNote": "Silver’s bass pattern supports a bossa nova pulse. Keep the melody on even eighths.",
+        "styleSource": "https://www.jazztimes.com/standards/song-for-my-father/",
         "cut": "Complete",
         "boundary": "The three-note pickup leads through all four triplet turns to the long tied arrival before the next upbeat.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "review": "The sustained two-note chord is represented by its upper voice for the tenor preview."
+        "review": "The sustained two-note chord is represented by its upper voice for the tenor preview.",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Horace Silver"
@@ -11577,13 +11625,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sonnymoon_for_two.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sonnymoon_for_two.ly.tera",
+        "styleNote": "Use medium-up swing for the Rollins blues at the Village Vanguard.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The descending blues riff and its answering figures run to the eighth rest before the repeat.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sonny Rollins"
@@ -11615,14 +11663,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/so_what.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/so_what.ly.tera",
+        "styleNote": "The opening bass call and piano response share the medium-slow swing of the Kind of Blue performance.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/so-what",
         "cut": "Complete",
         "boundary": "The full bass call lands on the half note. The two chord attacks answer before the rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "review": "The bass call is raised one octave for tenor. The response keeps the highest note of each piano chord."
+        "review": "The bass call is raised one octave for tenor. The response keeps the highest note of each piano chord.",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -11648,14 +11696,15 @@
         ],
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/speak_low.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/speak_low.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "The original stage ballad has a soft tango pulse. Leave the opening even.",
+        "styleSource": "https://www.allaboutjazz.com/news/jazzy-variations-on-kurt-weills-themes/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -11698,13 +11747,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/stolen_moments.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/stolen_moments.ly.tera",
+        "styleNote": "Keep a slow swing through Nelson’s harmonized blues head and its offbeat answers.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/stolen-moments",
         "cut": "Complete",
         "boundary": "Two related calls follow an eighth rest each. The second changes the ending and settles on a half note.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Oliver Nelson"
@@ -11738,14 +11787,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/straight_no_chaser.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/straight_no_chaser.ly.tera",
+        "styleNote": "Preserve the staggered accents over the swinging blues pulse in the Miles Davis reading.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The first statement carries straight on through the second chromatic rise. Stop where the tie ends before the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Thelonious Monk"
@@ -11840,15 +11889,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/take_five.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/take_five.ly.tera",
+        "styleNote": "Keep the swing within the five-beat bar. The ride follows the grouping of three beats and two beats.",
+        "styleSource": "https://content.alfred.com/catpages/00-45811.pdf#page=2",
         "cut": "Complete",
         "boundary": "The four-note pickup and two triplet turns resolve through the tied eighth before the next pickup continues.",
         "collection": "openbook",
         "restored": true,
         "meter": "5/4",
-        "unverifiedFeel": true,
-        "outside": "2"
+        "outside": "2",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Paul Desmond"
@@ -11893,14 +11942,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tenor_madness.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tenor_madness.ly.tera",
+        "styleNote": "Keep the blues figure swung through the held answer. The tempo varies across recordings.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/tenor-madness",
         "cut": "Complete",
         "boundary": "Start on the pickup. Both syncopated calls and the running answer lead to the rest before the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Sonny Rollins"
@@ -11990,14 +12039,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/the_preacher.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
+        "styleNote": "The supplied Silver score marks medium swing. Keep its gospel accents and the written spaces.",
         "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/the_preacher.ly.tera",
         "cut": "Complete",
         "boundary": "The pickup precedes the rest. The answering figure continues past its half note to the two quarters before a half rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Horace Silver"
@@ -12030,13 +12079,14 @@
         "style": "Latin",
         "ratio": 0.5,
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/the_shadow_of_your_smile.ly.tera",
+        "styleNote": "The local slow bossa marking fits Peterson’s melody. The swing change in his performance comes in the solos. Check the film reading separately.",
+        "styleSource": "https://www.learnjazzstandards.com/jazz-standards/the-shadow-of-your-smile/",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "♭6",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Melodic Minor: ♭6."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. No Ear Training scale holds every note. Outside Melodic Minor: ♭6.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12062,14 +12112,14 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tune_up.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tune_up.ly.tera",
+        "styleNote": "The Miles Davis line swings. Keep the medium swing marking of this edition for both drafts.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/tune-up",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
         "outside": "♭2",
-        "review": "No Ear Training scale holds every note. Outside Major: ♭2. The tonic could not be confirmed."
+        "review": "No Ear Training scale holds every note. Outside Major: ♭2. The tonic could not be confirmed.",
+        "feelEvidence": "written"
       },
       {
         "id": "book-tune-up",
@@ -12094,14 +12144,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tune_up.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tune_up.ly.tera",
+        "styleNote": "The Miles Davis line swings. Keep the medium swing marking of this edition for both drafts.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/tune-up",
         "cut": "Complete",
         "boundary": "The two sequences each reach their long ending. Stop before the pickup following the second tie.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭2 ♭3"
+        "outside": "♭2 ♭3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Miles Davis"
@@ -12190,13 +12240,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/walkin.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/walkin.ly.tera",
+        "styleNote": "Follow the Miles Davis blues feel with a relaxed swing under the opening figure.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The quarter pickup introduces the descending pairs. The last tie ends before the next pickup.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Richard Carpenter"
@@ -12221,15 +12271,17 @@
         ],
         "source": "Openbook lead sheet",
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/waltz_for_debby.ly.tera",
-        "style": "Jazz waltz",
-        "ratio": 0.62,
+        "style": "Waltz",
+        "ratio": 0.5,
         "meter": "3/4",
         "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited. Written in 3/4.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/waltz_for_debby.ly.tera",
+        "styleNote": "The first solo piano recording is a waltz. Keep the opening in three without the four-beat swing often used for later solos.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/waltz-for-debby",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
-        "collection": "claude"
+        "collection": "claude",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12256,13 +12308,13 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/watermelon_man.ly.tera",
         "style": "Straight 8ths",
         "ratio": 0.5,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/watermelon_man.ly.tera",
+        "styleNote": "Use the boogaloo pulse from Takin’ Off. Keep the riff on even eighths.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/watermelon-man",
         "cut": "Complete",
         "boundary": "Starts after a rest or a held note and ends on a held note or before a rest in the source.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12332,14 +12384,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/well_you_neednt.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "The swing feel is a listening proposal. Check it against your preferred recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/well_you_neednt.ly.tera",
+        "styleNote": "Use a swinging bop pulse for Monk’s clipped calls and keep the rests clear.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The pickup and opening figure end with the two-note reply before the long rest and next upbeat.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "3"
+        "outside": "3",
+        "feelEvidence": "written"
       }
     ],
     "composer": "Thelonious Monk"
@@ -12365,12 +12417,12 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/when_the_saints_go_marching_in.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/when_the_saints_go_marching_in.ly.tera",
+        "styleNote": "The Armstrong band’s second-line backbeat supports the swinging call and response in this edition.",
+        "styleSource": "https://www.allaboutjazz.com/news/index_new.php?url=one-track-mind-louis-armstrong-when-the-saints-go-marching-in-1938%2F&width=",
         "cut": "Complete",
         "boundary": "The three pickup quarters lead to the sustained end of the call.",
-        "collection": "claude"
+        "collection": "claude",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12397,13 +12449,13 @@
         "score": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/whisper_not.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "unverifiedFeel": true,
-        "styleNote": "Feel assigned by Claude from general knowledge of the tune. No recording is cited.",
-        "styleSource": "https://github.com/veltzer/openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/whisper_not.ly.tera",
+        "styleNote": "Retain the medium swing associated with Golson’s New York Scene recording.",
+        "styleSource": "https://www.allmusic.com/song/whisper-not-mt0034165427",
         "cut": "Complete",
         "boundary": "Three matching two-note figures each sustain the second note. The third completes the sequence.",
         "collection": "claude",
-        "review": "Tonic chosen by Claude from the melody; the source file declares another key. The tonic could not be confirmed."
+        "review": "Tonic chosen by Claude from the melody; the source file declares another key. The tonic could not be confirmed.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12442,13 +12494,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/work_song.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/work_song.ly.tera",
+        "styleNote": "The Adderley recording analysis identifies swing in the solo. Keep that pulse under the blues head without copying solo timing.",
+        "styleSource": "https://jazzomat.hfm-weimar.de/dbformat/synopsis/solo335.html",
         "cut": "Complete",
         "boundary": "The first blues call and its varied answer both start after quarter rests. The second finishes on a half note.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ],
     "composer": "Nathaniel Adderley"
@@ -12488,15 +12540,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/yardbird_suite.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "This reading retains the earlier feel assignment. Check it against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/yardbird_suite.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Keep light swing for Parker’s fast Dial head. Let the last syncopation lead into its written tie.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/yardbird-suite",
         "cut": "Complete",
         "boundary": "The opening syncopation runs into two ties. The following run and final short answer close before the next rest.",
         "collection": "openbook",
         "restored": true,
-        "unverifiedFeel": true,
-        "outside": "♭6 3"
+        "outside": "♭6 3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ],
     "composer": "Charlie Parker"
@@ -12574,13 +12627,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/alice_in_wonderland.ly.tera",
         "style": "Jazz waltz",
         "ratio": 0.62,
-        "styleNote": "Try a swinging three-beat pulse and check the phrasing against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/alice_in_wonderland.ly.tera",
+        "styleNote": "Use the Bill Evans trio jazz waltz setting. Check the offbeat against the Village Vanguard performance because the film and trio settings differ.",
+        "styleSource": "https://www.learnjazzstandards.com/blog/learning-jazz/jazz-advice/9-jazz-waltzes/",
         "cut": "Complete",
         "boundary": "The octave leap and its answer each settle on a dotted half. The next entrance restarts the rising figure.",
         "collection": "openbook",
         "meter": "3/4",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12612,14 +12666,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/all_of_you.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/all_of_you.ly.tera",
+        "styleNote": "Follow the swinging jazz treatment of Porter’s tune. The Broadway source leaves room for a different reading.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/all-of-you",
         "cut": "Complete",
         "boundary": "The three rising pickup notes lead into four long notes. Stop before the single beat that sets up the repeat.",
         "collection": "openbook",
         "meter": "2/2",
         "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12651,13 +12706,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/along_came_betty.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/along_came_betty.ly.tera",
+        "styleNote": "Keep the medium bounce of the Jazz Messengers setting under the separated calls.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/along-came-betty",
         "cut": "Complete",
         "boundary": "The short call and the chromatic reply both resolve across the barline. Leave the following triplets for the next phrase.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭2"
+        "outside": "♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12739,12 +12794,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/a/autumn_in_new_york.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "The index lists a ballad. Use even eighths despite the bright tempo marking in this edition.",
-        "styleSource": "https://www.learnjazzstandards.com/jazz-standards-list/",
+        "styleNote": "The ballad reference fits the slow tempo in the music. The bright heading in this score conflicts with that tempo.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The fall and rising answer reach the pair of half notes before a full bar of silence.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12818,13 +12874,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/bernies_tune.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/bernies_tune.ly.tera",
+        "styleNote": "Use the medium-up swing of the Mulligan quartet setting. Keep the written anticipations intact.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Keep both syncopated turns, the ascending arpeggio and the tied answer into the fourth bar before the rests.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "2"
+        "outside": "2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12865,13 +12921,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/black_nile.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/black_nile.ly.tera",
+        "styleNote": "The Night Dreamer head takes a bright swing pulse after the introduction.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/black-nile",
         "cut": "Complete",
         "boundary": "Skip the eight-bar introduction. The two long calls in A lead through the sixteenths to a seven-beat tie before the next pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "7"
+        "outside": "7",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12919,13 +12975,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blues_for_alice.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blues_for_alice.ly.tera",
+        "styleNote": "Use light, quick swing in Parker’s blues. Leave the triplet figure evenly divided.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/blues-for-alice",
         "cut": "Complete",
         "boundary": "Follow the eighth-note line through the first triplet and the descending pair to the first rest. The next pickup belongs to a new figure.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭5 ♭6 ♭3"
+        "outside": "♭5 ♭6 ♭3",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -12964,12 +13020,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blues_in_the_closet.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/blues_in_the_closet.ly.tera",
+        "styleNote": "A published Pettiford arrangement supports medium swing. Compare the riff with his own recording before fixing the delay.",
+        "styleSource": "https://www.ejazzlines.com/blues-in-the-closet-arr-mark-taylor-score-and-parts-7011229-arranged-by-mark-taylor-download-pdf",
         "cut": "Complete",
         "boundary": "Keep the anticipated downbeat and the second statement through the tied low note before the next pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13015,14 +13072,16 @@
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/broadway.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/b/broadway.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The Dexter Gordon performance suggests brisk swing. The earlier band version still needs comparison.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Both repeated figures belong with the contrasting answer and its long landing before the half rest.",
         "collection": "openbook",
         "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13194,13 +13253,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cheryl.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cheryl.ly.tera",
+        "styleNote": "Use light swing for Parker’s Savoy blues, preserving the written sixteenths.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/cheryl",
         "cut": "Complete",
         "boundary": "Start with the written lead-in and follow the tied line to the quarter before the rest and the next pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭3 ♭5 ♭6 ♭2"
+        "outside": "♭3 ♭5 ♭6 ♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13253,14 +13312,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cold_duck_time.ly.tera",
         "style": "Straight 8ths",
         "ratio": 0.5,
-        "styleNote": "The index specifies straight eighths. Retain the five-eighth pickup and the local edition’s 3/4 metre.",
-        "styleSource": "https://www.learnjazzstandards.com/jazz-standards-list/",
+        "styleNote": "The Harris groove calls for even eighths and a strong backbeat. Check the 3/4 grouping of this particular score against the band.",
+        "styleSource": "https://www.learnjazzstandards.com/jazz-standards/cold-duck-time/",
         "cut": "Complete",
         "boundary": "Keep the five-eighth pickup and the repeating riff through the answer on the dotted quarter. The next pickup starts immediately.",
         "collection": "openbook",
         "meter": "3/4",
         "unverifiedFeel": true,
-        "review": "Check the 3/4 grouping and the register of the second response against your reference."
+        "review": "Check the 3/4 grouping and the register of the second response against your reference.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13348,13 +13408,14 @@
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cool_blues.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cool_blues.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Keep Parker’s blues moving with a light medium-up swing.",
+        "styleSource": "https://mjjrek.wordpress.com/2013/07/29/cool-blues-on-august-4th/",
         "cut": "Complete",
         "boundary": "Keep the first triplet, the descent and both attacks on the final pitch through the tie before the quarter rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13391,12 +13452,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cottontail.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/cottontail.ly.tera",
+        "styleNote": "Use a light delay for the fast Ellington riff. The rests already separate the accents.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/cotton-tail",
         "cut": "Complete",
         "boundary": "The call and syncopated answer finish on a half note before the next quarter rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13426,13 +13487,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/countdown.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/c/countdown.ly.tera",
+        "styleNote": "The album notes identify Coltrane’s swinging treatment. The long notes need no added subdivision.",
+        "styleSource": "https://lcweb2.loc.gov/static/programs/national-recording-preservation-board/documents/GiantSteps.pdf#page=1",
         "cut": "Complete",
         "boundary": "The first repeated-note statement and its turn come to rest on a whole note before the sequence moves down.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "7"
+        "outside": "7",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13512,12 +13573,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/east_of_the_sun.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/east_of_the_sun.ly.tera",
+        "styleNote": "Medium swing suits the usual jazz setting. Check the original dance-band tempo against this chart.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/east-of-the-sun--%28and-west-of-the-moon%29",
         "cut": "Complete",
         "boundary": "Both triplet calls belong together. The second lands on a six-beat tie before the next triplet.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13559,12 +13621,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/eternal_triangle.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/e/eternal_triangle.ly.tera",
+        "styleNote": "The Stitt and Gillespie performance uses fast swing. The pickup triplet stays evenly divided.",
+        "styleSource": "https://jazzleadsheets.com/eternal-triangle.html",
         "cut": "Complete",
         "boundary": "Start after the eighth rest. Keep the triplet, the tie across the bar and its descending answer before the long rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13656,13 +13718,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/gone_with_the_wind.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/g/gone_with_the_wind.ly.tera",
+        "styleNote": "This song ranges from ballad to bright swing. Keep the moderate chart setting provisional until the opening can be compared.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/gone-with-the-wind",
         "cut": "Complete",
         "boundary": "The initial descent and its triplet variation both settle on the same pitch before the rhythm changes.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13836,14 +13899,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_hear_a_rhapsody.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_hear_a_rhapsody.ly.tera",
+        "styleNote": "Keep the customary swing reading and leave the written triplet intact. Compare the opening with the early vocal setting.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/i-hear-a-rhapsody",
         "cut": "Complete",
         "boundary": "Carry the triplet reply across the barline to the end of the tie before the repeated-note pickup.",
         "collection": "openbook",
         "meter": "2/2",
         "unverifiedFeel": true,
-        "outside": "♭5 ♭6"
+        "outside": "♭5 ♭6",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13871,15 +13935,17 @@
         ],
         "source": "Openbook · Real",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_love_you.ly.tera",
-        "style": "Ballad",
+        "style": "Straight 8ths",
         "ratio": 0.5,
-        "styleNote": "Try the slow ballad reading suggested by this edition’s tempo.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_love_you.ly.tera",
+        "styleNote": "The opening A section commonly uses even eighths before a swing bridge. This clip stops before that change.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/i-love-you",
         "cut": "Complete",
         "boundary": "The quarter pickup leads through the falling leap to the long tie before the quarter rest.",
         "collection": "openbook",
         "unverifiedFeel": true,
-        "outside": "3"
+        "outside": "3",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13919,15 +13985,17 @@
         ],
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_you.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/i_remember_you.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "A 1942 account describes the film melody as a ballad. Check this even reading because jazz versions often swing.",
+        "styleSource": "https://www.worldradiohistory.com/Archive-All-Music/Billboard/40s/1942/Billboard%201942-05-30.pdf#page=106",
         "cut": "Complete",
         "boundary": "Follow the repeated opening through the descending sequence and the triplet into the seven-beat tie before the rest.",
         "collection": "openbook",
         "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -13974,14 +14042,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/ill_be_seeing_you.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "Try a lyrical ballad reading with even eighths.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/ill_be_seeing_you.ly.tera",
+        "styleNote": "Use the Sinatra and Dorsey ballad setting. Preserve the syncopated notes without an extra offbeat shift.",
+        "styleSource": "https://michaelfenenbock.substack.com/p/ill-be-seeing-you",
         "cut": "Complete",
         "boundary": "Keep the two matching replies and the last chromatic turn through the tie into the rest.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true,
-        "outside": "♭2 ♭3"
+        "outside": "♭2 ♭3",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14064,16 +14132,17 @@
         ],
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/ive_never_been_in_love_before.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/ive_never_been_in_love_before.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Follow the ballad pulse of the Guys and Dolls duet through the descending lines.",
+        "styleSource": "https://stageagent.com/audition-songs/19964/ive-never-been-in-love-before/guys-and-dolls",
         "cut": "Complete",
         "boundary": "Keep the quarter pickup and the three falling sequences through the first ending tie. Leave out the pickup to the repeat.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true,
-        "outside": "♭5"
+        "outside": "♭5",
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14108,12 +14177,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/if_i_should_lose_you.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/if_i_should_lose_you.ly.tera",
+        "styleNote": "Use the customary swinging jazz treatment for the octave call. Check the original film phrasing separately.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/if-i-should-lose-you",
         "cut": "Complete",
         "boundary": "The octave call and its triplet variation finish before the next quarter rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14205,13 +14275,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_walked_bud.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_walked_bud.ly.tera",
+        "styleNote": "Keep the Monk head swinging through its repeated anticipations.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/in-walked-bud",
         "cut": "Complete",
         "boundary": "Keep the chromatic calls and their syncopated answer through the low note in the first ending.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭6 ♭5 ♭3 ♭2"
+        "outside": "♭6 ♭5 ♭3 ♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14246,12 +14316,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_your_own_sweet_way.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/i/in_your_own_sweet_way.ly.tera",
+        "styleNote": "The Brubeck tune takes an easy swing pulse. Keep the opening tie intact.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/in-your-own-sweet-way",
         "cut": "Complete",
         "boundary": "Keep the tied pickup, falling call and rising reply through the tie before the next eighth rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14343,13 +14413,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/jitterbug_waltz.ly.tera",
         "style": "Jazz waltz",
         "ratio": 0.62,
-        "styleNote": "Try a swinging three-beat pulse and check the phrasing against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/jitterbug_waltz.ly.tera",
+        "styleNote": "Waller’s 1942 tune is a jazz waltz. Compare the long stream of eighths before choosing the exact degree of swing.",
+        "styleSource": "https://www.jazzstandards.com/compositions-1/jitterbugwaltz.htm",
         "cut": "Complete",
         "boundary": "The descending pairs run without a break into the five-beat tie. Stop before the triplet pickup.",
         "collection": "openbook",
         "meter": "3/4",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14380,15 +14451,17 @@
         ],
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/juju.ly.tera",
-        "style": "Jazz waltz",
-        "ratio": 0.62,
-        "styleNote": "Try a swinging three-beat pulse and check the phrasing against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/juju.ly.tera",
+        "style": "Latin",
+        "ratio": 0.5,
+        "styleNote": "Elvin Jones plays an Afro waltz on the Shorter recording. Keep the three-beat metre and an even subdivision while checking the saxophone against the drums.",
+        "styleSource": "https://cruiseshipdrummer.com/2022/12/03/page-o-coordination-juju/",
         "cut": "Complete",
         "boundary": "Start with the second ending pickup after the repeated-note introduction. The moving line lands on a dotted half before its repeat.",
         "collection": "openbook",
         "meter": "3/4",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14424,12 +14497,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/just_squeeze_me.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/j/just_squeeze_me.ly.tera",
+        "styleNote": "Use the medium swing listed for the Ellington tune. Check the repeated attacks against the early band recording.",
+        "styleSource": "https://jazzshiryokan.net/jazzDB/tune_detail.php?recordID=T230",
         "cut": "Complete",
         "boundary": "Keep the two calls and the extra syncopation that leads to the lower tied note before the rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14456,13 +14530,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lazy_bird.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/l/lazy_bird.ly.tera",
+        "styleNote": "Use light swing for the quick Coltrane tune on Blue Train.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/lazy-bird",
         "cut": "Complete",
         "boundary": "The first four notes resolve to a whole note before the next figure starts in a lower register.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14626,12 +14700,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/minority.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/minority.ly.tera",
+        "styleNote": "The Gryce arrangement separates its Latin introduction and coda from the swinging melody. This excerpt is the head.",
+        "styleSource": "https://jazzleadsheets.com/minority-g-g-p.html",
         "cut": "Complete",
         "boundary": "The opening fall and rising answer end on the held syncopation before the opening repeats.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14664,12 +14738,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moments_notice.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moments_notice.ly.tera",
+        "styleNote": "Keep a light swing on the repeated notes in Coltrane’s Blue Train recording.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The repeated-note call leads to a rising reply. Keep the tie to the rest before the lower sequence.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14712,12 +14786,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/monks_dream.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/monks_dream.ly.tera",
+        "styleNote": "Use the catalog’s medium swing reading for Monk’s head. Preserve the pickup triplets and compare the first response by ear.",
+        "styleSource": "https://jazzshiryokan.net/jazzDB/tune_detail.php?recordID=T3175",
         "cut": "Complete",
         "boundary": "Keep both statements of the triplet pickup and angular reply before the full bar of rest.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14769,13 +14844,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moose_the_mooche.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/moose_the_mooche.ly.tera",
+        "styleNote": "Use a small offbeat delay for Parker’s fast bebop head. The triplet response stays even.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The two octave figures lead into a chromatic descent. Stop on the quarter before the eighth rest and next upbeat.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "3 ♭6"
+        "outside": "3 ♭6",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14818,12 +14893,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_ideal.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "The index lists a ballad while this edition says swing. Audition the even ballad reading first.",
-        "styleSource": "https://www.learnjazzstandards.com/jazz-standards-list/",
+        "styleNote": "The tune usually takes a ballad feel. The local edition explicitly calls for swing, so compare the opening with the film before accepting either setting.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/my-ideal",
         "cut": "Complete",
         "boundary": "The paired arches lead to the repeated notes and a whole-note resolution before the next rising phrase.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14857,15 +14933,16 @@
         ],
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_shining_hour.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/m/my_shining_hour.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "The wartime film introduces a ballad. The tender score marking supports an even pulse through the long landing.",
+        "styleSource": "https://en.wikipedia.org/wiki/The_Sky%27s_the_Limit_%281943_film%29",
         "cut": "Complete",
         "boundary": "Keep the opening call and variation, including both bars of the final tie.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -14952,14 +15029,15 @@
         ],
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/on_the_street_where_you_live.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/o/on_the_street_where_you_live.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Preserve the lilt of the My Fair Lady ballad in the written pickups and sustained notes.",
+        "styleSource": "https://www.allmusic.com/song/on-the-street-where-you-live-mt0034394769",
         "cut": "Complete",
         "boundary": "The two quarter pickups lead to matching sustained landings. Stop at the rest before the opening returns.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15005,13 +15083,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/p/pannonica.ly.tera",
         "style": "Ballad",
         "ratio": 0.5,
-        "styleNote": "Try a ballad reading with the written triplets intact.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/p/pannonica.ly.tera",
+        "styleNote": "The Brilliant Corners album notes describe Monk’s celeste feature as a ballad. Keep the triplets even.",
+        "styleSource": "https://music.apple.com/us/album/brilliant-corners-remastered/1467953578",
         "cut": "Complete",
         "boundary": "The descending figures and triplet answer settle on the dotted half before the quarter rest.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭6 ♭5 ♭3 ♭2"
+        "outside": "♭6 ♭5 ♭3 ♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15102,13 +15180,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/p/pent_up_house.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/p/pent_up_house.ly.tera",
+        "styleNote": "Keep the medium-up swing of the Rollins setting behind the rising run and offbeat accents.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/pent-up-house",
         "cut": "Complete",
         "boundary": "The scale run leads to the displaced accents and the two-note ending before the opening rest returns.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭3"
+        "outside": "♭3",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15244,12 +15322,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/rhythm_a_ning.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/rhythm_a_ning.ly.tera",
+        "styleNote": "Retain swing for the Blakey and Monk head. Preserve the rests between the separate calls.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "The opening triad and displaced reply lead to the two short notes before the long rest and new pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15280,13 +15358,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/route_66.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/r/route_66.ly.tera",
+        "styleNote": "Keep the King Cole Trio’s swing pulse under the repeated-note pickup.",
+        "styleSource": "https://swingandbeyond.com/2022/09/02/get-your-kicks-on-route-66-1946-the-nat-king-cole-trio/",
         "cut": "Complete",
         "boundary": "The repeated-note pickup leads to the rising answer that ties into the half-bar rest.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15393,14 +15471,15 @@
         ],
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/secret_love.ly.tera",
-        "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/secret_love.ly.tera",
+        "style": "Ballad",
+        "ratio": 0.5,
+        "styleNote": "Follow the Doris Day film ballad. Keep the long notes even without a swung ride.",
+        "styleSource": "https://www.academymuseum.org/programs/detail/calamity-jane-01812662-14ca-4688-b791-b8383103e9e3",
         "cut": "Complete",
         "boundary": "The long opening and the rising quarters resolve down to the seven-beat tie before the next quarter pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15433,12 +15512,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/september_in_the_rain.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/september_in_the_rain.ly.tera",
+        "styleNote": "Keep the swinging pulse in Warren’s melody, including the short pickup into the held notes.",
+        "styleSource": "https://www.jazzstandards.com/compositions-2/septemberintherain.htm",
         "cut": "Complete",
         "boundary": "Start with the quarter pickup and follow the falling line through both attacks on the last note before the next dotted figure.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15486,13 +15565,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/serenity.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/serenity.ly.tera",
+        "styleNote": "Use the medium swing associated with Henderson’s In ’n Out recording. Keep the pickup tied through the downbeat.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/serenity",
         "cut": "Complete",
         "boundary": "Keep the wide pickup and the sixteenth-note turn through the connected triplets and the long tie before the next run.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭6 ♭5"
+        "outside": "♭6 ♭5",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15603,13 +15682,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/stablemates.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/stablemates.ly.tera",
+        "styleNote": "The Golson head uses swing. The opening triplet and later anticipations keep their separate rhythms.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/stablemates",
         "cut": "Complete",
         "boundary": "Keep the triplet lead-in and the chain of anticipations through the tie just before the next triplet rest.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭2 ♭5"
+        "outside": "♭2 ♭5",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15651,14 +15730,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/steeplechase.ly.tera",
         "style": "Swing",
         "ratio": 0.58,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/steeplechase.ly.tera",
+        "styleNote": "Parker’s 1948 recording has a swinging pulse. The solo analysis supports the groove but does not measure the head.",
+        "styleSource": "https://jazzomat.hfm-weimar.de/dbformat/synopsis/solo66.html",
         "cut": "Complete",
         "boundary": "Keep the chromatic descent through the tie and the last short note before the quarter rest.",
         "collection": "openbook",
-        "unverifiedFeel": true,
         "outside": "♭2 ♭6 ♭5",
-        "review": "The preview plays the written principal note without the trill."
+        "review": "The preview plays the written principal note without the trill.",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15734,13 +15813,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sweet_and_lovely.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/s/sweet_and_lovely.ly.tera",
+        "styleNote": "Preserve the easy swing of the Arnheim tune through the chromatic answer.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/sweet-and-lovely",
         "cut": "Complete",
         "boundary": "The slow opening and faster chromatic reply meet on the same pitch. Keep its full tie before the next sequence.",
         "collection": "openbook",
-        "unverifiedFeel": true,
-        "outside": "♭2"
+        "outside": "♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15785,13 +15864,13 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/taking_a_chance_on_love.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/taking_a_chance_on_love.ly.tera",
+        "styleNote": "Use the medium swing of the 1940 Goodman and Helen Forrest arrangement.",
+        "styleSource": "https://www.ejazzlines.com/taking-a-chance-on-love-benny-goodman-helen-forrest-jazz-big-band-arrangement-fletcher-henderson",
         "cut": "Complete",
         "boundary": "The delayed entry and offbeat variation each finish on a tie. Stop before the next quarter rest.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15822,12 +15901,12 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tangerine.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/tangerine.ly.tera",
+        "styleNote": "Follow the Jimmy Dorsey dance-band swing. Let each delayed entry retain its space.",
+        "styleSource": "https://blog.truefire.com/guitar-lessons/jazz-standards-shell-chords-guitar/",
         "cut": "Complete",
         "boundary": "Both delayed pickups belong with the descending answer. End on the tie before the new two-beat pickup.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "feelEvidence": "written"
       }
     ]
   },
@@ -15871,13 +15950,14 @@
         "source": "Openbook · Wikifonia",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/this_i_dig_of_you.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/t/this_i_dig_of_you.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "Use light swing in the brisk Mobley head from Soul Station. Leave the dotted figures intact.",
+        "styleSource": "https://www.jazzguitarcomprehensive.com/rep/this-i-dig-of-you",
         "cut": "Complete",
         "boundary": "Keep the single eighth pickup and the paired ascent and descent. Stop before the next two eighths anticipate the bar.",
         "collection": "openbook",
-        "unverifiedFeel": true
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   },
@@ -16002,14 +16082,15 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/u/up_jumped_spring.ly.tera",
         "style": "Jazz waltz",
         "ratio": 0.62,
-        "styleNote": "Try a swinging three-beat pulse and check the phrasing against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/u/up_jumped_spring.ly.tera",
+        "styleNote": "Hubbard’s Backlash reading uses a flexible pulse in three. Check the offbeat turns against the band before settling on a fixed waltz feel.",
+        "styleSource": "https://cruiseshipdrummer.com/2022/02/26/listening-up-jumped-spring/",
         "cut": "Complete",
         "boundary": "Start at the pickup to A. Both chromatic turns lead to the four-beat tie before the rest.",
         "collection": "openbook",
         "meter": "3/4",
         "unverifiedFeel": true,
-        "outside": "♭3 ♭2"
+        "outside": "♭3 ♭2",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -16209,13 +16290,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/woody_n_you.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/w/woody_n_you.ly.tera",
+        "styleNote": "The Max Roach reading supports medium swing. Compare the three calls with the earlier Hawkins recording.",
+        "styleSource": "https://www.jazzstandards.com/compositions-1/woodynyou.htm",
         "cut": "Complete",
         "boundary": "The three spaced calls descend in sequence. Stop before the two notes that launch the longer answer.",
         "collection": "openbook",
         "unverifiedFeel": true,
-        "outside": "♭7"
+        "outside": "♭7",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -16252,13 +16334,14 @@
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/you_and_the_night_and_the_music.ly.tera",
         "style": "Swing",
         "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/you_and_the_night_and_the_music.ly.tera",
+        "styleNote": "A published study describes Montoliu’s swing reading. The repeated triplets stay even. Compare the theatre setting separately.",
+        "styleSource": "https://digibug.ugr.es/bitstream/handle/10481/97630/88711.pdf?isAllowed=y&sequence=4#page=186",
         "cut": "Complete",
         "boundary": "Keep both triplet figures and the syncopated answer through the whole note before the sequence moves down.",
         "collection": "openbook",
         "unverifiedFeel": true,
-        "outside": "♭6"
+        "outside": "♭6",
+        "feelEvidence": "written"
       }
     ]
   },
@@ -16289,14 +16372,16 @@
         "source": "Openbook · Fake",
         "score": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/youre_my_everything.ly.tera",
         "style": "Swing",
-        "ratio": 0.62,
-        "styleNote": "Try a swing reading and check the offbeats against a recording.",
-        "styleSource": "https://github.com/veltzer/book-openbook/blob/25eeb1c35a4698a436a96fed09bca626ab149d9d/src/openbook/y/youre_my_everything.ly.tera",
+        "ratio": 0.58,
+        "styleNote": "The early Arden and Ohman disc is a fox-trot. Keep light dance-band swing provisional because the Miles Davis version is a ballad.",
+        "styleSource": "https://adp-assets.library.ucsb.edu/BoligBlackLabel22000.pdf#page=160",
         "cut": "Complete",
         "boundary": "The dotted pickup and falling call lead to an ascending arpeggio. Keep the six-beat tie before the next dotted pickup.",
         "collection": "openbook",
         "meter": "2/2",
-        "unverifiedFeel": true
+        "unverifiedFeel": true,
+        "revised": true,
+        "feelEvidence": "written"
       }
     ]
   }
