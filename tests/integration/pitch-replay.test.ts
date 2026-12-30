@@ -1,3 +1,6 @@
+import { scoreTake } from '$lib/audio/take-score';
+import { scheduleFromData } from '$lib/audio/backing-track-schedule';
+import { REPLAY_VOTE_PHASES } from '$lib/audio/phase-vote';
 import { segmentPerformance } from '$lib/audio/segment-performance';
 import { describe, it, expect } from 'vitest';
 import { replayFromAudioBuffer } from '$lib/audio/replay';
@@ -7035,5 +7038,62 @@ describe('pitch replay regression: Maj7 Arpeggio — late entry, then three subs
 		expect(detected.map(n => n.midi)).toEqual([48, 50, 45, 52, 55]);
 		if (!live) expect(trimmed.offset).toBeCloseTo(json.audio.captureTrimSeconds, 2);
 		checkPairing(detected);
+	});
+});
+
+/**
+ * The microphone opened on the call's Eb4. Its 0.23 s of readings survived
+ * the level gate. A brief G split the Eb across the wait for the answer,
+ * leaving the two Ebs paired and both played notes marked extra.
+ */
+describe('pitch replay regression: Fifth–Octave Resolve — call still sounding at capture (2026-12-30)', () => {
+	const fixture = 'recordings/2026-12-30-fifth-octave-resolve';
+	const json = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', `${fixture}.json`), 'utf8'));
+	const phrase: Phrase = json.phrase;
+	const { tempo, swing, transportSeconds, backingBleedOnsets } = json.context;
+	const instrument = INSTRUMENTS['tenor-sax'];
+
+	it('reproduces the saved pairing from the original untrimmed readings', () => {
+		const { readings, weakReadings, rawWorkletOnsets } = json.detection;
+		expect(json.audio.captureTrimSeconds).toBe(0);
+		const { detected } = segmentPerformance({
+			readings, weakReadings, workletOnsets: rawWorkletOnsets,
+			bleedOnsets: backingBleedOnsets, duration: json.audio.duration, instrument
+		});
+		expect(detected.map(n => n.midi)).toEqual([63, 67, 63, 50, 58, 63]);
+		expect(json.bleedFilterLog.filteredNotes.map((n: DetectedNote) => n.midi)).toEqual([67]);
+		const score = runScorePipeline({
+			detected: json.scoring.savedDetectedNotes, phrase, tempo, swing, transportSeconds, readings
+		}).chosen;
+		expect(score.noteResults.filter(r => !r.extra).map(r => r.detected?.midi)).toEqual([63, 63]);
+		expect(score.notesHit).toBe(1);
+		expect(score.overall).toBeCloseTo(0.616667, 6);
+		expect(score.overall).toBe(json.scoring.savedScore.overall);
+	});
+
+	it.each([false, true])('credits only the tenor answer on the WAV (live=%s)', async (live) => {
+		const wav = loadWavFixture(`${fixture}.wav`);
+		const raw = await replayFromAudioBuffer(makeFakeAudioBuffer(wav.channel, wav.sampleRate), {
+			lockBands: harmonicLockBandsFor(instrument),
+			windowAnchor: live ? 'end' : 'start',
+			votePhases: live ? 1 : REPLAY_VOTE_PHASES
+		});
+		// The export's original trim was zero. Put its backing attacks on the
+		// transport so scoreTake can place them on the new clock. No pitch filtering.
+		const schedule = scheduleFromData({
+			notes: [], transientOnsets: backingBleedOnsets.map((t: number) => transportSeconds + t),
+			offsetSeconds: 0, loopSeconds: null
+		});
+		const { frame, detected, result } = scoreTake(live ? { ...raw, notches: undefined } : raw, {
+			source: 'ear-training', phrase, instrument, tempo, swing, transportSeconds,
+			schedule, backingTrackEnabled: true
+		});
+		expect(frame.offset).toBeCloseTo(2.667 + (live ? 4096 / wav.sampleRate : 0) - 0.35, 2);
+		expect(detected.map(n => n.midi)).toEqual([58, 63]);
+		expect(detected[1].onsetTime - detected[0].onsetTime).toBeCloseTo(live ? 1.885 : 1.833, 2);
+		expect(result.chosen.notesHit).toBe(2);
+		expect(result.chosen.extrasCharged).toBe(0);
+		expect(result.chosen.pitchAccuracy).toBe(1);
+		expect(result.chosen.overall).toBeCloseTo(live ? 0.97648 : 0.99074, 5);
 	});
 });
