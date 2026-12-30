@@ -29,8 +29,9 @@
 	const clips = $derived(data.standards.flatMap(t => [...t.clips, ...(t.progression ?? [])]));
 	const pending = $derived(data.standards.filter(t => t.clips.some(c => c.unverifiedFeel && !filters.listening[c.id])).length);
 	const scales = $derived([...new Set(clips.map(scaleLabel))].sort());
-	const levels = $derived([...new Set(clips.map(c => c.level))].sort((a, b) => a - b));
-	const cuts = $derived([...new Set(clips.map(c => c.cut))].sort());
+	const levels = $derived([...new Set(clips.filter(c => !c.overLimit).map(c => c.level))].sort((a, b) => a - b));
+	const hasPending = $derived(data.standards.some(t => t.pending?.length));
+	const cuts = $derived([...new Set(['Complete', ...data.standards.flatMap(t => t.pending?.map(p => p.cut) ?? [])])].sort());
 	const feels = $derived([...new Set(clips.map(c => c.style))].sort());
 	const entries = $derived(selectEntries(data.standards, filters, choices));
 	const playlist = $derived(entries.flatMap(r => r.clip ? [r.clip] : []));
@@ -161,7 +162,7 @@
 				['progressions', 'Progressions', progressions.length],
 				['versions', 'Multiple versions', data.standards.filter(t => t.clips.length > 1).length],
 				['listen', 'Check feel', pending],
-				['missing', 'Needs score', data.standards.filter(t => !t.clips.length).length]
+				['missing', 'Needs music', data.standards.filter(t => !t.clips.length).length]
 			] as item}
 				<button aria-pressed={filters.view === item[0]} onclick={() => { reset(); filters.view = String(item[0]); }}>
 					{item[1]}<strong>{item[2]}</strong>
@@ -169,28 +170,33 @@
 			{/each}
 		</div>
 		{#if staged}
-			<p class="context">Listen to all three stages or select one to compare. Each draft keeps the original pickup and rhythm. Stars and feel decisions apply to the source phrase.</p>
+			<p class="context">Start with the whole phrase. Play progression follows each shorter call through to the full line. Each draft keeps the original pickup and rhythm. Stars and feel decisions apply to the source phrase.</p>
 		{:else if filters.view === 'listen'}
-			<p class="context">These feel assignments have no cited listening reference. Compare the preview with your preferred interpretation, then keep the feel or mark it for another listen.</p>
+			<p class="context">The recording or arrangement still needs a listening check. Compare the head with the preview, then keep the feel or mark it for another listen.</p>
+		{:else if filters.view === 'documented'}
+			<p class="context">These settings come from written sources. The percentages are playback choices. They were not measured from audio.</p>
 		{/if}
 		<details class="guide">
 			<summary>How to review a phrase</summary>
-			<p>Each standard opens at its lowest available level. Select a version below the notes to compare a short call with a longer line. The level is the first one that meets Mankunku’s difficulty and note count limits, with the phrase rated on a C tonic as the lick catalog rates it.</p>
-			<p>Notes show concert pitch and length in quarter beats. Open Truncation to check the pickup and ending. Complete means a musical call or reply. Chromatic means no supported scale fits on this tonic. Its level estimates difficulty only.</p>
-			<p>Progressions start at level 30 or below. Introduction and Development stop early on purpose. Complete phrase plays the entire source. Check each proposed stopping point by ear. The scale shown for a shorter stage is the earliest exact fit on the same tonic.</p>
-			<p>Extended means a complete phrase containing a shorter version. Longer versions may still be cut. Choose “Fragment to complete” to hear existing fragments beside higher-level complete versions with the same rhythmic pattern. Each plays in its own source key.</p>
-			<p>Source identifies the collection that supplied each phrase. Open Feel to see its basis and record your listening decision. Check feel lists outstanding assignments made without a listening reference. Revisit feel collects the ones you set aside.</p>
+			<p>Each standard opens with its longest complete version. Select a version below the notes to compare a short call with a longer line. The level is the first one that meets Mankunku’s difficulty and note count limits, with the phrase rated on a C tonic as the lick catalog rates it.</p>
+			<p>Notes show concert pitch and length in quarter beats. Complete means a musical call or reply. Imported boundaries still need a listening check. Chromatic means no supported scale fits on this tonic. Its level estimates difficulty only.</p>
+			<p>Open Truncation to check both ends of the phrase and see why a shorter stage can stand alone. Extended means a whole phrase containing a shorter version. Over limit means the whole line has more notes than any current level accepts.</p>
+			<p>Needs music includes titles awaiting a score and those with only interrupted or uncertain phrases. Check the Truncation column for the reason. They stay out of playback.</p>
+			<p>Under Source, choose Learn Jazz Standards additions to review the new titles. Local Openbook includes all readings from the supplied scores. Open Feel to see its basis and record your listening decision. Check feel lists uncertain settings. Revisit feel collects the ones you set aside.</p>
 			<p>Auto swing follows the assigned feel. Ride marks the metre on swung clips. Stars and listening decisions stay in this browser for this account. CSV exports include separate rows for each version or stage.</p>
-			<p>Rank and credits follow <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. An unranked tune is outside its top 100. A feel without audio refers to a documented interpretation.</p>
+			<p>Rank follows <a href="https://www.jazzstandards.com/compositions/index.htm" target="_blank" rel="noreferrer">JazzStandards.com</a>. Written references include recording analyses, repertoire guides and score markings. Only your own listening decisions mark a feel as kept.</p>
 		</details>
 		<div class="admin-filters" onchange={player.stop}>
 			<label class="admin-search">Standard or composer<input type="search" bind:value={filters.query} oninput={player.stop} /></label>
 			<label>Collection<select bind:value={filters.view}>
 				<option value="all">All standards</option><option value="ranked">Top 100</option>
 				<option value="progressions">Progressions</option>
-				<option value="completion">Fragment to complete</option>
+				<option value="completion">Call and longer phrase</option>
 				<option value="listen">Check feel</option><option value="revisit">Revisit feel</option>
-				<option value="audio">With audio</option><option value="missing">Needs score</option>
+				<option value="documented">Written feel references</option>
+				<option value="audio">With audio</option><option value="missing">Needs music</option>
+				{#if hasPending}<option value="pending">Needs complete phrase</option>{/if}
+				<option value="restored">Restored phrases</option>
 				<option value="versions">Multiple versions</option><option value="star">Starred</option>
 				<option value="first">First listen</option><option value="added">New heads</option>
 				<option value="new">No catalog match</option><option value="local">Project charts</option>
@@ -198,7 +204,8 @@
 				<option value="fuller">Longer version available</option><option value="review">Needs review</option>
 			</select></label>
 			<label>Source<select bind:value={filters.source}>
-				<option value="">Both lists</option><option value="original">Original collection</option>
+				<option value="">All sources</option><option value="ljs">Learn Jazz Standards additions</option>
+				<option value="openbook">Local Openbook</option><option value="original">Original collection</option>
 				<option value="claude">Claude’s collection</option><option value="both">Same phrase in both</option>
 				<option value="shared">Standard on both lists</option>
 			</select></label>
@@ -207,7 +214,7 @@
 			</select></label>
 			<label>Level<select bind:value={filters.range}>
 				<option value="">All levels</option><option value="1-30">Levels 1–30</option>
-				<option value="31-100">Above level 30</option>
+				<option value="31-100">Levels 31–100</option><option value="over">Over limit</option>
 				{#each [1, 11, 21] as lo}<option value={lo + '-' + (lo + 9)}>Levels {lo}–{lo + 9}</option>{/each}
 				{#each levels as level}<option value={level + '-' + level}>Level {level}</option>{/each}
 			</select></label>
@@ -215,13 +222,15 @@
 				<option value="">All feels</option>{#each feels as feel}<option>{feel}</option>{/each}
 			</select></label>
 			<label>Phrase form<select bind:value={filters.form}>
-				<option value="">All forms</option><option value="Fragment">Fragment (cut)</option>
+				<option value="">All forms</option>
 				<option value="Complete">Complete</option><option value="Extended">Extended</option>
 			</select></label>
-			<label>Truncation<select bind:value={filters.cut}>
-				<option value="">All phrases</option><option value="Flagged">All flagged</option>
-				{#each cuts as cut}<option>{cut}</option>{/each}
-			</select></label>
+			{#if hasPending}
+				<label>Truncation<select bind:value={filters.cut}>
+					<option value="">All phrases</option><option value="Flagged">All flagged</option>
+					{#each cuts as cut}<option>{cut}</option>{/each}
+				</select></label>
+			{/if}
 			<label>Sort by<select value={filters.sort} onchange={e => sort(e.currentTarget.value as SortKey)}>
 				{#each Object.entries(sortNames) as [key, label]}<option value={key}>{label}</option>{/each}
 			</select></label>
@@ -269,7 +278,8 @@
 						<td class="title">
 							<strong>{title}</strong>
 							{#if !filters.blind}
-								{#if tune.info}<a href={tune.info} target="_blank" rel="noreferrer">{tune.year} · {tune.composer} ↗</a>{/if}
+								{#if tune.info}<a href={tune.info} target="_blank" rel="noreferrer">{tune.year ? tune.year + ' · ' : ''}{tune.composer} ↗</a>
+								{:else if tune.composer}<span>{tune.composer}</span>{/if}
 								{#if c}
 									{#if c.score.startsWith('https://')}
 										<a href={c.score} target="_blank" rel="noreferrer">{c.source} ↗</a>
@@ -281,10 +291,10 @@
 									{/if}
 									{#if c.catalog}<span>Catalog match · {c.catalog}</span>{/if}
 									<span class="from">{sourceName(c.collection)}</span>
-								{:else}<span>Needs score</span>{#if tune.collection}<span class="from">{sourceName(tune.collection)}</span>{/if}{/if}
+								{:else}<span>{tune.pending ? 'Needs complete phrase' : 'Needs score'}</span>{#if tune.collection}<span class="from">{sourceName(tune.collection)}</span>{/if}{/if}
 							{/if}
 						</td>
-						<td class="level">{#if c}<span class="mobile">L</span>{c.level}{/if}</td>
+						<td class="level">{#if c?.overLimit}Over limit{:else if c}<span class="mobile">L</span>{c.level}{/if}</td>
 						<td class="scale">{#if c}{c.root} {scaleLabel(c)}{#if c.outside}<small>Outside {c.type} · {c.outside}</small>{/if}{/if}</td>
 						<td class="feel">
 							{#if c}
@@ -292,8 +302,12 @@
 									<summary>{options.straight && c.ratio > 0.5 ? 'Straight' : c.style + (c.ratio > 0.5 ? ' ' + Math.round(c.ratio * 100) + '%' : '')}
 										<small>{c.meter ?? '4/4'}{filters.listening[id] === 'keep' ? ' · Kept' : filters.listening[id] === 'revisit' ? ' · Revisit' : c.unverifiedFeel ? ' · Check feel' : ''}</small>
 									</summary>
-									<p>{c.styleNote}</p>
-									{#if !filters.blind && !c.unverifiedFeel && c.styleSource.startsWith('https://')}<a href={c.styleSource} target="_blank" rel="noreferrer">Reference ↗</a>{/if}
+									{#if !filters.blind}
+										<p>{c.styleNote}</p>
+										{#if c.styleSource.startsWith('https://')}
+											<a href={c.styleSource} target="_blank" rel="noreferrer">{c.feelEvidence === 'written' ? 'Written reference' : 'Reference'} ↗</a>
+										{/if}
+									{/if}
 									{#if !staged}
 										<select aria-label={'Review feel for ' + title} value={filters.listening[id] ?? ''} onchange={e => markFeel(id, e.currentTarget.value)}>
 											<option value="">Unchecked</option><option value="keep">Keep feel</option><option value="revisit">Revisit</option>
@@ -313,7 +327,7 @@
 									<div class="stages">
 										{#each versions as version, index}
 											<button aria-pressed={version.id === c.id} onclick={() => selectVersion(tune.id, version)}>
-												{index + 1}. {version.stage}<small>L{version.level} · {version.notes.filter(n => n[0] !== null).length} notes</small>
+												{index + 1}. {version.stage}<small>{version.overLimit ? 'Over limit' : 'L' + version.level} · {version.notes.filter(n => n[0] !== null).length} notes</small>
 											</button>
 										{/each}
 									</div>
@@ -322,14 +336,14 @@
 									<div class="versions">
 										{#each tune.clips as version}
 											<button aria-pressed={version.id === c.id} onclick={() => selectVersion(tune.id, version)}>
-												{version.label} · L{version.level}
+												{version.label} · {version.overLimit ? 'Over limit' : 'L' + version.level}
 												<small>{version.form}{version.id === c.id ? '' : ' · ' + kinship(c, version)}{version.collection === 'claude' ? ' · Claude' : ''}</small>
 											</button>
 										{/each}
 									</div>
 									{#if destination}
 										<button class="compare" onclick={() => playing ? player.stop() : audition([c, destination])}>
-											{playing ? '■ Stop' : '▶ Compare with complete phrase · L' + destination.level}
+											{playing ? '■ Stop' : '▶ Compare with full phrase · ' + (destination.overLimit ? 'Over limit' : 'L' + destination.level)}
 										</button>
 									{/if}
 								{/if}
@@ -339,10 +353,25 @@
 							{#if c}<details>
 								<summary class={c.cut === 'Complete' ? 'complete' : ''}><span class="mobile">Truncation · </span>{c.form === 'Extended' ? 'Extended' : c.cut}{c.review ? ' · Review' : ''}</summary>
 								<p>{c.boundary}</p>
+								{#if c.collection === 'claude'}<p>Imported phrase. Confirm the pickup and ending by ear.</p>{/if}
 								{#if c.also}<p>{c.also.note}</p>{/if}
-								{#if !staged && c.fuller.length}<p>Longer versions · {versions.filter(v => c.fuller.includes(v.id)).map(v => v.label + ' (L' + v.level + ', ' + v.cut + ')').join(', ')}.</p>{/if}
+								{#if !staged && c.fuller.length}<p>Longer versions · {versions.filter(v => c.fuller.includes(v.id)).map(v => v.label + ' (' + (v.overLimit ? 'Over limit' : 'L' + v.level) + ', ' + v.cut + ')').join(', ')}.</p>{/if}
 								{#if c.review}<p class="review">{staged ? 'Source review' : 'Review'} · {c.review}</p>{/if}
-							</details>{/if}
+							</details>
+							{:else if tune.scoreNote}
+								<p>{tune.scoreNote}</p>
+							{:else if tune.pending}
+								<details>
+									<summary>Source notes</summary>
+									{#each tune.pending as item}
+										<p><strong>{item.cut}</strong> · {item.boundary}
+											{#if item.score.startsWith('https://')}
+												<a href={item.score} target="_blank" rel="noreferrer">{item.source} ↗</a>
+											{:else}{item.source}{/if}
+										</p>
+									{/each}
+								</details>
+							{/if}
 						</td>
 						<td class="star"><button aria-pressed={starred} aria-label={'Star ' + title} onclick={() => star(id)}>{starred ? '★' : '☆'}</button></td>
 					</tr>
@@ -411,7 +440,7 @@
 	.notes .sounding { background: var(--color-brass); color: var(--studio-well); }
 	.sounding small { color: inherit; }
 	.versions { margin-top: 8px; }
-	.stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; gap: 4px; }
+	.stages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 10px; gap: 4px; }
 	.stages button { font-size: 12px; text-align: left; padding: 6px; }
 	.stages small { display: block; font-size: 11px; margin-top: 4px; color: var(--studio-muted); }
 	.stages button[aria-pressed=true] { background: var(--studio-panel-highlight); }
@@ -455,7 +484,7 @@
 		.missing .feel { grid-area: 2 / 2 / 3 / -1; }
 	}
 	@media (max-width: 440px), (min-width: 941px) and (max-width: 1320px) {
-		.stages { grid-template-columns: 1fr; }
+		.stages { grid-auto-flow: row; grid-template-columns: 1fr; }
 		.stages button { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 		.stages small { margin: 0; }
 	}

@@ -11,8 +11,10 @@ export interface DraftClip {
 	source: string;
 	score: string;
 	style: string;
-	meter?: '2/2' | '3/4' | '4/4' | '5/4' | '6/4';
+	meter?: '2/4' | '2/2' | '3/4' | '4/4' | '5/4' | '6/4';
 	unverifiedFeel?: boolean;
+	/** Editorial timing based on written sources, separate from personal listening decisions. */
+	feelEvidence?: 'written';
 	ratio: number;
 	styleNote: string;
 	styleSource: string;
@@ -22,8 +24,9 @@ export interface DraftClip {
 	firstListen?: boolean;
 	added?: boolean;
 	revised?: boolean;
+	restored?: boolean;
 	/** Which list supplied the excerpt. Absent means the original collection. */
-	collection?: 'claude' | 'both';
+	collection?: 'claude' | 'both' | 'openbook';
 	/** The matching excerpt in the other list, kept when two identical excerpts are stored once. */
 	also?: { id: string; source: string; score: string; note: string };
 	/** Scale degrees outside `type` when no Ear Training scale holds every note. */
@@ -39,7 +42,7 @@ export interface Standard<T = Clip> {
 	title: string;
 	alias?: string;
 	/** Which list names the standard. Absent means the original collection only. */
-	collection?: 'claude' | 'both';
+	collection?: 'claude' | 'both' | 'ljs';
 	rank?: number;
 	year?: number;
 	composer?: string;
@@ -47,6 +50,10 @@ export interface Standard<T = Clip> {
 	guide?: string;
 	ref?: string;
 	clips: T[];
+	/** Why a title still needs a matching source. */
+	scoreNote?: string;
+	/** Source references only. These cuts cannot be previewed or used as stages. */
+	pending?: Pick<DraftClip, 'id' | 'cut' | 'boundary' | 'source' | 'score'>[];
 	/** Listening drafts derived from a single complete source, separate from the catalog of excerpts. */
 	progression?: T[];
 }
@@ -56,11 +63,13 @@ export interface Clip extends DraftClip {
 	sourceId?: string;
 	difficulty: DifficultyMetadata;
 	level: number;
+	/** No level admits this many attacks. The calculated difficulty is still available. */
+	overLimit?: boolean;
 	/** A cut excerpt, a whole phrase, or a whole phrase that contains a shorter version. */
 	form: Form;
 	/** Versions of one phrase share a number from 1. Zero means no related version. */
 	family: number;
-	/** Longer versions of this phrase at the same level or above. */
+	/** Longer versions of this phrase regardless of difficulty. */
 	fuller: string[];
 }
 
@@ -125,7 +134,7 @@ export function describeVersions<T extends DraftClip & { level: number }>(clips:
 			...clip,
 			form: clip.cut !== 'Complete' ? 'Fragment' : holdsShorter ? 'Extended' : 'Complete',
 			family: members > 1 ? numbers.get(find(i))! : 0,
-			fuller: clips.filter((other, j) => links[i][j]?.kind === 'longer' && other.level >= clip.level).map(c => c.id)
+			fuller: clips.filter((_, j) => links[i][j]?.kind === 'longer').map(c => c.id)
 		};
 	});
 }
@@ -169,10 +178,9 @@ export function scaleLabel(clip: DraftClip): string {
 	return clip.outside ? 'Chromatic' : clip.type;
 }
 
-/** A continuation must reach a whole phrase at a higher level in the same rhythm. */
+/** Compare a self-contained call with a longer version in the same rhythm. */
 export function completion(tune: Standard, clip: Clip): Clip | undefined {
-	if (clip.cut === 'Complete') return;
-	return tune.clips.find(other => other.cut === 'Complete' && other.level > clip.level &&
+	return tune.clips.find(other => other.cut === 'Complete' &&
 		clip.fuller.includes(other.id) && relate(clip, other).rhythm);
 }
 
@@ -215,7 +223,9 @@ function sortValue({ tune, clip }: Entry, key: SortKey, stars: string[]): string
 		case 'length': return clip?.notes.filter(([pitch]) => pitch !== null).length;
 		case 'beats': return clip?.notes.reduce((t, [, d]) => t + d, 0);
 		case 'feel': return clip?.style ?? tune.guide;
-		case 'level': case 'cut': case 'form': return clip?.[key];
+		case 'level': return clip?.overLimit ? Infinity : clip?.level;
+		case 'cut': return clip?.cut ?? tune.pending?.[0].cut;
+		case 'form': return clip?.form;
 		case 'source': return sourceName(clip ? clip.collection : tune.collection);
 		default: return tune[key];
 	}
@@ -224,7 +234,9 @@ function sortValue({ tune, clip }: Entry, key: SortKey, stars: string[]): string
 const collator = new Intl.Collator('en', { sensitivity: 'base', ignorePunctuation: true, numeric: true });
 const clean = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export const sourceName = (collection?: 'claude' | 'both') =>
+export const sourceName = (collection?: DraftClip['collection'] | Standard['collection']) =>
+	collection === 'ljs' ? 'Learn Jazz Standards' :
+	collection === 'openbook' ? 'Local Openbook' :
 	collection === 'both' ? 'Both lists' : collection === 'claude' ? 'Claude' : 'Original';
 
 export interface Selection {
@@ -233,7 +245,7 @@ export interface Selection {
 	scale: string;
 	range: string;
 	cut: string;
-	/** original, claude, both (phrase stored once for both lists) or shared (standard on both lists). */
+	/** ljs (new titles), original, claude, openbook, both (phrase stored once for both lists) or shared (standard on both lists). */
 	source?: string;
 	form?: string;
 	feel?: string;
@@ -245,27 +257,36 @@ export interface Selection {
 }
 
 function matches({ tune, clip }: Entry, f: Selection): boolean {
-	if (!clip && (f.blind || f.scale || f.range || f.cut || f.form || f.feel)) return false;
+	if (!clip && (f.blind || f.scale || f.range || f.form || f.feel)) return false;
 	if (f.scale && (!clip || scaleLabel(clip) !== f.scale)) return false;
 	if (f.form && clip?.form !== f.form) return false;
 	if (f.feel && clip?.style !== f.feel) return false;
 	if (f.source) {
 		const from = clip ? clip.collection : tune.collection;
-		if (f.source === 'shared' ? tune.collection !== 'both'
-			: f.source === 'both' ? from !== 'both'
-			: f.source === 'claude' ? !from : from === 'claude') return false;
+		if (f.source === 'ljs' ? tune.collection !== 'ljs'
+			: f.source === 'shared' ? tune.collection !== 'both'
+			: f.source === 'both' ? clip?.collection !== 'both'
+			: f.source === 'openbook' ? from !== 'openbook'
+			: f.source === 'claude' ? from !== 'claude' && from !== 'both'
+			: from !== undefined && from !== 'both') return false;
 	}
-	if (f.range && clip) {
+	if (f.range === 'over') {
+		if (!clip?.overLimit) return false;
+	} else if (f.range && clip) {
+		if (clip.overLimit) return false;
 		const [low, high] = f.range.split('-').map(Number);
 		if (clip.level < low || clip.level > high) return false;
 	}
-	if (f.cut && clip) {
-		if (f.cut === 'Flagged' ? clip.cut === 'Complete' : clip.cut !== f.cut) return false;
+	if (f.cut) {
+		const cuts = clip ? [clip] : tune.pending ?? [];
+		if (!cuts.some(c => f.cut === 'Flagged' ? c.cut !== 'Complete' : c.cut === f.cut)) return false;
 	}
 	switch (f.view) {
 		case 'all': return true;
 		case 'ranked': return !!tune.rank;
 		case 'missing': return !clip;
+		case 'pending': return !clip && !!tune.pending?.length;
+		case 'restored': return !!clip?.restored;
 		case 'audio': return !!clip;
 		case 'star': return f.stars.includes(clip?.id ?? tune.id);
 		case 'versions': return tune.clips.length > 1;
@@ -278,8 +299,9 @@ function matches({ tune, clip }: Entry, f: Selection): boolean {
 		case 'added': return !!clip?.added;
 		case 'first': return !!clip?.firstListen;
 		case 'revised': return !!clip?.revised;
+		case 'documented': return clip?.feelEvidence === 'written';
 		case 'local': return !!clip?.score.startsWith('../');
-		case 'early': return clip?.collection !== 'claude' && !!clip?.score.startsWith('https:');
+		case 'early': return !!clip && !['claude', 'openbook'].includes(clip.collection ?? '') && clip.score.startsWith('https:');
 		case 'new': return !!clip && !clip.catalog;
 		default: return clip?.style === f.view;
 	}
@@ -294,7 +316,7 @@ export function selectEntries(tunes: Standard[], f: Selection, choices: Record<s
 		const versions = f.view === 'progressions' ? tune.progression ?? [] : tune.clips.length ? tune.clips : [undefined];
 		const eligible = versions.filter(clip => matches({ tune, clip }, f));
 		if (eligible.length) entries.push({
-			tune, clip: eligible.find(c => c?.id === choices[tune.id]) ?? eligible[0]
+			tune, clip: eligible.find(c => c?.id === choices[tune.id]) ?? (f.view === 'progressions' ? eligible.at(-1) : eligible[0])
 		});
 	}
 	return entries.sort((a, b) => {
@@ -314,22 +336,25 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 		'MIDI (R = rest)', 'Durations (24 ticks per quarter)', 'Feel', 'Offbeat (%)', 'Feel note',
 		'Feel reference', 'Source', 'Score', 'Truncation', 'Boundary note', 'Catalog match',
 		'Source list', 'Also in', 'Phrase form', 'Phrase family', 'Fuller versions', 'Outside scale', 'Review note',
-		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip'
+		'Nearest scale', 'Meter', 'Unverified feel', 'Listening decision', 'Stage', 'Source clip', 'Title list', 'Feel evidence'
 	]];
 	for (const tune of tunes) {
 		for (const c of tune.clips.length ? tune.clips : [undefined]) {
 			if (stars && !stars.includes(c?.id ?? tune.id)) continue;
 			rows.push([
 				tune.title, tune.id, tune.rank, tune.year, tune.composer, tune.info, c?.id,
-				c?.label ?? 'Needs score', c?.level, c?.difficulty.level, c?.root, c && scaleLabel(c),
+				c?.label ?? (tune.pending ? 'Needs complete phrase' : 'Needs score'), c?.overLimit ? 'Over limit' : c?.level, c?.difficulty.level, c?.root, c && scaleLabel(c),
 				c?.notes.map(([, d, note]) => note + ' (' + beats(d) + ')').join('  '), c?.offset,
 				c?.notes.map(([p]) => p ?? 'R').join(' '), c?.notes.map(([, d]) => d).join(' '),
-				c?.style ?? tune.guide, c && Math.round(c.ratio * 100), c?.styleNote, c?.unverifiedFeel ? '' : c?.styleSource ?? tune.ref,
-				c?.source, c?.score, c?.cut, c?.boundary, c?.catalog,
+				c?.style ?? tune.guide, c && Math.round(c.ratio * 100), c?.styleNote, c?.styleSource ?? tune.ref,
+				c?.source ?? tune.pending?.map(p => p.source).join(' | '),
+				c?.score ?? tune.pending?.map(p => p.score).join(' | '),
+				c?.cut ?? tune.pending?.map(p => p.cut).join(' | '),
+				c?.boundary ?? tune.scoreNote ?? tune.pending?.map(p => p.id + ' · ' + p.boundary).join(' | '), c?.catalog,
 				sourceName(c ? c.collection : tune.collection), c?.also && c.also.id + ' · ' + c.also.source + ' · ' + c.also.score,
 				c?.form, c?.family || '', c?.fuller.join(' '), c?.outside, c?.review,
 				c?.outside && c.type, c && (c.meter ?? '4/4'), c?.unverifiedFeel ? 'Yes' : '',
-				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId
+				c && listening[c.sourceId ?? c.id], c?.stage, c?.sourceId, sourceName(tune.collection), c?.feelEvidence
 			]);
 		}
 	}

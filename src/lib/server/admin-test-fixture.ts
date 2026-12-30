@@ -12,10 +12,7 @@ export function adminTestData() {
 			{ id: ADMIN_TEST_TARGET, email: 'inactive@example.test', created_at: '2026-09-22T12:00:00Z', last_sign_in_at: '2026-09-22T12:00:00Z', email_confirmed_at: '2026-09-22T12:00:00Z' },
 			{ id: ADMIN_TEST_ADOPTED, email: 'author@example.test', created_at: '2026-09-20T12:00:00Z' }
 		],
-		majorPentatonic: [
-			{ user_id: ADMIN_TEST_TARGET, level: 10, recent: 0.877, samples: 5 },
-			{ user_id: ADMIN_TEST_ADOPTED, level: null, recent: null, samples: 0 }
-		],
+		majorPentatonicLevels: [{ user_id: ADMIN_TEST_TARGET, level: 10 }],
 		earScores: [{ user_id: ADMIN_TEST_TARGET, recent: 0.82, prior: 0.70, samples: 5 }],
 		profiles: [], summaries: [
 			{ user_id: ADMIN_TEST_TARGET, date: '2026-09-22', session_count: 25, practice_minutes: 13, tonal_mastery: 0.083 },

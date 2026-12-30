@@ -68,10 +68,8 @@
 		return row.email || row.id;
 	}
 
-	/** Keep a synced level visible even when no scored takes remain. */
-	function scoreCaption(samples?: number, level?: number | null): string {
-		const takes = samples ? 'Last ' + samples + (samples === 1 ? ' take' : ' takes') : 'No score available';
-		return level == null ? takes : 'Level ' + level + ' · ' + takes;
+	function scoreCaption(samples?: number): string {
+		return samples ? 'Last ' + samples + (samples === 1 ? ' take' : ' takes') : 'No score available';
 	}
 
 	// ISO slicing keeps SSR and hydration output identical (no locale drift).
@@ -135,7 +133,7 @@
 			<label class="admin-activity-filter text-xs">Show<select bind:value={filter} class="mt-1 block rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm"><option value="all">All users</option><option value="active">Active Users (past two weeks)</option><option value="inactive">No activity in 30 days</option><option value="unconfirmed">Unconfirmed</option></select></label>
 			<label class="text-xs">Joined on or before<input type="date" bind:value={joinedBefore} class="mt-1 block rounded-lg bg-[var(--color-bg-secondary)] px-3 py-2 text-sm" /></label>
 		</div>
-		<div class="admin-list-meta"><span>{visibleUsers.length} {visibleUsers.length === 1 ? 'user' : 'users'} shown</span><details><summary>About activity</summary><p>Days active counts distinct recorded dates with practice or a signed-in visit, including historical practice. Older visit-only days may be missing. Practice dates use local time and visit dates use UTC, so totals are approximate around midnight. Practice minutes are not time signed in. Active Users includes accounts whose latest practice, visit, sign-in, or signup was within the past two weeks, including the cutoff day in UTC. Practice days and attempts cover 14 calendar dates through today in UTC, or through the player’s next local date if they have already practiced on it. Ear-training score averages up to five recent takes. A change appears after ten scored takes. Major Pentatonic shows the latest synced level and the average score for up to five recent ear-training takes on that scale. Tonal mastery averages all 12 scales and 12 keys, so early progress can round to 0%. Instruments reflect the last synced selection.</p></details></div>
+		<div class="admin-list-meta"><span>{visibleUsers.length} {visibleUsers.length === 1 ? 'user' : 'users'} shown</span><details><summary>About activity</summary><p>Days active counts distinct recorded dates with practice or a signed-in visit, including historical practice. Older visit-only days may be missing. Practice dates use local time and visit dates use UTC, so totals are approximate around midnight. Practice minutes are not time signed in. Active Users includes accounts whose latest practice, visit, sign-in, or signup was within the past two weeks, including the cutoff day in UTC. Practice days and attempts cover 14 calendar dates through today in UTC, or through the player’s next local date if they have already practiced on it. Ear-training score averages up to five recent takes. A change appears after ten scored takes. Major Pentatonic shows the latest synced level. Tonal mastery averages all 12 scales and 12 keys, so early progress can round to 0%. Instruments reflect the last synced selection.</p></details></div>
 
 		{#if data.unavailable}
 			<div class="rounded-xl border border-[var(--color-bg-tertiary)] bg-[var(--color-bg-secondary)] px-5 py-8 text-center text-sm text-[var(--color-text-secondary)]">
@@ -178,8 +176,7 @@
 							</div>
 							<div>
 								<span>Major Pentatonic</span>
-								<strong>{row.majorPentatonic?.recent == null ? '—' : Math.round(row.majorPentatonic.recent * 100) + '%'}</strong>
-								<small>{scoreCaption(row.majorPentatonic?.samples, row.majorPentatonic?.level)}</small>
+								<strong>{row.majorPentatonicLevel == null ? '—' : 'Level ' + row.majorPentatonicLevel}</strong>
 							</div>
 							<div><span>Tonal mastery</span><strong>{row.tonalMastery == null ? '—' : Math.round(row.tonalMastery) + '%'}</strong><small>Latest daily snapshot</small></div>
 							<div><span>Practice days</span><strong>{row.practiceDays}<em> / 14</em></strong><small>{row.recentEarAttempts} ear takes · {row.recentKeyAttempts} key attempts</small></div>
