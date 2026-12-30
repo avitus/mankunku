@@ -99,6 +99,7 @@
 
 <StudioPage title="Admin">
 <div class="admin-desk">
+	<a class="review-link" href="/admin/standards">Jazz standards <span aria-hidden="true">→</span></a>
 
 	{#if form?.error}
 		<div

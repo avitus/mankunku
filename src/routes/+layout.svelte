@@ -562,7 +562,7 @@
 		{/if}
 	</nav>{/if}
 
-	<main class="relative z-10 mx-auto max-w-5xl px-4 py-6" class:tune-desk-focus={tuneDeskView.focus} class:studio-layout={['/', '/admin', '/auth', '/settings', '/progress', '/scales', '/spectrum', '/ear-training', '/lick-practice', '/lick-practice/session', '/licks', '/lickbrowser', '/licks/community', '/licks/add', '/licks/editor', '/licks/record', '/musicality', '/tunes', '/tunes/community', '/tunes/add', '/tunes/editor', '/tunes/import/pdf', '/tunes/import/ireal', '/tunes/import/biab', '/tunes/import/musescore'].includes(page.url.pathname) || page.route.id === '/tunes/[id]' || page.route.id === '/licks/[id]' || page.url.pathname === '/tricks' || page.url.pathname.startsWith('/tricks/') || page.url.pathname === '/docs' || page.url.pathname.startsWith('/docs/')}>
+	<main class="relative z-10 mx-auto max-w-5xl px-4 py-6" class:tune-desk-focus={tuneDeskView.focus} class:studio-layout={['/', '/admin', '/admin/standards', '/auth', '/settings', '/progress', '/scales', '/spectrum', '/ear-training', '/lick-practice', '/lick-practice/session', '/licks', '/lickbrowser', '/licks/community', '/licks/add', '/licks/editor', '/licks/record', '/musicality', '/tunes', '/tunes/community', '/tunes/add', '/tunes/editor', '/tunes/import/pdf', '/tunes/import/ireal', '/tunes/import/biab', '/tunes/import/musescore'].includes(page.url.pathname) || page.route.id === '/tunes/[id]' || page.route.id === '/licks/[id]' || page.url.pathname === '/tricks' || page.url.pathname.startsWith('/tricks/') || page.url.pathname === '/docs' || page.url.pathname.startsWith('/docs/')}>
 		{#if showWelcomeBanner}
 			<TourBanner
 				tourId="welcome"
