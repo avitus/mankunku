@@ -46,6 +46,18 @@ interface AdminPageData {
 	audit: AdminAction[];
 }
 
+/** A failed score batch must leave the other metrics and deletion recovery available. */
+async function scoreBatch<T>(request: () => PromiseLike<{ data: T[] | null; error: unknown }>, label: string): Promise<T[]> {
+	try {
+		const { data, error } = await request();
+		if (error) throw error;
+		return data ?? [];
+	} catch (error) {
+		console.warn('Could not load admin ' + label, error);
+		return [];
+	}
+}
+
 /** Fetch paginated admin data with the service role after the caller passes the admin gate. */
 async function fetchAdminData(): Promise<Omit<AdminPageData, 'health'>> {
 	const admin = createAdminClient();
@@ -107,20 +119,19 @@ async function fetchAdminData(): Promise<Omit<AdminPageData, 'health'>> {
 
 	// Keep each response below the Data API row cap.
 	const earScores = [];
+	const majorPentatonic = [];
 	for (let start = 0; start < authUsers.length; start += 500) {
-		const ids = authUsers.slice(start, start + 500).map(u => u.id);
-		try {
-			const { data, error } = await admin.rpc('admin_ear_scores', { p_users: ids });
-			if (error) throw error;
-			earScores.push(...data);
-		} catch (error) {
-			// Scores enrich the roster. Audit history and deletion recovery can
-			// still be served if this batch is unavailable.
-			console.warn('Could not load admin ear scores:', error);
-		}
+		const args = { p_users: authUsers.slice(start, start + 500).map(u => u.id) };
+		const [ear, pentatonic] = await Promise.all([
+			scoreBatch(() => admin.rpc('admin_ear_scores', args), 'ear scores'),
+			scoreBatch(() => admin.rpc('admin_major_pentatonic', args), 'Major Pentatonic scores')
+		]);
+		earScores.push(...ear);
+		majorPentatonic.push(...pentatonic);
 	}
 	const input: AdminStatsInput = {
 		earScores,
+		majorPentatonic,
 		authUsers,
 		profiles,
 		summaries,

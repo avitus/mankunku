@@ -252,6 +252,20 @@ describe('/admin load', () => {
 		expect(result.totals).toMatchObject({ totalUsers: 2 });
 	});
 
+	it('joins Major Pentatonic by player and keeps it available when overall scores fail', async () => {
+		mockAdminAuth.admin.listUsers.mockResolvedValue({ data: { users: [{ id: 'u1' }, { id: 'u2' }] }, error: null });
+		const score = { user_id: 'u2', level: 3, recent: 0, samples: 1 };
+		mockAdmin.rpc.mockImplementation(async (name: string) => name === 'admin_major_pentatonic'
+			? { data: [score], error: null }
+			: { data: null, error: { message: 'unavailable' } });
+		const { users } = await runLoad();
+		expect(mockAdmin.rpc).toHaveBeenCalledWith('admin_major_pentatonic', { p_users: ['u1', 'u2'] });
+		expect(users).toEqual(expect.arrayContaining([
+			expect.objectContaining({ id: 'u1', majorPentatonic: null }),
+			expect.objectContaining({ id: 'u2', majorPentatonic: score })
+		]));
+	});
+
 	it('keeps pending deletion recovery available when the score lookup fails', async () => {
 		mockAdminAuth.admin.listUsers.mockResolvedValue({ data: { users: [{ id: 'u1' }] }, error: null });
 		mockAdmin.rpc.mockResolvedValue({ data: null, error: { message: 'score lookup unavailable' } });

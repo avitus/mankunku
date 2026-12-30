@@ -1216,6 +1216,12 @@ The Show dropdown includes **Active Users (past two weeks)**, using the newest
 practice, visit, sign-in, or signup date on or after the UTC cutoff day 14 days
 ago. Local practice dates may be one day ahead of UTC. The filter combines
 with search and the joined-date filter.
+The progress strip pairs the overall ear-training score with **Major Pentatonic**,
+tonal mastery and practice days. Each score averages up to five recent takes.
+The scale readout shows the latest synced level and counts only takes on that
+scale. Keep a recorded **0%** distinct from **—** when no score is available.
+At 600px and below, arrange the four measures in two rows.
+
 Each row displays the last synced instrument selection by its shared catalog
 name, preserving unknown saved IDs and showing **Not selected** when absent. The content-inspection button shows an in-progress state while its request runs. A temporary gateway failure leaves the roster and filters available for another inspection.
 

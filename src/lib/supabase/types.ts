@@ -1285,6 +1285,10 @@ export type Database = {
         Args: { p_users: string[] }
         Returns: { user_id: string; recent: number; prior: number | null; samples: number }[]
       }
+      admin_major_pentatonic: {
+        Args: { p_users: string[] }
+        Returns: { user_id: string; level: number | null; recent: number | null; samples: number }[]
+      }
       admin_begin_user_deletion: {
         Args: { p_actor_id: string; p_user_id: string; p_confirm: string }
         Returns: string

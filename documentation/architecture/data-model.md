@@ -840,6 +840,14 @@ hard delete/reinsert. Audit rows retain IDs, action and timestamps, not email,
 content or uploaded files. They are server-only and survive target deletion.
 The admin page shows recent actions plus every pending account removal.
 
+The admin roster calls `admin_major_pentatonic` in batches of up to 500 players
+alongside `admin_ear_scores`. The service role can read the player ID, scale ID
+and level from `scale_proficiency`. The scale score averages `overall` for the
+latest five matching ear-training takes, including legacy rows with a null
+source. Filtering by scale happens before limiting the results. Level and
+score can each be absent independently. The daily tonal mastery snapshot
+can lag behind the synced level and rounds small positive values to 0% on screen.
+
 On a fresh Supabase project, Data API clients need explicit grants as well as
 row-level policies. The December 10 migration grants signed-in clients the
 operations used by sync and the community library. The admin roster can read its
