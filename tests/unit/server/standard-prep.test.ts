@@ -88,6 +88,11 @@ describe('admin jazz standard preparation', () => {
 		expect(list({ query: 'Les feuilles mortes' })[0].tune.title).toBe('Autumn Leaves');
 	});
 
+	it('finds both Blue Monk and Epistrophy under Thelonious Monk', () => {
+		const titles = list({ query: 'Thelonious Monk' }).map(r => r.tune.title);
+		expect(titles).toEqual(expect.arrayContaining(['Blue Monk', 'Epistrophy']));
+	});
+
 	it('sorts missing levels last and excludes unscored rows from blind listening', () => {
 		for (const descending of [false, true]) {
 			const rows = list({ sort: 'level', descending });
