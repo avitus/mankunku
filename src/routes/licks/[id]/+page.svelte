@@ -149,18 +149,24 @@
 
 	let isPracticeTagged = $state(false);
 	let progressionTags = $state<ChordProgressionType[]>([]);
-	let currentCategory = $state<PhraseCategory | null>(null);
-	const baseLick = $derived.by(() =>
+	const resolvedLick = $derived.by(() =>
 		getLickById(page.params.id ?? '') ?? (userLick?.id === page.params.id ? userLick : null)
 	);
 
+	// A category edit changes fit, chart and practice immediately, without
+	// resetting the selected written key or mutating a shared library object.
+	let currentCategory = $derived(resolvedLick?.category);
+	const baseLick = $derived(
+		resolvedLick && currentCategory && currentCategory !== resolvedLick.category
+			? { ...resolvedLick, category: currentCategory }
+			: resolvedLick
+	);
 	const display = $derived(baseLick ? lickPresentation(baseLick) : null);
 
 	$effect(() => {
 		if (!baseLick) {
 			isPracticeTagged = false;
 			progressionTags = [];
-			currentCategory = null;
 			return;
 		}
 		// Treat the user-tags store as authoritative when an entry exists for
@@ -172,7 +178,6 @@
 			resolvePracticeFallbackTags(baseLick.id, baseLick.tags)
 		);
 		progressionTags = getProgressionTags(baseLick.id);
-		currentCategory = baseLick.category;
 	});
 
 	const CATEGORY_ENTRIES = Object.entries(CATEGORY_LABELS).map(
@@ -180,11 +185,11 @@
 	);
 
 	// Reset the key selector to the lick's own (written) key whenever
-	// baseLick changes — so the user sees it in its original key and the selector
+	// a different lick loads — so the user sees it in its original key and the selector
 	// button matches the displayed key signature.
 	$effect(() => {
-		if (baseLick) {
-			selectedWrittenKey = concertKeyToWritten(baseLick.key, getInstrument());
+		if (resolvedLick) {
+			selectedWrittenKey = concertKeyToWritten(resolvedLick.key, getInstrument());
 		}
 	});
 
@@ -250,7 +255,20 @@
 		confirmingResetId = null;
 	});
 
-	const ALL_PROGRESSION_TYPES = Object.values(PROGRESSION_TEMPLATES);
+	const progressionOptions = $derived.by(() => {
+		const lick = baseLick;
+		if (!lick) return [];
+		return Object.values(PROGRESSION_TEMPLATES).map(({ type, shortName }) => {
+			const fit = progressionFitsLick(lick, type);
+			return {
+				type, shortName,
+				reason: fit.fits ? null : fitReasonLabel(fit.reason),
+				isTagged: progressionTags.includes(type)
+			};
+		});
+	});
+	const fitting = $derived(progressionOptions.filter(option => option.reason === null));
+	const incompatible = $derived(progressionOptions.filter(option => option.reason !== null));
 
 	function handleTogglePracticeTag() {
 		if (!baseLick) return;
@@ -269,7 +287,7 @@
 	}
 
 	function handleSetCategory(c: PhraseCategory) {
-		if (!baseLick || currentCategory === c) return;
+		if (!baseLick || baseLick.category === c) return;
 		updateLickCategory(baseLick.id, c, supabase ?? undefined);
 		currentCategory = c;
 	}
@@ -427,7 +445,7 @@
 		<StudioPage title={display.title}>
 			{#snippet actions()}
 				<div class="ld-identity">
-					<CommunityProgression phrase={{ ...baseLick, category: currentCategory ?? baseLick.category }} />
+					<CommunityProgression phrase={baseLick} />
 					<span>
 						{#if display.reference}
 							<WeimarCredit reference={display.reference} />
@@ -472,8 +490,8 @@
 							<div class="ld-detail-body">
 								<p style="color: {difficultyDisplay(lick.difficulty.level).color}">{difficultyDisplay(lick.difficulty.level).name} ({lick.difficulty.level})</p>
 								<PhraseInfo phrase={lick} instrument={getInstrument()} />
-								{#if isOwnLick && currentCategory}
-									<div class="ld-category-field"><label for="lick-category">Category</label><select id="lick-category" value={currentCategory} onchange={(event) => handleSetCategory(event.currentTarget.value as PhraseCategory)}>{#each CATEGORY_ENTRIES as { value, label }}<option {value}>{label}</option>{/each}</select></div>
+								{#if isOwnLick}
+									<div class="ld-category-field"><label for="lick-category">Category</label><select id="lick-category" value={baseLick.category} onchange={(event) => handleSetCategory(event.currentTarget.value as PhraseCategory)}>{#each CATEGORY_ENTRIES as { value, label }}<option {value}>{label}</option>{/each}</select></div>
 								{/if}
 								{#if display.reference && baseLick.source}<p>{baseLick.source}</p>{/if}
 								{#if display.tags.length}
@@ -496,18 +514,32 @@
 						<button class="ld-membership" aria-pressed={isPracticeTagged} onclick={handleTogglePracticeTag}>{isPracticeTagged ? 'Remove from practice set' : 'Add to practice set'}</button>
 						<div class="ld-tags">
 							<h3 class="studio-label">Practice over</h3>
-							{#each ALL_PROGRESSION_TYPES as prog (prog.type)}
-								{@const isTagged = progressionTags.includes(prog.type)}
-								{@const fit = progressionFitsLick(baseLick, prog.type)}
-								{@const unfitReason = fit.fits ? null : fitReasonLabel(fit.reason)}
-								<button onclick={() => handleToggleProgressionTag(prog.type)} aria-disabled={unfitReason !== null && !isTagged}
-									aria-label={prog.shortName} aria-describedby={unfitReason ? 'fit-' + prog.type : undefined}
-									aria-pressed={isTagged} style:--progression-hue={progressionColor(prog.type)}>
-									{prog.shortName}
-									{#if unfitReason}<small id="fit-{prog.type}">{unfitReason}</small>
+							{#snippet progressionButton({ type, shortName, reason, isTagged }: (typeof progressionOptions)[number])}
+								<button onclick={() => handleToggleProgressionTag(type)} aria-disabled={reason !== null && !isTagged}
+									aria-label={shortName} aria-describedby={reason ? 'fit-' + type : undefined}
+									aria-pressed={isTagged} style:--progression-hue={progressionColor(type)}>
+									{shortName}
+									{#if reason}<small id="fit-{type}">{reason}{isTagged ? ' · Remove' : ''}</small>
 									{:else}<span aria-hidden="true">{isTagged ? '✓' : '+'}</span>{/if}
 								</button>
+							{/snippet}
+							{#each fitting as option (option.type)}
+								{@render progressionButton(option)}
+							{:else}
+								<p>No progressions fit this lick.</p>
 							{/each}
+							{#if incompatible.length}
+								{#key baseLick.id}
+									<details class="ld-unfit">
+										<summary>Doesn’t fit ({incompatible.length})</summary>
+										<div class="ld-unfit-list">
+											{#each incompatible as option (option.type)}
+												{@render progressionButton(option)}
+											{/each}
+										</div>
+									</details>
+								{/key}
+							{/if}
 						</div>
 					</StudioPanel>
 					{#if isOwnLick || savedCommunity}

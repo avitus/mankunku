@@ -43,6 +43,56 @@ for(const theme of ['dark','light']) for(const width of [1440,768,390]) {
  });
 }
 
+test('a four-bar minor ii-V-I shows one fit and keeps old tags removable below it', async ({ page }, testInfo) => {
+ const minor = { ...phrase, category: 'ii-V-I-minor', mode: undefined, harmony: [] };
+ await seedOnboardedAnonymous(page);
+ await seedUserLicks(page, [minor]);
+ await page.setViewportSize({ width: 390, height: 844 });
+ await page.goto('/licks/' + minor.id);
+
+ const tags = page.locator('.ld-tags');
+ const visible = tags.getByRole('button');
+ await expect(visible).toHaveCount(1);
+ await expect(visible).toHaveAccessibleName('Long ii-V-I (Min)');
+ // Create a stale selection through the UI after any startup tag pruning.
+ await page.getByText('Phrase details', { exact: true }).click();
+ const category = page.getByLabel('Category', { exact: true });
+ await category.selectOption('major-chord');
+ await expect(tags.getByRole('button', { name: 'Major', exact: true })).toHaveAttribute('aria-pressed', 'true');
+ await category.selectOption(minor.category);
+ await expect(visible).toHaveCount(1);
+ const summary = tags.getByText('Doesn’t fit (11)', { exact: true });
+ await summary.click();
+ await expect(visible).toHaveCount(12);
+ await expect(tags.getByRole('button', { name: 'Short ii-V-I (Min)' }))
+  .toHaveAccessibleDescription('Too long for this progression');
+ const stale = tags.getByRole('button', { name: 'Major', exact: true });
+ await expect(stale).toHaveAttribute('aria-pressed', 'true');
+ await stale.click();
+ await expect(stale).toBeDisabled();
+ await expect(stale).toHaveAttribute('aria-pressed', 'false');
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await tags.screenshot({ path: testInfo.outputPath('expanded-minor.png') });
+});
+
+test('changing category updates the fits, including none and all, without resetting the key', async ({ page }) => {
+ await seedOnboardedAnonymous(page);
+ await seedUserLicks(page, [{ ...phrase, harmony: [], mode: undefined }]);
+ await page.goto('/licks/' + phrase.id);
+ const tags = page.locator('.ld-tags');
+ await expect(tags.getByRole('button')).toHaveCount(2);
+ await page.getByLabel('Play in').selectOption('F');
+ await page.getByText('Phrase details', { exact: true }).click();
+ const category = page.getByLabel('Category', { exact: true });
+ await category.selectOption('short-ii-V-I-minor');
+ await expect(tags.getByText('No progressions fit this lick.')).toBeVisible();
+ await expect(tags.getByText('Doesn’t fit (12)')).toBeVisible();
+ await category.selectOption('blues');
+ await expect(tags.getByRole('button')).toHaveCount(12);
+ await expect(tags.locator('summary')).toHaveCount(0);
+ await expect(page.getByLabel('Play in')).toHaveValue('F');
+});
+
 test('own lick category, practice membership and deletion retain persistence and cancellation',async({page})=>{
  await seedOnboardedAnonymous(page);await seedUserLicks(page,[phrase]);await page.goto('/licks/'+phrase.id);
  await page.getByRole('button',{name:'Add to practice set',exact:true}).click();
