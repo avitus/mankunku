@@ -31,8 +31,7 @@ export function rateClip(clip: DraftClip): Rated {
 	const count = phrase.notes.filter(n => n.pitch !== null).length;
 	let level = effectiveDifficultyLevel(phrase);
 	while (level < 100 && earTrainingNoteLimit(level) < count) level++;
-	if (count > earTrainingNoteLimit(level)) throw new Error('Too many notes for ' + clip.id);
-	return { ...clip, level, difficulty: phrase.difficulty };
+	return { ...clip, level, overLimit: count > earTrainingNoteLimit(level), difficulty: phrase.difficulty };
 }
 
 // Recheck each draft on the same tonic. A chromatic destination can have a
@@ -55,35 +54,33 @@ function fitScale(clip: Clip): void {
 }
 
 function progressionFor(source: Clip): Clip[] | undefined {
-	const [intro, development] = stageEnds[source.id];
-	const total = source.notes.filter(([pitch]) => pitch !== null).length;
-	if (!(intro >= 3 && intro < development && development < total)) return;
-	function prefix(stage: 'Introduction' | 'Development', count: number): Clip {
+	const stages: Clip[] = [];
+	let previous = 0;
+	for (const [count, boundary] of stageEnds[source.id]) {
 		let remaining = count;
 		const end = source.notes.findIndex(([p]) => p !== null && --remaining === 0);
+		if (count <= previous || end < 0 || !source.notes.slice(end + 1).some(([p]) => p !== null)) return;
+		previous = count;
+		const stage = stages.length ? 'Development' : 'Introduction';
 		const draft: DraftClip = {
 			...source, id: source.id + '-' + stage.toLowerCase(), label: stage,
-			notes: source.notes.slice(0, end + 1), cut: 'End cut', also: undefined, catalog: undefined,
-			boundary: `Listening draft. Stops after ${count} notes of the complete phrase.`
+			notes: source.notes.slice(0, end + 1), boundary, also: undefined, catalog: undefined
 		};
-		const clip: Clip = { ...rateClip(draft), stage, sourceId: source.id, family: 1, form: 'Fragment', fuller: [] };
+		const clip: Clip = { ...rateClip(draft), stage, sourceId: source.id, family: 1, form: 'Complete', fuller: [] };
 		fitScale(clip);
-		return clip;
+		stages.push(clip);
 	}
-	const first = prefix('Introduction', intro);
-	const middle = prefix('Development', development);
-	// If a source or rating changes, keep the source available for review and
-	// withhold its draft until the editor can pick new boundaries.
-	if (first.level > 30 || first.level >= middle.level || middle.level >= source.level) return;
-	const last: Clip = { ...source, stage: 'Complete phrase', sourceId: source.id, family: 1, fuller: [] };
-	first.fuller = [middle.id, last.id];
-	middle.fuller = [last.id];
-	return [first, middle, last];
+	stages.push({ ...source, stage: 'Complete phrase', sourceId: source.id, family: 1, form: 'Extended', fuller: [] });
+	return stages.map((clip, i) => ({ ...clip, fuller: stages.slice(i + 1).map(c => c.id) }));
+}
+
+function attacks(clip: DraftClip): number {
+	return clip.notes.filter(([p]) => p !== null).length;
 }
 
 // Only a guarded server load imports this collection. The practice catalog never reads it.
 export const standards: Standard[] = (drafts as Standard<DraftClip>[]).map(tune => {
-	const clips = describeVersions(tune.clips.map(rateClip).sort((a, b) => a.level - b.level));
+	const clips = describeVersions(tune.clips.filter(c => c.cut === 'Complete').map(rateClip).sort((a, b) => attacks(b) - attacks(a)));
 	const source = clips.find(c => c.cut === 'Complete' && stageEnds[c.id]);
 	return { ...tune, clips, progression: source && progressionFor(source) };
 });

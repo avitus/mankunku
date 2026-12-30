@@ -11,7 +11,7 @@ export interface DraftClip {
 	source: string;
 	score: string;
 	style: string;
-	meter?: '2/2' | '3/4' | '4/4' | '5/4' | '6/4';
+	meter?: '2/4' | '2/2' | '3/4' | '4/4' | '5/4' | '6/4';
 	unverifiedFeel?: boolean;
 	ratio: number;
 	styleNote: string;
@@ -22,6 +22,7 @@ export interface DraftClip {
 	firstListen?: boolean;
 	added?: boolean;
 	revised?: boolean;
+	restored?: boolean;
 	/** Which list supplied the excerpt. Absent means the original collection. */
 	collection?: 'claude' | 'both';
 	/** The matching excerpt in the other list, kept when two identical excerpts are stored once. */
@@ -47,6 +48,8 @@ export interface Standard<T = Clip> {
 	guide?: string;
 	ref?: string;
 	clips: T[];
+	/** Source references only. These cuts cannot be previewed or used as stages. */
+	pending?: Pick<DraftClip, 'id' | 'cut' | 'boundary' | 'source' | 'score'>[];
 	/** Listening drafts derived from a single complete source, separate from the catalog of excerpts. */
 	progression?: T[];
 }
@@ -56,11 +59,13 @@ export interface Clip extends DraftClip {
 	sourceId?: string;
 	difficulty: DifficultyMetadata;
 	level: number;
+	/** No level admits this many attacks. The calculated difficulty is still available. */
+	overLimit?: boolean;
 	/** A cut excerpt, a whole phrase, or a whole phrase that contains a shorter version. */
 	form: Form;
 	/** Versions of one phrase share a number from 1. Zero means no related version. */
 	family: number;
-	/** Longer versions of this phrase at the same level or above. */
+	/** Longer versions of this phrase regardless of difficulty. */
 	fuller: string[];
 }
 
@@ -125,7 +130,7 @@ export function describeVersions<T extends DraftClip & { level: number }>(clips:
 			...clip,
 			form: clip.cut !== 'Complete' ? 'Fragment' : holdsShorter ? 'Extended' : 'Complete',
 			family: members > 1 ? numbers.get(find(i))! : 0,
-			fuller: clips.filter((other, j) => links[i][j]?.kind === 'longer' && other.level >= clip.level).map(c => c.id)
+			fuller: clips.filter((_, j) => links[i][j]?.kind === 'longer').map(c => c.id)
 		};
 	});
 }
@@ -169,10 +174,9 @@ export function scaleLabel(clip: DraftClip): string {
 	return clip.outside ? 'Chromatic' : clip.type;
 }
 
-/** A continuation must reach a whole phrase at a higher level in the same rhythm. */
+/** Compare a self-contained call with a longer version in the same rhythm. */
 export function completion(tune: Standard, clip: Clip): Clip | undefined {
-	if (clip.cut === 'Complete') return;
-	return tune.clips.find(other => other.cut === 'Complete' && other.level > clip.level &&
+	return tune.clips.find(other => other.cut === 'Complete' &&
 		clip.fuller.includes(other.id) && relate(clip, other).rhythm);
 }
 
@@ -215,7 +219,9 @@ function sortValue({ tune, clip }: Entry, key: SortKey, stars: string[]): string
 		case 'length': return clip?.notes.filter(([pitch]) => pitch !== null).length;
 		case 'beats': return clip?.notes.reduce((t, [, d]) => t + d, 0);
 		case 'feel': return clip?.style ?? tune.guide;
-		case 'level': case 'cut': case 'form': return clip?.[key];
+		case 'level': return clip?.overLimit ? Infinity : clip?.level;
+		case 'cut': return clip?.cut ?? tune.pending?.[0].cut;
+		case 'form': return clip?.form;
 		case 'source': return sourceName(clip ? clip.collection : tune.collection);
 		default: return tune[key];
 	}
@@ -245,27 +251,33 @@ export interface Selection {
 }
 
 function matches({ tune, clip }: Entry, f: Selection): boolean {
-	if (!clip && (f.blind || f.scale || f.range || f.cut || f.form || f.feel)) return false;
+	if (!clip && (f.blind || f.scale || f.range || f.form || f.feel)) return false;
 	if (f.scale && (!clip || scaleLabel(clip) !== f.scale)) return false;
 	if (f.form && clip?.form !== f.form) return false;
 	if (f.feel && clip?.style !== f.feel) return false;
 	if (f.source) {
 		const from = clip ? clip.collection : tune.collection;
 		if (f.source === 'shared' ? tune.collection !== 'both'
-			: f.source === 'both' ? from !== 'both'
+			: f.source === 'both' ? clip?.collection !== 'both'
 			: f.source === 'claude' ? !from : from === 'claude') return false;
 	}
-	if (f.range && clip) {
+	if (f.range === 'over') {
+		if (!clip?.overLimit) return false;
+	} else if (f.range && clip) {
+		if (clip.overLimit) return false;
 		const [low, high] = f.range.split('-').map(Number);
 		if (clip.level < low || clip.level > high) return false;
 	}
-	if (f.cut && clip) {
-		if (f.cut === 'Flagged' ? clip.cut === 'Complete' : clip.cut !== f.cut) return false;
+	if (f.cut) {
+		const cuts = clip ? [clip] : tune.pending ?? [];
+		if (!cuts.some(c => f.cut === 'Flagged' ? c.cut !== 'Complete' : c.cut === f.cut)) return false;
 	}
 	switch (f.view) {
 		case 'all': return true;
 		case 'ranked': return !!tune.rank;
 		case 'missing': return !clip;
+		case 'pending': return !clip && !!tune.pending?.length;
+		case 'restored': return !!clip?.restored;
 		case 'audio': return !!clip;
 		case 'star': return f.stars.includes(clip?.id ?? tune.id);
 		case 'versions': return tune.clips.length > 1;
@@ -294,7 +306,7 @@ export function selectEntries(tunes: Standard[], f: Selection, choices: Record<s
 		const versions = f.view === 'progressions' ? tune.progression ?? [] : tune.clips.length ? tune.clips : [undefined];
 		const eligible = versions.filter(clip => matches({ tune, clip }, f));
 		if (eligible.length) entries.push({
-			tune, clip: eligible.find(c => c?.id === choices[tune.id]) ?? eligible[0]
+			tune, clip: eligible.find(c => c?.id === choices[tune.id]) ?? (f.view === 'progressions' ? eligible.at(-1) : eligible[0])
 		});
 	}
 	return entries.sort((a, b) => {
@@ -321,11 +333,14 @@ export function exportStandards(tunes: Standard[], stars?: string[], listening: 
 			if (stars && !stars.includes(c?.id ?? tune.id)) continue;
 			rows.push([
 				tune.title, tune.id, tune.rank, tune.year, tune.composer, tune.info, c?.id,
-				c?.label ?? 'Needs score', c?.level, c?.difficulty.level, c?.root, c && scaleLabel(c),
+				c?.label ?? (tune.pending ? 'Needs complete phrase' : 'Needs score'), c?.overLimit ? 'Over limit' : c?.level, c?.difficulty.level, c?.root, c && scaleLabel(c),
 				c?.notes.map(([, d, note]) => note + ' (' + beats(d) + ')').join('  '), c?.offset,
 				c?.notes.map(([p]) => p ?? 'R').join(' '), c?.notes.map(([, d]) => d).join(' '),
 				c?.style ?? tune.guide, c && Math.round(c.ratio * 100), c?.styleNote, c?.unverifiedFeel ? '' : c?.styleSource ?? tune.ref,
-				c?.source, c?.score, c?.cut, c?.boundary, c?.catalog,
+				c?.source ?? tune.pending?.map(p => p.source).join(' | '),
+				c?.score ?? tune.pending?.map(p => p.score).join(' | '),
+				c?.cut ?? tune.pending?.map(p => p.cut).join(' | '),
+				c?.boundary ?? tune.pending?.map(p => p.id + ' · ' + p.boundary).join(' | '), c?.catalog,
 				sourceName(c ? c.collection : tune.collection), c?.also && c.also.id + ' · ' + c.also.source + ' · ' + c.also.score,
 				c?.form, c?.family || '', c?.fuller.join(' '), c?.outside, c?.review,
 				c?.outside && c.type, c && (c.meter ?? '4/4'), c?.unverifiedFeel ? 'Yes' : '',
