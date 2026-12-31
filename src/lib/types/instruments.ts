@@ -21,6 +21,8 @@ export type InstrumentId =
 	| 'voice';
 
 export interface InstrumentConfig {
+	/** Place sung lines by register even when the notes fall below the treble staff. */
+	preferRangeCenter?: boolean;
 	name: string;
 	/** Transposing key of the instrument */
 	key: TransposingKey;

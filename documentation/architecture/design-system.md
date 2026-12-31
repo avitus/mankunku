@@ -547,6 +547,11 @@ the same pitch spelling and upper limit as the Highest dial. In Ear Training,
 focus or tap a locked key or scale to inspect the requirements. Keep the current
 selection until the player chooses an available option.
 
+In **Concert Pitch → Voice**, place a **Vocal range** selector below the C instruments.
+Show Soprano, Alto, Tenor and Bass in that order with the starting notes under each name.
+Use four columns, switching to two at 540 px and below. The caption and Highest dial
+show the adjusted range. The pitch labels on the pads stay fixed for comparison.
+
 Use **Practice tour** for Ear Training and Lick Practice. Keep Docs separate.
 In **Settings → Help & data → Guided tours**, offer **Replay** after completion
 and **Start tour** for an unseen or dismissed tour.

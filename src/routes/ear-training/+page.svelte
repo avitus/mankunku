@@ -8,7 +8,7 @@
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import { getGradeCaption } from '$lib/scoring/grades';
 	import EarTrainingConsole from '$lib/components/practice/EarTrainingConsole.svelte';
-	import { getAllLicks } from '$lib/phrases/library-loader';
+	import { lickStaffTransposition, getAllLicks } from '$lib/phrases/library-loader';
 	import { selectEarTrainingLicks, transposeEarTrainingLick } from '$lib/phrases/ear-training-pool';
 	import { INSTRUMENTS } from '$lib/types/instruments';
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
@@ -97,7 +97,7 @@
 	let lastPlayedId: string | null = null;
 	const shuffledLicks = $derived(runShuffle ? orderEarTrainingLicks(filteredLicks, runShuffle) : filteredLicks);
 	const allLicks = $derived(shuffledLicks.map(lick =>
-		transposeEarTrainingLick(lick, activeTonality.key, activeTonality.scaleType, instrument.concertRangeLow, getEffectiveHighestNote(), instrument.transpositionSemitones)
+		transposeEarTrainingLick(lick, activeTonality.key, activeTonality.scaleType, instrument.concertRangeLow, getEffectiveHighestNote(), lickStaffTransposition(instrument))
 	));
 
 	let phraseIndex = $state(0);

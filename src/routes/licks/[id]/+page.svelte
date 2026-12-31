@@ -13,7 +13,7 @@
 	import NotationDisplay from '$lib/components/notation/NotationDisplay.svelte';
 	import PhraseInfo from '$lib/components/practice/PhraseInfo.svelte';
 	import LickProgressChart from '$lib/components/licks/LickProgressChart.svelte';
-	import { getLickById, transposeLick } from '$lib/phrases/library-loader';
+	import { lickStaffTransposition, getLickById, transposeLick } from '$lib/phrases/library-loader';
 	import {
 		lickPractice,
 		startSingleLickSession,
@@ -233,7 +233,7 @@
 		const fit = {
 			rangeLow: instrument.concertRangeLow,
 			rangeHigh: getEffectiveHighestNote(),
-			transposition: instrument.transpositionSemitones
+			transposition: lickStaffTransposition(instrument)
 		};
 		return primaryProgression
 			? placeLickInProgression(baseLick, concertKey, primaryProgression, fit)

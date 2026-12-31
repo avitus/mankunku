@@ -12,6 +12,7 @@ import { BACKING_STYLE_IDS } from '$lib/audio/backing-styles';
 import { cleanTuneBackingStyles } from '$lib/tunes/backing-style';
 import { cleanTuneTempos, clampTuneTempo } from '$lib/tunes/tune-tempo';
 import { STRAIGHT_SWING, MAX_SWING } from '$lib/music/swing';
+import { cleanVocalRanges, VOCAL_RANGES, type VocalRanges } from '$lib/music/vocal-ranges';
 
 const STORAGE_KEY = 'settings';
 const VALID_BACKING_STYLES = new Set<string>(BACKING_STYLE_IDS);
@@ -29,6 +30,7 @@ function loadSettings() {
 	result.leadSheetHighlight = result.leadSheetHighlight === 'staff-wash' ? 'staff-wash' : 'chord-stroke';
 	result.soloHighlight = result.soloHighlight === 'top-strip' ? 'top-strip' : 'full-bar';
 	result.tuneTempos = cleanTuneTempos(result.tuneTempos);
+	result.vocalRanges = cleanVocalRanges(result.vocalRanges);
 	return result;
 }
 
@@ -62,6 +64,8 @@ const defaultSettings = {
 	tonalityOverride: null as Tonality | null,
 	/** User-configured highest concert pitch MIDI. null = instrument default. */
 	highestNote: null as number | null,
+	/** Presets remember their own limits independently of the ordinary instrument dial. */
+	vocalRanges: {} as VocalRanges,
 	/** Legacy field synced for older clients. Current practice uses the backing schedule. */
 	bleedFilterEnabled: false
 };
@@ -201,6 +205,7 @@ export async function loadSettingsFromCloud(supabase: SupabaseClient<Database>):
 
 		merged.tuneBackingStyles = cleanTuneBackingStyles(merged.tuneBackingStyles);
 		merged.tuneTempos = cleanTuneTempos(merged.tuneTempos);
+		merged.vocalRanges = cleanVocalRanges(merged.vocalRanges);
 
 		// Update the reactive state in place (preserves Svelte 5 $state reactivity)
 		Object.assign(settings, merged);
@@ -224,7 +229,12 @@ export function getInstrumentId(): InstrumentId {
 
 /** The selected instrument's configuration. */
 export function getInstrument(): InstrumentConfig {
-	return INSTRUMENTS[getInstrumentId()];
+	const id = getInstrumentId();
+	if (id === 'voice') {
+		const preset = VOCAL_RANGES.find(range => range.id === settings.vocalRanges.selected);
+		if (preset) return preset.instrument;
+	}
+	return INSTRUMENTS[id];
 }
 
 /**
@@ -234,7 +244,9 @@ export function getInstrument(): InstrumentConfig {
  */
 export function getEffectiveHighestNote(): number {
 	const inst = getInstrument();
-	return settings.highestNote ?? (inst.concertRangeHigh - 1);
+	const range = settings.instrumentId === 'voice' && settings.vocalRanges.selected;
+	const override = range ? settings.vocalRanges.highest?.[range] : settings.highestNote;
+	return override ?? (inst.concertRangeHigh - 1);
 }
 
 /**

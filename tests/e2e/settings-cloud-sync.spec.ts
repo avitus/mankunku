@@ -97,3 +97,48 @@ test('a stale browser changing volume cannot overwrite another device’s instru
 		await fresh.close();
 	}
 });
+
+test('Voice ranges keep their own Highest adjustments across instruments and devices', async ({ page, browser, baseURL }) => {
+	const cloud = createStubCloud();
+	cloud.seedRow('user_profiles', { id: USER.id, display_name: 'Singer' });
+	cloud.seedRow('user_settings', settingsRow({ instrument_id: 'voice', highest_note: 72 }));
+	await installStubCloud(page.context(), cloud, USER, baseURL!);
+	await page.goto('/settings');
+	const ranges = page.getByRole('radiogroup', { name: 'Vocal range' });
+	const highest = page.getByRole('slider', { name: 'Highest note' });
+	await expect(highest).toHaveAttribute('aria-valuetext', 'C5');
+	await expect(ranges.getByRole('radio', { checked: true })).toHaveCount(0);
+	await page.waitForLoadState('networkidle');
+	for (const [name, range] of [['Soprano', 'C4–C6'], ['Alto', 'G3–E5'], ['Tenor', 'C3–A4'], ['Bass', 'E2–E4']]) {
+		await ranges.getByRole('radio', { name: new RegExp(name) }).click();
+		await expect(ranges.getByRole('radio', { checked: true })).toContainText(range);
+		await expect(highest).toHaveAttribute('aria-valuetext', range.split('–')[1]);
+	}
+	await highest.press('ArrowUp');
+	await expect(highest).toHaveAttribute('aria-valuetext', 'F4');
+	await ranges.getByRole('radio', { name: /Tenor/ }).click();
+	await expect(highest).toHaveAttribute('aria-valuetext', 'A4');
+	await ranges.getByRole('radio', { name: /Bass/ }).click();
+	const concert = page.getByRole('radiogroup', { name: 'C instrument', exact: true });
+	await concert.getByRole('radio', { name: 'Piano' }).click();
+	await expect(ranges).toHaveCount(0);
+	await expect(highest).toHaveAttribute('aria-valuetext', 'C6');
+	await concert.getByRole('radio', { name: 'Voice' }).click();
+	await expect(highest).toHaveAttribute('aria-valuetext', 'F4');
+	await expect.poll(() => cloud.rows('user_settings')[0]).toMatchObject({
+		instrument_id: 'voice', vocal_ranges: { selected: 'bass', highest: { bass: 65 } }
+	});
+
+	const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+	try {
+		await installStubCloud(fresh, cloud, USER, baseURL!);
+		const next = await fresh.newPage();
+		await next.goto('/settings');
+		await expect(next.getByRole('radiogroup', { name: 'Vocal range' }).getByRole('radio', { checked: true })).toContainText('Bass');
+		await expect(next.locator('.settings-instrument-bank')).toContainText('E2–F4');
+		expect(await next.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+		await next.waitForLoadState('networkidle');
+	} finally {
+		await fresh.close();
+	}
+});

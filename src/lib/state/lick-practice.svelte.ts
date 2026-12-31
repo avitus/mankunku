@@ -158,7 +158,7 @@ import {
 	progressionFitsLick,
 	getProgressionsForLick
 } from '$lib/data/progressions';
-import { getAllLicks, getLickById, transposeLick } from '$lib/phrases/library-loader';
+import { lickStaffTransposition, getAllLicks, getLickById, transposeLick } from '$lib/phrases/library-loader';
 import { getLickTagOverrides } from '$lib/persistence/user-licks';
 import { getInstrument, getEffectiveHighestNote } from '$lib/state/settings.svelte';
 import { loadLickPracticeSessions } from '$lib/persistence/lick-practice-sessions';
@@ -1343,7 +1343,7 @@ function buildPhraseFor(item: LickPracticePlanItem, key: PitchClass): Phrase | n
 		// This is a complete ii–V–I figure, not a chord-quality lick that
 		// should be moved to just one compatible chord of the template.
 		return {
-			...transposeLick(baseLick, key, instrument.concertRangeLow, getEffectiveHighestNote(), instrument.transpositionSemitones),
+			...transposeLick(baseLick, key, instrument.concertRangeLow, getEffectiveHighestNote(), lickStaffTransposition(instrument)),
 			key,
 			mode: progressionMode(progressionType),
 			// transposeLick preserves literal chord symbols. Rebuild those
@@ -1363,7 +1363,7 @@ function buildPhraseFor(item: LickPracticePlanItem, key: PitchClass): Phrase | n
 		enableSubstitutions: lickPractice.config.enableSubstitutions ?? false,
 		rangeLow: instrument.concertRangeLow,
 		rangeHigh: getEffectiveHighestNote(),
-		transposition: instrument.transpositionSemitones
+		transposition: lickStaffTransposition(instrument)
 	});
 }
 

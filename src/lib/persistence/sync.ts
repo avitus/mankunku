@@ -1,3 +1,4 @@
+import type { VocalRanges } from '$lib/music/vocal-ranges';
 import type { AudioCheck } from '$lib/scoring/frame-coverage';
 import { readPracticeTime } from './practice-time';
 /**
@@ -64,6 +65,7 @@ export type CloudLoad<T> = { status: 'ok'; data: T } | { status: 'empty' } | { s
 
 /** Minimal typed interface for settings passed to syncSettingsToCloud. */
 interface SyncableSettings {
+	vocalRanges?: VocalRanges;
 	tuneBackingStyles?: Record<string, string>;
 	tuneTempos?: Record<string, number>;
 	instrumentId: string;
@@ -85,6 +87,7 @@ interface SyncableSettings {
 
 /** Exhaustive field mapping; a partial settings save must omit every untouched column. */
 const SETTINGS_COLUMNS = {
+	vocalRanges: 'vocal_ranges',
 	instrumentId: 'instrument_id',
 	defaultTempo: 'default_tempo',
 	masterVolume: 'master_volume',
@@ -720,6 +723,7 @@ export async function syncSettingsToCloud(
 			onboarding_complete: settings.onboardingComplete,
 			tonality_override: (settings.tonalityOverride ?? null) as Json,
 			highest_note: settings.highestNote ?? null,
+			vocal_ranges: settings.vocalRanges ?? {},
 			backing_style: settings.backingStyle,
 			tune_backing_styles: settings.tuneBackingStyles ?? {},
 			tune_tempos: settings.tuneTempos ?? {},
@@ -787,6 +791,7 @@ export async function loadSettingsFromCloud(
 				onboardingComplete: data.onboarding_complete,
 				tonalityOverride: isValidTonality(data.tonality_override) ? data.tonality_override : null,
 				highestNote: data.highest_note ?? null,
+				vocalRanges: data.vocal_ranges ?? {},
 				backingStyle: data.backing_style ?? 'swing',
 				tuneBackingStyles: data.tune_backing_styles ?? {},
 				tuneTempos: data.tune_tempos ?? {},

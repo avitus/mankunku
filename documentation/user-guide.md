@@ -346,6 +346,12 @@ Tricks and Side B sessions count toward your streak and the calendar, but the Pr
 
 Open **Settings** to see **The control room**. Changing **Highest** updates the written range beside your instrument.
 
+If you sing, choose **Concert Pitch → Voice** and pick the range that feels most comfortable.
+The starting ranges are **Soprano** (C4–C6), **Alto** (G3–E5), **Tenor** (C3–A4) and **Bass** (E2–E4).
+Adjust **Highest** by semitone to suit your voice. Each range remembers its own adjustment.
+Ear Training places calls near the middle of your chosen range and scores the octave you hear.
+If you already use Voice, your current range stays in place until you choose a preset.
+
 | Setting | What it does |
 |---|---|
 | **Instrument** | Soprano sax, tenor sax, alto sax, trumpet, or Concert Pitch — choosing Concert Pitch asks which C instrument you play (piano, guitar, bass, trombone, flute, vibes, violin, voice, or other). Affects transposition (sheet music in your key), playback timbre, the range phrases are pitched in, and the tuning advice. |

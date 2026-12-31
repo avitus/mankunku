@@ -39,7 +39,7 @@
 	import { settings, getInstrument, getInstrumentId, getEffectiveHighestNote, saveSettings } from '$lib/state/settings.svelte';
 	import { concertKeyToWritten } from '$lib/music/transposition';
 	import { CATEGORY_LABELS, PITCH_CLASSES, type HarmonicSegment, type PitchClass, type Phrase } from '$lib/types/music';
-	import { getBaseLickFromId, transposeLick, transposeLickForTonality } from '$lib/phrases/library-loader';
+	import { lickStaffTransposition, getBaseLickFromId, transposeLick, transposeLickForTonality } from '$lib/phrases/library-loader';
 	import { setMasterVolume, getAudioContext, isAudioInitialized } from '$lib/audio/audio-context';
 	import type { SessionResult } from '$lib/types/progress';
 	import type { Grade } from '$lib/types/scoring';
@@ -207,8 +207,8 @@
 		const rangeHigh = getEffectiveHighestNote();
 		const scaleId = s.scaleType && SCALE_TYPE_TO_SCALE_ID[s.scaleType];
 		return scaleId
-			? transposeLickForTonality(base, sessionKey, scaleId, inst.concertRangeLow, rangeHigh, inst.transpositionSemitones)
-			: transposeLick(base, sessionKey, inst.concertRangeLow, rangeHigh, inst.transpositionSemitones);
+			? transposeLickForTonality(base, sessionKey, scaleId, inst.concertRangeLow, rangeHigh, lickStaffTransposition(inst))
+			: transposeLick(base, sessionKey, inst.concertRangeLow, rangeHigh, lickStaffTransposition(inst));
 	}
 
 	function sessionReferencePhrase(s: SessionResult, forPlayback = false): Phrase | null {

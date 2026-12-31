@@ -243,6 +243,12 @@ export function transposeLick(
 	};
 }
 
+/** A chosen vocal range takes priority over keeping the line on the treble staff.
+ * Omit the staff reference so bestOctaveShift ranks by the singer's midpoint. */
+export function lickStaffTransposition(instrument: InstrumentConfig): number | undefined {
+	return instrument.preferRangeCenter ? undefined : instrument.transpositionSemitones;
+}
+
 /**
  * Fit a lick onto a player's instrument without changing its key.
  *
@@ -260,7 +266,7 @@ export function transposeLick(
  */
 export function fitLickToRange(lick: Phrase, instrument: InstrumentConfig, rangeHigh: number): Phrase {
 	const fitted = transposeLick(
-		lick, lick.key, instrument.concertRangeLow, rangeHigh, instrument.transpositionSemitones
+		lick, lick.key, instrument.concertRangeLow, rangeHigh, lickStaffTransposition(instrument)
 	);
 	return fitted === lick ? lick : { ...fitted, id: lick.id };
 }
