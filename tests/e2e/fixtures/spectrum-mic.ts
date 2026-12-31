@@ -62,6 +62,7 @@ export async function checkSpectrumMic(page: Page) {
 		};
 	});
 	await page.goto('/spectrum');
+	await page.getByRole('button', { name: 'Any note' }).click();
 	/** Only the current check or recording may own an open stream. */
 	const live = () => page.evaluate(() => Reflect.get(window, 'inputProbe').tracks.filter((t: MediaStreamTrack) => t.readyState === 'live').length);
 	const device = page.getByRole('combobox', { name: 'Mic input' });

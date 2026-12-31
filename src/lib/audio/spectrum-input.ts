@@ -1,6 +1,8 @@
 import { openSpectrumMic, spectrumSource, type SpectrumInput } from './spectrum-mic';
 import { createMonoCapture, prepareScoringCapture } from './scoring-capture';
 import { SpectrumReader, type SpectrumHorn, type SpectrumTake } from './spectrum';
+import { concertTarget, READY_MS, writtenNote } from './spectrum-guide';
+import { midiToNoteName } from '$lib/music/intervals';
 import { encodeWavMono16 } from './wav';
 
 /** Retain the last useful diagnosis through silence at the end of a take. */
@@ -8,13 +10,20 @@ function failure(reader: SpectrumReader): string {
 	return 'No steady note found. ' + (reader.reason || 'Hold one note for two seconds and check your input level.');
 }
 
-/** Capture only until a sustained note is found. No monitor, backing mix or storage. */
+/** Keep the selected device open while the player moves through the written notes. */
+export interface SpectrumSequence {
+	notes: number[];
+	completed: (midi: number, take: SpectrumTake) => void;
+}
+
+/** One silent capture, with a fresh pitch gate and preparation time for each target. */
 export async function recordSpectrum(
 	input: SpectrumInput,
 	horn: SpectrumHorn,
 	signal: AbortSignal,
 	opened: (settings: MediaTrackSettings) => void,
-	update: (reader: SpectrumReader) => void
+	update: (reader: SpectrumReader, elapsedMs: number) => void,
+	sequence: SpectrumSequence
 ): Promise<SpectrumTake> {
 	const mic = await openSpectrumMic(input.deviceId, signal);
 	try {
@@ -27,15 +36,38 @@ export async function recordSpectrum(
 		signal.throwIfAborted();
 		const splitter = context.createChannelSplitter(input.channel);
 		source.connect(splitter);
-		const reader = new SpectrumReader(context.sampleRate, horn);
-		update(reader);
+		let index = 0;
+		/** Start measuring time only after permission, device setup and worklet loading. */
+		function nextReader(): SpectrumReader {
+			const reader = new SpectrumReader(context.sampleRate, horn, concertTarget(sequence.notes[index], horn));
+			update(reader, 0);
+			return reader;
+		}
+		let reader = nextReader();
 		return await new Promise<SpectrumTake>((resolve, reject) => {
-			const capture = createMonoCapture(context, splitter, (chunk) => {
+			let elapsed = 0;
+			let timeout: ReturnType<typeof setTimeout>;
+			/** Keep the previous 15 seconds of listening time after the initial grace period. */
+			function arm(): void {
+				clearTimeout(timeout);
+				timeout = setTimeout(() => finish(null, failure(reader)), 15000 + READY_MS);
+			}
+			const capture = createMonoCapture(context, splitter, chunk => {
+				elapsed += 1000 * chunk.length / reader.rate;
 				const take = reader.push(chunk);
-				if (take) finish(take);
-				else update(reader);
+				if (!take) {
+					if (reader.offTarget) reader.reason = 'Play written ' + midiToNoteName(sequence.notes[index]) + '.';
+					update(reader, elapsed);
+					return;
+				}
+				const saved = { ...take, inputKey, label };
+				sequence.completed(sequence.notes[index], saved);
+				if (++index === sequence.notes.length) return finish(saved);
+				elapsed = 0;
+				reader = nextReader();
+				arm();
 			}, input.channel - 1);
-			const timeout = setTimeout(() => finish(null, failure(reader)), 15000);
+			arm();
 			/** Discard the partial note on cancellation or device loss. */
 			const cancel = () => finish(null, signal.aborted
 				? 'Recording stopped.' : 'Microphone disconnected. Check the input and try again.');
@@ -45,7 +77,7 @@ export async function recordSpectrum(
 				capture?.dispose();
 				signal.removeEventListener('abort', cancel);
 				track.removeEventListener('ended', cancel);
-				if (take) resolve({ ...take, inputKey, label });
+				if (take) resolve(take);
 				else reject(new Error(error));
 			}
 			signal.addEventListener('abort', cancel);
@@ -61,7 +93,7 @@ export async function recordSpectrum(
 }
 
 /** Read one short browser-decodable clip locally, with no output device or mic permission. */
-export async function importSpectrum(file: File, horn: SpectrumHorn, signal: AbortSignal): Promise<SpectrumTake> {
+export async function importSpectrum(file: File, horn: SpectrumHorn, signal: AbortSignal, midi = 0): Promise<SpectrumTake> {
 	const limit = 'Choose a short audio clip up to 30 seconds and 10 MB.';
 	if (file.size > 10_000_000) throw new Error(limit);
 	const context = new OfflineAudioContext(1, 1, 48000);
@@ -74,7 +106,12 @@ export async function importSpectrum(file: File, horn: SpectrumHorn, signal: Abo
 	const samples = buffer.getChannelData(0);
 	for (let i = 0; i < samples.length; i += 2048) {
 		const take = reader.push(samples.subarray(i, i + 2048));
-		if (take) return take;
+		if (take) {
+			if (midi && writtenNote(take.hz, horn) !== midiToNoteName(midi)) {
+				throw new Error('Heard ' + writtenNote(take.hz, horn) + '. Choose a clip of written ' + midiToNoteName(midi) + '.');
+			}
+			return take;
+		}
 	}
 	throw new Error(failure(reader));
 }

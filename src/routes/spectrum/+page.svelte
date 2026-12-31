@@ -2,9 +2,13 @@
 	import { onDestroy, onMount } from 'svelte';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
-	import { frequencyToMidi, midiToNoteName } from '$lib/music/intervals';
-	import { INSTRUMENTS } from '$lib/types/instruments';
-	import { concertToWritten } from '$lib/music/transposition';
+	import { midiToNoteName } from '$lib/music/intervals';
+	import { page } from '$app/state';
+	import { GUIDE, FREE, SLOTS as ids, READY_MS, emptyComparison, capturePlan, guideSummary, writtenNote } from '$lib/audio/spectrum-guide';
+	import { getActiveUid, mayAccessTakes } from '$lib/persistence/namespace';
+	import { load } from '$lib/persistence/storage';
+	import { scopeLifetime } from '$lib/persistence/user-scope';
+	import { nameKey, resultKey, saveName, saveResult, restoreResult, openSpectrumAudio, readClips, writeClip } from '$lib/persistence/spectrum';
 	import { comparisonWarning, type SpectrumHorn, type SpectrumTake } from '$lib/audio/spectrum';
 	import { audition, importSpectrum, recordSpectrum } from '$lib/audio/spectrum-input';
 	import { playRecordedTake } from '$lib/audio/media-playback';
@@ -15,19 +19,87 @@
 	import WarmthGauge from './WarmthGauge.svelte';
 	import SpectrumPlot from './SpectrumPlot.svelte';
 
-	const ids = ['A', 'B', 'C'];
 	const fileInputs: HTMLInputElement[] = [];
 	const hornKey = 'mankunku.spectrum.horn.v1';
 	let horn = $state<SpectrumHorn>('soprano-sax');
-	const sets = $state({
-		'soprano-sax': { names: ['', '', ''], takes: [null, null, null] as (SpectrumTake | null)[] },
-		'tenor-sax': { names: ['', '', ''], takes: [null, null, null] as (SpectrumTake | null)[] }
-	});
+	const sets = $state({ 'soprano-sax': emptyComparison(), 'tenor-sax': emptyComparison() });
+	let note = $state<number>(GUIDE[0]);
 	const names = $derived(sets[horn].names);
-	const takes = $derived(sets[horn].takes);
+	const notes = $derived(sets[horn].notes);
+	const takes = $derived(notes[note]);
+	const summary = $derived(guideSummary(notes));
+	const guided = $derived(note !== FREE);
+	const target = $derived(guided ? midiToNoteName(note) : '');
+	const hasResults = $derived((guided ? GUIDE : [FREE]).some(midi => notes[midi].some(Boolean)));
+	const scope = scopeLifetime();
+	const canReplay = $derived(typeof window !== 'undefined' && mayAccessTakes(page.data.degraded, page.data.user?.id ?? null));
+	let owner = '';
+	let audioDb: Promise<IDBDatabase> | undefined;
+	let storageError = $state('');
+	let replayError = $state(false);
+	let pending = $state(0);
+
+	/** Discard in-memory data if sign-out or account deletion precedes a cancelled navigation. */
+	function retire(): void {
+		stop();
+		selector.stop();
+		sets['soprano-sax'] = emptyComparison();
+		sets['tenor-sax'] = emptyComparison();
+		storageError = 'Account changed. Reload before saving new results.';
+	}
+
 	onMount(() => {
+		if (scope.aborted) return retire();
+		scope.addEventListener('abort', retire, { once: true });
+		owner = getActiveUid();
 		try { if (localStorage.getItem(hornKey) === 'tenor-sax') horn = 'tenor-sax'; } catch { /* Storage is optional. */ }
+		for (const instrument of ['soprano-sax', 'tenor-sax'] as const) {
+			ids.forEach((_, i) => {
+				const name = load<string>(nameKey(instrument, i));
+				if (typeof name === 'string') sets[instrument].names[i] = name.slice(0, 40);
+				for (const midi of [...GUIDE, FREE]) {
+					sets[instrument].notes[midi][i] = restoreResult(resultKey(instrument, i, midi));
+				}
+			});
+		}
+		if (!canReplay) return () => scope.removeEventListener('abort', retire);
+		let closed = false;
+		audioDb = openSpectrumAudio(owner);
+		void audioDb.then(async db => {
+			if (closed) return db.close();
+			const clips = await readClips(db);
+			if (closed || !canReplay || scope.aborted || owner !== getActiveUid()) return;
+			for (const instrument of ['soprano-sax', 'tenor-sax'] as const) {
+				for (const midi of [...GUIDE, FREE]) {
+					const group = sets[instrument].notes[midi];
+					group.forEach((take, i) => {
+						if (!take || take.samples.length) return;
+						const key = resultKey(instrument, i, midi);
+						const restored = restoreResult(key, clips.get(key));
+						if (restored?.samples.length) group[i] = restored;
+					});
+				}
+			}
+		}).catch(() => { replayError = true; });
+		return () => {
+			scope.removeEventListener('abort', retire);
+			closed = true;
+			void audioDb?.then(db => db.close()).catch(() => {});
+		};
 	});
+
+	/** Save names independently, including edits made after playing. */
+	function rename(i: number, name: string): void {
+		names[i] = name;
+		if (scope.aborted || owner !== getActiveUid() || !saveName(nameKey(horn, i), name)) storageError = 'Name could not be saved. Export your results before leaving.';
+	}
+
+	/** Browse a completed note or start a set from a particular register. */
+	function selectNote(midi: number): void {
+		if (active !== -1) return;
+		stop();
+		note = midi;
+	}
 
 	/** Each horn has its own takes and labels. Practice settings stay independent. */
 	function switchHorn(next: SpectrumHorn): void {
@@ -51,6 +123,7 @@
 	let controller: AbortController | undefined;
 	let input = $state<SpectrumInput>({ deviceId: '', channel: 1 });
 	let selector: MicSelector;
+	let guide = $state<HTMLDivElement>();
 
 	const slots = $derived(ids.map((id, i) => ({ id, take: takes[i] })));
 	const results = $derived(takes.flatMap((take, i) => take ? [{ take, i }] : []));
@@ -67,16 +140,19 @@
 
 	/** Show the selected horn’s written octave. */
 	function written(hz: number): string {
-		return midiToNoteName(concertToWritten(Math.round(frequencyToMidi(hz)), INSTRUMENTS[horn])).replace('b', '♭').replace('#', '♯');
+		return writtenNote(hz, horn);
 	}
 
-	/** Keep the measurements portable without storing any recordings. */
+	/** Export one row per measured note without embedding replay audio. */
 	function measurements(): string {
 		const rows = ['Slot,Mouthpiece,Written note,Pitch (Hz),Input (dBFS),Centroid (Hz),Energy above 2.5 kHz (%),First three harmonics (%),Warmth (0-100)'];
-		for (const { i, take } of ordered) {
-			const name = names[i].trim().replace(/^[=+@-]/, "'$&").replaceAll('"', '""');
-			rows.push([ids[i], '"' + name + '"', written(take.hz), take.hz.toFixed(1), take.levelDb.toFixed(1),
-				Math.round(take.centroid), take.highPercent.toFixed(2), take.lowPercent.toFixed(2), Math.round(take.warmth)].join(','));
+		for (const midi of guided ? GUIDE : [FREE]) {
+			const entries = guided ? notes[midi].flatMap((take, i) => take ? [{ take, i }] : []) : ordered;
+			for (const { i, take } of entries) {
+				const name = names[i].trim().replace(/^[=+@-]/, "'$&").replaceAll('"', '""');
+				rows.push([ids[i], '"' + name + '"', written(take.hz), take.hz.toFixed(1), take.levelDb.toFixed(1),
+					Math.round(take.centroid), take.highPercent.toFixed(2), take.lowPercent.toFixed(2), Math.round(take.warmth)].join(','));
+			}
 		}
 		return 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.join('\r\n'));
 	}
@@ -119,12 +195,15 @@
 		listening = true;
 		message = 'Opening microphone…';
 		try {
+			let started: number | undefined;
 			await monitorSpectrum(input, horn, signal, settings => selector.opened(settings), (reader, tone, now) => {
 				lamps = litSegments(20 * Math.log10(reader.peak));
 				live = { db: reader.db, binHz: reader.binHz };
 				reading = tracker.update(tone, now);
 				reference = tracker.reference;
-				message = reading ? tracker.compare(reading) : reader.feedback || 'Keep holding…';
+				started ??= now;
+				message = reader.quiet && now - started < READY_MS ? 'Play when ready'
+					: reading ? tracker.compare(reading) : reader.feedback || 'Keep holding…';
 			});
 		} catch (reason) {
 			if (signal.aborted) return;
@@ -134,11 +213,32 @@
 	}
 
 	/** Commit only a completed take or an explicit clear. */
-	function replace(i: number, next: SpectrumTake | null): void {
-		sets[horn].takes[i] = next;
+	function replace(i: number, midi: number, next: SpectrumTake | null): void {
+		notes[midi][i] = next;
+		const key = resultKey(horn, i, midi);
+		try {
+			if (scope.aborted || owner !== getActiveUid()) throw new Error('Account changed');
+			const clip = saveResult(key, next);
+			if (canReplay && audioDb) {
+				pending++;
+				void audioDb.then(db => writeClip(db, owner, key, clip))
+					.catch(() => { replayError = true; })
+					.finally(() => { pending--; });
+			}
+		} catch {
+			storageError = 'Changes could not be saved. Export your results before leaving.';
+		}
 	}
 
-	/** Retain the previous take until its replacement passes analysis. */
+	/** Continue a partial set without replacing the note currently on display. */
+	function resume(i: number): void {
+		const missing = GUIDE.find(midi => !notes[midi][i]);
+		if (!missing) return;
+		note = missing;
+		void capture(i);
+	}
+
+	/** A new slot advances hands-free. Import and retake affect only the selected note. */
 	async function capture(i: number, file?: File): Promise<void> {
 		selector.stop();
 		stop();
@@ -146,17 +246,45 @@
 		active = i;
 		message = file ? 'Reading clip…' : 'Opening microphone…';
 		try {
-			const take = file ? await importSpectrum(file, horn, signal) : await recordSpectrum(input, horn, signal, settings => selector.opened(settings), reader => {
-				lamps = litSegments(20 * Math.log10(reader.peak));
-				progress = reader.progress;
-				live = { db: reader.db, binHz: reader.binHz };
-				message = reader.feedback || (reader.hz
-					? written(reader.hz) + ' · Keep holding…' : 'Play one steady note now');
-			});
+			if (file) {
+				const take = await importSpectrum(file, horn, signal, note);
+				if (!signal.aborted) replace(i, note, take);
+			} else {
+				if (guided && guide && guide.getBoundingClientRect().top < 0) guide.scrollIntoView({ block: 'start' });
+				const plan = capturePlan(notes, i, note);
+				let step = 0;
+				await recordSpectrum(input, horn, signal, settings => selector.opened(settings), (reader, elapsed) => {
+					lamps = litSegments(20 * Math.log10(reader.peak));
+					progress = reader.progress;
+					live = { db: reader.db, binHz: reader.binHz };
+					const cue = guided ? 'Play ' + target : 'Play one steady note';
+					const previous = step > 0 && reader.hz && written(reader.hz) === midiToNoteName(plan[step - 1]);
+					message = reader.overload ? reader.feedback
+						: previous && elapsed < 1200 ? cue + ' when ready'
+						: reader.offTarget ? 'Heard ' + written(reader.hz) + ' · ' + cue
+						: reader.hz ? written(reader.hz) + ' · Keep holding…'
+						: elapsed < READY_MS && (reader.quiet || !reader.feedback) ? cue + ' when ready'
+						: reader.feedback || cue;
+				}, {
+					notes: plan,
+					/** Commit each pitch before advancing so Cancel loses only the current note. */
+					completed(midi, take) {
+						if (signal.aborted) return;
+						replace(i, midi, take);
+						if (++step < plan.length) note = plan[step];
+					}
+				});
+				if (signal.aborted) return;
+				if (plan.length > 1) {
+					stop();
+					note = GUIDE[0];
+					message = ids[i] + ' · All five notes captured';
+					return;
+				}
+			}
 			if (signal.aborted) return;
-			replace(i, take);
 			stop();
-			message = ids[i] + ' captured · ' + written(take.hz);
+			message = ids[i] + ' captured · ' + written(notes[note][i]!.hz);
 		} catch (reason) {
 			if (signal.aborted) return;
 			stop();
@@ -186,8 +314,9 @@
 <SeoHead title="Mouthpiece spectrum — Mankunku" description="Compare the warmth of three soprano or tenor sax mouthpieces and practise long tones with live spectrum feedback." />
 
 <div class="spectrum">
-	<StudioPage title="Mouthpiece spectrum" eyebrow="B♭ saxophone"
+	<StudioPage title="Mouthpiece spectrum"
 		context={practice ? 'Hold one note at a steady volume. Watch how the warmth changes as you adjust your tone.'
+			: guided ? 'Name a mouthpiece, press Record once and follow the five written notes. Hold each for two seconds.'
 			: 'Hold the same note for two seconds on each mouthpiece. Keep the reed, volume and mic distance the same.'}>
 		{#snippet actions()}
 			<div class="horn" role="group" aria-label="Saxophone">
@@ -220,15 +349,47 @@
 				</section>
 				<SpectrumPlot practice traces={live?.db.length ? [{ id: 'A', ...live }] : []} />
 			{:else}
+				<div class="guide" bind:this={guide}>
+					<div class="cue" aria-live="polite">
+						{#if guided}
+							<span class="studio-label">{active >= 0 ? (names[active] || 'Mouthpiece ' + ids[active]) : 'Written note'}</span>
+							<strong>{active >= 0 ? 'Play ' : ''}{target}</strong>
+						{:else}
+							<strong>Any note</strong>
+						{/if}
+					</div>
+					<div class="steps" role="group" aria-label="Written notes">
+						{#each GUIDE as midi (midi)}
+							<button aria-pressed={note === midi} disabled={active !== -1} onclick={() => selectNote(midi)}
+								aria-label={midiToNoteName(midi)}>
+								{midiToNoteName(midi)}
+								<span class="marks" aria-hidden="true">
+									{#each ids as id, i (id)}
+										<span style:background={notes[midi][i] ? 'var(--ink-' + id + ')' : 'var(--studio-border)'}></span>
+									{/each}
+								</span>
+							</button>
+						{/each}
+						<button class="free" aria-pressed={!guided} disabled={active !== -1} onclick={() => selectNote(FREE)}>Any note</button>
+					</div>
+					{#if hasResults && active === -1}
+						<a download={guided ? 'mouthpieces-' + horn + '.csv' : 'mouthpieces-' + written(ordered[0].take.hz) + '.csv'} href={measurements()}>Save CSV ↓</a>
+					{/if}
+				</div>
 				<section class="sources" aria-label="Mouthpieces">
 					{#each slots as { id, take }, i (id)}
 						<div class="slot" style:--ink="var(--ink-{id})">
 							<div class="name">
 								<span class="letter">{id}</span>
-								<input aria-label="Mouthpiece {id} name" maxlength="40" placeholder="Mouthpiece {id}" bind:value={names[i]} />
+								<input aria-label="Mouthpiece {id} name" maxlength="40" placeholder="Mouthpiece {id}" value={names[i]} oninput={event => rename(i, event.currentTarget.value)} />
+								{#if guided && take && summary.counts[i] < GUIDE.length && active === -1}
+									<button class="resume" aria-label="Resume {id}" onclick={() => resume(i)}>Resume {summary.counts[i]}/5</button>
+								{:else if guided}
+									<span class="count">{summary.counts[i]}/5</span>
+								{/if}
 								{#if take}
 									<button class="clear" aria-label="Clear {id}" title="Clear take" disabled={active !== -1}
-										onclick={() => { stop(); replace(i, null); }}>×</button>
+										onclick={() => { stop(); replace(i, note, null); }}>×</button>
 								{/if}
 							</div>
 							{#if active === i}
@@ -260,7 +421,7 @@
 											<path d="M10 13V2m-5 5 5-5 5 5M3 12v5h14v-5" />
 										</svg>Import
 									</button>
-									{#if take}
+									{#if take?.samples.length}
 										<button class="play" aria-label="{playing === i ? 'Stop' : 'Play'} {id}" disabled={active !== -1} onclick={() => replay(i, take)}>
 											<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
 												<path d={playing === i ? 'M1 1h10v10H1Z' : 'M2 0L12 6L2 12Z'} />
@@ -279,6 +440,15 @@
 				<div class="analysis">
 					<SpectrumPlot {traces} />
 					<section class="comparison" aria-label="Brightness comparison">
+						{#if guided && (summary.averages.length || summary.warning)}
+							<div class="overall">
+								<strong>Five-note average</strong>
+								{#each summary.averages as row (row.i)}
+									<span style:--ink="var(--ink-{ids[row.i]})"><b>{ids[row.i]}</b>{names[row.i]} {row.warmth}</span>
+								{/each}
+								{#if summary.warning}<p class="warning">{summary.warning}</p>{/if}
+							</div>
+						{/if}
 						<h2>Warmer <span aria-hidden="true"></span> Brighter</h2>
 						{#if warning}
 							<p class="warning" role="status">{warning}</p>
@@ -287,7 +457,6 @@
 						{:else}
 							<div class="summary">
 								<p role="status"><strong>{order}</strong> by warmth score</p>
-								<a download="mouthpieces-{written(ordered[0].take.hz)}.csv" href={measurements()}>Save CSV ↓</a>
 							</div>
 						{/if}
 						{#if results.length}
@@ -308,6 +477,7 @@
 				</div>
 			{/if}
 			{#if error}<p role="alert">{error}</p>{/if}
+			{#if storageError}<p role="alert">{storageError}</p>{/if}
 			{#if active < 0 && !practice}<span class="sr-only" role="status">{message}</span>{/if}
 		</div>
 		<footer>
@@ -317,12 +487,20 @@
 				{#if practice}
 					<p>Hold a note until the reference appears. The dot moves left as the score rises toward 100 (warmer) and right as it falls toward 0 (brighter). The line marks your reference. The graph and score both average the last half second. Use Set reference to start from your current tone. A new note sets a new reference. Live tone uses your chosen input without saving audio.</p>
 				{:else}
-					<p>Try written G4 on your {horn === 'tenor-sax' ? 'tenor' : 'soprano'}. Record waits for a steady pitch and stops automatically. Import reads the first steady note in the left channel of a short clip (30 seconds or less). Use the same mic and recording settings each time.</p>
+					<p>Each note button shows one mark per mouthpiece. Record fills missing notes automatically. Select a note to retake or clear just that pitch. Any note keeps a separate comparison. The overall score weights each of the five notes equally. Import reads the first steady note in the left channel of a short clip (30 seconds or less). Use the same mic and recording settings each time.</p>
 					<p>Each line peaks at 0 dB. Tap its letter above the graph to highlight it. The centroid is the average frequency weighted by amplitude from {horn === 'tenor-sax' ? 60 : 100} Hz to 10 kHz. More energy in upper harmonics often sounds brighter. The percentage shows how much energy falls above 2.5 kHz.</p>
 					<p>Listen to the level-matched clips as well. Warmth is subjective, and small differences can come from how you play. Repeat on low and high notes before deciding.</p>
 				{/if}
 			</details>
-			<p class="studio-caption">Audio stays on this page and clears when you leave.</p>
+			<p class="studio-caption">
+				{#if practice}Live tone saves no audio.
+				{:else if pending}Saving locally…
+				{:else if !storageError}Names and results saved in this browser.
+					{#if replayError || !canReplay}Replay available only until you leave.
+					{:else if page.data.user}Clips saved locally for this account.
+					{:else}Guest replay stays in this tab.{/if}
+				{/if}
+			</p>
 		</footer>
 	</StudioPage>
 </div>
@@ -364,6 +542,19 @@
 	.devices { flex: 1 1 470px; min-width: 0; }
 	.input-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 32px; grid-column: 1/-1; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 	.reading { overflow-wrap: anywhere; }
+	.guide { scroll-margin-top: 64px; grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+	.cue { display: flex; flex: 0 1 29%; align-items: center; gap: 14px; justify-content: space-between; min-width: 240px; }
+	.cue span { overflow-wrap: anywhere; }
+	.cue strong { font: 500 clamp(30px, 3vw, 44px)/1 var(--font-display); white-space: nowrap; }
+	.steps { display: flex; gap: 6px; flex: 1 1 385px; }
+	.steps button { flex: 1; flex-direction: column; font-size: 19px; min-height: 52px; padding: 6px; }
+	.steps button[aria-pressed=true] { color: var(--ink-A); background: color-mix(in srgb, var(--ink-A) 10%, var(--studio-well)); border-color: var(--ink-A); opacity: 1; }
+	.steps .free { font-size: 13px; min-width: 80px; }
+	.marks { display: flex; gap: 4px; }
+	.marks span { height: 5px; width: 5px; border-radius: 50%; }
+	.name .resume { color: var(--ink); padding: 3px 6px; font-size: 13px; white-space: nowrap; }
+	.count { color: var(--studio-muted); font-size: 13px; white-space: nowrap; }
+	.overall { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 15px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; margin-bottom: 12px; overflow-wrap: anywhere; }
 	.sources { display: flex; flex-direction: column; }
 	.slot {
 		display: flex;
@@ -432,7 +623,7 @@
 	.comparison p { margin-top: 8px; color: var(--studio-muted); font-size: 13px; }
 	.summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
 	.summary strong { color: var(--studio-text); margin-right: 3px; }
-	.summary a { color: var(--studio-accent-text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+	.guide a { color: var(--studio-accent-text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 	.comparison p.warning, [role=alert] { color: var(--color-meter-limit-text); }
 	[role=alert] { grid-column: 1/-1; }
 	.result {
@@ -461,6 +652,12 @@
 		.controls { justify-content: end; }
 	}
 	@media (max-width: 630px) {
+		.cue { flex: 1 1 auto; min-width: 0; }
+		.guide { gap: 10px; }
+		.steps { order: 1; flex: 1 0 100%; gap: 3px; }
+		.steps button { font-size: 16px; padding: 3px; min-width: 0; }
+		.steps .free { min-width: 42px; font-size: 12px; }
+		.marks { gap: 2px; }
 		.slot { display: flex; align-items: stretch; gap: 8px; }
 		.controls { justify-content: start; }
 		.controls button { flex: 1; padding-inline: 5px; }

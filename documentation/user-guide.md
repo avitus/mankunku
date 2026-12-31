@@ -389,13 +389,17 @@ The band now uses one reference level everywhere. Ear Training, Lick Practice an
 
 ## Comparing soprano and tenor mouthpieces
 
-Open the experimental [Mouthpiece spectrum](/spectrum) page. Choose **Soprano** or **Tenor**. Each horn has its own A, B and C slots in this tab. Label them with the mouthpiece names. Use the same reed, microphone, gain and distance for all three. Try written G4. The frequency shows concert pitch, about 349 Hz on soprano and 175 Hz on tenor. If the meter moves but the note is below the soprano range, check which horn is selected.
+Open the experimental [Mouthpiece spectrum](/spectrum) page. Choose **Soprano** or **Tenor**. Type each mouthpiece name in its A, B or C slot. Each horn has its own set. Keep the reed, microphone, gain and distance the same. The prompts show written notes. The frequency shows concert pitch, about 392 Hz on soprano and 196 Hz on tenor for written A4. If the meter moves but the note is below the soprano range, check which horn is selected.
 
 Under **Mic input**, choose the microphone or audio interface. If names are hidden, click **Show inputs** and allow microphone access. For a Shure plugged into an Apollo, look for **Universal Audio Thunderbolt**. Click **Check input** and play while you choose the **Channel** that moves the meter. The browser may expose fewer channels than the interface. A check ends after 30 seconds or when recording starts.
 
 Spectrum remembers your horn, input and channel in this browser only. It leaves the system input and other practice pages alone. If the microphone disconnects while recording starts, reconnect it, check the input and try again. Use the same input and channel for all three takes. If you switch, the old takes stay available for playback and the ranking waits until the recorded inputs match.
 
-Choose **Record** and hold the note at a comfortable, steady volume for two seconds. Recording stops automatically. **Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
+Press **Record** once. Bring the horn to your mouth and follow the prompts for written **D4, A4, D5, G5 and C6**. These cover the low, middle and high registers without going to either extreme. Hold each note at a comfortable, steady volume for about two seconds, until the next prompt appears. You can play immediately. The quiet-input warning waits five seconds on each note. If you play a different note or octave, the prompt shows what it heard and waits for the target.
+
+Each note has three marks for A, B and C. **Cancel** keeps completed notes. To continue, select a missing note and press **Record**, or choose **Resume** while looking at a completed note. **Retake** and **Clear** affect just the selected note. Select **Any note** for a separate single-note comparison.
+
+**Import** takes the first steady note from the left channel of a short audio file (up to 30 seconds and 10 MB). In the guided set it must match the selected note and octave. If the signal reaches the red lamp, step back or reduce input gain and repeat with the same setup across all three.
 
 The graph puts each spectrum’s highest peak at 0 dB. Tap a letter to highlight its line. The **centroid** is the amplitude-weighted centre of the spectrum from 100 Hz on soprano or 60 Hz on tenor up to 10 kHz, excluding bins 60 dB or more below the peak. A higher centre often sounds brighter. **Above 2.5 kHz** shows the percentage of energy in the upper part of that band. If pitches differ by more than half a semitone or levels by more than 6 dB, retake the outlier before comparing.
 
@@ -405,7 +409,9 @@ The **warmth score** runs from 0 to 100. A higher score suggests a warmer sound.
 - Up to 30 points come from keeping upper frequencies soft. The calculation uses 30 times one minus the square root of the energy fraction above 2.5 kHz.
 - Up to 25 points come from the share of energy around the first three harmonics, measured between 0.5 and 3.5 times the fundamental.
 
-Use **Play** to compare the steady parts at matched levels. Small differences can come from the player. Repeat with a lower and a higher note to see whether the order holds. Choose **Save CSV** before switching notes to keep that comparison’s measurements. Takes stay in this tab and clear when you leave the page.
+The **five-note average** gives each note equal weight and includes only complete sets. Select a note to see its spectrum and compare the mouthpieces in that register. Use **Play** to listen at matched levels. Small differences can come from the player.
+
+Names, measurements and spectrum curves save automatically in this browser for the current account or guest. Replay clips stay local too. Guest replay is limited to the recording tab. Clearing site data removes local results. Use **Save CSV** to keep a separate copy of the measurements for all captured guided notes, even in an unfinished set. In **Any note**, the CSV includes just that comparison.
 
 ### Practising long tones
 

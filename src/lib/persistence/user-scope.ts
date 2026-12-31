@@ -369,6 +369,12 @@ export async function wipeUserData(uid: string): Promise<{ localCleanupComplete:
 	}
 	let localCleanupComplete = clearNamespace(uid);
 	try {
+		const { clearSpectrumAudio } = await import('./spectrum');
+		await clearSpectrumAudio(uid);
+	} catch {
+		localCleanupComplete = false;
+	}
+	try {
 		const { clearSpeakerJournal } = await import('$lib/diagnostics/speaker-checks');
 		await clearSpeakerJournal(uid);
 	} catch {

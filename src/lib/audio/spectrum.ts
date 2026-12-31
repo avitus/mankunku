@@ -1,7 +1,7 @@
 import FFT from 'fft.js';
 import { PitchDetector } from 'pitchy';
 import { INSTRUMENTS } from '$lib/types/instruments';
-import { midiToFrequency } from '$lib/music/intervals';
+import { frequencyToMidi, midiToFrequency } from '$lib/music/intervals';
 import { CEILING_PEAK } from './input-ceiling';
 
 export type SpectrumHorn = 'soprano-sax' | 'tenor-sax';
@@ -72,6 +72,7 @@ export class SpectrumReader {
 	private readonly preview: Float64Array;
 	private readonly recent: { time: number; hz: number; power: number; bins: Float64Array }[] = [];
 
+	quiet = false;
 	feedback = '';
 	reason = '';
 
@@ -80,7 +81,7 @@ export class SpectrumReader {
 	hz = 0;
 	db: number[] = [];
 
-	constructor(readonly rate: number, readonly horn: SpectrumHorn = 'soprano-sax') {
+	constructor(readonly rate: number, readonly horn: SpectrumHorn = 'soprano-sax', readonly targetMidi?: number) {
 		if (rate < 2 * MAX_HZ) throw new Error('Use a sample rate of at least 20 kHz.');
 		// Allow a flat low B-flat. Tenor sounds a full octave below soprano.
 		this.lowHz = midiToFrequency(INSTRUMENTS[horn].concertRangeLow - 1);
@@ -152,7 +153,7 @@ export class SpectrumReader {
 		this.overload = this.peak >= CEILING_PEAK;
 		const [hz, clarity] = this.detector.findPitch(this.frame, this.rate);
 		// A quiet interface can still provide a very clear periodic signal.
-		const quiet = power / this.size < 1e-6;
+		const quiet = this.quiet = power / this.size < 1e-6;
 		const pitched = !quiet && clarity >= 0.65;
 		this.hz = pitched && hz >= this.lowHz && hz <= 1500 ? hz : 0;
 		this.feedback = this.overload ? 'Too loud. Lower the input gain.'
@@ -205,6 +206,11 @@ export class SpectrumReader {
 		return this.metrics(pitch / count, totalPower / (count * this.size));
 	}
 
+	/** A neighbouring semitone or another octave never counts toward the requested note. */
+	get offTarget(): boolean {
+		return this.targetMidi !== undefined && this.hz > 0 && Math.round(frequencyToMidi(this.hz)) !== this.targetMidi;
+	}
+
 	/** Gate on pitch and level before adding a frame to the running spectrum. */
 	private readFrame(): SpectrumTake | null {
 		const power = this.detect();
@@ -213,7 +219,7 @@ export class SpectrumReader {
 		// readings. One uncertain frame may pause progress. Never splice
 		// two notes or remove samples from the middle of the replay.
 		const changed = this.hz && this.reference && Math.abs(1200 * Math.log2(hz / this.reference)) > 55;
-		const valid = this.hz > 0 && !this.overload && !changed;
+		const valid = this.hz > 0 && !this.offTarget && !this.overload && !changed;
 		if (!valid) {
 			if (!power || this.overload || ++this.missed > 1 || this.written >= this.samples.length) this.reset();
 		} else {

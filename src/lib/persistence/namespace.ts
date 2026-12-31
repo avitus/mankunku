@@ -467,13 +467,17 @@ export async function recordingScope(uid: string): Promise<string> {
 	return scope;
 }
 
+/** Release this tab’s guest recordings when it moves to an account. */
 function retireGuestLibrary(): void {
 	// An unclaimed token must never authorize deleting another tab's takes.
 	const owned = guestScope;
 	guestScope = undefined;
 	guestToken = null;
 	void owned?.then(({ scope, release }) => {
-		try { indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope); }
+		try {
+			indexedDB.deleteDatabase('mankunku-freestyle-takes:' + scope);
+			indexedDB.deleteDatabase('mankunku-spectrum-audio:' + scope);
+		}
 		finally { release(); }
 	}).catch(() => {});
 }
