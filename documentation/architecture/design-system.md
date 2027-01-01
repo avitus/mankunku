@@ -468,7 +468,7 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
 | Licks · Studio Library | `460234239577821184` | `488379260722089984` |
 | Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
-| Ear Training · Studio Console | `459411700509200384` | `488759219479257088` |
+| Ear Training · Studio Console | `459411700509200384` | `489893448770527232` |
 | Lick Practice · Session setup | `488168009563774976` | `488379134465155072` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
@@ -638,9 +638,20 @@ explains how it applies to one-key practice.
 Pages visible while playing prioritize listening over reading. Keep the musical
 context, a single Listen/Play cue, transport and exact scores. Move explanatory
 copy, tuning interpretation and attributed jazz quotes to paused moments or help.
-The one-line sharp/flat reminder (`TuningNotice`) is not interpretation: it is the
-tuning feedback meant for live play, so `EarTrainingConsole` renders it through
-Listen and Play as well as on pause, with its line reserved when clear. Only the
+During practice, `LiveTuning` sits in the right margin beside the score, or beside
+Pause on phones. Align the centre line and score with the button above its label.
+On wider screens, align the status strip and microphone caption with the score’s
+right edge. Leave room for the tuning scale outside this edge.
+Keep the 18 × 112 px scale outside the layout so it never moves the controls.
+The marker uses the paused faders’ accuracy colours and follows the smoothed
+offset toward ♯ or ♭. Omit note names, numbers and live announcements.
+Fade the scale in over 180 ms after sustained drift and out over 450 ms after
+recovery. Hold it through rests and calls. Reduced motion keeps the same
+thresholds and removes the transitions.
+
+The separate one-line sharp/flat reminder (`TuningNotice`) tracks several takes.
+`EarTrainingConsole` renders it through Listen and Play as well as on pause,
+with its line reserved when clear. Only the
 fader bank waits for a pause (2026-10-15: the console had carried the reminder
 into the paused-only region, and a 52-take run centred 14 ¢ sharp earned it on 18
 takes nobody saw).

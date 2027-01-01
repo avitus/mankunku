@@ -7,6 +7,7 @@
 	import MicLimitCaption from './MicLimitCaption.svelte';
 	import StudioPanel from '$lib/components/console/StudioPanel.svelte';
 	import TuningNotice from '$lib/components/practice/TuningNotice.svelte';
+	import LiveTuning from './LiveTuning.svelte';
 	import type { TuningAlert } from '$lib/scoring/tuning';
 	import { GRADE_LABELS } from '$lib/scoring/grades';
 	import { accuracyTier } from '$lib/ui/score-colors';
@@ -26,17 +27,15 @@
 		quote: string;
 		message?: string;
 		levelSignal?: { dir: 'up' | 'down'; scaleName: string; level: number } | null;
-		/**
-		 * The sharp/flat reminder. Shown through Listen and Play as well as on
-		 * pause: it is the one piece of tuning feedback meant for live play. The
-		 * `tuning` snippet (the fader bank's interpretation) waits for a pause.
-		 */
+		/** Smoothed response pitch, held through rests. Null while the indicator is clear. */
+		liveCents?: number | null;
+		/** The multi-take reminder persists through Listen, Play and pause. */
 		tuningAlert?: TuningAlert | null;
 		help?: Snippet;
 		tuning?: Snippet;
 	}
 	let { writtenKey, scaleName, elapsedMs, practising, phase, disabled,
-		onToggle, score, quote, message = '', levelSignal = null, tuningAlert = null, help, tuning }: Props = $props();
+		onToggle, score, quote, message = '', levelSignal = null, liveCents = null, tuningAlert = null, help, tuning }: Props = $props();
 	const pct = (n: number): number => Math.round(n * 100);
 	const attributionAt = $derived(quote.lastIndexOf(' — '));
 	const quoteText = $derived(quote.slice(0, attributionAt));
@@ -103,6 +102,9 @@
 						</div>
 					</dl>
 				</section>
+				{#if practising && (phase === 'play' || phase === 'listen' || phase === 'next')}
+					<LiveTuning cents={liveCents} />
+				{/if}
 			</div>
 			<div class="feedback" role="status" aria-atomic="true">
 				{#if message}<p>{message}</p>{/if}
@@ -149,7 +151,14 @@
 	.studio-page-heading h1 { margin: 0; }
 	.studio-page-heading h1 span { color: var(--color-accent); }
 	.ear-help { display: flex; align-items: center; gap: 18px; }
-	.ear-workspace { max-width: 1000px; margin: auto; display: grid; gap: 24px; }
+	.ear-workspace {
+		--row-width: 800px;
+		--panel-padding: 32px;
+		--rail-space: 20px;
+		/* Follow the right edge of the centred score as the panel narrows. */
+		--status-inset: max(var(--panel-padding) + var(--rail-space), (100% - var(--row-width)) / 2);
+		max-width: 1000px; margin: auto; display: grid; gap: 24px;
+	}
 	.concealed { visibility: hidden; }
 	/* Shared rows keep the labels and the first line of each value aligned, even
 	   when a long scale wraps. Preserve label/value order for screen readers. */
@@ -184,16 +193,21 @@
 		overflow-wrap: anywhere;
 	}
 	.today-key strong { color: var(--studio-accent-text); }
-	.ear-workspace :global(.studio-panel) { padding: 32px; }
-	.ear-workspace :global(.studio-panel-heading) { margin-bottom: 0; padding-right: 245px; }
-	.status-strip { position: absolute; right: 32px; top: 30px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--studio-well); border: 1px solid color-mix(in srgb, var(--studio-text) 10%, transparent); border-radius: 4px; box-shadow: inset 0 2px 5px #0002; }
+	.ear-workspace :global(.studio-panel) { padding: var(--panel-padding); }
+	.ear-workspace :global(.studio-panel-heading) { margin-bottom: 0; padding-right: calc(260px + var(--rail-space)); }
+	.status-strip { position: absolute; right: var(--status-inset); top: 30px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--studio-well); border: 1px solid color-mix(in srgb, var(--studio-text) 10%, transparent); border-radius: 4px; box-shadow: inset 0 2px 5px #0002; }
 	.slot { display: inline-flex; align-items: center; height: 14px; padding-inline-start: 8px; border-inline-start: 1px solid var(--studio-border); }
-	.mic-caption { position: absolute; right: 32px; top: 66px; max-width: min(320px, 60%); }
+	.mic-caption { position: absolute; right: var(--status-inset); top: 66px; max-width: min(320px, 60%); }
 	.phase { display: flex; align-items: center; gap: 8px; min-width: 72px; color: var(--studio-muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
 	.phase i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 	.phase[data-phase='listen'] { color: color-mix(in srgb, var(--color-phase-listen) 55%, var(--studio-text)); }
 	.phase[data-phase='play'] { color: color-mix(in srgb, var(--color-phase-play) 55%, var(--studio-text)); }
-	.transport-row { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 48px; max-width: 800px; margin: 52px auto 0; }
+	.transport-row { position: relative; display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: 40px; max-width: var(--row-width); margin: 48px auto 0; }
+	/* Align the score with the centre of the button, independent of its label. */
+	@media (min-width: 601px) {
+		.transport-row { width: calc(100% - 2 * var(--rail-space)); }
+		.score { margin-bottom: 32px; }
+	}
 	.transport { display: flex; align-items: center; flex-direction: column; gap: 17px; }
 	.transport .studio-label { min-height: 15px; }
 	.play-button { height: 104px; width: 104px; padding: 27px; border: 1px solid var(--color-brass-soft); border-radius: 50%; background: radial-gradient(ellipse at 35% 20%, #438d9a, #236776 80%); box-shadow: 0 0 0 5px var(--studio-well), 0 0 0 6px var(--color-brass), 0 7px 14px #0005, inset 0 1px 1px #ffffff40; color: white; cursor: pointer; }
@@ -233,7 +247,7 @@
 	.score-values small { font-size: .52em; margin-left: 2px; }
 	.overall { border-inline-end: 1px solid color-mix(in srgb, var(--studio-text) 9%, transparent); }
 	.overall dd { font-size: clamp(30px, 3.5vw, 42px); }
-	.feedback { margin-top: 12px; min-height: 80px; display: grid; place-items: center; color: var(--studio-muted); text-align: center; font-size: 12px; }
+	.feedback { margin-top: 12px; min-height: 64px; display: grid; place-items: center; color: var(--studio-muted); text-align: center; font-size: 12px; }
 	.level-signal { display: block; font-size: 11px; }
 	.level-up {
 		width: min(100%, 368px);
@@ -275,10 +289,11 @@
 	.quote-slot figcaption { color: var(--studio-muted); font-size: 12px; margin-top: 8px; }
 	@media (max-width: 900px) {
 		.tonality { --value-size: 26px; column-gap: 24px; }
-		.ear-workspace :global(.studio-panel), .tonality { padding: 26px 24px; }
+		.ear-workspace { --panel-padding: 24px; }
+		.ear-workspace :global(.studio-panel), .tonality { padding: 26px var(--panel-padding); }
 		.transport-row { grid-template-columns: 145px 1fr; gap: 24px; margin-top: 44px; }
-		.status-strip { right: 24px; top: 24px; }
-		.mic-caption { right: 24px; top: 60px; }
+		.status-strip { top: 24px; }
+		.mic-caption { top: 60px; }
 	}
 	@media (max-width: 600px) {
 		.studio-page-heading { flex-flow: row wrap; align-items: center; gap: 12px; }
@@ -307,7 +322,7 @@
 		.mic-caption :global(.caption) { justify-content: flex-start !important; text-align: start !important; }
 		.slot.mic :global(.label) { display: none; }
 		.session-time.concealed { display: none; }
-		.transport-row { grid-template-columns: 1fr; gap: 28px; margin: 18px auto 0; }
+		.transport-row { grid-template-columns: 1fr; gap: 24px; margin: 16px auto 0; }
 		.play-button { width: 88px; height: 88px; padding: 23px; }
 		.score { width: 100%; padding: 18px 16px; }
 		.quote-slot { height: 192px; }

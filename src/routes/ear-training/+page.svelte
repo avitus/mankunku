@@ -30,6 +30,7 @@
 	import { progress, recordAttempt, updateSessionScore, getUnlockContext } from '$lib/state/progress.svelte';
 	import { cleanTuningSamples, createTuningMonitor, type TuningAlert, type TuningSample } from '$lib/scoring/tuning';
 	import { summarizeTuning } from '$lib/scoring/tuning-summary';
+	import { createLiveTuning } from '$lib/ui/live-tuning';
 	import TuningFaders from '$lib/components/practice/TuningFaders.svelte';
 	import { durationThroughLastReading, entranceListeningStart } from '$lib/audio/capture-window';
 	import { silenceLimitSeconds, startListeningTimer } from '$lib/audio/listening-timer';
@@ -174,6 +175,17 @@
 	let persistentScore: Score | null = $state(null);
 	const tuningMonitor = createTuningMonitor();
 	let tuningAlert = $state<TuningAlert | null>(null);
+	let updateTuning = createLiveTuning();
+	let liveCents = $state<number | null>(null);
+
+	/** Clear both the run reminder and the display filter when the reference changes. */
+	function resetTuning(): void {
+		tuningMonitor.reset();
+		tuningAlert = null;
+		tuningSamples = [];
+		updateTuning = createLiveTuning();
+		liveCents = null;
+	}
 	/**
 	 * Every clean note of the current run, for the per-note panel shown on
 	 * pause. Unlike the monitor's five-take window this keeps the whole run;
@@ -189,9 +201,7 @@
 		void activeTonality.scaleType;
 		untrack(() => {
 			++latestRescoreId;
-			tuningMonitor.reset();
-			tuningAlert = null;
-			tuningSamples = [];
+			resetTuning();
 		});
 	});
 	/**
@@ -488,6 +498,9 @@
 					session.currentPitchMidi = null;
 					session.currentPitchCents = 0;
 				}
+				// Keep the last indication through rests and calls. Only a player's
+				// response can move it, never the armed mic hearing the call.
+				if (session.isRecording) liveCents = updateTuning(reading);
 				session.currentClarity = rawClarity;
 			},
 			// One monitor for the page's microphone, so the meter keeps its
@@ -572,9 +585,7 @@
 		// A paused player may have retuned. Start fresh, and fence any replay
 		// still completing from the previous run before it can supply evidence.
 		++latestRescoreId;
-		tuningMonitor.reset();
-		tuningAlert = null;
-		tuningSamples = [];
+		resetTuning();
 		// A paused player may have moved the microphone too.
 		resetMicInput();
 		session.lastScore = null;
@@ -830,6 +841,7 @@
 	/** Stop the current take and disarm all its deadlines. */
 	function stopRecording() {
 		session.isRecording = false;
+		updateTuning(null);
 		listeningTimer?.stop();
 		listeningTimer = null;
 	}
@@ -1172,6 +1184,7 @@
 	disabled={audioLoadFailed || (!practising && (!playback || session.isLoadingInstrument || !session.phrase))}
 	onToggle={(pause) => pause ? handleStop() : handlePlay()}
 	score={persistentScore}
+	{liveCents}
 	quote={bottomQuote}
 	message={micStartup || (audioLoadFailed ? "Couldn't load audio — reload to try again" : session.engineState === 'error' ? 'Unable to start audio. Please try again.' : !session.phrase ? 'No phrases fit this scale at your current level.' : retryRate === session.phrase.id ? rateMessage + ' No score saved. Start practice to retry this lick.' : !practising && session.micPermission !== 'granted' ? 'Microphone access required' : '')}
 	{levelSignal}

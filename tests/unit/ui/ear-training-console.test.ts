@@ -76,6 +76,37 @@ describe('Ear Training console', () => {
 		expect(body).toContain('Consistently sharp · check your tuning');
 	});
 
+	it.each(['ready', 'loading', 'paused', 'error'] as const)('hides live tuning during %s even with a pitch', phase => {
+		const { body } = render(EarTrainingConsole, { props: { ...base, phase, liveCents: 16 } });
+		expect(body).not.toContain('Live tuning');
+	});
+
+	it.each(['play', 'next', 'listen'] as const)('holds a drift through %s until the average recovers', phase => {
+		const props = { ...base, practising: true, phase };
+		expect(render(EarTrainingConsole, { props: { ...props, liveCents: 12 } }).body)
+			.toContain('Live tuning: 12 cents sharp');
+		expect(render(EarTrainingConsole, { props: { ...props, liveCents: null } }).body)
+			.toMatch(/<svg[^>]*aria-hidden="true"[^>]*aria-label="Live tuning/);
+	});
+
+	it.each([
+		[0, 'In tune', 0, 'gold'],
+		[-5, 'In tune', 0, 'gold'],
+		[5, 'In tune', 0, 'gold'],
+		[8, '8 cents sharp', -8, 'silver'],
+		[-16, '16 cents flat', 16, 'bronze'],
+		[48, '48 cents sharp', -35, 'teal'],
+		[-48, '48 cents flat', 35, 'teal']
+	] as const)('shows a live offset of %i cents independently of the run reminder', (liveCents, label, y, colour) => {
+		const { body } = render(EarTrainingConsole, { props: {
+			...base, practising: true, phase: 'play', liveCents, tuningAlert: { direction: 'flat', cents: -13 }
+		} });
+		expect(body).toContain('Consistently flat · check your tuning');
+		expect(body).toContain(`Live tuning: ${label}`);
+		expect(body).toContain(`translateY(${y}px)`);
+		expect(body).toContain(`fill="var(--accuracy-${colour})"`);
+	});
+
 	it('reserves the cue line while the run is in tune, so the controls never move', () => {
 		const { body } = render(EarTrainingConsole, {props: {...base, practising: true, phase: 'play', tuningAlert: null}});
 		expect(body).toContain('data-testid="tuning-cue"');
