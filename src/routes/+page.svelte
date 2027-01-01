@@ -226,19 +226,16 @@
 				<a class="studio-text-action" href="/progress">View your progress ↗</a>
 			</aside>
 		</div>
-		<section class="home-library" aria-labelledby="library-heading">
-			<h2 id="library-heading">Library</h2>
-			<div class="home-library-links">
-				{#each [['Licks', '/licks'], ['Tricks', '/tricks'], ['Tunes', '/tunes'], ['Scales', '/scales']] as [title, href]}
-					<a {href}>
-						<div>
-							<strong>{title}</strong>
-							{#if href === '/tricks'}<small>Enclosures and triad pairs</small>{/if}
-						</div>
-						<span aria-hidden="true">↗</span>
-					</a>
-				{/each}
-			</div>
+		<section class="home-library-links" aria-label="Library">
+			{#each [['Licks', '/licks'], ['Tricks', '/tricks'], ['Tunes', '/tunes'], ['Scales', '/scales']] as [title, href]}
+				<a {href}>
+					<div>
+						<strong>{title}</strong>
+						{#if href === '/tricks'}<small>Enclosures and triad pairs</small>{/if}
+					</div>
+					<span aria-hidden="true">↗</span>
+				</a>
+			{/each}
 		</section>
 		<div class="home-bottom">
 			<a href="/settings" class="studio-text-action">Settings</a>
@@ -335,17 +332,8 @@
 	.home-progress dd {
 		font-variant-numeric: tabular-nums;
 	}
-	.home-library {
-		display: grid;
-		align-items: center;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: 24px;
-		padding: 28px 0;
-	}
-	.home-library h2 {
-		font: 23px/1.2 var(--font-display);
-	}
 	.home-library-links {
+		padding: 28px 0;
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 12px;
@@ -390,10 +378,6 @@
 			gap: 18px;
 		}
 		.home-channels {
-			gap: 16px;
-		}
-		.home-library {
-			grid-template-columns: 1fr;
 			gap: 16px;
 		}
 	}

@@ -398,6 +398,8 @@
 						{href}
 						aria-current={isActive(href) ? 'page' : undefined}
 						id="nav-{tourKey}"
+						title={tourKey === 'settings' ? label : undefined}
+						aria-label={tourKey === 'settings' ? label : undefined}
 						data-tour="nav-{tourKey}"
 						class="relative transition-colors {primary
 							? 'font-display text-lg tracking-tight'
@@ -407,7 +409,22 @@
 								? 'text-[var(--color-text)] hover:text-[var(--color-brass)]'
 								: 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)]'}"
 					>
-						{label}
+						{#if tourKey === 'settings'}
+							<svg
+								aria-hidden="true"
+								class="size-8 p-1.5"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linejoin="round"
+							>
+								<path d="M19.39 8.94L19.79 10.20L22.17 10.39L22.17 13.61L19.79 13.80L19.39 15.06L18.78 16.24L20.33 18.05L18.05 20.33L16.24 18.78L15.06 19.39L13.80 19.79L13.61 22.17L10.39 22.17L10.20 19.79L8.94 19.39L7.76 18.78L5.95 20.33L3.67 18.05L5.22 16.24L4.61 15.06L4.21 13.80L1.83 13.61L1.83 10.39L4.21 10.20L4.61 8.94L5.22 7.76L3.67 5.95L5.95 3.67L7.76 5.22L8.94 4.61L10.20 4.21L10.39 1.83L13.61 1.83L13.80 4.21L15.06 4.61L16.24 5.22L18.05 3.67L20.33 5.95L18.78 7.76Z" />
+								<circle cx="12" cy="12" r="3.4" />
+							</svg>
+						{:else}
+							{label}
+						{/if}
 						{#if isActive(href)}
 							<span
 								class="absolute -bottom-1 left-0 right-0 h-px bg-[var(--color-brass)]"
