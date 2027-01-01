@@ -149,6 +149,7 @@
 	const singing = $derived(settings.instrumentId === 'voice');
 	const vocalRange = $derived(singing ? vocalOptions.find(option => option.value === settings.vocalRanges.selected) : undefined);
 
+	/** Choose the voice type whose range sung exercises are fitted to, and save it. */
 	function selectVocalRange(id: VocalRangeId): void {
 		settings.vocalRanges.selected = id;
 		saveSettings(supabase);
@@ -172,6 +173,10 @@
 		return midiToDisplayName(written, false);
 	});
 
+	/**
+	 * Set the highest note from the knob's preset index. A singer's choice is kept
+	 * per voice type; every other instrument writes the one shared setting.
+	 */
 	function handleHighestNoteInput(idx: number) {
 		const midi = highestPresets[idx];
 		if (midi === undefined) return;

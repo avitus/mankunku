@@ -6,6 +6,7 @@ function player(step = 10) {
 	const read = createLiveTuning();
 	let ms = 0;
 	return {
+		/** Hold one tuning offset for `duration` ms, frame by frame; returns the last value shown. */
 		play(cents: number, duration: number): number | null {
 			const end = ms + duration;
 			let value = read({ cents, time: ms / 1000 });
