@@ -107,6 +107,9 @@ const STAVE_WRITTEN_HIGH = 77;
  */
 const COMFORT_NEAR_TIE = 3;
 
+/** The octave shifts tried for a line unless the caller names its own. */
+const DEFAULT_OCTAVE_SHIFTS: readonly number[] = [-3, -2, -1, 0, 1, 2, 3];
+
 /**
  * A note's discomfort: 0 at the centre of the range, 100 at either extreme,
  * rising with the fourth power of the distance so a note near the edge costs
@@ -139,7 +142,7 @@ export function bestOctaveShift(
 	rangeLow: number,
 	rangeHigh: number,
 	transposition?: number,
-	octaves: readonly number[] = [-3, -2, -1, 0, 1, 2, 3]
+	octaves: readonly number[] = DEFAULT_OCTAVE_SHIFTS
 ): number {
 	if (midiNotes.length === 0) return 0;
 
@@ -147,9 +150,8 @@ export function bestOctaveShift(
 	const staveLow = transposition == null ? null : STAVE_WRITTEN_LOW - transposition;
 	const staveHigh = transposition == null ? null : STAVE_WRITTEN_HIGH - transposition;
 
-	// Shifts from -3 to +3 octaves are more than enough for any instrument. In
-	// ascending order, so the stable sorts below keep the lower shift on a full tie.
-	const candidates = octaves.map((shift) => {
+	/** Count and rank one octave placement of the line. */
+	const rate = (shift: number) => {
 		const shifted = midiNotes.map((note) => note + shift * 12);
 		const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 		return {
@@ -162,8 +164,31 @@ export function bestOctaveShift(
 			discomfort: average(shifted.map((note) => noteDiscomfort(note, rangeLow, rangeHigh))),
 			midpointDistance: Math.abs(average(shifted) - mid)
 		};
-	});
-	const mostInRange = Math.max(...candidates.map((c) => c.inRange));
+	};
+
+	// In ascending order, so the stable sorts below keep the lower shift on a full tie.
+	let candidates = octaves.map(rate);
+	let mostInRange = Math.max(...candidates.map((c) => c.inRange));
+
+	// Three octaves either way reach every instrument's default range. A singer's
+	// chosen top can be as low as E3, and a line stored near the top of the
+	// keyboard then needs a fourth. Look further only when the usual shifts
+	// leave notes outside the range, and take a further octave only when it
+	// brings more of them in, so every placement the usual shifts could already
+	// make stays as it was.
+	if (octaves === DEFAULT_OCTAVE_SHIFTS && mostInRange < midiNotes.length) {
+		const from = Math.ceil((rangeLow - Math.max(...midiNotes)) / 12);
+		const to = Math.floor((rangeHigh - Math.min(...midiNotes)) / 12);
+		const further = [];
+		for (let shift = from; shift <= to; shift++) {
+			if (!octaves.includes(shift)) further.push(rate(shift));
+		}
+		const best = Math.max(mostInRange, ...further.map((c) => c.inRange));
+		if (best > mostInRange) {
+			candidates = [...candidates, ...further].sort((a, b) => a.shift - b.shift);
+			mostInRange = best;
+		}
+	}
 	const onHorn = candidates.filter((c) => c.inRange === mostInRange);
 
 	if (staveLow === null || mid < staveLow) {

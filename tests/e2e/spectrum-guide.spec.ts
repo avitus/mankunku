@@ -1,7 +1,8 @@
-import { test, expect } from './fixtures/auth';
+import { test, expect, expectCloudWritesSettled } from './fixtures/auth';
 import { installAudioMock } from './fixtures/audio';
 import { requireRealtimeAudio } from './fixtures/realtime-audio';
 import { seedStorage, SETTINGS_ONBOARDED, TOUR_DISMISSED } from './fixtures/storage';
+import { watchCloudTraffic } from './fixtures/stub-cloud';
 import { encodeWavMono16 } from '../../src/lib/audio/wav';
 
 const names = ['D4', 'A4', 'D5', 'G5', 'C6'];
@@ -101,7 +102,14 @@ test('resumes a tenor set, keeps completed notes on cancel and restores them on 
 	await expect(page.getByText(/A4 · 196 Hz/)).toBeVisible();
 });
 
-test('signed-in results remain usable when replay storage becomes unavailable', async ({ signedInPage: page }) => {
+test('signed-in results remain usable when replay storage becomes unavailable', async ({ signedInPage: page, testUser }) => {
+	const traffic = watchCloudTraffic(page);
+	/** A reload cancels requests in flight: let the sign-in sync and the outbox finish first. */
+	const reload = async (): Promise<void> => {
+		await traffic.quiet();
+		await expectCloudWritesSettled(page, testUser);
+		await page.reload();
+	};
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	// Install before the first navigation. Block only the requested reload and
 	// verify that the browser actually invoked the failing open.
@@ -123,10 +131,10 @@ test('signed-in results remain usable when replay storage becomes unavailable', 
 	});
 	await expect(page.getByRole('button', { name: 'Play B' })).toBeVisible();
 	await expect(page.getByText(/Clips saved locally for this account/)).toBeVisible();
-	await page.reload();
+	await reload();
 	await expect(page.getByRole('button', { name: 'Play B' })).toBeVisible();
 	await page.evaluate(() => sessionStorage.setItem('block-spectrum', 'yes'));
-	await page.reload();
+	await reload();
 	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('block-spectrum'))).toBe('blocked');
 	await expect(page.getByText(/Replay available only until you leave/)).toBeVisible();
 	await expect(page.getByLabel('Mouthpiece B name')).toHaveValue('Studio');

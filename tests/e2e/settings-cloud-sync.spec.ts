@@ -133,11 +133,16 @@ test('Voice ranges keep their own Highest adjustments across instruments and dev
 	try {
 		await installStubCloud(fresh, cloud, USER, baseURL!);
 		const next = await fresh.newPage();
+		// The automatic console guard watches the fixture's page only.
+		const errors: string[] = [];
+		next.on('pageerror', (error) => errors.push(error.message));
+		next.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 		await next.goto('/settings');
 		await expect(next.getByRole('radiogroup', { name: 'Vocal range' }).getByRole('radio', { checked: true })).toContainText('Bass');
 		await expect(next.locator('.settings-instrument-bank')).toContainText('E2–F4');
 		expect(await next.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 		await next.waitForLoadState('networkidle');
+		expect(errors).toEqual([]);
 	} finally {
 		await fresh.close();
 	}

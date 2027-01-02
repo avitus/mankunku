@@ -84,16 +84,24 @@ export function readClips(db: IDBDatabase): Promise<Map<string, Clip>> {
 	});
 }
 
-/** Store only the measured excerpt. A deleted account cannot be repopulated by a stale tab. */
+/**
+ * Store only the measured excerpt. A deleted account cannot be repopulated by a stale tab.
+ *
+ * The saved result owns its key: two tabs of one account can finish their
+ * writes in either order, so a clip is stored only while the result still
+ * carries its revision, and a clear removes a clip only while no result is
+ * saved. A write that arrives after a newer result changes nothing.
+ */
 export function writeClip(db: IDBDatabase, uid: string, key: string, clip: Clip | null): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const tx = db.transaction('clips', 'readwrite');
 		const store = tx.objectStore('clips');
 		const retired = store.get('retired');
 		retired.onsuccess = () => {
-			if (retired.result || uid !== getActiveUid()) tx.abort();
-			else if (clip) store.put(clip, key);
-			else store.delete(key);
+			if (retired.result || uid !== getActiveUid()) return tx.abort();
+			const saved = load<SavedResult>(key)?.revision;
+			if (clip && saved === clip.revision) store.put(clip, key);
+			else if (!clip && saved === undefined) store.delete(key);
 		};
 		tx.oncomplete = () => resolve();
 		tx.onabort = () => reject(tx.error);

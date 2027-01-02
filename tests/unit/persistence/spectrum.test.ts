@@ -62,3 +62,24 @@ it('retains clips only within the owner scope and blocks writes after account de
 		await expect(writeClip(db, 'one', key, clip)).rejects.toBeDefined();
 	} finally { db.close(); }
 });
+
+it('leaves a newer result its replay when another tab writes or clears late', async () => {
+	// Two tabs of one account: the first measures, the second measures the
+	// same note, and the first tab's clip write reaches the database last.
+	const older = saveResult(key, take)!;
+	const newer = saveResult(key, { ...take, warmth: 60 })!;
+	const db = await openSpectrumAudio('one');
+	try {
+		await writeClip(db, 'one', key, newer);
+		await writeClip(db, 'one', key, older);
+		expect((await readClips(db)).get(key)?.revision).toBe(newer.revision);
+		expect(restoreResult(key, (await readClips(db)).get(key))?.samples).toHaveLength(2);
+		// A clear whose result was replaced since must not take the newer clip.
+		await writeClip(db, 'one', key, null);
+		expect((await readClips(db)).get(key)?.revision).toBe(newer.revision);
+		// Once the result itself is cleared, the clip goes with it.
+		saveResult(key, null);
+		await writeClip(db, 'one', key, null);
+		expect((await readClips(db)).has(key)).toBe(false);
+	} finally { db.close(); }
+});
