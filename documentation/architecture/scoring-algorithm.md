@@ -116,7 +116,7 @@ The score is a tool for tracking your accuracy on the *content* of the phrase. O
 
 ## Microphone speed
 
-Ear Training and Lick Practice wait for Safari’s audio clock to stabilize each time they open a microphone on macOS. This happens before connecting the microphone to Web Audio and starting playback.
+Ear Training and Lick Practice check Safari’s audio clock each time they open a microphone on macOS. With permission already granted, the check begins during setup. Start reuses the same stream and checks the clock again after loading instruments. Only a stable clock allows the app to connect the microphone to Web Audio and begin playback.
 
 During practice, the app compares the raw microphone with the sound sent to the speakers. A change in recording speed shifts both pitch and timing. Two separate matches at the same changed speed with the predicted change in delay pause practice before the grade is saved. A second search for weak returns uses shorter sections of playback and requires three matches. Retry the interrupted lick with **Start practice** or **Resume**. Earlier completed attempts keep their scores.
 

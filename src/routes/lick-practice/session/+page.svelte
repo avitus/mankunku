@@ -3,7 +3,8 @@
 	import { precedingCycleRow } from '$lib/ui/key-stack-layout';
 	import { keyChipLabel, keyLabel } from '$lib/music/notation';
 	import { abcjsLoader } from '$lib/notation/abcjs-loader';
-	import { onMount, onDestroy } from 'svelte';
+	import { getContext, onMount, onDestroy } from 'svelte';
+	import { PracticeMicWarmup } from '$lib/audio/practice-mic-warmup';
 	import { roomChecks, roomStatus } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
 	import { goto } from '$app/navigation';
@@ -171,6 +172,7 @@
 	// Setup errors replace the stack until a paused player retries.
 	let micError = $state(false);
 	let micSetupAbort: AbortController | undefined;
+	const warmup = getContext<PracticeMicWarmup>(PracticeMicWarmup);
 	let micWaiting = $state(false);
 	let micStartupError = $state('');
 	let rateCheckStart = 0;
@@ -484,6 +486,7 @@
 			// deploy's missing chunk), the session can't start, so the banner
 			// takes the key stack's place and says why.
 			if (destroyed) return;
+			warmup.cancel();
 			console.warn('[lick-practice] audio modules failed to load:', err);
 			loadError = true;
 			return;
@@ -495,6 +498,8 @@
 
 		if (lickPractice.phase === 'count-in') {
 			await initializeSession();
+		} else {
+			warmup.cancel();
 		}
 	});
 
@@ -526,7 +531,7 @@
 			micSetupAbort = new AbortController();
 			const capture = await captureModule.openMicrophone(micSetupAbort.signal, true, () => {
 				if (setupIsCurrent(generation)) micWaiting = true;
-			});
+			}, warmup);
 			if (!setupIsCurrent(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
@@ -656,7 +661,7 @@
 			}
 			if (!setupIsCurrent(generation)) return;
 
-			// Keep cold sample decoding outside the lifetime of the microphone.
+			// Attach the input only once cold sample decoding has finished.
 			const micOk = await ensureMicCapture(generation);
 			if (!setupIsCurrent(generation)) return;
 			if (!micOk) {
@@ -1805,6 +1810,7 @@
 	/** Cancel audio setup, playback and the unfinished take without scoring it. */
 	function releaseAudio(): void {
 		setupGeneration++;
+		warmup.cancel();
 		pendingScore = null;
 		micSetupAbort?.abort();
 		micSetupAbort = undefined;

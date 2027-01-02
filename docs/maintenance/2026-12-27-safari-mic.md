@@ -6,7 +6,7 @@ On December 27, 2026 at 4:16:16 PM PST, Safari opened two Web Audio inputs six m
 
 The observed duration ratio of 0.95 predicts a pitch shift of 1200 × log₂(1/0.95), about +88.8 cents. The room return also moves forward by about 53 ms per second. This distinguishes a clock change from a tuning error, a constant delay or the detector choosing a backing note. The [WebKit converter](https://github.com/WebKit/WebKit/blob/WebKit-7625.2.8.11.9/Source/WebCore/platform/audio/cocoa/AudioSampleDataConverter.mm#L48-L117) changes speed according to queued audio. The logs establish the high buffer. They do not identify the exact task that let it build up.
 
-Ear Training and Lick Practice finish loading samples before opening the input. They share the native input across the analyser, room filter and recording paths. An output-connected silent worklet consumes the input continuously. It pairs raw microphone audio with the actual speaker mix on the same render clock. Only microphone audio enters the scorer.
+Ear Training and Lick Practice finish loading samples before connecting the input to Web Audio. They share the native input across the analyser, room filter and recording paths. An output-connected silent worklet consumes the input continuously. It pairs raw microphone audio with the actual speaker mix on the same render clock. Only microphone audio enters the scorer.
 
 The worker compares 200 ms blocks with up to 1.65 seconds of output delay. It tests 95%, 100% and 105% duration, looking for a strong phase-correlation peak and a second independent peak that follows the predicted delay slope. A speed fault needs at least 18 ms of delay movement and agreement within 1.5 ms. Releasing a take on the first confirmed fault prevents a later recovery from hiding it. Missing evidence leaves scoring unchanged. Short events, events at the very end, other rates, very long delays and weak speaker returns can escape. No pitch correction is applied.
 
@@ -58,7 +58,15 @@ The revised detector can also confirm **normal** speed from three winning normal
 
 A simulation with competing reflections and a similar level drop gave 56 normal matches out of 160 before this change and 156 afterwards. The longest interval between matches fell from 4.0 to 0.6 seconds. A separate test preserved a four-second dropout. Testing the reference noise against 70 unrelated recordings at two offsets gave no matches over 2,973 blocks. Only another physical run can establish the new coverage on the Mac.
 
+## Setup and Start on Mac Safari
+
+On a visible setup page, an existing microphone grant lets the app start the same clock check early. The app keeps the stream unattached, even while samples load. Start claims this stream once, including across the Lick Practice route change. Only observations from the same audio context count, and the app samples it again just before connection. The ten-second timeout applies to the remaining wait at Start. An unavailable permission query or unsuccessful early open falls back to the regular Start flow.
+
+To verify on a Mac, open Ear Training in a build containing this change with access already granted. Check that the mic indicator appears while choosing settings. Leave the tab active for six seconds, then press Start. With a steady clock, no additional microphone wait should appear. Repeat in Lick Practice, including a run where you press Start immediately. The latter may show **Preparing microphone…** until the clock settles. Check the first answer with backing and compare the capture-speed result. Repeat once leaving setup before Start. With no other mic users, the indicator should clear. Hiding the tab or reaching 90 seconds on setup also releases the unused input.
+
 ## Mac Safari procedure
+
+The standalone test below measures a fresh open. Use the practice pages above to check the time saved at Start.
 
 1. Run `npm run test:safari-mic` from the checkout after installing dependencies. Open **http://127.0.0.1:4286/** manually in Safari. The page is local and independent of the app account. Check the synthetic fast-to-normal result first.
 2. Use the same input and speakers as practice, at comfortable volume. Close other tabs using the mic and keep this tab active. Allow access when asked. Treat the first permission prompt as a separate run.
@@ -72,6 +80,6 @@ A simulation with competing reflections and a similar level drop gave 56 normal 
 
 ## Regression coverage
 
-- `npm run test:sandbox -- unit tests/unit/audio/capture-rate.test.ts tests/unit/audio/capture-weak.test.ts tests/unit/audio/mic-stabilization.test.ts` exercises signal matching and replays the Mac clock trace without devices.
-- `npm run test:e2e -- capture-rate.spec.ts capture-rate-boundary.spec.ts capture-rate-handoff.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
+- `npm run test:sandbox -- unit tests/unit/audio/capture-rate.test.ts tests/unit/audio/capture-weak.test.ts tests/unit/audio/mic-stabilization.test.ts tests/unit/audio/practice-mic-warmup.test.ts` exercises signal matching and replays the Mac clock trace without devices.
+- `npm run test:e2e -- practice-mic-warmup.spec.ts capture-rate.spec.ts capture-rate-boundary.spec.ts capture-rate-handoff.spec.ts safari-mic.spec.ts --project=chromium --project=webkit` runs the practice retry flows and the standalone page with synthetic input in Linux.
 - The reported microphone take matched the accelerated rate at five window offsets using the backing portion of the matching mix. A development check against 69 unrelated recordings at five offsets and delayed copies at normal speed produced no alerts. These are calibration observations, not an estimate of sensitivity or false alarm rate. No private recordings are included.

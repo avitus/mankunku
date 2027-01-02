@@ -4,6 +4,7 @@
 	import { protectScoreHandoff } from '$lib/ui/score-handoff';
 	import { roomChecks } from '$lib/audio/room-scoring-state.svelte';
 	import { MicStartupError } from '$lib/audio/mic-stabilization';
+	import { PracticeMicWarmup } from '$lib/audio/practice-mic-warmup';
 	import { acquireScreenWakeLock, releaseScreenWakeLock } from '$lib/util/wake-lock';
 	import SeoHead from '$lib/components/seo/SeoHead.svelte';
 	import { getGradeCaption } from '$lib/scoring/grades';
@@ -155,6 +156,7 @@
 	let playGeneration = 0;
 	let preparingMic: Promise<boolean> | null = null;
 	let micSetupAbort: AbortController | undefined;
+	const warmup = new PracticeMicWarmup();
 	let micStartup = $state('');
 	const currentRun = (generation: number): boolean => !destroyed && generation === playGeneration;
 
@@ -328,6 +330,8 @@
 	let audioLoadFailed = $state(false);
 
 	onMount(async () => {
+		if (destroyed) return;
+		warmup.start();
 		void acquireScreenWakeLock();
 		try {
 			// All or nothing: a partial set would let Play start a phrase whose
@@ -344,6 +348,7 @@
 			// (offline, a stale deploy's missing chunk), say so rather than
 			// leave a Play button that silently does nothing.
 			if (destroyed) return;
+			warmup.cancel();
 			console.warn('[ear-training] audio modules failed to load', err);
 			audioLoadFailed = true;
 			return;
@@ -353,7 +358,7 @@
 		// page's state is nobody's to write then, on either side of the await.
 		if (destroyed) return;
 		const micPermission = await captureModule.checkMicPermission();
-		if (destroyed) return;
+		if (destroyed || playGeneration !== 0) return;
 		session.micPermission = micPermission;
 	});
 
@@ -363,6 +368,7 @@
 	function teardownPractice(): void {
 		if (destroyed) return;
 		destroyed = true;
+		warmup.cancel();
 		micSetupAbort?.abort();
 		++playGeneration;
 		++latestRescoreId;
@@ -409,7 +415,7 @@
 		try {
 			const capture = await captureModule.openMicrophone(signal, true, () => {
 				if (currentRun(generation)) micStartup = 'Preparing microphone…';
-			});
+			}, warmup);
 			if (!currentRun(generation)) {
 				captureModule.closeMicrophone(capture);
 				return false;
@@ -594,7 +600,7 @@
 		failCount = retryFailures(retryRate, session.phrase?.id, failCount);
 
 		try {
-			// Decode samples before opening the input. A backlog during cold
+			// Decode samples before attaching the input. A backlog during cold
 			// startup can make Safari speed up the mic for the entire answer.
 			const backing = settings.backingTrackEnabled ? settings.backingInstrument : undefined;
 			if (!playback.isInstrumentLoaded(settings.instrumentId)) {
@@ -641,6 +647,7 @@
 			}
 		} catch (err) {
 			if (!currentRun(generation)) return;
+			warmup.cancel();
 			console.error('Playback error:', err);
 			session.engineState = 'error';
 			session.isLoadingInstrument = false;
@@ -677,6 +684,7 @@
 		if (!discard && closingTake) await closingTake;
 		if (!playback || !currentRun(request)) return;
 		const generation = ++playGeneration;
+		warmup.cancel();
 		micSetupAbort?.abort();
 		starting = false;
 		micStartup = '';

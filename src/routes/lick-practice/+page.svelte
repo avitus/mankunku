@@ -1,7 +1,8 @@
 <script lang="ts">
 	import StudioPage from '$lib/components/console/StudioPage.svelte';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
+	import { PracticeMicWarmup } from '$lib/audio/practice-mic-warmup';
 	import {
 		loadEnclosureSetup,
 		saveEnclosureSetup,
@@ -31,7 +32,9 @@
 	import { lickPracticeTour } from '$lib/tour/tours/lick-practice';
 	import HelpLink from '$lib/components/ui/HelpLink.svelte';
 
+	const warmup = getContext<PracticeMicWarmup>(PracticeMicWarmup);
 	onMount(() => {
+		warmup.start();
 		const config = lickPractice.config;
 		// The config lives in module memory, so a reload starts at its
 		// default; the dialled time budget comes back from storage.

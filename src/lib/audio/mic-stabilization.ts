@@ -24,6 +24,17 @@ export class MicClock {
 	}
 }
 
+type PlaybackClock = Pick<AudioContext, 'currentTime' | 'state'>;
+
+/** Observe the shared playback clock from mic readiness, including any time
+ * spent choosing settings. Always sample again just before attachment. */
+export function observeMicClock(context: PlaybackClock) {
+	const wall = performance.now();
+	const audio = context.currentTime;
+	const clock = new MicClock();
+	return () => clock.ready(performance.now() - wall, (context.currentTime - audio) * 1000, context.state === 'running');
+}
+
 /** Distinguish a route failure from permission denial and offline sample loading. */
 export class MicStartupError extends Error {
 	constructor() {
@@ -33,16 +44,18 @@ export class MicStartupError extends Error {
 
 /** Wait with the track open but no Web Audio source queue. Return the actual wait for diagnostics. */
 export async function stabilizeMicrophone(
-	context: Pick<AudioContext, 'currentTime' | 'state'>,
+	context: PlaybackClock,
 	track: MediaStreamTrack,
 	signal?: AbortSignal,
-	onWaiting?: () => void
+	onWaiting?: () => void,
+	observed?: () => boolean
 ): Promise<number> {
 	signal?.throwIfAborted();
 	if (!needsMicStabilization(navigator)) return 0;
+	if (track.readyState !== 'live' || context.state === 'closed') throw new MicStartupError();
+	const ready = observed ?? observeMicClock(context);
+	if (ready()) return 0;
 	const start = performance.now();
-	const audio = context.currentTime;
-	const clock = new MicClock();
 	onWaiting?.();
 	return new Promise<number>((resolve, reject) => {
 		/** Release the poll even if Stop wins while the clock is frozen. */
@@ -60,7 +73,7 @@ export async function stabilizeMicrophone(
 			if (elapsed >= 10000 || track.readyState !== 'live' || context.state === 'closed') {
 				cleanup();
 				reject(new MicStartupError());
-			} else if (clock.ready(elapsed, (context.currentTime - audio) * 1000, context.state === 'running')) {
+			} else if (ready()) {
 				cleanup();
 				resolve(Math.round(elapsed));
 			}
