@@ -199,3 +199,25 @@ describe('fitLickToRange — the instrument supplies range and stave', () => {
 		expect(fitLickToRange(own, TENOR, TENOR_HIGH)).toBe(own);
 	});
 });
+
+describe('bestOctaveShift: a narrow range far from the line (CodeRabbit on PR #344)', () => {
+	// The bass vocal range with its highest note at the dial's lowest stop, E3:
+	// concert E2–E3. A line stored near the top of the keyboard needs four
+	// octaves down, one more than the usual search tries.
+	const LOW = 40;
+	const HIGH = 52;
+
+	it('looks past three octaves when that is what brings the line into range', () => {
+		expect(bestOctaveShift([94, 95], LOW, HIGH)).toBe(-4); // 46, 47; at -3 both sit above E3
+		expect(bestOctaveShift([94, 95], LOW, HIGH, 0)).toBe(-4);
+		expect(bestOctaveShift([2, 4], 60, 72)).toBe(5); // and upwards: 62, 64
+	});
+
+	it('keeps the usual placement when a further octave brings no more notes in', () => {
+		// Two octaves wide: no octave holds both ends, and -3 already holds one.
+		expect(bestOctaveShift([70, 94], LOW, HIGH)).toBe(bestOctaveShift([70, 94], LOW, HIGH, undefined, [-3, -2, -1, 0, 1, 2, 3]));
+		// A caller's own list is the whole search.
+		expect(bestOctaveShift([94, 95], LOW, HIGH, undefined, [-3, -2, -1, 0, 1, 2, 3])).toBe(-3);
+	});
+});
+

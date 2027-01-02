@@ -23,6 +23,7 @@ for (const theme of ['dark', 'light']) {
 		await installAudioMock(page, { countGetUserMediaCalls: true });
 		await page.setViewportSize({ width: 1360, height: 900 });
 		await page.goto('/spectrum');
+		await page.getByRole('button', { name: 'Any note' }).click();
 		await expect(page.getByRole('heading', { name: 'Mouthpiece spectrum' })).toBeVisible();
 		await page.screenshot({ path: info.outputPath('empty.png'), fullPage: true });
 		/** Use the same file chooser as a player. */
@@ -76,6 +77,7 @@ for (const theme of ['dark', 'light']) {
 test('keeps each horn’s written G4 and mouthpiece name separate', async ({ page }) => {
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	await page.goto('/spectrum');
+	await page.getByRole('button', { name: 'Any note' }).click();
 	const name = page.getByLabel('Mouthpiece A name');
 	const file = page.getByLabel('Audio file A');
 	await name.fill('Studio');
@@ -107,6 +109,7 @@ test('captures a steady note, releases the mic, plays through Master and cancels
 	await installAudioMock(page, { microphoneWav: clip(0.6), trackMicrophoneStreams: true });
 	await observeListeningOutput(page);
 	await page.goto('/spectrum');
+	await page.getByRole('button', { name: 'Any note' }).click();
 	await page.getByRole('button', { name: 'Record A' }).click();
 	await expect(page.getByRole('meter')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Play A' })).toBeVisible({ timeout: 12000 });
@@ -131,6 +134,7 @@ test('a late permission grant after Cancel releases the mic without recording', 
 	await seedStorage(page, { settings: SETTINGS_ONBOARDED, 'tour-state': TOUR_DISMISSED });
 	await installAudioMock(page, { trackMicrophoneStreams: true, delayMicrophonePermission: true });
 	await page.goto('/spectrum');
+	await page.getByRole('button', { name: 'Any note' }).click();
 	await page.getByRole('button', { name: 'Record A' }).click();
 	await page.waitForFunction(() => Reflect.get(window, '__mockMicPending'));
 	await page.getByRole('button', { name: 'Cancel' }).click();

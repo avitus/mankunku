@@ -288,7 +288,11 @@ The scorer also checks whether you came in late and caught up. If the opening pi
 
 ## Tuning
 
-There's no live tuner in the practice rooms — deliberately; the score is the feedback. But tuning is still measured: every note the detector hears carries a **cents** offset — how flat or sharp you were relative to the nearest note (±5 cents is "in tune"; ±20 starts to sound off; ±50 is the edge between two notes) — and the scorer pays a small bonus for landing near zero. Each note's reading is the median over the note, so vibrato and a bend that resolves are read as the note they resolve to. The note-by-note comparison under an ear-training session on the Progress page, and the diagnostics page, show what was heard.
+The detector measures **cents** from the nearest note at A = 440 Hz. Ear Training feeds only response frames after the player enters into a display filter. It averages signed offsets with a 350 ms exponential time constant, normalising the weights during startup. Each frame contributes at most 50 ms. Rests and calls freeze the average and both timers. Starting a run or changing instrument, key or scale resets the filter.
+
+The indicator appears after 200 ms at least 10 cents off and fades after 400 ms within 5 cents, measured in whole cents. Returning to the gap between those thresholds cancels a pending change and preserves the current visibility. The marker reaches the ends at ±35 cents. The nearest note changes at ±50 cents.
+
+The indicator has no effect on scoring. The scorer pays a small bonus for landing near zero and uses the median over each note, so a bend that resolves can score in tune even when the marker moved during the bend. The note-by-note comparison under an ear-training session on the Progress page, and the diagnostics page, show what was heard.
 
 ## What this means for getting clean scores
 

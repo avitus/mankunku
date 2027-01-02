@@ -17,6 +17,7 @@ test('First visit keeps the two practice choices and links an empty set to the l
 	await expect(licks.getByRole('link', { name: 'Choose a lick', exact: true })).toHaveAttribute('href', '/licks');
 	await expect(licks).not.toContainText('Practice licks from your set');
 	const library = page.getByRole('region', { name: 'Library', exact: true });
+	await expect(library.getByRole('heading')).toHaveCount(0);
 	await expect(library.locator('strong')).toHaveText(['Licks', 'Tricks', 'Tunes', 'Scales']);
 	await expect(library.locator('small')).toHaveText(['Enclosures and triad pairs']);
 	await expect(page.locator('.home-bottom a')).toHaveText(['Settings', 'Docs']);

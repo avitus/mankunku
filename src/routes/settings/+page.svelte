@@ -15,6 +15,7 @@
 		settings,
 		saveSettings,
 		applyTheme,
+		getEffectiveHighestNote,
 		getInstrument
 	} from '$lib/state/settings.svelte';
 	import { setMasterVolume } from '$lib/audio/audio-context';
@@ -26,6 +27,7 @@
 		concertToWritten
 	} from '$lib/music/transposition';
 	import { midiToDisplayName } from '$lib/music/notation';
+	import { VOCAL_RANGES, type VocalRangeId } from '$lib/music/vocal-ranges';
 	import { STRAIGHT_SWING, MAX_SWING } from '$lib/music/swing';
 	import type { PitchClass } from '$lib/types/music';
 	import TooltipHint from '$lib/components/ui/TooltipHint.svelte';
@@ -139,13 +141,26 @@
 	let askingConcert = $state(false);
 	const onConcert = $derived(isConcertInstrument(settings.instrumentId));
 	const familyValue = $derived(onConcert || askingConcert ? CONCERT_FAMILY : settings.instrumentId);
+	const vocalOptions = VOCAL_RANGES.map(({ id, label, low, high }) => ({
+		value: id,
+		label,
+		sublabel: `${midiToDisplayName(low, false)}–${midiToDisplayName(high, false)}`
+	}));
+	const singing = $derived(settings.instrumentId === 'voice');
+	const vocalRange = $derived(singing ? vocalOptions.find(option => option.value === settings.vocalRanges.selected) : undefined);
+
+	/** Choose the voice type whose range sung exercises are fitted to, and save it. */
+	function selectVocalRange(id: VocalRangeId): void {
+		settings.vocalRanges.selected = id;
+		saveSettings(supabase);
+	}
 
 	// Highest-note knob: sort presets ascending so rotating clockwise raises pitch.
 	const highestPresets = $derived(
 		[...instrument.highNotePresets].sort((a, b) => a - b)
 	);
 	const standardHighest = $derived(instrument.concertRangeHigh - 1);
-	const effectiveHighest = $derived(settings.highestNote ?? standardHighest);
+	const effectiveHighest = $derived(getEffectiveHighestNote());
 	const highestIndex = $derived.by(() => {
 		const idx = highestPresets.indexOf(effectiveHighest);
 		if (idx !== -1) return idx;
@@ -158,10 +173,19 @@
 		return midiToDisplayName(written, false);
 	});
 
+	/**
+	 * Set the highest note from the knob's preset index. A singer's choice is kept
+	 * per voice type; every other instrument writes the one shared setting.
+	 */
 	function handleHighestNoteInput(idx: number) {
 		const midi = highestPresets[idx];
 		if (midi === undefined) return;
-		settings.highestNote = midi;
+		if (vocalRange) {
+			settings.vocalRanges.highest ??= {};
+			settings.vocalRanges.highest[vocalRange.value] = midi;
+		} else {
+			settings.highestNote = midi;
+		}
 	}
 
 	// Tonality state
@@ -417,8 +441,24 @@
 							/>
 						</div>
 					{/if}
-					<p class="studio-caption">
-						{instrument.name} · {instrument.key} transposition · Written range · {midiToDisplayName(concertToWritten(instrument.concertRangeLow, instrument), false)}–{highestReadout}
+					{#if singing}
+						<div class="settings-vocal-bank">
+							<p class="studio-label">Vocal range</p>
+							<SelectorPad
+								columns={4}
+								ariaLabel="Vocal range"
+								value={vocalRange?.value ?? ''}
+								options={vocalOptions}
+								onChange={(id) => { if (id) selectVocalRange(id); }}
+							/>
+						</div>
+					{/if}
+					<p class="studio-caption" role="status">
+						{#if singing}
+							{vocalRange?.label ?? 'Voice'} · {midiToDisplayName(instrument.concertRangeLow, false)}–{highestReadout} · Adjust Highest to fit your voice.
+						{:else}
+							{instrument.name} · {instrument.key} transposition · Written range · {midiToDisplayName(concertToWritten(instrument.concertRangeLow, instrument), false)}–{highestReadout}
+						{/if}
 					</p>
 				</div>
 				<div class="settings-general-controls">
@@ -426,7 +466,7 @@
 						size="lg"
 						label="Highest"
 						ariaLabel="Highest note"
-						helpText="Highest note you're comfortable playing. Lower for beginners, raise for altissimo."
+						helpText={singing ? 'Set the highest note you can sing comfortably.' : "Highest note you're comfortable playing. Lower for beginners, raise for altissimo."}
 						value={highestIndex}
 						min={0}
 						max={highestPresets.length - 1}
@@ -1050,8 +1090,42 @@
 		--selector-columns: 5;
 		margin-top: 16px;
 	}
-	.settings-concert-bank > .studio-label {
+	.settings-concert-bank > .studio-label,
+	.settings-vocal-bank > .studio-label {
 		margin-bottom: 10px;
+	}
+	.settings-vocal-bank {
+		--selector-columns: 4;
+		margin-top: 18px;
+	}
+	.settings-vocal-bank :global(.pad-btn) {
+		min-height: 56px;
+		gap: 4px;
+	}
+	.settings-vocal-bank :global(.pad-label) {
+		font-size: 0.875rem;
+	}
+	.settings-vocal-bank :global(.pad-sublabel) {
+		font-variant-numeric: tabular-nums;
+		font-size: 0.75rem;
+		letter-spacing: 0.015em;
+		opacity: 0.9;
+	}
+	@media (max-width: 540px) {
+		.settings-vocal-bank {
+			--selector-columns: 2;
+		}
+		.settings-vocal-bank :global(.pad-btn) {
+			min-height: 50px;
+		}
+	}
+	/* Leave room for the dB units and all three help buttons on small phones. */
+	@media (max-width: 370px) {
+		.settings-general-controls :global(.console-engrave) {
+			font-size: 0.625rem;
+			letter-spacing: 0;
+			gap: 2px;
+		}
 	}
 	.settings-general-controls {
 		display: grid;

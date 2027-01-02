@@ -47,6 +47,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 
 interface AudioMockOptions {
+	/** A controllable oscillator for live tuning tests. */
+	microphoneHz?: number;
 	/** Serve these WAV bytes as the actual microphone signal, looped during capture. */
 	microphoneWav?: ArrayBuffer;
 	/** Give the synthetic tone repeated attacks for live onset detection. */
@@ -140,6 +142,10 @@ export async function installAudioMock(
 					source = sourceBuffer;
 				} else {
 					source = ctx.createOscillator();
+					if (options.microphoneHz !== undefined) {
+						source.frequency.value = options.microphoneHz;
+						Object.assign(window, { __mockMicFrequency: source.frequency });
+					}
 				}
 				const dest = ctx.createMediaStreamDestination();
 				if (pulsedMicrophone) {

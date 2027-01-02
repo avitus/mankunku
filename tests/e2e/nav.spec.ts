@@ -29,6 +29,12 @@ test.describe('global navigation', () => {
 		await page.goto('/');
 		const nav = page.getByRole('navigation').first();
 
+		const settings = nav.getByRole('link', { name: 'Settings', exact: true });
+		await expect(settings).toHaveAttribute('title', 'Settings');
+		await expect(settings).toHaveText('');
+		await expect(settings.locator('svg[aria-hidden="true"]')).toBeVisible();
+		await expect(nav.getByRole('link', { name: 'Docs' })).toHaveText('Docs');
+
 		// Retired links must stay out of the global menu.
 		await expect(nav.locator('a[href="/library"], a[href="/licks/community"], a[href="/licks/add"]')).toHaveCount(0);
 		for (const link of NAV_LINKS) {
@@ -48,6 +54,8 @@ test.describe('global navigation', () => {
 		const toggle = nav.getByRole('button', { name: 'Toggle menu' });
 		await toggle.press('Enter');
 		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(nav.getByRole('link', { name: 'Settings' })).toHaveText('Settings');
+		await expect(nav.getByRole('link', { name: 'Docs' })).toHaveText('Docs');
 		await nav.getByRole('link', { name: 'Home', exact: true }).press('Escape');
 		await expect(toggle).toBeFocused();
 		await expect(toggle).toHaveAttribute('aria-expanded', 'false');

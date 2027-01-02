@@ -89,6 +89,32 @@ test.describe('settings persistence', () => {
 		await expect(altoRadio).toHaveAttribute('aria-checked', 'true');
 	});
 
+	test('singers can choose a range by keyboard and keep it on a narrow phone', async ({ page }) => {
+		await page.goto('/settings');
+		await page.getByRole('radio', { name: /Concert Pitch/ }).click();
+		await page.getByRole('radio', { name: 'Voice', exact: true }).click();
+		const ranges = page.getByRole('radiogroup', { name: 'Vocal range' });
+		await ranges.getByRole('radio', { name: /Soprano/ }).press('ArrowRight');
+		await expect(ranges.getByRole('radio', { name: /Alto/ })).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await page.reload();
+		await expect(ranges.getByRole('radio', { checked: true })).toContainText('Tenor');
+		const highest = page.getByRole('slider', { name: 'Highest note' });
+		await expect(highest).toHaveAttribute('aria-valuetext', 'A4');
+		for (const width of [1440, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			await page.evaluate(() => document.fonts.ready);
+			const rows = await ranges.evaluate(group =>
+				new Set(Array.from(group.children, pad => pad.getBoundingClientRect().top)).size);
+			expect(rows).toBe(width === 320 ? 2 : 1);
+			const labels = await page.locator('.settings-general-controls .console-engrave').evaluateAll(
+				elements => elements.map(el => el.getBoundingClientRect().toJSON()));
+			expect(labels).toHaveLength(3);
+			expect(labels[0].right).toBeLessThan(labels[1].left);
+			expect(labels[1].right).toBeLessThan(labels[2].left);
+		}
+	});
+
 	test('Concert Pitch asks which C instrument before changing anything', async ({ page }) => {
 		await page.goto('/settings');
 

@@ -460,15 +460,15 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 
 | Page | Component | Approved revision |
 |---|---|---|
-| Mankunku · Design System | `460231915702722560` | `488194237167448064` |
+| Mankunku · Design System | `460231915702722560` | `489874829017751552` |
 | First use · Instrument and microphone | `488162240462196736` | `488162240462196737` |
 | Admin · Recent session review | `477252100817035264` | `488378977170370560` |
-| Home · Studio Desk | `460227723458142208` | `488379123933261824` |
+| Home · Studio Desk | `460227723458142208` | `489874793919823872` |
 | Settings · Studio Desk | `459540987434397696` | `488378717706522624` |
 | Daily Practice · Session | `460526012434894848` | `488172053208371200` |
 | Licks · Studio Library | `460234239577821184` | `488379260722089984` |
 | Tunes · Compact Desk | `460237458806812672` | `488366883783979008` |
-| Ear Training · Studio Console | `459411700509200384` | `488759219479257088` |
+| Ear Training · Studio Console | `459411700509200384` | `489893448770527232` |
 | Lick Practice · Session setup | `488168009563774976` | `488379134465155072` |
 | Scale reference · Studio Desk | `459518760068452352` | `488191471770550272` |
 | Progress · Studio Desk | `460507092273475584` | `488189309824937984` |
@@ -491,11 +491,14 @@ The approved MagicPath pages are implemented natively in Svelte 5 (migration sta
 | Page error | `488379911833264128` | `488379911833264129` |
 | Musicality · Soloist guides | `488382620212797440` | `488382620212797441` |
 
-Studio Standard 1.14 defines Fraunces 500 title sizes for pages (36–48 px),
+Studio Standard 1.15 defines Fraunces 500 title sizes for pages (36–48 px),
 editors (24–28 px), reports (30–40 px) and focused playback (22–28 px).
 Use system sans for controls and `--chord-ink` for unhighlighted Fraunces
 and Edwin chord symbols. The dark navigation uses warm ivory for the two
-primary practice links and #A3AEBC for secondary links. Mobile links
+primary practice links and #A3AEBC for secondary links. Keep Docs as text.
+In the desktop menu, use a 20px outlined gear in a 32px target for Settings.
+Give it a Settings tooltip and accessible name, and keep the brass active
+underline. Spell out Settings in the mobile menu and Home footer. Mobile links
 retain the desktop destinations and Escape returns focus to the menu button.
 
 `StudioPage` requires only a title for the header. Its decorative period has
@@ -547,6 +550,11 @@ the same pitch spelling and upper limit as the Highest dial. In Ear Training,
 focus or tap a locked key or scale to inspect the requirements. Keep the current
 selection until the player chooses an available option.
 
+In **Concert Pitch → Voice**, place a **Vocal range** selector below the C instruments.
+Show Soprano, Alto, Tenor and Bass in that order with the starting notes under each name.
+Use four columns, switching to two at 540 px and below. The caption and Highest dial
+show the adjusted range. The pitch labels on the pads stay fixed for comparison.
+
 Use **Practice tour** for Ear Training and Lick Practice. Keep Docs separate.
 In **Settings → Help & data → Guided tours**, offer **Replay** after completion
 and **Start tour** for an unseen or dismissed tour.
@@ -584,8 +592,9 @@ Signed-in Home uses **Practice** as its only page heading. Keep the two practice
 actions aligned. Show the short instructions until the first session in each
 activity. The Ear Training card shows the most recent ear-training result in
 written pitch, even when the newest session was Lick Practice. An empty practice
-set links to **Choose a lick**. Keep Tonal Mastery in **Progress** and group the
-four library destinations under **Library**. Only Tricks has a description.
+set links to **Choose a lick**. Keep Tonal Mastery in **Progress** and give the
+four library links the full row. Name the region **Library** for screen readers
+without a visible heading. Only Tricks has a description.
 
 The shared `StudioMeter` uses a fixed **0–366** scale for the home summary,
 with **183** at SVG y=18, clear of the division lines (top tick y=23).
@@ -629,9 +638,20 @@ explains how it applies to one-key practice.
 Pages visible while playing prioritize listening over reading. Keep the musical
 context, a single Listen/Play cue, transport and exact scores. Move explanatory
 copy, tuning interpretation and attributed jazz quotes to paused moments or help.
-The one-line sharp/flat reminder (`TuningNotice`) is not interpretation: it is the
-tuning feedback meant for live play, so `EarTrainingConsole` renders it through
-Listen and Play as well as on pause, with its line reserved when clear. Only the
+During practice, `LiveTuning` sits in the right margin beside the score, or beside
+Pause on phones. Align the centre line and score with the button above its label.
+On wider screens, align the status strip and microphone caption with the score’s
+right edge. Leave room for the tuning scale outside this edge.
+Keep the 18 × 112 px scale outside the layout so it never moves the controls.
+The marker uses the paused faders’ accuracy colours and follows the smoothed
+offset toward ♯ or ♭. Omit note names, numbers and live announcements.
+Fade the scale in over 180 ms after sustained drift and out over 450 ms after
+recovery. Hold it through rests and calls. Reduced motion keeps the same
+thresholds and removes the transitions.
+
+The separate one-line sharp/flat reminder (`TuningNotice`) tracks several takes.
+`EarTrainingConsole` renders it through Listen and Play as well as on pause,
+with its line reserved when clear. Only the
 fader bank waits for a pause (2026-10-15: the console had carried the reminder
 into the paused-only region, and a 52-take run centred 14 ¢ sharp earned it on 18
 takes nobody saw).

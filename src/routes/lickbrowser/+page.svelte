@@ -22,7 +22,7 @@
  const audition=createLickAudition();
  const artists=$derived([...new Set(corpus.map(s=>s.performer))].sort());
  const displayed=$derived(results.slice(0,limit).map(r=>({r,...excerptPhrases(r,getInstrument(),getEffectiveHighestNote())})));
- $effect(()=>{void settings.instrumentId;void settings.highestNote;void speed;untrack(()=>audition.stop());});
+ $effect(()=>{void settings.instrumentId;void getEffectiveHighestNote();void speed;untrack(()=>audition.stop());});
  let personalLicks: Phrase[]=$state([]);
  /** Adding a lick checks the local book for an earlier copy, so it waits until that
   * book has been checked against the account's cloud licks (CodeRabbit on #306). */

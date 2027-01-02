@@ -96,6 +96,7 @@ export const SETTINGS_ONBOARDED = {
 	onboardingComplete: true,
 	tonalityOverride: null,
 	highestNote: null,
+	vocalRanges: {},
 	bleedFilterEnabled: false
 };
 

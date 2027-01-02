@@ -220,6 +220,7 @@ export type Database = {
           tonality_override: Json | null
           /** User-configured highest concert pitch MIDI. NULL = instrument default. */
           highest_note: number | null
+          vocal_ranges: Json
           /** Guided tour completion state: { completed: string[], dismissed: string[] } */
           tour_state: Json
           /** Personal backing style overrides keyed by tune ID. Defaults to {}. */
@@ -263,6 +264,7 @@ export type Database = {
           tonality_override?: Json | null
           /** NULL = instrument default */
           highest_note?: number | null
+          vocal_ranges?: Json
           /** Defaults to {} in database */
           tour_state?: Json
           /** Personal backing style overrides keyed by tune ID. Defaults to {}. */
@@ -292,6 +294,7 @@ export type Database = {
           onboarding_complete?: boolean
           tonality_override?: Json | null
           highest_note?: number | null
+          vocal_ranges?: Json
           tour_state?: Json
           tune_backing_styles?: Json
           tune_tempos?: Json

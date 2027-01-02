@@ -233,7 +233,9 @@ it('isolates a copied guest token and only retires the claimed library on sign-i
 		expect(await recordingScope('anon')).toBe(scope);
 		setActiveUid('signed-in');
 		await Promise.resolve();
-		expect(deleteDatabase).toHaveBeenCalledExactlyOnceWith('mankunku-freestyle-takes:' + scope);
+		expect(deleteDatabase).toHaveBeenCalledTimes(2);
+		expect(deleteDatabase).toHaveBeenCalledWith('mankunku-freestyle-takes:' + scope);
+		expect(deleteDatabase).toHaveBeenCalledWith('mankunku-spectrum-audio:' + scope);
 	} finally {
 		vi.unstubAllGlobals();
 	}
