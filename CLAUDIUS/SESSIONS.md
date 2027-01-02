@@ -7451,3 +7451,13 @@ Task from the release session: find out why `recorder-editor-pitch.spec.ts` some
 - **Checked.** 13 takes at 35 phases, 455 replays, one note each. Synthetic: 0 of 3,360. Recorder baseline and the five-phase sweep pass, no entry moved. The private archive holds no run of exact zeros with sound on both sides in 2,018 takes, so it cannot change. The spec 60 of 60 with the capture and 60 of 60 as committed, `--retries=0`; 15 of the first 60 takes held lost audio.
 - **Scope, measured.** A low note with an attack and the same loss split at 20 of 224 synthetic placements on the old code, none on the new. So it was not only this test's attackless tone.
 - **Left.** The scan reaches back 105 ms and the worst case is 106.7 (furthest seen 102). The splice test's quirk above. The collapsed-stream take of 2026-12-16. Ear Training's rescore has no such rule and was not looked at.
+
+## 2027-01-01 — Release PR #344: live tuning drift, vocal ranges, guided mouthpiece comparisons
+
+Andy: "Open a PR from dev to main, handle every review comment, merge when done." Dev held four commits (44 files) over main.
+
+- **Before the review.** The full unit suite in the sandbox and the draft's `unit-analysis` job found the same red test, 716 of 717 files passing: `settings-hydration.test.ts` compares the e2e `SETTINGS_ONBOARDED` fixture with the shipped defaults, and the vocal range setting had added a default the fixture lacked. Fixed in ab819c0b. Three touched functions got doc comments (40f52c19).
+- **Review.** One full review (45 files, none skipped) with four minor findings, all valid and all fixed in 8c2c0b2b: `bestOctaveShift` stopped at three octaves, which the bass range's lowest top (E3) made reachable; a second tab's late Spectrum clip write could replace a newer result's replay; a fresh-context Settings test had no console guard; a signed-in Spectrum test reloaded without waiting for cloud traffic. Both unit tests were watched failing on the old code. The review of the fix commit raised nothing.
+- **CI.** `test`, `e2e`, `e2e-realtime`, `db-test` green on the final head; the `[full e2e]` run played 344 real-time tests against 168 on the branch-scoped run.
+- **Merged and live.** Merge commit fede35fa at 01:00 UTC; production's `/api/health` named it at 01:13, and `vocal_ranges` is the newest row in production's migration table.
+- **Not looked at.** The walkthrough says the architecture assessment raised merge risk from minimal to low and lists nothing on the PR; the detail is in CodeRabbit's web app, which I did not open.
